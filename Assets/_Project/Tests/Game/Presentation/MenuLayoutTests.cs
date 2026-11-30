@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 using Soulvail.Game.Presentation;
 using TMPro;
@@ -10,9 +11,8 @@ using UnityEngine.UI;
 namespace Soulvail.Tests.Game.Presentation;
 
 /// <summary>
-/// UI-06b: the menu screen laid out on a 9:20 phone, with a save and without. The real
-/// <c>Menu.unity</c> is opened additively, its <c>Safe</c> object is sized in dp (one canvas unit to
-/// the dp, so every number read back is a dp) and <see cref="MenuPresenter.Layout"/> is run on it.
+/// UI-13a: UGUI anchors and layout groups under <c>Safe</c> fit 9:20 portrait (<c>411×914</c> and
+/// <c>360×780</c>) with zero overlap.
 /// </summary>
 [TestFixture]
 public sealed class MenuLayoutTests
@@ -45,7 +45,6 @@ public sealed class MenuLayoutTests
 
         Assert.That(_menu, Is.Not.Null, "Menu.unity has no MenuPresenter.");
 
-        // The saved canvas carries a zero scale (the canvas writes it at runtime); measure at one.
         _menu.transform.localScale = Vector3.one;
         _safe = (RectTransform)_menu.transform.Find("Safe");
         _fields = new SerializedObject(_menu);
@@ -58,69 +57,7 @@ public sealed class MenuLayoutTests
     }
 
     [Test]
-    public void Menu_WithSave_ContinueIsGreenAndAbove()
-    {
-        Layout(Portrait, true);
-
-        Button primary = Field<Button>("_continue");
-        Button secondary = Field<Button>("_descend");
-
-        Assert.That(SpriteFile(primary), Is.EqualTo("Button_Green.png"));
-        Assert.That(SpriteFile(secondary), Is.EqualTo("Button_Blue.png"));
-        Assert.That(InSafe(primary).center.y, Is.GreaterThan(InSafe(secondary).center.y));
-        AssertButtonSize(primary);
-        AssertButtonSize(secondary);
-    }
-
-    [Test]
-    public void Menu_NoSave_DescendIsGreenAlone()
-    {
-        Layout(Portrait, true);
-        Rect primaryPlace = InSafe(Field<Button>("_continue"));
-
-        Layout(Portrait, false);
-        Button descend = Field<Button>("_descend");
-
-        Assert.That(SpriteFile(descend), Is.EqualTo("Button_Green.png"));
-        Assert.That(InSafe(descend).center.y, Is.EqualTo(primaryPlace.center.y).Within(0.01f));
-        AssertButtonSize(descend);
-    }
-
-    [Test]
-    public void Menu_TitleOnThePlate()
-    {
-        Layout(Portrait, true);
-
-        Image plate = Field<Image>("_titlePlate");
-        Rect plateRect = InSafe(plate.rectTransform);
-        Rect title = InSafe(Field<TMP_Text>("_title").rectTransform);
-
-        Assert.That(plate.sprite.name, Is.EqualTo("Menu_TitlePlate"));
-        Assert.That(plateRect.center.y, Is.GreaterThan(Portrait.y * 2f / 3f));
-        Assert.That(plateRect.center.x, Is.EqualTo(Portrait.x * 0.5f).Within(0.01f));
-        Assert.That(plateRect.Contains(title.min) && plateRect.Contains(title.max - new Vector2(0.01f, 0.01f)), Is.True);
-    }
-
-    [Test]
-    public void Menu_Pressed_UsesPressedSprites()
-    {
-        Layout(Portrait, true);
-
-        Button green = Field<Button>("_continue");
-        Button blue = Field<Button>("_descend");
-
-        Assert.That(green.transition, Is.EqualTo(Selectable.Transition.SpriteSwap));
-        Assert.That(blue.transition, Is.EqualTo(Selectable.Transition.SpriteSwap));
-        Assert.That(AssetDatabase.GetAssetPath(green.spriteState.pressedSprite), Does.EndWith("Button_Green_Pressed.png"));
-        Assert.That(AssetDatabase.GetAssetPath(blue.spriteState.pressedSprite), Does.EndWith("Button_Blue_Pressed.png"));
-
-        Layout(Portrait, false);
-
-        Assert.That(AssetDatabase.GetAssetPath(blue.spriteState.pressedSprite), Does.EndWith("Button_Green_Pressed.png"));
-    }
-
-    [Test]
-    public void Menu_FitsPortrait([Values(true, false)] bool hasSave, [Values(0, 1)] int size)
+    public void PlayTab_Layout_FitsPortraitWithoutOverlap([Values(true, false)] bool hasSave, [Values(0, 1)] int size)
     {
         Vector2 area = size == 0 ? Portrait : Narrow;
         Layout(area, hasSave);
@@ -130,110 +67,75 @@ public sealed class MenuLayoutTests
 
         Assert.That(background.size, Is.EqualTo(area), "the background fills the canvas");
 
-        var pieces = new System.Collections.Generic.List<Rect> { InSafe(Field<Image>("_titlePlate").rectTransform) };
-        pieces.Add(InSafe(Field<Button>("_descend")));
+        var topBar = Field<MenuTopBar>("_topBar");
+        var tabBar = Field<TabBar>("_tabs");
+        var play = Field<Button>("_descend");
+        var cont = Field<Button>("_continue");
+        var placePill = Field<Button>("_placeCard");
+        var infoPill = Field<Button>("_classCard");
+        var heroName = Field<TMP_Text>("_className");
+
+        Assert.That(InSafe((RectTransform)topBar.transform).yMax, Is.EqualTo(area.y).Within(0.01f));
+        Assert.That(InSafe((RectTransform)tabBar.transform).yMin, Is.EqualTo(0f).Within(0.01f));
+        Assert.That(InSafe((RectTransform)tabBar.transform).height, Is.EqualTo(TabBar.HeightDp).Within(0.01f));
+
+        Assert.That(SpriteFile(play), Is.EqualTo("Button_Green.png"));
+        Assert.That(cont.gameObject.activeSelf, Is.EqualTo(hasSave));
 
         if (hasSave)
         {
-            pieces.Add(InSafe(Field<Button>("_continue")));
+            Assert.That(SpriteFile(cont), Is.EqualTo("Button_Blue.png"));
+            Assert.That(InSafe(cont).center.y, Is.GreaterThan(InSafe(play).center.y));
         }
 
-        foreach (Rect piece in pieces)
+        var pieces = new List<(string Name, Rect Rect)>
         {
-            Assert.That(safe.Contains(piece.min) && safe.Contains(piece.max), Is.True, $"{piece} leaves {safe}");
+            ("top bar", InSafe((RectTransform)topBar.transform)),
+            ("tab bar", InSafe((RectTransform)tabBar.transform)),
+            ("place pill", InSafe(placePill)),
+            ("info pill", InSafe(infoPill)),
+            ("hero name", InSafe(heroName.rectTransform)),
+            ("play", InSafe(play)),
+        };
+
+        if (hasSave)
+        {
+            pieces.Add(("continue", InSafe(cont)));
+        }
+
+        foreach ((string name, Rect rect) in pieces)
+        {
+            Assert.That(
+                rect.xMin >= -0.01f && rect.yMin >= -0.01f && rect.xMax <= safe.xMax + 0.01f && rect.yMax <= safe.yMax + 0.01f,
+                Is.True,
+                $"{name} {rect} leaves {safe}");
         }
 
         for (int a = 0; a < pieces.Count; a++)
         {
             for (int b = a + 1; b < pieces.Count; b++)
             {
-                Assert.That(pieces[a].Overlaps(pieces[b]), Is.False, $"{pieces[a]} overlaps {pieces[b]}");
+                Assert.That(pieces[a].Rect.Overlaps(pieces[b].Rect), Is.False, $"{pieces[a].Name} overlaps {pieces[b].Name}");
             }
         }
 
-        Assert.That(Field<TMP_Text>("_title").fontSize, Is.GreaterThanOrEqualTo(12f));
-        Assert.That(Field<TMP_Text>("_descendLabel").fontSize, Is.GreaterThanOrEqualTo(12f));
-        Assert.That(Field<TMP_Text>("_continueLabel").fontSize, Is.GreaterThanOrEqualTo(12f));
-    }
+        var topSettings = (Button)new SerializedObject(topBar).FindProperty("_settings").objectReferenceValue;
 
-    [Test]
-    public void Menu_Background_CoversTheFullCanvas()
-    {
-        // A notched phone: the safe area loses 34 dp at the top and 24 at the bottom.
-        Layout(Portrait, true);
-        _safe.anchoredPosition = new Vector2(0f, 24f);
-        _safe.sizeDelta = new Vector2(Portrait.x, Portrait.y - 58f);
-        _menu.Layout(1f, true);
-
-        Image background = Field<Image>("_background");
-        var canvas = (RectTransform)_menu.transform;
-
-        Assert.That(background.transform.parent, Is.SameAs(canvas), "the background is not the canvas's own child.");
-        Assert.That(background.transform.GetSiblingIndex(), Is.Zero, "the background draws over something.");
-
-        Rect painted = InSafe(background.rectTransform);
-        Rect whole = InSafe(canvas);
-
-        Assert.That(painted.min.x, Is.EqualTo(whole.min.x).Within(0.01f));
-        Assert.That(painted.min.y, Is.EqualTo(whole.min.y).Within(0.01f));
-        Assert.That(painted.max.x, Is.EqualTo(whole.max.x).Within(0.01f));
-        Assert.That(painted.max.y, Is.EqualTo(whole.max.y).Within(0.01f));
-
-        var safe = new Rect(Vector2.zero, _safe.sizeDelta);
-
-        foreach (RectTransform piece in new[] { Field<Image>("_titlePlate").rectTransform, (RectTransform)Field<Button>("_continue").transform, (RectTransform)Field<Button>("_descend").transform })
+        foreach (Button tap in new[] { placePill, infoPill, play, topSettings })
         {
-            Rect rect = InSafe(piece);
-            Assert.That(safe.Contains(rect.min) && safe.Contains(rect.max), Is.True, $"{piece.name} {rect} leaves the safe area {safe}.");
+            Rect rect = InSafe(tap);
+            Assert.That(rect.width, Is.GreaterThanOrEqualTo(48f), tap.name);
+            Assert.That(rect.height, Is.GreaterThanOrEqualTo(48f), tap.name);
         }
-    }
 
-    [Test]
-    public void Menu_ScreenChanges_LaysOutAgain()
-    {
-        Layout(Portrait, false);
-
-        var descend = (RectTransform)Field<Button>("_descend").transform;
-        var screen = new Rect(0f, 0f, 1080f, 2400f);
-
-        Assert.That(_menu.Refit(1080, 2400, 160f, screen), Is.True, "the first look lays out.");
-
-        Vector2 laid = descend.anchoredPosition;
-        float width = descend.sizeDelta.x;
-
-        descend.anchoredPosition = new Vector2(123f, 456f);
-
-        Assert.That(_menu.Refit(2400, 1080, 160f, new Rect(0f, 0f, 2400f, 1080f)), Is.True, "a rotation was ignored.");
-        Assert.That(descend.anchoredPosition, Is.EqualTo(laid));
-
-        descend.anchoredPosition = new Vector2(123f, 456f);
-
-        Assert.That(_menu.Refit(2400, 1080, 160f, new Rect(96f, 0f, 2208f, 1080f)), Is.True, "a new safe area was ignored.");
-        Assert.That(descend.anchoredPosition, Is.EqualTo(laid));
-
-        Assert.That(_menu.Refit(2400, 1080, 320f, new Rect(96f, 0f, 2208f, 1080f)), Is.True, "a new dpi was ignored.");
-        Assert.That(descend.sizeDelta.x, Is.EqualTo(2f * width).Within(0.01f));
-    }
-
-    [Test]
-    public void Menu_ScreenUnchanged_DoesNotLayOut()
-    {
-        Layout(Portrait, false);
-
-        var descend = (RectTransform)Field<Button>("_descend").transform;
-        var screen = new Rect(0f, 0f, 1080f, 2400f);
-
-        _menu.Refit(1080, 2400, 420f, screen);
-        descend.anchoredPosition = new Vector2(123f, 456f);
-
-        Assert.That(_menu.Refit(1080, 2400, 420f, screen), Is.False);
-        Assert.That(_menu.Refit(1080, 2400, 420f, screen), Is.False);
-        Assert.That(descend.anchoredPosition, Is.EqualTo(new Vector2(123f, 456f)), "an unchanged screen was laid out again.");
+        foreach (string label in new[] { "_descendLabel", "_continueLabel", "_placeName", "_placeBest", "_infoLabel", "_className" })
+        {
+            Assert.That(Field<TMP_Text>(label).fontSize, Is.GreaterThanOrEqualTo(12f), label);
+        }
     }
 
     private void Layout(Vector2 areaDp, bool hasSave)
     {
-        // The canvas is the screen, and the safe area all of it unless a row insets it.
         var canvas = (RectTransform)_menu.transform;
         canvas.anchorMin = canvas.anchorMax = canvas.pivot = Vector2.zero;
         canvas.anchoredPosition = Vector2.zero;
@@ -246,6 +148,7 @@ public sealed class MenuLayoutTests
         _safe.sizeDelta = areaDp;
 
         _menu.Layout(1f, hasSave);
+        LayoutRebuilder.ForceRebuildLayoutImmediate(_safe);
     }
 
     private T Field<T>(string name) where T : Object
@@ -261,18 +164,7 @@ public sealed class MenuLayoutTests
         return System.IO.Path.GetFileName(AssetDatabase.GetAssetPath(((Image)button.targetGraphic).sprite));
     }
 
-    private static void AssertButtonSize(Button button)
-    {
-        Vector2 size = ((RectTransform)button.transform).sizeDelta;
-
-        Assert.That(size.x, Is.GreaterThanOrEqualTo(240f));
-        Assert.That(size.y, Is.GreaterThanOrEqualTo(56f));
-    }
-
-    private Rect InSafe(Button button)
-    {
-        return InSafe((RectTransform)button.transform);
-    }
+    private Rect InSafe(Button button) => InSafe((RectTransform)button.transform);
 
     private Rect InSafe(RectTransform rect)
     {

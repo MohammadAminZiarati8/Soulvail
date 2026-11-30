@@ -138,6 +138,8 @@ MonoBehaviour:
     _text: Play
   - _key: ui.menu.continue
     _text: Continue
+  - _key: ui.menu.continue.stage
+    _text: "Continue \xB7 Stage {0}"
   - _key: ui.tab.heroes
     _text: Heroes
   - _key: ui.tab.play
@@ -146,6 +148,8 @@ MonoBehaviour:
     _text: Places
   - _key: ui.home.best
     _text: 'Best: stage {0}'
+  - _key: ui.home.info
+    _text: "Info \u203A"
   - _key: ui.heroes.title
     _text: Heroes
   - _key: ui.heroes.picked

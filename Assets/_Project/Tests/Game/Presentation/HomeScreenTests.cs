@@ -198,7 +198,7 @@ public sealed class HomeScreenTests
         Assert.That(Field<TabBar>("_tabs").Current, Is.EqualTo(Tab.Places));
 
         Field<Button>("_classCard").onClick.Invoke();
-        Assert.That(Field<HeroGrid>("_heroes").gameObject.activeSelf, Is.True);
+        Assert.That(Field<HeroesTabPresenter>("_heroesTab").gameObject.activeSelf, Is.True);
         Assert.That(Field<TabBar>("_tabs").Current, Is.EqualTo(Tab.Heroes));
         Assert.That(_pending.IsSet, Is.False);
     }

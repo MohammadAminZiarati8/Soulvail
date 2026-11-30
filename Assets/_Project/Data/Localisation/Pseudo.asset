@@ -169,6 +169,12 @@ MonoBehaviour:
     _text: "[H\xE9r\xF4\xE9s \xB7\xB7\xB7]"
   - _key: ui.heroes.picked
     _text: "[P\xEE\xE7k\xE9d \xB7\xB7\xB7]"
+  - _key: ui.heroes.select
+    _text: "[S\xE9l\xE9\xE7t \xB7\xB7\xB7]"
+  - _key: ui.heroes.ready
+    _text: "[R\xE9\xE1d\xFD \xB7\xB7]"
+  - _key: ui.heroes.locked
+    _text: "[L\xF4\xE7k\xE9d \xB7\xB7\xB7]"
   - _key: ui.places.title
     _text: "[Pl\xE1\xE7\xE9s \xB7\xB7\xB7]"
   - _key: ui.places.best

@@ -74,7 +74,10 @@ namespace Soulvail.Game.Presentation
         [SerializeField] private TMP_Text _className;
 
         [Header("Other Tabs")]
-        [Tooltip("The Heroes tab's grid (UI-11f), a child of Safe under the tab bar. Off until the tab is tapped.")]
+        [Tooltip("The redesigned Heroes tab (UI-13b), a child of Safe between MenuTopBar and TabBar.")]
+        [SerializeField] private HeroesTabPresenter _heroesTab;
+
+        [Tooltip("The legacy Heroes tab grid (UI-11f), kept for compatibility tests until removed.")]
         [SerializeField] private HeroGrid _heroes;
 
         [Tooltip("The Places tab's column (UI-11g), a child of Safe under the tab bar. Off until the tab is tapped.")]
@@ -239,6 +242,18 @@ namespace Soulvail.Game.Presentation
 
             _classSelect.Picked += OnPicked;
 
+            if (_heroesTab != null)
+            {
+                if (_catalog != null && _profile != null)
+                {
+                    _heroesTab.Configure(_catalog, _profile, _roster, _preview, _looks, _localizer);
+                }
+
+                _heroesTab.Picked += OnHeroTabPicked;
+                _heroesTab.Unlocked += OnHeroTabUnlocked;
+                _heroesTab.Hide();
+            }
+
             if (_heroes != null)
             {
                 if (_catalog != null)
@@ -289,11 +304,7 @@ namespace Soulvail.Game.Presentation
         /// </summary>
         public void Draw()
         {
-            if (_topBar != null)
-            {
-                int shards = _profile is null ? 0 : _profile.Current.Shards;
-                _topBar.Show(Localize(TitleKey), shards);
-            }
+            RefreshTopBar();
 
             if (_catalog is null || _profile is null)
             {
@@ -391,7 +402,7 @@ namespace Soulvail.Game.Presentation
 
             _classSelectWasOpen = open;
 
-            if (_bodyDirty && !open)
+            if (_bodyDirty && !open && IsPlayTabActive())
             {
                 _bodyDirty = false;
                 ShowBody();
@@ -494,6 +505,12 @@ namespace Soulvail.Game.Presentation
                 _classSelect.Picked -= OnPicked;
             }
 
+            if (_heroesTab != null)
+            {
+                _heroesTab.Picked -= OnHeroTabPicked;
+                _heroesTab.Unlocked -= OnHeroTabUnlocked;
+            }
+
             if (_heroes != null)
             {
                 _heroes.Tapped -= OnHeroTapped;
@@ -528,11 +545,12 @@ namespace Soulvail.Game.Presentation
 
         private bool IsPlayTabActive()
         {
+            bool heroesTabOpen = _heroesTab != null && _heroesTab.gameObject.activeSelf;
             bool heroesOpen = _heroes != null && _heroes.gameObject.activeSelf;
             bool placesOpen = _places != null && _places.gameObject.activeSelf;
             bool classOpen = _classSelect != null && _classSelect.IsOpen;
 
-            return !heroesOpen && !placesOpen && !classOpen;
+            return !heroesTabOpen && !heroesOpen && !placesOpen && !classOpen;
         }
 
         private void OnTab(Tab tab)
@@ -551,10 +569,42 @@ namespace Soulvail.Game.Presentation
             }
         }
 
-        /// <summary>The Heroes tab and the Info pill: the grid of every class on the roster (UI-11f).</summary>
+        /// <summary>The Heroes tab and the Info pill: unified roster, 3D stage, and detail card (UI-13b).</summary>
         private void OpenHeroes()
         {
-            if (_heroes == null || _catalog is null || _profile is null)
+            if (_catalog is null || _profile is null)
+            {
+                return;
+            }
+
+            if (_heroesTab != null)
+            {
+                if (_playTab != null)
+                {
+                    _playTab.SetActive(false);
+                }
+
+                if (_places != null)
+                {
+                    _places.Hide();
+                }
+
+                if (_heroes != null)
+                {
+                    _heroes.Hide();
+                }
+
+                _heroesTab.Open(SelectedCharacter);
+
+                if (_tabs != null)
+                {
+                    _tabs.Show(Tab.Heroes);
+                }
+
+                return;
+            }
+
+            if (_heroes == null)
             {
                 return;
             }
@@ -581,6 +631,11 @@ namespace Soulvail.Game.Presentation
         /// <summary>The Play tab proper: stage up, other tabs down, Play tab lit.</summary>
         private void ShowHome()
         {
+            if (_heroesTab != null)
+            {
+                _heroesTab.Hide();
+            }
+
             if (_heroes != null)
             {
                 _heroes.Hide();
@@ -602,6 +657,30 @@ namespace Soulvail.Game.Presentation
             }
 
             _bodyDirty = true;
+        }
+
+        private void RefreshTopBar()
+        {
+            if (_topBar == null)
+            {
+                return;
+            }
+
+            int shards = _profile is null ? 0 : _profile.Current.Shards;
+            _topBar.Show(Localize(TitleKey), shards);
+        }
+
+        /// <summary>Select on the Heroes tab saved a pick: home again, drawn with it (UI-13b).</summary>
+        private void OnHeroTabPicked(ContentId characterId)
+        {
+            ShowHome();
+            Draw();
+        }
+
+        /// <summary>Unlock on the Heroes tab spent Shards: refresh the top bar balance (UI-13b).</summary>
+        private void OnHeroTabUnlocked()
+        {
+            RefreshTopBar();
         }
 
         /// <summary>A hero card was tapped: the character page opens on that class.</summary>
@@ -631,6 +710,11 @@ namespace Soulvail.Game.Presentation
             if (_playTab != null)
             {
                 _playTab.SetActive(false);
+            }
+
+            if (_heroesTab != null)
+            {
+                _heroesTab.Hide();
             }
 
             if (_heroes != null)

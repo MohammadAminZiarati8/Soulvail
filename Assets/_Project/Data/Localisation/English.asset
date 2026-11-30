@@ -154,6 +154,12 @@ MonoBehaviour:
     _text: Heroes
   - _key: ui.heroes.picked
     _text: Picked
+  - _key: ui.heroes.select
+    _text: Select
+  - _key: ui.heroes.ready
+    _text: Ready
+  - _key: ui.heroes.locked
+    _text: Locked
   - _key: ui.places.title
     _text: Places
   - _key: ui.places.best

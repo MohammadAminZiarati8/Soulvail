@@ -913,6 +913,15 @@ After SS-09e, use DT-01 at Sunscar stage 9. Check Idle, Walk, Bite, Hit and Deat
 
 - [ ] **[device]** Check the staff launch and moving fire in portrait in the Dunes. Break the Priest ward and check that the green channel cue disappears on a hit.
 
+- [ ] **SS-18b [device, after SS-18c]** In the stage-20 Colossus fight, check the start mark, both sweep directions, and the Stone Stomp disc edge in portrait through the Dunes sandstorm.
+
+- [ ] **SS-18c [device]** DT-01 Sunscar Stage 20 as Ranger. In the live portrait fight at normal camera scale, check that the start marker, forward and return sweep directions, and Stone Stomp's clear edge read through the Dunes sandstorm.
+
+- **SS-18d (device)** — In Sunscar Stage 20 at the normal portrait camera scale, check that the right forearm wedge and recessed chest dial read against the Dunes sand.
+
+- **SS-18e [Android]** In Sunscar stage 20, check that the TRELLIS chest dial, wedge and stone finish read at the usual portrait camera distance. Look for texture seams on the wrist and ankles during both sweeps and the stomp.
+
+
 - [ ] SS-19a (after SS-19d) — Play Sunscar stage 25. Dodge the fixed Shove lane and Pounce disc, bait two separately warned landings below 33%, and cross behind her during recovery to check smooth turning.
 
 - **SS-19b, after SS-19d [Editor]** — Kill one member of a two-vulture brood, then the other. Check that the first death leaves her aloft, cover stops a spear, and the last death opens the full dive warning. Roll through one landing and dodge another. Check that the next Brood Call waits 18 s from landing and an idle opening.
@@ -931,6 +940,7 @@ After SS-09e, use DT-01 at Sunscar stage 9. Check Idle, Walk, Bite, Hit and Deat
 
 - SS-19f [Editor] Start Sunscar 25 through DT-01. Check the 2,080 HP and larger silhouette, then watch the shadow orbit during a feather tell and lead into the marked landing.
 - SS-19f [device] Check ground pounce and dive warnings at normal camera scale.
+
 
 - [ ] **SS-19g [Editor]** Start Sunscar Stage 25 through DT-01. Step clear of Feather Rain, then finish the last brood during another warning. Check the locked rim, falling feathers and immediate Carrion Dive warning.
 - [ ] **SS-19g [device]** Check that the Feather Rain circle and brood dive lane are both readable when their warnings overlap.
@@ -965,6 +975,7 @@ After SS-09e, use DT-01 at Sunscar stage 9. Check Idle, Walk, Bite, Hit and Deat
 
 - **SS-21c, portrait phone.** DT-01 Sunscar Stage 30. Escape the King's spin at normal run speed with roll on cooldown, then punish the 1.60 s recovery, including on Oathbound. Check that the moving ring, low blade ribbon and repeated rim flashes read distinctly from Reclaim's single flash.
 
+
 ### Buried King follow-up (2026-11-23)
 
 - Portrait phone. Check the 8 m lane and landing circle for readability at the edge of the portrait view. Dodge the leap, landing swing and pursuit spin without rolling, and confirm the swing and spin leave a usable melee punish window with Oathbound. Check that repeat spins are easy to distinguish from the planted landing swing.
@@ -972,6 +983,7 @@ After SS-09e, use DT-01 at Sunscar stage 9. Check Idle, Walk, Bite, Hit and Deat
 ### Buried King fixed rotation (Stage 30)
 - DT-01 on a portrait phone: check tell readability near cover and arena edges, particularly the landing circle, sword return and moving Spin.
 - Dodge the chains at walking speed without rolling. Confirm Oathbound can reach and hit during each recovery.
+
 
 ## LV-03c — DT-01 campaign test start
 
@@ -990,3 +1002,5 @@ After SS-09e, use DT-01 at Sunscar stage 9. Check Idle, Walk, Bite, Hit and Deat
 
 - **[Editor]** Play stage 25 and compare the Matriarch against both summoned vultures through flight and the two landings.
 - **[Device]** Check that the boss silhouette and full dive rim read at normal portrait camera scale.
+
+- **[UI-14a, Editor]** Open `Menu.unity`, enter Play Mode: verify floating outlined `SOULVAIL`, Settings gear icon, `RANGER` + `Ranged • Info ›` below pedestal, `THE JUNGLE` card with thumbnail above `CONTINUE`/`PLAY`, and cyan top strip on `Play`.

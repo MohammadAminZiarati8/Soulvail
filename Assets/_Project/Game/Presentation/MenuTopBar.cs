@@ -39,20 +39,25 @@ namespace Soulvail.Game.Presentation
             }
         }
 
-        /// <summary>Writes <paramref name="title"/> and <paramref name="shards"/> in <see cref="Palette.Essence"/>.</summary>
+        /// <summary>Writes <paramref name="title"/> uppercase and <paramref name="shards"/> in <see cref="Palette.Essence"/>.</summary>
         public void Show(string title, int shards)
         {
             Wire();
-
-            if (_title != null)
-            {
-                _title.text = title ?? string.Empty;
-            }
+            SetTitle(title);
 
             if (_shards != null)
             {
                 _shards.text = shards.ToString();
                 _shards.color = Palette.Essence;
+            }
+        }
+
+        /// <summary>Updates the displayed title uppercase without changing the Shard balance.</summary>
+        public void SetTitle(string title)
+        {
+            if (_title != null)
+            {
+                _title.text = string.IsNullOrEmpty(title) ? string.Empty : title.ToUpperInvariant();
             }
         }
 

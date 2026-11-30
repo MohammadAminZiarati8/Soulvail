@@ -134,6 +134,26 @@ public sealed class MenuLayoutTests
         }
     }
 
+    [Test]
+    public void MenuLayout_PlayTab_PlacesCardAboveButtonsAndRoleInfoBelowName()
+    {
+        Layout(Portrait, true);
+
+        Rect placeCard = InSafe(Field<Button>("_placeCard"));
+        Rect cont = InSafe(Field<Button>("_continue"));
+        Rect play = InSafe(Field<Button>("_descend"));
+        Rect className = InSafe(Field<TMP_Text>("_className").rectTransform);
+        Rect classCard = InSafe(Field<Button>("_classCard"));
+
+        Assert.That(placeCard.center.y, Is.GreaterThan(cont.center.y));
+        Assert.That(cont.center.y, Is.GreaterThan(play.center.y));
+        Assert.That(className.center.y, Is.GreaterThan(classCard.center.y));
+        Assert.That(classCard.center.y, Is.GreaterThan(placeCard.center.y));
+        Assert.That(className.center.x, Is.EqualTo(Portrait.x * 0.5f).Within(0.01f));
+        Assert.That(classCard.center.x, Is.EqualTo(Portrait.x * 0.5f).Within(0.01f));
+        Assert.That(placeCard.center.x, Is.EqualTo(Portrait.x * 0.5f).Within(0.01f));
+    }
+
     private void Layout(Vector2 areaDp, bool hasSave)
     {
         var canvas = (RectTransform)_menu.transform;

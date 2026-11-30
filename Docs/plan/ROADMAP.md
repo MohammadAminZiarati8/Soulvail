@@ -312,8 +312,6 @@ SS-16d verified locked tells and broke and restored authored cover with the real
 - [x] **SS-18f** — Stage 20 difficulty, Sundial Ray and stomp payoff (M)
 - [x] **SS-18g** — Breakable Colossus shoulder plates and phase repairs (M)
 
-Sunscar's remaining bosses are stages 25 and 30, one at a time on the owner's go. Balance target: level 30 after stage 24, with at most one level earned per boss. The regular waves set the full-clear XP budgets. The XP curve and boss rewards need a separate tuning pass to reach that target.
-
 **The Carrion Matriarch, Sunscar's stage-25 boss** ([GD §9.7](../GameDesign.md#97-the-sunscar--stage-25-the-carrion-matriarch)). Stage 25 uses the owner-supplied sculpt on the existing vulture rig.
 
 - [x] **SS-19a** — Ruin Shove, Carrion Pounce and smooth turns (M)
@@ -336,6 +334,8 @@ Sunscar's remaining bosses are stages 25 and 30, one at a time on the owner's go
 
 - [x] **SS-22a** — Paired bombardier lobs (S)
 - [x] **SS-22b** — Harder enemy variants debut at 21, 23 and 24 (M)
+
+Balance target: level 30 after stage 24, with at most one level earned per boss. The regular waves set the full-clear XP budgets. The XP curve and boss rewards need a separate tuning pass to reach that target.
 
 **The Mossguard Warlord, stage 15's boss** (owner, 2026-11-01; design [GD §9.1–9.2](../GameDesign.md)). Specs in [tasks/](tasks/); each built only on the owner's go, one at a time, in this order (15e may go any time before 15f). Playtestable from JG-15g with DT-01's test start at stage 15.
 
@@ -439,6 +439,8 @@ Sunscar's remaining bosses are stages 25 and 30, one at a time on the owner's go
 - [x] **LV-02c** — Overflow leaves core and the modes; old saves still load (M)
 - [x] **LV-02d** — Marksman ranks merge to fit 29 points; over-rank saves refunded (S)
 
+**Shared campaign XP progression.** Build in order on the owner's go. LV-03d also follows SS-22b.
+
 - [x] **LV-03a** — Shared XP policy and boss rewards (M)
 - [x] **LV-03b** — Exact regular-stage budgets, including brood (M)
 - [x] **LV-03c** — Replay shared progression for DT-01 (S)
@@ -451,3 +453,10 @@ Sunscar's remaining bosses are stages 25 and 30, one at a time on the owner's go
 - [x] **FX-03** — Auto-aim skips enemies behind cover (M)
 - [x] **FX-04** — Ground warnings stay above the floor (S)
 - [x] **FX-05** — Killshot wind-up grants immunity (M)
+
+**Menu UI polish** (owner, 2026-12-01; design [soulvail_ui_prototype.html](file:///C:/Users/mazia/.gemini/antigravity/brain/eab80583-4e1a-41f2-be8e-c998cb6eba2d/soulvail_ui_prototype.html)). Align `Menu.unity` and its presenters with the prototype and sample mockups.
+
+- [x] **UI-14a** — Menu shell and Play tab visual polish (M)
+- [ ] **UI-14b** — [Heroes tab polish and 360° pedestal stage](tasks/UI-14b-heroes-polish.md) (S)
+- [ ] **UI-14c** — [Places tab polish and compact cards](tasks/UI-14c-places-polish.md) (S)
+

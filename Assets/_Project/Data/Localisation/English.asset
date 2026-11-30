@@ -150,6 +150,8 @@ MonoBehaviour:
     _text: 'Best: stage {0}'
   - _key: ui.home.info
     _text: "Info \u203A"
+  - _key: ui.home.roleInfo
+    _text: "{0} \u2022 Info \u203A"
   - _key: ui.heroes.title
     _text: Heroes
   - _key: ui.heroes.picked

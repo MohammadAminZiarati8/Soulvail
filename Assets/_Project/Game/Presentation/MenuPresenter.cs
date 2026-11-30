@@ -29,11 +29,16 @@ namespace Soulvail.Game.Presentation
         public const float DegreesPerPixel = 0.5f;
 
         private static readonly LocKey TitleKey = new LocKey("ui.app.title");
+        private static readonly LocKey HeroesTitleKey = new LocKey("ui.heroes.title");
+        private static readonly LocKey PlacesTitleKey = new LocKey("ui.places.title");
         private static readonly LocKey PlayKey = new LocKey("ui.menu.play");
         private static readonly LocKey ContinueKey = new LocKey("ui.menu.continue");
         private static readonly LocKey ContinueStageKey = new LocKey("ui.menu.continue.stage");
         private static readonly LocKey BestKey = new LocKey("ui.home.best");
         private static readonly LocKey InfoKey = new LocKey("ui.home.info");
+        private static readonly LocKey RoleInfoKey = new LocKey("ui.home.roleInfo");
+        private static readonly LocKey RangedKey = new LocKey("ui.classselect.role.ranged");
+        private static readonly LocKey MeleeKey = new LocKey("ui.classselect.role.melee");
 
         private const int FallbackPreviewPx = 512;
 
@@ -58,6 +63,7 @@ namespace Soulvail.Game.Presentation
         [Tooltip("The Place pill: tapping it opens the Places tab.")]
         [SerializeField] private Button _placeCard;
 
+        [SerializeField] private Image _placeArt;
         [SerializeField] private TMP_Text _placeName;
 
         [Tooltip("\"Best: stage N\", off when the best is 0.")]
@@ -324,15 +330,30 @@ namespace Soulvail.Game.Presentation
                 _placeName.text = _localizer.Get(mode.NameKey);
             }
 
+            if (_placeArt != null)
+            {
+                Sprite art = _pictures?.For(SelectedMode);
+                _placeArt.sprite = art;
+                _placeArt.enabled = art != null;
+            }
+
             if (_placeBest != null)
             {
                 _placeBest.gameObject.SetActive(best > 0);
                 _placeBest.text = best > 0 ? _localizer.Format(BestKey, best) : string.Empty;
             }
 
+            CharacterSpec character = _catalog.Character(SelectedCharacter);
+
             if (_className != null)
             {
-                _className.text = _localizer.Get(_catalog.Character(SelectedCharacter).NameKey);
+                _className.text = _localizer.Get(character.NameKey);
+            }
+
+            if (_infoLabel != null)
+            {
+                string role = Localize(character.Weapon.Kind == WeaponKind.Cone ? MeleeKey : RangedKey);
+                _infoLabel.text = _localizer.Format(RoleInfoKey, role);
             }
 
             _bodyDirty = true;
@@ -596,6 +617,8 @@ namespace Soulvail.Game.Presentation
                     _tabs.Show(Tab.Heroes);
                 }
 
+                _topBar?.SetTitle(Localize(HeroesTitleKey));
+
                 return;
             }
 
@@ -621,6 +644,8 @@ namespace Soulvail.Game.Presentation
             {
                 _tabs.Show(Tab.Heroes);
             }
+
+            _topBar?.SetTitle(Localize(HeroesTitleKey));
         }
 
         /// <summary>The Play tab proper: stage up, other tabs down, Play tab lit.</summary>
@@ -650,6 +675,8 @@ namespace Soulvail.Game.Presentation
             {
                 _tabs.Show(Tab.Play);
             }
+
+            _topBar?.SetTitle(Localize(TitleKey));
 
             _bodyDirty = true;
         }
@@ -723,6 +750,8 @@ namespace Soulvail.Game.Presentation
             {
                 _tabs.Show(Tab.Places);
             }
+
+            _topBar?.SetTitle(Localize(PlacesTitleKey));
         }
 
         /// <summary>An open place was tapped: it becomes the pick, with the current class, and home shows it.</summary>

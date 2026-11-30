@@ -165,6 +165,8 @@ MonoBehaviour:
     _text: "[B\xE9st: st\xE1g\xE9 {0} \xB7\xB7\xB7\xB7\xB7\xB7]"
   - _key: ui.home.info
     _text: "[\xCE\xF1f\xF4 \u203A \xB7\xB7]"
+  - _key: ui.home.roleInfo
+    _text: "[{0} \u2022 \xCE\xF1f\xF4 \u203A \xB7\xB7]"
   - _key: ui.heroes.title
     _text: "[H\xE9r\xF4\xE9s \xB7\xB7\xB7]"
   - _key: ui.heroes.picked

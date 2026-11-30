@@ -116,7 +116,7 @@ public sealed class HomeScreenTests
         var shards = (TMP_Text)serialized.FindProperty("_shards").objectReferenceValue;
         var settings = (Button)serialized.FindProperty("_settings").objectReferenceValue;
 
-        Assert.That(title.text, Is.EqualTo("Soulvail"));
+        Assert.That(title.text, Is.EqualTo("SOULVAIL"));
         Assert.That(shards.text, Is.EqualTo("240"));
         Assert.That(shards.color, Is.EqualTo(Palette.Essence));
 
@@ -125,6 +125,23 @@ public sealed class HomeScreenTests
         settings.onClick.Invoke();
 
         Assert.That(taps, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void MenuTopBar_SetTitle_UpdatesTitleWithoutChangingShards()
+    {
+        Enable();
+
+        var topBar = Field<MenuTopBar>("_topBar");
+        var serialized = new SerializedObject(topBar);
+        var title = (TMP_Text)serialized.FindProperty("_title").objectReferenceValue;
+        var shards = (TMP_Text)serialized.FindProperty("_shards").objectReferenceValue;
+
+        topBar.Show("SOULVAIL", 240);
+        topBar.SetTitle("HEROES");
+
+        Assert.That(title.text, Is.EqualTo("HEROES"));
+        Assert.That(shards.text, Is.EqualTo("240"));
     }
 
     // ---- Rule 2: TabBar --------------------------------------------------------------------------
@@ -149,6 +166,51 @@ public sealed class HomeScreenTests
             Assert.That(labels[i].text, Does.Not.Contain("ACTIVE"));
             Assert.That(tabs[i].GetComponentsInChildren<TMP_Text>(true).Length, Is.EqualTo(1));
         }
+    }
+
+    [Test]
+    public void TabBar_Show_LightsOnlyActiveAccentBarAndLabel()
+    {
+        Enable();
+
+        var bar = Field<TabBar>("_tabs");
+        bar.Show(Tab.Heroes);
+
+        var accentBars = (Image[])typeof(TabBar).GetField("_accentBars", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(bar);
+        TMP_Text[] labels = Labels(bar);
+
+        Assert.That(accentBars, Is.Not.Null.And.Length.EqualTo(3));
+
+        for (int i = 0; i < 3; i++)
+        {
+            bool on = i == (int)Tab.Heroes;
+            Assert.That(accentBars[i].gameObject.activeSelf, Is.EqualTo(on));
+            Assert.That(labels[i].color, Is.EqualTo(on ? Palette.Player : Palette.Neutral));
+
+            if (on)
+            {
+                Assert.That(accentBars[i].color, Is.EqualTo(Palette.Player));
+            }
+        }
+    }
+
+    [Test]
+    public void MenuPresenter_OnTab_UpdatesTopBarTitle()
+    {
+        Enable();
+
+        var topBar = Field<MenuTopBar>("_topBar");
+        var title = (TMP_Text)new SerializedObject(topBar).FindProperty("_title").objectReferenceValue;
+        Button[] tabs = Tabs(Field<TabBar>("_tabs"));
+
+        tabs[(int)Tab.Heroes].onClick.Invoke();
+        Assert.That(title.text, Is.EqualTo("HEROES"));
+
+        tabs[(int)Tab.Places].onClick.Invoke();
+        Assert.That(title.text, Is.EqualTo("PLACES"));
+
+        tabs[(int)Tab.Play].onClick.Invoke();
+        Assert.That(title.text, Is.EqualTo("SOULVAIL"));
     }
 
     // ---- Rule 3: Play stage drag & Info pill -----------------------------------------------------
@@ -191,7 +253,7 @@ public sealed class HomeScreenTests
         Assert.That(Field<TMP_Text>("_placeName").text, Is.EqualTo("Jungle"));
         Assert.That(Field<TMP_Text>("_placeBest").gameObject.activeSelf, Is.True);
         Assert.That(Field<TMP_Text>("_placeBest").text, Is.EqualTo("Best: stage 12"));
-        Assert.That(Field<TMP_Text>("_infoLabel").text, Is.EqualTo("Info \u203A"));
+        Assert.That(Field<TMP_Text>("_infoLabel").text, Is.EqualTo("Ranged \u2022 Info \u203A"));
 
         Field<Button>("_placeCard").onClick.Invoke();
         Assert.That(Field<PlaceList>("_places").gameObject.activeSelf, Is.True);
@@ -209,6 +271,30 @@ public sealed class HomeScreenTests
         Enable();
 
         Assert.That(Field<TMP_Text>("_placeBest").gameObject.activeSelf, Is.False);
+    }
+
+    [Test]
+    public void MenuPresenter_Draw_FormatsRoleInfoAndPlaceThumbnail()
+    {
+        Sprite jungleSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/UI/Home/PlaceCard_Jungle.png");
+        Assert.That(jungleSprite, Is.Not.Null);
+
+        Enable(new PlaceLookBook(new Dictionary<ContentId, Sprite> { [Jungle] = jungleSprite }));
+
+        var placeArt = Field<Image>("_placeArt");
+        Assert.That(Field<TMP_Text>("_infoLabel").text, Is.EqualTo("Ranged \u2022 Info \u203A"));
+        Assert.That(placeArt.sprite, Is.SameAs(jungleSprite));
+        Assert.That(placeArt.enabled, Is.True);
+    }
+
+    [Test]
+    public void MenuPresenter_Draw_MissingPlaceArt_DoesNotThrow()
+    {
+        Enable(new PlaceLookBook(new Dictionary<ContentId, Sprite>()));
+
+        var placeArt = Field<Image>("_placeArt");
+        Assert.That(() => _menu.Draw(), Throws.Nothing);
+        Assert.That(placeArt.enabled, Is.False);
     }
 
     // ---- Rule 5: Play and Continue ---------------------------------------------------------------
@@ -291,7 +377,7 @@ public sealed class HomeScreenTests
 
     // ---- Fixture ---------------------------------------------------------------------------------
 
-    private void Enable()
+    private void Enable(PlaceLookBook places = null)
     {
         _menu.Construct(
             _pending,
@@ -301,7 +387,8 @@ public sealed class HomeScreenTests
             _catalog,
             _profiles,
             _roster,
-            FindPreview());
+            FindPreview(),
+            places: places);
 
         typeof(MenuPresenter).GetMethod("OnEnable", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(_menu, null);
 

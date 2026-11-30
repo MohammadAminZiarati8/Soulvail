@@ -9,9 +9,9 @@ _2026-11-25._
 | | |
 |---|---|
 | **Milestone** | M0–M6 tagged. |
-| **Last built** | SS-19e Carrion Matriarch final model. |
-| **Next task** | Awaiting owner's go. |
-| **Verified** | EditMode 7388/7480, 0 fail, 1 inconcl., 91 skip. |
+| **Last built** | UI-14a Menu shell and Play tab visual polish. |
+| **Next task** | UI-14b Heroes tab polish and 360° pedestal stage. |
+| **Verified** | EditMode suite not run (Unity Editor unreachable); `dotnet format` clean. |
 
 ## What works
 
@@ -38,6 +38,7 @@ Duneclaw 5: 1000 HP, DT-01 L8 81.60 s. 3 scorplings 66–33%, portal 6. Slabs pi
 Duneclaw turns 360°/s. Tells stay locked.
 Shardback 10: 1025 HP, DT-01 L16 92.37 s. 5.5 m burst, smooth turns, 3 pillars, 2 beetles 66–33%, portal 11.
 Hierophant 15: 2100 HP, 2.2×. 7 m fire, double Seals below 33%. Jackals recur 18 s. Ward halves hits, breaks 5 s. Priest heal 105 HP once. DT-01 414.85 s, Quick Draw 411.99 s.
+Colossus: TRELLIS, 2800 HP, Ray, 120 HP plates, 22% guard. 3 s repairs at 66/33%. Seed 12 L29: 192.93 s.
 Skirmisher runs/fires: Ricochet 11/Second Wind 14 (roll guard/pips)/Whirlwind 17/Storm Run 20.
 
 Beastmaster: axes/1.2 s, stationary, cover blocks; Swift Hands.
@@ -60,7 +61,7 @@ Pet guard hits: back/side; hawk always.
 3. Boundary bolts leave bodies. Pooled Bind/Move snap without autoSyncTransforms.
 4. Sanctum 1 frame late; Wight undamageable; Knight Charge root snaps 0.22 m.
 5. HUD ~15 draws; no PlayMode Continue test; low disk; bosses unprofiled.
-6. Mother's pod Frogs survive phases (JG-12h); unload restores broken cover (MK-02b).
+6. Pod Frogs survive phases (JG-12h), unload restores cover (MK-02b).
 7. RangerSandbox: no IRunSession/EnemyViews.
 8. Warlord dissolve shows unpainted atlas.
 9. Apex animator warns during PlayMode prewarm.

@@ -28,6 +28,8 @@ namespace Soulvail.Game.Presentation
         public const float HeightDp = 72f;
 
         private const float PressedGrey = 0.8f;
+        private static readonly Color ActivePlateColor = new Color(0x1A / 255f, 0x28 / 255f, 0x32 / 255f, 1f);
+        private static readonly Color InactivePlateColor = new Color(0f, 0f, 0f, 0f);
 
         private static readonly LocKey[] Keys =
         {
@@ -40,6 +42,12 @@ namespace Soulvail.Game.Presentation
         [SerializeField] private Button[] _tabs = new Button[3];
 
         [SerializeField] private TMP_Text[] _labels = new TMP_Text[3];
+
+        [Tooltip("Top accent strips for Heroes, Play, Places — only the active tab's strip is enabled.")]
+        [SerializeField] private Image[] _accentBars = new Image[3];
+
+        [Tooltip("Background plates for Heroes, Play, Places — lit on the active tab.")]
+        [SerializeField] private Image[] _activePlates = new Image[3];
 
         [Tooltip("The bar's own Image, wearing TabBar_Plate.")]
         [SerializeField] private Image _plate;
@@ -135,6 +143,21 @@ namespace Soulvail.Game.Presentation
                 if (i < _labels.Length && _labels[i] != null)
                 {
                     _labels[i].color = lit ? Palette.Player : Palette.Neutral;
+                }
+
+                if (_accentBars != null && i < _accentBars.Length && _accentBars[i] != null)
+                {
+                    _accentBars[i].gameObject.SetActive(lit);
+                    _accentBars[i].color = Palette.Player;
+                }
+
+                Image activePlate = _activePlates != null && i < _activePlates.Length && _activePlates[i] != null
+                    ? _activePlates[i]
+                    : _tabs[i].GetComponent<Image>();
+
+                if (activePlate != null)
+                {
+                    activePlate.color = lit ? ActivePlateColor : InactivePlateColor;
                 }
             }
         }

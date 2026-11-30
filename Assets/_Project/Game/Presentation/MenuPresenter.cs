@@ -340,7 +340,7 @@ namespace Soulvail.Game.Presentation
 
         /// <summary>
         /// Dresses the <c>Play</c>/<c>Continue</c> buttons and forwards <paramref name="px"/> to the
-        /// un-redesigned <c>Heroes</c>/<c>Places</c> tabs until UI-13b/UI-13c.
+        /// legacy <c>Heroes</c> grid if present.
         /// </summary>
         public void Layout(float px, bool hasSave)
         {
@@ -350,11 +350,6 @@ namespace Soulvail.Game.Presentation
             if (_heroes != null)
             {
                 _heroes.Layout(px);
-            }
-
-            if (_places != null)
-            {
-                _places.Layout(px);
             }
         }
 
@@ -723,7 +718,6 @@ namespace Soulvail.Game.Presentation
             }
 
             _places.Show(_profile.Current, SelectedMode);
-            _places.Layout(1f);
 
             if (_tabs != null)
             {

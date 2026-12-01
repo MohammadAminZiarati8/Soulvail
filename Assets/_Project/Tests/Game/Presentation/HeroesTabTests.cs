@@ -250,6 +250,78 @@ public sealed class HeroesTabTests
         Assert.That(CtaButton().interactable, Is.False);
     }
 
+    // ---- UI-14b Rule 1: Inspected tile rim & label use Palette.Player, others Palette.Neutral --
+
+    [Test]
+    public void HeroStripView_Show_HighlightsInspectedInPlayerCyan()
+    {
+        var items = new[]
+        {
+            new HeroStripItem(Ranger, "Ranger", null, false, true, true, 0),
+            new HeroStripItem(Oathbound, "Oathbound", null, false, false, false, 150),
+            new HeroStripItem(Beastmaster, "Beastmaster", null, false, true, false, 0),
+            new HeroStripItem(Gravecaller, "Gravecaller", null, false, false, false, 0),
+        };
+
+        _strip.Show(items, Oathbound);
+
+        Assert.That(_strip.Tiles.Count, Is.EqualTo(4));
+
+        for (int i = 0; i < 4; i++)
+        {
+            Color expected = i == 1 ? Palette.Player : Palette.Neutral;
+            Assert.That(_strip.Tiles[i].Rim.gameObject.activeSelf, Is.EqualTo(i == 1));
+            Assert.That(_strip.Tiles[i].Rim.color, Is.EqualTo(expected));
+            Assert.That(_strip.Tiles[i].NameLabel.color, Is.EqualTo(expected));
+        }
+    }
+
+    // ---- UI-14b Rule 2: 360° rotate hint active iff CharacterLook.Body != null -----------------
+
+    [Test]
+    public void HeroesTabPresenter_Open_ShowsRotateHintOnlyWhenBodyPresent()
+    {
+        var dummyBody = new GameObject("DummyBody");
+        _made.Add(dummyBody);
+
+        var looks = new CharacterLookBook(new Dictionary<ContentId, CharacterLook>
+        {
+            [Ranger] = new CharacterLook(dummyBody),
+            [Oathbound] = default,
+        });
+
+        ContentCatalog catalog = Catalog(Character(RangerPath), Character(OathboundPath));
+        var roster = new ClassSelectRoster(new[] { Ranger, Oathbound });
+        _menu.Construct(_pending, _saved, _loader, _localizer, catalog, _profiles, roster, _preview, looks);
+        _tab.Configure(catalog, _profiles, roster, _preview, looks, _localizer);
+
+        var rotateHint = (GameObject)new SerializedObject(_tab).FindProperty("_rotateHint").objectReferenceValue;
+        Assert.That(rotateHint, Is.Not.Null, "HeroesTabPresenter._rotateHint is not wired in Menu.unity.");
+
+        _tab.Open(Ranger);
+        Assert.That(rotateHint.activeSelf, Is.True);
+
+        _tab.Open(Oathbound);
+        Assert.That(rotateHint.activeSelf, Is.False);
+    }
+
+    // ---- UI-14b Rule 3: PICKED badge active with Palette.Player text ----------------------------
+
+    [Test]
+    public void HeroDetailCard_Show_DisplaysPickedBadgeInPlayerColor()
+    {
+        CharacterSpec ranger = Character(RangerPath);
+        ContentCatalog catalog = Catalog(ranger);
+        var roster = new ClassSelectRoster(new[] { Ranger });
+        _profiles.Pick(Ranger, new ContentId("mode.jungle"));
+        ConfigureAndOpen(catalog, roster, Ranger);
+
+        var tag = (TMP_Text)new SerializedObject(_card).FindProperty("_tag").objectReferenceValue;
+        Assert.That(tag.gameObject.activeSelf, Is.True);
+        Assert.That(tag.text, Is.EqualTo("PICKED"));
+        Assert.That(tag.color, Is.EqualTo(Palette.Player));
+    }
+
     private void ConfigureAndOpen(ContentCatalog catalog, ClassSelectRoster roster, ContentId initial)
     {
         _menu.Construct(_pending, _saved, _loader, _localizer, catalog, _profiles, roster, _preview, _looks);

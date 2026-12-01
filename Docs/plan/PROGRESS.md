@@ -9,8 +9,8 @@ _2026-11-25._
 | | |
 |---|---|
 | **Milestone** | M0–M6 tagged. |
-| **Last built** | UI-14a Menu shell and Play tab visual polish. |
-| **Next task** | UI-14b Heroes tab polish and 360° pedestal stage. |
+| **Last built** | UI-14b Heroes tab polish and 360° pedestal stage. |
+| **Next task** | UI-14c Places tab polish and compact cards. |
 | **Verified** | EditMode suite not run (Unity Editor unreachable); `dotnet format` clean. |
 
 ## What works

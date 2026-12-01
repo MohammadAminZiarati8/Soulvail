@@ -40,6 +40,7 @@ namespace Soulvail.Game.Presentation
 
         [SerializeField] private HeroStripView _strip;
         [SerializeField] private RawImage _stagePreview;
+        [SerializeField] private GameObject _rotateHint;
         [SerializeField] private HeroDetailCard _detailCard;
 
         private ContentCatalog _catalog;
@@ -347,6 +348,7 @@ namespace Soulvail.Game.Presentation
         {
             if (_preview == null || _looks == null || _stagePreview == null || characterId.Value is null)
             {
+                SetRotateHint(false);
                 return;
             }
 
@@ -360,7 +362,17 @@ namespace Soulvail.Game.Presentation
                 usable ? Mathf.RoundToInt(size.x) : FallbackPreviewPx,
                 usable ? Mathf.RoundToInt(size.y) : FallbackPreviewPx);
             _stagePreview.texture = _preview.Texture;
-            _preview.Show(_looks.For(characterId));
+            CharacterLook look = _looks.For(characterId);
+            _preview.Show(look);
+            SetRotateHint(look.Body != null);
+        }
+
+        private void SetRotateHint(bool visible)
+        {
+            if (_rotateHint != null)
+            {
+                _rotateHint.SetActive(visible);
+            }
         }
 
         private IReadOnlyList<CharacterSpec> ShownCharacters() =>

@@ -111,7 +111,7 @@ namespace Soulvail.Game.Presentation
 
             tile.Rim.sprite = _frameSelected != null ? _frameSelected : _frame;
             tile.Rim.type = Image.Type.Sliced;
-            tile.Rim.color = isInspected ? Palette.Player : Color.white;
+            tile.Rim.color = isInspected ? Palette.Player : Palette.Neutral;
             tile.Rim.gameObject.SetActive(isInspected);
 
             tile.Portrait.sprite = item.Portrait;
@@ -121,17 +121,17 @@ namespace Soulvail.Game.Presentation
                 ? Color.white
                 : new Color(Palette.NodeLocked.r, Palette.NodeLocked.g, Palette.NodeLocked.b, LockedAlpha);
 
+            bool showPrice = !item.IsOwned && item.ShardPrice > 0;
             tile.Lock.sprite = _lockSprite;
             tile.Lock.enabled = _lockSprite != null;
-            tile.Lock.gameObject.SetActive(!item.IsOwned);
+            tile.Lock.gameObject.SetActive(!item.IsOwned && !showPrice);
 
-            bool showPrice = !item.IsOwned && item.ShardPrice > 0;
             tile.PriceBadge.SetActive(showPrice);
             tile.PriceLabel.text = showPrice ? item.ShardPrice.ToString() : string.Empty;
             tile.PriceLabel.color = Palette.Essence;
 
             tile.NameLabel.text = item.Name ?? string.Empty;
-            tile.NameLabel.color = item.IsOwned ? Palette.HudText : Palette.Neutral;
+            tile.NameLabel.color = isInspected ? Palette.Player : Palette.Neutral;
         }
 
         private static void EnsureLayout(RectTransform parent)
@@ -140,12 +140,12 @@ namespace Soulvail.Game.Presentation
             {
                 var layout = parent.gameObject.AddComponent<HorizontalLayoutGroup>();
                 layout.spacing = TileGapDp;
-                layout.childAlignment = TextAnchor.MiddleLeft;
+                layout.childAlignment = TextAnchor.MiddleCenter;
                 layout.childControlWidth = false;
                 layout.childControlHeight = false;
                 layout.childForceExpandWidth = false;
                 layout.childForceExpandHeight = false;
-                layout.padding = new RectOffset(8, 8, 4, 4);
+                layout.padding = new RectOffset(4, 4, 4, 4);
             }
         }
 
@@ -189,22 +189,22 @@ namespace Soulvail.Game.Presentation
             Image lockImg = MakeImage(
                 "Lock",
                 plateRect,
-                new Vector2(1f, 1f),
-                new Vector2(1f, 1f),
-                new Vector2(-24f, -24f),
-                new Vector2(-2f, -2f),
+                new Vector2(0.5f, 0.26f),
+                new Vector2(0.5f, 0.26f),
+                new Vector2(-9f, 2f),
+                new Vector2(9f, 20f),
                 false);
             lockImg.preserveAspect = true;
 
             var badgeObj = new GameObject("PriceBadge", typeof(RectTransform), typeof(Image));
             badgeObj.transform.SetParent(plateRect, false);
             var badgeRect = (RectTransform)badgeObj.transform;
-            badgeRect.anchorMin = new Vector2(0f, 1f);
-            badgeRect.anchorMax = new Vector2(0.72f, 1f);
-            badgeRect.pivot = new Vector2(0f, 1f);
-            badgeRect.offsetMin = new Vector2(2f, -20f);
-            badgeRect.offsetMax = new Vector2(0f, -2f);
-            badgeObj.GetComponent<Image>().color = new Color(0.08f, 0.09f, 0.12f, 0.85f);
+            badgeRect.anchorMin = new Vector2(0.08f, 0.26f);
+            badgeRect.anchorMax = new Vector2(0.92f, 0.26f);
+            badgeRect.pivot = new Vector2(0.5f, 0f);
+            badgeRect.offsetMin = new Vector2(0f, 2f);
+            badgeRect.offsetMax = new Vector2(0f, 19f);
+            badgeObj.GetComponent<Image>().color = new Color(Palette.Ink.r, Palette.Ink.g, Palette.Ink.b, 0.85f);
 
             if (_shardSprite != null)
             {

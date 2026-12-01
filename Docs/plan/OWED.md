@@ -1004,3 +1004,8 @@ After SS-09e, use DT-01 at Sunscar stage 9. Check Idle, Walk, Bite, Hit and Deat
 - **[Device]** Check that the boss silhouette and full dive rim read at normal portrait camera scale.
 
 - **[UI-14a, Editor]** Open `Menu.unity`, enter Play Mode: verify floating outlined `SOULVAIL`, Settings gear icon, `RANGER` + `Ranged • Info ›` below pedestal, `THE JUNGLE` card with thumbnail above `CONTINUE`/`PLAY`, and cyan top strip on `Play`.
+
+## UI-14b — Heroes tab polish and 360° pedestal stage
+
+- [ ] **[Editor]** Open `Menu.unity`, enter Play Mode, tap `Heroes`: verify 4-tile strip, `360°` cue under the pedestal, and compact `HeroDetailCard` fit without clipping at 411×914.
+- [ ] **[Editor]** Run EditMode test suite (`HeroesTabTests`, `MenuLayoutTests`, `PaletteTests`).

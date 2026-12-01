@@ -152,10 +152,11 @@ namespace Soulvail.Game.Presentation
 
             if (_tag != null)
             {
-                _tag.text = model.Tag ?? string.Empty;
-                _tag.color = model.IsPicked
-                    ? Palette.Player
-                    : model.IsOwned ? Palette.HudText : Palette.Neutral;
+                _tag.gameObject.SetActive(true);
+                _tag.text = model.IsPicked
+                    ? (model.Tag ?? string.Empty).ToUpperInvariant()
+                    : model.Tag ?? string.Empty;
+                _tag.color = model.IsPicked ? Palette.Player : Palette.Neutral;
             }
 
             Write(_hpValue, model.Hp.ToString());

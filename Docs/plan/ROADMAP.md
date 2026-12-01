@@ -457,6 +457,6 @@ Balance target: level 30 after stage 24, with at most one level earned per boss.
 **Menu UI polish** (owner, 2026-12-01; design [soulvail_ui_prototype.html](file:///C:/Users/mazia/.gemini/antigravity/brain/eab80583-4e1a-41f2-be8e-c998cb6eba2d/soulvail_ui_prototype.html)). Align `Menu.unity` and its presenters with the prototype and sample mockups.
 
 - [x] **UI-14a** — Menu shell and Play tab visual polish (M)
-- [ ] **UI-14b** — [Heroes tab polish and 360° pedestal stage](tasks/UI-14b-heroes-polish.md) (S)
+- [x] **UI-14b** — Heroes tab polish and 360° pedestal stage (S)
 - [ ] **UI-14c** — [Places tab polish and compact cards](tasks/UI-14c-places-polish.md) (S)
 

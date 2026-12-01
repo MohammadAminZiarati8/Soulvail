@@ -5,7 +5,6 @@ using Soulvail.Core.Ports;
 using Soulvail.Core.Progression;
 using Soulvail.Core.Save;
 using Soulvail.Game.Authoring;
-using TMPro;
 using UnityEngine;
 
 // Block namespace, deliberately — see the note in BootScope.cs: a file-scoped namespace on a
@@ -20,7 +19,6 @@ namespace Soulvail.Game.Presentation
     /// </summary>
     public sealed class PlaceList : MonoBehaviour
     {
-        private static readonly LocKey TitleKey = new LocKey("ui.places.title");
         private static readonly LocKey PickedKey = new LocKey("ui.heroes.picked");
         private static readonly LocKey BestKey = new LocKey("ui.places.best");
         private static readonly LocKey FinishedKey = new LocKey("ui.places.finished");
@@ -32,9 +30,6 @@ namespace Soulvail.Game.Presentation
 
         [Tooltip("ScrollRect Content transform holding pooled PlaceCardView instances.")]
         [SerializeField] private RectTransform _content;
-
-        [Tooltip("Tab header label.")]
-        [SerializeField] private TMP_Text _title;
 
         [Tooltip("PlaceCard_Soon: muted art for the trailing more-places card.")]
         [SerializeField] private Sprite _soonPicture;
@@ -78,11 +73,6 @@ namespace Soulvail.Game.Presentation
             }
 
             gameObject.SetActive(true);
-
-            if (_title != null)
-            {
-                _title.text = _localizer.Get(TitleKey);
-            }
 
             if (_listed.Length < _catalog.Modes.Count)
             {

@@ -1009,3 +1009,4 @@ After SS-09e, use DT-01 at Sunscar stage 9. Check Idle, Walk, Bite, Hit and Deat
 
 - [ ] **[Editor]** Open `Menu.unity`, enter Play Mode, tap `Heroes`: verify 4-tile strip, `360°` cue under the pedestal, and compact `HeroDetailCard` fit without clipping at 411×914.
 - [ ] **[Editor]** Run EditMode test suite (`HeroesTabTests`, `MenuLayoutTests`, `PaletteTests`).
+- [ ] **UI-14c [Editor]:** Open `Menu.unity`, enter Play Mode, tap `Places`: verify `MenuTopBar` reads `PLACES`, no duplicate inner title appears, and compact cards display with `#22D3EE` border on the picked place.

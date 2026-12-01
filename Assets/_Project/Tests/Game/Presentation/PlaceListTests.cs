@@ -91,7 +91,7 @@ public sealed class PlaceListTests
         Assert.That(List().Cards[0].Id, Is.EqualTo(Jungle));
         Assert.That(List().Cards[1].Id, Is.EqualTo(Sunscar));
         Assert.That(List().Cards[2].State, Is.EqualTo(PlaceCardState.Soon));
-        Assert.That(List().Cards[2].TitleLabel.text, Is.EqualTo("More places coming"));
+        Assert.That(List().Cards[2].TitleLabel.text, Is.EqualTo("MORE PLACES COMING"));
 
         PlaceCardView first = List().Cards[0];
         PlaceCardView second = List().Cards[1];
@@ -121,7 +121,7 @@ public sealed class PlaceListTests
         Assert.That(picked.Border.gameObject.activeSelf, Is.True);
         Assert.That(picked.Border.color, Is.EqualTo(Palette.Player));
         Assert.That(picked.PickedBadge.activeSelf, Is.True);
-        Assert.That(picked.PickedLabel.text, Is.EqualTo("Picked"));
+        Assert.That(picked.PickedLabel.text, Is.EqualTo("PICKED"));
         Assert.That(picked.PickedLabel.color, Is.EqualTo(Palette.Player));
 
         Assert.That(other.IsPicked, Is.False);
@@ -214,6 +214,118 @@ public sealed class PlaceListTests
         Assert.That(Field<TabBar>("_tabs").Current, Is.EqualTo(Tab.Play));
         Assert.That(_pending.IsSet, Is.False);
         Assert.That(_loader.Asked, Is.Empty);
+    }
+
+    [Test]
+    public void PlaceCardView_Show_SelectedUsesPlayerBorderAndPickedBadge()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<PlaceCardView>("Assets/_Project/Prefabs/UI/PlaceCard.prefab");
+        Assert.That(prefab, Is.Not.Null);
+
+        PlaceCardView card = UnityEngine.Object.Instantiate(prefab);
+        try
+        {
+            var model = new PlaceCardModel(
+                Jungle,
+                "The Jungle",
+                Art(JungleArt),
+                PlaceCardState.Open,
+                isPicked: true,
+                pickedText: "Picked",
+                statusText: "Best: stage 18 / 30",
+                isFinished: false);
+
+            card.Show(model);
+
+            Assert.That(card.Border.gameObject.activeSelf, Is.True);
+            Assert.That(card.Border.color, Is.EqualTo(Palette.Player));
+            Assert.That(card.PickedBadge.activeSelf, Is.True);
+            Assert.That(card.PickedLabel.text, Is.EqualTo("PICKED"));
+            Assert.That(card.TitleLabel.text, Is.EqualTo("THE JUNGLE"));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(card.gameObject);
+        }
+    }
+
+    [Test]
+    public void PlaceCardView_Show_LockedOrSoon_IgnoresTap()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<PlaceCardView>("Assets/_Project/Prefabs/UI/PlaceCard.prefab");
+        Assert.That(prefab, Is.Not.Null);
+
+        PlaceCardView card = UnityEngine.Object.Instantiate(prefab);
+        try
+        {
+            var tapped = new List<ContentId>();
+            card.Tapped += tapped.Add;
+
+            card.Show(new PlaceCardModel(
+                Sunscar,
+                "The Sunscar",
+                Art(JungleArt),
+                PlaceCardState.Locked,
+                isPicked: false,
+                pickedText: string.Empty,
+                statusText: "Finish Jungle to open",
+                isFinished: false));
+
+            Assert.That(card.Button.interactable, Is.False);
+            card.Button.onClick.Invoke();
+            Assert.That(tapped, Is.Empty);
+
+            card.Show(new PlaceCardModel(
+                default,
+                "More places coming",
+                Art(SoonArt),
+                PlaceCardState.Soon,
+                isPicked: false,
+                pickedText: string.Empty,
+                statusText: string.Empty,
+                isFinished: false));
+
+            Assert.That(card.Button.interactable, Is.False);
+            card.Button.onClick.Invoke();
+            Assert.That(tapped, Is.Empty);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(card.gameObject);
+        }
+    }
+
+    [Test]
+    public void PlaceList_Show_PoolsCompactCardsWithoutDuplicateTitle()
+    {
+        _catalog = Catalog(withSecond: true, withUnlisted: false);
+        _profiles.Adopt(PlayerProfile.Default.WithFinished(Jungle).WithSelection(Ranger, Jungle));
+        Enable(Pictures());
+        OpenPlaces();
+
+        PlaceList list = List();
+        Assert.That(list.Cards.Count, Is.EqualTo(3));
+        Assert.That(list.Cards[0].Border.gameObject.activeSelf, Is.True);
+        Assert.That(list.Cards[0].Border.color, Is.EqualTo(Palette.Player));
+
+        for (int i = 0; i < list.Cards.Count; i++)
+        {
+            var layout = list.Cards[i].GetComponent<LayoutElement>();
+            Assert.That(layout, Is.Not.Null);
+            Assert.That(layout.minHeight, Is.EqualTo(96f));
+            Assert.That(layout.preferredHeight, Is.EqualTo(96f));
+        }
+
+        Assert.That(list.GetComponent<Image>(), Is.Null);
+        Assert.That(list.transform.Find("Title"), Is.Null);
+
+        var scroll = list.GetComponentInChildren<ScrollRect>(true);
+        Assert.That(scroll, Is.Not.Null);
+        var scrollRect = (RectTransform)scroll.transform;
+        Assert.That(scrollRect.anchorMin, Is.EqualTo(Vector2.zero));
+        Assert.That(scrollRect.anchorMax, Is.EqualTo(Vector2.one));
+        Assert.That(scrollRect.anchoredPosition, Is.EqualTo(Vector2.zero));
+        Assert.That(scrollRect.sizeDelta, Is.EqualTo(Vector2.zero));
     }
 
     // ---- Fixture ---------------------------------------------------------------------------------

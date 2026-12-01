@@ -168,13 +168,17 @@ namespace Soulvail.Game.Presentation
                     _pickedLabel.gameObject.SetActive(IsPicked);
                 }
 
-                _pickedLabel.text = IsPicked ? (model.PickedText ?? string.Empty) : string.Empty;
+                _pickedLabel.text = IsPicked
+                    ? (model.PickedText ?? string.Empty).ToUpperInvariant()
+                    : string.Empty;
                 _pickedLabel.color = Palette.Player;
             }
 
             if (_titleLabel != null)
             {
-                _titleLabel.text = model.Title ?? string.Empty;
+                _titleLabel.text = string.IsNullOrEmpty(model.Title)
+                    ? string.Empty
+                    : model.Title.ToUpperInvariant();
                 _titleLabel.color = _tappable ? Palette.HudText : Palette.Neutral;
             }
 

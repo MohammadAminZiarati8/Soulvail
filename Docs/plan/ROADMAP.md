@@ -458,5 +458,5 @@ Balance target: level 30 after stage 24, with at most one level earned per boss.
 
 - [x] **UI-14a** — Menu shell and Play tab visual polish (M)
 - [x] **UI-14b** — Heroes tab polish and 360° pedestal stage (S)
-- [ ] **UI-14c** — [Places tab polish and compact cards](tasks/UI-14c-places-polish.md) (S)
+- [x] **UI-14c** — Places tab polish and compact cards (S)
 

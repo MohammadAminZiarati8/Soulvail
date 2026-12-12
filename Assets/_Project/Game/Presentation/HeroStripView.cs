@@ -108,9 +108,11 @@ namespace Soulvail.Game.Presentation
 
             tile.Frame.sprite = _frame;
             tile.Frame.type = Image.Type.Sliced;
+            tile.Frame.pixelsPerUnitMultiplier = 2.5f;
 
             tile.Rim.sprite = _frameSelected != null ? _frameSelected : _frame;
             tile.Rim.type = Image.Type.Sliced;
+            tile.Rim.pixelsPerUnitMultiplier = 2.5f;
             tile.Rim.color = isInspected ? Palette.Player : Palette.Neutral;
             tile.Rim.gameObject.SetActive(isInspected);
 
@@ -162,35 +164,38 @@ namespace Soulvail.Game.Presentation
             element.minHeight = TileHeightDp;
             element.preferredHeight = TileHeightDp;
 
-            Image frame = MakeImage("Frame", root, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, false);
-            frame.color = Color.white;
+            Image frame = MakeImage("Frame", root, new Vector2(0f, 0.22f), Vector2.one, Vector2.zero, Vector2.zero, false);
+            frame.color = new Color(0.75f, 0.78f, 0.82f, 1f);
 
-            Image rim = MakeImage("Rim", root, Vector2.zero, Vector2.one, new Vector2(-3f, -3f), new Vector2(3f, 3f), false);
+            Image rim = MakeImage("Rim", root, new Vector2(0f, 0.22f), Vector2.one, new Vector2(-3f, -3f), new Vector2(3f, 3f), false);
             rim.gameObject.SetActive(false);
 
             var plateObj = new GameObject("Plate", typeof(RectTransform), typeof(Image), typeof(Button));
             plateObj.transform.SetParent(root, false);
             var plateRect = (RectTransform)plateObj.transform;
-            Stretch(plateRect, new Vector2(4f, 4f), new Vector2(-4f, -4f));
+            plateRect.anchorMin = new Vector2(0f, 0.22f);
+            plateRect.anchorMax = Vector2.one;
+            plateRect.offsetMin = new Vector2(4f, 4f);
+            plateRect.offsetMax = new Vector2(-4f, -4f);
             var plateImg = plateObj.GetComponent<Image>();
-            plateImg.color = new Color(0f, 0f, 0f, 0.01f);
+            plateImg.color = new Color(0x16 / 255f, 0x1C / 255f, 0x22 / 255f, 0.85f);
             var button = plateObj.GetComponent<Button>();
             button.targetGraphic = plateImg;
 
             Image portrait = MakeImage(
                 "Portrait",
                 plateRect,
-                new Vector2(0f, 0.24f),
-                new Vector2(1f, 1f),
-                new Vector2(4f, 2f),
+                Vector2.zero,
+                Vector2.one,
+                new Vector2(4f, 4f),
                 new Vector2(-4f, -4f),
                 false);
 
             Image lockImg = MakeImage(
                 "Lock",
                 plateRect,
-                new Vector2(0.5f, 0.26f),
-                new Vector2(0.5f, 0.26f),
+                new Vector2(0.5f, 0.06f),
+                new Vector2(0.5f, 0.06f),
                 new Vector2(-9f, 2f),
                 new Vector2(9f, 20f),
                 false);
@@ -199,12 +204,12 @@ namespace Soulvail.Game.Presentation
             var badgeObj = new GameObject("PriceBadge", typeof(RectTransform), typeof(Image));
             badgeObj.transform.SetParent(plateRect, false);
             var badgeRect = (RectTransform)badgeObj.transform;
-            badgeRect.anchorMin = new Vector2(0.08f, 0.26f);
-            badgeRect.anchorMax = new Vector2(0.92f, 0.26f);
+            badgeRect.anchorMin = new Vector2(0.08f, 0.04f);
+            badgeRect.anchorMax = new Vector2(0.92f, 0.04f);
             badgeRect.pivot = new Vector2(0.5f, 0f);
             badgeRect.offsetMin = new Vector2(0f, 2f);
             badgeRect.offsetMax = new Vector2(0f, 19f);
-            badgeObj.GetComponent<Image>().color = new Color(Palette.Ink.r, Palette.Ink.g, Palette.Ink.b, 0.85f);
+            badgeObj.GetComponent<Image>().color = new Color(Palette.Ink.r, Palette.Ink.g, Palette.Ink.b, 0.88f);
 
             if (_shardSprite != null)
             {
@@ -232,9 +237,9 @@ namespace Soulvail.Game.Presentation
 
             TMP_Text nameLabel = MakeText(
                 "Name",
-                plateRect,
+                root,
                 new Vector2(0f, 0f),
-                new Vector2(1f, 0.26f),
+                new Vector2(1f, 0.22f),
                 new Vector2(2f, 0f),
                 new Vector2(-2f, 0f),
                 11f,

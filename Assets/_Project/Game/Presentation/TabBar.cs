@@ -28,6 +28,7 @@ namespace Soulvail.Game.Presentation
         public const float HeightDp = 72f;
 
         private const float PressedGrey = 0.8f;
+        private static readonly Color PlateColor = new Color(0x12 / 255f, 0x17 / 255f, 0x1D / 255f, 1f);
         private static readonly Color ActivePlateColor = new Color(0x1A / 255f, 0x28 / 255f, 0x32 / 255f, 1f);
         private static readonly Color InactivePlateColor = new Color(0f, 0f, 0f, 0f);
 
@@ -106,10 +107,19 @@ namespace Soulvail.Game.Presentation
 
         private void Dress()
         {
-            if (_plate != null && _plate.sprite != null)
+            if (_plate != null)
             {
-                _plate.type = Image.Type.Sliced;
-                _plate.color = Color.white;
+                if (_plate.sprite != null)
+                {
+                    _plate.type = Image.Type.Sliced;
+                    _plate.color = Color.white;
+                }
+                else
+                {
+                    _plate.type = Image.Type.Simple;
+                    _plate.color = PlateColor;
+                }
+
                 _plate.raycastTarget = false;
             }
 

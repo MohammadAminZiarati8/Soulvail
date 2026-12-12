@@ -613,6 +613,24 @@ stop and shoot after the arm lodges in the floor.
   walls and cover, and check both sweep directions at portrait scale. Victory opens the north
   gate to Stage 21.
 
+### 9.7 The Sunscar — stage 25, the Carrion Matriarch
+
+A giant grounded vulture with a bone-white ruff, broad umber wings and pale spear-shaped
+primaries. Reuse the existing carrion vultures for her brood and the Duneclaw sandstone slab
+for Ruin Shove. Her airborne brood cycle is her defense.
+
+- **Ground.** Ruin Shove sends a slab down a locked lane, then Carrion Pounce lands on a locked
+  circle. Below 33% HP, she pounces twice with a fresh warning for each landing. Her heading
+  turns smoothly whenever she reacquires the hero, including after casting and landing.
+- **Brood Call.** Unlocked at the 66% phase beat. She summons up to two zero-XP carrion vultures
+  and takes flight. She stays out of reach until both are dead, with her shadow visible. While
+  aloft, she throws oversized Feather Spears down locked lanes. Cover stops the spears.
+- **Carrion Dive.** The last vulture's death starts a fixed circular warning at the hero's
+  position, adjusted to valid ground. The circle fills from the centre over 1.5 s. She lands
+  when it is full, then stays open for her longest recovery. Each Pounce and Dive landing
+  uses Gravemaw's eruption shake. Brood Call's repeat cooldown starts at the dive impact,
+  with 18 s as the first tuning value.
+
 ---
 
 ## 10. Veilrot — the signature system

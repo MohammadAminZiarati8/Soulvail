@@ -158,6 +158,14 @@ public static class TriggerText
                 new LocKey("trigger.markedEnemies.below"),
             (TriggerField.MarkedEnemies, TriggerComparison.AtLeast) =>
                 new LocKey("trigger.markedEnemies.atLeast"),
+            (TriggerField.EligibleEnemiesInAxeRange, TriggerComparison.Below) =>
+                new LocKey("trigger.eligibleEnemiesInAxeRange.below"),
+            (TriggerField.EligibleEnemiesInAxeRange, TriggerComparison.AtLeast) =>
+                new LocKey("trigger.eligibleEnemiesInAxeRange.atLeast"),
+            (TriggerField.EligibleEnemiesWithin2_5m, TriggerComparison.Below) =>
+                new LocKey("trigger.eligibleEnemiesWithin2_5m.below"),
+            (TriggerField.EligibleEnemiesWithin2_5m, TriggerComparison.AtLeast) =>
+                new LocKey("trigger.eligibleEnemiesWithin2_5m.atLeast"),
 
             _ => throw Unknown(field, comparison),
         };
@@ -210,6 +218,8 @@ public static class TriggerText
             TriggerField.NearestEnemyDistance => TriggerUnit.Metres,
             TriggerField.MarkedInPounceReach => TriggerUnit.Count,
             TriggerField.MarkedEnemies => TriggerUnit.Count,
+            TriggerField.EligibleEnemiesInAxeRange => TriggerUnit.Count,
+            TriggerField.EligibleEnemiesWithin2_5m => TriggerUnit.Count,
 
             _ => throw new ArgumentOutOfRangeException(
                 nameof(field),

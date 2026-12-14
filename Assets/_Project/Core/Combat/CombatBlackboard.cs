@@ -73,6 +73,12 @@ public sealed class CombatBlackboard
     /// </summary>
     public int EnemiesInAcquireRange;
 
+    /// <summary>Eligible targets in the live returning-axe reach for Hurl and Axe Storm.</summary>
+    public int EligibleEnemiesInAxeRange;
+
+    /// <summary>Eligible targets within Whirling Axes' 2.5 m trigger radius.</summary>
+    public int EligibleEnemiesWithin2_5m;
+
     /// <summary>Closest living enemy in XZ metres; infinity when the census is empty.</summary>
     public float NearestEnemyDistance = float.PositiveInfinity;
 
@@ -210,6 +216,8 @@ public sealed class CombatBlackboard
         EnemiesWithin6m = 0;
         EnemiesWithin8m = 0;
         EnemiesInAcquireRange = 0;
+        EligibleEnemiesInAxeRange = 0;
+        EligibleEnemiesWithin2_5m = 0;
         NearestEnemyDistance = float.PositiveInfinity;
         MarkedInPounceReach = 0;
         MarkedEnemies = 0;

@@ -1,11 +1,11 @@
 # Project state — Soulvail
 
-Written by Auto Meta Harness at 2026-12-14T22:19:46.447Z on every state change; do not edit.
+Written by Auto Meta Harness at 2026-12-14T22:29:22.420Z on every state change; do not edit.
 
-- Status: running · 0% accepted, 25.5% built (0 accepted and 42 built of 165 weight)
-- Tasks: 13 done, 1 verifying, 36 pending
+- Status: running · 0% accepted, 27.9% built (0 accepted and 46 built of 165 weight)
+- Tasks: 14 done, 1 verifying, 35 pending
 - Current phase: 1 · Establish the playable campaign and Editor baseline (0%)
-- Active phases: 2 · Improve returning throws and ranked skill inspection
+- Active phases: 3 · Make all six Axe Master skills playable
 
 ## Team
 
@@ -25,21 +25,21 @@ Written by Auto Meta Harness at 2026-12-14T22:19:46.447Z on every state change; 
 
 ## Active lanes
 
-- Lane 0 (merging): Fit path previews and ranked rows into the paused tree (`01M9TW3N9JPP3Q94TD2B0NKDKS`) · session `starting` · since 2026-12-14T22:19:46.360Z · touches `Assets/_Project/Game/Presentation/TreeViewPresenter.cs`, `Assets/_Project/Game/Presentation/PathCardsView.cs`, `Assets/_Project/Game/Presentation/TreeBlockView.cs`, `Assets/_Project/Game/Presentation/TreeNodeButton.cs`, `Assets/_Project/Prefabs/UI/TreeView.prefab`, `Assets/_Project/Tests/Game/Presentation/TreeLayoutTests.cs`, `Assets/_Project/Tests/Game/Presentation/TreeBlockTests.cs`
+- Lane 0 (merging): Add eligible-enemy counts for Axe Master automatic casts (`01M9TW3N9JPP3Q94TD2B0NKDKZ`) · session `starting` · since 2026-12-14T22:29:22.359Z · touches `Assets/_Project/Core/Combat/CombatBlackboard.cs`, `Assets/_Project/Core/Combat/PlayerCombat.cs`, `Assets/_Project/Core/Content/TriggerSpec.cs`, `Assets/_Project/Core/Content/TriggerText.cs`, `Assets/_Project/Tests/Core/Content/TriggerTextTests.cs`, `Assets/_Project/Tests/Core/Combat/AxeTriggerTests.cs`, `Assets/_Project/Tests/Core/Combat/AxeTriggerTests.cs.meta`, `Assets/_Project/Tests/Game/Authoring/ContentValidationTests.cs`
 
 ## Last done
 
+- Fit path previews and ranked rows into the paused tree (2026-12-14T22:20:12.300Z)
 - Resolve the merge conflict of phase/01-scaffold into phase/02-returning-axes-and-tree (2026-12-14T21:58:05.146Z)
 - Implement Battle Rhythm's refreshable kill stacks (2026-12-14T21:54:13.130Z)
 - Implement Splitter's qualifying heavy pairs (2026-12-14T21:42:47.352Z)
 - Implement Long Arc's range and turning-point hover (2026-12-14T21:28:55.355Z)
-- Resolve the merge conflict of task/01m9tw3n9jpp3q94td2b0nkdkn into phase/02-returning-axes-and-tree (2026-12-14T21:16:23.333Z)
 
 ## Next up
 
 - Complete Beastmaster's existing hero and place selection flow (`01M9TW3N9JPP3Q94TD2B0NKDKG`)
+- Show current and next effects in the rank detail card (`01M9TW3N9JPP3Q94TD2B0NKDKT`)
 - Verify ordinary axes, passive combinations and Hound behavior (`01M9TW3N9JPP3Q94TD2B0NKDKW`)
-- Add eligible-enemy counts for Axe Master automatic casts (`01M9TW3N9JPP3Q94TD2B0NKDKZ`)
 - Implement Hurl's independent great axe (`01M9TW3N9JPP3Q94TD2B0NKDM0`)
 - Implement Whirling Axes and recall the airborne pair (`01M9TW3N9JPP3Q94TD2B0NKDM1`)
 
@@ -49,4 +49,4 @@ Written by Auto Meta Harness at 2026-12-14T22:19:46.447Z on every state change; 
 
 ## Budget
 
-ChatGPT 136.4M tokens this week, 5h 0% · week 58%
+ChatGPT 140.4M tokens this week, 5h 0% · week 58%

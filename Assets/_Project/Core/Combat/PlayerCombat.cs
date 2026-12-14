@@ -88,6 +88,9 @@ public sealed class PlayerCombat
     /// </summary>
     private const float WeaponRadius = 8f;
 
+    // Whirling Axes can trigger before enemies enter its 2 m hit radius (CH §3.7).
+    private const float WhirlingAxesTriggerRadius = 2.5f;
+
     /// <summary>
     /// How far the shield fraction must drift from the last reported value before another
     /// <see cref="PlayerShieldChanged"/> is worth publishing. See that event's remarks: at CC §7's
@@ -2689,6 +2692,8 @@ public sealed class PlayerCombat
         int within6 = 0;
         int within8 = 0;
         int inRange = 0;
+        int eligibleInAxeRange = 0;
+        int eligibleWithin2_5m = 0;
         float nearest = float.PositiveInfinity;
 
         for (int i = 0; i < count; i++)
@@ -2706,9 +2711,7 @@ public sealed class PlayerCombat
             float distance = candidate.Distance;
             nearest = MathF.Min(nearest, distance);
 
-            // Three independent tests rather than nested bands, because the three radii are
-            // authored separately and the widest is a per-class number: nesting them would encode
-            // an ordering that a class with an 8 m acquire range would break.
+            // Each radius is independent of the others, including the live axe reach.
             if (distance <= CloseRadius)
             {
                 within6++;
@@ -2719,9 +2722,25 @@ public sealed class PlayerCombat
                 within8++;
             }
 
-            if (axes?.Contains(distance) ?? distance <= _targeting.AcquireRange)
+            bool inAcquireRange = axes?.Contains(distance) ?? distance <= _targeting.AcquireRange;
+            if (inAcquireRange)
             {
                 inRange++;
+            }
+
+            // BuildCandidates already checked visibility and cover. Only the new counts
+            // require a vulnerable target, so protected enemies still count as living threats.
+            if (candidate.IsVulnerable)
+            {
+                if (axes.HasValue && inAcquireRange)
+                {
+                    eligibleInAxeRange++;
+                }
+
+                if (distance <= WhirlingAxesTriggerRadius)
+                {
+                    eligibleWithin2_5m++;
+                }
             }
         }
 
@@ -2730,9 +2749,11 @@ public sealed class PlayerCombat
         Blackboard.EnemiesWithin6m = within6;
         Blackboard.EnemiesWithin8m = within8;
         Blackboard.EnemiesInAcquireRange = inRange;
+        Blackboard.EligibleEnemiesInAxeRange = eligibleInAxeRange;
+        Blackboard.EligibleEnemiesWithin2_5m = eligibleWithin2_5m;
         Blackboard.NearestEnemyDistance = nearest;
 
-        // The fourth count, and the only one that is not about enemies (M5-06a rule 6). Written in
+        // The minion count (M5-06a rule 6). Written in
         // this block rather than by the army itself — the way ProjectileSystem writes
         // IncomingProjectiles — because the army ticks *below* this step: a system that wrote its
         // own count would leave a class with no army writing nothing at all, and the field would

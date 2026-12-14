@@ -25,10 +25,11 @@ namespace Soulvail.Tests.Core.Content;
 /// </para>
 /// </remarks>
 [TestFixture]
+[Category("AxeMasterTriggers")]
 public sealed class TriggerTextTests
 {
-    /// <summary>Fourteen fields times two comparisons — the cross product this file walks.</summary>
-    private const int PairCount = 28;
+    /// <summary>Sixteen fields times two comparisons.</summary>
+    private const int PairCount = 32;
 
     [Test]
     public void Trigger_EveryPairHasAKey()
@@ -70,8 +71,17 @@ public sealed class TriggerTextTests
         Assert.That(
             seen.Count,
             Is.EqualTo(PairCount),
-            "Fourteen fields and two comparisons give twenty-eight keys. If the enum grew, this number grows "
+            "Sixteen fields and two comparisons give thirty-two keys. If the enum grew, this number grows "
                 + "with it — and so does the table.");
+    }
+
+    [TestCase(TriggerField.EligibleEnemiesInAxeRange, "trigger.eligibleEnemiesInAxeRange")]
+    [TestCase(TriggerField.EligibleEnemiesWithin2_5m, "trigger.eligibleEnemiesWithin2_5m")]
+    public void AxeTriggers_MapBothComparisonsToCountLabels(TriggerField field, string prefix)
+    {
+        Assert.That(TriggerText.KeyFor(field, TriggerComparison.Below).Key, Is.EqualTo(prefix + ".below"));
+        Assert.That(TriggerText.KeyFor(field, TriggerComparison.AtLeast).Key, Is.EqualTo(prefix + ".atLeast"));
+        Assert.That(TriggerText.UnitOf(field), Is.EqualTo(TriggerUnit.Count));
     }
 
     [Test]

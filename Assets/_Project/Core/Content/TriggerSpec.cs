@@ -70,6 +70,12 @@ public enum TriggerField
     MarkedInPounceReach,
     LowestPetHpFraction,
     MarkedEnemies,
+
+    /// <summary>Hurl and Axe Storm use the current axe acquisition reach.</summary>
+    EligibleEnemiesInAxeRange,
+
+    /// <summary>Whirling Axes checks for eligible enemies within 2.5 m.</summary>
+    EligibleEnemiesWithin2_5m,
 }
 
 /// <summary>
@@ -221,6 +227,8 @@ public readonly struct TriggerClause
             TriggerField.MarkedInPounceReach => blackboard.MarkedInPounceReach,
             TriggerField.LowestPetHpFraction => blackboard.LowestPetHpFraction,
             TriggerField.MarkedEnemies => blackboard.MarkedEnemies,
+            TriggerField.EligibleEnemiesInAxeRange => blackboard.EligibleEnemiesInAxeRange,
+            TriggerField.EligibleEnemiesWithin2_5m => blackboard.EligibleEnemiesWithin2_5m,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(Field),
                 Field,

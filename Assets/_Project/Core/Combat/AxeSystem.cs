@@ -52,8 +52,6 @@ public sealed class AxeSystem
     private readonly IDomainEvents _events;
     private readonly WeaponSpec _weapon;
     private readonly Stat _range;
-    private readonly Stat _returnDamage;
-    private readonly Stat _returnSlow;
     private readonly Stat _carry;
     private readonly Stat _fireRate;
     private readonly Axe[] _axes = new Axe[Capacity];
@@ -63,7 +61,7 @@ public sealed class AxeSystem
     private int _nextId;
     private int _carryLimit;
 
-    public AxeSystem(IDomainEvents events, PlayerStats stats, WeaponSpec weapon)
+    public AxeSystem(IDomainEvents events, PlayerStats stats, WeaponSpec weapon, Action<float> onAxeKill = null)
     {
         _events = events ?? throw new ArgumentNullException(nameof(events));
         if (weapon.Kind != WeaponKind.ReturningAxe)
@@ -73,8 +71,7 @@ public sealed class AxeSystem
 
         _weapon = weapon;
         _range = stats.Resolve(PlayerStat.WeaponRange);
-        _returnDamage = stats.AxeReturnDamage;
-        _returnSlow = stats.AxeReturnSlow;
+        HitResolver = new AxeHitResolver(stats, weapon.MarkSeconds, onAxeKill);
         _carry = stats.AxeCarry;
         _fireRate = stats.Resolve(PlayerStat.FireRate);
         for (int i = 0; i < Capacity; i++)
@@ -86,6 +83,7 @@ public sealed class AxeSystem
         _carry.Changed += OnCarryChanged;
     }
 
+    public AxeHitResolver HitResolver { get; }
     public int InHand { get; private set; }
     public ReadOnlySpan<Axe> InFlight => _axes.AsSpan(0, _count);
 
@@ -180,9 +178,7 @@ public sealed class AxeSystem
                 turns = true;
             }
 
-            float damage = outbound ? axe.Damage : axe.Damage * _returnDamage.Value;
-
-            Sweep(i, axe, end, damage, now, player, enemies);
+            Sweep(i, axe, end, now, player, enemies);
 
             if (!outbound && Vector3.DistanceSquared(end, hand) <= CatchRadius * CatchRadius)
             {
@@ -214,9 +210,10 @@ public sealed class AxeSystem
         InHand = _carryLimit;
     }
 
-    private void Sweep(int slot, Axe axe, Vector3 end, float damage, float now, PlayerCombat player, EnemySystem enemies)
+    private void Sweep(int slot, Axe axe, Vector3 end, float now, PlayerCombat player, EnemySystem enemies)
     {
-        if (!(damage > 0f))
+        AxeHitKind kind = axe.Pass == AxePass.Out ? AxeHitKind.OrdinaryOutbound : AxeHitKind.OrdinaryReturn;
+        if (!HitResolver.CanDamage(kind, axe.Damage))
         {
             return;
         }
@@ -254,17 +251,7 @@ public sealed class AxeSystem
             }
 
             hitIds[_hitCounts[slot]++] = bestId;
-            DamageResult result = enemies.ApplyHeroDamage(bestId, damage, now, player);
-            if (_weapon.MarkSeconds > 0f)
-            {
-                enemies.Mark(bestId, _weapon.MarkSeconds);
-            }
-
-            if (axe.Pass == AxePass.Back && _returnSlow.Value > 0f)
-            {
-                enemies.Slow(bestId, MathF.Min(_returnSlow.Value, CrowdControl.MaxSlow), ReturnSlowSeconds);
-            }
-
+            DamageResult result = HitResolver.Resolve(kind, bestId, axe.Damage, now, player, enemies);
             _events.Publish(new AxeHit(axe.Id, bestId, axe.Pass, result.Applied));
         }
     }

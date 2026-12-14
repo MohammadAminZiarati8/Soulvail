@@ -144,3 +144,33 @@ Context:
 > The harness executes the quoted Unity executable path as a PowerShell string expression. PowerShell rejects -batchmode before Unity starts. The acceptance command is controlled by the harness and cannot be corrected within the ten permitted files.
 
 - changed task `01M9TW3N9JPP3Q94TD2B0NKDKK` "Define reusable Axe Master rank modifiers": specMd, acceptance
+
+## 2026-12-14T21:09:10.226Z · plan_revision · Plan revision — merge_conflict: Centralize qualifying axe hits and kill attribution
+
+Action: fix. Auto Meta Harness added the fix task itself: merging `task/01m9tw3n9jpp3q94td2b0nkdkn` into `phase/02-returning-axes-and-tree` conflicts in 1 file(s).
+
+Context:
+
+> Auto Meta Harness could not merge `task/01m9tw3n9jpp3q94td2b0nkdkn` into `phase/02-returning-axes-and-tree`: 1 file(s) conflict:
+>
+> - `.vscode/settings.json`
+>
+> Before the fix task runs, Auto Meta Harness checks out `phase/02-returning-axes-and-tree` and starts this merge again without committing it, so these files contain conflict markers (<<<<<<<, =======, >>>>>>>). The fix task resolves every marker so that both sides keep working (read both versions and the tasks that changed them), runs the tests and reports done; Auto Meta Harness then commits the merge. Its `touches` must cover the conflicting files.
+
+- added task `01M9V66MBC3Y6X4S25ARRV69Q7` "Resolve the merge conflict of task/01m9tw3n9jpp3q94td2b0nkdkn into phase/02-returning-axes-and-tree"
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKP` "Implement Long Arc's range and turning-point hover": index, dependsOn
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKQ` "Implement Splitter's qualifying heavy pairs": index
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKR` "Implement Battle Rhythm's refreshable kill stacks": index, dependsOn
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKS` "Fit path previews and ranked rows into the paused tree": index
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKT` "Show current and next effects in the rank detail card": index
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKV` "Create six distinguishable Axe Master skill icons": index
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKW` "Verify ordinary axes, passive combinations and Hound behavior": index
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKX` "Verify ranked tree inspection and landscape sizing": index
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDM0` "Implement Hurl's independent great axe": dependsOn
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDM2` "Implement Axe Storm's independent timed multipliers": dependsOn
+
+## 2026-12-14T21:09:10.709Z · rule · R3, set by task 01M9TW3N9JPP3Q94TD2B0NKDKN on ChatGPT (gpt-6.3-astra)
+
+Route qualifying axe contacts through the run's AxeSystem.HitResolver.Resolve using the appropriate AxeHitKind and damage before Cleaving Return. Only the resolver's confirmed kill callback attributes axe kills.
+
+Why: Keeps enemy defenses, Mark refresh, ordinary return modifiers and kill attribution consistent across ordinary throws and Axe Master skills without duplicating reward settlement.

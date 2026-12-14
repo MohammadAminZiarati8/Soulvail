@@ -1,11 +1,11 @@
 # Progress — Soulvail
 
-Written by Auto Meta Harness after every task (2026-12-14T20:57:28.939Z); do not edit. The Auto Meta Harness database is the source of truth.
+Written by Auto Meta Harness after every task (2026-12-14T21:09:16.974Z); do not edit. The Auto Meta Harness database is the source of truth.
 
 ## Current phase
 
 Phase 1 · Establish the playable campaign and Editor baseline — Keep both existing entry routes playable from main and establish the local verification baseline for Axe Master.
-Overall 0% accepted, 12.3% built (0 accepted and 20 built of 163 weight); tasks: 6 done, 2 ready, 40 pending.
+Overall 0% accepted, 17.1% built (0 accepted and 28 built of 164 weight); tasks: 8 done, 41 pending.
 
 1. Establish the playable campaign and Editor baseline — 0% (in progress)
 2. Improve returning throws and ranked skill inspection — 0% (in progress)
@@ -15,6 +15,8 @@ Overall 0% accepted, 12.3% built (0 accepted and 20 built of 163 weight); tasks:
 
 ## Recently completed
 
+- Centralize qualifying axe hits and kill attribution (`mobile`, 2026-12-14): Centralized axe damage, Mark refresh, Cleaving Return and confirmed kill attribution in a run-owned AxeHitResolver. All qualifying damage uses EnemySystem.ApplyHeroDamage, with no additional XP, death queue or reward wr…
+- Define reusable Axe Master rank modifiers (`mobile`, 2026-12-14): Retained and independently verified all ten Axe Master rank modifiers. All 85 original stat ordinals remain unchanged. The new stats have zero defaults, live-instance resolution, reversible rank effects and additive rep…
 - Use live axe reach and actual target distance (`mobile`, 2026-12-14): Verified the inherited implementation with Unity 6000.3.23f1. All 89 focused tests passed across AxePairTests, TargeterTests and TargetScorerTests, alongside 330 broader regression tests and formatting checks. Confirmed…
 - Connect Boot and Test Start to the selected campaign (`desktop`, 2026-12-14): Test Start now follows Menu’s eligible campaign and hero, preserves explicit place overrides, clamps stages, and prevents duplicate starts. Both campaigns deliver level 30 with 29 unspent points and no purchased nodes a…
 - Create six distinguishable Axe Master skill icons (`design`, 2026-12-14): Six original transparent 256×256 icons and their metadata are ready. Unity 6000.3.23f1 verified one usable Sprite per PNG, stable references after forced reimport, and Android ASTC 4×4 settings. All six remain distingui…
@@ -25,8 +27,7 @@ Overall 0% accepted, 12.3% built (0 accepted and 20 built of 163 weight); tasks:
 ## Next tasks
 
 - Complete Beastmaster's existing hero and place selection flow (`mobile`)
-- Define reusable Axe Master rank modifiers (`mobile`)
-- Centralize qualifying axe hits and kill attribution (`mobile`)
+- Resolve the merge conflict of task/01m9tw3n9jpp3q94td2b0nkdkn into phase/02-returning-axes-and-tree (`fix`)
 - Fit path previews and ranked rows into the paused tree (`mobile`)
 - Add eligible-enemy counts for Axe Master automatic casts (`mobile`)
 
@@ -55,6 +56,9 @@ No task has said yet how to start the product for the user to look at: the first
 - Failed before any change: Unity.exe -runTests -testPlatform PlayMode exited 2 with 37 passed and 33 failed across BootSmokeTests, RangerSandboxTests, and RunBodyTests. The failing case names are recorded in .amh/progress.md. (found by "Map the Unity project and establish the baseline")
 - Failed before any change: Unity.exe -buildTarget Android -executeMethod Soulvail.Editor.Build.AndroidBuild.BuildDevelopmentApk exited 1 when IL2CPP ran out of disk space writing analytics.json. No APK was produced. (found by "Map the Unity project and establish the baseline")
 - Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory AxeLiveTargeting -testResults Logs/t8-editmode.xml -logFile Logs/t8-unity.log — default PATH resolves the Un… (found by "Use live axe reach and actual target distance")
+- Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory AxeDamageResolution -testResults Logs/t9-editmode.xml -logFile Logs/t9-unity.log — default PATH resolves the… (found by "Centralize qualifying axe hits and kill attribution")
+- Unity logged an unrelated Burst assembly-reference error for Unity.AI.Sound during startup. Both EditMode runs completed successfully. (from "Centralize qualifying axe hits and kill attribution")
+- The pre-existing lane-specific .vscode/settings.json change was left untouched. (from "Centralize qualifying axe hits and kill attribution")
 - Connect the new keys to the planned rank assets, trigger mappings and presentation code so the existing unused-row sweep recognizes their consumers. (from "Author the English and pseudo-localized Axe Master vocabula…")
 - The existing Pseudo entries ui.menu.continue.stage, ui.home.info and ui.home.roleInfo have padding that differs from the current generator. They were preserved because they are unrelated to Axe Maste… (from "Author the English and pseudo-localized Axe Master vocabula…")
 

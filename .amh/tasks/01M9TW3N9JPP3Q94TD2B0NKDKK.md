@@ -157,3 +157,21 @@ Earlier harness runs selected the separate Unity CLI or treated the quoted Edito
 - Reusing the worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-2 on task/01m9tw3n9jpp3q94td2b0nkdkk.
 - Brought task/01m9tw3n9jpp3q94td2b0nkdkk up to origin/phase/02-returning-axes-and-tree; it had no commit of its own beyond it.
 - Context pack: ~11739 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md); convention files inlined: 0, by path: 18.
+
+## Report — attempt 1 (2026-12-14T21:02:12.311Z)
+
+- Outcome: done — verified
+- Sessions: `01a27659-4d69-71c3-97b7-51ea2b53b60b` · cost $1.2705 (list price)
+- Reported status: done
+- Summary: Retained and independently verified all ten Axe Master rank modifiers. All 85 original stat ordinals remain unchanged. The new stats have zero defaults, live-instance resolution, reversible rank effects and additive replay. LongArcRange converts to WeaponRange, Flat, +1, Player. The catalog checks preserve exactly 134 legacy definitions, reject missing or duplicate skills and allow future Axe Master ranks. No hero, path slot or save version changed. Whitespace verification passed. The pinned Unity 6000.3.23f1 launcher produced fresh results with 134 passes across all six fixtures, zero failures, zero inconclusive results and no compiler warnings.
+- Changed files: `Assets/_Project/Core/Effects/PlayerStat.cs`, `Assets/_Project/Data/Skills/AxeMaster.meta`, `Assets/_Project/Data/Skills/AxeMaster/LongArcRange.asset`, `Assets/_Project/Data/Skills/AxeMaster/LongArcRange.asset.meta`, `Assets/_Project/Tests/Core/Effects/PlayerStatCoverageTests.cs`, `Assets/_Project/Tests/Core/Effects/ModifyStatTests.cs`, `Assets/_Project/Tests/Core/Effects/StatBlockTests.cs`, `Assets/_Project/Tests/Core/Effects/FrenzyTests.cs`, `Assets/_Project/Tests/Game/Authoring/EmberwrightTreeTests.cs`, `Assets/_Project/Tests/Game/Authoring/GravecallerTreeTests.cs`
+- Commands run: `git status --short --untracked-files=all`, `git diff -- Assets`, `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Core/Effects/PlayerStat.cs Assets/_Project/Tests/Core/Effects/PlayerStatCoverageTests.cs Assets/_Project/Tests/Core/Effects/ModifyStatTests.cs Assets/_Project/Tests/Core/Effects/StatBlockTests.cs Assets/_Project/Tests/Core/Effects/FrenzyTests.cs Assets/_Project/Tests/Game/Authoring/EmberwrightTreeTests.cs Assets/_Project/Tests/Game/Authoring/GravecallerTreeTests.cs`, `dotnet run --file Tools/UnityChecks.cs -- EditMode PlayerStatCoverageTests ModifyStatTests StatBlockTests FrenzyTests EmberwrightTreeTests GravecallerTreeTests`, `PowerShell verification of Logs/UnityChecks/effc0d898f82466ea0eb6b86dce397f8/results.xml and editor.log, original enum ordinals, metadata GUIDs and 134 unchanged legacy skill IDs`, `git diff --check -- Assets`
+- Tests: 134 passed, 0 failed, 0 skipped
+- Commit message: feat(effects): define reusable Axe Master rank modifiers
+- Verification round 0: passed
+  - ✓ dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Core/Effects/PlayerStat.cs Assets/_Project/Tests/Core/Effects/PlayerStatCoverageTests.cs Assets/_Project/Tests/Core/Effects/ModifyStatTests.cs Assets/_Project/Tests/Core/Effects/StatBlockTests.cs Assets/_Project/Tests/Core/Effects/FrenzyTests.cs Assets/_Project/Tests/Game/Authoring/EmberwrightTreeTests.cs Assets/_Project/Tests/Game/Authoring/GravecallerTreeTests.cs (exit 0, 9.3 s)
+  - ✓ dotnet run --file Tools/UnityChecks.cs -- EditMode PlayerStatCoverageTests ModifyStatTests StatBlockTests FrenzyTests EmberwrightTreeTests GravecallerTreeTests (exit 0, 35.2 s)
+- Reusing the worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-2 on task/01m9tw3n9jpp3q94td2b0nkdkk.
+- Context pack: ~13089 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md), over budget; convention files inlined: 0, by path: 18.
+- Commit `63f201113037` on `phase/02-returning-axes-and-tree`: feat(effects): define reusable Axe Master rank modifiers.
+- Changed outside `touches`: .vscode/settings.json.

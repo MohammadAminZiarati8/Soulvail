@@ -1,7 +1,7 @@
 ---
 id: 01M9TW3N9JPP3Q94TD2B0NKDKP
 phaseId: 01M9TW3N9JPP3Q94TD2B0NKDKJ
-index: 3
+index: 4
 slug: long-arc-flight
 title: Implement Long Arc's range and turning-point hover
 stage: mobile
@@ -30,6 +30,7 @@ dependsOn:
   - 01M9TW3N9JPP3Q94TD2B0NKDKK
   - 01M9TW3N9JPP3Q94TD2B0NKDKM
   - 01M9TW3N9JPP3Q94TD2B0NKDKN
+  - 01M9V66MBC3Y6X4S25ARRV69Q7
 requires: []
 touches:
   - Assets/_Project/Core/Combat/AxeSystem.cs

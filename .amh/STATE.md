@@ -1,9 +1,9 @@
 # Project state — Soulvail
 
-Written by Auto Meta Harness at 2026-12-14T21:01:41.111Z on every state change; do not edit.
+Written by Auto Meta Harness at 2026-12-14T21:15:56.858Z on every state change; do not edit.
 
-- Status: running · 0% accepted, 12.3% built (0 accepted and 20 built of 163 weight)
-- Tasks: 6 done, 1 verifying, 1 ready, 40 pending
+- Status: running · 0% accepted, 17.1% built (0 accepted and 28 built of 164 weight)
+- Tasks: 8 done, 1 verifying, 40 pending
 - Current phase: 1 · Establish the playable campaign and Editor baseline (0%)
 - Active phases: 2 · Improve returning throws and ranked skill inspection
 
@@ -25,20 +25,19 @@ Written by Auto Meta Harness at 2026-12-14T21:01:41.111Z on every state change; 
 
 ## Active lanes
 
-- Lane 1 (merging): Define reusable Axe Master rank modifiers (`01M9TW3N9JPP3Q94TD2B0NKDKK`) · session `starting` · since 2026-12-14T21:01:40.943Z · touches `Assets/_Project/Core/Effects/PlayerStat.cs`, `Assets/_Project/Data/Skills/AxeMaster.meta`, `Assets/_Project/Data/Skills/AxeMaster/LongArcRange.asset`, `Assets/_Project/Data/Skills/AxeMaster/LongArcRange.asset.meta`, `Assets/_Project/Tests/Core/Effects/PlayerStatCoverageTests.cs`, `Assets/_Project/Tests/Core/Effects/ModifyStatTests.cs`, `Assets/_Project/Tests/Game/Authoring/EmberwrightTreeTests.cs`, `Assets/_Project/Tests/Game/Authoring/GravecallerTreeTests.cs`, `Assets/_Project/Tests/Core/Effects/StatBlockTests.cs`, `Assets/_Project/Tests/Core/Effects/FrenzyTests.cs`
+- Lane 0 (merging): Resolve the merge conflict of task/01m9tw3n9jpp3q94td2b0nkdkn into phase/02-ret… (`01M9V66MBC3Y6X4S25ARRV69Q7`) · session `starting` · since 2026-12-14T21:15:56.785Z · touches `.vscode/settings.json`
 
 ## Last done
 
+- Centralize qualifying axe hits and kill attribution (2026-12-14T21:09:10.240Z)
+- Define reusable Axe Master rank modifiers (2026-12-14T21:02:11.807Z)
 - Use live axe reach and actual target distance (2026-12-14T20:46:53.810Z)
 - Connect Boot and Test Start to the selected campaign (2026-12-14T20:43:47.119Z)
 - Create six distinguishable Axe Master skill icons (2026-12-14T20:40:33.593Z)
-- Author the English and pseudo-localized Axe Master vocabulary (2026-12-14T20:37:37.915Z)
-- Integrate the campaign frame and correct the Continue stage (2026-12-14T19:35:57.543Z)
 
 ## Next up
 
 - Complete Beastmaster's existing hero and place selection flow (`01M9TW3N9JPP3Q94TD2B0NKDKG`)
-- Centralize qualifying axe hits and kill attribution (`01M9TW3N9JPP3Q94TD2B0NKDKN`)
 - Fit path previews and ranked rows into the paused tree (`01M9TW3N9JPP3Q94TD2B0NKDKS`)
 - Add eligible-enemy counts for Axe Master automatic casts (`01M9TW3N9JPP3Q94TD2B0NKDKZ`)
 
@@ -48,4 +47,4 @@ Written by Auto Meta Harness at 2026-12-14T21:01:41.111Z on every state change; 
 
 ## Budget
 
-ChatGPT 101.7M tokens this week, 5h 94% · week 58%
+ChatGPT 106.8M tokens this week, 5h 94% · week 58%

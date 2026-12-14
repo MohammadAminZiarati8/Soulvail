@@ -562,9 +562,49 @@
           ]
         },
         {
-          "id": "01M9TW3N9JPP3Q94TD2B0NKDKP",
+          "id": "01M9V66MBC3Y6X4S25ARRV69Q7",
           "phaseId": "01M9TW3N9JPP3Q94TD2B0NKDKJ",
           "index": 3,
+          "slug": "resolve-conflict-axe-hit-resolution",
+          "title": "Resolve the merge conflict of task/01m9tw3n9jpp3q94td2b0nkdkn into phase/02-returning-axes-and-tree",
+          "stage": "fix",
+          "specMd": "## Goal\n\nFinish the merge of `task/01m9tw3n9jpp3q94td2b0nkdkn` into `phase/02-returning-axes-and-tree` so that the work of both branches keeps working. Auto Meta Harness starts the merge before this session (without committing it) and commits it after the session reports done.\n\n## Context from Auto Meta Harness\n\nAuto Meta Harness could not merge `task/01m9tw3n9jpp3q94td2b0nkdkn` into `phase/02-returning-axes-and-tree`: 1 file(s) conflict:\n\n- `.vscode/settings.json`\n\nBefore the fix task runs, Auto Meta Harness checks out `phase/02-returning-axes-and-tree` and starts this merge again without committing it, so these files contain conflict markers (<<<<<<<, =======, >>>>>>>). The fix task resolves every marker so that both sides keep working (read both versions and the tasks that changed them), runs the tests and reports done; Auto Meta Harness then commits the merge. Its `touches` must cover the conflicting files.\n\n## Steps\n\n1. Every conflicting file contains conflict markers (`<<<<<<<`, `=======`, `>>>>>>>`). Resolve each one so that both sides keep their changes: read both versions and the commits and tasks that changed the file on each branch.\n2. Check that no conflict marker is left, run the tests of the changed areas and the acceptance commands, and report what you kept from each side.\n\nDo not commit and do not abort the merge: Auto Meta Harness commits it.",
+          "acceptance": {
+            "commands": [
+              {
+                "run": "dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Core/Combat/AxeSystem.cs Assets/_Project/Core/Combat/AxeHitResolver.cs Assets/_Project/Tests/Core/Combat/AxeHitResolverTests.cs Assets/_Project/Tests/Core/Combat/CleavingReturnTests.cs",
+                "timeoutSec": 60,
+                "expectExitCode": 0
+              },
+              {
+                "run": "Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory AxeDamageResolution -testResults Logs/t9-editmode.xml -logFile Logs/t9-unity.log",
+                "timeoutSec": 540,
+                "expectExitCode": 0
+              }
+            ],
+            "checks": []
+          },
+          "dependsOn": [
+            "01M9TW3N9JPP3Q94TD2B0NKDKN"
+          ],
+          "requires": [],
+          "touches": [
+            ".vscode/settings.json"
+          ],
+          "resources": [],
+          "parallelSafe": false,
+          "serialReason": "it finishes a merge into its phase branch, which must not move meanwhile",
+          "estimate": "xs",
+          "filesHint": [
+            ".vscode/settings.json"
+          ],
+          "needs": [],
+          "needsUserInput": false
+        },
+        {
+          "id": "01M9TW3N9JPP3Q94TD2B0NKDKP",
+          "phaseId": "01M9TW3N9JPP3Q94TD2B0NKDKJ",
+          "index": 4,
           "slug": "long-arc-flight",
           "title": "Implement Long Arc's range and turning-point hover",
           "stage": "mobile",
@@ -591,7 +631,8 @@
           "dependsOn": [
             "01M9TW3N9JPP3Q94TD2B0NKDKK",
             "01M9TW3N9JPP3Q94TD2B0NKDKM",
-            "01M9TW3N9JPP3Q94TD2B0NKDKN"
+            "01M9TW3N9JPP3Q94TD2B0NKDKN",
+            "01M9V66MBC3Y6X4S25ARRV69Q7"
           ],
           "requires": [],
           "touches": [
@@ -622,7 +663,7 @@
         {
           "id": "01M9TW3N9JPP3Q94TD2B0NKDKQ",
           "phaseId": "01M9TW3N9JPP3Q94TD2B0NKDKJ",
-          "index": 4,
+          "index": 5,
           "slug": "splitter-heavy-pairs",
           "title": "Implement Splitter's qualifying heavy pairs",
           "stage": "mobile",
@@ -680,7 +721,7 @@
         {
           "id": "01M9TW3N9JPP3Q94TD2B0NKDKR",
           "phaseId": "01M9TW3N9JPP3Q94TD2B0NKDKJ",
-          "index": 5,
+          "index": 6,
           "slug": "battle-rhythm-stacks",
           "title": "Implement Battle Rhythm's refreshable kill stacks",
           "stage": "mobile",
@@ -706,7 +747,8 @@
           },
           "dependsOn": [
             "01M9TW3N9JPP3Q94TD2B0NKDKK",
-            "01M9TW3N9JPP3Q94TD2B0NKDKN"
+            "01M9TW3N9JPP3Q94TD2B0NKDKN",
+            "01M9V66MBC3Y6X4S25ARRV69Q7"
           ],
           "requires": [],
           "touches": [
@@ -735,7 +777,7 @@
         {
           "id": "01M9TW3N9JPP3Q94TD2B0NKDKS",
           "phaseId": "01M9TW3N9JPP3Q94TD2B0NKDKJ",
-          "index": 6,
+          "index": 7,
           "slug": "ranked-tree-layout",
           "title": "Fit path previews and ranked rows into the paused tree",
           "stage": "mobile",
@@ -804,7 +846,7 @@
         {
           "id": "01M9TW3N9JPP3Q94TD2B0NKDKT",
           "phaseId": "01M9TW3N9JPP3Q94TD2B0NKDKJ",
-          "index": 7,
+          "index": 8,
           "slug": "rank-comparison-card",
           "title": "Show current and next effects in the rank detail card",
           "stage": "mobile",
@@ -867,7 +909,7 @@
         {
           "id": "01M9TW3N9JPP3Q94TD2B0NKDKV",
           "phaseId": "01M9TW3N9JPP3Q94TD2B0NKDKJ",
-          "index": 8,
+          "index": 9,
           "slug": "axe-master-skill-icons",
           "title": "Create six distinguishable Axe Master skill icons",
           "stage": "design",
@@ -928,7 +970,7 @@
         {
           "id": "01M9TW3N9JPP3Q94TD2B0NKDKW",
           "phaseId": "01M9TW3N9JPP3Q94TD2B0NKDKJ",
-          "index": 9,
+          "index": 10,
           "slug": "verify-returning-combat",
           "title": "Verify ordinary axes, passive combinations and Hound behavior",
           "stage": "test",
@@ -985,7 +1027,7 @@
         {
           "id": "01M9TW3N9JPP3Q94TD2B0NKDKX",
           "phaseId": "01M9TW3N9JPP3Q94TD2B0NKDKJ",
-          "index": 10,
+          "index": 11,
           "slug": "verify-ranked-tree-layout",
           "title": "Verify ranked tree inspection and landscape sizing",
           "stage": "test",
@@ -1138,7 +1180,8 @@
           "dependsOn": [
             "01M9TW3N9JPP3Q94TD2B0NKDKK",
             "01M9TW3N9JPP3Q94TD2B0NKDKM",
-            "01M9TW3N9JPP3Q94TD2B0NKDKN"
+            "01M9TW3N9JPP3Q94TD2B0NKDKN",
+            "01M9V66MBC3Y6X4S25ARRV69Q7"
           ],
           "requires": [],
           "touches": [
@@ -1267,7 +1310,8 @@
           },
           "dependsOn": [
             "01M9TW3N9JPP3Q94TD2B0NKDKK",
-            "01M9TW3N9JPP3Q94TD2B0NKDKN"
+            "01M9TW3N9JPP3Q94TD2B0NKDKN",
+            "01M9V66MBC3Y6X4S25ARRV69Q7"
           ],
           "requires": [],
           "touches": [

@@ -1,9 +1,9 @@
 # Project state — Soulvail
 
-Written by Auto Meta Harness at 2026-12-14T22:29:22.420Z on every state change; do not edit.
+Written by Auto Meta Harness at 2026-12-14T22:49:28.769Z on every state change; do not edit.
 
-- Status: running · 0% accepted, 27.9% built (0 accepted and 46 built of 165 weight)
-- Tasks: 14 done, 1 verifying, 35 pending
+- Status: running · 0% accepted, 30.3% built (0 accepted and 50 built of 165 weight)
+- Tasks: 15 done, 1 verifying, 34 pending
 - Current phase: 1 · Establish the playable campaign and Editor baseline (0%)
 - Active phases: 3 · Make all six Axe Master skills playable
 
@@ -25,23 +25,23 @@ Written by Auto Meta Harness at 2026-12-14T22:29:22.420Z on every state change; 
 
 ## Active lanes
 
-- Lane 0 (merging): Add eligible-enemy counts for Axe Master automatic casts (`01M9TW3N9JPP3Q94TD2B0NKDKZ`) · session `starting` · since 2026-12-14T22:29:22.359Z · touches `Assets/_Project/Core/Combat/CombatBlackboard.cs`, `Assets/_Project/Core/Combat/PlayerCombat.cs`, `Assets/_Project/Core/Content/TriggerSpec.cs`, `Assets/_Project/Core/Content/TriggerText.cs`, `Assets/_Project/Tests/Core/Content/TriggerTextTests.cs`, `Assets/_Project/Tests/Core/Combat/AxeTriggerTests.cs`, `Assets/_Project/Tests/Core/Combat/AxeTriggerTests.cs.meta`, `Assets/_Project/Tests/Game/Authoring/ContentValidationTests.cs`
+- Lane 0 (merging): Implement Hurl's independent great axe (`01M9TW3N9JPP3Q94TD2B0NKDM0`) · session `starting` · since 2026-12-14T22:49:28.728Z · touches `Assets/_Project/Core/Combat/HurlSystem.cs`, `Assets/_Project/Core/Combat/HurlSystem.cs.meta`, `Assets/_Project/Core/Effects/Hurl.cs`, `Assets/_Project/Core/Effects/Hurl.cs.meta`, `Assets/_Project/Core/Events/HurlEvents.cs`, `Assets/_Project/Core/Events/HurlEvents.cs.meta`, `Assets/_Project/Game/Authoring/HurlDefinition.cs`, `Assets/_Project/Game/Authoring/HurlDefinition.cs.meta`, `Assets/_Project/Tests/Core/Combat/HurlTests.cs`, `Assets/_Project/Tests/Core/Combat/HurlTests.cs.meta`
 
 ## Last done
 
+- Add eligible-enemy counts for Axe Master automatic casts (2026-12-14T22:29:48.278Z)
 - Fit path previews and ranked rows into the paused tree (2026-12-14T22:20:12.300Z)
 - Resolve the merge conflict of phase/01-scaffold into phase/02-returning-axes-and-tree (2026-12-14T21:58:05.146Z)
 - Implement Battle Rhythm's refreshable kill stacks (2026-12-14T21:54:13.130Z)
 - Implement Splitter's qualifying heavy pairs (2026-12-14T21:42:47.352Z)
-- Implement Long Arc's range and turning-point hover (2026-12-14T21:28:55.355Z)
 
 ## Next up
 
 - Complete Beastmaster's existing hero and place selection flow (`01M9TW3N9JPP3Q94TD2B0NKDKG`)
 - Show current and next effects in the rank detail card (`01M9TW3N9JPP3Q94TD2B0NKDKT`)
 - Verify ordinary axes, passive combinations and Hound behavior (`01M9TW3N9JPP3Q94TD2B0NKDKW`)
-- Implement Hurl's independent great axe (`01M9TW3N9JPP3Q94TD2B0NKDM0`)
 - Implement Whirling Axes and recall the airborne pair (`01M9TW3N9JPP3Q94TD2B0NKDM1`)
+- Implement Axe Storm's independent timed multipliers (`01M9TW3N9JPP3Q94TD2B0NKDM2`)
 
 ## Blockers
 
@@ -49,4 +49,4 @@ Written by Auto Meta Harness at 2026-12-14T22:29:22.420Z on every state change; 
 
 ## Budget
 
-ChatGPT 140.4M tokens this week, 5h 0% · week 58%
+ChatGPT 149.4M tokens this week, 5h 9% · week 59%

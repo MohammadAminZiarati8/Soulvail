@@ -1,20 +1,21 @@
 # Progress — Soulvail
 
-Written by Auto Meta Harness after every task (2026-12-14T22:20:20.577Z); do not edit. The Auto Meta Harness database is the source of truth.
+Written by Auto Meta Harness after every task (2026-12-14T22:46:33.055Z); do not edit. The Auto Meta Harness database is the source of truth.
 
 ## Current phase
 
 Phase 1 · Establish the playable campaign and Editor baseline — Keep both existing entry routes playable from main and establish the local verification baseline for Axe Master.
-Overall 0% accepted, 27.9% built (0 accepted and 46 built of 165 weight); tasks: 14 done, 36 pending.
+Overall 0% accepted, 30.3% built (0 accepted and 50 built of 165 weight); tasks: 15 done, 1 ready, 34 pending.
 
 1. Establish the playable campaign and Editor baseline — 0% (in progress)
 2. Improve returning throws and ranked skill inspection — 0% (in progress)
-3. Make all six Axe Master skills playable — 0% (pending)
+3. Make all six Axe Master skills playable — 0% (in progress)
 4. Complete combat controls and visual feedback — 0% (pending)
 5. Verify continuation, balance and campaign completion — 0% (pending)
 
 ## Recently completed
 
+- Add eligible-enemy counts for Axe Master automatic casts (`mobile`, 2026-12-14): Added independent eligible-enemy counts for live axe reach and the inclusive 2.5 m radius. Both support Below and AtLeast comparisons while preserving existing trigger behavior and serialized ordinals. Fresh EditMode XM…
 - Fit path previews and ranked rows into the paused tree (`mobile`, 2026-12-14): Implemented responsive ranked previews, bounded scrolling, localized confirmed headings, distinct rank pips and a compact detail strip. Fresh Unity EditMode results passed all 100 tests, including 59 TreeScreenTests and…
 - Resolve the merge conflict of phase/01-scaffold into phase/02-returning-axes-an… (`fix`, 2026-12-14): Resolved the VS Code settings conflict by preserving both branches’ shared settings and removing the lane-specific solution filename. All gameplay, localization and Test Start changes remain intact. No conflict markers …
 - Implement Battle Rhythm's refreshable kill stacks (`mobile`, 2026-12-14): Implemented Battle Rhythm with confirmed axe kills, 3/4/5-stack caps, and a shared three-second refreshable timer. One additive FireRate modifier and one matching buff entry are maintained. Expiry and silent reset prese…
@@ -24,15 +25,14 @@ Overall 0% accepted, 27.9% built (0 accepted and 46 built of 165 weight); tasks:
 - Centralize qualifying axe hits and kill attribution (`mobile`, 2026-12-14): Centralized axe damage, Mark refresh, Cleaving Return and confirmed kill attribution in a run-owned AxeHitResolver. All qualifying damage uses EnemySystem.ApplyHeroDamage, with no additional XP, death queue or reward wr…
 - Define reusable Axe Master rank modifiers (`mobile`, 2026-12-14): Retained and independently verified all ten Axe Master rank modifiers. All 85 original stat ordinals remain unchanged. The new stats have zero defaults, live-instance resolution, reversible rank effects and additive rep…
 - Use live axe reach and actual target distance (`mobile`, 2026-12-14): Verified the inherited implementation with Unity 6000.3.23f1. All 89 focused tests passed across AxePairTests, TargeterTests and TargetScorerTests, alongside 330 broader regression tests and formatting checks. Confirmed…
-- Connect Boot and Test Start to the selected campaign (`desktop`, 2026-12-14): Test Start now follows Menu’s eligible campaign and hero, preserves explicit place overrides, clamps stages, and prevents duplicate starts. Both campaigns deliver level 30 with 29 unspent points and no purchased nodes a…
 
 ## Next tasks
 
 - Complete Beastmaster's existing hero and place selection flow (`mobile`)
 - Show current and next effects in the rank detail card (`mobile`)
 - Verify ordinary axes, passive combinations and Hound behavior (`test`)
-- Add eligible-enemy counts for Axe Master automatic casts (`mobile`)
 - Implement Hurl's independent great axe (`mobile`)
+- Implement Whirling Axes and recall the airborne pair (`mobile`)
 
 ## How to run and test
 
@@ -65,6 +65,8 @@ No task has said yet how to start the product for the user to look at: the first
 - Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Core.Combat.SplitterTests -testResults Logs/t11-editmode.xml -logFile Logs/t11-unity.log — defa… (found by "Implement Splitter's qualifying heavy pairs")
 - Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Core.Combat.BattleRhythmTests -testResults Logs/t12-editmode.xml -logFile Logs/t12-unity.log — … (found by "Implement Battle Rhythm's refreshable kill stacks")
 - Failed before any change: Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.Tree -testResults Logs/t13-tree-layout.xml — default P… (found by "Fit path previews and ranked rows into the paused tree")
+- Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory AxeMasterTriggers -testResults Temp/t18-editmode.xml -logFile - — default PATH resolves the Unity management… (found by "Add eligible-enemy counts for Axe Master automatic casts")
+- Run registration, cooldown and trigger assets, and pooled rendering remain assigned to t22, t24 and t37. (from "Implement Hurl's independent great axe")
 - The planned run composition task should pass RunSession’s existing IIntentSink through the AxeSystem constructor’s intents parameter. (from "Implement Splitter's qualifying heavy pairs")
 - The planned rendering task can read Axe.IsHeavy and AxeThrown.IsHeavy. (from "Implement Splitter's qualifying heavy pairs")
 - Unity regenerates the lane-specific solution setting during batch tests. The generated override was removed again after verification. (from "Resolve the merge conflict of task/01m9tw3n9jpp3q94td2b0nkd…")

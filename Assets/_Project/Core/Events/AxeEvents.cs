@@ -45,6 +45,17 @@ public readonly struct AxeTurned
     }
 }
 
+/// <summary>Published after the final Long Arc pulse, before the first return sweep.</summary>
+public readonly struct AxeHoverEnded
+{
+    public readonly int Id;
+
+    public AxeHoverEnded(int id)
+    {
+        Id = id;
+    }
+}
+
 public readonly struct AxeCaught
 {
     public readonly int Id;

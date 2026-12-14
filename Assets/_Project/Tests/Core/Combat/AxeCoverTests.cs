@@ -16,7 +16,7 @@ using Soulvail.Tests.Core.Support;
 namespace Soulvail.Tests.Core.Combat;
 
 /// <summary>BT-02: an out pass turns at cover, the way back flies through it, cover hides a target.</summary>
-[TestFixture]
+[TestFixture, Category("LongArcFlight")]
 public sealed class AxeCoverTests
 {
     private const int EnemyCapacity = 8;
@@ -30,6 +30,7 @@ public sealed class AxeCoverTests
 
     private RecordingEvents _events;
     private PlayerCombat _player;
+    private PlayerStats _stats;
     private EnemySystem _enemies;
     private AxeSystem _axes;
     private float _now;
@@ -41,9 +42,9 @@ public sealed class AxeCoverTests
         CharacterSpec character = Beastmaster();
         _player = new PlayerCombat(character, _events, new RecordingIntents(), EnemyCapacity);
         var motor = new PlayerMotor(character.Movement, Vector3.UnitZ);
-        var stats = new PlayerStats(_player, motor, new LevelTracker(Scalings.Xp(), _events));
+        _stats = new PlayerStats(_player, motor, new LevelTracker(Scalings.Xp(), _events));
         _enemies = new EnemySystem(Catalog(), _events, new FixedRandom(), new DepthScaling(Scalings.Design()), EnemyCapacity);
-        _axes = new AxeSystem(_events, stats, character.Weapon);
+        _axes = new AxeSystem(_events, _stats, character.Weapon);
         _now = 0f;
     }
 
@@ -70,6 +71,79 @@ public sealed class AxeCoverTests
 
         Assert.That(_events.Of<AxeHit>().Select(hit => hit.EnemyId), Is.EqualTo(new[] { before.Id }));
         Assert.That(behind.Health.Current, Is.EqualTo(100f));
+    }
+
+    [Test]
+    public void InterceptedHover_UsesWallContactForBothPulsesAndOnlyTracesOutbound()
+    {
+        LongArcTests.Learn(_stats, 4);
+        EnemyAgent contact = Spawn(WallX);
+        EnemyAgent behind = Spawn(6f);
+        EnemyAgent intended = Spawn(10f);
+        Throw(Vector3.Zero);
+        Tick(0.75f, Vector3.Zero, Wall);
+
+        Vector3 turn = WallX * Vector3.UnitX;
+        Assert.That(_events.Single<AxeTurned>().Position, Is.EqualTo(turn));
+        Assert.That(_axes.InFlight[0].Pass, Is.EqualTo(AxePass.Hover));
+        Assert.That(_axes.InFlight[0].TurnPoint, Is.EqualTo(turn));
+        Assert.That(_axes.InFlight[0].Position, Is.EqualTo(turn));
+        Assert.That(contact.Health.Current, Is.EqualTo(100f - (2f * Damage)));
+
+        Tick(0.25f, Vector3.Zero, UnexpectedTrace);
+        Assert.That(_axes.InFlight[0].Position, Is.EqualTo(turn));
+        Assert.That(_events.Single<AxeHoverEnded>().Id, Is.EqualTo(_events.Single<AxeTurned>().Id));
+        Tick(0.5f, Vector3.Zero, UnexpectedTrace);
+        Assert.That(_events.Of<AxeHit>().Select(hit => hit.Pass),
+            Is.EqualTo(new[] { AxePass.Out, AxePass.Hover, AxePass.Hover, AxePass.Back }));
+        Assert.That(contact.Health.Current, Is.EqualTo(100f - (4f * Damage)));
+        Assert.That(behind.Health.Current, Is.EqualTo(100f));
+        Assert.That(intended.Health.Current, Is.EqualTo(100f));
+        Assert.That(_axes.InHand, Is.EqualTo(1));
+
+        static Vector3? UnexpectedTrace(Vector3 from, Vector3 to) =>
+            throw new InvalidOperationException("Only outbound motion traces cover.");
+    }
+
+    [Test]
+    public void OneSideIntercepted_PartnerKeepsItsOwnHoverThroughCompactionAndGatesNextPair()
+    {
+        _stats.AxeCarry.Base = 2f;
+        LongArcTests.Learn(_stats, 4);
+        Vector3 aim = 5f * Vector3.UnitX;
+        Assert.That(_axes.TryThrowPair(Vector3.Zero, aim, Damage, _now), Is.EqualTo(2));
+        int nearId = _axes.InFlight[0].Id;
+        int farId = _axes.InFlight[1].Id;
+        EnemyAgent near = _enemies.Registry.Spawn(Husk(), new Vector3(WallX, 0f, 1.5f));
+        EnemyAgent far = _enemies.Registry.Spawn(Husk(), new Vector3(10f, 0f, -1.75f));
+
+        Tick(0.6f, Vector3.Zero, HalfWall);
+        Assert.That(_axes.InFlight[0].Pass, Is.EqualTo(AxePass.Hover));
+        Assert.That(_axes.InFlight[1].Pass, Is.EqualTo(AxePass.Out));
+        Assert.That(_events.Single<AxeTurned>().Position.X, Is.EqualTo(WallX).Within(1e-5f));
+        Tick(0.7f, Vector3.Zero, HalfWall);
+        Assert.That(_axes.InFlight[0].Pass, Is.EqualTo(AxePass.Back));
+        Assert.That(_axes.InFlight[1].Pass, Is.EqualTo(AxePass.Hover));
+        Assert.That(_axes.InFlight[1].TurnPoint.Length(), Is.EqualTo(10f).Within(1e-5f));
+        Assert.That(_events.Of<AxeHit>().Select(hit => hit.EnemyId), Is.EqualTo(new[] { near.Id, near.Id }));
+
+        Tick(0.22f, Vector3.Zero, HalfWall);
+        Assert.That(_events.Single<AxeCaught>().Id, Is.EqualTo(nearId));
+        Assert.That(_axes.InFlight[0].Id, Is.EqualTo(farId));
+        Assert.That(_axes.InFlight[0].Pass, Is.EqualTo(AxePass.Hover));
+        Assert.That(far.Health.Current, Is.EqualTo(100f - Damage));
+        Assert.That(_axes.TryThrowPair(Vector3.Zero, aim, Damage, _now), Is.Zero);
+        Tick(0.23f, Vector3.Zero, HalfWall);
+        Assert.That(_axes.InFlight[0].Pass, Is.EqualTo(AxePass.Back));
+        Assert.That(_events.Of<AxeHit>().Select(hit => hit.Id), Is.EqualTo(new[] { nearId, nearId, farId, farId }));
+        Assert.That(_events.Of<AxeTurned>().Select(turn => turn.Id), Is.EqualTo(new[] { nearId, farId }));
+        Assert.That(_events.Of<AxeHoverEnded>().Select(end => end.Id), Is.EqualTo(new[] { nearId, farId }));
+        Assert.That(far.Health.Current, Is.EqualTo(100f - (2f * Damage)));
+        Assert.That(_axes.TryThrowPair(Vector3.Zero, aim, Damage, _now), Is.Zero);
+        Tick(1.25f, Vector3.Zero, HalfWall);
+        Assert.That(_axes.TryThrowPair(Vector3.Zero, aim, Damage, _now), Is.EqualTo(2));
+
+        static Vector3? HalfWall(Vector3 from, Vector3 to) => to.Z > 0f ? Wall(from, to) : null;
     }
 
     [Test]

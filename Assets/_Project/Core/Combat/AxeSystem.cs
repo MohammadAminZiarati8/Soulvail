@@ -8,7 +8,7 @@ using Soulvail.Core.Ports;
 
 namespace Soulvail.Core.Combat;
 
-public enum AxePass { Out, Back }
+public enum AxePass { Out, Back, Hover }
 
 public readonly struct Axe
 {
@@ -49,12 +49,32 @@ public sealed class AxeSystem
     public const float CatchRadius = 0.3f;
     public const float ReturnSlowSeconds = 1.5f;
 
+    private const float HoverRadius = 1.5f;
+    private const float TimeTolerance = 1e-6f;
+
+    private struct HoverState
+    {
+        public readonly float Interval;
+        public double Remaining;
+        public int PulsesLeft;
+
+        public HoverState(float seconds, float hits)
+        {
+            PulsesLeft = seconds > 0f && !float.IsInfinity(seconds) ? (int)Math.Clamp(hits, 0f, 2f) : 0;
+            Interval = PulsesLeft > 0 ? seconds / PulsesLeft : 0f;
+            Remaining = seconds;
+        }
+    }
+
     private readonly IDomainEvents _events;
     private readonly WeaponSpec _weapon;
     private readonly Stat _range;
+    private readonly Stat _hoverSeconds;
+    private readonly Stat _hoverHits;
     private readonly Stat _carry;
     private readonly Stat _fireRate;
     private readonly Axe[] _axes = new Axe[Capacity];
+    private readonly HoverState[] _hovers = new HoverState[Capacity];
     private readonly int[][] _hitIds = new int[Capacity][];
     private readonly int[] _hitCounts = new int[Capacity];
     private int _count;
@@ -71,6 +91,8 @@ public sealed class AxeSystem
 
         _weapon = weapon;
         _range = stats.Resolve(PlayerStat.WeaponRange);
+        _hoverSeconds = stats.LongArcHoverSeconds;
+        _hoverHits = stats.LongArcHoverHits;
         HitResolver = new AxeHitResolver(stats, weapon.MarkSeconds, onAxeKill);
         _carry = stats.AxeCarry;
         _fireRate = stats.Resolve(PlayerStat.FireRate);
@@ -113,7 +135,7 @@ public sealed class AxeSystem
     }
 
     /// <summary>
-    /// Throws every axe in hand at once, fanned about <paramref name="toward"/> at a half-angle of
+    /// Once every axe is home, throws them together, fanned about <paramref name="toward"/> at a half-angle of
     /// <c>min(PairSpreadDegrees, asin(PairCloseOffset / d))</c>, so each line passes within
     /// <see cref="PairCloseOffset"/> of the target; a target closer than that offset, or a
     /// non-finite distance, takes the full spread (BT-09a). A lone axe flies straight at it. Each
@@ -122,8 +144,8 @@ public sealed class AxeSystem
     /// <returns>How many axes left the hand.</returns>
     public int TryThrowPair(Vector3 hand, Vector3 toward, float damage, float now)
     {
-        int throwing = Math.Min(InHand, Capacity - _count);
-        if (throwing <= 0)
+        int throwing = InHand;
+        if (_count != 0 || throwing == 0)
         {
             return 0;
         }
@@ -160,43 +182,34 @@ public sealed class AxeSystem
             return;
         }
 
-        float step = _weapon.AxeSpeed * PaceFactor * dt;
+        float speed = _weapon.AxeSpeed * PaceFactor;
         for (int i = 0; i < _count;)
         {
+            float remaining = dt;
+            if (_axes[i].Pass == AxePass.Out)
+            {
+                remaining = FlyOut(i, speed, dt, now, player, enemies, traceCover);
+            }
+
+            if (_axes[i].Pass == AxePass.Hover)
+            {
+                remaining = Hover(i, remaining, now, player, enemies);
+            }
+
             Axe axe = _axes[i];
-            bool outbound = axe.Pass == AxePass.Out;
-            Vector3 goal = outbound ? axe.TurnPoint : hand;
-            Vector3 offset = goal - axe.Position;
-            float distance = offset.Length();
-            Vector3 end = distance <= step ? goal : axe.Position + (offset * (step / distance));
-            bool turns = outbound && distance <= step;
-            Vector3 turnPoint = axe.TurnPoint;
-            if (outbound && traceCover?.Invoke(axe.Position, end) is Vector3 cover)
+            if (axe.Pass == AxePass.Back && remaining > 0f)
             {
-                end = cover;
-                turnPoint = cover;
-                turns = true;
-            }
+                Vector3 end = MoveTowards(axe.Position, hand, speed * remaining);
+                Sweep(i, axe, end, now, player, enemies);
+                if (Vector3.DistanceSquared(end, hand) <= CatchRadius * CatchRadius)
+                {
+                    Remove(i);
+                    InHand = Math.Min(_carryLimit, InHand + 1);
+                    _events.Publish(new AxeCaught(axe.Id));
+                    continue;
+                }
 
-            Sweep(i, axe, end, now, player, enemies);
-
-            if (!outbound && Vector3.DistanceSquared(end, hand) <= CatchRadius * CatchRadius)
-            {
-                Remove(i);
-                InHand = Math.Min(_carryLimit, InHand + 1);
-                _events.Publish(new AxeCaught(axe.Id));
-                continue;
-            }
-
-            if (turns)
-            {
-                _axes[i] = new Axe(axe.Id, AxePass.Back, end, turnPoint, axe.Damage);
-                _hitCounts[i] = 0;
-                _events.Publish(new AxeTurned(axe.Id, end));
-            }
-            else
-            {
-                _axes[i] = new Axe(axe.Id, axe.Pass, end, axe.TurnPoint, axe.Damage);
+                _axes[i] = new Axe(axe.Id, AxePass.Back, end, axe.TurnPoint, axe.Damage);
             }
 
             i++;
@@ -208,6 +221,74 @@ public sealed class AxeSystem
         _count = 0;
         _carryLimit = CarryLimit(_carry.Value);
         InHand = _carryLimit;
+    }
+
+    private static Vector3 MoveTowards(Vector3 from, Vector3 goal, float step)
+    {
+        Vector3 offset = goal - from;
+        float distance = offset.Length();
+        return distance <= step ? goal : from + (offset * (step / distance));
+    }
+
+    private float FlyOut(int slot, float speed, float dt, float now, PlayerCombat player, EnemySystem enemies,
+        Func<Vector3, Vector3, Vector3?> traceCover)
+    {
+        Axe axe = _axes[slot];
+        Vector3 end = MoveTowards(axe.Position, axe.TurnPoint, speed * dt);
+        Vector3? cover = traceCover?.Invoke(axe.Position, end);
+        end = cover ?? end;
+        Sweep(slot, axe, end, now, player, enemies);
+        if (!cover.HasValue && end != axe.TurnPoint)
+        {
+            _axes[slot] = new Axe(axe.Id, AxePass.Out, end, axe.TurnPoint, axe.Damage);
+            return 0f;
+        }
+
+        bool hovering = _hovers[slot].PulsesLeft > 0;
+        _axes[slot] = new Axe(axe.Id, hovering ? AxePass.Hover : AxePass.Back, end, end, axe.Damage);
+        _hitCounts[slot] = 0;
+        _events.Publish(new AxeTurned(axe.Id, end));
+
+        // Credit only the time past the actual contact. Without hover, return starts next tick as before.
+        return hovering ? MathF.Max(0f, dt - (Vector3.Distance(axe.Position, end) / speed)) : 0f;
+    }
+
+    private float Hover(int slot, float dt, float now, PlayerCombat player, EnemySystem enemies)
+    {
+        Axe axe = _axes[slot];
+        ref HoverState hover = ref _hovers[slot];
+        hover.Remaining -= dt;
+        // Count deadlines back from the final pulse at zero, even when one tick crosses both.
+        while (hover.PulsesLeft > 0 && hover.Remaining <= ((hover.PulsesLeft - 1) * hover.Interval) + TimeTolerance)
+        {
+            Pulse(axe, now, player, enemies);
+            hover.PulsesLeft--;
+        }
+
+        if (hover.PulsesLeft > 0)
+        {
+            return 0f;
+        }
+
+        _axes[slot] = new Axe(axe.Id, AxePass.Back, axe.Position, axe.TurnPoint, axe.Damage);
+        _events.Publish(new AxeHoverEnded(axe.Id));
+        return hover.Remaining < -TimeTolerance ? (float)-hover.Remaining : 0f;
+    }
+
+    private void Pulse(Axe axe, float now, PlayerCombat player, EnemySystem enemies)
+    {
+        if (!HitResolver.CanDamage(AxeHitKind.Additional, axe.Damage))
+        {
+            return;
+        }
+
+        foreach (EnemyAgent enemy in enemies.Registry.Alive)
+        {
+            if (enemy.IsAlive && AxeTargeting.DistanceXZ(axe.TurnPoint, enemy.Position) <= HoverRadius)
+            {
+                Hit(axe, AxeHitKind.Additional, enemy.Id, now, player, enemies);
+            }
+        }
     }
 
     private void Sweep(int slot, Axe axe, Vector3 end, float now, PlayerCombat player, EnemySystem enemies)
@@ -251,9 +332,14 @@ public sealed class AxeSystem
             }
 
             hitIds[_hitCounts[slot]++] = bestId;
-            DamageResult result = HitResolver.Resolve(kind, bestId, axe.Damage, now, player, enemies);
-            _events.Publish(new AxeHit(axe.Id, bestId, axe.Pass, result.Applied));
+            Hit(axe, kind, bestId, now, player, enemies);
         }
+    }
+
+    private void Hit(Axe axe, AxeHitKind kind, int enemyId, float now, PlayerCombat player, EnemySystem enemies)
+    {
+        DamageResult result = HitResolver.Resolve(kind, enemyId, axe.Damage, now, player, enemies);
+        _events.Publish(new AxeHit(axe.Id, enemyId, axe.Pass, result.Applied));
     }
 
     private void Remove(int slot)
@@ -263,6 +349,7 @@ public sealed class AxeSystem
         for (int i = slot; i < _count; i++)
         {
             _axes[i] = _axes[i + 1];
+            _hovers[i] = _hovers[i + 1];
             _hitIds[i] = _hitIds[i + 1];
             _hitCounts[i] = _hitCounts[i + 1];
         }
@@ -282,6 +369,7 @@ public sealed class AxeSystem
         Vector3 turnPoint = hand + (direction * MathF.Max(0f, _range.Value));
         int id = ++_nextId;
         _axes[_count] = new Axe(id, AxePass.Out, hand, turnPoint, damage);
+        _hovers[_count] = new HoverState(_hoverSeconds.Value, _hoverHits.Value);
         _hitCounts[_count] = 0;
         _count++;
         InHand--;

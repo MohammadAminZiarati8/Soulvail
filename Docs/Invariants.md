@@ -33,8 +33,9 @@ knockbacks (`FrameOrderTests`).
 - `RunScope` stops its player-loop callbacks before disposing run services. Run-end callbacks
   can run after Unity has destroyed their scene objects.
 
-**`RunSession.Tick`:** time → lure expiry → ingest (enemies + minions) → Veilrot → combat → take
-the shot → shades → skills → timed effects → zones → enemy behaviours → minions → projectiles → death drain +
+**`RunSession.Tick`:** time → lure expiry → ingest (pets + enemies + minions) → Veilrot → prepare Volley →
+status tick → axe expiry → combat → take the shot → axes → shades → refresh triggers → skills →
+pending skill hits → timed effects → zones → hazards → enemy behaviours → minions → pets → Hawk → projectiles → death drain +
 rise → (dead? end) → XP drain → director → stage flow → motor → intent.
 
 - `LureSystem.Tick` above ingest; a decoy redirects in `EnemySystem.Perceive` only (the one writer
@@ -44,6 +45,16 @@ rise → (dead? end) → XP drain → director → stage flow → motor → inte
   drain step calls `PlayerCombat.AnnounceDeath` (the one `PlayerDied` publisher).
 - `TryTakeShot` drains right after combat; a projectile weapon writes `PendingShot`, not a
   `ConeHitIntent`.
+- Age the status board once, then expire Rhythm and Storm against the advanced simulated clock
+  before weapon draws or hits. Skipping a paused frame freezes attacks, timers and cooldowns.
+- After combat refreshes the hand position, step the ordinary pair, Hurl and Whirling Axes once
+  with snapshot time before Auto. A command cast at the previous simulated instant gets this
+  step. Newly released pairs and Auto casts start at zero. Recount eligible living targets after
+  hits and before the runner walks actives in take order, including Pounce.
+- Every axe contact uses the shared resolver with pre-Storm damage. It reads Storm at contact
+  and credits Rhythm only on a confirmed kill. The existing death and XP drains settle rewards.
+- Whirling Axes reserves both hands through `Recall()`, keeping Splitter progress. Cancel any
+  unreleased draw and skip weapon processing while spinning. Hurl never takes either hand.
 - Shades tick after the queued player shots. At a stage boundary or run end they fade with
   `Expired: false`. Shade IDs continue across stages.
 - `SkillRunner.PrepareVolley` before combat gates the shot-driven Volley; its casts are recorded by the runner. Auto casts wait 0.5 s after any cast; manual requests bypass the gap.
@@ -70,6 +81,12 @@ rise → (dead? end) → XP drain → director → stage flow → motor → inte
 
 **Stage boundary and snapshots**
 
+- Clear, transition, arrival and run end use `AxeSystem.Clear()` to release the spin, retire
+  flights and reset Splitter. Forget the last throw target before enemy ids are reused. Cancel
+  unfinished draws, discard Hurl and explicitly release Storm and Rhythm before resetting statuses
+  or discarding timers. Defeat and victory both call `End`.
+  The pair and all three Axe Master casts are gated outside Waves in staged runs. Live passage
+  preserves learned ranks, cast modes and deadlines. Never reset player health to stop an attack.
 - The boundary snapshot is taken on entering `Clear` — before the Sanctum opens. Purchases are
   refused outside the Sanctum.
 - Every `RunSnapshot` is captured before anything draws for its stage (`RunSession.Start`'s first
@@ -83,8 +100,13 @@ rise → (dead? end) → XP drain → director → stage flow → motor → inte
 
 **`RunSession.Start`**
 
+- For returning axes, bind the run's status board, clock, timers, kill callback and three
+  typed handlers before building the skill tree. Restore replays learned parameters once.
+  Cooldown upgrades wait for active registration. Flights, spins, stacks, temporary bonuses,
+  Splitter progress and active deadlines start empty on Continue. Set the simulated clock to
+  the restored run time before commands can cast.
 - Restore order: `PathFlow.TryDerive` + `Restore` → `SplashFlow.TryDerive` + `Restore` → `LevelTracker.Restore` →
-  `SkillTree.Restore` → runner told about Actives → `SkillRunner.Restore` →
+  level growth → sync tree level → `SkillTree.Restore` → runner told about Actives → `SkillRunner.Restore` →
   `LevelUpFlow.GrantOverflow` → wallet, banishes, Pacts, `Veilrot.Restore` → `Health.Restore`
   **last** (saved HP is absolute and clamped to the live max). Overflow and the borrowed branch are
   derived, not saved; the path is also derived from taken ids (a choice with no path pick is lost).

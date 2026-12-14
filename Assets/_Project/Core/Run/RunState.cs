@@ -5,6 +5,7 @@ using Soulvail.Core.Ai;
 using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
 using Soulvail.Core.Effects;
+using Soulvail.Core.Events;
 using Soulvail.Core.Progression;
 
 namespace Soulvail.Core.Run;
@@ -72,6 +73,7 @@ public sealed class RunState
         Veilrot rot,
         SanctumShop shop,
         Ordeals ordeals,
+        StatusBoard status,
         bool hasSanctum = true,
         PetSystem pets = null)
     {
@@ -101,6 +103,7 @@ public sealed class RunState
         Rot = rot;
         Shop = shop;
         Ordeals = ordeals;
+        Status = status;
     }
 
     /// <summary>The mode being played, e.g. <c>mode.descent</c>.</summary>
@@ -185,7 +188,7 @@ public sealed class RunState
     internal PlayerCombat Combat { get; }
 
     /// <summary>The player's buffs and debuffs, drawn under the HP bar (MK-05).</summary>
-    internal StatusBoard Status { get; } = new();
+    internal StatusBoard Status { get; }
 
     /// <summary>How many statuses the row draws.</summary>
     public int StatusCount => Status.Count;
@@ -1082,6 +1085,11 @@ public sealed class RunState
     /// <summary>The current flight poses for the returning axe presentation.</summary>
     public System.ReadOnlySpan<Axe> InFlightAxes =>
         Combat.Axes is AxeSystem axes ? axes.InFlight : default;
+
+    public HurlFlight HurlFlight => Combat.AxeMaster?.Flight ?? default;
+    public WhirlingAxesChanged WhirlingAxes => Combat.AxeMaster?.Spin ?? default;
+    public AxeStormChanged AxeStorm => Combat.AxeMaster?.Storm ?? default;
+    public int AxesInHand => Combat.Axes?.InHand ?? 0;
 
     /// <summary>BT-07b: the boar's globs in flight, for the glob view to draw.</summary>
     public System.ReadOnlySpan<PetGlob> InFlightGlobs => Pets is PetSystem pets ? pets.Spit.InFlight : default;

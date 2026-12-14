@@ -35,6 +35,8 @@ public sealed class AxeHitResolver
             return DamageResult.None;
         }
 
+        // All axe producers arrive here with pre-Storm damage, including flights launched before the cast.
+        damage *= player?.AxeMaster?.DamageMultiplierAt(now) ?? 1f;
         bool returning = kind == AxeHitKind.OrdinaryReturn;
         if (returning)
         {

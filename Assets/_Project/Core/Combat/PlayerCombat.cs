@@ -183,6 +183,7 @@ public sealed class PlayerCombat
     /// </remarks>
     private readonly WeaponSpec _weaponSpec;
     internal AxeSystem Axes { get; set; }
+    internal AxeMasterCombat AxeMaster { get; set; }
     internal int BaseAxeCarry => _weaponSpec.AxeCarry;
 
     /// <summary>
@@ -2077,6 +2078,12 @@ public sealed class PlayerCombat
         ReadOnlySpan<EnemyAgent> enemies,
         float rateMultiplier)
     {
+        if (Axes?.IsWhirling == true || AxeMaster?.InPassage == true)
+        {
+            CancelAxeDraw();
+            return;
+        }
+
         // RS-03a rule 3: a draw the player moved out of is dropped before it can loose anything.
         // Only a draw — see _swingLanded for why a swing whose shot has left keeps its cadence.
         if (IsHoldingFire && Weapon.IsSwinging && !_swingLanded)
@@ -2142,6 +2149,23 @@ public sealed class PlayerCombat
                 throw new InvalidOperationException(
                     $"The weapon's kind is {_weaponSpec.Kind}, which PlayerCombat cannot throw. "
                         + "WeaponSpec is meant to have refused it.");
+        }
+    }
+
+    internal void ClearAxes()
+    {
+        // Enemy ids are reused in the next arena. The Hound must not inherit a throw target.
+        LastThrowTargetId = 0;
+        CancelAxeDraw();
+        Axes.Clear();
+    }
+
+    // Abandon an unreleased draw. An already launched pair keeps its original next-swing deadline.
+    private void CancelAxeDraw()
+    {
+        if (Weapon.IsSwinging && !_swingLanded)
+        {
+            Weapon.Reset();
         }
     }
 
@@ -2692,8 +2716,8 @@ public sealed class PlayerCombat
         int within6 = 0;
         int within8 = 0;
         int inRange = 0;
-        int eligibleInAxeRange = 0;
-        int eligibleWithin2_5m = 0;
+        Blackboard.EligibleEnemiesInAxeRange = 0;
+        Blackboard.EligibleEnemiesWithin2_5m = 0;
         float nearest = float.PositiveInfinity;
 
         for (int i = 0; i < count; i++)
@@ -2732,15 +2756,7 @@ public sealed class PlayerCombat
             // require a vulnerable target, so protected enemies still count as living threats.
             if (candidate.IsVulnerable)
             {
-                if (axes.HasValue && inAcquireRange)
-                {
-                    eligibleInAxeRange++;
-                }
-
-                if (distance <= WhirlingAxesTriggerRadius)
-                {
-                    eligibleWithin2_5m++;
-                }
+                CountEligible(distance, axes.HasValue && inAcquireRange);
             }
         }
 
@@ -2749,8 +2765,6 @@ public sealed class PlayerCombat
         Blackboard.EnemiesWithin6m = within6;
         Blackboard.EnemiesWithin8m = within8;
         Blackboard.EnemiesInAcquireRange = inRange;
-        Blackboard.EligibleEnemiesInAxeRange = eligibleInAxeRange;
-        Blackboard.EligibleEnemiesWithin2_5m = eligibleWithin2_5m;
         Blackboard.NearestEnemyDistance = nearest;
 
         // The minion count (M5-06a rule 6). Written in
@@ -2775,6 +2789,35 @@ public sealed class PlayerCombat
         Blackboard.PlayerPosition = playerPosition;
 
         // Veilrot and IncomingProjectiles are deliberately untouched — see CombatBlackboard.
+    }
+
+    // Target selection has already run. Earlier hits can kill or protect candidates before Auto.
+    internal void RefreshAxeEligibility(ReadOnlySpan<EnemyAgent> enemies)
+    {
+        Blackboard.EligibleEnemiesInAxeRange = 0;
+        Blackboard.EligibleEnemiesWithin2_5m = 0;
+        var reach = new AxeTargeting(Weapon.Range.Value);
+        foreach (EnemyAgent enemy in enemies)
+        {
+            if (enemy.IsAlive && enemy.IsVulnerable && AxeTargeting.IsVisible(enemy))
+            {
+                float distance = AxeTargeting.DistanceXZ(Blackboard.PlayerPosition, enemy.Position);
+                CountEligible(distance, reach.Contains(distance));
+            }
+        }
+    }
+
+    private void CountEligible(float distance, bool inAxeRange)
+    {
+        if (inAxeRange)
+        {
+            Blackboard.EligibleEnemiesInAxeRange++;
+        }
+
+        if (distance <= WhirlingAxesTriggerRadius)
+        {
+            Blackboard.EligibleEnemiesWithin2_5m++;
+        }
     }
 
     /// <summary>Rule 3: a unit XZ direction to the current target, or null.</summary>

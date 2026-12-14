@@ -1,0 +1,108 @@
+# Decisions
+
+Append-only log of decisions, assumptions and plan revisions, written by Auto Meta Harness.
+
+## 2026-12-14T14:36:54.925Z · profile · Earlier Auto Meta Harness work archived in .amh/archive/2026-12-14-previous
+
+The repository held the state of an earlier project (plan, requirements, decisions, task reports). It was moved there unchanged; this project starts its own `.amh/` state and reads the archive as the product history.
+
+## 2026-12-14T14:49:36.603Z · profile · Requirements finalized
+
+Created `.amh/requirements.final.md` with 25 functional requirements, including acceptance criteria for all 23 mandatory requirements. It covers Axe Master’s six skills and 20 ranks, existing gameplay compatibility, local saves and Unity Editor review. The requested archived history files were absent, so the current repository and interview establish the baseline.
+
+Specification: `.amh/requirements.final.md`.
+
+## 2026-12-14T14:49:36.603Z · answer · R1-Q1 (round 1): Which new Beastmaster specialization do you want me to add? The game documents des…
+
+Question: Which new Beastmaster specialization do you want me to add? The game documents describe two unfinished paths. I recommend Axe Master because your roadmap lists it next.
+
+Answer (verbatim): Axe Master — stronger returning axes, Hurl, Whirling Axes and Axe Storm.
+
+## 2026-12-14T14:49:36.603Z · decision · Existing Beastmaster implementation
+
+Used current game assets and tests to establish that Beastmaster is playable despite outdated documentation describing it as unbuilt.
+
+## 2026-12-14T14:49:36.603Z · decision · Specialization availability
+
+Reconciled the existing two-disabled-card test expectation with the confirmed addition. Packleader and Axe Master become available, while Apex Bond remains disabled.
+
+## 2026-12-14T14:49:36.603Z · decision · Existing gameplay conventions
+
+Retained the current landscape presentation, skill controls and checkpoint behavior where older documents describe superseded alternatives.
+
+## 2026-12-14T14:49:36.603Z · assumption · Range and hover
+
+Long Arc grants a total 2 m range bonus at rank 3. Automatic targeting uses the extended range, and hover strikes occur at the actual turning point, including cover interception.
+
+## 2026-12-14T14:49:36.603Z · assumption · Hurl damage
+
+Hurl deals its documented spin damage and one weapon hit per eligible enemy on return. No additional outbound damage is assumed.
+
+## 2026-12-14T14:49:36.603Z · assumption · Throw and kill counting
+
+Splitter counts each ordinary pair once and empowers both axes. Battle Rhythm counts individual axe-attributed kills, excluding companion kills.
+
+## 2026-12-14T14:49:36.603Z · assumption · Axe Storm stacking
+
+Axe Storm doubles the otherwise modified throw rate and flight speed while preserving the two-axe return condition and Long Arc hover durations.
+
+## 2026-12-14T14:49:36.603Z · assumption · Checkpoint persistence
+
+Existing stage checkpoints preserve purchased ranks and supported casting preferences. Temporary combat effects follow existing reset behavior.
+
+## 2026-12-14T15:03:57.964Z · decision · Product blueprint approved (round 1)
+
+Top-down, auto-aim action roguelite for mobile: Soulvail is a single-player fantasy action game built around staged campaign runs. Players steer a hero through enemy waves, develop a skill tree and confront bosses. Axe Master gives Beastmaster a second specialization built around returning axes while retaining his Hound.
+Surfaces: Soulvail campaign game (mobile), Unity Editor playtest (desktop); 16 Screens, 8 paths.
+Left out: Separate Axe Master tutorial; Separate equipment and inventory progression.
+
+The whole blueprint and the conversation: `.amh/blueprint/blueprint.md`.
+
+## 2026-12-14T17:37:16.155Z · profile · Technology decision approved (round 3)
+
+Platforms: mobile, desktop; markets: IR.
+- Android game engine: Unity 6.3 (6000.3.23f1) + C# 10 + IL2CPP + Android ARM64 (the user's choice)
+- Desktop development review: Unity Editor 6000.3.23f1 Play Mode + Unity Game view + Soulvail TestStartPanel (the user's choice)
+- Combat and gameplay simulation: Soulvail.Core in pure C# 10 + System.Numerics + AxeSystem + PlayerCombat + SkillRunner + PetSystem (Claude's decision, approved by the user (Extend the existing engine-independent simulation for all six skills, including returning axe flight, timed effects, damage attribution and automatic casting. Keeping these rules together preserves Hound behavior and makes overlapping effects independently testable))
+- Run state and dependency injection: VContainer 1.19.0 + Soulvail.Core RunSession + BootScope + RunScope + DomainEventHub (Claude's decision, approved by the user (Use the existing run lifecycle and scoped dependencies to own specialization choice, counters, cooldowns and temporary effects. This gives pause, stage changes and fresh runs a consistent place to preserve or clear state))
+- Skill tree and content authoring: Unity ScriptableObject + PathDefinition + SkillDefinition + PathSpec + ContentId + PathFlow (Claude's decision, approved by the user (Author Axe Master in Beastmaster's second path slot using six ordered skills and twenty rank assets with unique stable identifiers. The existing catalog supports level gates, previews, purchases and restoration from learned ranks))
+- 3D rendering and combat effects: Unity Universal Render Pipeline 17.3.0 + Unity TrailRenderer + Unity Particle System + Unity Transform + Soulvail AxeViews object pool (Claude's decision, approved by the user (Reuse the existing Beastmaster model and pooled axe views with cyan materials, short trails and distinct motion and scale for each attack. Bounded effects keep enemy warnings and the Hound visible during dense encounters))
+- Spatial queries and navigation: Unity Physics 3D + Unity AI Navigation 2.0.14 + Soulvail.Core System.Numerics geometry (Claude's decision, approved by the user (Retain Unity's existing sensing and navigation adapters alongside the core's axe simulation. This preserves cover interception, target eligibility, Hound movement and enemy displacement rules))
+- Touch and Editor controls: Unity Input System 1.20.0 + Unity EventSystem + Unity UI pointer handlers (Claude's decision, approved by the user (Extend the current skill arc's tap and hold handling while preserving movement, focus and Wild Swap. The same actions remain accessible through touch and the Editor's pointer, WASD and Space controls))
+- Menus, skill tree and battle HUD: Unity UI (uGUI) 2.0.0 + TextMeshPro + Lilita One + Soulvail Palette + Unity RectTransform + Unity Canvas (Claude's decision, approved by the user (Extend the existing stone panels, path cards, skill arc and status row with rank pips, cooldowns and temporary-effect indicators. Reuse safe-area layouts, 48 dp touch targets and the established color and typography rules))
+- Game audio: Unity Audio + AudioSource + AudioClip (Claude's decision, approved by the user (Preserve the game's existing local audio playback and encounter cues. The specialization requires no audio middleware, external asset service or broader sound-design project))
+- Localization and text layout: Soulvail TableLocalizer + LocalizationTable ScriptableObject + LocKey + English.asset + Pseudo.asset (the user's choice)
+- Local profiles, checkpoints and Continue: Soulvail LocalJsonSaveStore + Unity JsonUtility + Application.persistentDataPath + SaveWriter + SaveMigrations + PlayerProfile v5 + RunSnapshot v8 (Claude's decision, approved by the user (Keep profile.json and run.json compatible with existing saves. Stable purchased rank IDs and manual skill IDs restore Axe Master at checkpoints without persisting temporary attacks, stacks or buffs))
+- Backend: None — only the client is built (the user's choice)
+- Gameplay and integration testing: NUnit through Unity Test Framework 1.6.0 + com.unity.ext.nunit 2.0.5 + Unity Test Runner + EditMode tests + PlayMode tests + Unity Editor gameplay review (the user's choice)
+- Local diagnostics and performance: Unity Profiler + Unity Console + UnityEngine.Debug + Soulvail AllocationAssert (Claude's decision, approved by the user (Inspect frame time, allocations and pooled object counts during repeated maximum-rank casts and stage transitions. Local diagnostics preserve the offline requirement without introducing telemetry))
+- Repository and development tooling: Existing single Unity project with Git base branch main + Git LFS + Unity Package Manager + Unity Assembly Definitions + EditorConfig + dotnet format (the user's choice)
+- Hosting and deployment: None — local Unity development review only (the user's choice)
+- Continuous integration: None — every check runs on this computer through the project's own scripts (the user's choice)
+- Product licensing: Existing private project licensing (Claude's decision, approved by the user (Preserve ownership of Soulvail and the existing third-party asset and package licenses. This development feature requires no new distribution license or asset purchase))
+
+Details and the conversation: `.amh/stack/decision.md`.
+
+## 2026-12-14T18:12:47.117Z · plan_revision · Plan created
+
+5 phase(s), 48 task(s); 0 wait for an environment, 0 for the user.
+
+Notes from the planner:
+
+- The approved main-only directive overrides earlier dev references. The current checkout reports main.
+- The requested archive directory exists, but its requirements.final.md, decisions.md and progress.md files are absent. The current specification, decisions, assets and code establish the baseline.
+- The existing Unity project, menus, campaigns, Hound, progression and save formats are retained. The plan exposes Axe Master only after all six skills and twenty ranks are connected.
+- Rank-local effect sub-assets keep individual authoring tasks within the file limit while retaining the existing ScriptableObject effect model and stable rank IDs.
+- The first campaign and Editor entry tasks provide the early running previews. Subsequent previews follow the playable tree, specialization, controls and visual integrations.
+- Verification is local through the project's Unity tests and Editor tools. No build or test was executed during this read-only planning session.
+- No new hero, Apex Bond, equipment system, tutorial, hosted CI, server, publishing or deployment work is included.
+
+## 2026-12-14T18:39:21.707Z · plan_revision · Plan revised after the user's answers to the plan's findings
+
+Docs/GameDesign.md §§8.9 and 9.5 require separate targeting and damage rules. The Hierophant’s active warding priest has auto-aim priority after explicit focus. A shining Glassback remains an ordinary eligible target despite damage immunity, with reflected bolts limited to one per 0.4 seconds. The existing ward signal and Glassback hit resolution support both rules within the original targeting task and file scope.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKM` "Use live axe reach and actual target distance": specMd, acceptance
+
+## 2026-12-14T18:47:05.753Z · decision · Plan approved
+
+5 phase(s), 48 task(s); approved by the user.

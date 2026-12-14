@@ -1,0 +1,536 @@
+{
+  "mode": "existing",
+  "platforms": [
+    "mobile",
+    "desktop"
+  ],
+  "markets": [
+    "IR"
+  ],
+  "stack": [
+    {
+      "id": "mobile",
+      "topic": "Android game engine",
+      "technology": "Unity 6.3 (6000.3.23f1)",
+      "also": [
+        "C# 10",
+        "IL2CPP",
+        "Android ARM64"
+      ],
+      "stages": [
+        "mobile",
+        "design",
+        "test",
+        "integration"
+      ],
+      "source": "user",
+      "note": "a game that is developing by unity.",
+      "rationale": "Keep the existing Unity project, Android target and landscape configuration so Axe Master integrates directly into the current game.",
+      "sources": [
+        "https://unity.com/legal/terms-of-service"
+      ],
+      "playbooks": []
+    },
+    {
+      "id": "desktop",
+      "topic": "Desktop development review",
+      "technology": "Unity Editor 6000.3.23f1 Play Mode",
+      "also": [
+        "Unity Game view",
+        "Soulvail TestStartPanel"
+      ],
+      "stages": [
+        "desktop",
+        "design",
+        "test",
+        "integration"
+      ],
+      "source": "user",
+      "note": "at the end i will check this new feature in unity.",
+      "rationale": "Use the existing Boot scene, Game view and accelerated Test Start to review normal progression and the complete specialization locally.",
+      "sources": [],
+      "playbooks": []
+    },
+    {
+      "id": "gameplay",
+      "topic": "Combat and gameplay simulation",
+      "technology": "Soulvail.Core in pure C# 10",
+      "also": [
+        "System.Numerics",
+        "AxeSystem",
+        "PlayerCombat",
+        "SkillRunner",
+        "PetSystem"
+      ],
+      "stages": [
+        "mobile",
+        "desktop",
+        "test",
+        "integration"
+      ],
+      "source": "claude",
+      "rationale": "Extend the existing engine-independent simulation for all six skills, including returning axe flight, timed effects, damage attribution and automatic casting. Keeping these rules together preserves Hound behavior and makes overlapping effects independently testable",
+      "sources": [],
+      "playbooks": [
+        {
+          "path": "Docs/Characters.md",
+          "title": "Soulvail — Characters and Skills",
+          "source": "repository"
+        },
+        {
+          "path": "Docs/CoreCombat.md",
+          "title": "Soulvail — Core Combat Spec",
+          "source": "repository"
+        },
+        {
+          "path": "Docs/Invariants.md",
+          "title": "Soulvail — Invariants",
+          "source": "repository"
+        }
+      ]
+    },
+    {
+      "id": "state",
+      "topic": "Run state and dependency injection",
+      "technology": "VContainer 1.19.0",
+      "also": [
+        "Soulvail.Core RunSession",
+        "BootScope",
+        "RunScope",
+        "DomainEventHub"
+      ],
+      "stages": [
+        "mobile",
+        "desktop",
+        "test",
+        "integration"
+      ],
+      "source": "claude",
+      "rationale": "Use the existing run lifecycle and scoped dependencies to own specialization choice, counters, cooldowns and temporary effects. This gives pause, stage changes and fresh runs a consistent place to preserve or clear state",
+      "sources": [],
+      "playbooks": [
+        {
+          "path": "Docs/Architecture.md",
+          "title": "Soulvail — Architecture",
+          "source": "repository"
+        },
+        {
+          "path": "Docs/Invariants.md",
+          "title": "Soulvail — Invariants",
+          "source": "repository"
+        }
+      ]
+    },
+    {
+      "id": "content",
+      "topic": "Skill tree and content authoring",
+      "technology": "Unity ScriptableObject",
+      "also": [
+        "PathDefinition",
+        "SkillDefinition",
+        "PathSpec",
+        "ContentId",
+        "PathFlow"
+      ],
+      "stages": [
+        "mobile",
+        "desktop",
+        "data",
+        "design",
+        "test",
+        "integration"
+      ],
+      "source": "claude",
+      "rationale": "Author Axe Master in Beastmaster's second path slot using six ordered skills and twenty rank assets with unique stable identifiers. The existing catalog supports level gates, previews, purchases and restoration from learned ranks",
+      "sources": [],
+      "playbooks": [
+        {
+          "path": "Docs/Characters.md",
+          "title": "Soulvail — Characters and Skills",
+          "source": "repository"
+        }
+      ]
+    },
+    {
+      "id": "rendering",
+      "topic": "3D rendering and combat effects",
+      "technology": "Unity Universal Render Pipeline 17.3.0",
+      "also": [
+        "Unity TrailRenderer",
+        "Unity Particle System",
+        "Unity Transform",
+        "Soulvail AxeViews object pool"
+      ],
+      "stages": [
+        "mobile",
+        "desktop",
+        "design",
+        "test",
+        "integration"
+      ],
+      "source": "claude",
+      "rationale": "Reuse the existing Beastmaster model and pooled axe views with cyan materials, short trails and distinct motion and scale for each attack. Bounded effects keep enemy warnings and the Hound visible during dense encounters",
+      "sources": [],
+      "playbooks": [
+        {
+          "path": "Docs/Characters.md",
+          "title": "Soulvail — Characters and Skills",
+          "source": "repository"
+        },
+        {
+          "path": "Docs/GameDesign.md",
+          "title": "Soulvail — Game Design Document",
+          "source": "repository"
+        }
+      ]
+    },
+    {
+      "id": "physics",
+      "topic": "Spatial queries and navigation",
+      "technology": "Unity Physics 3D",
+      "also": [
+        "Unity AI Navigation 2.0.14",
+        "Soulvail.Core System.Numerics geometry"
+      ],
+      "stages": [
+        "mobile",
+        "desktop",
+        "test",
+        "integration"
+      ],
+      "source": "claude",
+      "rationale": "Retain Unity's existing sensing and navigation adapters alongside the core's axe simulation. This preserves cover interception, target eligibility, Hound movement and enemy displacement rules",
+      "sources": [],
+      "playbooks": [
+        {
+          "path": "Docs/CoreCombat.md",
+          "title": "Soulvail — Core Combat Spec",
+          "source": "repository"
+        },
+        {
+          "path": "Docs/Invariants.md",
+          "title": "Soulvail — Invariants",
+          "source": "repository"
+        }
+      ]
+    },
+    {
+      "id": "input",
+      "topic": "Touch and Editor controls",
+      "technology": "Unity Input System 1.20.0",
+      "also": [
+        "Unity EventSystem",
+        "Unity UI pointer handlers"
+      ],
+      "stages": [
+        "mobile",
+        "desktop",
+        "design",
+        "test",
+        "integration"
+      ],
+      "source": "claude",
+      "rationale": "Extend the current skill arc's tap and hold handling while preserving movement, focus and Wild Swap. The same actions remain accessible through touch and the Editor's pointer, WASD and Space controls",
+      "sources": [],
+      "playbooks": [
+        {
+          "path": "Docs/CoreCombat.md",
+          "title": "Soulvail — Core Combat Spec",
+          "source": "repository"
+        },
+        {
+          "path": "Docs/GameDesign.md",
+          "title": "Soulvail — Game Design Document",
+          "source": "repository"
+        }
+      ]
+    },
+    {
+      "id": "ui",
+      "topic": "Menus, skill tree and battle HUD",
+      "technology": "Unity UI (uGUI) 2.0.0",
+      "also": [
+        "TextMeshPro",
+        "Lilita One",
+        "Soulvail Palette",
+        "Unity RectTransform",
+        "Unity Canvas"
+      ],
+      "stages": [
+        "mobile",
+        "desktop",
+        "design",
+        "test"
+      ],
+      "source": "claude",
+      "rationale": "Extend the existing stone panels, path cards, skill arc and status row with rank pips, cooldowns and temporary-effect indicators. Reuse safe-area layouts, 48 dp touch targets and the established color and typography rules",
+      "sources": [],
+      "playbooks": [
+        {
+          "path": "Docs/GameDesign.md",
+          "title": "Soulvail — Game Design Document",
+          "source": "repository"
+        },
+        {
+          "path": "Docs/Characters.md",
+          "title": "Soulvail — Characters and Skills",
+          "source": "repository"
+        }
+      ]
+    },
+    {
+      "id": "audio",
+      "topic": "Game audio",
+      "technology": "Unity Audio",
+      "also": [
+        "AudioSource",
+        "AudioClip"
+      ],
+      "stages": [
+        "mobile",
+        "desktop",
+        "design",
+        "integration"
+      ],
+      "source": "claude",
+      "rationale": "Preserve the game's existing local audio playback and encounter cues. The specialization requires no audio middleware, external asset service or broader sound-design project",
+      "sources": [],
+      "playbooks": []
+    },
+    {
+      "id": "i18n",
+      "topic": "Localization and text layout",
+      "technology": "Soulvail TableLocalizer",
+      "also": [
+        "LocalizationTable ScriptableObject",
+        "LocKey",
+        "English.asset",
+        "Pseudo.asset"
+      ],
+      "stages": [
+        "mobile",
+        "desktop",
+        "design",
+        "data",
+        "test"
+      ],
+      "source": "user",
+      "note": "Cover all new player-facing names, descriptions, rank changes, status labels and trigger text in `Assets/_Project/Data/Localisation/English.asset` and `Assets/_Project/Data/Localisation/Pseudo.asset`.",
+      "rationale": "Extend the existing English and pseudo-localized tables for all Axe Master text while retaining left-to-right layouts and readable descriptions on landscape phones.",
+      "sources": [],
+      "playbooks": []
+    },
+    {
+      "id": "local_persistence",
+      "topic": "Local profiles, checkpoints and Continue",
+      "technology": "Soulvail LocalJsonSaveStore",
+      "also": [
+        "Unity JsonUtility",
+        "Application.persistentDataPath",
+        "SaveWriter",
+        "SaveMigrations",
+        "PlayerProfile v5",
+        "RunSnapshot v8"
+      ],
+      "stages": [
+        "mobile",
+        "desktop",
+        "data",
+        "test",
+        "integration"
+      ],
+      "source": "claude",
+      "rationale": "Keep profile.json and run.json compatible with existing saves. Stable purchased rank IDs and manual skill IDs restore Axe Master at checkpoints without persisting temporary attacks, stacks or buffs",
+      "sources": [],
+      "playbooks": [
+        {
+          "path": "Docs/Architecture.md",
+          "title": "Soulvail — Architecture",
+          "source": "repository"
+        }
+      ]
+    },
+    {
+      "id": "backend",
+      "topic": "Backend",
+      "technology": "None — only the client is built",
+      "also": [],
+      "stages": [
+        "backend"
+      ],
+      "source": "user",
+      "note": "so no google play or server here.",
+      "rationale": "All campaign logic, progression and persistence run locally within the existing Unity client.",
+      "sources": [],
+      "playbooks": []
+    },
+    {
+      "id": "testing",
+      "topic": "Gameplay and integration testing",
+      "technology": "NUnit through Unity Test Framework 1.6.0",
+      "also": [
+        "com.unity.ext.nunit 2.0.5",
+        "Unity Test Runner",
+        "EditMode tests",
+        "PlayMode tests",
+        "Unity Editor gameplay review"
+      ],
+      "stages": [
+        "backend",
+        "frontend",
+        "mobile",
+        "desktop",
+        "data",
+        "test",
+        "integration"
+      ],
+      "source": "user",
+      "note": "Use the existing Unity NUnit EditMode and PlayMode coverage and Unity Editor gameplay to verify gate boundaries, all 20 ranks, combat combinations, controls, visual feedback, stage changes, Continue and compatibility.",
+      "rationale": "Use the existing test suites and local gameplay review to verify all twenty ranks, combat interactions, checkpoint restoration, controls and compatibility with existing heroes.",
+      "sources": [],
+      "playbooks": []
+    },
+    {
+      "id": "observability",
+      "topic": "Local diagnostics and performance",
+      "technology": "Unity Profiler",
+      "also": [
+        "Unity Console",
+        "UnityEngine.Debug",
+        "Soulvail AllocationAssert"
+      ],
+      "stages": [
+        "mobile",
+        "desktop",
+        "test",
+        "integration",
+        "fix"
+      ],
+      "source": "claude",
+      "rationale": "Inspect frame time, allocations and pooled object counts during repeated maximum-rank casts and stage transitions. Local diagnostics preserve the offline requirement without introducing telemetry",
+      "sources": [],
+      "playbooks": []
+    },
+    {
+      "id": "repository",
+      "topic": "Repository and development tooling",
+      "technology": "Existing single Unity project with Git base branch main",
+      "also": [
+        "Git LFS",
+        "Unity Package Manager",
+        "Unity Assembly Definitions",
+        "EditorConfig",
+        "dotnet format"
+      ],
+      "stages": [
+        "scaffold",
+        "onboarding",
+        "mobile",
+        "desktop",
+        "data",
+        "test",
+        "docs",
+        "integration",
+        "fix"
+      ],
+      "source": "user",
+      "note": "میتونی فقط با برنچ main کار کنی.",
+      "rationale": "Use main as the sole base and working branch for planning, implementation, testing and integration. Verify the main checkout before implementation and disregard conflicting historical branch instructions throughout the project.",
+      "sources": [],
+      "playbooks": [
+        {
+          "path": "Docs/Architecture.md",
+          "title": "Soulvail — Architecture",
+          "source": "repository"
+        }
+      ]
+    },
+    {
+      "id": "hosting",
+      "topic": "Hosting and deployment",
+      "technology": "None — local Unity development review only",
+      "also": [],
+      "stages": [
+        "infra"
+      ],
+      "source": "user",
+      "note": "so no google play or server here. we are just in developing stage.",
+      "rationale": "The requested delivery is a locally playable development feature reviewed through Unity Editor, with no publishing or hosting work.",
+      "sources": [],
+      "playbooks": []
+    },
+    {
+      "id": "ci",
+      "topic": "Continuous integration",
+      "technology": "None — every check runs on this computer through the project's own scripts",
+      "also": [],
+      "stages": [
+        "infra",
+        "test",
+        "deploy"
+      ],
+      "source": "user",
+      "note": "This project does not use GitHub Actions (the user's choice: the account's Actions minutes are few): never add a file under `.github/workflows/`, never plan or rely on a hosted CI service, and run every check on this computer through the project's own scripts.",
+      "rationale": "Keep verification on the development computer using the project's existing scripts and Unity testing tools.",
+      "sources": [],
+      "playbooks": []
+    },
+    {
+      "id": "licensing",
+      "topic": "Product licensing",
+      "technology": "Existing private project licensing",
+      "also": [],
+      "stages": [
+        "docs"
+      ],
+      "source": "claude",
+      "rationale": "Preserve ownership of Soulvail and the existing third-party asset and package licenses. This development feature requires no new distribution license or asset purchase",
+      "sources": [],
+      "playbooks": []
+    }
+  ],
+  "constraintsNote": "you should ignore all the rules that we have in projects so you will have all the freedom to do your work. i mean you should have your own rules if you need. you choose your way of doing things so just ignore all the rules that we had before for this project.\nremember that you should do not anything more than what i have asked you.\nso after you start the plan you decide what you should do and dont ask me questions.\nمیتونی فقط با برنچ main کار کنی.",
+  "playbooks": [
+    {
+      "path": "AGENTS.md",
+      "title": "Soulvail — notes for coding agents (Codex and others)",
+      "source": "repository"
+    },
+    {
+      "path": "CLAUDE.md",
+      "title": "Soulvail — project notes for Claude",
+      "source": "repository"
+    }
+  ],
+  "rtl": false,
+  "decision": {
+    "round": 3,
+    "sessionId": "01a27580-e376-71a0-9f0f-7bb81b480734",
+    "decidedAt": "2026-12-14T17:03:09.789Z",
+    "reply": "طبق دستور جدیدت، **`main` تنها برنچ پایه و کاری پروژه** در تمام مراحل برنامه‌ریزی، پیاده‌سازی، تست و ادغام خواهد بود. تمام دستورهای قبلی مربوط به برنچ، از جمله موارد موجود در `requirements.typed.md` و قوانین قدیمی پروژه، لغو شدند.\n\nدر نسخهٔ محلی که بررسی کردم، `.git/HEAD` هنوز به `dev` اشاره می‌کند. قبل از شروع پیاده‌سازی، وضعیت `main` بررسی خواهد شد و کار فقط روی آن انجام می‌شود. در این مرحله تغییری در مخزن ایجاد نکردم.\n\nتمام تصمیم‌های فنی دیگر بدون تغییر باقی ماندند.",
+    "assumptions": [
+      "The latest main-only instruction supersedes all earlier branch references in the requirements, blueprint and repository conventions.",
+      "The existing Unity project and its dependencies remain the implementation baseline on main.",
+      "Desktop support remains limited to Unity Editor playtesting.",
+      "Local JSON persistence covers the offline game without a database, authentication service or external API."
+    ],
+    "interviewRound": 2,
+    "blueprintRound": 1,
+    "approvedAt": "2026-12-14T17:37:16.155Z"
+  },
+  "requirementsText": "this is soulvail project. a game that is developing by unity. we have so many things in our game right now. i want you to add another feature to the game. i want you to add a new class to our beastmaster character. if you check the docs in game you can find about it. you should take dev branch as your base branch and work from dev. you should ignore all the rules that we have in projects so you will have all the freedom to do your work. i mean you should have your own rules if you need. you choose your way of doing things so just ignore all the rules that we had before for this project. at the end i will check this new feature in unity. remember that you should do not anything more than what i have asked you. so no google play or server here. we are just in developing stage. i want you to ask me any questions that you have here before start planning. so after you start the plan you decide what you should do and dont ask me questions. here i give you all the permissions and access you may need for this work.",
+  "documents": [
+    {
+      "path": ".amh/requirements/requirements.typed.md",
+      "role": "requirement"
+    }
+  ],
+  "existing": {
+    "repoPath": "C:\\Programing\\Projects\\Soulvail\\Soulvail",
+    "planFiles": [],
+    "codePresent": true,
+    "archives": [
+      ".amh/archive/2026-12-14-previous"
+    ]
+  }
+}

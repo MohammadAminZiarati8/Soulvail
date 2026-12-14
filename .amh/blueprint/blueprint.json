@@ -1,0 +1,1147 @@
+{
+  "kind": {
+    "name": "Top-down, auto-aim action roguelite for mobile",
+    "summary": "Soulvail is a single-player fantasy action game built around staged campaign runs. Players steer a hero through enemy waves, develop a skill tree and confront bosses. Axe Master gives Beastmaster a second specialization built around returning axes while retaining his Hound.",
+    "screenWord": {
+      "one": "Screen",
+      "many": "Screens"
+    }
+  },
+  "references": [
+    {
+      "id": "archero",
+      "name": "Archero",
+      "url": "https://play.google.com/store/apps/details?id=com.habby.archero",
+      "took": "The closest reference for moving between attacks, surviving successive rooms, combining skills and starting another attempt after defeat. Soulvail keeps its own landscape controls and chosen skill tree."
+    },
+    {
+      "id": "vampire_survivors",
+      "name": "Vampire Survivors",
+      "url": "https://play.google.com/store/apps/details?id=com.poncle.vampiresurvivors",
+      "took": "Automatic offense leaves attention available for positioning. Recognizable attack patterns, cumulative upgrades and persistent rewards make successive runs feel different."
+    },
+    {
+      "id": "children_of_morta",
+      "name": "Children of Morta",
+      "url": "https://playdigious.com/games/children-of-morta",
+      "took": "An Iranian-developed action roguelite with a distinctive hero roster. Its character identities and family of different fighting styles inform how Beastmaster remains recognizable across his specializations."
+    }
+  ],
+  "expected": [
+    {
+      "id": "home_menu",
+      "title": "Title and campaign home",
+      "description": "A recognizable home shows the selected hero, destination and persistent currency, with immediate access to a new run or a saved attempt.",
+      "included": true,
+      "origin": {
+        "from": "kind"
+      }
+    },
+    {
+      "id": "hero_roster",
+      "title": "Hero selection and unlocks",
+      "description": "Players can inspect fighting styles, see unlock conditions and select an owned hero before entering combat.",
+      "included": true,
+      "origin": {
+        "from": "kind"
+      }
+    },
+    {
+      "id": "campaign_selection",
+      "title": "Campaign selection and records",
+      "description": "Each place shows its availability, best progress and completion state. Clearing a campaign can open the next one.",
+      "included": true,
+      "origin": {
+        "from": "kind"
+      }
+    },
+    {
+      "id": "arena_combat",
+      "title": "Movement, targeting and automatic attacks",
+      "description": "Movement and positioning remain the player's central decisions. Automatic targeting, optional focus and visible attack feedback make combat playable on a touchscreen.",
+      "included": true,
+      "origin": {
+        "from": "kind"
+      }
+    },
+    {
+      "id": "encounter_progress",
+      "title": "Waves, bosses and stage exits",
+      "description": "The player can read encounter progress, recognize incoming danger, exploit openings and find the way into the next stage.",
+      "included": true,
+      "origin": {
+        "from": "kind"
+      }
+    },
+    {
+      "id": "hero_identity",
+      "title": "Distinct hero and specialization identity",
+      "description": "The weapon, companion, movement ability and effects make the current fighting style recognizable during play.",
+      "included": true,
+      "origin": {
+        "from": "user",
+        "quote": "Axe Master — stronger returning axes, Hurl, Whirling Axes and Axe Storm."
+      }
+    },
+    {
+      "id": "build_progress",
+      "title": "Experience and in-run upgrades",
+      "description": "Experience produces visible levels and spendable points. Players can inspect their build, save points and understand what an upgrade changes.",
+      "included": true,
+      "origin": {
+        "from": "kind"
+      }
+    },
+    {
+      "id": "path_commitment",
+      "title": "A meaningful specialization choice",
+      "description": "Preview alternatives before making one free choice that defines the remainder of the current run.",
+      "included": true,
+      "origin": {
+        "from": "document",
+        "quote": "A player’s specialization defines the rest of that run.",
+        "path": ".amh/requirements.final.md"
+      }
+    },
+    {
+      "id": "battle_feedback",
+      "title": "Readable battle HUD",
+      "description": "Health, protection, XP, skill readiness, temporary effects and dangerous attacks remain distinguishable during crowded encounters.",
+      "included": true,
+      "origin": {
+        "from": "kind"
+      }
+    },
+    {
+      "id": "cast_control",
+      "title": "Automatic and manual skill control",
+      "description": "Players can rely on automatic triggers, cast a ready skill directly or change individual casting modes during a run.",
+      "included": true,
+      "origin": {
+        "from": "document",
+        "quote": "A player can rely on automatic combat and take direct control of each active during a run.",
+        "path": ".amh/requirements.final.md"
+      }
+    },
+    {
+      "id": "first_use_guidance",
+      "title": "Contextual first-use guidance",
+      "description": "The first learned active introduces the Skills controls through a short, dismissible hint that respects the player's existing hint history.",
+      "included": true,
+      "origin": {
+        "from": "kind"
+      }
+    },
+    {
+      "id": "pause_resume",
+      "title": "Pause, inspect and resume",
+      "description": "A readily accessible pause menu freezes the encounter while the player reviews skills, adjusts casting or leaves the run.",
+      "included": true,
+      "origin": {
+        "from": "kind"
+      }
+    },
+    {
+      "id": "local_progress",
+      "title": "Local progress and Continue",
+      "description": "The profile retains unlocks, records and currency. Continue restores the last campaign checkpoint and its recorded build.",
+      "included": true,
+      "origin": {
+        "from": "kind"
+      }
+    },
+    {
+      "id": "results_replay",
+      "title": "Defeat, victory and replay",
+      "description": "A finished attempt reports progress and rewards, returns to Home and allows a fresh build on the next run.",
+      "included": true,
+      "origin": {
+        "from": "kind"
+      }
+    },
+    {
+      "id": "phone_readability",
+      "title": "Touch accessibility and readable text",
+      "description": "Both landscape orientations respect display cutouts. Icons, labels, shapes and timers convey state alongside color, with at least 48 dp for new touch targets.",
+      "included": true,
+      "origin": {
+        "from": "document",
+        "quote": "Preserve the 48 dp minimum guidance for new touch targets in `Docs/GameDesign.md` §5.",
+        "path": ".amh/requirements.final.md"
+      }
+    },
+    {
+      "id": "owner_review",
+      "title": "Playable development review",
+      "description": "The owner can evaluate the same game through ordinary progression or the existing accelerated campaign start in Unity Editor.",
+      "included": true,
+      "origin": {
+        "from": "user",
+        "quote": "at the end i will check this new feature in unity."
+      }
+    },
+    {
+      "id": "separate_tutorial",
+      "title": "Separate Axe Master tutorial",
+      "description": "A dedicated introductory level or compulsory tutorial for the specialization.",
+      "included": false,
+      "reason": "The existing preview, rank descriptions and first-active hint teach the path within a normal run. A separate tutorial would exceed the requested feature.",
+      "origin": {
+        "from": "user",
+        "quote": "remember that you should do not anything more than what i have asked you."
+      }
+    },
+    {
+      "id": "equipment_progression",
+      "title": "Separate equipment and inventory progression",
+      "description": "An independent equipment collection, loadout and upgrade loop.",
+      "included": false,
+      "reason": "Soulvail expresses this specialization through its existing hero tree and earned points. A separate equipment system would change the established progression loop.",
+      "origin": {
+        "from": "user",
+        "quote": "remember that you should do not anything more than what i have asked you."
+      }
+    }
+  ],
+  "surfaces": [
+    {
+      "id": "android_game",
+      "name": "Soulvail campaign game",
+      "platform": "mobile",
+      "users": [
+        "Beastmaster player",
+        "Game owner and playtester"
+      ],
+      "entry": "Launch Soulvail in either landscape orientation. Boot restores the local profile and opens the Play tab. Unity Editor uses the same game screens in its Game view.",
+      "entryScreens": [
+        "play_home"
+      ],
+      "frame": "The menu has a stone top bar with the current title, Soul Shards and existing settings icon, plus a bottom bar ordered Heroes, Play, Places. The active tab lights cyan. A run replaces the menu with a full-screen arena and safe-area HUD. Pause, the skill tree and Skills appear over the frozen arena. Quit and the results Home button return to Play. Progress belongs to the local player throughout.",
+      "origin": {
+        "from": "document",
+        "quote": "Soulvail is a landscape, top-down, auto-aim action roguelite for Android players who build a hero over a campaign run.",
+        "path": ".amh/requirements.final.md"
+      }
+    },
+    {
+      "id": "unity_review",
+      "name": "Unity Editor playtest",
+      "platform": "desktop",
+      "users": [
+        "Game owner and playtester"
+      ],
+      "entry": "Open the existing project and Boot scene, then press Play in Unity Editor.",
+      "entryScreens": [
+        "editor_boot"
+      ],
+      "frame": "Unity's Play controls surround the landscape Game view. The existing Test start (dev) panel appears at the upper left of Menu. Ordinary play and accelerated starts share the campaign screens, local profile, checkpoints and rewards. Use the game's Home and Quit controls between attempts or stop Play mode to leave the session.",
+      "origin": {
+        "from": "user",
+        "quote": "at the end i will check this new feature in unity."
+      }
+    }
+  ],
+  "screens": [
+    {
+      "id": "play_home",
+      "surface": "android_game",
+      "name": "Play and Continue",
+      "purpose": "Start a campaign with the selected hero and place or resume the saved attempt. This is also the game's title screen and return destination.",
+      "roles": [
+        "Beastmaster player",
+        "Game owner and playtester"
+      ],
+      "serves": [
+        "FR-18",
+        "FR-19",
+        "FR-20",
+        "FR-21",
+        "FR-22"
+      ],
+      "expected": [
+        "home_menu",
+        "local_progress",
+        "results_replay"
+      ],
+      "layout": "A large rotatable hero occupies the illustrated stage. The place pill shows destination and best stage, and Info opens Heroes. Center the green Play action above the bottom tabs, with blue Continue and its saved stage immediately above when available.",
+      "reachedFrom": [
+        "editor_boot",
+        "heroes",
+        "places",
+        "pause_menu",
+        "run_results"
+      ]
+    },
+    {
+      "id": "heroes",
+      "surface": "android_game",
+      "name": "Heroes",
+      "purpose": "Inspect and select Beastmaster, Ranger or Oathbound. Beastmaster's locked state explains the Jungle Apex victory and 5,000-Shard alternatives. Selecting an owned hero returns to Play.",
+      "roles": [
+        "Beastmaster player",
+        "Game owner and playtester"
+      ],
+      "serves": [
+        "FR-1",
+        "FR-20",
+        "FR-21",
+        "FR-22"
+      ],
+      "expected": [
+        "hero_roster",
+        "hero_identity",
+        "local_progress"
+      ],
+      "layout": "A horizontal portrait strip sits above the rotatable hero. The compact lower card presents name, role, health, damage, speed, attack and movement skill, then the lock condition and Unlock or Select action. Axe Master has no roster tile.",
+      "reachedFrom": [
+        "play_home",
+        "places"
+      ]
+    },
+    {
+      "id": "places",
+      "surface": "android_game",
+      "name": "Places",
+      "purpose": "Choose an available campaign while retaining the hero. Jungle opens Sunscar on completion, and both support Beastmaster's path choice.",
+      "roles": [
+        "Beastmaster player",
+        "Game owner and playtester"
+      ],
+      "serves": [
+        "FR-20",
+        "FR-21",
+        "FR-22"
+      ],
+      "expected": [
+        "campaign_selection",
+        "local_progress"
+      ],
+      "layout": "Use the existing vertically scrolling illustrated cards for Jungle and Sunscar, followed by the muted future-place card. Show the selected border, best stage, completion or lock condition directly on each card. An available selection returns to Play.",
+      "reachedFrom": [
+        "play_home",
+        "heroes"
+      ]
+    },
+    {
+      "id": "arena",
+      "surface": "android_game",
+      "name": "Campaign arena",
+      "purpose": "Dodge threats, stop to throw an ordinary pair, move to redirect its return and use cover to change the turn point. Mark guides the original Hound, while Wild Swap exchanges positions or assists a fallen companion and grants protection.",
+      "roles": [
+        "Beastmaster player",
+        "Game owner and playtester"
+      ],
+      "serves": [
+        "FR-2",
+        "FR-6",
+        "FR-7",
+        "FR-8",
+        "FR-9",
+        "FR-10",
+        "FR-11",
+        "FR-12",
+        "FR-13",
+        "FR-16",
+        "FR-17",
+        "FR-18",
+        "FR-19",
+        "FR-21",
+        "FR-22",
+        "FR-24"
+      ],
+      "expected": [
+        "arena_combat",
+        "hero_identity",
+        "encounter_progress",
+        "battle_feedback",
+        "phone_readability"
+      ],
+      "layout": "The top-down camera follows Beastmaster across the arena. Keep the central fighting space open, with the movement stick lower left and skills lower right. Tap an enemy to focus. Cyan-edged axes leave short trails, with a spinning pause at Long Arc's turn and a heavier silhouette for Splitter.",
+      "reachedFrom": [
+        "play_home",
+        "test_start",
+        "stage_passage",
+        "pause_menu",
+        "skill_tree"
+      ]
+    },
+    {
+      "id": "battle_hud",
+      "surface": "android_game",
+      "name": "Battle HUD and skill arc",
+      "purpose": "Read readiness and progress while moving. Tap an available skill to cast, or hold once to switch Auto or Manual. Hurl targets a group, Whirling Axes travels with Beastmaster and Axe Storm accelerates returning throws.",
+      "roles": [
+        "Beastmaster player",
+        "Game owner and playtester"
+      ],
+      "serves": [
+        "FR-2",
+        "FR-5",
+        "FR-7",
+        "FR-9",
+        "FR-10",
+        "FR-11",
+        "FR-13",
+        "FR-14",
+        "FR-15",
+        "FR-16",
+        "FR-17",
+        "FR-23"
+      ],
+      "expected": [
+        "battle_feedback",
+        "cast_control",
+        "build_progress",
+        "phone_readability"
+      ],
+      "layout": "XP spans the top. Level star, available points, HP and status timers sit left, with stage, wave and Pause right. Circle actives above and left of Wild Swap, including Pounce. Show locks and levels, cooldown sweeps, ready glow and A badges. Passives sit below and right. Rhythm has a count and timer, Storm a timer.",
+      "reachedFrom": [
+        "arena",
+        "boss_encounter",
+        "skill_tree",
+        "pause_menu"
+      ]
+    },
+    {
+      "id": "first_skill_hint",
+      "surface": "android_game",
+      "name": "First active skill hint",
+      "purpose": "Teach the player where to switch casting modes when their first active is learned, including an Axe Master active learned before Pounce.",
+      "roles": [
+        "Beastmaster player",
+        "Game owner and playtester"
+      ],
+      "serves": [
+        "FR-13",
+        "FR-23"
+      ],
+      "expected": [
+        "first_use_guidance",
+        "cast_control"
+      ],
+      "layout": "A single brief callout beneath Pause points to Pause → Skills after returning to combat. It leaves controls usable, disappears on a tap or timeout and never repeats for the same profile.",
+      "reachedFrom": [
+        "rank_detail",
+        "battle_hud"
+      ]
+    },
+    {
+      "id": "skill_tree",
+      "surface": "android_game",
+      "name": "Beastmaster skill tree",
+      "purpose": "Inspect the current build and spend banked points without combat advancing. Keep all nine base nodes accessible and place the confirmed specialization above them. Close returns to the screen that opened the tree.",
+      "roles": [
+        "Beastmaster player",
+        "Game owner and playtester"
+      ],
+      "serves": [
+        "FR-1",
+        "FR-2",
+        "FR-3",
+        "FR-4",
+        "FR-5",
+        "FR-14",
+        "FR-18",
+        "FR-19",
+        "FR-21",
+        "FR-22"
+      ],
+      "expected": [
+        "build_progress",
+        "path_commitment",
+        "pause_resume",
+        "phone_readability"
+      ],
+      "layout": "Keep the stone frame, title ribbon, banked count and Close. Axe, Beast and Wild form the base row. Above it, stack path rows by level from 11 up to 20 with one icon per skill and filled or empty rank pips. Reserve a compact lower strip for the selected skill. Other heroes retain their own trees.",
+      "reachedFrom": [
+        "battle_hud",
+        "pause_menu",
+        "path_preview",
+        "rank_detail"
+      ]
+    },
+    {
+      "id": "path_preview",
+      "surface": "android_game",
+      "name": "Path preview and choice",
+      "purpose": "Compare Packleader and Axe Master without committing. A level 10 preview is greyed with a level 11 gate. From level 11, Choose commits the selected path for free even with no points or an incomplete base tree.",
+      "roles": [
+        "Beastmaster player",
+        "Game owner and playtester"
+      ],
+      "serves": [
+        "FR-1",
+        "FR-3",
+        "FR-4",
+        "FR-5",
+        "FR-14",
+        "FR-16",
+        "FR-18",
+        "FR-21",
+        "FR-22"
+      ],
+      "expected": [
+        "path_commitment",
+        "hero_identity",
+        "build_progress"
+      ],
+      "layout": "In the existing path area, stack Packleader, Axe Master and disabled Coming soon cards. Each playable card has a name, short description and six icons. Highlight the preview, show its locked skill rows, and keep Choose separate. On confirmation replace the cards with the chosen path heading and rows.",
+      "reachedFrom": [
+        "skill_tree"
+      ]
+    },
+    {
+      "id": "rank_detail",
+      "surface": "android_game",
+      "name": "Skill and rank details",
+      "purpose": "Compare the learned effect with the next rank and learn one rank for one point. Explain level locks, preview restrictions, insufficient points and maximum rank. Keep the tree open after learning.",
+      "roles": [
+        "Beastmaster player",
+        "Game owner and playtester"
+      ],
+      "serves": [
+        "FR-2",
+        "FR-5",
+        "FR-6",
+        "FR-7",
+        "FR-8",
+        "FR-9",
+        "FR-10",
+        "FR-11",
+        "FR-13",
+        "FR-14",
+        "FR-23"
+      ],
+      "expected": [
+        "build_progress",
+        "cast_control",
+        "phone_readability"
+      ],
+      "layout": "The selected skill's lower card shows its name, rank, kind and concise current and next values, with the cost and Learn at right. Long Arc and Hurl have four pips each. Splitter, Battle Rhythm, Whirling Axes and Axe Storm have three each. Update the pips, balance and description together.",
+      "reachedFrom": [
+        "skill_tree",
+        "path_preview"
+      ]
+    },
+    {
+      "id": "pause_menu",
+      "surface": "android_game",
+      "name": "Pause",
+      "purpose": "Freeze combat, projectiles, spins, cooldowns and timed effects. Resume continues at the same instant, and Quit returns Home with the last checkpoint intact.",
+      "roles": [
+        "Beastmaster player",
+        "Game owner and playtester"
+      ],
+      "serves": [
+        "FR-14",
+        "FR-18",
+        "FR-19",
+        "FR-23"
+      ],
+      "expected": [
+        "pause_resume",
+        "local_progress"
+      ],
+      "layout": "The upper-right pause icon opens the existing centered stone popup over the dimmed arena. The Paused ribbon tops Resume, Skills, View Tree with the available point count, and Quit. Closing a child panel reveals this menu again.",
+      "reachedFrom": [
+        "battle_hud",
+        "skill_tree",
+        "skill_settings"
+      ]
+    },
+    {
+      "id": "skill_settings",
+      "surface": "android_game",
+      "name": "Skills",
+      "purpose": "Review owned actives and their automatic conditions and adjust casting modes individually. Changes agree immediately with the battle arc without resetting cooldowns.",
+      "roles": [
+        "Beastmaster player",
+        "Game owner and playtester"
+      ],
+      "serves": [
+        "FR-7",
+        "FR-10",
+        "FR-11",
+        "FR-13",
+        "FR-15",
+        "FR-19",
+        "FR-23"
+      ],
+      "expected": [
+        "cast_control",
+        "pause_resume",
+        "phone_readability"
+      ],
+      "layout": "A scrollable list over Pause gives each learned active one row with icon, name, cooldown, plain-language trigger and Auto/Manual switch. Include Pounce when owned. Show the existing empty message before the first active, omit passive switches and keep Close visible.",
+      "reachedFrom": [
+        "pause_menu"
+      ]
+    },
+    {
+      "id": "boss_encounter",
+      "surface": "android_game",
+      "name": "Boss encounter",
+      "purpose": "Recognize protected phases and dodge attacks while exploiting damage windows. Compare the path's reach, returning hits and burst against resistant targets without losing the need to reposition.",
+      "roles": [
+        "Beastmaster player",
+        "Game owner and playtester"
+      ],
+      "serves": [
+        "FR-6",
+        "FR-7",
+        "FR-8",
+        "FR-9",
+        "FR-10",
+        "FR-11",
+        "FR-12",
+        "FR-16",
+        "FR-17",
+        "FR-20",
+        "FR-21",
+        "FR-24"
+      ],
+      "expected": [
+        "encounter_progress",
+        "arena_combat",
+        "battle_feedback"
+      ],
+      "layout": "Retain the arena and skill arc with the boss health band above the fight. Keep hostile ground warnings and phase cues visible through friendly trails. The Hound's health remains readable. Use the existing encounter layouts, including Jungle's Gravemaw at stage 25 and Apex at stage 30.",
+      "reachedFrom": [
+        "arena",
+        "stage_passage",
+        "test_start"
+      ]
+    },
+    {
+      "id": "stage_passage",
+      "surface": "android_game",
+      "name": "Stage clear and next-stage arrival",
+      "purpose": "Finish an encounter, secure the next checkpoint and advance with the learned build. Clear outgoing attacks and temporary effects before the next fight.",
+      "roles": [
+        "Beastmaster player",
+        "Game owner and playtester"
+      ],
+      "serves": [
+        "FR-4",
+        "FR-17",
+        "FR-18",
+        "FR-19",
+        "FR-21",
+        "FR-22"
+      ],
+      "expected": [
+        "encounter_progress",
+        "local_progress",
+        "build_progress"
+      ],
+      "layout": "The final threats disappear and the existing cyan gate opens toward the north. Follow the gate cue to advance. The transition briefly identifies the incoming stage before the wave readout resumes. Preserve the level, points, path and skill modes across the change.",
+      "reachedFrom": [
+        "arena",
+        "boss_encounter"
+      ]
+    },
+    {
+      "id": "run_results",
+      "surface": "android_game",
+      "name": "Defeat and campaign victory",
+      "purpose": "Settle the attempt once, show rewards and reveal newly available places or heroes through the existing progression flow. A fresh run begins without the previous specialization.",
+      "roles": [
+        "Beastmaster player",
+        "Game owner and playtester"
+      ],
+      "serves": [
+        "FR-4",
+        "FR-17",
+        "FR-19",
+        "FR-20",
+        "FR-22"
+      ],
+      "expected": [
+        "results_replay",
+        "local_progress",
+        "campaign_selection"
+      ],
+      "layout": "Center the existing stone results panel over the finished encounter. A defeat title or victory laurel and gold ribbon precedes any newly opened place, then Depth, Bosses and amber Soul Shards. Home is the single exit.",
+      "reachedFrom": [
+        "arena",
+        "boss_encounter"
+      ]
+    },
+    {
+      "id": "editor_boot",
+      "surface": "unity_review",
+      "name": "Boot in Unity Editor",
+      "purpose": "Enter the actual local game for development review and use the same menu, hero eligibility, campaign and progression as the player.",
+      "roles": [
+        "Game owner and playtester"
+      ],
+      "serves": [
+        "FR-20",
+        "FR-21",
+        "FR-22"
+      ],
+      "expected": [
+        "owner_review",
+        "home_menu"
+      ],
+      "layout": "Open Assets/_Project/Scenes/Boot.unity and press Play. The landscape Game view proceeds to the ordinary Play tab. Use the existing pointer controls, WASD movement and Space movement skill during review.",
+      "reachedFrom": []
+    },
+    {
+      "id": "test_start",
+      "surface": "unity_review",
+      "name": "Test start (dev)",
+      "purpose": "Review the selected Beastmaster at a chosen campaign stage with prior XP and all earned points banked. Stage 25 in either campaign supplies level 30 and 29 points for the complete build.",
+      "roles": [
+        "Game owner and playtester"
+      ],
+      "serves": [
+        "FR-5",
+        "FR-18",
+        "FR-21",
+        "FR-24"
+      ],
+      "expected": [
+        "owner_review",
+        "build_progress",
+        "local_progress"
+      ],
+      "layout": "Keep the small existing English panel at the upper left of Menu. Place arrows occupy the first row, stage controls step by one or five on the second, and Start sits below. It enters the ordinary run and uses the same local save and rewards.",
+      "reachedFrom": [
+        "editor_boot",
+        "play_home",
+        "heroes"
+      ]
+    }
+  ],
+  "paths": [
+    {
+      "id": "unlock_and_enter",
+      "role": "Beastmaster player",
+      "goal": "Unlock Beastmaster and enter a campaign.",
+      "steps": [
+        {
+          "screen": "play_home",
+          "action": "Open Heroes and inspect Beastmaster."
+        },
+        {
+          "screen": "heroes",
+          "action": "Use 5,000 Shards to unlock him if eligible, or select him after defeating the Jungle Apex. Select the owned hero."
+        },
+        {
+          "screen": "places",
+          "action": "Choose Jungle or an already unlocked Sunscar."
+        },
+        {
+          "screen": "play_home",
+          "action": "Check the selected hero and place, then tap Play."
+        },
+        {
+          "screen": "arena",
+          "action": "Move into the encounter, stop to launch a pair and observe the Hound pursue marked targets."
+        }
+      ],
+      "result": "A normal Beastmaster run begins with the original Hound and the existing base abilities."
+    },
+    {
+      "id": "choose_axe_master",
+      "role": "Beastmaster player",
+      "goal": "Compare specializations and build Axe Master during a normal run.",
+      "steps": [
+        {
+          "screen": "play_home",
+          "action": "Start a campaign with Beastmaster selected."
+        },
+        {
+          "screen": "arena",
+          "action": "Fight through waves and accumulate XP and banked points."
+        },
+        {
+          "screen": "battle_hud",
+          "action": "At level 10, tap the level star."
+        },
+        {
+          "screen": "skill_tree",
+          "action": "Inspect the base branches and open the path cards."
+        },
+        {
+          "screen": "path_preview",
+          "action": "Preview Axe Master and Packleader, see the level 11 gate and close without choosing."
+        },
+        {
+          "screen": "arena",
+          "action": "Reach level 11 and reopen the tree through the star."
+        },
+        {
+          "screen": "path_preview",
+          "action": "Select Axe Master and tap Choose. Check that the point balance stays unchanged."
+        },
+        {
+          "screen": "skill_tree",
+          "action": "Inspect the chosen path above the base row."
+        },
+        {
+          "screen": "rank_detail",
+          "action": "Learn Long Arc and Hurl as points allow. Add Splitter and Battle Rhythm at 14, Whirling Axes at 17 and Axe Storm at 20."
+        },
+        {
+          "screen": "arena",
+          "action": "Use the extended return paths and active skills against groups while keeping the Hound in play."
+        }
+      ],
+      "result": "Axe Master is the sole specialization for this attempt. Each purchase improves one skill and the base tree remains available."
+    },
+    {
+      "id": "control_actives",
+      "role": "Beastmaster player",
+      "goal": "Take control of a skill while keeping the other actives automatic.",
+      "steps": [
+        {
+          "screen": "play_home",
+          "action": "Continue a Beastmaster run with learned Axe Master actives."
+        },
+        {
+          "screen": "battle_hud",
+          "action": "Watch Hurl fire automatically, then hold its circle to switch it to Manual."
+        },
+        {
+          "screen": "pause_menu",
+          "action": "Pause during a timed effect and open Skills."
+        },
+        {
+          "screen": "skill_settings",
+          "action": "Check Hurl's mode and trigger. Change Whirling Axes independently, then close."
+        },
+        {
+          "screen": "pause_menu",
+          "action": "Open View Tree to inspect the next rank."
+        },
+        {
+          "screen": "skill_tree",
+          "action": "Close the tree and return to Pause."
+        },
+        {
+          "screen": "pause_menu",
+          "action": "Resume."
+        },
+        {
+          "screen": "battle_hud",
+          "action": "Tap a ready Hurl and check that other automatic skills and the remaining effect timers continue normally."
+        }
+      ],
+      "result": "The player can combine manual timing with automatic combat and resume an uninterrupted encounter."
+    },
+    {
+      "id": "checkpoint_return",
+      "role": "Beastmaster player",
+      "goal": "Resume a saved Axe Master build at the next stage.",
+      "steps": [
+        {
+          "screen": "play_home",
+          "action": "Start or continue an eligible Beastmaster run."
+        },
+        {
+          "screen": "skill_tree",
+          "action": "Confirm Axe Master, learn at least one path rank and retain the desired base upgrades."
+        },
+        {
+          "screen": "battle_hud",
+          "action": "Set an owned skill to Manual before clearing the stage."
+        },
+        {
+          "screen": "stage_passage",
+          "action": "Clear a non-final stage and enter the next arena."
+        },
+        {
+          "screen": "pause_menu",
+          "action": "Quit to Menu."
+        },
+        {
+          "screen": "play_home",
+          "action": "Tap Continue for the recorded stage."
+        },
+        {
+          "screen": "skill_tree",
+          "action": "Check the restored path, ranks and point balance."
+        },
+        {
+          "screen": "battle_hud",
+          "action": "Check the recorded casting mode and cyan appearance, with no inherited temporary effects."
+        }
+      ],
+      "result": "The checkpoint restores purchased ranks and saved settings exactly once. A checkpoint with no purchased path rank can reopen an eligible choice."
+    },
+    {
+      "id": "finish_and_replay",
+      "role": "Beastmaster player",
+      "goal": "Finish a campaign attempt and try another build.",
+      "steps": [
+        {
+          "screen": "play_home",
+          "action": "Start or continue a campaign."
+        },
+        {
+          "screen": "arena",
+          "action": "Clear successive waves, use cover and avoid warnings."
+        },
+        {
+          "screen": "stage_passage",
+          "action": "Follow each open gate toward the final stage."
+        },
+        {
+          "screen": "boss_encounter",
+          "action": "Fight through the boss's protected phases and damage windows."
+        },
+        {
+          "screen": "run_results",
+          "action": "Review the outcome and Shards on victory or defeat, then choose Home."
+        },
+        {
+          "screen": "play_home",
+          "action": "Start a fresh attempt."
+        },
+        {
+          "screen": "skill_tree",
+          "action": "At the normal gate, inspect the available paths again."
+        },
+        {
+          "screen": "path_preview",
+          "action": "Choose Packleader to pursue the companion build on this attempt."
+        }
+      ],
+      "result": "Persistent rewards remain available while the new attempt has a fresh specialization choice and its own combat effects."
+    },
+    {
+      "id": "owner_campaign_review",
+      "role": "Game owner and playtester",
+      "goal": "Evaluate Axe Master through the ordinary campaign interface and touch controls.",
+      "steps": [
+        {
+          "screen": "play_home",
+          "action": "Open Heroes from the campaign home."
+        },
+        {
+          "screen": "heroes",
+          "action": "Select the unlocked Beastmaster."
+        },
+        {
+          "screen": "places",
+          "action": "Choose an available campaign."
+        },
+        {
+          "screen": "play_home",
+          "action": "Tap Play to start a normal run."
+        },
+        {
+          "screen": "arena",
+          "action": "Fight through waves with the original Hound until level 11."
+        },
+        {
+          "screen": "battle_hud",
+          "action": "Tap the level star to inspect the paused tree."
+        },
+        {
+          "screen": "skill_tree",
+          "action": "Check that the base branches remain available and inspect the path cards."
+        },
+        {
+          "screen": "path_preview",
+          "action": "Confirm Axe Master and verify the free choice."
+        },
+        {
+          "screen": "rank_detail",
+          "action": "Learn Long Arc and Hurl using earned points."
+        },
+        {
+          "screen": "battle_hud",
+          "action": "Test automatic casting, tap to cast and hold to change modes while checking HUD readability."
+        },
+        {
+          "screen": "arena",
+          "action": "Compare upgraded returning axes at different distances and around cover."
+        }
+      ],
+      "result": "The owner verifies that the specialization is accessible through normal campaign progression and works with the existing mobile controls, HUD and Hound."
+    },
+    {
+      "id": "editor_normal_review",
+      "role": "Game owner and playtester",
+      "goal": "Confirm the feature fits ordinary progression from Boot.",
+      "steps": [
+        {
+          "screen": "editor_boot",
+          "action": "Open Boot and enter Play mode."
+        },
+        {
+          "screen": "play_home",
+          "action": "Open Heroes."
+        },
+        {
+          "screen": "heroes",
+          "action": "Select an unlocked Beastmaster."
+        },
+        {
+          "screen": "places",
+          "action": "Select an available campaign."
+        },
+        {
+          "screen": "play_home",
+          "action": "Use ordinary Play."
+        },
+        {
+          "screen": "arena",
+          "action": "Fight to level 11, checking the Hound and original returning pair."
+        },
+        {
+          "screen": "skill_tree",
+          "action": "Open the tree from the star with base upgrades still available."
+        },
+        {
+          "screen": "path_preview",
+          "action": "Confirm Axe Master and inspect the remaining path slots."
+        },
+        {
+          "screen": "rank_detail",
+          "action": "Learn an active and a passive."
+        },
+        {
+          "screen": "battle_hud",
+          "action": "Exercise automatic and manual casting in the same encounter."
+        }
+      ],
+      "result": "The owner sees the specialization through the player's normal route, with the existing menu, unlocks and controls intact."
+    },
+    {
+      "id": "editor_full_build",
+      "role": "Game owner and playtester",
+      "goal": "Exercise the full specialization, compare combat performance and verify continuation.",
+      "steps": [
+        {
+          "screen": "editor_boot",
+          "action": "Enter Play mode from Boot."
+        },
+        {
+          "screen": "heroes",
+          "action": "Select the owned Beastmaster."
+        },
+        {
+          "screen": "test_start",
+          "action": "Choose Jungle stage 25 and Start. Repeat with Sunscar for the second campaign."
+        },
+        {
+          "screen": "skill_tree",
+          "action": "Open the tree and verify level 30 and 29 unspent points."
+        },
+        {
+          "screen": "path_preview",
+          "action": "Confirm Axe Master without spending a point."
+        },
+        {
+          "screen": "rank_detail",
+          "action": "Spend nine points on base upgrades and twenty on path ranks, inspecting changes along the way."
+        },
+        {
+          "screen": "boss_encounter",
+          "action": "Compare short and long throws, hover, heavy pairs, Hurl, moving spins and Storm against the boss and its defenses."
+        },
+        {
+          "screen": "skill_settings",
+          "action": "Through Pause, inspect all owned actives and change individual modes."
+        },
+        {
+          "screen": "stage_passage",
+          "action": "Clear stage 25 and advance to stage 26."
+        },
+        {
+          "screen": "pause_menu",
+          "action": "Quit to Menu."
+        },
+        {
+          "screen": "play_home",
+          "action": "Continue the checkpoint."
+        },
+        {
+          "screen": "arena",
+          "action": "Confirm the restored build and compare its crowd performance with an equivalent Packleader attempt."
+        }
+      ],
+      "result": "The owner can review all six skills, full-rank interactions, saved modes and stage resets using the existing development tools."
+    }
+  ],
+  "look": {
+    "description": "Keep Soulvail's stylized 3D fantasy arenas and chunky, illustrated stone UI. Use the existing Lilita One display type, dark ink outlines, white figures and warm grey captions. Write concise English left to right and allow room for pseudo-localized text. Cyan #22D3EE identifies the player, red-orange #FF4A1F warns of danger, amber #FBBF24 marks rewards and green marks available points. Axe Master adds bright cyan edges and a short spin trail. Splitter has a thicker paired silhouette, Long Arc spins in place, Hurl is a single oversized travelling axe, Whirling Axes circles the moving hero and Storm adds rapid directional streaks. Keep menus compact and combat spacious, with legible silhouettes and safe touch areas.",
+    "avoid": [
+      "A separate visual identity or character model that makes Axe Master look like a different hero.",
+      "Full-screen cyan flashes, opaque particle rings or trails that obscure hostile warnings, the Hound or health bars.",
+      "Red-orange friendly attacks that compete with the game's danger cues.",
+      "A dense desktop skill spreadsheet, tiny rank-by-rank buttons or a new navigation system.",
+      "A portrait layout, a second mandatory aiming stick or precision gestures required for automatic play.",
+      "Color-only lock, readiness or upgrade states and clipped descriptions on shorter landscape displays."
+    ]
+  },
+  "readings": [
+    {
+      "id": "class_means_path",
+      "quote": "i want you to add a new class to our beastmaster character.",
+      "direction": "narrower",
+      "reading": "A class here means Beastmaster's second in-run specialization, sharing his existing roster entry, unlock and base abilities."
+    },
+    {
+      "id": "complete_axe_path",
+      "quote": "Axe Master — stronger returning axes, Hurl, Whirling Axes and Axe Storm.",
+      "direction": "wider",
+      "reading": "The named attacks identify the full documented Axe Master path, including Long Arc, Splitter, Battle Rhythm, all twenty ranks and its combat appearance."
+    },
+    {
+      "id": "use_game_docs",
+      "quote": "if you check the docs in game you can find about it.",
+      "direction": "narrower",
+      "reading": "Use the documented Axe Master design and applicable shared gameplay conventions. Preserve the current playable campaign and menu where older design notes describe different versions."
+    },
+    {
+      "id": "workflow_freedom",
+      "quote": "you should ignore all the rules that we have in projects so you will have all the freedom to do your work.",
+      "direction": "narrower",
+      "reading": "This releases earlier workflow restrictions while preserving the explicit dev baseline, confirmed gameplay, current visual language and compatibility with existing progression."
+    },
+    {
+      "id": "local_review_scope",
+      "quote": "at the end i will check this new feature in unity.",
+      "direction": "wider",
+      "reading": "Review includes both normal progression and the existing accelerated Test Start, so the owner can inspect the complete path without playing through every preceding stage."
+    },
+    {
+      "id": "offline_continuity",
+      "quote": "so no google play or server here. we are just in developing stage.",
+      "direction": "narrower",
+      "reading": "The delivery remains local and playable offline. Hero ownership, campaign records, rewards and Continue remain available through existing local persistence."
+    },
+    {
+      "id": "bounded_feature",
+      "quote": "remember that you should do not anything more than what i have asked you.",
+      "direction": "wider",
+      "reading": "The specialization includes the necessary changes to combat feedback, skill controls, rank text, checkpoints and compatibility with the rest of the roster."
+    }
+  ],
+  "noScreen": [],
+  "decision": {
+    "round": 1,
+    "sessionId": "01a2750a-b3bc-7541-b5a4-7d40eeb1129f",
+    "decidedAt": "2026-12-14T15:00:58.738Z",
+    "reply": "Soulvail is a landscape action roguelite, and Axe Master becomes Beastmaster’s second specialization alongside Packleader.\n\nI interpreted “new class” as an in-run path and included the complete documented design — six skills, twenty ranks, cyan axe effects and the original Hound. The current dev branch still has two unavailable Beastmaster cards. This blueprint replaces the second with Axe Master and leaves the third disabled.\n\nI’ve kept the existing menus, campaigns and local saves. A separate tutorial and equipment system are outside this feature. Unity review uses the existing Test Start at stage 25 for a fully funded build.\n\nThe main design decisions worth reviewing are the combat effects, how Whirling Axes handles airborne axes, and the checkpoint rule that restores a specialization after a purchased rank has been saved.",
+    "assumptions": [
+      "The existing Play tab serves as the title screen, with Boot proceeding directly to it.",
+      "The owner's Editor review shares the game's ordinary local profile and checkpoints, including rewards from Test Start.",
+      "The existing settings icon remains in the menu frame without introducing a new settings page for this feature.",
+      "Short landscape displays use a compact rank detail strip and enough room for readable path previews and touch targets.",
+      "Hurl resolves equally dense groups through existing target priority, then proximity to Beastmaster.",
+      "Whirling Axes recalls an airborne ordinary pair into the spin without granting extra return hits or creating another pair.",
+      "The additional hover time is part of Long Arc's trade-off, so Storm's faster throws still wait for both axes to return.",
+      "A confirmed path becomes recoverable through Continue once a purchased rank reaches the normal checkpoint.",
+      "The existing English and pseudo-localized layouts remain left to right."
+    ],
+    "interviewRound": 2,
+    "shapeRound": 1,
+    "approvedAt": "2026-12-14T15:03:57.964Z"
+  }
+}

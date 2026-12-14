@@ -1181,11 +1181,93 @@ public sealed class TreeViewPresenterTests
         TapRank(Steady());
         var card = Field<TreeDetailCard>(_presenter, "_card");
         Assert.That(card.LevelText, Is.EqualTo("Rank 2/4"));
-        Assert.That(card.DescriptionText, Is.EqualTo(Shipped().Get(_catalog.Skill(new ContentId("skill.marksman.steady-aim-3")).DescriptionKey)));
+        var loc = Shipped();
+        string Effect(int rank) => loc.Get(_catalog.Skill(new ContentId($"skill.marksman.steady-aim-{rank}")).DescriptionKey);
+        Assert.That(card.DescriptionText, Is.EqualTo($"Current rank: {Effect(2)}\nNext rank: {Effect(3)}"));
+        Assert.That(Field<TMP_Text>(card, "_status").text, Is.EqualTo("Ready to learn"));
         Field<Button>(card, "_learn").onClick.Invoke();
         Assert.That(_session.State.TakenNodeIds, Does.Contain(new ContentId("skill.marksman.steady-aim-3")));
         Assert.That(Steady().FilledPips, Is.EqualTo(3));
         Assert.That(_session.State.SkillPoints, Is.EqualTo(8));
+        Assert.That(card.DescriptionText, Is.EqualTo($"Current rank: {Effect(3)}\nNext rank: {Effect(4)}"));
+        Assert.That(Field<TMP_Text>(_presenter, "_pointsLabel").text, Is.EqualTo("8"));
+    }
+
+    [Test]
+    public void RankedPurchase_ViewTreeShowsRestoredRanksAndReturnsWithLastPointSpent()
+    {
+        var first = new ContentId("skill.marksman.steady-aim");
+        var second = new ContentId("skill.marksman.steady-aim-2");
+        RankedRun(points: 1, restored: new[] { first, second });
+        _presenter.Close();
+        BuildPauseScreen(Shipped());
+        TapIcon();
+        TapViewTreeOnPause();
+        TapRank(Steady());
+        var card = Field<TreeDetailCard>(_presenter, "_card");
+        Assert.That(Steady().FilledPips, Is.EqualTo(2));
+        Assert.That(card.DescriptionText, Does.Contain(Shipped().Get(_catalog.Skill(second).DescriptionKey)));
+        Assert.That(Field<TMP_Text>(_presenter, "_pointsLabel").text, Is.EqualTo("1"));
+        var learn = Field<Button>(card, "_learn");
+        learn.onClick.Invoke();
+        Assert.That(_presenter.IsOpen, Is.True);
+        Assert.That(Steady().FilledPips, Is.EqualTo(3));
+        Assert.That(Field<TMP_Text>(_presenter, "_pointsLabel").text, Is.EqualTo("0"));
+        Assert.That(card.LearnInteractable, Is.False);
+        Assert.That(Field<TMP_Text>(card, "_status").text, Is.EqualTo("Not enough points"));
+        learn.onClick.Invoke();
+        Assert.That(_session.State.TakenNodeCount, Is.EqualTo(3));
+        Assert.That(Pause().Holder, Is.EqualTo(PauseReason.Tree));
+        TapClose();
+        Assert.That(_pausePresenter.IsOpen, Is.True);
+        Assert.That(PauseButton("_viewTree").interactable, Is.True);
+        Assert.That(Field<TMP_Text>(_pausePresenter, "_viewTreeLabel").text, Is.EqualTo("View Tree"));
+        Assert.That(Pause().Holder, Is.EqualTo(PauseReason.Menu));
+    }
+
+    [Test]
+    public void RankedDrawingRun_InspectingAPreviewCannotCommitOrSpend()
+    {
+        RankedRun(free: false, points: 1);
+        PathCards().Card(0).onClick.Invoke();
+        TapRank(Steady());
+        var card = Field<TreeDetailCard>(_presenter, "_card");
+        Assert.That(card.DescriptionText, Does.Contain("Unlearned"));
+        Assert.That(card.LearnShown || card.LearnInteractable, Is.False);
+        Assert.That(PathCards().ChooseEnabled, Is.False);
+        Field<Button>(PathCards(), "_choose").onClick.Invoke();
+        Field<Button>(card, "_learn").onClick.Invoke();
+        Assert.That(_session.State.PathId, Is.EqualTo(default(ContentId)));
+        Assert.That(_session.State.TakenNodeIds, Is.Empty);
+        Assert.That(_session.State.IsLevelUpPending, Is.True);
+    }
+
+    [Test]
+    public void Learn_ObsoleteRankCannotBuyTheFollowingTier()
+    {
+        RankedRun(chosen: true);
+        TapRank(Steady());
+        var card = Field<TreeDetailCard>(_presenter, "_card");
+        _session.TakeNode(Steady().Node);
+        Field<Button>(card, "_learn").onClick.Invoke();
+        Assert.That(_session.State.TakenNodeCount, Is.EqualTo(1));
+        Assert.That(_session.State.SkillPoints, Is.EqualTo(10));
+        TapRank(Steady());
+        Assert.That(card.LevelText, Is.EqualTo("Rank 1/4"));
+    }
+
+    [Test]
+    public void Learn_PreviewRemainsInertIfThePathWasCommittedOutsideTheView()
+    {
+        RankedRun();
+        PathCards().Card(0).onClick.Invoke();
+        TapRank(Steady());
+        var card = Field<TreeDetailCard>(_presenter, "_card");
+        Assert.That(Field<TMP_Text>(card, "_status").text, Is.EqualTo("Choose this path first"));
+        _session.ChoosePath(_session.State.PathCandidates[0]);
+        Field<Button>(card, "_learn").onClick.Invoke();
+        Assert.That(_session.State.TakenNodeIds, Is.Empty);
+        Assert.That(_session.State.SkillPoints, Is.EqualTo(11));
     }
 
     [Test]
@@ -1195,6 +1277,7 @@ public sealed class TreeViewPresenterTests
         TapRank(Steady());
         var card = Field<TreeDetailCard>(_presenter, "_card");
         Assert.That(card.LearnInteractable, Is.False);
+        Assert.That(Field<TMP_Text>(card, "_status").text, Is.EqualTo("Not enough points"));
         Field<Button>(card, "_learn").onClick.Invoke();
         Assert.That(_session.State.TakenNodeIds.Count, Is.Zero);
     }
@@ -1208,6 +1291,8 @@ public sealed class TreeViewPresenterTests
         Assert.That(card.LearnInteractable, Is.False);
         Assert.That(card.LearnText, Is.EqualTo("MAX"));
         Assert.That(card.LevelText, Is.EqualTo("Rank 4/4"));
+        Field<Button>(card, "_learn").onClick.Invoke();
+        Assert.That(_session.State.SkillPoints, Is.EqualTo(7));
     }
 
     [Test]
@@ -1219,7 +1304,13 @@ public sealed class TreeViewPresenterTests
         Assert.That(eagle.LockText, Is.EqualTo("Lv 14"));
         Assert.That(Field<Image>(eagle, "_badge").gameObject.activeSelf, Is.True);
         TapRank(eagle);
-        Assert.That(Field<TreeDetailCard>(_presenter, "_card").LearnInteractable, Is.False);
+        var card = Field<TreeDetailCard>(_presenter, "_card");
+        Assert.That(card.LearnInteractable, Is.False);
+        Assert.That(Field<TMP_Text>(card, "_status").text, Is.EqualTo("Locked"));
+        Assert.That(card.LearnText, Is.EqualTo("Lv 14"));
+        Field<Button>(card, "_learn").onClick.Invoke();
+        Assert.That(_session.State.TakenNodeIds, Is.Empty);
+        Assert.That(_session.State.SkillPoints, Is.EqualTo(11));
         var block = Field<TreeBlockView>(_presenter, "_block");
         Assert.That(block.RowText(1), Is.EqualTo("Lv 11"));
         Assert.That(block.RowText(2), Is.EqualTo("Lv 14"));
@@ -1376,7 +1467,8 @@ public sealed class TreeViewPresenterTests
         }
     }
 
-    private void RankedRun(int level = 12, bool chosen = false, int ranks = 0, int points = 11, bool futureRows = false)
+    private void RankedRun(int level = 12, bool chosen = false, int ranks = 0, int points = 11,
+        bool futureRows = false, bool free = true, ContentId[] restored = null)
     {
         CharacterSpec character = AssetDatabase.LoadAssetAtPath<CharacterDefinition>("Assets/_Project/Data/Characters/Ranger.asset").ToSpec();
         _tree = AssetDatabase.LoadAssetAtPath<SkillTreeDefinition>("Assets/_Project/Data/Trees/Ranger.asset").ToSpec();
@@ -1406,11 +1498,11 @@ public sealed class TreeViewPresenterTests
             }
             path = new PathSpec(path.Id, path.CharacterId, path.NameKey, path.DescriptionKey, pathSkills);
         }
-        _catalog = new ContentCatalog(new[] { character }, new[] { Husk() }, new[] { Mode(free: true) }, skills, new[] { _tree }, paths: new[] { path, skirmisher, echoArcher });
+        _catalog = new ContentCatalog(new[] { character }, new[] { Husk() }, new[] { Mode(free) }, skills, new[] { _tree }, paths: new[] { path, skirmisher, echoArcher });
         _session = new RunSession(_catalog, _random, _hub, new RecordingIntents(), new RunRecorder(_random, _clock, _hub), Capacity, DeviceCap, ProjectileCapacity);
         var snapshot = new RunSnapshot(RunSnapshot.CurrentVersion, new ContentId(ModeId), character.Id, _random.Seed, 1,
             new RandomState(101, 102, 103, 104, 105), 90f, 0f, 120f, Instant, level, 0f, points,
-            Array.Empty<ContentId>(), new ContentId[SkillRunner.MaxManualSlots], default, Array.Empty<ContentId>(), Array.Empty<ContentId>(), Array.Empty<ContentId>());
+            restored ?? Array.Empty<ContentId>(), new ContentId[SkillRunner.MaxManualSlots], default, Array.Empty<ContentId>(), Array.Empty<ContentId>(), Array.Empty<ContentId>());
         _session.Start(new RunConfig(new ContentId(ModeId), character.Id, _random.Seed, 1, SpawnPlan.Empty, snapshot));
         if (chosen)
             _session.ChoosePath(path.Id);
@@ -1545,7 +1637,7 @@ public sealed class TreeViewPresenterTests
     private void RunStart() => Invoke(_presenter, "Start");
 
     /// <summary>The pause panel, with the cross-prefab reference Run.unity dresses.</summary>
-    private void BuildPauseScreen()
+    private void BuildPauseScreen(ILocalizer localizer = null)
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PausePrefabPath);
 
@@ -1554,7 +1646,7 @@ public sealed class TreeViewPresenterTests
 
         _pausePresenter = _pauseScreen.GetComponent<PausePresenter>();
 
-        _pausePresenter.Construct(_session, NewPause(), _hub, new SceneLoader(), Passthrough());
+        _pausePresenter.Construct(_session, NewPause(), _hub, new SceneLoader(), localizer ?? Passthrough());
 
         // Scene dressing rather than prefab dressing: the two screens are separate root prefabs, so
         // nothing on either asset can carry it (M3-09b's decision, for its reason).

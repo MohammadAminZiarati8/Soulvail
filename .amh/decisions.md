@@ -211,3 +211,33 @@ Context:
 - changed task `01M9TW3N9JPP3Q94TD2B0NKDM8` "Author Whirling Axes' three ranks": dependsOn
 - changed task `01M9TW3N9JPP3Q94TD2B0NKDM9` "Author Axe Storm's three ranks": dependsOn
 - changed task `01M9TW3N9JPP3Q94TD2B0NKDMG` "Display Battle Rhythm and Axe Storm on the status row": dependsOn
+
+## 2026-12-14T22:46:32.436Z · plan_revision · Plan revision — failed: Implement Hurl's independent great axe
+
+Action: revise. The implementation passed all 17 Hurl tests, but the original acceptance command resolves Unity to the separate CLI. The repository launcher selects the pinned Editor and preserves fresh test results and logs, so only the verification instructions need correction.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the first acceptance command with `dotnet run --file Tools/UnityChecks.cs -- EditMode Soulvail.Tests.Core.Combat.HurlTests`, retaining the 530-second timeout. Check its fresh XML and Editor log under Logs/UnityChecks instead of Temp, which Unity removes on normal exit. The existing launcher resolves the pinned Unity 6000.3.23f1 Editor, waits for completion and validates fixture execution. The latest verified results are in Logs/UnityChecks/2864a504b6ea4f6b947931a6cc683e64/results.xml. Leave the formatting command unchanged.
+> Hurl is implemented and verified. Both the pinned Unity Editor and the repository’s UnityChecks launcher passed all 17 EditMode tests with no new compilation or analyzer errors. Formatting passed. Fresh XML confirms all 17 Hurl tests executed. Flight readings are immutable, and Hurl does not mutate ordinary carry, Splitter counters or Hound targeting. Density uses eligible enemies within each candidate’s current spin radius, resolving ties by eligible focus, existing axe priority, proximity and enemy ID. The remaining blocker is the harness acceptance command, which resolves Unity to the separate CLI.
+> The harness resolves Unity to C:\Users\mazia\AppData\Local\Unity\bin\unity.exe, which rejects -batchmode before running tests. None of the ten permitted files controls executable discovery. The pinned Editor passed the original arguments with a process-local PATH adjustment, and the repository launcher independently passed all 17 tests twice.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDM0` "Implement Hurl's independent great axe": specMd, acceptance, evidence
+
+## 2026-12-14T23:05:30.903Z · rule · R6, set by task 01M9TW3N9JPP3Q94TD2B0NKDM1 on ChatGPT (gpt-6.3-astra)
+
+Use AxeSystem.IsWhirling to gate ordinary weapon processing while Whirling Axes owns the pair. Advance WhirlingAxesHandler.Tick(dt) once per simulated step after the player position is refreshed and before new automatic casts. Read WhirlingAxesHandler.State for the active flag, position and elapsed seconds.
+
+Why: Prevents phantom ordinary weapon cycles and keeps spin damage and presentation synchronized with simulated movement.
+
+## 2026-12-14T23:14:40.800Z · rule · R7, set by task 01M9TW3N9JPP3Q94TD2B0NKDM2 on ChatGPT (gpt-6.3-astra)
+
+Attach AxeStormHandler to the run's StatusBoard before casting. Call ExpireBeforeCombat() after advancing the simulated clock and Clear() before discarding timers. Read State and AxeStormHandler.StatusKey (status.axe-storm) for presentation.
+
+Why: Keeps the speed modifier, status and expiry synchronized through combat and interruption.
+
+## 2026-12-14T23:14:40.800Z · rule · R8, set by task 01M9TW3N9JPP3Q94TD2B0NKDM2 on ChatGPT (gpt-6.3-astra)
+
+Apply AxeStormHandler.DamageMultiplierAt(now) exactly once per qualifying axe contact. Keep launch damage unchanged and derive flight speed solely from AxeSystem.PaceFactor. AxeStormDefinition supplies six base seconds, with flat upgrades of 2 AxeStormExtraSeconds and 0.30 AxeStormDamageBonus.
+
+Why: Preserves hit-time damage across activation and expiry while preventing double application of speed or damage.

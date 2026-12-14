@@ -12,6 +12,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using VContainer;
+using RankAction = Soulvail.Game.Presentation.TreeDetailCard.RankAction;
 
 // Block namespace, deliberately — see the note in BootScope.cs. Unity 6.3's script importer cannot
 // find the type in a file-scoped namespace, and TreeView.prefab's reference to this component would
@@ -197,9 +198,6 @@ namespace Soulvail.Game.Presentation
         [Tooltip("The card under the block: the selected node and its Learn button (UI-04d).")]
         [SerializeField] private TreeDetailCard _card;
 
-        [SerializeField] private TMP_Text _rankTitle;
-        [SerializeField] private TMP_Text _rankLabel;
-        [SerializeField] private TMP_Text _rankLearnLabel;
         [SerializeField] private PathCardsView _pathCards;
         [SerializeField] private CharacterDefinition _pathCharacter;
         private ContentId _previewPath;
@@ -286,6 +284,9 @@ namespace Soulvail.Game.Presentation
 
         /// <summary>The tapped node, or <c>default</c>; cleared on open and on <see cref="Close"/>.</summary>
         private ContentId _selected;
+        private ContentId _offeredNode;
+        private RunState _displayedRun;
+        private bool _learning;
 
         /// <summary>How the door that opened this gets itself back — rule 5's whole mechanism.</summary>
         private Action _onClosed;
@@ -564,6 +565,8 @@ namespace Soulvail.Game.Presentation
 
             HideScreen();
 
+            _displayedRun = null;
+            _offeredNode = default;
             _previewPath = default;
             _selected = default;
             _pathCards?.ResetPreview();
@@ -586,6 +589,8 @@ namespace Soulvail.Game.Presentation
         /// </summary>
         private void Draw(RunState state)
         {
+            _displayedRun = state;
+            _offeredNode = default;
             SkillTreeSpec tree = Resolve();
 
             WriteBranchLabels(tree);
@@ -739,6 +744,8 @@ namespace Soulvail.Game.Presentation
             }
 
             _card.Show(spec, icon, nodeState, tier, tiers, canLearn, _localizer, free);
+            if (free && canLearn && nodeState == NodeState.Available)
+                _offeredNode = spec.Id;
         }
 
         /// <summary>The node's icon from the book, else the block's placeholder (UI-04c rule 3).</summary>
@@ -779,40 +786,63 @@ namespace Soulvail.Game.Presentation
         private void Learn()
         {
             RunState state = _session?.State;
-            ContentId next = NextSelectedNode(state);
-
-            if (!IsOpen || state is null || _progression is null || _selected == default
-                || !state.IsFreePick || state.SkillPoints <= 0 || next == default || !state.IsNodeAvailable(next))
+            if (_learning || !IsOpen || state is null || !_session.IsRunning || state != _displayedRun
+                || _progression is null || _selected == default || _offeredNode == default
+                || !state.IsFreePick || state.SkillPoints <= 0)
             {
                 return;
             }
 
-            _progression.TakeNode(next);
+            // A stale tap must never buy a different tier, even if it is now available.
+            ContentId next = NextSelectedNode(state);
+            if (next != _offeredNode || !state.IsNodeAvailable(next))
+                return;
 
-            Draw(state);
+            _learning = true;
+            try
+            {
+                _progression.TakeNode(next);
+                if (IsOpen && _session.State == state)
+                    Draw(state);
+            }
+            finally
+            {
+                _learning = false;
+            }
         }
 
         private ContentId NextSelectedNode(RunState state)
         {
-            if (state == null)
+            if (!_catalog.TryGetTreeFor(state.CharacterId, out SkillTreeSpec tree))
                 return default;
-            for (int i = 0; i < _skills.Count; i++)
+
+            SkillBranchSpec branch;
+            if (tree.TryLocate(_selected, out int index, out int tier))
             {
-                SkillBranchSpec skill = _skills[i];
-                if (skill.Tier(1)[0] != _selected)
-                    continue;
-                int taken = RanksTaken(state, skill);
-                return taken < skill.TierCount ? skill.Tier(taken + 1)[0] : default;
+                if (_catalog.Character(state.CharacterId).PathOpensAtLevel == 0)
+                    return _selected;
+                if (tier != 1)
+                    return default;
+                branch = tree.Branches[index];
             }
-            return _selected;
+            else
+            {
+                // Preview rows share the cell pool but never grant purchasing authority.
+                if (state.PathId == default || !_catalog.TryGetPath(state.PathId, out PathSpec path)
+                    || !path.TryLocate(_selected, out int skill, out int rank) || rank != 1)
+                    return default;
+                branch = path.Skills[skill].Ranks;
+            }
+
+            int taken = RanksTaken(state, branch);
+            return taken < branch.TierCount ? branch.Tier(taken + 1)[0] : default;
         }
 
         private int RanksTaken(RunState state, SkillBranchSpec skill)
         {
             int taken = 0;
-            for (int rank = 1; rank <= skill.TierCount; rank++)
-                if (StateOf(state, skill.Tier(rank)[0]) == NodeState.Taken)
-                    taken++;
+            while (taken < skill.TierCount && StateOf(state, skill.Tier(taken + 1)[0]) == NodeState.Taken)
+                taken++;
             return taken;
         }
 
@@ -856,52 +886,51 @@ namespace Soulvail.Game.Presentation
             if (choosing)
             {
                 _pathCards.Show(character, _catalog, _icons, _block.Placeholder, _localizer, state.Level,
-                    state.IsPathChoiceOpen, _previewPath, px, PreviewPath, ChoosePreview);
+                    state.IsFreePick && state.IsPathChoiceOpen, _previewPath, px, PreviewPath, ChoosePreview);
             }
 
             _block.ArrangeSkills(_cells, _skillLevels, px, _localizer, character.NameKey, _branchLabels,
                 choosing ? _pathCards : null, choosing ? null : path, !IsOpen || _selected == default);
+            _card.gameObject.SetActive(true);
+            bool found = false;
             for (int i = 0; i < _skills.Count; i++)
             {
                 SkillBranchSpec skill = _skills[i];
                 int taken = RanksTaken(state, skill);
                 bool max = taken == skill.TierCount;
-                ContentId next = skill.Tier(max ? taken : taken + 1)[0];
-                bool preview = choosing && i >= tree.Branches.Count;
+                ContentId next = max ? default : skill.Tier(taken + 1)[0];
+                bool pathSkill = i >= tree.Branches.Count;
+                bool preview = choosing && pathSkill;
                 NodeState status = preview ? NodeState.Locked : max ? NodeState.Taken : StateOf(state, next);
                 SkillSpec first = _catalog.Skill(skill.Tier(1)[0]);
+                bool canLearn = state.IsFreePick && state.SkillPoints > 0 && status == NodeState.Available;
                 _cells[i].ShowRanks(first, status, IconOf(first.Id), skill.TierCount, taken,
-                    state.IsFreePick && state.SkillPoints > 0 && !preview, _skillLevels[i], state.Level, _localizer, preview, first.Id == volley);
+                    canLearn, _skillLevels[i], state.Level, _localizer, preview, first.Id == volley);
                 _cells[i].SetSelected(first.Id == _selected);
                 if (first.Id != _selected)
                     continue;
-                _card.gameObject.SetActive(true);
-                _card.Layout(px, _compact);
-                _card.Show(_catalog.Skill(next), IconOf(first.Id), status, taken, skill.TierCount,
-                    state.SkillPoints > 0 && !preview, _localizer, state.IsFreePick, ranked: true, skillName: first.NameKey);
-                FitRankLabels(px);
+
+                found = true;
+                _offeredNode = canLearn ? next : default;
+                SkillSpec current = taken == 0 ? null : _catalog.Skill(skill.Tier(taken)[0]);
+                SkillSpec upcoming = max ? null : _catalog.Skill(next);
+                // Path upgrades share the root's identity. Base tiers can be distinct skills.
+                SkillSpec pathRoot = pathSkill ? first : null;
+                bool active = (pathRoot ?? upcoming ?? current).Kind == SkillKind.Active || first.Id == volley;
+                int gate = state.Level < _skillLevels[i] ? _skillLevels[i] : 0;
+                RankAction action = !state.IsFreePick ? RankAction.ReadOnly
+                    : preview ? RankAction.Preview
+                    : max ? RankAction.Max
+                    : status != NodeState.Available ? RankAction.Locked
+                    : canLearn ? RankAction.Learn : RankAction.NoPoints;
+                _card.ShowRanked(pathRoot, current, upcoming, active, taken, skill.TierCount, action, gate, _localizer, px);
             }
-            if (_selected == default)
+            if (!found)
             {
-                _card.gameObject.SetActive(true);
+                _selected = default;
                 _card.Layout(px, _compact);
                 _card.ShowHint(_localizer);
             }
-        }
-
-        // Share the compact strip's top line between the ribbon and translated rank.
-        // On narrow phones the standard ribbon would leave too little room for the count.
-        private void FitRankLabels(float px)
-        {
-            var ribbon = (RectTransform)_rankTitle.transform.parent;
-            RectTransform rank = _rankLabel.rectTransform;
-            float needed = _rankLabel.GetPreferredValues(_rankLabel.text).x + 4f * px;
-            float shift = Mathf.Clamp(needed - rank.rect.width, 0f, 60f * px);
-            ribbon.sizeDelta -= new Vector2(shift, 0f);
-            rank.offsetMin -= new Vector2(shift, 0f);
-            _rankTitle.rectTransform.offsetMin = new Vector2(16f * px, 0f);
-            _rankTitle.rectTransform.offsetMax = new Vector2(-16f * px, 0f);
-            _rankLearnLabel.fontSize = 14f * px;
         }
 
         private void PreviewPath(int index)
@@ -919,7 +948,8 @@ namespace Soulvail.Game.Presentation
         private void ChoosePreview()
         {
             RunState state = _session?.State;
-            if (!IsOpen || state == null || state.PathId != default || !state.IsPathChoiceOpen || _previewPath == default)
+            if (!IsOpen || state == null || !_session.IsRunning || state != _displayedRun || !state.IsFreePick
+                || state.PathId != default || !state.IsPathChoiceOpen || _previewPath == default)
                 return;
             bool candidate = false;
             foreach (ContentId id in state.PathCandidates)

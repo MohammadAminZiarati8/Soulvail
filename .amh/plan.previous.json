@@ -234,9 +234,54 @@
           ]
         },
         {
-          "id": "01M9TW3N9JPP3Q94TD2B0NKDKG",
+          "id": "01M9V8SX6534PMDQ931TGDR01G",
           "phaseId": "01M9TW3N9JPP3Q94TD2B0NKDKB",
           "index": 4,
+          "slug": "resolve-conflict-axe-master-localization",
+          "title": "Resolve the merge conflict of phase/01-scaffold into phase/02-returning-axes-and-tree",
+          "stage": "fix",
+          "specMd": "## Goal\n\nFinish the merge of `phase/01-scaffold` into `phase/02-returning-axes-and-tree` so that the work of both branches keeps working. Auto Meta Harness starts the merge before this session (without committing it) and commits it after the session reports done.\n\n## Context from Auto Meta Harness\n\nAuto Meta Harness could not merge `phase/01-scaffold` into `phase/02-returning-axes-and-tree`: 1 file(s) conflict:\n\n- `.vscode/settings.json`\n\nBefore the fix task runs, Auto Meta Harness checks out `phase/02-returning-axes-and-tree` and starts this merge again without committing it, so these files contain conflict markers (<<<<<<<, =======, >>>>>>>). The fix task resolves every marker so that both sides keep working (read both versions and the tasks that changed them), runs the tests and reports done; Auto Meta Harness then commits the merge. Its `touches` must cover the conflicting files.\n\n## Steps\n\n1. Every conflicting file contains conflict markers (`<<<<<<<`, `=======`, `>>>>>>>`). Resolve each one so that both sides keep their changes: read both versions and the commits and tasks that changed the file on each branch.\n2. Check that no conflict marker is left, run the tests of the changed areas and the acceptance commands, and report what you kept from each side.\n\nDo not commit and do not abort the merge: Auto Meta Harness commits it.",
+          "acceptance": {
+            "commands": [
+              {
+                "run": "dotnet run --file Tools/UnityChecks.cs -- EditMode AxeMasterLocalisationTests",
+                "timeoutSec": 490,
+                "expectExitCode": 0
+              },
+              {
+                "run": "dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/Game/Authoring/AxeMasterLocalisationTests.cs",
+                "timeoutSec": 60,
+                "expectExitCode": 0
+              },
+              {
+                "run": "dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/PlayMode/BootSmokeTests.cs Assets/_Project/Tests/PlayMode/BeastmasterEntryTests.cs Assets/_Project/Tests/Game/Content/CampaignProgressionTests.cs",
+                "timeoutSec": 45,
+                "expectExitCode": 0
+              }
+            ],
+            "checks": []
+          },
+          "dependsOn": [
+            "01M9TW3N9JPP3Q94TD2B0NKDKF"
+          ],
+          "requires": [],
+          "touches": [
+            ".vscode/settings.json"
+          ],
+          "resources": [],
+          "parallelSafe": false,
+          "serialReason": "it finishes a merge into its phase branch, which must not move meanwhile",
+          "estimate": "xs",
+          "filesHint": [
+            ".vscode/settings.json"
+          ],
+          "needs": [],
+          "needsUserInput": false
+        },
+        {
+          "id": "01M9TW3N9JPP3Q94TD2B0NKDKG",
+          "phaseId": "01M9TW3N9JPP3Q94TD2B0NKDKB",
+          "index": 5,
           "slug": "beastmaster-campaign-selection",
           "title": "Complete Beastmaster's existing hero and place selection flow",
           "stage": "mobile",
@@ -298,7 +343,7 @@
         {
           "id": "01M9TW3N9JPP3Q94TD2B0NKDKH",
           "phaseId": "01M9TW3N9JPP3Q94TD2B0NKDKB",
-          "index": 5,
+          "index": 6,
           "slug": "verify-campaign-entry",
           "title": "Exercise both campaign entry routes in Unity",
           "stage": "test",
@@ -804,7 +849,8 @@
           },
           "dependsOn": [
             "01M9TW3N9JPP3Q94TD2B0NKDKD",
-            "01M9TW3N9JPP3Q94TD2B0NKDKF"
+            "01M9TW3N9JPP3Q94TD2B0NKDKF",
+            "01M9V8SX6534PMDQ931TGDR01G"
           ],
           "requires": [],
           "touches": [
@@ -1117,7 +1163,8 @@
           },
           "dependsOn": [
             "01M9TW3N9JPP3Q94TD2B0NKDKF",
-            "01M9TW3N9JPP3Q94TD2B0NKDKM"
+            "01M9TW3N9JPP3Q94TD2B0NKDKM",
+            "01M9V8SX6534PMDQ931TGDR01G"
           ],
           "requires": [],
           "touches": [
@@ -1444,7 +1491,8 @@
           "dependsOn": [
             "01M9TW3N9JPP3Q94TD2B0NKDKF",
             "01M9TW3N9JPP3Q94TD2B0NKDKP",
-            "01M9TW3N9JPP3Q94TD2B0NKDKV"
+            "01M9TW3N9JPP3Q94TD2B0NKDKV",
+            "01M9V8SX6534PMDQ931TGDR01G"
           ],
           "requires": [],
           "touches": [
@@ -1511,7 +1559,8 @@
             "01M9TW3N9JPP3Q94TD2B0NKDKF",
             "01M9TW3N9JPP3Q94TD2B0NKDKV",
             "01M9TW3N9JPP3Q94TD2B0NKDKZ",
-            "01M9TW3N9JPP3Q94TD2B0NKDM0"
+            "01M9TW3N9JPP3Q94TD2B0NKDM0",
+            "01M9V8SX6534PMDQ931TGDR01G"
           ],
           "requires": [],
           "touches": [
@@ -1578,7 +1627,8 @@
           "dependsOn": [
             "01M9TW3N9JPP3Q94TD2B0NKDKF",
             "01M9TW3N9JPP3Q94TD2B0NKDKQ",
-            "01M9TW3N9JPP3Q94TD2B0NKDKV"
+            "01M9TW3N9JPP3Q94TD2B0NKDKV",
+            "01M9V8SX6534PMDQ931TGDR01G"
           ],
           "requires": [],
           "touches": [
@@ -1641,7 +1691,8 @@
           "dependsOn": [
             "01M9TW3N9JPP3Q94TD2B0NKDKF",
             "01M9TW3N9JPP3Q94TD2B0NKDKR",
-            "01M9TW3N9JPP3Q94TD2B0NKDKV"
+            "01M9TW3N9JPP3Q94TD2B0NKDKV",
+            "01M9V8SX6534PMDQ931TGDR01G"
           ],
           "requires": [],
           "touches": [
@@ -1705,7 +1756,8 @@
             "01M9TW3N9JPP3Q94TD2B0NKDKF",
             "01M9TW3N9JPP3Q94TD2B0NKDKV",
             "01M9TW3N9JPP3Q94TD2B0NKDKZ",
-            "01M9TW3N9JPP3Q94TD2B0NKDM1"
+            "01M9TW3N9JPP3Q94TD2B0NKDM1",
+            "01M9V8SX6534PMDQ931TGDR01G"
           ],
           "requires": [],
           "touches": [
@@ -1770,7 +1822,8 @@
             "01M9TW3N9JPP3Q94TD2B0NKDKF",
             "01M9TW3N9JPP3Q94TD2B0NKDKV",
             "01M9TW3N9JPP3Q94TD2B0NKDKZ",
-            "01M9TW3N9JPP3Q94TD2B0NKDM2"
+            "01M9TW3N9JPP3Q94TD2B0NKDM2",
+            "01M9V8SX6534PMDQ931TGDR01G"
           ],
           "requires": [],
           "touches": [
@@ -2183,7 +2236,8 @@
             "01M9TW3N9JPP3Q94TD2B0NKDKD",
             "01M9TW3N9JPP3Q94TD2B0NKDKF",
             "01M9TW3N9JPP3Q94TD2B0NKDKV",
-            "01M9TW3N9JPP3Q94TD2B0NKDM3"
+            "01M9TW3N9JPP3Q94TD2B0NKDM3",
+            "01M9V8SX6534PMDQ931TGDR01G"
           ],
           "requires": [],
           "touches": [

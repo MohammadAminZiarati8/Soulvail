@@ -96,3 +96,21 @@ Run the focused `HomeScreenTests` and verify whitespace in the two edited C# fil
 
 ## Hints
 Read `Assets/_Project/Scenes/Boot.unity`, `Assets/_Project/Scenes/Menu.unity`, `Assets/_Project/Game/Presentation/MenuPresenter.cs`, the existing `HomeScreenTests.PlayTab_SavePresent_ShowsBlueContinueAndGreenPlay`, `Assets/_Project/Core/Save/SaveDtos.cs` and `Assets/_Project/Core/Run/RunSession.cs`. The current `StageIndex + 1` expression and the stage-12 expectation for a stage-11 snapshot are the discrepancy. Reuse `ui.menu.continue.stage`. The tests already supply `InMemorySaveStore`, `SavedRun`, a scene fixture and a recording loader.
+
+## Report — attempt 1 (2026-12-14T19:35:58.003Z)
+
+- Outcome: done — verified
+- Sessions: `01a275ff-3301-7841-ba45-d8081466a5d9` · cost $5.2974 (list price)
+- Reported status: done
+- Summary: Continue now displays and resumes the exact saved stage, including stages 1, 11, 12 and 30. Fresh Play uses the current hero and destination independently of the checkpoint. Verified that returning to Menu opens Play. The landscape Game view retains the stone frame, currency, selected tab and separated actions. The hero preview and Info were repositioned beside the centered actions because the original landscape layout collapsed the preview. All 22 focused tests and 97 broader integration tests passed, along with whitespace verification. Visual inspection used the Unity Editor's Game view renderer in EditMode.
+- Changed files: `Assets/_Project/Game/Presentation/MenuPresenter.cs`, `Assets/_Project/Tests/Game/Presentation/HomeScreenTests.cs`
+- Commands run: `dotnet run --file Tools/UnityChecks.cs -- EditMode HomeScreenTests`, `dotnet run --file Tools/UnityChecks.cs -- EditMode HomeScreenTests MenuLayoutTests ResumeFlowTests PausePresenterTests RunEndPresenterTests`, `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Game/Presentation/MenuPresenter.cs Assets/_Project/Tests/Game/Presentation/HomeScreenTests.cs`, `git diff --check -- Assets/_Project/Game/Presentation/MenuPresenter.cs Assets/_Project/Tests/Game/Presentation/HomeScreenTests.cs`
+- Tests: 22 passed, 0 failed, 0 skipped
+- Commit message: fix(menu): show the saved Continue stage and fit landscape actions
+- Verification round 0: passed
+  - ✓ dotnet run --file Tools/UnityChecks.cs -- EditMode HomeScreenTests (exit 0, 45.6 s)
+  - ✓ dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Game/Presentation/MenuPresenter.cs Assets/_Project/Tests/Game/Presentation/HomeScreenTests.cs (exit 0, 1.6 s)
+- Switched the lane's worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 to task/01m9tw3n9jpp3q94td2b0nkdkd.
+- Context pack: ~9643 tokens (trimmed: progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, claude_md); convention files inlined: 0, by path: 18.
+- Commit `7fe9bb802f8e` on `phase/01-scaffold`: fix(menu): show the saved Continue stage and fit landscape actions.
+- Changed outside `touches`: .vscode/settings.json.

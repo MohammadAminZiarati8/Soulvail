@@ -105,3 +105,30 @@ The focused EditMode fixture demonstrates that initialization follows the resolv
 
 ## Hints
 Read `Assets/_Project/Game/Presentation/TestStartPanel.cs`, `Assets/_Project/Game/Presentation/MenuPresenter.cs`, `Assets/_Project/Core/Save/TestStart.cs`, `Assets/_Project/Tests/Core/Save/TestStartTests.cs` and `Assets/_Project/Tests/Game/Presentation/HomeScreenTests.cs`. `_modeIndex` currently defaults to zero. `SelectedMode` and `SelectedCharacter` are assigned in `MenuPresenter.Draw`, so `Construct` alone may be too early. Keep the existing development catalog options and avoid hardcoded campaign indexes. Exercise extracted private selection logic through the project's existing test patterns without exposing a production cheat API.
+
+## Report — attempt 1 (2026-12-14T20:27:15.679Z)
+
+- Outcome: interrupted — paused by the budget during the session (limit hit: ChatGPT usage limit reached)
+- Sessions: `01a2763a-bb5b-7401-85ab-b70901a03ee7` · cost $0.4493 (list price)
+- Reusing the worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 on task/01m9tw3n9jpp3q94td2b0nkdke.
+- Context pack: ~10435 tokens (trimmed: progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, claude_md); convention files inlined: 0, by path: 18.
+
+## Report — attempt 2 (2026-12-14T20:43:47.686Z)
+
+- Outcome: done — verified
+- Sessions: `01a2763d-6101-78a2-b3c9-b0724e4b8e10` · cost $4.9217 (list price)
+- Reported status: done
+- Summary: Test Start now follows Menu’s eligible campaign and hero, preserves explicit place overrides, clamps stages, and prevents duplicate starts. Both campaigns deliver level 30 with 29 unspent points and no purchased nodes at stage 25. Verified Boot reaches the ordinary landscape Play tab with the readable development panel at upper left. All 8 focused tests, 187 integration tests, the Boot smoke test, and formatting checks passed. Pointer, WASD and Space bindings remain unchanged, though keyboard controls were not manually exercised. Release exclusion and existing save, unlock and reward behavior remain intact.
+- Changed files: `Assets/_Project/Game/Presentation/TestStartPanel.cs`, `Assets/_Project/Tests/Game/Presentation/TestStartPanelTests.cs`, `Assets/_Project/Tests/Game/Presentation/TestStartPanelTests.cs.meta`
+- Commands run: `dotnet run --file Tools/UnityChecks.cs -- EditMode TestStartPanelTests`, `dotnet run --file Tools/UnityChecks.cs -- EditMode TestStartPanelTests TestStartTests CampaignProgressionTests SunscarTests HomeScreenTests InputAdapterTests FloatingStickTests`, `Unity.exe -batchmode -runTests -testPlatform PlayMode -testFilter BootSmokeTests.Boot_ReachesMenu_WithinFiveSeconds`, `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Game/Presentation/TestStartPanel.cs Assets/_Project/Tests/Game/Presentation/TestStartPanelTests.cs`, `git diff --check -- Assets`
+- Tests: 8 passed, 0 failed, 0 skipped
+- Commit message: fix(menu): follow eligible campaign picks in development test start
+- Verification round 0: passed
+  - ✓ dotnet run --file Tools/UnityChecks.cs -- EditMode TestStartPanelTests (exit 0, 20.1 s)
+  - ✓ dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Game/Presentation/TestStartPanel.cs Assets/_Project/Tests/Game/Presentation/TestStartPanelTests.cs (exit 0, 1.4 s)
+- Reusing the worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 on task/01m9tw3n9jpp3q94td2b0nkdke.
+- Handed over from ChatGPT 10 to ChatGPT 12 at 2026-12-14T20:27:42.329Z: budget (ChatGPT 10): limit hit: ChatGPT usage limit reached; paused until 2026-12-14T22:58:38.000Z.
+- A fresh session: the session belongs to ChatGPT 10; the task continues on ChatGPT 12.
+- Context pack: ~11149 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, claude_md); convention files inlined: 0, by path: 18.
+- Commit `642c5db07a9f` on `phase/01-scaffold`: fix(menu): follow eligible campaign picks in development test start.
+- Rebased task/01m9tw3n9jpp3q94td2b0nkdke onto phase/01-scaffold (phase/01-scaffold moved while the task ran).

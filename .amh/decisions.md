@@ -106,3 +106,41 @@ Docs/GameDesign.md §§8.9 and 9.5 require separate targeting and damage rules. 
 ## 2026-12-14T18:47:05.753Z · decision · Plan approved
 
 5 phase(s), 48 task(s); approved by the user.
+
+## 2026-12-14T20:37:38.700Z · rule · R1, set by task 01M9TW3N9JPP3Q94TD2B0NKDKF on ChatGPT (gpt-6.3-astra)
+
+Use trigger.eligibleEnemiesInAxeRange and trigger.eligibleEnemiesWithin2_5m with .below or .atLeast suffixes for Axe Master comparisons. SkillRow appends the authored threshold.
+
+Why: Keeps eligible-target comparisons distinct from existing trigger conditions and avoids duplicating thresholds in translated text.
+
+## 2026-12-14T20:37:38.700Z · rule · R2, set by task 01M9TW3N9JPP3Q94TD2B0NKDKF on ChatGPT (gpt-6.3-astra)
+
+Pass stack count then remaining seconds to ui.hud.battle-rhythm, remaining seconds to ui.hud.axe-storm, and total cooldown seconds to ui.skills.cooldown.
+
+Why: Keeps HUD timers and Skills cooldowns consistent across English and Pseudo.
+
+## 2026-12-14T20:44:57.521Z · plan_revision · Plan revision — failed: Define reusable Axe Master rank modifiers
+
+Action: revise. The original acceptance command resolves to the separate Unity CLI, which rejects -batchmode and exits 2. Pinning the Unity Editor executable preserves the existing arguments, timeout and scope while using the invocation that already passed all 134 tests across six fixtures.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the bare Unity executable in the acceptance command with "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.exe" and retain all existing arguments and timeout. Alternatively, prepend that Editor directory to the verification process PATH. The current command selects the separate Unity CLI and exits 2. The corrected invocation produced fresh NUnit results with 134 passes across all six fixtures.
+> Implemented all ten zero-base Axe Master modifiers while preserving the original 85 stat ordinals. Whitespace verification passed. With the pinned Unity Editor first on the process PATH, all 134 tests across the six intended fixtures passed with zero compiler warnings. LongArcRange converted to WeaponRange, Flat, +1, Player. Legacy catalog checks retain exactly 134 definitions and reject missing or duplicate skills while allowing future Axe Master ranks. No hero, path slot or save version changed. Harness verification remains blocked by its executable selection.
+> The harness resolves Unity to C:\Users\mazia\AppData\Local\Unity\bin\unity.exe, which rejects -batchmode before running any tests. The pinned Editor passes the same arguments. No permitted task file controls the harness executable lookup.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKK` "Define reusable Axe Master rank modifiers": specMd, acceptance
+
+## 2026-12-14T20:57:28.346Z · plan_revision · Plan revision — failed: Define reusable Axe Master rank modifiers
+
+Action: revise. Both verification failures came from launching Unity. The existing Tools/UnityChecks.cs launcher resolves the pinned Editor, waits for completion and validates fresh NUnit results without shell syntax, preserving the six-fixture scope and 540-second timeout.
+
+Context:
+
+> Auto Meta Harness re-planned this task before and it failed again: read the reports of its earlier runs in its task file and change what made them fail, not only what the last run reported.
+>
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the Unity acceptance command with the tested PowerShell invocation `& "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.exe" -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory AxeRankModifiers -testResults Logs/t7-editmode.xml -logFile Logs/t7-unity.log | Out-Host`. Preserve the 540-second timeout. The leading call operator is required to execute the quoted path in PowerShell, and the pipeline waits for the Editor to finish. This invocation exited 0 with 134 fresh passing tests.
+> All ten rank modifiers are implemented, preserving the original 85 stat ordinals. Formatting passed. The corrected PowerShell invocation produced fresh NUnit results with 134 passes across all six fixtures and zero compiler warnings. LongArcRange resolves to WeaponRange, Flat, +1, Player. Legacy catalog checks reject missing or duplicate skills while allowing future Axe Master ranks. No hero, path slot or save version changed. Harness verification remains blocked by invalid PowerShell command syntax.
+> The harness executes the quoted Unity executable path as a PowerShell string expression. PowerShell rejects -batchmode before Unity starts. The acceptance command is controlled by the harness and cannot be corrected within the ten permitted files.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKK` "Define reusable Axe Master rank modifiers": specMd, acceptance

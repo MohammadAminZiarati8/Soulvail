@@ -121,3 +121,21 @@ Use `Assets/_Project/Core/Effects/Pounce.cs` for a typed cast guard, `Core/Effec
   - – dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Core/Combat/HurlSystem.cs Assets/_Project/Core/Effects/Hurl.cs Assets/_Project/Core/Events/HurlEvents.cs Assets/_Project/Game/Authoring/HurlDefinition.cs Assets/_Project/Tests/Core/Combat/HurlTests.cs (skipped, 0.0 s)
 - Switched the lane's worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 to task/01m9tw3n9jpp3q94td2b0nkdm0.
 - Context pack: ~9652 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md); convention files inlined: 0, by path: 18.
+
+## Report — attempt 1 (2026-12-14T22:49:54.125Z)
+
+- Outcome: done — verified
+- Sessions: `01a276bd-1129-7d61-8aa5-0d4a9f5f1ef8` · cost $1.1672 (list price)
+- Reported status: done
+- Summary: Preserved and verified Hurl’s independent great axe implementation. Density counts eligible enemies within each eligible candidate’s current spin radius, resolving ties by eligible focus, existing axe priority, proximity to Beastmaster and lowest enemy ID. Flight snapshots are immutable. Hurl leaves ordinary carry, pair counters and Hound targeting unchanged. All 17 EditMode tests passed, including allocation checks. Formatting passed. Fresh results and Editor logs confirm no new compilation or analyzer errors. Results: Logs/UnityChecks/f652b79ddabb42f5b15ec69c96eae4ef/results.xml Editor log: Logs/UnityChecks/f652b79ddabb42f5b15ec69c96eae4ef/editor.log The existing Unity licensing diagnostics also appeared in the previous run and did not affect verification.
+- Changed files: `Assets/_Project/Core/Combat/HurlSystem.cs`, `Assets/_Project/Core/Combat/HurlSystem.cs.meta`, `Assets/_Project/Core/Effects/Hurl.cs`, `Assets/_Project/Core/Effects/Hurl.cs.meta`, `Assets/_Project/Core/Events/HurlEvents.cs`, `Assets/_Project/Core/Events/HurlEvents.cs.meta`, `Assets/_Project/Game/Authoring/HurlDefinition.cs`, `Assets/_Project/Game/Authoring/HurlDefinition.cs.meta`, `Assets/_Project/Tests/Core/Combat/HurlTests.cs`, `Assets/_Project/Tests/Core/Combat/HurlTests.cs.meta`
+- Commands run: `dotnet run --file Tools/UnityChecks.cs -- EditMode Soulvail.Tests.Core.Combat.HurlTests`, `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Core/Combat/HurlSystem.cs Assets/_Project/Core/Effects/Hurl.cs Assets/_Project/Core/Events/HurlEvents.cs Assets/_Project/Game/Authoring/HurlDefinition.cs Assets/_Project/Tests/Core/Combat/HurlTests.cs`
+- Tests: 17 passed, 0 failed, 0 skipped
+- Commit message: feat(combat): implement Hurl's independent great axe
+- Follow-up: Run registration, cooldown and trigger assets, and pooled rendering remain assigned to t22, t24 and t37 respectively.
+- Verification round 0: passed
+  - ✓ dotnet run --file Tools/UnityChecks.cs -- EditMode Soulvail.Tests.Core.Combat.HurlTests (exit 0, 19.6 s)
+  - ✓ dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Core/Combat/HurlSystem.cs Assets/_Project/Core/Effects/Hurl.cs Assets/_Project/Core/Events/HurlEvents.cs Assets/_Project/Game/Authoring/HurlDefinition.cs Assets/_Project/Tests/Core/Combat/HurlTests.cs (exit 0, 1.4 s)
+- Reusing the worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 on task/01m9tw3n9jpp3q94td2b0nkdm0.
+- Context pack: ~11325 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md); convention files inlined: 0, by path: 18.
+- Commit `ab04f6521f5b` on `phase/03-playable-axe-master`: feat(combat): implement Hurl's independent great axe.

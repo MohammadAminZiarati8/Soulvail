@@ -1,0 +1,666 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7143209f9e64794ea13f6c085a95250, type: 3}
+  m_Name: Jungle
+  m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Authoring.ModeDefinition
+  _id: mode.jungle
+  _nameKey: mode.jungle.name
+  _startingStage: 1
+  _isEndless: 0
+  _isCampaign: 1
+  _finalStage: 30
+  _scaling:
+    _budgetBase: 40
+    _budgetLinear: 12
+    _budgetQuadratic: 0.9
+    _waveBase: 2
+    _waveStagesPerStep: 5
+    _waveMin: 2
+    _waveMax: 5
+    _concurrencyBase: 10
+    _concurrencyStagesPerStep: 2
+    _hp:
+      _perStep: 0.06
+      _cap: 4
+      _stageStep: 1
+      _stageOffset: 1
+    _damage:
+      _perStep: 0.035
+      _cap: 3
+      _stageStep: 1
+      _stageOffset: 1
+    _speed:
+      _perStep: 0.02
+      _cap: 1.3
+      _stageStep: 5
+      _stageOffset: 0
+  _levelGrowth:
+    _maxHp: 0.03
+    _damage: 0.02
+  _essence:
+    _perStageBase: 20
+    _perStageDepth: 4
+    _perElite: 15
+    _perBoss: 60
+  _sanctum:
+    _rerollPrice: 25
+    _banishPrice: 40
+    _healPrice: 40
+    _healAmount: 30
+    _cleansePrice: 60
+    _cleanseAmount: 15
+  _roster:
+  - _specId: enemy.frog
+    _introducedAtStage: 1
+    _retiredAtStage: 21
+  - _specId: enemy.pitcher
+    _introducedAtStage: 2
+    _retiredAtStage: 21
+  - _specId: enemy.puffball
+    _introducedAtStage: 4
+    _retiredAtStage: 21
+  - _specId: enemy.panther
+    _introducedAtStage: 6
+    _retiredAtStage: 21
+  - _specId: enemy.mossguard
+    _introducedAtStage: 11
+    _retiredAtStage: 0
+  - _specId: enemy.shaman
+    _introducedAtStage: 17
+    _retiredAtStage: 0
+  - _specId: enemy.bullfrog
+    _introducedAtStage: 21
+    _retiredAtStage: 0
+  - _specId: enemy.thorn_pitcher
+    _introducedAtStage: 21
+    _retiredAtStage: 0
+  - _specId: enemy.chain_bomber
+    _introducedAtStage: 21
+    _retiredAtStage: 0
+  - _specId: enemy.shadow_panther
+    _introducedAtStage: 21
+    _retiredAtStage: 0
+  - _specId: enemy.stalker
+    _introducedAtStage: 22
+    _retiredAtStage: 0
+  - _specId: enemy.thornweaver
+    _introducedAtStage: 24
+    _retiredAtStage: 0
+  _arenas:
+  - _arenaId: arena.jungle.hollow
+    _firstStage: 1
+    _lastStage: 4
+  - _arenaId: arena.jungle.grove
+    _firstStage: 2
+    _lastStage: 0
+  - _arenaId: arena.jungle.clearing
+    _firstStage: 5
+    _lastStage: 0
+  _bossRoster:
+  - _bossId: boss.mother_pitcher
+    _everyNStages: 0
+    _atStage: 10
+  - _bossId: boss.mossguard_warlord
+    _everyNStages: 0
+    _atStage: 15
+  - _bossId: boss.thornheart
+    _everyNStages: 0
+    _atStage: 20
+  - _bossId: boss.gravemaw
+    _everyNStages: 0
+    _atStage: 25
+  - _bossId: boss.croaker
+    _everyNStages: 5
+    _atStage: 0
+  - _bossId: boss.apex
+    _everyNStages: 0
+    _atStage: 30
+  _scriptedStages:
+  - _stage: 1
+    _spawns:
+    - _wave: 1
+      _specId: enemy.frog
+      _count: 3
+  - _stage: 2
+    _spawns:
+    - _wave: 1
+      _specId: enemy.pitcher
+      _count: 2
+  - _stage: 3
+    _spawns:
+    - _wave: 1
+      _specId: enemy.pitcher
+      _count: 2
+    - _wave: 1
+      _specId: enemy.frog
+      _count: 3
+  - _stage: 4
+    _spawns:
+    - _wave: 1
+      _specId: enemy.puffball
+      _count: 2
+  - _stage: 6
+    _spawns:
+    - _wave: 1
+      _specId: enemy.panther
+      _count: 2
+  - _stage: 7
+    _spawns:
+    - _wave: 1
+      _specId: enemy.frog
+      _count: 4
+    - _wave: 2
+      _specId: enemy.panther
+      _count: 1
+    - _wave: 2
+      _specId: enemy.frog
+      _count: 3
+  - _stage: 8
+    _spawns:
+    - _wave: 1
+      _specId: enemy.pitcher
+      _count: 2
+    - _wave: 1
+      _specId: enemy.frog
+      _count: 3
+    - _wave: 2
+      _specId: enemy.panther
+      _count: 2
+    - _wave: 2
+      _specId: enemy.frog
+      _count: 3
+  - _stage: 9
+    _spawns:
+    - _wave: 1
+      _specId: enemy.frog
+      _count: 3
+    - _wave: 1
+      _specId: enemy.puffball
+      _count: 2
+    - _wave: 2
+      _specId: enemy.pitcher
+      _count: 2
+    - _wave: 2
+      _specId: enemy.panther
+      _count: 1
+    - _wave: 3
+      _specId: enemy.panther
+      _count: 2
+    - _wave: 3
+      _specId: enemy.frog
+      _count: 2
+  - _stage: 11
+    _spawns:
+    - _wave: 1
+      _specId: enemy.mossguard
+      _count: 1
+    - _wave: 2
+      _specId: enemy.mossguard
+      _count: 1
+    - _wave: 2
+      _specId: enemy.frog
+      _count: 4
+  - _stage: 12
+    _spawns:
+    - _wave: 1
+      _specId: enemy.mossguard
+      _count: 1
+    - _wave: 1
+      _specId: enemy.pitcher
+      _count: 2
+    - _wave: 1
+      _specId: enemy.frog
+      _count: 3
+    - _wave: 2
+      _specId: enemy.mossguard
+      _count: 1
+    - _wave: 2
+      _specId: enemy.panther
+      _count: 2
+    - _wave: 2
+      _specId: enemy.frog
+      _count: 1
+  - _stage: 13
+    _spawns:
+    - _wave: 1
+      _specId: enemy.mossguard
+      _count: 2
+    - _wave: 1
+      _specId: enemy.puffball
+      _count: 2
+    - _wave: 2
+      _specId: enemy.pitcher
+      _count: 2
+    - _wave: 2
+      _specId: enemy.panther
+      _count: 2
+    - _wave: 2
+      _specId: enemy.frog
+      _count: 3
+    - _wave: 3
+      _specId: enemy.mossguard
+      _count: 1
+    - _wave: 3
+      _specId: enemy.puffball
+      _count: 1
+  - _stage: 14
+    _spawns:
+    - _wave: 1
+      _specId: enemy.frog
+      _count: 4
+    - _wave: 1
+      _specId: enemy.puffball
+      _count: 2
+    - _wave: 2
+      _specId: enemy.mossguard
+      _count: 2
+    - _wave: 2
+      _specId: enemy.pitcher
+      _count: 2
+    - _wave: 3
+      _specId: enemy.mossguard
+      _count: 2
+    - _wave: 3
+      _specId: enemy.panther
+      _count: 2
+    - _wave: 3
+      _specId: enemy.frog
+      _count: 2
+  - _stage: 16
+    _spawns:
+    - _wave: 1
+      _specId: enemy.frog
+      _count: 6
+    - _wave: 1
+      _specId: enemy.pitcher
+      _count: 2
+    - _wave: 2
+      _specId: enemy.mossguard
+      _count: 2
+    - _wave: 2
+      _specId: enemy.panther
+      _count: 2
+    - _wave: 3
+      _specId: enemy.mossguard
+      _count: 1
+    - _wave: 3
+      _specId: enemy.puffball
+      _count: 2
+    - _wave: 3
+      _specId: enemy.pitcher
+      _count: 1
+  - _stage: 17
+    _spawns:
+    - _wave: 1
+      _specId: enemy.shaman
+      _count: 1
+    - _wave: 1
+      _specId: enemy.mossguard
+      _count: 2
+    - _wave: 2
+      _specId: enemy.shaman
+      _count: 1
+    - _wave: 2
+      _specId: enemy.frog
+      _count: 6
+    - _wave: 2
+      _specId: enemy.pitcher
+      _count: 2
+    - _wave: 3
+      _specId: enemy.mossguard
+      _count: 2
+    - _wave: 3
+      _specId: enemy.panther
+      _count: 2
+  - _stage: 18
+    _spawns:
+    - _wave: 1
+      _specId: enemy.mossguard
+      _count: 2
+    - _wave: 1
+      _specId: enemy.shaman
+      _count: 1
+    - _wave: 1
+      _specId: enemy.pitcher
+      _count: 2
+    - _wave: 2
+      _specId: enemy.frog
+      _count: 4
+    - _wave: 2
+      _specId: enemy.puffball
+      _count: 3
+    - _wave: 2
+      _specId: enemy.panther
+      _count: 2
+    - _wave: 3
+      _specId: enemy.mossguard
+      _count: 2
+    - _wave: 3
+      _specId: enemy.shaman
+      _count: 1
+    - _wave: 3
+      _specId: enemy.panther
+      _count: 2
+  - _stage: 19
+    _spawns:
+    - _wave: 1
+      _specId: enemy.frog
+      _count: 6
+    - _wave: 1
+      _specId: enemy.panther
+      _count: 2
+    - _wave: 1
+      _specId: enemy.pitcher
+      _count: 2
+    - _wave: 2
+      _specId: enemy.shaman
+      _count: 2
+    - _wave: 2
+      _specId: enemy.mossguard
+      _count: 3
+    - _wave: 3
+      _specId: enemy.mossguard
+      _count: 2
+    - _wave: 3
+      _specId: enemy.shaman
+      _count: 1
+    - _wave: 3
+      _specId: enemy.panther
+      _count: 2
+    - _wave: 3
+      _specId: enemy.puffball
+      _count: 2
+  - _stage: 21
+    _spawns:
+    - _wave: 1
+      _specId: enemy.bullfrog
+      _count: 6
+    - _wave: 2
+      _specId: enemy.thorn_pitcher
+      _count: 3
+    - _wave: 2
+      _specId: enemy.bullfrog
+      _count: 3
+    - _wave: 3
+      _specId: enemy.chain_bomber
+      _count: 4
+    - _wave: 3
+      _specId: enemy.bullfrog
+      _count: 2
+    - _wave: 4
+      _specId: enemy.shadow_panther
+      _count: 2
+    - _wave: 4
+      _specId: enemy.mossguard
+      _count: 1
+    - _wave: 4
+      _specId: enemy.thorn_pitcher
+      _count: 2
+  - _stage: 22
+    _spawns:
+    - _wave: 1
+      _specId: enemy.stalker
+      _count: 1
+    - _wave: 1
+      _specId: enemy.bullfrog
+      _count: 6
+    - _wave: 2
+      _specId: enemy.shadow_panther
+      _count: 2
+    - _wave: 2
+      _specId: enemy.thorn_pitcher
+      _count: 2
+    - _wave: 2
+      _specId: enemy.chain_bomber
+      _count: 4
+    - _wave: 3
+      _specId: enemy.stalker
+      _count: 2
+    - _wave: 3
+      _specId: enemy.mossguard
+      _count: 2
+    - _wave: 3
+      _specId: enemy.shaman
+      _count: 1
+  - _stage: 23
+    _spawns:
+    - _wave: 1
+      _specId: enemy.chain_bomber
+      _count: 4
+    - _wave: 1
+      _specId: enemy.shadow_panther
+      _count: 2
+    - _wave: 1
+      _specId: enemy.bullfrog
+      _count: 4
+    - _wave: 2
+      _specId: enemy.mossguard
+      _count: 2
+    - _wave: 2
+      _specId: enemy.shaman
+      _count: 1
+    - _wave: 2
+      _specId: enemy.thorn_pitcher
+      _count: 3
+    - _wave: 3
+      _specId: enemy.stalker
+      _count: 2
+    - _wave: 3
+      _specId: enemy.shadow_panther
+      _count: 2
+    - _wave: 3
+      _specId: enemy.chain_bomber
+      _count: 2
+  - _stage: 24
+    _spawns:
+    - _wave: 1
+      _specId: enemy.thornweaver
+      _count: 1
+    - _wave: 1
+      _specId: enemy.bullfrog
+      _count: 8
+    - _wave: 2
+      _specId: enemy.stalker
+      _count: 2
+    - _wave: 2
+      _specId: enemy.chain_bomber
+      _count: 4
+    - _wave: 2
+      _specId: enemy.thorn_pitcher
+      _count: 2
+    - _wave: 2
+      _specId: enemy.bullfrog
+      _count: 2
+    - _wave: 3
+      _specId: enemy.thornweaver
+      _count: 2
+    - _wave: 3
+      _specId: enemy.mossguard
+      _count: 2
+    - _wave: 3
+      _specId: enemy.shadow_panther
+      _count: 2
+    - _wave: 3
+      _specId: enemy.shaman
+      _count: 1
+  - _stage: 26
+    _spawns:
+    - _wave: 1
+      _specId: enemy.bullfrog
+      _count: 6
+    - _wave: 1
+      _specId: enemy.chain_bomber
+      _count: 4
+    - _wave: 1
+      _specId: enemy.shadow_panther
+      _count: 2
+    - _wave: 2
+      _specId: enemy.thorn_pitcher
+      _count: 3
+    - _wave: 2
+      _specId: enemy.mossguard
+      _count: 2
+    - _wave: 2
+      _specId: enemy.shaman
+      _count: 1
+    - _wave: 2
+      _specId: enemy.bullfrog
+      _count: 2
+    - _wave: 3
+      _specId: enemy.stalker
+      _count: 2
+    - _wave: 3
+      _specId: enemy.shadow_panther
+      _count: 2
+    - _wave: 3
+      _specId: enemy.thornweaver
+      _count: 1
+    - _wave: 3
+      _specId: enemy.bullfrog
+      _count: 4
+    - _wave: 3
+      _specId: enemy.chain_bomber
+      _count: 1
+  - _stage: 27
+    _spawns:
+    - _wave: 1
+      _specId: enemy.mossguard
+      _count: 3
+    - _wave: 1
+      _specId: enemy.shaman
+      _count: 1
+    - _wave: 1
+      _specId: enemy.thorn_pitcher
+      _count: 3
+    - _wave: 1
+      _specId: enemy.bullfrog
+      _count: 4
+    - _wave: 2
+      _specId: enemy.thornweaver
+      _count: 2
+    - _wave: 2
+      _specId: enemy.chain_bomber
+      _count: 4
+    - _wave: 2
+      _specId: enemy.shadow_panther
+      _count: 2
+    - _wave: 2
+      _specId: enemy.bullfrog
+      _count: 1
+    - _wave: 3
+      _specId: enemy.mossguard
+      _count: 3
+    - _wave: 3
+      _specId: enemy.shaman
+      _count: 2
+    - _wave: 3
+      _specId: enemy.thornweaver
+      _count: 1
+    - _wave: 3
+      _specId: enemy.thorn_pitcher
+      _count: 2
+  - _stage: 28
+    _spawns:
+    - _wave: 1
+      _specId: enemy.shadow_panther
+      _count: 4
+    - _wave: 1
+      _specId: enemy.bullfrog
+      _count: 6
+    - _wave: 1
+      _specId: enemy.chain_bomber
+      _count: 2
+    - _wave: 2
+      _specId: enemy.stalker
+      _count: 3
+    - _wave: 2
+      _specId: enemy.shadow_panther
+      _count: 2
+    - _wave: 2
+      _specId: enemy.chain_bomber
+      _count: 3
+    - _wave: 3
+      _specId: enemy.shadow_panther
+      _count: 4
+    - _wave: 3
+      _specId: enemy.stalker
+      _count: 2
+    - _wave: 3
+      _specId: enemy.thornweaver
+      _count: 1
+    - _wave: 3
+      _specId: enemy.bullfrog
+      _count: 4
+    - _wave: 3
+      _specId: enemy.thorn_pitcher
+      _count: 1
+  - _stage: 29
+    _spawns:
+    - _wave: 1
+      _specId: enemy.bullfrog
+      _count: 6
+    - _wave: 1
+      _specId: enemy.chain_bomber
+      _count: 4
+    - _wave: 1
+      _specId: enemy.shadow_panther
+      _count: 2
+    - _wave: 2
+      _specId: enemy.mossguard
+      _count: 2
+    - _wave: 2
+      _specId: enemy.shaman
+      _count: 1
+    - _wave: 2
+      _specId: enemy.thornweaver
+      _count: 2
+    - _wave: 2
+      _specId: enemy.thorn_pitcher
+      _count: 2
+    - _wave: 3
+      _specId: enemy.stalker
+      _count: 2
+    - _wave: 3
+      _specId: enemy.shadow_panther
+      _count: 4
+    - _wave: 4
+      _specId: enemy.mossguard
+      _count: 2
+    - _wave: 4
+      _specId: enemy.shaman
+      _count: 1
+    - _wave: 4
+      _specId: enemy.thornweaver
+      _count: 1
+    - _wave: 4
+      _specId: enemy.stalker
+      _count: 1
+    - _wave: 4
+      _specId: enemy.shadow_panther
+      _count: 1
+    - _wave: 4
+      _specId: enemy.bullfrog
+      _count: 1
+  _ordeals:
+    _firstStage: 25
+    _everyNStages: 10
+    _pool:
+    - {fileID: 11400000, guid: 27df36146f2cc2a4497518a7429ea44a, type: 2}
+    - {fileID: 11400000, guid: 90e7cd4d2b6328045ab7db04fc9238c4, type: 2}
+    - {fileID: 11400000, guid: a77653db0e6bb5a48a9d50437d840f2c, type: 2}
+    - {fileID: 11400000, guid: 57ed2632d8c128d47a7a184aba8b3295, type: 2}
+  _hasVeilrot: 0
+  _hasSanctum: 0
+  _hasFreePick: 1
+  _unlockedBy: 
+  _isListed: 1
+  _picture: {fileID: 21300000, guid: d1b57f8fdfb44e49883fe2c4cbfbe869, type: 3}

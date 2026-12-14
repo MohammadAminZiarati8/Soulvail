@@ -1,4 +1,5 @@
 using System.Numerics;
+using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
 
 namespace Soulvail.Core.Events;
@@ -55,6 +56,8 @@ public readonly struct ProjectileFired
     /// <summary>Where it left from, in world metres — the shooter's position at the moment of firing.</summary>
     public readonly Vector3 Origin;
 
+    public readonly ShotOrigin ShotOrigin;
+
     /// <summary>
     /// The point on the ground it will arrive at, in world metres. Decided once, at the moment of
     /// firing, and it never tracks the player (<c>ProjectileSystem</c>, rule 4).
@@ -71,13 +74,32 @@ public readonly struct ProjectileFired
     /// </remarks>
     public readonly float FlightTime;
 
+    /// <summary>
+    /// Whether it is one arrow of a Volley's fan (RS-07b), so a view can fly the class's volley arrow.
+    /// Copied from <c>Projectile.IsVolley</c>, and as cosmetic as it is.
+    /// </summary>
+    public readonly bool IsVolley;
+
+    public readonly bool IsCrit;
+
+    public readonly bool IsRicochet;
+
+    /// <summary>Zero for the opening arrow, then one per bounce.</summary>
+    public readonly int ChainIndex;
+
+    /// <summary>The impact radius in metres, copied from the accepted shot.</summary>
+    public readonly float Radius;
+
     public ProjectileFired(
         int id,
         ContentId specId,
         int sourceId,
         Vector3 origin,
         Vector3 target,
-        float flightTime)
+        float flightTime,
+        bool isVolley = false,
+        float radius = 0f, bool isCrit = false, bool isRicochet = false, int chainIndex = 0,
+        ShotOrigin shotOrigin = ShotOrigin.Ranger)
     {
         Id = id;
         SpecId = specId;
@@ -85,6 +107,12 @@ public readonly struct ProjectileFired
         Origin = origin;
         Target = target;
         FlightTime = flightTime;
+        IsVolley = isVolley;
+        IsCrit = isCrit;
+        IsRicochet = isRicochet;
+        ChainIndex = chainIndex;
+        Radius = radius;
+        ShotOrigin = shotOrigin;
     }
 }
 
@@ -119,11 +147,11 @@ public readonly struct ProjectileImpacted
     public readonly int Id;
 
     /// <summary>
-    /// Where it landed, in world metres: the target point it was fired at, always.
+    /// Where it landed, in world metres: the target point it was fired at, or — for a player's
+    /// shot that touched a body on the way — the point on its path where it touched.
     /// </summary>
     /// <remarks>
-    /// The same <c>Target</c> the <see cref="ProjectileFired"/> carried, repeated rather than left
-    /// to be correlated by id, for the reason <c>EnemyDied</c> repeats a position: an impact VFX has
+    /// Repeated rather than left to be correlated by id, for the reason <c>EnemyDied</c> repeats a position: an impact VFX has
     /// to be placed, and making every listener hold a table of shots in flight to find out where
     /// would be a state machine per projectile in every view.
     /// </remarks>
@@ -135,10 +163,14 @@ public readonly struct ProjectileImpacted
     /// </summary>
     public readonly bool Hit;
 
-    public ProjectileImpacted(int id, Vector3 position, bool hit)
+    /// <summary>A Ricochet Shot continues from this point with another leg.</summary>
+    public readonly bool Bounces;
+
+    public ProjectileImpacted(int id, Vector3 position, bool hit, bool bounces = false)
     {
         Id = id;
         Position = position;
         Hit = hit;
+        Bounces = bounces;
     }
 }

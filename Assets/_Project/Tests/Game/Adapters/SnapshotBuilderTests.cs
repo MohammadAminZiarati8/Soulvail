@@ -117,7 +117,7 @@ public sealed class SnapshotBuilderTests : InputTestFixture
         // No minion census: every row in this fixture is about the enemies, and a Wight's slots are
         // MinionViewsTests'. Null is a real answer on a null arena pool's terms — core reads an
         // empty army, which is what every run this build can start has (M5-05a rule 12).
-        _builder = new SnapshotBuilder(_player, _input, _enemyViews, null, _paths, _arenas, _sight);
+        _builder = new SnapshotBuilder(_player, _input, _enemyViews, null, _paths, _arenas, _sight, null);
         _snapshot = new WorldSnapshot(8);
     }
 
@@ -232,7 +232,7 @@ public sealed class SnapshotBuilderTests : InputTestFixture
         // A builder composed without a pool at all — a fixture rather than a run, and the same
         // bargain a null NavPathSense makes. The cover sense goes with it, which is the M2-11b half
         // of the same row: an arena with no geometry to raycast is one where everybody can see.
-        var builder = new SnapshotBuilder(_player, _input, _enemyViews, null, _paths, null, null);
+        var builder = new SnapshotBuilder(_player, _input, _enemyViews, null, _paths, null, null, null);
 
         _hub.Publish(new EnemySpawned(1, HuskId, new System.Numerics.Vector3(0f, 0f, 4f)));
 
@@ -430,6 +430,23 @@ public sealed class SnapshotBuilderTests : InputTestFixture
             Is.False,
             "A pillar between the body and the player has to reach core as a sense, because core "
                 + "holds no walls and never will (AR §18.2, ledger row 13).");
+        Assert.That(FindEnemy(1).BehindCover, Is.True);
+    }
+
+    [Test]
+    public void SnapshotBuilder_NoSight_NothingCovered()
+    {
+        var builder = new SnapshotBuilder(_player, _input, _enemyViews, null, _paths, _arenas, null, null);
+        _hub.Publish(new EnemySpawned(1, HuskId, new System.Numerics.Vector3(0f, 0f, 3f)));
+        _hub.Publish(new EnemySpawned(2, HuskId, new System.Numerics.Vector3(0f, 0f, 5f)));
+        _snapshot.Enemies[0].BehindCover = true;
+        _snapshot.Enemies[1].BehindCover = true;
+
+        builder.Build(_snapshot, 0.016f);
+
+        Assert.That(_snapshot.EnemyCount, Is.EqualTo(2));
+        Assert.That(FindEnemy(1).BehindCover, Is.False);
+        Assert.That(FindEnemy(2).BehindCover, Is.False);
     }
 
     [Test]

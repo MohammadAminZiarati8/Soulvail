@@ -47,7 +47,8 @@ namespace Soulvail.Tests.Game.Composition;
 /// what the Menu decides, not about the load — but a task that wants to tap these two buttons now
 /// can. <b>M6-11a did</b>: <c>Continue_AfterAQuitResumesTheRunJustPlayed</c> taps Continue through
 /// a recording loader, because the bug it pins lives between the Menu's two reads — the button's
-/// visibility and the snapshot the tap hands over.
+/// visibility and the snapshot the tap hands over. <b>So did RS-03f</b>:
+/// <c>Menu_ContinueRefusesASecondTap</c> taps it for the guard.
 /// </para>
 /// </para>
 /// </remarks>
@@ -283,6 +284,46 @@ public sealed class ResumeFlowTests
         // ISaveStore and a fire-and-forget delete out of a presenter.
         Assert.That(saved.IsPresent, Is.True);
         Assert.That(saved.Value.StageIndex, Is.EqualTo(9));
+    }
+
+    // ---- Continue refuses a second tap (RS-03f rule 4) ------------------------------------------
+
+    /// <summary>
+    /// A tap on Continue takes both buttons down until the load answers: a second Continue would
+    /// start a second load, and a Descend would open class select over it.
+    /// </summary>
+    /// <remarks>
+    /// Until RS-03f, <c>BootSmokeTests</c>' Descend row asserted this by accident, on a machine
+    /// with a save, where the first <c>Button</c> under the Menu is Continue. Here it is asserted on
+    /// purpose, over a recording loader, so no scene loads and no file on disk decides the answer.
+    /// </remarks>
+    [Test]
+    public void Menu_ContinueRefusesASecondTap()
+    {
+        var saved = new SavedRun();
+        saved.Set(Snapshot(stage: 9));
+
+        var loader = new RecordingLoader();
+
+        MenuPresenter menu = Menu(saved, out Button descend, out Button @continue, new PendingRun(), loader);
+
+        Enable(menu);
+
+        @continue.onClick.Invoke();
+
+        Assert.That(loader.Asked, Is.EqualTo(new[] { SceneLoader.Run }), "the tap never reached the load.");
+
+        Assert.That(
+            @continue.interactable,
+            Is.False,
+            "Continue stayed interactable while the run was loading, so a second touch would start "
+                + "a second load.");
+
+        Assert.That(
+            descend.interactable,
+            Is.False,
+            "Descend stayed interactable while a resumed run was loading, so a touch would open "
+                + "class select over the load.");
     }
 
     // ---- The installer puts the generator back (rule 3) -----------------------------------------
@@ -847,7 +888,7 @@ public sealed class ResumeFlowTests
             Catalog(),
             random,
             new WorldSnapshot(8),
-            new SnapshotBuilder(player, input, enemyViews, minionViews, null, null, null),
+            new SnapshotBuilder(player, input, enemyViews, minionViews, null, null, null, null),
             new IntentBuffer(),
             player,
             charge,
@@ -871,7 +912,7 @@ public sealed class ResumeFlowTests
             // M3-10a's second poller in CommandPhase. Nothing here presses a slot — these rows are
             // about what Start hands over — but the constructor guards every argument, which is what
             // makes this a compile-forced line rather than a choice.
-            new SkillSlotInput(session),
+            new SkillArcInput(session),
             cone);
 
         try
@@ -1094,6 +1135,10 @@ public sealed class ResumeFlowTests
         {
         }
 
+        public void ReportBindAnchor(int targetId, bool hit, System.Numerics.Vector3 point) { }
+        public void ReportShardbackStop(in ShardbackStop report) { }
+        public void ReportLaneStop(int enemyId, bool hit, float distance) { }
+
         public void ReportChargeHits(ReadOnlySpan<int> enemyIds)
         {
         }
@@ -1112,6 +1157,8 @@ public sealed class ResumeFlowTests
 
         // M3-07a grew IPlayerCommands. Empty like the three above: this fake exists to be resolved
         // from the container, not to be commanded.
+        public void CastSkillNow(ContentId skillId) => CastSkill(0);
+
         public void CastSkill(int slot)
         {
         }
@@ -1147,6 +1194,10 @@ public sealed class ResumeFlowTests
         {
         }
 
+        public void ChoosePath(ContentId pathId)
+        {
+        }
+
         public void ChooseSplash(ContentId characterId, int branch)
         {
         }
@@ -1172,6 +1223,18 @@ public sealed class ResumeFlowTests
         }
 
         public int BanishableInto(Span<ContentId> destination) => 0;
+
+        // UI-03a's three, inert like the rest: SkillPoints answering 0 keeps the level-up phase a
+        // no-op for every row in this file.
+        public int SkillPoints => 0;
+
+        public void TakeNode(ContentId id)
+        {
+        }
+
+        public void SettleFullTree()
+        {
+        }
     }
 
     /// <summary>

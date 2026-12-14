@@ -128,6 +128,9 @@ public sealed class SpawnDirector
     private int _stage;
 
     private WavePlan _plan;
+    private StageXpAllocation _xpAllocation;
+    private ArraySegment<int>[] _queueXp = Array.Empty<ArraySegment<int>>();
+    private ArraySegment<int>[] _pendingXp = Array.Empty<ArraySegment<int>>();
 
     /// <summary>The wave's bodies in the order they will be telegraphed, round-robin by entry.</summary>
     private ContentId[] _queue = Array.Empty<ContentId>();
@@ -225,6 +228,50 @@ public sealed class SpawnDirector
     public int PendingCount => _pendingCount;
 
     /// <summary>
+    /// Bodies this stage will still stand up: queued, telegraphed, and every wave not yet started. A
+    /// boss stage's boss until it stands. Zero before <see cref="Begin"/> and after <see cref="Clear"/>
+    /// (UI-01c rules 1–3).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>One number out of the bookkeeping, and nothing about its shape.</b> A started wave's
+    /// outstanding count already falls as each body stands, and a wave not yet started is its plan's
+    /// <see cref="WavePlan.BodyCount"/>, so the sum is exact at every tick without a counter of its
+    /// own to keep in step. A body leaves it the moment it stands, when it joins
+    /// <c>EnemySystem.LivingCount</c>, so the two never count one body twice.
+    /// </para>
+    /// <para>
+    /// <b>A boss stage counts its boss, not its adds.</b> The adds are summoned by the fight rather
+    /// than planned by a wave, so they are living when they stand and never to come. At most
+    /// <see cref="WavePlan.WaveCount"/> additions a read, and nothing allocates.
+    /// </para>
+    /// </remarks>
+    public int Unspawned
+    {
+        get
+        {
+            if (_plan is null)
+            {
+                return 0;
+            }
+
+            if (IsBossStage)
+            {
+                return _bossEnemyId == 0 && !_bossCleared ? 1 : 0;
+            }
+
+            int left = 0;
+
+            for (int w = 0; w < _plan.WaveCount; w++)
+            {
+                left += _waveStarted[w] ? _waveOutstanding[w] : _plan.BodyCount(w + 1);
+            }
+
+            return left;
+        }
+    }
+
+    /// <summary>
     /// Every wave has started, every body has been spawned, and every one of them is dead.
     /// </summary>
     /// <remarks>
@@ -279,6 +326,8 @@ public sealed class SpawnDirector
     /// with no spawning surface makes this object inert (rule 12).
     /// </param>
     /// <param name="now">Simulated run seconds, the same clock everything else in core counts.</param>
+    /// <param name="bossId">The authored boss for a boss stage.</param>
+    /// <param name="regularXpBudget">The base XP budget for this regular campaign stage.</param>
     /// <remarks>
     /// <para>
     /// <b>Held, not copied — so the plan may not be recomposed while this object still has it.</b>
@@ -311,7 +360,8 @@ public sealed class SpawnDirector
         WavePlan plan,
         IReadOnlyList<Vector3> spawnPoints,
         float now,
-        ContentId bossId = default)
+        ContentId bossId = default,
+        int? regularXpBudget = null)
     {
         if (plan is null)
         {
@@ -330,10 +380,14 @@ public sealed class SpawnDirector
 
         // Before EnsureCapacity and before anything is assigned, so a NaN point leaves this object
         // exactly as the previous stage left it rather than half-adopted into a new one.
+        StageXpAllocation allocation = bossId.Value is null && regularXpBudget is int budget
+            ? new StageXpAllocation(plan, _enemies, budget)
+            : null;
         AdoptSpawnPoints(spawnPoints);
 
         EnsureCapacity(plan);
 
+        _xpAllocation = allocation;
         _plan = plan;
         _stage = plan.Stage;
         Wave = 0;
@@ -459,6 +513,9 @@ public sealed class SpawnDirector
     public void Clear()
     {
         _plan = null;
+        _xpAllocation = null;
+        Array.Clear(_queueXp, 0, _queueXp.Length);
+        Array.Clear(_pendingXp, 0, _pendingXp.Length);
         _stage = 0;
         Wave = 0;
         _queueCount = 0;
@@ -557,7 +614,12 @@ public sealed class SpawnDirector
     {
         if (_bossEnemyId == 0)
         {
-            if (!TryPickPoint(now, playerPosition, spawn, out int index, out Vector3 point))
+            bool central = _enemies.Boss(_bossId).SpawnsCentral;
+            bool picked = central
+                ? TryPickCentralPoint(now, playerPosition, spawn, out int index, out Vector3 point)
+                : TryPickPoint(now, playerPosition, spawn, out index, out point);
+
+            if (!picked)
             {
                 return;
             }
@@ -644,6 +706,7 @@ public sealed class SpawnDirector
                 if (kept != i)
                 {
                     _pendingSpec[kept] = _pendingSpec[i];
+                    _pendingXp[kept] = _pendingXp[i];
                     _pendingPosition[kept] = _pendingPosition[i];
                     _pendingFiresAt[kept] = _pendingFiresAt[i];
                     _pendingWave[kept] = _pendingWave[i];
@@ -655,7 +718,7 @@ public sealed class SpawnDirector
 
             int wave = _pendingWave[i];
 
-            EnemyAgent agent = _enemies.Spawn(_pendingSpec[i], _pendingPosition[i]);
+            EnemyAgent agent = _enemies.SpawnPlanned(_pendingSpec[i], _pendingPosition[i], _pendingXp[i]);
 
             int index = wave - 1;
 
@@ -664,6 +727,7 @@ public sealed class SpawnDirector
             _waveOutstanding[index]--;
         }
 
+        Array.Clear(_pendingXp, kept, _pendingCount - kept);
         _pendingCount = kept;
     }
 
@@ -678,9 +742,8 @@ public sealed class SpawnDirector
     /// that wave rather than of whichever one happens to be spawning.
     /// </para>
     /// <para>
-    /// The cost is one registry lookup per id still being tracked, and an id stops being tracked
-    /// the tick it dies — so this is bounded by the living population, which the concurrency cap
-    /// bounds in turn (rule 11). A dead id is never looked up twice.
+    /// A normal corpse is dropped immediately. A pending brood corpse stays until its children
+    /// can replace it, so the wave cannot clear in the gap between death and burst.
     /// </para>
     /// </remarks>
     private void SweepTheDead()
@@ -695,15 +758,23 @@ public sealed class SpawnDirector
             int start = w * _idStride;
             int kept = 0;
 
-            for (int i = 0; i < _waveIdCount[w]; i++)
+            // Append children behind the unread ids, then compact them in this same pass.
+            int count = _waveIdCount[w];
+
+            for (int i = 0; i < count; i++)
             {
                 int id = _waveIds[start + i];
 
-                // Registered is not breathing (AR §18.4): a corpse sits in the registry for
-                // EnemySystem.CorpseTime while its dissolve plays, and a wave the player has
-                // finished killing must clear on the kill rather than 0.6 s later.
-                if (!_enemies.Registry.TryGet(id, out EnemyAgent agent) || !agent.IsAlive)
+                if (!_enemies.Registry.TryGet(id, out EnemyAgent agent))
                 {
+                    continue;
+                }
+
+                if (!agent.IsAlive && !agent.BroodPending)
+                {
+                    ReadOnlySpan<int> brood = agent.Brood;
+                    brood.CopyTo(_waveIds.AsSpan(start + count, brood.Length));
+                    count += brood.Length;
                     continue;
                 }
 
@@ -782,7 +853,7 @@ public sealed class SpawnDirector
             return;
         }
 
-        if (_enemies.LivingCount() + _pendingCount >= _plan.Concurrency)
+        if (CapWeight() + 1 + _enemies.BroodCount(_queue[_queueHead]) > _plan.Concurrency)
         {
             return;
         }
@@ -796,6 +867,70 @@ public sealed class SpawnDirector
         }
 
         Telegraph(index, point, now);
+    }
+
+    private int CapWeight()
+    {
+        int weight = _pendingCount;
+
+        for (int i = 0; i < _pendingCount; i++)
+        {
+            weight += _enemies.BroodCount(_pendingSpec[i]);
+        }
+
+        foreach (EnemyAgent agent in _enemies.Registry.Alive)
+        {
+            if (agent.IsAlive)
+            {
+                weight += 1 + (agent.Spec.Brood?.Count ?? 0);
+            }
+            else if (agent.BroodPending)
+            {
+                weight += agent.Spec.Brood.Count;
+            }
+        }
+
+        return weight;
+    }
+
+    /// <summary>Waits for the point nearest the mean; never substitutes a safer edge point.</summary>
+    private bool TryPickCentralPoint(float now, Vector3 playerPosition, IRandomStream spawn, out int index, out Vector3 point)
+    {
+        index = -1;
+        point = default;
+
+        if (_spawnPointCount == 0)
+        {
+            return false;
+        }
+
+        Vector3 mean = Vector3.Zero;
+
+        for (int i = 0; i < _spawnPointCount; i++)
+        {
+            mean += _spawnPoints[i] / _spawnPointCount;
+        }
+
+        // One Spawn draw per choice, as in TryPickPoint (AR §18.3); it breaks equal-distance ties.
+        int first = spawn.NextInt(0, _spawnPointCount);
+        index = first;
+        float nearest = float.PositiveInfinity;
+
+        for (int i = 0; i < _spawnPointCount; i++)
+        {
+            int candidateIndex = (first + i) % _spawnPointCount;
+            float distance = DistanceSquaredXZ(_spawnPoints[candidateIndex], mean);
+
+            if (distance < nearest)
+            {
+                nearest = distance;
+                index = candidateIndex;
+            }
+        }
+
+        point = _spawnPoints[index];
+        return DistanceSquaredXZ(point, playerPosition) >= MinPlayerDistanceSquared
+            && IsClearOfClaims(point, now);
     }
 
     /// <summary>
@@ -875,6 +1010,7 @@ public sealed class SpawnDirector
         float firesAt = now + TelegraphTime;
 
         _pendingSpec[_pendingCount] = specId;
+        _pendingXp[_pendingCount] = _queueXp[_queueHead - 1];
         _pendingPosition[_pendingCount] = position;
         _pendingFiresAt[_pendingCount] = firesAt;
         _pendingWave[_pendingCount] = Wave;
@@ -916,14 +1052,19 @@ public sealed class SpawnDirector
 
         while (_queueCount < bodies)
         {
+            int entryStart = 0;
             for (int e = 0; e < entries; e++)
             {
+                var entry = _plan.Entry(wave, e);
+                int bodyIndex = entryStart + entry.Count - _remaining[e];
+                entryStart += entry.Count;
                 if (_remaining[e] == 0)
                 {
                     continue;
                 }
 
-                _queue[_queueCount] = _plan.Entry(wave, e).SpecId;
+                _queue[_queueCount] = entry.SpecId;
+                _queueXp[_queueCount] = _xpAllocation?.Body(wave, bodyIndex) ?? default;
                 _queueCount++;
                 _remaining[e]--;
             }
@@ -990,10 +1131,9 @@ public sealed class SpawnDirector
     /// that can buy anything.
     /// </para>
     /// <para>
-    /// A wave can never hold more bodies than the stage's concurrency — <see cref="WaveComposer"/>
-    /// stops buying at the cap — and the pending telegraphs cannot outnumber it either, since rule
-    /// 8 counts them against it. So one number sizes nearly everything here, and the id table is
-    /// the product of it and the wave count.
+    /// A wave buys at most as many bodies as the stage's concurrency — <see cref="WaveComposer"/>
+    /// stops buying at the cap — and the pending telegraphs cannot outnumber it either. The id
+    /// table also has room for every child those bodies can add during adoption.
     /// </para>
     /// </remarks>
     private void EnsureCapacity(WavePlan plan)
@@ -1001,10 +1141,20 @@ public sealed class SpawnDirector
         int waves = plan.WaveCount;
         int stride = plan.Concurrency;
         int entries = 0;
+        int idStride = stride;
 
         for (int wave = 1; wave <= waves; wave++)
         {
             int count = plan.EntryCount(wave);
+            int extra = 0;
+
+            for (int i = 0; i < count; i++)
+            {
+                WaveEntry entry = plan.Entry(wave, i);
+                extra += entry.Count * _enemies.BroodCount(entry.SpecId);
+            }
+
+            idStride = Math.Max(idStride, stride + extra);
 
             if (count > entries)
             {
@@ -1016,6 +1166,8 @@ public sealed class SpawnDirector
         {
             _queue = new ContentId[stride];
             _pendingSpec = new ContentId[stride];
+            _pendingXp = new ArraySegment<int>[stride];
+            _queueXp = new ArraySegment<int>[stride];
             _pendingPosition = new Vector3[stride];
             _pendingFiresAt = new float[stride];
             _pendingWave = new int[stride];
@@ -1037,9 +1189,9 @@ public sealed class SpawnDirector
         // The stride only ever grows, so a later, narrower stage keeps the wider table rather than
         // re-indexing one it already owns — which is why the length is checked against the stride
         // in use and not against the one this plan asked for.
-        if (_idStride < stride)
+        if (_idStride < idStride)
         {
-            _idStride = stride;
+            _idStride = idStride;
         }
 
         if (_waveIds.Length < waves * _idStride)

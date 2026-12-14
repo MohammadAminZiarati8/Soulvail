@@ -27,10 +27,17 @@ public sealed class RecordingIntents : IIntentSink
 {
     private readonly List<PlayerMoveIntent> _playerMoves = new();
     private readonly List<ConeHitIntent> _coneHits = new();
+    private readonly List<BindProbeIntent> _bindProbes = new();
+    public IReadOnlyList<BindProbeIntent> BindProbes => _bindProbes;
+    private readonly List<LaneProbeIntent> _laneProbes = new();
+    public IReadOnlyList<LaneProbeIntent> LaneProbes => _laneProbes;
     private readonly List<ChargeIntent> _charges = new();
+    private readonly List<PlayerThrowIntent> _throws = new();
     private readonly List<EnemyKnockbackIntent> _knockbacks = new();
     private readonly List<EnemyMoveIntent> _enemyMoves = new();
     private readonly List<EnemyMoveIntent> _minionMoves = new();
+    private readonly List<PetLeapIntent> _petLeaps = new(1);
+    private readonly List<EnemyMoveIntent> _petMoves = new();
 
     /// <summary>Every player-move intent written, in the order core produced them.</summary>
     /// <remarks>
@@ -115,6 +122,9 @@ public sealed class RecordingIntents : IIntentSink
         }
     }
 
+    /// <summary>Every throw of the player written, in the order core decided them (JG-25b).</summary>
+    public IReadOnlyList<PlayerThrowIntent> Throws => _throws;
+
     /// <summary>Every knockback written, in the order core decided them.</summary>
     /// <remarks>
     /// The one record here where the order carries meaning beyond counting: a dash reports the
@@ -158,6 +168,10 @@ public sealed class RecordingIntents : IIntentSink
     /// two happened to be written last.
     /// </remarks>
     public IReadOnlyList<EnemyMoveIntent> MinionMoves => _minionMoves;
+
+    public IReadOnlyList<PetLeapIntent> PetLeaps => _petLeaps;
+
+    public IReadOnlyList<EnemyMoveIntent> PetMoves => _petMoves;
 
     /// <summary>The most recent Wight's walk.</summary>
     /// <exception cref="InvalidOperationException">
@@ -208,10 +222,15 @@ public sealed class RecordingIntents : IIntentSink
     {
         _playerMoves.Clear();
         _coneHits.Clear();
+        _bindProbes.Clear();
+        _laneProbes.Clear();
         _charges.Clear();
+        _throws.Clear();
         _knockbacks.Clear();
         _enemyMoves.Clear();
         _minionMoves.Clear();
+        _petMoves.Clear();
+        _petLeaps.Clear();
     }
 
     void IIntentSink.PlayerMove(in PlayerMoveIntent intent)
@@ -224,14 +243,27 @@ public sealed class RecordingIntents : IIntentSink
         _coneHits.Add(intent);
     }
 
+    void IIntentSink.BindProbe(in BindProbeIntent intent) => _bindProbes.Add(intent);
+
+    void IIntentSink.LaneProbe(in LaneProbeIntent intent) => _laneProbes.Add(intent);
+
     void IIntentSink.Charge(in ChargeIntent intent)
     {
         _charges.Add(intent);
     }
 
+    void IIntentSink.Throw(in PlayerThrowIntent intent) => _throws.Add(intent);
+
     void IIntentSink.EnemyMove(in EnemyMoveIntent intent)
     {
         _enemyMoves.Add(intent);
+    }
+
+    void IIntentSink.PetLeap(in PetLeapIntent intent) => _petLeaps.Add(intent);
+
+    void IIntentSink.PetMove(in EnemyMoveIntent intent)
+    {
+        _petMoves.Add(intent);
     }
 
     void IIntentSink.MinionMove(in EnemyMoveIntent intent)

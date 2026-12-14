@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Reflection;
 using NUnit.Framework;
 using Soulvail.Core.Content;
 using Soulvail.Core.Director;
@@ -47,19 +48,82 @@ public sealed class ArenaViewTests
     }
 
     [Test]
+    public void PlayBounds_IsHalfSizeAroundTransform()
+    {
+        var root = new GameObject("Arena");
+        try
+        {
+            root.transform.position = new Vector3(5f, 0f, 3f);
+            ArenaView arena = root.AddComponent<ArenaView>();
+            SetField(arena, "_halfSize", new Vector2(10f, 6f));
+
+            Assert.That(arena.PlayBounds, Is.EqualTo(Rect.MinMaxRect(-5f, -3f, 15f, 9f)));
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
+    public void DescribeFaults_ZeroHalfSize()
+    {
+        var root = new GameObject("Arena");
+        try
+        {
+            ArenaView arena = root.AddComponent<ArenaView>();
+            SetField(arena, "_halfSize", new Vector2(0f, 6f));
+
+            Assert.That(arena.DescribeFaults(), Does.Contain("half size must be positive"));
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [TestCase("_gate", "the gate")]
+    [TestCase("_playerStart", "the player start")]
+    [TestCase("_spawnPoints", "spawn point 0")]
+    public void DescribeFaults_MarkerOutside(string field, string markerName)
+    {
+        var root = new GameObject("Arena");
+        try
+        {
+            ArenaView arena = root.AddComponent<ArenaView>();
+            SetField(arena, "_halfSize", new Vector2(10f, 6f));
+            var marker = new GameObject("Outside");
+            marker.transform.SetParent(root.transform, false);
+            marker.transform.localPosition = new Vector3(0f, 0f, 7f);
+            SetField(arena, field, field == "_spawnPoints" ? new[] { marker.transform } : (object)marker.transform);
+
+            Assert.That(arena.DescribeFaults(), Does.Contain($"{markerName} is outside the play bounds"));
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    private static void SetField(ArenaView arena, string field, object value)
+    {
+        typeof(ArenaView).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(arena, value);
+    }
+
+    [Test]
     public void Arenas_AreShipped()
     {
         // The list below drives every row here, so an empty one would make all of them pass by
         // measuring nothing.
-        Assert.That(ArenaPaths(), Is.Not.Empty);
+        Assert.That(ArenaPaths(), Does.Contain(ArenaFolder + "/Jungle/Arena_Grove.prefab"));
     }
 
     [TestCaseSource(nameof(ArenaPaths))]
     public void Arena_HasNoFaults(string path)
     {
         // The whole of GD §7.2 as this class states it, in one assertion: at least three spawn
-        // points, every one of them clear of the player start, 3-6 pillars on the Cover layer, a
-        // baked surface, a start and an id that parses.
+        // points, every one of them clear of the player start, none or 3-6 pillars on the Cover
+        // layer, a baked surface, a start and an id that parses.
         Assert.That(Arena(path).DescribeFaults(), Is.Null);
     }
 
@@ -93,11 +157,14 @@ public sealed class ArenaViewTests
     }
 
     [TestCaseSource(nameof(ArenaPaths))]
-    public void Arena_HasThreeToSixCoverPillars(string path)
+    public void Arena_HasNoCoverOrThreeToSixPillars(string path)
     {
         ArenaView arena = Arena(path);
 
-        Assert.That(arena.CoverCount, Is.InRange(ArenaView.MinCoverPillars, ArenaView.MaxCoverPillars));
+        // None is an open arena (the Jungle's); one or two is a room left half-dressed.
+        Assert.That(
+            arena.CoverCount,
+            Is.EqualTo(0).Or.InRange(ArenaView.MinCoverPillars, ArenaView.MaxCoverPillars));
 
         // Counted by layer, which is the same fact M2-11b's raycast mask will read: a pillar that
         // was never put on the layer is invisible to both, and this is where that is caught
@@ -130,24 +197,58 @@ public sealed class ArenaViewTests
     public void Arena_IdMatchesTheAssetName(string path)
     {
         // Arena_Pillars.prefab <-> arena.pillars, per the asset-naming rule: a data asset's file
-        // name matches the last segment of its ContentId.
-        string file = System.IO.Path.GetFileNameWithoutExtension(path);
-        string expected = file.Replace("Arena_", string.Empty).ToLowerInvariant();
+        // name matches the last segment of its ContentId. A place's arenas sit in the place's
+        // folder and carry it as a middle segment — AshenReach/Arena_Courtyard.prefab <->
+        // arena.ashen-reach.courtyard — so two places can each have a courtyard (M7-05a).
+        string file = System.IO.Path.GetFileNameWithoutExtension(path).Replace("Arena_", string.Empty);
+        string folder = System.IO.Path.GetDirectoryName(path).Replace('\\', '/');
+        string[] segments = Arena(path).Id.Value.Split('.');
 
-        Assert.That(Arena(path).Id.Value, Is.EqualTo($"arena.{expected}"));
+        Assert.That(segments[0], Is.EqualTo("arena"));
+        Assert.That(Squash(segments[^1]), Is.EqualTo(file.ToLowerInvariant()));
+
+        if (folder == ArenaFolder)
+        {
+            Assert.That(segments, Has.Length.EqualTo(2), "An arena outside a place's folder names no place.");
+        }
+        else
+        {
+            Assert.That(segments, Has.Length.EqualTo(3), "An arena in a place's folder names that place.");
+            Assert.That(
+                Squash(segments[1]),
+                Is.EqualTo(System.IO.Path.GetFileName(folder).ToLowerInvariant()));
+        }
     }
 
     [Test]
-    public void Descent_RostersBothArenas()
+    public void Descent_RostersItsArenas()
     {
         ModeSpec descent = AssetDatabase.LoadAssetAtPath<ModeDefinition>(DescentPath).ToSpec();
 
+        var ids = new List<ContentId>();
+
+        foreach (ArenaEntry arena in descent.Arenas)
+        {
+            ids.Add(arena.ArenaId);
+
+            // Every Descent room is open at every stage, which is what keeps a Descent run landing
+            // in the rooms it landed in before arenas had spans (M7-05d rule 8).
+            Assert.That(arena.FirstStage, Is.EqualTo(1), $"{arena.ArenaId} opens late.");
+            Assert.That(arena.LastStage, Is.EqualTo(ArenaEntry.NoLastStage), $"{arena.ArenaId} closes.");
+        }
+
         Assert.That(
-            descent.Arenas,
-            Is.EqualTo(new[] { new ContentId("arena.pillars"), new ContentId("arena.tiered") }),
-            "Two, not eight, as a statement rather than a promise: GD §7.2 wants 8-12 per biome " +
-            "and that is M7-05's art pass. What this milestone owes is the contract and the " +
-            "machinery (rule 11).");
+            ids,
+            Is.EqualTo(new[]
+            {
+                new ContentId("arena.pillars"),
+                new ContentId("arena.tiered"),
+                new ContentId("arena.ashen-reach.courtyard"),
+                new ContentId("arena.jungle.clearing"),
+            }),
+            "Four, not eight, as a statement rather than a promise: GD §7.2 wants 8-12 per place " +
+            "and that is M7-05's art pass. The two grey boxes stay rostered beside the real ones " +
+            "until a place has a mode of its own (M7-05a, M7-05c).");
     }
 
     [Test]
@@ -165,11 +266,14 @@ public sealed class ArenaViewTests
             shipped.Add(Arena(path).Id);
         }
 
-        foreach (ContentId id in descent.Arenas)
+        foreach (ArenaEntry arena in descent.Arenas)
         {
-            Assert.That(shipped, Does.Contain(id));
+            Assert.That(shipped, Does.Contain(arena.ArenaId));
         }
     }
+
+    /// <summary>A kebab-case id segment as a PascalCase name reads once lowercased: <c>ashen-reach</c> → <c>ashenreach</c>.</summary>
+    private static string Squash(string segment) => segment.Replace("-", string.Empty);
 
     private static ArenaView Arena(string path)
     {

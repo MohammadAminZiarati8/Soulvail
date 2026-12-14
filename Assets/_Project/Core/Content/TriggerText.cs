@@ -37,6 +37,9 @@ public enum TriggerUnit
 
     /// <summary>A duration in seconds.</summary>
     Seconds,
+
+    /// <summary>An XZ distance in world metres.</summary>
+    Metres,
 }
 
 /// <summary>
@@ -139,6 +142,23 @@ public static class TriggerText
             (TriggerField.MinionCount, TriggerComparison.AtLeast) =>
                 new LocKey("trigger.minionCount.atLeast"),
 
+            (TriggerField.NearestEnemyDistance, TriggerComparison.Below) =>
+                new LocKey("trigger.nearestEnemyDistance.below"),
+            (TriggerField.NearestEnemyDistance, TriggerComparison.AtLeast) =>
+                new LocKey("trigger.nearestEnemyDistance.atLeast"),
+            (TriggerField.MarkedInPounceReach, TriggerComparison.Below) =>
+                new LocKey("trigger.markedInPounceReach.below"),
+            (TriggerField.MarkedInPounceReach, TriggerComparison.AtLeast) =>
+                new LocKey("trigger.markedInPounceReach.atLeast"),
+            (TriggerField.LowestPetHpFraction, TriggerComparison.Below) =>
+                new LocKey("trigger.lowestPetHpFraction.below"),
+            (TriggerField.LowestPetHpFraction, TriggerComparison.AtLeast) =>
+                new LocKey("trigger.lowestPetHpFraction.atLeast"),
+            (TriggerField.MarkedEnemies, TriggerComparison.Below) =>
+                new LocKey("trigger.markedEnemies.below"),
+            (TriggerField.MarkedEnemies, TriggerComparison.AtLeast) =>
+                new LocKey("trigger.markedEnemies.atLeast"),
+
             _ => throw Unknown(field, comparison),
         };
     }
@@ -175,6 +195,7 @@ public static class TriggerText
         {
             TriggerField.HpFraction => TriggerUnit.Fraction,
             TriggerField.ShieldFraction => TriggerUnit.Fraction,
+            TriggerField.LowestPetHpFraction => TriggerUnit.Fraction,
 
             TriggerField.EnemiesWithin6m => TriggerUnit.Count,
             TriggerField.EnemiesWithin8m => TriggerUnit.Count,
@@ -186,6 +207,9 @@ public static class TriggerText
             TriggerField.Veilrot => TriggerUnit.Points,
 
             TriggerField.StationaryTime => TriggerUnit.Seconds,
+            TriggerField.NearestEnemyDistance => TriggerUnit.Metres,
+            TriggerField.MarkedInPounceReach => TriggerUnit.Count,
+            TriggerField.MarkedEnemies => TriggerUnit.Count,
 
             _ => throw new ArgumentOutOfRangeException(
                 nameof(field),

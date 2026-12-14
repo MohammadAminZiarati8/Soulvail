@@ -3,6 +3,16 @@ using Soulvail.Core.Content;
 
 namespace Soulvail.Core.Events;
 
+public readonly struct StageEntrySealed
+{
+    public readonly int Stage;
+
+    public StageEntrySealed(int stage)
+    {
+        Stage = stage;
+    }
+}
+
 // Stage flow's domain events. Grouped per module like SpawnEvents, EnemyEvents and RunEvents, for
 // the same reason: an event is three lines, and reading a module's vocabulary in one place is worth
 // more than one type per file. See AR §5, §8 and <../../../../Docs/adr/0004-scoped-domain-events.md>.
@@ -146,4 +156,27 @@ public readonly struct StageTransitionStarted
         Stage = stage;
         Duration = duration;
     }
+}
+
+public readonly struct SlowMotionStarted
+{
+    public readonly float Scale;
+    public float RealSeconds { get; }
+
+    public SlowMotionStarted(float scale, float realSeconds = 1f)
+    {
+        Scale = scale;
+        RealSeconds = realSeconds;
+    }
+}
+
+public readonly struct SlowMotionEnded
+{
+}
+
+public readonly struct GateHintChanged
+{
+    public readonly bool Strong;
+
+    public GateHintChanged(bool strong) => Strong = strong;
 }

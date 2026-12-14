@@ -68,7 +68,7 @@ public sealed class RunEndPresenterTests
     private static readonly (string Key, string Word)[] Rows =
     {
         ("ui.death.title", "You died"),
-        ("ui.death.hint", "Tap to return"),
+        ("ui.death.hint", "Home"),
         ("ui.runend.depth", "Depth"),
         ("ui.runend.bosses", "Bosses"),
         ("ui.runend.shards", "Soul Shards"),
@@ -283,7 +283,8 @@ public sealed class RunEndPresenterTests
         FieldInfo[] keys = Array.FindAll(
             typeof(RunEndPresenter).GetFields(Everything), f => f.FieldType == typeof(LocKey));
 
-        Assert.That(keys, Has.Length.EqualTo(Rows.Length), "RunEndPresenter's key count moved.");
+        // Plus UI-11d's two, the finished title and the "opened" line, which RunEndFinishTests reads.
+        Assert.That(keys, Has.Length.EqualTo(Rows.Length + 2), "RunEndPresenter's key count moved.");
     }
 
     /// <summary>
@@ -311,9 +312,10 @@ public sealed class RunEndPresenterTests
         Assert.That(Label("_shards").color, Is.EqualTo(Palette.Essence), "the payout is not Essence.");
 
         // And the two facts about the run are deliberately not amber: three amber numbers would say
-        // nothing about which one matters.
-        Assert.That(Label("_depth").color, Is.EqualTo(Palette.Neutral));
-        Assert.That(Label("_bosses").color, Is.EqualTo(Palette.Neutral));
+        // nothing about which one matters. White since UI-09c, because the grey cannot be read on a
+        // dark pill.
+        Assert.That(Label("_depth").color, Is.EqualTo(Palette.HudText));
+        Assert.That(Label("_bosses").color, Is.EqualTo(Palette.HudText));
     }
 
     /// <summary>GD §16.4's <em>"nothing else, ever"</em>, over every colour this screen puts on a pixel.</summary>
@@ -432,11 +434,11 @@ public sealed class RunEndPresenterTests
     {
         LoadScreen();
 
-        Assert.Throws<ArgumentNullException>(() => _presenter.Construct(null, _loader, Passthrough()));
-        Assert.Throws<ArgumentNullException>(() => _presenter.Construct(_hub, null, Passthrough()));
+        Assert.Throws<ArgumentNullException>(() => _presenter.Construct(null, _loader, Passthrough(), null));
+        Assert.Throws<ArgumentNullException>(() => _presenter.Construct(_hub, null, Passthrough(), null));
 
         // And the localizer is deliberately not among them — see Screen_FallsBackToTheKey.
-        Assert.DoesNotThrow(() => _presenter.Construct(_hub, _loader, null));
+        Assert.DoesNotThrow(() => _presenter.Construct(_hub, _loader, null, null));
     }
 
     [Test]
@@ -532,14 +534,14 @@ public sealed class RunEndPresenterTests
             }
         }
 
-        // The only words it draws are M6-03b's three, and neither death key is among them — those
-        // live on this screen now (M4-06 rule 3).
+        // The only words it draws are M6-03b's three and UI-03b's toast, and neither death key is
+        // among them — those live on this screen now (M4-06 rule 3).
         string[] keys = typeof(HudPresenter).GetFields(Everything)
             .Where(field => field.FieldType == typeof(LocKey))
             .Select(field => ((LocKey)field.GetValue(null)).Key)
             .ToArray();
 
-        Assert.That(keys, Is.EquivalentTo(new[] { "ui.hud.essence", "ui.hud.veilrot", "ui.hud.claimed" }));
+        Assert.That(keys, Is.EquivalentTo(new[] { "ui.hud.essence", "ui.hud.veilrot", "ui.hud.claimed", "ui.hud.levelup", "ui.hud.levelup.growth" }));
 
         AssertNothingHandles(typeof(HudPresenter), typeof(PlayerDied));
 
@@ -602,7 +604,7 @@ public sealed class RunEndPresenterTests
         // already carried them, and retiring them to coin synonyms would break a shipped row for
         // nothing — so this row is what says a later task may not quietly rename them.
         Assert.That(shipped.Get(new LocKey("ui.death.title")), Is.EqualTo("You died"));
-        Assert.That(shipped.Get(new LocKey("ui.death.hint")), Is.EqualTo("Tap to return"));
+        Assert.That(shipped.Get(new LocKey("ui.death.hint")), Is.EqualTo("Home"));
 
         // And no row this screen draws takes an argument: nothing in this project's localisation
         // does, and inventing it here would be M6-10 arriving early (rule 5).
@@ -682,7 +684,7 @@ public sealed class RunEndPresenterTests
     {
         LoadScreen();
 
-        _presenter.Construct(_hub, loader ?? _loader, localizer);
+        _presenter.Construct(_hub, loader ?? _loader, localizer, null);
 
         Invoke(_presenter, "Start");
     }
@@ -706,6 +708,13 @@ public sealed class RunEndPresenterTests
         var serialized = new SerializedObject(scope);
 
         Set(serialized, "_playerView", Component<PlayerView>("Player"));
+
+        // RS-02b's default body, guarded beside the Player View and so above rule 7's — the third
+        // time this list has grown for a guard, as the two comments below predicted.
+        var knight = new GameObject("Knight");
+        _spawned.Add(knight);
+        Set(serialized, "_defaultBody", knight);
+
         Set(serialized, "_chargeMotion", Component<ChargeMotion>("Player"));
         Set(serialized, "_enemyPrefab", Component<EnemyView>("Enemy"));
 

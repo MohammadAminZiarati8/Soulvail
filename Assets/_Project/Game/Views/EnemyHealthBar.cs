@@ -1,8 +1,11 @@
 using System;
+using Soulvail.Core.Ai;
 using Soulvail.Core.Events;
 using Soulvail.Game.Adapters;
+using Soulvail.Game.Authoring;
 using Soulvail.Game.Controls;
 using Soulvail.Game.Presentation;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using VContainer;
@@ -54,7 +57,7 @@ namespace Soulvail.Game.Views
     /// precisely because it has to outlive a screen.
     /// </para>
     /// <para>
-    /// <b>It carries no colour of its own.</b> The fill is <see cref="Palette.Neutral"/> — GD §16.4's
+    /// <b>It carries no colour of its own.</b> The fill is <see cref="Palette.EnemyBar"/> — GD §16.4's
     /// <em>everything else</em>, which is what an enemy is: not the player, not danger, not corruption,
     /// not a reward. A serialized <see cref="Color"/> here would be the placeholder problem with an
     /// extra step (M3-13a rule 8, and <c>Views_CarryNoSerializedColour</c> from this side).
@@ -85,6 +88,22 @@ namespace Soulvail.Game.Views
         /// </remarks>
         private static readonly Quaternion FacingCamera = Quaternion.Euler(57f, 0f, 0f);
 
+        private const int SlotCount = EnemyStatusRow.EliteShown;
+
+        /// <summary>"0".."99", built once so a stack count never formats a string at draw time.</summary>
+        private static readonly string[] StackLabels = BuildStackLabels();
+
+        private static string[] BuildStackLabels()
+        {
+            var labels = new string[100];
+            for (int i = 0; i < labels.Length; i++)
+            {
+                labels[i] = i.ToString();
+            }
+
+            return labels;
+        }
+
         [Tooltip("The bar's root, on the child canvas above the body. Its alpha is the fade and its " +
                  "rect is what gets sized; nothing else is written to it.")]
         [SerializeField] private CanvasGroup _root;
@@ -92,6 +111,9 @@ namespace Soulvail.Game.Views
         [Tooltip("The bar itself. Its Image must be Filled / Horizontal with the origin on the " +
                  "left — fillAmount and color are the only things written to it.")]
         [SerializeField] private Image _fill;
+
+        [SerializeField] private Image _track;
+        [SerializeField] private Image _ghost;
 
         [Tooltip("How long the bar stays up at full brightness after a hit, in seconds. GD §16.2's " +
                  "two seconds. An Elite ignores it entirely.")]
@@ -107,24 +129,43 @@ namespace Soulvail.Game.Views
                  "its own: a canvas measures in reference pixels, which are a different physical " +
                  "size on every phone.")]
         [Min(1f)]
-        [SerializeField] private float _widthDp = 28f;
+        [SerializeField] private float _widthDp = 36f;
 
         [Tooltip("How tall the bar is, in dp. Three is thin enough to read as a bar rather than as " +
                  "a second body — whether it reads at all on a six-inch screen is ledger row 4.")]
         [Min(1f)]
-        [SerializeField] private float _heightDp = 3f;
+        [SerializeField] private float _heightDp = 6f;
 
         [Tooltip("How far above the body's origin the bar floats, in metres. Clear of the tallest " +
                  "archetype's head at its authored body scale.")]
         [SerializeField] private float _heightMetres = 2.1f;
 
+        [Min(1f)]
+        [SerializeField] private float _eliteWidthDp = 48f;
+
+        [Tooltip("Show full health while the body is visible, even before the first hit.")]
+        [SerializeField] private bool _alwaysShow;
+
+        private float _ghostFraction = 1f;
+        private float _ghostHoldRemaining;
+
+        public float GhostFraction => _ghostFraction;
+
+        private IDisposable _healedSubscription;
         private IDisposable _damagedSubscription;
+        private IDisposable _bossSubscription;
 
         /// <summary>The id this bar is standing over, or <see cref="EnemyView.Unbound"/>.</summary>
         private int _id = EnemyView.Unbound;
 
         /// <summary>Whether the bound body is a priority target, and therefore never fades.</summary>
         private bool _isElite;
+
+        /// <summary>
+        /// Whether the bound body is a boss, whose health the HUD's boss bar already shows; this one
+        /// then never draws.
+        /// </summary>
+        private bool _isBoss;
 
         /// <summary>The fill as last drawn, in <c>[0, 1]</c>.</summary>
         private float _fraction = 1f;
@@ -146,6 +187,190 @@ namespace Soulvail.Game.Views
         private bool _oriented;
 
         private bool _injected;
+        private readonly EnemyStatusRow _row = new();
+        private readonly Image[] _statusIcons = new Image[SlotCount];
+        private readonly Image[] _statusSweeps = new Image[SlotCount];
+        private readonly TMP_Text[] _statusStacks = new TMP_Text[SlotCount];
+        private StatusIconBook _book;
+        private IDisposable _statusSubscription;
+        private IDisposable _deathSubscription;
+        private float _statusPx = 1f;
+        private bool HasStatuses => _row.Count > 0;
+
+        /// <summary>A hidden stalker draws no bar and no status row (JG-22c rule 3).</summary>
+        private bool _hidden;
+
+        /// <summary>The icon drawn at <paramref name="rank"/>: 0 is the first, the one a basic enemy shows.</summary>
+        public Image StatusIcon(int rank) => _statusIcons[rank];
+
+        public Image StatusSweep(int rank) => _statusSweeps[rank];
+
+        public TMP_Text StatusStacks(int rank) => _statusStacks[rank];
+
+        public void ConfigureStatuses(StatusIconBook icons, Sprite sweep)
+        {
+            if (_root == null || _statusIcons[0] != null)
+            {
+                return;
+            }
+
+            _book = icons;
+            _statusPx = PixelsPerDp();
+            for (int i = 0; i < SlotCount; i++)
+            {
+                var icon = new GameObject("Status " + i, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+                icon.transform.SetParent(_root.transform, false);
+                icon.color = Color.white;
+                icon.raycastTarget = false;
+                var mask = new GameObject("Sweep", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+                mask.transform.SetParent(icon.transform, false);
+                mask.sprite = sweep;
+                mask.color = new Color(Palette.Ink.r, Palette.Ink.g, Palette.Ink.b, 0.65f);
+                mask.type = Image.Type.Filled;
+                mask.fillMethod = Image.FillMethod.Radial360;
+                mask.fillOrigin = (int)Image.Origin360.Top;
+                mask.fillClockwise = false;
+                mask.raycastTarget = false;
+                mask.rectTransform.anchorMin = Vector2.zero;
+                mask.rectTransform.anchorMax = Vector2.one;
+                mask.rectTransform.sizeDelta = Vector2.zero;
+                var label = new GameObject("Stacks", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
+                label.transform.SetParent(icon.transform, false);
+                label.alignment = TextAlignmentOptions.BottomRight;
+                label.textWrappingMode = TextWrappingModes.NoWrap;
+                label.fontSize = 9f * _statusPx;
+                label.color = Color.white;
+                label.raycastTarget = false;
+                label.rectTransform.anchorMin = Vector2.zero;
+                label.rectTransform.anchorMax = Vector2.one;
+                label.rectTransform.sizeDelta = Vector2.zero;
+                label.gameObject.SetActive(false);
+                _statusIcons[i] = icon;
+                _statusSweeps[i] = mask;
+                _statusStacks[i] = label;
+                icon.gameObject.SetActive(false);
+            }
+        }
+
+        /// <summary>
+        /// Hides the bar and its status row while the body is hidden; showing it again draws the
+        /// current fraction under the ordinary fade rules (JG-22c rule 3).
+        /// </summary>
+        public void SetHidden(bool hidden)
+        {
+            if (_hidden == hidden)
+            {
+                return;
+            }
+
+            _hidden = hidden;
+            DrawStatuses();
+            Draw();
+        }
+
+        public void ClearStatuses()
+        {
+            _row.Clear();
+            DrawStatuses();
+            Draw();
+        }
+
+        private void OnStatusChanged(EnemyStatusChanged evt)
+        {
+            if (_id == EnemyView.Unbound || evt.EnemyId != _id)
+            {
+                return;
+            }
+
+            _row.Apply(in evt);
+            DrawStatuses();
+            Draw();
+        }
+
+        private void OnDied(EnemyDied evt)
+        {
+            if (_id != EnemyView.Unbound && evt.Id == _id)
+            {
+                Unbind();
+            }
+        }
+
+        private void DrawStatuses()
+        {
+            int shown = IsShown ? _row.Shown(_isElite) : 0;
+            // Mark already has a body glyph. The bar gives every other status the space first.
+            int markRank = -1;
+            if (_row.Count > 1)
+            {
+                for (int rank = 0; rank < _row.Count; rank++)
+                {
+                    if (_row.RuleAt(rank).Id.Value == EnemyStatuses.MarkedKey)
+                    {
+                        markRank = rank;
+                        shown = Mathf.Min(shown, _row.Count - 1);
+                        break;
+                    }
+                }
+            }
+
+            float px = _statusPx;
+            for (int i = 0; i < SlotCount; i++)
+            {
+                Image icon = _statusIcons[i];
+                if (icon == null)
+                {
+                    continue;
+                }
+
+                bool on = i < shown;
+                if (icon.gameObject.activeSelf != on)
+                {
+                    icon.gameObject.SetActive(on);
+                }
+
+                if (!on)
+                {
+                    continue;
+                }
+
+                int statusRank = markRank >= 0 && i >= markRank ? i + 1 : i;
+                var statusId = _row.RuleAt(statusRank).Id;
+                Sprite sprite = _book != null ? _book.For(statusId) : null;
+                icon.color = statusId.Value == EnemyStatuses.MarkedKey ? Palette.Player : Color.white;
+                if (icon.sprite != sprite)
+                {
+                    icon.sprite = sprite;
+                }
+
+                RectTransform rect = icon.rectTransform;
+                rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
+                rect.pivot = new Vector2(0.5f, 0f);
+                rect.sizeDelta = Vector2.one * (14f * px);
+                rect.anchoredPosition = new Vector2((i - (shown - 1) * 0.5f) * 16f, 2f) * px;
+                float fill = _row.FillAt(statusRank);
+                if (!Mathf.Approximately(_statusSweeps[i].fillAmount, fill))
+                {
+                    _statusSweeps[i].fillAmount = fill;
+                }
+
+                int stacks = _row.StacksAt(statusRank);
+                TMP_Text label = _statusStacks[i];
+                bool counted = stacks > 1;
+                if (label.gameObject.activeSelf != counted)
+                {
+                    label.gameObject.SetActive(counted);
+                }
+
+                if (counted)
+                {
+                    string text = StackLabels[stacks < StackLabels.Length ? stacks : StackLabels.Length - 1];
+                    if (!ReferenceEquals(label.text, text))
+                    {
+                        label.text = text;
+                    }
+                }
+            }
+        }
 
         /// <param name="hub">The run's event hub. Subscribed for this component's life.</param>
         /// <exception cref="ArgumentNullException"><paramref name="hub"/> is null.</exception>
@@ -166,16 +391,24 @@ namespace Soulvail.Game.Views
 
             _injected = true;
 
-            // One subscription, and deliberately not a second to EnemySpawned. EnemyViews calls
+            // Deliberately no subscription to EnemySpawned. EnemyViews calls
             // Bind on the rental — before the body is in service — and EnemyView.OnDespawn calls
             // Unbind on the way out, which is where "what a rental has to forget" already lives. A
             // census subscription here would hand every spawn in the arena to every body in the pool
             // in order to discover that twenty-seven of them are not it.
             _damagedSubscription = hub.Subscribe<EnemyDamaged>(OnDamaged);
+            _healedSubscription = hub.Subscribe<EnemyHealed>(OnHealed);
+
+            // A boss is an ordinary spawn, told apart only by the phase it announces straight after
+            // (BossBehaviour.Announce). A few events per fight, so the census cost above does not apply.
+            _bossSubscription = hub.Subscribe<BossPhaseChanged>(OnBossPhaseChanged);
+            _statusSubscription = hub.Subscribe<EnemyStatusChanged>(OnStatusChanged);
+            _deathSubscription = hub.Subscribe<EnemyDied>(OnDied);
         }
 
         /// <summary>Whether the bar is currently drawn at all.</summary>
-        public bool IsShown => _id != EnemyView.Unbound && (_isElite || _shownRemaining > 0f);
+        public bool IsShown => _id != EnemyView.Unbound && !_isBoss && !_hidden &&
+            (_alwaysShow || _isElite || HasStatuses || _shownRemaining > 0f);
 
         /// <summary>
         /// Told what it is standing over, on the rental. Before the body is in service.
@@ -201,8 +434,13 @@ namespace Soulvail.Game.Views
             }
 
             _id = id;
+            _hidden = false;
+            ClearStatuses();
             _isElite = isElite;
+            _isBoss = false;
             _fraction = 1f;
+            _ghostFraction = 1f;
+            _ghostHoldRemaining = 0f;
 
             // A basic enemy opens hidden and earns its bar with the first hit (GD §16.2 gives it no
             // standing bar); an Elite's is up from this moment, which is the whole of rule 7.
@@ -211,6 +449,11 @@ namespace Soulvail.Game.Views
             // Re-armed so the first LateUpdate after a rental orients the bar, whatever the body it
             // is standing on was pointing at when it died.
             _oriented = false;
+
+            if (_root != null)
+            {
+                Place();
+            }
 
             Draw();
         }
@@ -226,8 +469,13 @@ namespace Soulvail.Game.Views
         public void Unbind()
         {
             _id = EnemyView.Unbound;
+            _hidden = false;
+            ClearStatuses();
             _isElite = false;
+            _isBoss = false;
             _fraction = 1f;
+            _ghostFraction = 1f;
+            _ghostHoldRemaining = 0f;
             _shownRemaining = 0f;
 
             Draw();
@@ -244,12 +492,12 @@ namespace Soulvail.Game.Views
         {
             // Unity's == rather than `is null`: an unassigned serialized reference is a live object
             // that only compares equal to null through the engine's operator.
-            if (_root == null || _fill == null)
+            if (_root == null || _fill == null || _track == null || _ghost == null)
             {
                 throw new MissingReferenceException(
-                    $"{nameof(EnemyHealthBar)} on '{name}' is missing its root or its fill. Drag " +
-                    "the Health Bar child's CanvasGroup and its Fill image onto them — without " +
-                    "both, an Elite is a priority target the player has no way of reading.");
+                    $"{nameof(EnemyHealthBar)} on '{name}' is missing its root, track, ghost or fill. Drag " +
+                    "the HealthBar child's CanvasGroup and its three images onto them — without " +
+                    "them, an Elite is a priority target the player has no way of reading.");
             }
 
             if (!_injected)
@@ -269,13 +517,17 @@ namespace Soulvail.Game.Views
             // Unsubscribed explicitly rather than left to the hub's disposal: a body destroyed
             // mid-run would otherwise stay in the subscriber list and be handed events for a
             // component Unity has already killed.
+            _healedSubscription?.Dispose();
             _damagedSubscription?.Dispose();
             _damagedSubscription = null;
+            _bossSubscription?.Dispose();
+            _bossSubscription = null;
+            _statusSubscription?.Dispose();
+            _deathSubscription?.Dispose();
         }
 
         /// <remarks>
-        /// Most frames this returns after one comparison: a basic enemy's bar is down for all but
-        /// 2.25 s of each of its lives, and an Elite's never moves.
+        /// Uses scaled time so both the fade and the lost-health ghost freeze under a pause.
         /// </remarks>
         private void Update()
         {
@@ -287,7 +539,7 @@ namespace Soulvail.Game.Views
         }
 
         /// <summary>
-        /// Advances the fade by <paramref name="dt"/> seconds.
+        /// Advances the ghost and fade by <paramref name="dt"/> seconds.
         /// </summary>
         /// <remarks>
         /// Split out of <c>Update</c> on <c>FirstActiveHint</c>'s precedent: <c>Time.deltaTime</c> is
@@ -296,16 +548,21 @@ namespace Soulvail.Game.Views
         /// </remarks>
         private void Tick(float dt)
         {
-            if (_isElite || _shownRemaining <= 0f)
+            if (!(dt > 0f))
             {
                 return;
             }
 
-            _shownRemaining -= dt;
+            _row.Step(dt);
+            DrawStatuses();
 
-            if (_shownRemaining < 0f)
+            float drainDt = Mathf.Max(0f, dt - _ghostHoldRemaining);
+            _ghostHoldRemaining = Mathf.Max(0f, _ghostHoldRemaining - dt);
+            _ghostFraction = Mathf.MoveTowards(_ghostFraction, _fraction, 1.5f * drainDt);
+
+            if (!_isElite && _shownRemaining > 0f)
             {
-                _shownRemaining = 0f;
+                _shownRemaining = Mathf.Max(0f, _shownRemaining - dt);
             }
 
             Draw();
@@ -360,6 +617,31 @@ namespace Soulvail.Game.Views
             _root.transform.rotation = FacingCamera;
         }
 
+        private void OnBossPhaseChanged(BossPhaseChanged evt)
+        {
+            if (_id == EnemyView.Unbound || evt.EnemyId != _id)
+            {
+                return;
+            }
+
+            _isBoss = true;
+            DrawStatuses();
+            _shownRemaining = 0f;
+
+            Draw();
+        }
+
+        private void OnHealed(EnemyHealed evt)
+        {
+            if (_id == EnemyView.Unbound || evt.EnemyId != _id)
+            { return; }
+            _fraction = float.IsFinite(evt.HpFraction) ? Mathf.Clamp01(evt.HpFraction) : 1f;
+            _ghostFraction = _fraction;
+            _ghostHoldRemaining = 0f;
+            _shownRemaining = _secondsShown + _fadeSeconds;
+            Draw();
+        }
+
         private void OnDamaged(EnemyDamaged evt)
         {
             if (_id == EnemyView.Unbound || evt.Id != _id)
@@ -371,6 +653,9 @@ namespace Soulvail.Game.Views
             // does: Mathf.Clamp01 is two comparisons and every comparison against NaN is false, so a
             // NaN would pass straight through both bounds into fillAmount (AR §18.3).
             _fraction = float.IsFinite(evt.HpFraction) ? Mathf.Clamp01(evt.HpFraction) : 1f;
+
+            _ghostFraction = float.IsFinite(evt.HpFraction) ? Mathf.Max(_ghostFraction, _fraction) : _fraction;
+            _ghostHoldRemaining = 0.1f;
 
             // Restarted from the top by every hit, so a flurry leaves one bar rather than a stutter —
             // HpBarView's ghost rule, for its reason.
@@ -390,7 +675,7 @@ namespace Soulvail.Game.Views
             // Unity's ==, and a silent return: Bind can be called before Start has run — EnemyViews
             // binds on the rental, and a prewarmed pool is built before anything's Start — so an
             // undressed reference is reported by the guard in Start rather than by a null here.
-            if (_root == null || _fill == null)
+            if (_root == null || _fill == null || _track == null || _ghost == null)
             {
                 return;
             }
@@ -407,9 +692,24 @@ namespace Soulvail.Game.Views
                 _fill.fillAmount = _fraction;
             }
 
-            if (_fill.color != Palette.Neutral)
+            if (!Mathf.Approximately(_ghost.fillAmount, _ghostFraction))
             {
-                _fill.color = Palette.Neutral;
+                _ghost.fillAmount = _ghostFraction;
+            }
+
+            if (_track.color != Palette.EnemyBarTrack)
+            {
+                _track.color = Palette.EnemyBarTrack;
+            }
+
+            if (_ghost.color != Palette.EnemyBarGhost)
+            {
+                _ghost.color = Palette.EnemyBarGhost;
+            }
+
+            if (_fill.color != Palette.EnemyBar)
+            {
+                _fill.color = Palette.EnemyBar;
             }
         }
 
@@ -419,12 +719,12 @@ namespace Soulvail.Game.Views
         /// </summary>
         private float Alpha()
         {
-            if (_id == EnemyView.Unbound)
+            if (_id == EnemyView.Unbound || _isBoss || _hidden)
             {
                 return 0f;
             }
 
-            if (_isElite)
+            if (_alwaysShow || _isElite || HasStatuses)
             {
                 return 1f;
             }
@@ -445,15 +745,29 @@ namespace Soulvail.Game.Views
         /// </summary>
         /// <remarks>
         /// <c>SkillButton</c>'s argument, applied to a world-space canvas: a canvas measures in
-        /// reference pixels, so a bar authored at 28 of those is a different physical width on every
+        /// reference pixels, so a bar authored in those units is a different physical width on every
         /// phone. The height is metres and the width is dp because they answer to different things —
         /// how tall the body is, and how big a thumb-sized screen is.
         /// </remarks>
         private void Place()
         {
+            float pxPerDp = PixelsPerDp();
             if (_root.transform is RectTransform rect)
             {
-                rect.sizeDelta = new Vector2(_widthDp, _heightDp) * PixelsPerDp();
+                rect.sizeDelta = new Vector2(_isElite ? _eliteWidthDp : _widthDp, _heightDp) * pxPerDp;
+            }
+
+            Vector2 inset = Vector2.one * pxPerDp;
+            if (_fill != null)
+            {
+                _fill.rectTransform.offsetMin = inset;
+                _fill.rectTransform.offsetMax = -inset;
+            }
+
+            if (_ghost != null)
+            {
+                _ghost.rectTransform.offsetMin = inset;
+                _ghost.rectTransform.offsetMax = -inset;
             }
 
             _root.transform.localPosition = new Vector3(0f, _heightMetres, 0f);

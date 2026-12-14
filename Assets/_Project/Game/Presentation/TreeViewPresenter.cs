@@ -4,9 +4,12 @@ using Soulvail.Core.Content;
 using Soulvail.Core.Ports;
 using Soulvail.Core.Run;
 using Soulvail.Game.Adapters;
+using Soulvail.Game.Authoring;
+using Soulvail.Game.Composition;
 using Soulvail.Game.Controls;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using VContainer;
 
@@ -16,19 +19,20 @@ using VContainer;
 namespace Soulvail.Game.Presentation
 {
     /// <summary>
-    /// CH §5.1's <em>"View Tree"</em>: the whole tree in three columns with the player's path
-    /// highlighted, opened from the pause panel or from the level-up screen, read-only. GD §13.1,
-    /// §16.4.
+    /// The tree screen: the whole tree as a grid, a column per branch and tier 1 at the bottom, with
+    /// the player's path highlighted. In a free run the level star opens it over its own pause and a
+    /// banked point takes any open node (UI-03c); in a drawing run it is CH §5.1's read-only
+    /// <em>"View Tree"</em>, opened from the pause panel or the level-up screen. GD §13.1, §16.4.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// <b>Read-only, and that is the design rather than a simplification</b> (rule 1). CH §5.1 chose
-    /// random-from-available <em>over</em> free-pick precisely so a level-up is a two-second
-    /// decision, and a tree you could tap to buy from would be the free-pick screen the design
-    /// refused, arriving through the back door. Nothing here sends a command and this class takes no
-    /// <c>IProgressionCommands</c> and no <c>IPlayerCommands</c>: a screen that cannot spend a pick
-    /// cannot be argued into spending one. <c>TreeNodeView</c> carries no <see cref="Button"/>
-    /// either, so the refusal is structural at both ends and a row pins it.
+    /// <b>It spends a point only in a free run, and asks core every time</b> (UI-03c rules 4, 7).
+    /// CH §5.1's random-from-available is superseded for a mode with <c>HasFreePick</c>; for every
+    /// other mode this is still the read-only view, so a cell is takeable only when
+    /// <c>RunState.IsFreePick</c>, a point is banked and core says the node is available — and the
+    /// tap handler asks all three again before it sends <c>TakeNode</c>. <b>The points are read after
+    /// <c>TakeNode</c> returns, never in a <c>NodeTaken</c> handler</b>: core publishes that event
+    /// before it spends the point (UI-03b's As built 2).
     /// </para>
     /// <para>
     /// <b>The shape comes from the catalog and the state from the run</b> (rule 2).
@@ -53,20 +57,17 @@ namespace Soulvail.Game.Presentation
     /// guarantees <em>a</em> door.
     /// </para>
     /// <para>
-    /// <b>It holds no pause and must not.</b> <c>RunPause</c> holds one reason at a time (M3-08a
-    /// rule 12) and is already held by whichever screen the player opened first —
-    /// <c>PauseReason.Menu</c> from the panel, <c>PauseReason.LevelUp</c> from the ticker — so a
-    /// screen raised over a screen raised over a stopped game is one gate rather than three
-    /// (M3-09b rule 10, for the second time). <b>The level-up screen does not lower its pause to
-    /// show this either</b>: a tree view that resumed the game underneath itself would be the
-    /// opposite of what a planning screen is for. <c>RunPause</c> is deliberately not a dependency
-    /// of this class and a row pins its absence at the constructor.
+    /// <b>Two ways in, and only the star's holds a pause.</b> <see cref="Open()"/> is the level
+    /// star's: it holds <c>PauseReason.Tree</c> itself, <c>PausePresenter</c>'s pattern, and only
+    /// when nothing else holds the pause — otherwise it does not open, because <c>RunPause</c> throws
+    /// for a second holder (M3-08a rule 12). <see cref="Open(Action)"/> is the two older doors', and
+    /// holds none: the panel's <c>Menu</c> or the ticker's <c>LevelUp</c> is already up underneath.
+    /// <see cref="Close"/> resumes <c>Tree</c> only if it is the holder.
     /// </para>
     /// <para>
     /// <b>It renders no events at all</b> (rule 10), and declares no <c>Update</c> — which is the
-    /// strongest way to say it, <c>SkillsPresenter</c>'s phrasing. The tree cannot change while this
-    /// is up: the tick is gated on both doors, and the one thing that could change it — taking a
-    /// node — is the screen underneath, which is hidden. Built on open from reads.
+    /// strongest way to say it, <c>SkillsPresenter</c>'s phrasing. The tree changes under this screen
+    /// only by a take made on it, which redraws on the spot. Built on open from reads.
     /// </para>
     /// <para>
     /// <b>Its canvas sorts above every screen it can be opened from, and that is the rule rather
@@ -79,16 +80,15 @@ namespace Soulvail.Game.Presentation
     /// underneath the cards on a stopped game, which is the family this project keeps refusing.
     /// </para>
     /// <para>
-    /// <b>No scroll and no zoom</b> (rule 9). Three columns of at most eight tiers is a fixed grid
-    /// that either fits a landscape safe area or does not, and finding out is a device question
-    /// (ledger row 4). Cells shrink to fit their column, so the honest failure mode is <em>small</em>
-    /// rather than <em>clipped</em>; M7-04's eighty-one nodes are when a tree earns a pinch-zoom.
+    /// <b>No scroll and no zoom</b> (UI-03c rule 9). Three columns of at most eight tiers is a fixed
+    /// grid that fits a 9:20 safe area; cells shrink to fit their column, so the honest failure mode
+    /// is <em>small</em> rather than <em>clipped</em>, and how small is a device question.
     /// </para>
     /// <para>
-    /// <b>Close is a button and the Android back gesture is not wired</b> (rule 11). The app has
-    /// never run outside the Editor (ledger row 4) and <c>InputAdapter</c> carries no back binding;
-    /// adding one for this screen alone would be the first of three inconsistent answers. Named
-    /// rather than forgotten.
+    /// <b>Close is a button, and Android Back closes too</b> (UI-03c rule 5). Back arrives as the
+    /// Input System's Escape key; it is one <c>InputAction</c> of this screen's own, enabled only
+    /// while the screen is up, so its callback is the whole of the wiring and no <c>Update</c> polls
+    /// for it.
     /// </para>
     /// <para>
     /// <b>No fade, in or out.</b> <c>Time.timeScale</c> is 0 while this is up, so a scaled animation
@@ -99,7 +99,52 @@ namespace Soulvail.Game.Presentation
     public sealed class TreeViewPresenter : MonoBehaviour
     {
         /// <summary>The cell height a non-finite or non-positive <see cref="_cellHeightDp"/> falls back to.</summary>
-        private const float DefaultCellHeightDp = 44f;
+        private const float DefaultCellHeightDp = 64f;
+
+        // The screen's chrome in dp (UI-03c rule 9). Every word clears Android's 12 sp floor (M4-07);
+        // the rest are guesses until a phone exists.
+        private const float HeaderMarginDp = 12f;
+        private const float HeaderHeightDp = 40f;
+        private const float HeaderTextDp = 18f;
+
+        // The stone frame (UI-04b). The top margin is deeper than the others because the ribbon is
+        // centred on the frame's top edge and must stay inside the safe area; the border is the
+        // width the sliced art's rim is drawn at.
+        private const float FrameTopMarginDp = 36f;
+        private const float FrameBorderDp = 32f;
+        private const float ContentInsetDp = 28f;
+        private const float RibbonWidthDp = 170f;
+        private const float RibbonHeightDp = 56f;
+        private const float RibbonTextInsetDp = 30f;
+        private const float RibbonTextDp = 16f;
+        private const float PillWidthDp = 80f;
+        private const float PillHeightDp = 28f;
+        private const float PillPadDp = 12f;
+        private const float PillIconDp = 20f;
+        private const float PillTextDp = 16f;
+        private const float CloseSizeDp = 48f;
+        private const float PieceGapDp = 4f;
+
+        /// <summary>Border widths of the sliced art, in sprite pixels (UI-04a rule 3).</summary>
+        private const float PanelBorderPx = 110f;
+        private const float RibbonBorderPx = 200f;
+        private const float RibbonSpriteHeightPx = 267f;
+        private const float PillBorderPx = 105f;
+        /// <summary>The room kept under the block for UI-04d's card, in dp (UI-04c rule 10).</summary>
+        private const float CardSpaceDp = 190f;
+
+        // A safe area shorter than this cannot stack the block over the full card, so the card goes
+        // compact (UI-07d): 320 dp tall is the look pass's phone, 432 dp the next one up.
+        private const float CompactBelowDp = 480f;
+        private const float CompactBottomDp = 16f;
+        private const float CompactGapDp = 8f;
+        private const float CompactTopGapDp = 2f;
+        private const float CompactCellGapDp = 4f;
+
+        // A safe area taller than it is wide (UI-08e): the popup is the safe width less this a side,
+        // the block sits over the full card, and the card keeps the bottom, under the thumb.
+        private const float PortraitSideDp = 16f;
+        private const float PortraitCardGapDp = 8f;
 
         /// <summary>
         /// <em>"This class has no skill tree yet."</em> — shown instead of the columns for a class
@@ -121,6 +166,15 @@ namespace Soulvail.Game.Presentation
         /// </remarks>
         private static readonly LocKey CloseKey = new LocKey("ui.tree.close");
 
+        /// <summary><em>"Points: {0}"</em> — the header's count of banked points (UI-03c rule 5).</summary>
+        private static readonly LocKey PointsKey = new LocKey("ui.tree.points");
+
+        /// <summary><em>"Skill Tree"</em> — the ribbon's title (UI-04b rule 2).</summary>
+        private static readonly LocKey TitleKey = new LocKey("ui.tree.title");
+
+        /// <summary>Android Back, as the Input System reports it.</summary>
+        private const string BackBinding = "<Keyboard>/escape";
+
         [Tooltip("The whole screen, switched between alpha 0 and 1. No fade — see the class " +
                  "remarks: timeScale is 0 while this is up, so a scaled tween would freeze.")]
         [SerializeField] private CanvasGroup _root;
@@ -136,24 +190,56 @@ namespace Soulvail.Game.Presentation
 
         [Tooltip("The cell every node is cloned from, and never shown itself. One clone per node " +
                  "is built under its own column on first open and reused after that (rule 4).")]
-        [SerializeField] private TreeNodeView _cellTemplate;
+        [SerializeField] private TreeNodeButton _cellTemplate;
+
+        [Tooltip("The block the grid, its links, row labels and the class plate are drawn by (UI-04c).")]
+        [SerializeField] private TreeBlockView _block;
+
+        [Tooltip("The card under the block: the selected node and its Learn button (UI-04d).")]
+        [SerializeField] private TreeDetailCard _card;
+
+        [SerializeField] private PathCardsView _pathCards;
+        [SerializeField] private CharacterDefinition _pathCharacter;
+        private ContentId _previewPath;
+        private readonly List<SkillBranchSpec> _skills = new List<SkillBranchSpec>();
+        private readonly List<int> _skillLevels = new List<int>();
+
+        [Tooltip("The pill's count of banked points, from ui.tree.points: a bare number. A drawing " +
+                 "run reads 0 (UI-04b rule 5).")]
+        [SerializeField] private TMP_Text _pointsLabel;
+
+        [Tooltip("The stone popup: a sliced Popup_Panel filling the safe area less its margin.")]
+        [SerializeField] private RectTransform _frame;
+
+        [Tooltip("The sliced Popup_TitleRibbon, centred on the frame's top edge.")]
+        [SerializeField] private RectTransform _ribbon;
+
+        [Tooltip("The ribbon's title, from ui.tree.title.")]
+        [SerializeField] private TMP_Text _titleLabel;
+
+        [Tooltip("The points pill: a sliced Pill_Dark right of the ribbon.")]
+        [SerializeField] private RectTransform _pill;
+
+        [Tooltip("Icon_SkillPoint, left in the pill.")]
+        [SerializeField] private RectTransform _pillIcon;
 
         [Tooltip("\"This class has no skill tree\", as a LocKey. Shown instead of the columns for a " +
                  "class with none, because an empty screen and a broken screen look identical.")]
         [SerializeField] private TMP_Text _emptyLabel;
 
-        [Tooltip("Back to whichever door this was opened by. It lowers no pause — this screen " +
-                 "never held one.")]
+        [Tooltip("Back to whichever door this was opened by, and gives back the Tree pause when " +
+                 "the star's Open took it.")]
         [SerializeField] private Button _close;
 
         [Tooltip("\"Close\". Written from ui.tree.close in Start, so the prefab's own value is a " +
                  "placeholder — the empty label's pattern (M3-14c).")]
         [SerializeField] private TMP_Text _closeLabel;
 
-        [Tooltip("How tall one tier's row wants to be, in dp. A ceiling rather than a size: a " +
-                 "branch taller than its column shrinks to fit (rule 9). Applied at runtime for " +
-                 "the reason HudPresenter applies its own — a Scale-With-Screen-Size canvas " +
-                 "measures in reference pixels. A guess until a phone exists — ledger row 4.")]
+        [Tooltip("How wide and tall one tile wants to be, in dp. A ceiling rather than a size: a " +
+                 "block taller or narrower than that shrinks its tiles to fit (UI-04c rule 10). " +
+                 "Applied at runtime for the reason HudPresenter applies its own — a " +
+                 "Scale-With-Screen-Size canvas measures in reference pixels. A guess until a " +
+                 "phone exists — ledger row 4.")]
         [SerializeField] private float _cellHeightDp = DefaultCellHeightDp;
 
         [Tooltip("The gap between two cells, in dp, both down a column and across a tier. A guess " +
@@ -162,7 +248,14 @@ namespace Soulvail.Game.Presentation
         [SerializeField] private float _cellGapDp = 6f;
 
         private IRunSession _session;
+        private IProgressionCommands _progression;
+        private RunPause _pause;
         private ContentCatalog _catalog;
+        private SkillIconBook _icons;
+        private CharacterLookBook _looks;
+
+        /// <summary>Android Back while the screen is up; created on first show (UI-03c rule 5).</summary>
+        private InputAction _back;
 
         /// <summary>What a node is called. Handed to each pooled cell on its Show (M3-14a rule 11).</summary>
         private ILocalizer _localizer;
@@ -178,7 +271,19 @@ namespace Soulvail.Game.Presentation
         /// <c>SkillTree.Flatten</c>'s, so a cell's index means the same thing here as it does in
         /// core. The parents never change, because a run's class cannot.
         /// </remarks>
-        private readonly List<TreeNodeView> _cells = new List<TreeNodeView>();
+        private readonly List<TreeNodeButton> _cells = new List<TreeNodeButton>();
+
+        /// <summary>Canvas units to the dp when set above 0, else read from the screen (UI-07d rule 4).</summary>
+        private float _pxPerDpOverride;
+
+        /// <summary>Whether the last layout was the short-screen one: compact card, no plate.</summary>
+        private bool _compact;
+
+        /// <summary>Whether the last layout was for a safe area taller than it is wide.</summary>
+        private bool _portrait;
+
+        /// <summary>The tapped node, or <c>default</c>; cleared on open and on <see cref="Close"/>.</summary>
+        private ContentId _selected;
 
         /// <summary>How the door that opened this gets itself back — rule 5's whole mechanism.</summary>
         private Action _onClosed;
@@ -195,6 +300,30 @@ namespace Soulvail.Game.Presentation
         /// every frame of a run.
         /// </remarks>
         private bool _resolved;
+
+        /// <summary>The node whose card is showing, or <c>default</c> when none is (UI-04d rule 2).</summary>
+        public ContentId Selected => _selected;
+
+        /// <summary>Whether the last layout used the compact card for a short screen (UI-07d).</summary>
+        public bool IsCompact => _compact;
+
+        /// <summary>Whether the last layout was the portrait one: safe area taller than wide (UI-08e).</summary>
+        public bool IsPortrait => _portrait;
+
+        /// <summary>
+        /// Lays the screen out with <paramref name="canvasUnitsPerDp"/> instead of the screen's own,
+        /// redrawing if it is open: what a device would have, for a layout check (UI-07d rule 4).
+        /// Zero or less goes back to the screen's.
+        /// </summary>
+        public void UsePixelsPerDp(float canvasUnitsPerDp)
+        {
+            _pxPerDpOverride = float.IsFinite(canvasUnitsPerDp) && canvasUnitsPerDp > 0f ? canvasUnitsPerDp : 0f;
+
+            if (IsOpen && _session?.State is not null)
+            {
+                Draw(_session.State);
+            }
+        }
 
         /// <summary>Whether the screen is currently up — both doors' poll (rule 5).</summary>
         public bool IsOpen => _root != null && _root.alpha > 0f;
@@ -221,6 +350,10 @@ namespace Soulvail.Game.Presentation
         /// the shape, the keys and the kinds are looked up here — <c>LevelUpPresenter</c>'s bargain,
         /// two screens on.
         /// </param>
+        /// <param name="progression">
+        /// <c>TakeNode</c>, and nothing else of it — a free run's tap (UI-03c rule 4).
+        /// </param>
+        /// <param name="pause">The gate the star's <see cref="Open()"/> holds (UI-03c rule 1).</param>
         /// <exception cref="ArgumentNullException">Any dependency is null.</exception>
         /// <remarks>
         /// <b>No <c>DomainEventHub</c>, and that is rule 10 at the constructor</b>: this screen
@@ -231,18 +364,33 @@ namespace Soulvail.Game.Presentation
         /// </remarks>
         /// <param name="localizer">
         /// What each node and each branch is called. Held here and handed to every cell on
-        /// <c>TreeNodeView.Show</c>, because a cell is a runtime clone nothing injects individually
+        /// <c>TreeNodeButton.Show</c>, because a cell is a runtime clone nothing injects individually
         /// (M3-14a rule 11) — and used directly for the three column headings, which are this
         /// class's own.
         /// </param>
+        /// <param name="icons">Each skill's icon, for its tile (UI-04c rule 3).</param>
+        /// <param name="looks">The class's emblem, for the plate under the block (rule 8).</param>
         [Inject]
-        public void Construct(IRunSession session, ContentCatalog catalog, ILocalizer localizer)
+        public void Construct(
+            IRunSession session,
+            IProgressionCommands progression,
+            RunPause pause,
+            ContentCatalog catalog,
+            ILocalizer localizer,
+            SkillIconBook icons,
+            CharacterLookBook looks)
         {
+            _icons = icons ?? throw new ArgumentNullException(nameof(icons));
+            _looks = looks ?? throw new ArgumentNullException(nameof(looks));
             _session = session ?? throw new ArgumentNullException(nameof(session));
+            _progression = progression ?? throw new ArgumentNullException(nameof(progression));
+            _pause = pause ?? throw new ArgumentNullException(nameof(pause));
             _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
             _localizer = localizer ?? throw new ArgumentNullException(nameof(localizer));
 
             Wire(_close, Close);
+
+            _card?.Bind(Learn);
         }
 
         /// <exception cref="MissingReferenceException">The root, a column, the template or Close is not dressed.</exception>
@@ -254,10 +402,10 @@ namespace Soulvail.Game.Presentation
         /// </remarks>
         private void Start()
         {
-            if (_root == null || _cellTemplate == null || _emptyLabel == null || _close == null)
+            if (_root == null || _cellTemplate == null || _block == null || _emptyLabel == null || _close == null)
             {
                 throw new MissingReferenceException(
-                    $"{nameof(TreeViewPresenter)} is missing its root, its cell template, its empty " +
+                    $"{nameof(TreeViewPresenter)} is missing its root, its cell template, its block, its empty " +
                     "label or its Close button. A tree view that is only partly dressed opens over " +
                     "a stopped game, shows nothing, and cannot be closed — which is " +
                     "indistinguishable from a crash.");
@@ -298,10 +446,9 @@ namespace Soulvail.Game.Presentation
         }
 
         /// <remarks>
-        /// <b>It drops one button handler and nothing else.</b> There is no subscription (rule 10)
-        /// and no pause to lower — this screen never held one — so unlike
-        /// <c>PausePresenter.OnDestroy</c> there is no global here that something else has to
-        /// restore.
+        /// <b>It drops one button handler and the Back action.</b> There is no subscription (rule 10),
+        /// and a <c>Tree</c> pause still held is given back by <c>RunPause.Dispose</c> with the
+        /// scope — <c>PausePresenter.OnDestroy</c>'s bargain for <c>Menu</c>.
         /// <para>
         /// <b>It does not run the callback.</b> A screen destroyed with a door waiting on it is
         /// exactly the case M3-09b's poll was written for, and the door's own once-a-frame read of
@@ -315,6 +462,46 @@ namespace Soulvail.Game.Presentation
             _onClosed = null;
 
             Unwire(_close, Close);
+
+            if (_back != null)
+            {
+                _back.performed -= OnBack;
+                _back.Dispose();
+                _back = null;
+            }
+        }
+
+        /// <summary>
+        /// The level star's door (UI-03c rule 1): draws the tree and holds <c>PauseReason.Tree</c>
+        /// until <see cref="Close"/>. Opens at 0 points too, to look.
+        /// </summary>
+        /// <remarks>
+        /// <b>Refused, quietly, when anything else holds the pause</b> — a level-up, the panel, the
+        /// Sanctum. <c>RunPause.Pause</c> would throw for a second holder, and a tap that threw is a
+        /// dead button at best; <c>PausePresenter.Open</c>'s guard, for its reason.
+        /// </remarks>
+        public void Open() => OpenHoldingPause(null);
+
+        /// <summary>
+        /// The pause panel's door in a free run (UI-03d rule 2): holds <c>PauseReason.Tree</c> like
+        /// <see cref="Open()"/>, and runs <paramref name="onClosed"/> after <see cref="Close"/>.
+        /// </summary>
+        /// <remarks>
+        /// <b>The caller must have released its own pause first</b>, in the same call, so
+        /// <c>RunPause</c> never holds two and the run never ticks between them. Refused like
+        /// <see cref="Open()"/> when anything still holds the pause; check <see cref="IsOpen"/>
+        /// afterwards to learn which.
+        /// </remarks>
+        public void OpenHoldingPause(Action onClosed)
+        {
+            if (IsOpen || _pause is null || _pause.IsPaused || _session?.State is null)
+            {
+                return;
+            }
+
+            _pause.Pause(PauseReason.Tree);
+
+            Open(onClosed);
         }
 
         /// <summary>
@@ -348,6 +535,7 @@ namespace Soulvail.Game.Presentation
             }
 
             _onClosed = onClosed;
+            _selected = default;
 
             Draw(state);
             ShowScreen();
@@ -373,6 +561,14 @@ namespace Soulvail.Game.Presentation
 
             HideScreen();
 
+            _selected = default;
+
+            // Only the star's own pause: a door's Menu or LevelUp is that door's to give back.
+            if (_pause != null && _pause.Holder == PauseReason.Tree)
+            {
+                _pause.Resume(PauseReason.Tree);
+            }
+
             Action onClosed = _onClosed;
 
             _onClosed = null;
@@ -388,6 +584,22 @@ namespace Soulvail.Game.Presentation
             SkillTreeSpec tree = Resolve();
 
             WriteBranchLabels(tree);
+
+            // Written on every draw rather than in Start, which EditMode never runs (Traps §5).
+            if (_titleLabel != null)
+            {
+                _titleLabel.text = Resolve(TitleKey);
+            }
+
+            // Read here, after any TakeNode has returned — never in a NodeTaken handler, which core
+            // publishes before it spends the point (UI-03b's As built 2).
+            bool free = state.IsFreePick;
+            int points = free ? state.SkillPoints : 0;
+
+            WritePoints(points);
+
+            // Before Arrange, which reads the block's size.
+            PlaceChrome();
 
             if (_emptyLabel != null)
             {
@@ -405,13 +617,43 @@ namespace Soulvail.Game.Presentation
                 // in this state, so this is the undressed-scene path rather than a shipped one.
                 HideCells();
 
+                if (_card != null)
+                {
+                    _card.gameObject.SetActive(false);
+                }
+
                 return;
             }
 
+            if (_catalog.Character(state.CharacterId).PathOpensAtLevel > 0)
+            {
+                DrawRanked(state, tree);
+                return;
+            }
+            if (_pathCards != null)
+                _pathCards.gameObject.SetActive(false);
+
             Build(tree);
-            Layout(tree);
+
+            if (_block != null)
+            {
+                float px = PixelsPerDp();
+
+                _block.Arrange(tree, _cells, _branchColumns, _branchLabels, px, CellHeight * px, (_compact ? Mathf.Min(CellGap, CompactCellGapDp) : CellGap) * px);
+
+                if (_portrait && !_compact)
+                {
+                    FitBlockToContent(px);
+                }
+            }
 
             int index = 0;
+
+            SkillSpec selectedSpec = null;
+            Sprite selectedIcon = null;
+            NodeState selectedState = NodeState.Locked;
+            int selectedTier = 0;
+            int selectedTiers = 0;
 
             for (int b = 0; b < tree.Branches.Count; b++)
             {
@@ -432,8 +674,22 @@ namespace Soulvail.Game.Presentation
                         }
 
                         ContentId id = tier[i];
+                        SkillSpec spec = _catalog.Skill(id);
+                        NodeState nodeState = StateOf(state, id);
+                        Sprite icon = IconOf(id);
 
-                        _cells[index].Show(_catalog.Skill(id), StateOf(state, id), _localizer);
+                        // Rule 3 and rule 7 in one flag: a drawing run's cells are never takeable.
+                        _cells[index].Show(spec, nodeState, icon, t, points > 0);
+                        _cells[index].SetSelected(id == _selected);
+
+                        if (id == _selected)
+                        {
+                            selectedSpec = spec;
+                            selectedIcon = icon;
+                            selectedState = nodeState;
+                            selectedTier = t;
+                            selectedTiers = branch.TierCount;
+                        }
 
                         index++;
                     }
@@ -444,6 +700,241 @@ namespace Soulvail.Game.Presentation
             {
                 _cells[i].Hide();
             }
+
+            if (_block != null)
+            {
+                _block.Show(
+                    tree,
+                    id => StateOf(state, id),
+                    _localizer,
+                    _looks?.For(state.CharacterId).Emblem,
+                    _catalog.Character(state.CharacterId).NameKey);
+            }
+
+            DrawCard(selectedSpec, selectedIcon, selectedState, selectedTier, selectedTiers, free, points > 0);
+        }
+
+        /// <summary>The card under the block: the selected node, or the hint (UI-04d rules 2, 3).</summary>
+        private void DrawCard(SkillSpec spec, Sprite icon, NodeState nodeState, int tier, int tiers, bool free, bool canLearn)
+        {
+            if (_card == null)
+            {
+                return;
+            }
+
+            _card.gameObject.SetActive(true);
+            _card.Layout(PixelsPerDp(), _compact);
+
+            if (spec is null || _localizer is null)
+            {
+                _card.ShowHint(_localizer);
+
+                return;
+            }
+
+            _card.Show(spec, icon, nodeState, tier, tiers, canLearn, _localizer, free);
+        }
+
+        /// <summary>The node's icon from the book, else the block's placeholder (UI-04c rule 3).</summary>
+        private Sprite IconOf(ContentId id)
+        {
+            Sprite icon = _icons?.For(id);
+
+            return icon != null ? icon : _block != null ? _block.Placeholder : null;
+        }
+
+        /// <summary>
+        /// A cell's tap (UI-04d rule 1): selects the node, in any state, and sends nothing.
+        /// </summary>
+        private void OnCellTapped(ContentId id)
+        {
+            RunState state = _session?.State;
+
+            if (!IsOpen || state is null)
+            {
+                return;
+            }
+
+            _selected = id;
+
+            Draw(state);
+        }
+
+        /// <summary>
+        /// The card's Learn (UI-04d rule 5): one point on the selected node, then the screen redrawn
+        /// with the selection kept.
+        /// </summary>
+        /// <remarks>
+        /// Every condition the card already checked is asked of core again, because
+        /// <c>TakeNode</c> throws for a refused node and a stale card is one frame from being one.
+        /// Spending the last point leaves the screen up; a full tree's leftover points are the
+        /// ticker's <c>SettleFullTree</c>, as before.
+        /// </remarks>
+        private void Learn()
+        {
+            RunState state = _session?.State;
+            ContentId next = NextSelectedNode(state);
+
+            if (!IsOpen || state is null || _progression is null || _selected == default
+                || !state.IsFreePick || state.SkillPoints <= 0 || next == default || !state.IsNodeAvailable(next))
+            {
+                return;
+            }
+
+            _progression.TakeNode(next);
+
+            Draw(state);
+        }
+
+        private ContentId NextSelectedNode(RunState state)
+        {
+            if (state == null)
+                return default;
+            for (int i = 0; i < _skills.Count; i++)
+            {
+                SkillBranchSpec skill = _skills[i];
+                if (skill.Tier(1)[0] != _selected)
+                    continue;
+                int taken = RanksTaken(state, skill);
+                return taken < skill.TierCount ? skill.Tier(taken + 1)[0] : default;
+            }
+            return _selected;
+        }
+
+        private int RanksTaken(RunState state, SkillBranchSpec skill)
+        {
+            int taken = 0;
+            for (int rank = 1; rank <= skill.TierCount; rank++)
+                if (StateOf(state, skill.Tier(rank)[0]) == NodeState.Taken)
+                    taken++;
+            return taken;
+        }
+
+        private void DrawRanked(RunState state, SkillTreeSpec tree)
+        {
+            _skills.Clear();
+            _skillLevels.Clear();
+            foreach (RectTransform column in _branchColumns)
+                column.parent.gameObject.SetActive(false);
+            foreach (SkillBranchSpec branch in tree.Branches)
+            {
+                _skills.Add(branch);
+                _skillLevels.Add(1);
+            }
+            bool choosing = state.PathId == default;
+            ContentId pathId = choosing ? _previewPath : state.PathId;
+            if (pathId != default)
+            {
+                foreach (PathSkillSpec skill in _catalog.Path(pathId).Skills)
+                {
+                    _skills.Add(skill.Ranks);
+                    _skillLevels.Add(skill.UnlockLevel);
+                }
+            }
+            while (_cells.Count < _skills.Count)
+            {
+                TreeNodeButton cell = Instantiate(_cellTemplate, _block.transform);
+                cell.Bind(OnCellTapped);
+                _cells.Add(cell);
+            }
+            var visible = new List<TreeNodeButton>();
+            for (int i = 0; i < _cells.Count; i++)
+            {
+                if (i < _skills.Count)
+                    visible.Add(_cells[i]);
+                else
+                    _cells[i].Hide();
+            }
+            float px = PixelsPerDp();
+            CharacterSpec character = _catalog.Character(state.CharacterId);
+            ContentId volley = _looks.For(character.Id).VolleyNode;
+            if (volley == default && _pathCharacter != null && _pathCharacter.Id == character.Id.Value)
+                volley = _pathCharacter.ToLook().VolleyNode;
+            if (_pathCards != null)
+            {
+                _pathCards.gameObject.SetActive(choosing);
+                if (choosing)
+                {
+                    var cards = (RectTransform)_pathCards.transform;
+                    cards.anchorMin = new Vector2(0f, 1f);
+                    cards.anchorMax = Vector2.one;
+                    cards.pivot = new Vector2(0.5f, 1f);
+                    cards.sizeDelta = new Vector2(-16f * px, 194f * px);
+                    cards.anchoredPosition = new Vector2(0f, -8f * px);
+                    _pathCards.Show(character, _catalog, _icons, _block.Placeholder, _localizer, state.Level,
+                        state.IsPathChoiceOpen, _previewPath, px, PreviewPath, ChoosePreview);
+                }
+            }
+            _block.ArrangeSkills(visible, _skillLevels, choosing ? 204f * px : 0f, px,
+                _localizer, character.NameKey);
+            _pathCards?.transform.SetAsLastSibling();
+            for (int i = 0; i < _skills.Count; i++)
+            {
+                SkillBranchSpec skill = _skills[i];
+                int taken = RanksTaken(state, skill);
+                bool max = taken == skill.TierCount;
+                ContentId next = skill.Tier(max ? taken : taken + 1)[0];
+                bool preview = choosing && i >= tree.Branches.Count;
+                NodeState status = preview ? NodeState.Locked : max ? NodeState.Taken : StateOf(state, next);
+                SkillSpec first = _catalog.Skill(skill.Tier(1)[0]);
+                _cells[i].ShowRanks(first, status, IconOf(first.Id), skill.TierCount, taken,
+                    state.IsFreePick && state.SkillPoints > 0 && !preview, _skillLevels[i], state.Level, _localizer, preview, first.Id == volley);
+                _cells[i].SetSelected(first.Id == _selected);
+                if (first.Id != _selected)
+                    continue;
+                _card.gameObject.SetActive(true);
+                _card.Layout(px, _compact);
+                _card.Show(_catalog.Skill(next), IconOf(first.Id), status, taken, skill.TierCount,
+                    state.SkillPoints > 0 && !preview, _localizer, state.IsFreePick, ranked: true, skillName: first.NameKey);
+                if (!_compact)
+                    _card.LayoutRanked(px);
+            }
+            if (_selected == default)
+            {
+                _card.gameObject.SetActive(true);
+                _card.Layout(px, _compact);
+                _card.ShowHint(_localizer);
+            }
+        }
+
+        private void PreviewPath(int index)
+        {
+            if (!IsOpen || _session.State.PathId != default)
+                return;
+            IReadOnlyList<ContentId> paths = _catalog.Character(_session.State.CharacterId).PathIds;
+            if (index >= paths.Count)
+                return;
+            _previewPath = paths[index];
+            _selected = default;
+            Draw(_session.State);
+        }
+
+        private void ChoosePreview()
+        {
+            RunState state = _session?.State;
+            if (!IsOpen || state == null || !state.IsPathChoiceOpen || _previewPath == default)
+                return;
+            bool candidate = false;
+            foreach (ContentId id in state.PathCandidates)
+                if (id == _previewPath)
+                    candidate = true;
+            if (!candidate)
+                return;
+            _progression.ChoosePath(_previewPath);
+            Draw(state);
+        }
+
+        /// <summary>The pill's count, tinted while there is a point to spend (UI-04b rule 3).</summary>
+        private void WritePoints(int points)
+        {
+            if (_pointsLabel == null)
+            {
+                return;
+            }
+
+            // Always shown (UI-04b rule 5): a drawing run's points are 0, passed in by Draw.
+            _pointsLabel.text = _localizer is null ? PointsKey.ToString() : _localizer.Format(PointsKey, points);
+            _pointsLabel.color = points > 0 ? Palette.Available : Color.white;
         }
 
         /// <summary>
@@ -519,9 +1010,10 @@ namespace Soulvail.Game.Presentation
 
                     for (int i = 0; i < tier.Count; i++)
                     {
-                        TreeNodeView cell = Instantiate(_cellTemplate, parent);
+                        TreeNodeButton cell = Instantiate(_cellTemplate, parent);
 
                         cell.name = $"Cell{b}_{t}_{i}";
+                        cell.Bind(OnCellTapped);
                         cell.Hide();
 
                         _cells.Add(cell);
@@ -531,108 +1023,238 @@ namespace Soulvail.Game.Presentation
         }
 
         /// <summary>
-        /// Lays each branch out down its own column: one row per tier, the tier's nodes side by side
-        /// (rule 4), shrinking to fit (rule 9).
+        /// The header, the block under it and every word on the screen, in dp (UI-03c rules 5, 9).
         /// </summary>
         /// <remarks>
-        /// <para>
-        /// Here rather than in the prefab for <c>HudPresenter.Place</c>'s two reasons, and a third
-        /// this screen adds: a Scale-With-Screen-Size canvas measures in reference pixels, so a
-        /// 44 dp cell authored as 44 of those is a different physical size on every phone; twenty-
-        /// seven rects that have to agree about where each other are is twenty-seven chances to
-        /// overlap; and the cells do not exist at author time at all, being clones made on first
-        /// open.
-        /// </para>
-        /// <para>
-        /// <b>Both float doors fall back to a value rather than leaving the layout alone, and that
-        /// is the opposite of <c>PausePresenter.Place</c> on purpose.</b> There is no authored layout
-        /// to fall back to: every cell is a clone that starts life on the template's rect, so
-        /// "leave it alone" is twenty-seven cells stacked on top of each other. The two fall back
-        /// differently because the fields differ — a cell <em>height</em> has no honest zero, so it
-        /// takes <see cref="DefaultCellHeightDp"/> (<c>FirstActiveHint.Dwell</c>'s answer), while a
-        /// <em>gap</em> does, so an unusable one is 0 and the grid is cells touching, which is a
-        /// layout rather than a fault.
-        /// </para>
+        /// The prefab authored these in reference units of a 1920×1080 landscape canvas, which on a
+        /// 9:20 phone ran the header past the safe area while the cells, already in dp, shrank to
+        /// fit. Placed here so the whole screen is one unit.
+        /// The columns hang from the header's bottom edge, so a cell can never run under it.
         /// </remarks>
-        private void Layout(SkillTreeSpec tree)
+        private void PlaceChrome()
         {
-            if (_cells.Count == 0)
+            float px = PixelsPerDp();
+            Rect safeRect = _frame != null && _frame.parent is RectTransform safeArea ? safeArea.rect : default;
+
+            // An unmeasured safe area keeps the landscape layout, as it keeps the full card.
+            _portrait = float.IsFinite(safeRect.width) && safeRect.width > 0f && safeRect.height > safeRect.width;
+
+            float margin = (_portrait ? PortraitSideDp : HeaderMarginDp) * px;
+            float header = HeaderHeightDp * px;
+
+            float top = FrameTopMarginDp * px;
+            float gap = PieceGapDp * px;
+            float closeSize = CloseSizeDp * px;
+            float pillWidth = PillWidthDp * px;
+            float ribbonWidth = RibbonWidthDp * px;
+            float ribbonHeight = RibbonHeightDp * px;
+
+            // UI-04b rule 1: the frame fills the safe area less its margins.
+            if (_frame != null)
             {
-                return;
+                _frame.anchorMin = Vector2.zero;
+                _frame.anchorMax = Vector2.one;
+                _frame.offsetMin = new Vector2(margin, margin);
+                _frame.offsetMax = new Vector2(-margin, -top);
+
+                SetBorder(_frame, PanelBorderPx, FrameBorderDp * px);
             }
 
-            float pxPerDp = PixelsPerDp();
-            float gapPx = CellGap * pxPerDp;
-            float wantedPx = CellHeight * pxPerDp;
+            // The header pieces sit on the frame's top edge: Close and the pill from the right, the
+            // ribbon centred unless the pill would run under it (rules 2 to 4).
+            float closeX = -(margin + gap + (closeSize / 2f));
+            float pillRight = -(margin + gap + closeSize + gap);
 
-            int index = 0;
-
-            for (int b = 0; b < tree.Branches.Count; b++)
+            if (_close != null && _close.transform is RectTransform close)
             {
-                SkillBranchSpec branch = tree.Branches[b];
-                RectTransform column = ColumnRect(b);
+                PlaceOnEdge(close, 1f, 0.5f, new Vector2(closeSize, closeSize), new Vector2(closeX, -top));
+            }
 
-                float rowPx = RowHeight(column, branch.TierCount, wantedPx, gapPx);
+            if (_closeLabel != null)
+            {
+                _closeLabel.fontSize = HeaderTextDp * px;
+            }
 
-                for (int t = 1; t <= branch.TierCount; t++)
+            if (_pill != null)
+            {
+                PlaceOnEdge(_pill, 1f, 1f, new Vector2(pillWidth, PillHeightDp * px), new Vector2(pillRight, -top));
+                SetBorder(_pill, PillBorderPx, PillHeightDp * px / 2f);
+            }
+
+            if (_pillIcon != null)
+            {
+                float iconSize = PillIconDp * px;
+
+                _pillIcon.anchorMin = new Vector2(0f, 0.5f);
+                _pillIcon.anchorMax = new Vector2(0f, 0.5f);
+                _pillIcon.pivot = new Vector2(0f, 0.5f);
+                _pillIcon.sizeDelta = new Vector2(iconSize, iconSize);
+                _pillIcon.anchoredPosition = new Vector2(PillPadDp * px, 0f);
+            }
+
+            if (_pointsLabel != null)
+            {
+                RectTransform count = _pointsLabel.rectTransform;
+
+                count.anchorMin = Vector2.zero;
+                count.anchorMax = Vector2.one;
+                count.offsetMin = new Vector2((PillPadDp + PillIconDp + PieceGapDp) * px, 0f);
+                count.offsetMax = new Vector2(-PillPadDp * px, 0f);
+                _pointsLabel.fontSize = PillTextDp * px;
+                _pointsLabel.alignment = TextAlignmentOptions.Center;
+            }
+
+            if (_ribbon != null)
+            {
+                float width = _ribbon.parent is RectTransform safe ? safe.rect.width : 0f;
+                float shift = 0f;
+
+                if (float.IsFinite(width) && width > 0f)
                 {
-                    IReadOnlyList<ContentId> tier = branch.Tier(t);
+                    // Keep the ribbon's right edge a gap short of the pill's left one.
+                    float pillLeftFromRight = -pillRight + pillWidth + gap;
 
-                    // A tier is a row and its nodes share that row's width in equal shares
-                    // (M3-02a rule 7): CH §5's one-node-a-tier drawing is one case of this, not the
-                    // shape the game ships.
-                    float share = 1f / tier.Count;
-
-                    for (int i = 0; i < tier.Count; i++)
-                    {
-                        if (index >= _cells.Count)
-                        {
-                            return;
-                        }
-
-                        if (_cells[index].transform is RectTransform rect)
-                        {
-                            rect.anchorMin = new Vector2(i * share, 1f);
-                            rect.anchorMax = new Vector2((i + 1) * share, 1f);
-                            rect.pivot = new Vector2(0.5f, 1f);
-
-                            // Stretched across its share of the column and inset by the gap, so the
-                            // column's own width is the prefab's business and never arithmetic here.
-                            rect.sizeDelta = new Vector2(-gapPx, rowPx);
-                            rect.anchoredPosition = new Vector2(0f, -(t - 1) * (rowPx + gapPx));
-                        }
-
-                        index++;
-                    }
+                    shift = Mathf.Min(0f, (width / 2f) - pillLeftFromRight - (ribbonWidth / 2f));
                 }
+
+                PlaceOnEdge(_ribbon, 0.5f, 0.5f, new Vector2(ribbonWidth, ribbonHeight), new Vector2(shift, -top));
+                SetBorder(_ribbon, RibbonBorderPx, ribbonHeight * RibbonBorderPx / RibbonSpriteHeightPx);
+            }
+
+            if (_titleLabel != null)
+            {
+                RectTransform title = _titleLabel.rectTransform;
+
+                title.anchorMin = Vector2.zero;
+                title.anchorMax = Vector2.one;
+                title.offsetMin = new Vector2(RibbonTextInsetDp * px, 0f);
+                title.offsetMax = new Vector2(-RibbonTextInsetDp * px, 0f);
+                _titleLabel.fontSize = RibbonTextDp * px;
+                _titleLabel.alignment = TextAlignmentOptions.Center;
+            }
+
+            if (_emptyLabel != null)
+            {
+                RectTransform empty = _emptyLabel.rectTransform;
+
+                empty.anchorMin = new Vector2(0f, 0.5f);
+                empty.anchorMax = new Vector2(1f, 0.5f);
+                empty.sizeDelta = new Vector2(-2f * margin, header);
+                _emptyLabel.fontSize = HeaderTextDp * px;
+            }
+
+            // The block fills the frame's content area, less the room UI-04d's card takes under
+            // it (UI-04c rule 10); everything inside it is the block's to place.
+            if (_block != null && _block.transform is RectTransform grid)
+            {
+                float inset = margin + (ContentInsetDp * px);
+                float safeHeight = safeRect.height;
+
+                // A safe area too short for the block over the full card gets the compact one
+                // (UI-07d); an unmeasured one keeps the full card.
+                _compact = float.IsFinite(safeHeight) && safeHeight > 0f && safeHeight / px < CompactBelowDp;
+                _block.Compact = _compact;
+
+                float bottom = _compact ? margin + (CompactBottomDp * px) : inset;
+                float cardHeight = (_compact ? TreeDetailCard.CompactHeightDp : TreeDetailCard.HeightDp) * px;
+                float above = _compact
+                    ? bottom + cardHeight + (CompactGapDp * px)
+                    : inset + (CardSpaceDp * px);
+                float below = _compact
+                    ? top + (ribbonHeight / 2f) + (CompactTopGapDp * px)
+                    : top + (ribbonHeight / 2f) + margin;
+
+                if (_card != null && _card.transform is RectTransform card)
+                {
+                    card.anchorMin = new Vector2(0f, 0f);
+                    card.anchorMax = new Vector2(1f, 0f);
+                    card.pivot = new Vector2(0.5f, 0f);
+                    card.offsetMin = new Vector2(inset, bottom);
+                    card.offsetMax = new Vector2(-inset, bottom + cardHeight);
+                }
+
+                grid.anchorMin = Vector2.zero;
+                grid.anchorMax = Vector2.one;
+                grid.offsetMin = new Vector2(inset, above);
+                grid.offsetMax = new Vector2(-inset, -below);
             }
         }
 
         /// <summary>
-        /// How tall one tier's row may be: what it wants, or what the column has room for (rule 9).
+        /// In portrait, shrinks the block's rect to what <c>TreeBlockView.Arrange</c> drew in it and
+        /// centres that in the band between the header and the card (UI-08e rule 2).
         /// </summary>
         /// <remarks>
-        /// A column with no height yet — an undressed prefab, or a canvas that has never been
-        /// through a layout pass — keeps the wanted height rather than collapsing to nothing, which
-        /// is the difference between a screen that is too small and a screen that is not there.
+        /// A tall phone leaves the band twice the height the tiles need, and the block hangs
+        /// everything from its top edge, so without this the class plate ends half a screen above the
+        /// card. Measured from the block's own children rather than re-derived, so the block's
+        /// arithmetic stays in <c>TreeBlockView</c>; everything in it is anchored to its top, so
+        /// moving both edges by the same amount moves the drawing and does not re-flow it.
         /// </remarks>
-        private static float RowHeight(RectTransform column, int rows, float wantedPx, float gapPx)
+        private void FitBlockToContent(float px)
         {
-            if (column == null || rows <= 0)
+            if (_block == null || _block.transform is not RectTransform grid)
             {
-                return wantedPx;
+                return;
             }
 
-            float available = column.rect.height;
+            Rect band = grid.rect;
+            float lowest = band.yMax;
+            var corners = new Vector3[4];
 
-            if (!float.IsFinite(available) || available <= 0f)
+            for (int i = 0; i < grid.childCount; i++)
             {
-                return wantedPx;
+                if (grid.GetChild(i) is not RectTransform child || !child.gameObject.activeSelf)
+                {
+                    continue;
+                }
+
+                child.GetWorldCorners(corners);
+
+                for (int c = 0; c < corners.Length; c++)
+                {
+                    lowest = Mathf.Min(lowest, grid.InverseTransformPoint(corners[c]).y);
+                }
             }
 
-            float fitted = (available - ((rows - 1) * gapPx)) / rows;
+            float content = band.yMax - lowest;
 
-            return float.IsFinite(fitted) && fitted > 0f && fitted < wantedPx ? fitted : wantedPx;
+            if (!float.IsFinite(content) || content <= 0f || content >= band.height - (PortraitCardGapDp * px))
+            {
+                return;
+            }
+
+            float spare = (band.height - content) / 2f;
+
+            grid.offsetMin = new Vector2(grid.offsetMin.x, grid.offsetMin.y + spare);
+            grid.offsetMax = new Vector2(grid.offsetMax.x, grid.offsetMax.y - spare);
+        }
+
+        /// <summary>
+        /// A header piece hung from the safe area's top edge at horizontal anchor
+        /// <paramref name="anchorX"/>, vertically centred on <paramref name="position"/>'s y.
+        /// </summary>
+        private static void PlaceOnEdge(RectTransform rect, float anchorX, float pivotX, Vector2 size, Vector2 position)
+        {
+            rect.anchorMin = new Vector2(anchorX, 1f);
+            rect.anchorMax = new Vector2(anchorX, 1f);
+            rect.pivot = new Vector2(pivotX, 0.5f);
+            rect.sizeDelta = size;
+            rect.anchoredPosition = position;
+        }
+
+        /// <summary>
+        /// Draws a sliced sprite's border <paramref name="wanted"/> canvas units wide: the border is
+        /// <paramref name="borderPx"/> sprite pixels, so this is the multiplier that scales it to dp.
+        /// </summary>
+        private static void SetBorder(RectTransform rect, float borderPx, float wanted)
+        {
+            var image = rect.GetComponent<Image>();
+
+            if (image != null && wanted > 0f)
+            {
+                image.pixelsPerUnitMultiplier = borderPx / wanted;
+            }
         }
 
         private void WriteBranchLabels(SkillTreeSpec tree)
@@ -744,7 +1366,17 @@ namespace Soulvail.Game.Presentation
             _root.alpha = 1f;
             _root.blocksRaycasts = true;
             _root.interactable = true;
+
+            if (_back is null)
+            {
+                _back = new InputAction("TreeBack", InputActionType.Button, BackBinding);
+                _back.performed += OnBack;
+            }
+
+            _back.Enable();
         }
+
+        private void OnBack(InputAction.CallbackContext context) => Close();
 
         private void HideScreen()
         {
@@ -756,6 +1388,8 @@ namespace Soulvail.Game.Presentation
             _root.alpha = 0f;
             _root.blocksRaycasts = false;
             _root.interactable = false;
+
+            _back?.Disable();
         }
 
         /// <summary><see cref="_cellHeightDp"/> with the Inspector field's mistakes answered.</summary>
@@ -771,6 +1405,11 @@ namespace Soulvail.Game.Presentation
         /// </summary>
         private float PixelsPerDp()
         {
+            if (_pxPerDpOverride > 0f)
+            {
+                return _pxPerDpOverride;
+            }
+
             var canvas = GetComponentInParent<Canvas>();
             float scale = canvas != null && canvas.scaleFactor > 0f ? canvas.scaleFactor : 1f;
 

@@ -765,7 +765,6 @@ public sealed class LevelUpPresenterTests
 
         _session.OpenLevelUp();
 
-        Assert.That(_spy.Count<OverflowGranted>(), Is.EqualTo(1), "the pick was not spent on Overflow.");
         Assert.That(_spy.Count<OfferPresented>(), Is.Zero, "a full tree drew cards.");
 
         // Silent and instant: GD §13.1's pause exists to let someone *choose*, and a card with one
@@ -1535,7 +1534,7 @@ public sealed class LevelUpPresenterTests
             // is in another assembly.
             new XpCurve(20f, 12f, 1.4f),
             new[] { new RosterEntry(new ContentId(HuskId), 1) },
-            new[] { new ContentId(ArenaId) },
+            new[] { new ArenaEntry(new ContentId(ArenaId)) },
 
             // GD §13.4's Vigil in the pool and never scheduled: a run holds it only when StartRun
             // restores it, which is Vigil_TheScreenDrawsTwoCards and nothing else.

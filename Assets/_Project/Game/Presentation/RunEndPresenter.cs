@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using Soulvail.Core.Content;
 using Soulvail.Core.Events;
 using Soulvail.Core.Ports;
 using Soulvail.Game.Adapters;
 using Soulvail.Game.Composition;
+using Soulvail.Game.Controls;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -99,8 +101,8 @@ namespace Soulvail.Game.Presentation
         private static readonly LocKey TitleKey = new LocKey("ui.death.title");
 
         /// <summary>
-        /// <em>"Tap to return"</em> — now the exit button's label rather than an instruction under a
-        /// full-screen tap (rules 3, 9).
+        /// <em>"Home"</em> — the exit button's label rather than an instruction under a full-screen
+        /// tap (rules 3, 9); it read "Tap to return" until UI-09c.
         /// </summary>
         private static readonly LocKey ReturnKey = new LocKey("ui.death.hint");
 
@@ -112,6 +114,47 @@ namespace Soulvail.Game.Presentation
 
         /// <summary>What the two of them are worth, in Soul Shards.</summary>
         private static readonly LocKey ShardsKey = new LocKey("ui.runend.shards");
+
+        /// <summary><em>"{0} cleared!"</em> — a finished place's title, with its name (UI-11d rule 4).</summary>
+        private static readonly LocKey FinishedKey = new LocKey("ui.runend.finished");
+
+        /// <summary><em>"New place: {0}"</em> — the line under the title when a finish opened one (rule 5).</summary>
+        private static readonly LocKey OpenedKey = new LocKey("ui.runend.opened");
+
+        // The column, in dp (UI-08e rule 3): centred on the safe area, no wider than its width less a
+        // side. Guesses until a phone exists — ledger row 4.
+        private const float ColumnSideDp = 16f;
+        private const float ColumnMaxWidthDp = 360f;
+        private const float TitleTextDp = 40f;
+        private const float RowHeightDp = 44f;
+        private const float RowTextDp = 22f;
+        private const float ShardTextDp = 28f;
+        private const float RowGapDp = 8f;
+        private const float TitleGapDp = 16f;
+        private const float ReturnGapDp = 24f;
+        private const float ReturnMaxWidthDp = 280f;
+        private const float ReturnHeightDp = 56f;
+        private const float ReturnTextDp = 22f;
+
+        /// <summary>A row's word takes this share of its width, its number the rest.</summary>
+        private const float LabelShare = 0.6f;
+
+        // The stone popup, its emblem and ribbon, and the rows' pills (UI-09c rules 1–6), in dp.
+        private const float FrameSideDp = 24f;
+        private const float FrameBottomDp = 24f;
+        private const float FrameBorderDp = 32f;
+        private const float RibbonExtraDp = 48f;
+        private const float RibbonHeightDp = 72f;
+        private const float EmblemDp = 96f;
+        private const float EmblemOverlapDp = 16f;
+        private const float IconDp = 28f;
+        private const float IconInsetDp = 12f;
+        private const float IconGapDp = 8f;
+        private const float FigureInsetDp = 16f;
+        private const float GlowAlpha = 0.6f;
+
+        /// <summary><c>Popup_Panel</c>'s border, in sprite pixels.</summary>
+        private const float PanelBorderPx = 110f;
 
         [Tooltip("The whole screen, switched between alpha 0 and 1. No fade — the run is already " +
                  "stopped and a tween here would be a second clock (rule 4).")]
@@ -126,7 +169,7 @@ namespace Soulvail.Game.Presentation
         [Tooltip("\"You died\", written from ui.death.title in Start.")]
         [SerializeField] private TMP_Text _title;
 
-        [Tooltip("\"Tap to return\" on the exit button, written from ui.death.hint in Start.")]
+        [Tooltip("\"Home\" on the exit button, written from ui.death.hint in Start.")]
         [SerializeField] private TMP_Text _returnLabel;
 
         [Tooltip("\"Depth\", written from ui.runend.depth in Start.")]
@@ -138,11 +181,12 @@ namespace Soulvail.Game.Presentation
         [Tooltip("\"Soul Shards\", written from ui.runend.shards in Start.")]
         [SerializeField] private TMP_Text _shardLabel;
 
-        [Tooltip("How deep the run got, off ShardsAwarded.DeepestStage. Palette.Neutral — a fact " +
-                 "about the run rather than the reward (rule 6).")]
+        [Tooltip("How deep the run got, off ShardsAwarded.DeepestStage. Palette.HudText — a fact " +
+                 "about the run rather than the reward, and the grey cannot be read on a dark pill " +
+                 "(UI-09c rule 4).")]
         [SerializeField] private TMP_Text _depth;
 
-        [Tooltip("How many bosses it killed, off ShardsAwarded.BossesKilled. Palette.Neutral, for " +
+        [Tooltip("How many bosses it killed, off ShardsAwarded.BossesKilled. Palette.HudText, for " +
                  "the same reason.")]
         [SerializeField] private TMP_Text _bosses;
 
@@ -150,10 +194,63 @@ namespace Soulvail.Game.Presentation
                  "and this is its first reader (rule 6).")]
         [SerializeField] private TMP_Text _shards;
 
+        [Tooltip("The stone popup: Popup_Panel, sliced, holding the ribbon's lower half, the rows " +
+                 "and the exit (UI-09c rule 1).")]
+        [SerializeField] private Image _frame;
+
+        [Tooltip("The emblem above the ribbon: cracked for a death, the laurel for a finish (rule 3).")]
+        [SerializeField] private Image _emblem;
+
+        [Tooltip("The title ribbon, centred on the frame's top edge; the title sits on it (rule 2).")]
+        [SerializeField] private Image _ribbon;
+
+        [Tooltip("RunEnd_Glow behind the payout, tinted Palette.Essence (rule 5; UI-09d).")]
+        [SerializeField] private Image _shardGlow;
+
+        [Tooltip("Icon_Stage, on the Depth row's pill.")]
+        [SerializeField] private Image _depthIcon;
+
+        [Tooltip("Icon_BossKill, on the Bosses row's pill.")]
+        [SerializeField] private Image _bossIcon;
+
+        [Tooltip("Icon_SoulShard, on the Soul Shards row's pill.")]
+        [SerializeField] private Image _shardIcon;
+
+        [Tooltip("Icon_PlaceOpened, left of the \"New place\" line and shown with it (rule 6).")]
+        [SerializeField] private Image _openedIcon;
+
+        [Tooltip("RunEnd_RibbonDefeat, the grey ribbon a death draws.")]
+        [SerializeField] private Sprite _ribbonDefeat;
+
+        [Tooltip("RunEnd_RibbonVictory, the gold ribbon a finish swaps in.")]
+        [SerializeField] private Sprite _ribbonVictory;
+
+        [Tooltip("RunEnd_EmblemDefeat, the cracked emblem a death draws.")]
+        [SerializeField] private Sprite _emblemDefeat;
+
+        [Tooltip("RunEnd_EmblemVictory, the laurel a finish swaps in.")]
+        [SerializeField] private Sprite _emblemVictory;
+
         private SceneLoader _loader;
         private ILocalizer _localizer;
+        private ContentCatalog _catalog;
 
         private IDisposable _awardSubscription;
+        private IDisposable _finishSubscription;
+
+        /// <summary>
+        /// The "New place" line, built in <see cref="Start"/> beside the title rather than authored on
+        /// the prefab (UI-11d's table lists no prefab). Null until then, and hidden unless a finish
+        /// opened a place.
+        /// </summary>
+        private TMP_Text _opened;
+
+        /// <summary>The title's colour as the prefab dressed it, which a death goes back to.</summary>
+        /// <remarks>Nullable so the class still carries no serialized-colour-typed field (rule 6).</remarks>
+        private Color? _titleColor;
+
+        /// <summary>Whether <see cref="_opened"/> is drawn, which <see cref="LayOut"/> makes room for.</summary>
+        private bool _showsOpened;
 
         /// <summary>
         /// The exit has been hit and the scene load has not answered yet.
@@ -167,8 +264,23 @@ namespace Soulvail.Game.Presentation
         /// </remarks>
         private bool _leaving;
 
+        /// <summary>Canvas units to the dp when set above 0, else read from the screen (UI-08e).</summary>
+        private float _pxPerDpOverride;
+
         /// <summary>Whether the screen is currently up. The one read a test needs.</summary>
         public bool IsShown => _root != null && _root.alpha > 0f;
+
+        /// <summary>
+        /// Lays the screen out with <paramref name="canvasUnitsPerDp"/> instead of the screen's own:
+        /// what a device would have, for a layout check — <c>TreeViewPresenter</c>'s seam (UI-07d
+        /// rule 4). Zero or less goes back to the screen's.
+        /// </summary>
+        public void UsePixelsPerDp(float canvasUnitsPerDp)
+        {
+            _pxPerDpOverride = float.IsFinite(canvasUnitsPerDp) && canvasUnitsPerDp > 0f ? canvasUnitsPerDp : 0f;
+
+            LayOut();
+        }
 
         /// <param name="hub">The run's event hub. Subscribed for this component's life.</param>
         /// <param name="loader">Where the exit goes. The only thing this screen asks of the app.</param>
@@ -185,10 +297,14 @@ namespace Soulvail.Game.Presentation
         /// button handler is wired here for the same reason and dropped in the same place.
         /// </remarks>
         [Inject]
-        public void Construct(DomainEventHub hub, SceneLoader loader, ILocalizer localizer)
+        public void Construct(DomainEventHub hub, SceneLoader loader, ILocalizer localizer, ContentCatalog catalog)
         {
             _loader = loader ?? throw new ArgumentNullException(nameof(loader));
             _localizer = localizer;
+
+            // Allowed to be null, like the localizer: without it a finish keeps the death title
+            // rather than throwing on a run that has already ended.
+            _catalog = catalog;
 
             if (hub is null)
             {
@@ -200,6 +316,11 @@ namespace Soulvail.Game.Presentation
             // carries no number.
             _awardSubscription?.Dispose();
             _awardSubscription = hub.Subscribe<ShardsAwarded>(OnShardsAwarded);
+
+            // The one addition (UI-11d): ModeFinished follows ShardsAwarded in the same tick and
+            // re-dresses the screen that event just opened. Still no RunEnded and no PlayerDied.
+            _finishSubscription?.Dispose();
+            _finishSubscription = hub.Subscribe<ModeFinished>(OnModeFinished);
 
             Wire(_return, ReturnToMenu);
         }
@@ -242,6 +363,12 @@ namespace Soulvail.Game.Presentation
 
             Tint();
 
+            if (_title != null)
+            {
+                _titleColor = _title.color;
+                _opened = BuildOpenedLine(_title, _return.transform.parent);
+            }
+
             // Down whatever the prefab was left dressed as, so a screen someone was editing cannot
             // ship covering the arena — HudPresenter's argument for its death panel, inherited with
             // the rest of the path.
@@ -257,6 +384,8 @@ namespace Soulvail.Game.Presentation
         {
             _awardSubscription?.Dispose();
             _awardSubscription = null;
+            _finishSubscription?.Dispose();
+            _finishSubscription = null;
 
             Unwire(_return, ReturnToMenu);
         }
@@ -276,6 +405,28 @@ namespace Soulvail.Game.Presentation
             Draw(_bosses, evt.BossesKilled);
             Draw(_shards, evt.Total);
 
+            // A death's dressing, every time: a finish re-dresses it from ModeFinished, which follows.
+            Write(_title, TitleKey);
+
+            if (_title != null && _titleColor.HasValue)
+            {
+                _title.color = _titleColor.Value;
+            }
+
+            _showsOpened = false;
+
+            if (_opened != null)
+            {
+                _opened.gameObject.SetActive(false);
+            }
+
+            if (_openedIcon != null)
+            {
+                _openedIcon.gameObject.SetActive(false);
+            }
+
+            Dress(_emblemDefeat, _ribbonDefeat);
+
             // Armed on the way up rather than left as the prefab was dressed, so a screen opened a
             // second time — which no run can do, and a test can — is not opened dead.
             _leaving = false;
@@ -286,6 +437,99 @@ namespace Soulvail.Game.Presentation
             }
 
             Show();
+        }
+
+        /// <summary>
+        /// The place is finished: the title says so on the gold ribbon under the laurel (UI-11d rule 4,
+        /// UI-09c rule 3), and a place this one opens gets a line under it (rule 5).
+        /// </summary>
+        /// <remarks>
+        /// The title stays <see cref="Palette.HudText"/>: the gold is the ribbon's now, and gold text
+        /// on a gold ribbon cannot be read (UI-09c supersedes UI-11d's gold title). A mode the catalog
+        /// cannot name keeps the death dressing: a screen that says the wrong place was cleared is
+        /// worse than one that is plain.
+        /// </remarks>
+        private void OnModeFinished(ModeFinished evt)
+        {
+            if (_catalog is null || !_catalog.TryGetMode(evt.ModeId, out ModeSpec mode))
+            {
+                return;
+            }
+
+            if (_title != null)
+            {
+                _title.text = Format(FinishedKey, Name(mode));
+                _title.color = Palette.HudText;
+            }
+
+            Dress(_emblemVictory, _ribbonVictory);
+
+            IReadOnlyList<ModeSpec> modes = _catalog.Modes;
+
+            for (int i = 0; i < modes.Count; i++)
+            {
+                if (modes[i].IsListed && modes[i].UnlockedBy == evt.ModeId)
+                {
+                    if (_opened != null)
+                    {
+                        _opened.text = Format(OpenedKey, Name(modes[i]));
+                        _opened.gameObject.SetActive(true);
+                        _showsOpened = true;
+
+                        if (_openedIcon != null)
+                        {
+                            _openedIcon.gameObject.SetActive(true);
+                        }
+                    }
+
+                    break;
+                }
+            }
+
+            LayOut();
+        }
+
+        /// <summary>The emblem and the ribbon as one pair: the defeat one or the victory one (rule 3).</summary>
+        private void Dress(Sprite emblem, Sprite ribbon)
+        {
+            if (_emblem != null && emblem != null)
+            {
+                _emblem.sprite = emblem;
+            }
+
+            if (_ribbon != null && ribbon != null)
+            {
+                _ribbon.sprite = ribbon;
+            }
+        }
+
+        private string Name(ModeSpec mode) =>
+            _localizer is null ? mode.NameKey.ToString() : _localizer.Get(mode.NameKey);
+
+        /// <summary>A key with one argument; the bare key when there is no localizer.</summary>
+        private string Format(LocKey key, string argument) =>
+            _localizer is null ? key.ToString() : _localizer.Format(key, argument);
+
+        /// <summary>
+        /// The "New place" line, in the title's font, built here because the prefab was not in
+        /// UI-11d's table. A child of the safe area rather than of the title, which sits on the ribbon
+        /// since UI-09c. Off until a finish opens a place.
+        /// </summary>
+        private static TMP_Text BuildOpenedLine(TMP_Text title, Transform parent)
+        {
+            var go = new GameObject("Opened", typeof(RectTransform));
+
+            go.transform.SetParent(parent, false);
+
+            TextMeshProUGUI text = go.AddComponent<TextMeshProUGUI>();
+
+            text.font = title.font;
+            text.fontSharedMaterial = title.fontSharedMaterial;
+            text.color = Palette.Neutral;
+            text.raycastTarget = false;
+            go.SetActive(false);
+
+            return text;
         }
 
         /// <summary>
@@ -386,7 +630,8 @@ namespace Soulvail.Game.Presentation
 
         /// <summary>
         /// GD §16.4 on the three numbers: the reward is <see cref="Palette.Essence"/>, the two facts
-        /// about the run are <see cref="Palette.Neutral"/> (rule 6).
+        /// about the run are <see cref="Palette.HudText"/> on their dark pills (UI-09c rule 4; they were
+        /// <see cref="Palette.Neutral"/> on the bare scrim), and the words are <see cref="Palette.HudCaption"/>.
         /// </summary>
         /// <remarks>
         /// <para>
@@ -411,12 +656,28 @@ namespace Soulvail.Game.Presentation
 
             if (_depth != null)
             {
-                _depth.color = Palette.Neutral;
+                _depth.color = Palette.HudText;
             }
 
             if (_bosses != null)
             {
-                _bosses.color = Palette.Neutral;
+                _bosses.color = Palette.HudText;
+            }
+
+            foreach (TMP_Text word in new[] { _depthLabel, _bossLabel, _shardLabel })
+            {
+                if (word != null)
+                {
+                    word.color = Palette.HudCaption;
+                }
+            }
+
+            if (_shardGlow != null)
+            {
+                Color glow = Palette.Essence;
+
+                glow.a = GlowAlpha;
+                _shardGlow.color = glow;
             }
         }
 
@@ -432,6 +693,10 @@ namespace Soulvail.Game.Presentation
             {
                 return;
             }
+
+            // Laid out on the way up, because the safe area is read here and the screen is
+            // invisible until now.
+            LayOut();
 
             _root.alpha = 1f;
             _root.blocksRaycasts = true;
@@ -456,6 +721,252 @@ namespace Soulvail.Game.Presentation
             _root.alpha = 0f;
             _root.blocksRaycasts = false;
             _root.interactable = false;
+        }
+
+        /// <summary>
+        /// The stone popup centred in the safe area (UI-09c rules 1, 2, 4–7): the emblem over the
+        /// ribbon on the frame's top edge, then the "New place" line when there is one, the three rows
+        /// on their pills, and the exit — the column no wider than the safe width less
+        /// <see cref="ColumnSideDp"/> and the frame's sides, in dp.
+        /// </summary>
+        /// <remarks>
+        /// The prefab authored these in reference units of a 1920 × 1080 canvas; every piece hangs
+        /// from the safe area's centre, so the popup is centred on the part of the screen a thumb can
+        /// reach. The frame's sides come out of the same safe width as the column, so the stone stays
+        /// inside a 360 dp phone too (rule 8).
+        /// </remarks>
+        private void LayOut()
+        {
+            if (_return == null || _return.transform.parent is not RectTransform safe)
+            {
+                return;
+            }
+
+            float px = PixelsPerDp();
+            Rect area = safe.rect;
+
+            if (!float.IsFinite(px) || px <= 0f || !float.IsFinite(area.width) || area.width <= 0f)
+            {
+                return;
+            }
+
+            float width = Mathf.Min(area.width - (2f * (ColumnSideDp + FrameSideDp) * px), ColumnMaxWidthDp * px);
+            float row = RowHeightDp * px;
+            float rowGap = RowGapDp * px;
+            float exit = ReturnHeightDp * px;
+            float halfRibbon = RibbonHeightDp * px / 2f;
+            float opened = _showsOpened && _opened != null ? row + rowGap : 0f;
+            float frame = halfRibbon + (TitleGapDp * px) + opened + (3f * row) + (2f * rowGap) + (ReturnGapDp * px) + exit + (FrameBottomDp * px);
+
+            Vector2 centre = area.center;
+            float frameTop = centre.y + (frame / 2f);
+            float wide = width + (2f * FrameSideDp * px);
+
+            if (_frame != null)
+            {
+                Place(_frame.rectTransform, new Vector2(wide, frame), centre);
+                _frame.type = Image.Type.Sliced;
+                _frame.pixelsPerUnitMultiplier = PanelBorderPx / (FrameBorderDp * px);
+            }
+
+            if (_ribbon != null)
+            {
+                Place(_ribbon.rectTransform, new Vector2(width + (RibbonExtraDp * px), RibbonHeightDp * px), new Vector2(centre.x, frameTop));
+                _ribbon.type = Image.Type.Sliced;
+                HudLayout.FitSlices(_ribbon);
+            }
+
+            if (_emblem != null)
+            {
+                float emblem = EmblemDp * px;
+                float bottom = frameTop + halfRibbon - (EmblemOverlapDp * px);
+
+                Place(_emblem.rectTransform, new Vector2(emblem, emblem), new Vector2(centre.x, bottom + (emblem / 2f)));
+                _emblem.preserveAspect = true;
+            }
+
+            if (_title != null)
+            {
+                RectTransform rect = _title.rectTransform;
+
+                rect.anchorMin = Vector2.zero;
+                rect.anchorMax = Vector2.one;
+                rect.pivot = new Vector2(0.5f, 0.5f);
+                rect.offsetMin = Vector2.zero;
+                rect.offsetMax = Vector2.zero;
+                Size(_title, TitleTextDp * px, TextAlignmentOptions.Center);
+            }
+
+            float top = frameTop - halfRibbon - (TitleGapDp * px);
+
+            if (opened > 0f)
+            {
+                PlaceOpened(centre.x, top - (row / 2f), width, row, px);
+                top -= opened;
+            }
+
+            PlaceRow(_depthLabel, _depth, _depthIcon, RowTextDp, centre.x, top, width, row, px);
+            top -= row + rowGap;
+
+            PlaceRow(_bossLabel, _bosses, _bossIcon, RowTextDp, centre.x, top, width, row, px);
+            top -= row + rowGap;
+
+            PlaceRow(_shardLabel, _shards, _shardIcon, ShardTextDp, centre.x, top, width, row, px);
+            PlaceGlow(width, row, px);
+            top -= row + (ReturnGapDp * px);
+
+            if (_return.transform is RectTransform button)
+            {
+                Place(button, new Vector2(Mathf.Min(width, ReturnMaxWidthDp * px), exit), new Vector2(centre.x, top - (exit / 2f)));
+                HudLayout.FitSlices(_return.targetGraphic as Image);
+            }
+
+            if (_returnLabel != null)
+            {
+                RectTransform label = _returnLabel.rectTransform;
+
+                label.anchorMin = Vector2.zero;
+                label.anchorMax = Vector2.one;
+                label.pivot = new Vector2(0.5f, 0.5f);
+                label.offsetMin = Vector2.zero;
+                label.offsetMax = Vector2.zero;
+                Size(_returnLabel, ReturnTextDp * px, TextAlignmentOptions.Center);
+            }
+        }
+
+        /// <summary>
+        /// The "New place" line and its archway, <see cref="IconDp"/> left of the words, the two
+        /// centred together on the column at <paramref name="y"/> (rule 6).
+        /// </summary>
+        private void PlaceOpened(float x, float y, float width, float row, float px)
+        {
+            Size(_opened, RowTextDp * px, TextAlignmentOptions.MidlineLeft);
+
+            float icon = _openedIcon != null ? (IconDp + IconGapDp) * px : 0f;
+            float words = Mathf.Min(_opened.GetPreferredValues(_opened.text).x, width - icon);
+            float left = x - ((icon + words) / 2f);
+
+            if (_openedIcon != null)
+            {
+                Place(_openedIcon.rectTransform, new Vector2(IconDp, IconDp) * px, new Vector2(left + (IconDp * px / 2f), y));
+                _openedIcon.preserveAspect = true;
+            }
+
+            Place(_opened.rectTransform, new Vector2(words, row), new Vector2(left + icon + (words / 2f), y));
+        }
+
+        /// <summary>
+        /// <c>RunEnd_Glow</c> centred on the payout's figure, twice its row's height: a child of the row
+        /// drawn before the figure, so it sits behind the number and above the pill (rule 5).
+        /// </summary>
+        private void PlaceGlow(float width, float row, float px)
+        {
+            if (_shardGlow == null || _shards == null)
+            {
+                return;
+            }
+
+            float figure = _shards.GetPreferredValues(_shards.text).x;
+            float x = (width / 2f) - (FigureInsetDp * px) - (figure / 2f);
+
+            Place(_shardGlow.rectTransform, new Vector2(2f * row, 2f * row), new Vector2(x, 0f));
+            _shardGlow.raycastTarget = false;
+        }
+
+        /// <summary>
+        /// One row of the column on its <c>Pill_Dark</c>: its rect <paramref name="width"/> wide with
+        /// its top at <paramref name="top"/>, the icon <see cref="IconInsetDp"/> in, the word after it
+        /// and the number right-aligned <see cref="FigureInsetDp"/> from the right edge (rule 4).
+        /// </summary>
+        private static void PlaceRow(TMP_Text word, TMP_Text figure, Image icon, float figureDp, float x, float top, float width, float height, float px)
+        {
+            RectTransform rowRect = word != null ? word.rectTransform.parent as RectTransform
+                : figure != null ? figure.rectTransform.parent as RectTransform
+                : null;
+
+            if (rowRect == null)
+            {
+                return;
+            }
+
+            Place(rowRect, new Vector2(width, height), new Vector2(x, top - (height / 2f)));
+
+            if (rowRect.TryGetComponent(out Image pill))
+            {
+                pill.type = Image.Type.Sliced;
+                HudLayout.FitSlices(pill);
+            }
+
+            if (icon != null)
+            {
+                RectTransform rect = icon.rectTransform;
+
+                rect.anchorMin = new Vector2(0f, 0.5f);
+                rect.anchorMax = new Vector2(0f, 0.5f);
+                rect.pivot = new Vector2(0f, 0.5f);
+                rect.sizeDelta = new Vector2(IconDp, IconDp) * px;
+                rect.anchoredPosition = new Vector2(IconInsetDp * px, 0f);
+                icon.preserveAspect = true;
+            }
+
+            if (word != null)
+            {
+                RectTransform rect = word.rectTransform;
+
+                rect.anchorMin = Vector2.zero;
+                rect.anchorMax = new Vector2(LabelShare, 1f);
+                rect.pivot = new Vector2(0.5f, 0.5f);
+                rect.offsetMin = new Vector2((IconInsetDp + IconDp + IconGapDp) * px, 0f);
+                rect.offsetMax = Vector2.zero;
+                Size(word, RowTextDp * px, TextAlignmentOptions.MidlineLeft);
+            }
+
+            if (figure != null)
+            {
+                RectTransform rect = figure.rectTransform;
+
+                rect.anchorMin = new Vector2(LabelShare, 0f);
+                rect.anchorMax = Vector2.one;
+                rect.pivot = new Vector2(0.5f, 0.5f);
+                rect.offsetMin = Vector2.zero;
+                rect.offsetMax = new Vector2(-FigureInsetDp * px, 0f);
+                Size(figure, figureDp * px, TextAlignmentOptions.MidlineRight);
+            }
+        }
+
+        /// <summary>A rect of <paramref name="size"/> centred on <paramref name="position"/> from its parent's centre.</summary>
+        private static void Place(RectTransform rect, Vector2 size, Vector2 position)
+        {
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = size;
+            rect.anchoredPosition = position;
+        }
+
+        private static void Size(TMP_Text text, float size, TextAlignmentOptions alignment)
+        {
+            text.enableAutoSizing = false;
+            text.fontSize = size;
+            text.alignment = alignment;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.overflowMode = TextOverflowModes.Ellipsis;
+        }
+
+        /// <summary>
+        /// How many canvas units one dp is worth — <c>HudPresenter.PixelsPerDp</c>, for its reason.
+        /// </summary>
+        private float PixelsPerDp()
+        {
+            if (_pxPerDpOverride > 0f)
+            {
+                return _pxPerDpOverride;
+            }
+
+            var canvas = GetComponentInParent<Canvas>();
+            float scale = canvas != null && canvas.scaleFactor > 0f ? canvas.scaleFactor : 1f;
+
+            return StickShaper.PixelsPerDp(Screen.dpi) / scale;
         }
 
         /// <remarks>

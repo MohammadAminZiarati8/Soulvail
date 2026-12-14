@@ -221,7 +221,7 @@ public sealed class ArenaPool : IDisposable
             Raise(next);
         }
 
-        _player.Teleport(next.PlayerStart);
+        _player.Teleport(next.HasEntry ? next.EntryPosition : next.PlayerStart);
 
         next.Seal();
 
@@ -301,6 +301,7 @@ public sealed class ArenaPool : IDisposable
         view.name = prefab.name;
 #endif
 
+        view.GetComponentInChildren<SunscarSandstormView>(includeInactive: true)?.Bind(view, _player.transform);
         _built[id] = view;
 
         return view;

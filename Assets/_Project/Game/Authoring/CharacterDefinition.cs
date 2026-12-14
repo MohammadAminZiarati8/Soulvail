@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using Soulvail.Core.Content;
+using Soulvail.Game.Views;
 using UnityEngine;
 
 // Block namespace, deliberately, against the project's file-scoped convention: Unity 6.3's
@@ -35,6 +37,12 @@ namespace Soulvail.Game.Authoring
     {
         [SerializeField] private string _id = "character.new";
         [SerializeField] private string _nameKey = "character.new.name";
+
+        [SerializeField] private PathDefinition[] _paths = new PathDefinition[3];
+        [SerializeField, Min(0)] private int _pathOpensAtLevel;
+
+        /// <summary>Three cards in display order; empty slots are coming soon.</summary>
+        public IReadOnlyList<PathDefinition> PathSlots => Array.AsReadOnly(_paths);
 
         [Tooltip("The one line the class-select screen's card draws under the name (M5-07). " +
                  "Required — there is no such thing as a class with nothing to say about it, and " +
@@ -84,13 +92,25 @@ namespace Soulvail.Game.Authoring
                  "0.4 is CC §4.2's readable-but-not-a-commitment windup.")]
         [SerializeField, Range(0f, 0.99f)] private float _weaponDamageFrame = 0.4f;
 
-        [Tooltip("Shot numbers — Projectile weapons only. Leave all three at 0 for a Cone; a " +
-                 "cone carrying a shot speed is refused rather than ignored. A Projectile needs " +
+        [Tooltip("Shot speed and spread stay at 0 for cones and returning axes. A returning axe uses the shot radius. A " +
+                 "Projectile needs " +
                  "a speed and a radius above 0 and the cone angle set to exactly 360, since an " +
                  "arc does not gate a shot. Spread must stay 0: it is reserved.")]
         [SerializeField, Min(0f)] private float _weaponShotSpeed;
         [SerializeField, Min(0f)] private float _weaponShotRadius;
         [SerializeField, Min(0f)] private float _weaponShotSpread;
+
+        [Tooltip("Returning axes only. Carry and hits per pass must be positive; mark seconds at zero disables the mark.")]
+        [SerializeField, Min(0f)] private float _axeSpeed;
+        [SerializeField, Min(0)] private int _axeCarry;
+        [SerializeField, Min(0)] private int _axeHitsPerPass;
+        [SerializeField, Min(0f)] private float _markSeconds;
+
+        [Tooltip("Whether the class attacks while it moves. On for every class that ships. Off is " +
+                 "the Ranger's rule: it holds fire and faces where it runs until it stops, then " +
+                 "turns to its target and shoots. A node lifts the hold with one ModifyStat of +1 " +
+                 "on FireWhileMoving.")]
+        [SerializeField] private bool _weaponFiresWhileMoving = true;
 
         [Tooltip("The Focus ramp (CC §4.3): standing still speeds the swing up. Nothing to do " +
                  "with tap-to-focus, which is the targeting block above. Every class has one — " +
@@ -104,7 +124,9 @@ namespace Soulvail.Game.Authoring
 
         [Tooltip("The movement skill (CC §5). Every class has exactly one, on a permanent " +
                  "button, and it never auto-casts. The Charge's numbers are the defaults: 10 m " +
-                 "in 0.22 s, 20 damage and 5 m of knockback to everything passed through.")]
+                 "in 0.22 s, 20 damage and 5 m of knockback to everything passed through. None " +
+                 "switches it off: the button is hidden and a press does nothing, and the numbers " +
+                 "below must still be valid.")]
         [SerializeField] private MovementSkillKind _movementSkillKind = MovementSkillKind.Charge;
         [SerializeField, Min(0.01f)] private float _movementSkillDistance = 10f;
         [SerializeField, Min(0.01f)] private float _movementSkillDuration = 0.22f;
@@ -137,6 +159,12 @@ namespace Soulvail.Game.Authoring
         [SerializeField, Min(0f)] private float _movementSkillPoolDuration;
         [SerializeField, Min(0f)] private float _movementSkillPoolDamagePerPulse;
 
+        [Tooltip("A Swap's Bond Barrier (BT-08): the fraction of max HP every swap grants as shield, " +
+                 "and the seconds it stands after landing — 0.15 and 3 for the Beastmaster. Every " +
+                 "other kind must have both at exactly 0.")]
+        [SerializeField, Range(0f, 1f)] private float _movementSkillBarrierFraction;
+        [SerializeField, Min(0f)] private float _movementSkillBarrierSeconds;
+
         [Tooltip("The class's minions (CH §3.2's Rise). Cap 0 means this class has none — only " +
                  "the Gravecaller's Wights do in V1, and every field below is ignored at 0. The " +
                  "cap is the switch for the reason the shield max above is: a zeroed block would " +
@@ -165,6 +193,20 @@ namespace Soulvail.Game.Authoring
         [Tooltip("Weapon damage one stack is worth, as a fraction — 0.02 is CH §3.3's +2 %. " +
                  "Never a percentage: 2 here would be +200 % a hit.")]
         [SerializeField, Min(0f)] private float _kindlingPerStack = 0.02f;
+
+        [Tooltip("The class's volley (RS-03b): after every n shots the next is a fan of arrows, " +
+                 "each dealing more. Arrows 0 means this class has none — every shipped class — and " +
+                 "the two fields below are ignored at 0. Otherwise 2 to 7. The n is not here: it " +
+                 "starts at 0 and a node gives it, with ModifyStat on VolleyEvery.")]
+        [SerializeField, Min(0)] private int _volleyArrows;
+
+        [Tooltip("The whole fan, edge arrow to edge arrow, in degrees. Above 0 and below 180; the " +
+                 "Ranger's 30.")]
+        [SerializeField, Min(0f)] private float _volleyFanAngleDeg = 30f;
+
+        [Tooltip("Each volley arrow's damage as a multiple of an ordinary shot's. At least 1; the " +
+                 "Ranger's 1.5.")]
+        [SerializeField, Min(1f)] private float _volleyDamageMultiplier = 1.5f;
 
         [Header("Veilrot (CH §3) — all five neutral means the Veil treats this class ordinarily")]
         [Tooltip("Where a fresh run opens on the meter, below 100. The Gravecaller's 15.")]
@@ -199,6 +241,74 @@ namespace Soulvail.Game.Authoring
                  "'boss.choirmother' — which no mode authors until M7-03, so the deed cannot be " +
                  "done yet and the id is deliberately not validated against the catalog.")]
         [SerializeField] private string _unlockDeedBossId = "";
+
+        [Header("Look (RS-02b, RS-02c) — the body a run of this class wears, and its shot")]
+        [Tooltip("The body prefab raised under the player when a run of this class starts, from " +
+                 "Prefabs/Player/Bodies/. It carries its own Animator and animator view. Empty is " +
+                 "not an error: the run wears RunScope's default body, the Knight.")]
+        [SerializeField] private GameObject _body;
+
+        [Tooltip("The shot a run of this class fires, from Prefabs/Projectiles/ (RS-02c). Read only " +
+                 "for a Projectile weapon. Empty is not an error: the class fires RunScope's default " +
+                 "bolt, which is what every shipped class does.")]
+        [SerializeField] private ProjectileView _projectile;
+
+        [Tooltip("The shot a Volley's arrows fly, from Prefabs/Projectiles/ (RS-07b). Empty is not " +
+                 "an error: a volley flies the class's shot above.")]
+        [SerializeField] private ProjectileView _volleyProjectile;
+
+        [Header("Pet")]
+        [SerializeField] private string _petId;
+        [SerializeField] private float _petMaxHp;
+        [SerializeField] private float _petMoveSpeed;
+        [SerializeField] private float _petBiteDamage;
+        [SerializeField] private float _petBiteInterval;
+        [SerializeField] private float _petReach;
+        [SerializeField] private float _petHeelDistance;
+        [SerializeField] private PetView _petPrefab;
+
+        [Header("Boar")]
+        [Tooltip("BT-07b: the class's ranged second animal, joined by BoarCount. Empty id: none.")]
+        [SerializeField] private string _boarId;
+        [SerializeField] private float _boarMaxHp;
+        [SerializeField] private float _boarMoveSpeed;
+        [SerializeField] private float _boarSpitDamage;
+        [SerializeField] private float _boarSpitInterval;
+        [SerializeField] private float _boarReach;
+        [SerializeField] private float _boarHeelDistance;
+        [SerializeField] private PetView _boarPrefab;
+
+        [Tooltip("The tree node the HUD draws this class's volley as (UI-01e): its icon heads the " +
+                 "auto-cast row once a node has given the volley. The Ranger's is Volley. Empty is " +
+                 "not an error: a class with no volley has no cell to draw, and one with a volley " +
+                 "and no node here draws Icon_Placeholder.")]
+        [SerializeField] private SkillDefinition _volleyNode;
+
+        [Tooltip("The emblem drawn at the left end of the class plate under the skill tree (UI-04c), " +
+                 "from Art/UI/Tree/. Empty is not an error: the plate shows the class name alone.")]
+        [SerializeField] private Sprite _emblem;
+
+        [Tooltip("The icon of this class's Space move on the class page's skill strip (UI-05d), from " +
+                 "Art/UI/Icons/. Empty draws Icon_Placeholder.")]
+        [SerializeField] private Sprite _spaceIcon;
+
+        [Tooltip("The Space move's name (UI-05d), e.g. character.ranger.space.name. Empty leaves it unnamed.")]
+        [SerializeField] private string _spaceNameKey = string.Empty;
+
+        [Tooltip("The Space move's one line (UI-05d), e.g. character.ranger.space.description.")]
+        [SerializeField] private string _spaceDescriptionKey = string.Empty;
+
+        [Tooltip("The class's avatar (UI-12a), from Art/UI/Heroes/. Soulvail/Heroes/Bake Portraits sets " +
+                 "it to a render of the body; a painted portrait dragged here replaces the render, and " +
+                 "the bake leaves it alone. Empty: the screens draw the emblem.")]
+        [SerializeField] private Sprite _portrait;
+
+        [Tooltip("The basic attack's name on the hero page (UI-12c), e.g. character.ranger.attack.name. " +
+                 "Empty: the page draws no attack entry.")]
+        [SerializeField] private string _attackNameKey = string.Empty;
+
+        [Tooltip("The basic attack's one line (UI-12c), e.g. character.ranger.attack.description.")]
+        [SerializeField] private string _attackDescriptionKey = string.Empty;
 
         /// <summary>
         /// The authored id text, exactly as it sits in the asset — for grouping and diagnostics
@@ -246,6 +356,11 @@ namespace Soulvail.Game.Authoring
         /// cannot represent at zero.
         /// </para>
         /// <para>
+        /// A <see cref="_volleyArrows"/> of zero is the switch a fourth time (RS-03b): a
+        /// <see cref="VolleySpec"/> cannot hold no arrows, so every class that authors none produces a
+        /// <see langword="null"/> <see cref="CharacterSpec.Volley"/>.
+        /// </para>
+        /// <para>
         /// The Veilrot block has no single switch, because none of its five dials is the one a
         /// <see cref="VeilrotSpec"/> cannot represent: <b>all five neutral is the switch</b>
         /// (M6-07c rule 1), and it produces a <see langword="null"/>
@@ -263,6 +378,11 @@ namespace Soulvail.Game.Authoring
         {
             try
             {
+                if (_movementSkillKind == MovementSkillKind.Swap && string.IsNullOrEmpty(_petId))
+                {
+                    throw new ArgumentException("Swap requires a pet.");
+                }
+
                 return new CharacterSpec(
                     new ContentId(_id),
                     new LocKey(_nameKey),
@@ -285,7 +405,12 @@ namespace Soulvail.Game.Authoring
                         _weaponDamageFrame,
                         _weaponShotSpeed,
                         _weaponShotRadius,
-                        _weaponShotSpread),
+                        _weaponShotSpread,
+                        _weaponFiresWhileMoving,
+                        _axeSpeed,
+                        _axeCarry,
+                        _axeHitsPerPass,
+                        _markSeconds),
                     new FocusSpec(_focusDelay, _focusRampTime, _focusMaxMultiplier),
                     new MovementSkillSpec(
                         _movementSkillKind,
@@ -299,7 +424,9 @@ namespace Soulvail.Game.Authoring
                         _movementSkillDecoyDuration,
                         _movementSkillPoolRadius,
                         _movementSkillPoolDuration,
-                        _movementSkillPoolDamagePerPulse),
+                        _movementSkillPoolDamagePerPulse,
+                        _movementSkillBarrierFraction,
+                        _movementSkillBarrierSeconds),
                     _shieldMax > 0f
                         ? new ShieldSpec(_shieldMax, _shieldRechargeDelay, _shieldRefillPerSecond)
                         : null,
@@ -335,7 +462,21 @@ namespace Soulvail.Game.Authoring
                             string.IsNullOrEmpty(_unlockDeedBossId)
                                 ? default
                                 : new ContentId(_unlockDeedBossId))
-                        : null);
+                        : null,
+                    _volleyArrows > 0
+                        ? new VolleySpec(_volleyArrows, _volleyFanAngleDeg, _volleyDamageMultiplier)
+                        : null,
+                    pathIds: PathIds(),
+                    pathOpensAtLevel: _pathOpensAtLevel,
+                    pet: string.IsNullOrEmpty(_petId)
+                        ? null
+                        : new PetSpec(new ContentId(_petId), _petMaxHp, _petMoveSpeed,
+                            _petBiteDamage, _petBiteInterval, _petReach, _petHeelDistance),
+                    boar: string.IsNullOrEmpty(_boarId)
+                        ? null
+                        : new PetSpec(new ContentId(_boarId), _boarMaxHp, _boarMoveSpeed,
+                            _boarSpitDamage, _boarSpitInterval, _boarReach, _boarHeelDistance,
+                            isRanged: true));
             }
             catch (ArgumentException inner)
             {
@@ -347,6 +488,51 @@ namespace Soulvail.Game.Authoring
                     $"CharacterDefinition '{name}' is not valid content: {inner.Message}",
                     inner);
             }
+        }
+
+        /// <summary>
+        /// What this class looks like: its body and its shot, as authored (RS-02b rule 2, RS-02c).
+        /// Converted beside <see cref="ToSpec"/> and never through it, for
+        /// <c>EnemyDefinition.ToLook</c>'s reason — a <see cref="GameObject"/> cannot cross into core
+        /// (AR §2).
+        /// </summary>
+        /// <remarks>
+        /// Unvalidated: an empty body or shot is the default one, not an error, and a body that is
+        /// the wrong model is wrong on screen, where no rule reads it. A shot named on a Cone class
+        /// is never flown, because a Cone fires nothing.
+        /// </remarks>
+        public CharacterLook ToLook() => new CharacterLook(
+            _body,
+            _projectile,
+            _volleyNode == null ? default : new ContentId(_volleyNode.Id),
+            _emblem,
+            _spaceIcon,
+            string.IsNullOrEmpty(_spaceNameKey) ? default : new LocKey(_spaceNameKey),
+            string.IsNullOrEmpty(_spaceDescriptionKey) ? default : new LocKey(_spaceDescriptionKey),
+            _portrait,
+            string.IsNullOrEmpty(_attackNameKey) ? default : new LocKey(_attackNameKey),
+            string.IsNullOrEmpty(_attackDescriptionKey) ? default : new LocKey(_attackDescriptionKey),
+            _volleyProjectile, _petPrefab, _boarPrefab);
+
+        /// <summary>Only filled cards cross into core as available paths.</summary>
+        private IReadOnlyList<ContentId> PathIds()
+        {
+            if (_paths is null || _paths.Length != 3)
+            {
+                throw new ArgumentException("A character needs exactly three path slots.");
+            }
+
+            var ids = new List<ContentId>(3);
+
+            foreach (PathDefinition path in _paths)
+            {
+                if (path != null)
+                {
+                    ids.Add(new ContentId(path.Id));
+                }
+            }
+
+            return ids;
         }
 
         /// <summary>Whether all five Veilrot dials sit at the value that changes nothing.</summary>

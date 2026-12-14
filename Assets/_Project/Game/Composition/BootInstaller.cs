@@ -11,8 +11,8 @@ namespace Soulvail.Game.Composition;
 
 /// <summary>
 /// Everything the app owns for its whole life: the content catalog — characters and enemy
-/// archetypes — the look book that says how those archetypes are drawn, and the slot the menu
-/// writes the next run into. Scene-free and static so a test
+/// archetypes — the two look books that say how those archetypes are drawn and which body each
+/// class wears, and the slot the menu writes the next run into. Scene-free and static so a test
 /// can build the real container and resolve from it: a wiring mistake fails in the Test Runner
 /// rather than on a phone. See AR §7 and ADR-0002.
 /// </summary>
@@ -155,6 +155,11 @@ public static class BootInstaller
     /// fixtures that build a container to resolve something else would carry a parameter that could
     /// only ever be empty.
     /// </param>
+    /// <param name="classSelect">
+    /// The classes class select shows, in order (RS-05c) — a subset of
+    /// <paramref name="characters"/>. <b>Optional and trailing, for <paramref name="bosses"/>'
+    /// reason</b>: omitted or empty shows every class, which is every build before 2026-09-28.
+    /// </param>
     /// <exception cref="ArgumentNullException">Any argument is null.</exception>
     /// <exception cref="ArgumentException">
     /// A definition is an empty slot, or is not valid content. Thrown from here rather than
@@ -170,7 +175,8 @@ public static class BootInstaller
         IReadOnlyList<SkillTreeDefinition> trees,
         LocalizationTable localization,
         IReadOnlyList<BossDefinition> bosses = null,
-        IReadOnlyList<LocalizationTable> languages = null)
+        IReadOnlyList<LocalizationTable> languages = null,
+        IReadOnlyList<CharacterDefinition> classSelect = null)
     {
         if (builder is null)
         {
@@ -216,26 +222,83 @@ public static class BootInstaller
                     + "Data/Localisation/English.asset onto it.");
         }
 
+        CharacterSpec[] characterSpecs = Convert(
+            characters, definition => definition.ToSpec(), "character", nameof(characters));
+
         EnemySpec[] enemySpecs = Convert(
             enemies, definition => definition.ToSpec(), "enemy", nameof(enemies));
 
+        // Hoisted into a local like the two above, so the icon book below is built from the same
+        // converted ids the catalog holds (UI-01e).
+        var allSkills = new List<SkillDefinition>(skills);
+        var paths = new List<PathSpec>();
+        var iconTints = new Dictionary<ContentId, Color>();
+
+        for (int c = 0; c < characters.Count; c++)
+        {
+            foreach (PathDefinition path in characters[c].PathSlots)
+            {
+                if (path == null)
+                {
+                    continue;
+                }
+
+                paths.Add(path.ToSpec(characterSpecs[c].Id));
+
+                foreach (PathDefinition.SkillField skill in path.Skills)
+                {
+                    foreach (SkillDefinition rank in skill.Ranks)
+                    {
+                        if (!allSkills.Contains(rank))
+                        {
+                            allSkills.Add(rank);
+                        }
+
+                        // Reused Ranger art, cyan until dedicated path art arrives (MK-03 draws it).
+                        iconTints[new ContentId(rank.Id)] = new Color(0.55f, 1f, 1f, 1f);
+                    }
+                }
+            }
+        }
+
+        SkillSpec[] skillSpecs = Convert(allSkills, definition => definition.ToSpec(), "skill", nameof(skills));
+
+        // Hoisted for the place book below, as the skills are for the icon book.
+        ModeSpec[] modeSpecs = Convert(modes, definition => definition.ToSpec(), "mode", nameof(modes));
+
         builder.RegisterInstance(new ContentCatalog(
-            Convert(characters, definition => definition.ToSpec(), "character", nameof(characters)),
+            characterSpecs,
             enemySpecs,
-            Convert(modes, definition => definition.ToSpec(), "mode", nameof(modes)),
-            Convert(skills, definition => definition.ToSpec(), "skill", nameof(skills)),
+            modeSpecs,
+            skillSpecs,
             Convert(trees, definition => definition.ToSpec(), "tree", nameof(trees)),
             Convert(
                 bosses ?? Array.Empty<BossDefinition>(),
                 definition => definition.ToSpec(),
                 "boss",
-                nameof(bosses))));
+                nameof(bosses)),
+            paths));
 
         // After the catalog and not before, so a pair of definitions sharing an id is reported by
         // ContentCatalog — which is the message that names the failure people already know how to
         // read. The look book refuses the same duplicate a line later, and would otherwise get
         // there first with a message about colours.
         builder.RegisterInstance(BuildLookBook(enemies, enemySpecs));
+
+        // The classes' bodies (RS-02b), after the catalog for the enemy book's reason. At the root
+        // rather than per run for that book's reason too: it is built from the boot list, which a
+        // run scope never sees, and RunScope resolves it by type from here.
+        builder.RegisterInstance(BuildCharacterLookBook(characters, characterSpecs));
+
+        // The skills' icons (UI-01e), after the catalog and at the root for the two books' reasons.
+        builder.RegisterInstance(BuildSkillIconBook(allSkills, skillSpecs, iconTints));
+
+        // Which classes class select shows (RS-05c). Always registered, so everything that asks
+        // for it resolves; an omitted list is an empty roster, which shows every class.
+        builder.RegisterInstance(BuildClassSelectRoster(classSelect));
+
+        // The places' pictures (UI-11h-b), at the root for the books' reasons above.
+        builder.RegisterInstance(BuildPlaceLookBook(modes, modeSpecs));
 
         // The wall clock, at the root: it is a device the whole app shares, not something a run
         // owns — the same argument as the vibrator below, and the opposite of IRandom, which is
@@ -409,6 +472,103 @@ public static class BootInstaller
         }
 
         return new EnemyLookBook(looks);
+    }
+
+    /// <summary>
+    /// Builds the class → body index a run raises its player from (RS-02b).
+    /// </summary>
+    /// <remarks>
+    /// <see cref="BuildLookBook"/>'s shape exactly, and for its reasons: keyed by the spec's id, and
+    /// the two arrays index-parallel because <see cref="Convert"/> never skips a definition.
+    /// </remarks>
+    private static CharacterLookBook BuildCharacterLookBook(
+        IReadOnlyList<CharacterDefinition> definitions,
+        CharacterSpec[] specs)
+    {
+        var looks = new Dictionary<ContentId, CharacterLook>(specs.Length);
+
+        for (int i = 0; i < specs.Length; i++)
+        {
+            looks[specs[i].Id] = definitions[i].ToLook();
+        }
+
+        return new CharacterLookBook(looks);
+    }
+
+    /// <summary>
+    /// Builds the skill → icon index the HUD's auto-cast row draws from (UI-01e).
+    /// </summary>
+    /// <remarks>
+    /// <see cref="BuildCharacterLookBook"/>'s shape: keyed by the spec's id, index-parallel with the
+    /// definitions. A skill with no icon is left out, and the book answers null for it.
+    /// </remarks>
+    private static SkillIconBook BuildSkillIconBook(
+        IReadOnlyList<SkillDefinition> definitions, SkillSpec[] specs, IReadOnlyDictionary<ContentId, Color> tints)
+    {
+        var icons = new Dictionary<ContentId, Sprite>(specs.Length);
+
+        for (int i = 0; i < specs.Length; i++)
+        {
+            if (definitions[i].Icon != null)
+            {
+                icons[specs[i].Id] = definitions[i].Icon;
+            }
+        }
+
+        return new SkillIconBook(icons, tints);
+    }
+
+    /// <summary>
+    /// Builds the place → picture index the Places tab draws from (UI-11h-b).
+    /// </summary>
+    /// <remarks>
+    /// <see cref="BuildSkillIconBook"/>'s shape: keyed by the spec's id, index-parallel with the
+    /// definitions. A place with no picture is left out, and the book answers null for it.
+    /// </remarks>
+    private static PlaceLookBook BuildPlaceLookBook(IReadOnlyList<ModeDefinition> definitions, ModeSpec[] specs)
+    {
+        var pictures = new Dictionary<ContentId, Sprite>(specs.Length);
+
+        for (int i = 0; i < specs.Length; i++)
+        {
+            if (definitions[i].Picture != null)
+            {
+                pictures[specs[i].Id] = definitions[i].Picture;
+            }
+        }
+
+        return new PlaceLookBook(pictures);
+    }
+
+    /// <summary>
+    /// BootScope's <i>Class Select</i> list as ids (RS-05c). Null or empty is an empty roster, which
+    /// shows every class.
+    /// </summary>
+    /// <exception cref="ArgumentException">A slot in the list is empty.</exception>
+    private static ClassSelectRoster BuildClassSelectRoster(IReadOnlyList<CharacterDefinition> definitions)
+    {
+        if (definitions is null)
+        {
+            return new ClassSelectRoster(Array.Empty<ContentId>());
+        }
+
+        var ids = new ContentId[definitions.Count];
+
+        for (int i = 0; i < definitions.Count; i++)
+        {
+            // Unity's operator, for Convert's reason: an empty Inspector slot is a live reference.
+            if (definitions[i] == null)
+            {
+                throw new ArgumentException(
+                    $"BootScope's Class Select list has an empty slot at {i}. Drag a class onto it "
+                        + "or remove the slot.",
+                    "classSelect");
+            }
+
+            ids[i] = new ContentId(definitions[i].Id);
+        }
+
+        return new ClassSelectRoster(ids);
     }
 
     /// <summary>

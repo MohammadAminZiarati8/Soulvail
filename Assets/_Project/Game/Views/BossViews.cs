@@ -1,17 +1,19 @@
 using System;
 using System.Collections.Generic;
+using Soulvail.Core.Combat;
 using Soulvail.Core.Events;
 using Soulvail.Game.Adapters;
 using Soulvail.Game.Arena;
 using Soulvail.Game.Pooling;
+using Soulvail.Game.Presentation;
 using UnityEngine;
 using VContainer;
 
 namespace Soulvail.Game.Views;
 
 /// <summary>
-/// Everything a boss fight puts on screen: the rings its slams send out, the cracks it opens, and
-/// the shell it wears while it cannot be hurt. <see cref="ZoneViews"/>' shape three times over, and
+/// Everything a boss fight puts on screen: the rings its slams send out, the cracks it opens, the
+/// lanes its lashes run down, and the shell it wears while it cannot be hurt. <see cref="ZoneViews"/>' shape three times over, and
 /// the one listener for the whole of M4-02's vocabulary.
 /// </summary>
 /// <remarks>
@@ -49,6 +51,13 @@ namespace Soulvail.Game.Views;
 /// required because a beat has to hang on something (rule 4), and every run has a census of bodies.
 /// </para>
 /// <para>
+/// <b>A lane is drawn from code, not from a prefab of its own</b> (JG-04e): a flat strip on the
+/// fissure prefab's own quad, with a copy of its material whose texture is plain white, so the
+/// ring's disc does not stretch into an ellipse. The strip is exactly <c>LaneSystem</c>'s rectangle
+/// and <see cref="Palette.Danger"/>, like every telegraph. Four are built with the run
+/// (<see cref="LaneSystem.Capacity"/>) and none after.
+/// </para>
+/// <para>
 /// Not a <see cref="MonoBehaviour"/>, for <see cref="ZoneViews"/>' reason: it has no frame of its own
 /// and nothing in a scene should be able to find it. It is registered in <c>RunScope</c> and disposed
 /// with the run, which is what unsubscribes it — a listener that outlived its run would be handed the
@@ -57,9 +66,38 @@ namespace Soulvail.Game.Views;
 /// </remarks>
 public sealed class BossViews : IDisposable
 {
+    /// <summary>How bright a lane sits at when it starts arming; it brightens to <see cref="LaneArmAlpha"/>.</summary>
+    private const float LaneArmStartAlpha = 0.3f;
+
+    /// <summary>How bright a lane is as its arm ends — the fissure's arming alpha.</summary>
+    private const float LaneArmAlpha = 0.6f;
+
+    /// <summary>How bright it flashes on the frame it bites, fading out over the open window.</summary>
+    private const float LaneFireAlpha = 0.95f;
+
+    /// <summary>Metres above the floor — just over a fissure's, so a strip across a crack wins.</summary>
+    private const float LaneGroundOffset = 0.075f;
+
+    private const string BaseMapName = "_BaseMap";
+
     private readonly ViewPool<ShockwaveView> _shockwavePool;
     private readonly ViewPool<FissureView> _fissurePool;
     private readonly ViewPool<BossBeatView> _beatPool;
+
+    /// <summary>The drawn tongues (JG-06a), or null when the run was composed without one.</summary>
+    private readonly ViewPool<TongueView> _tonguePool;
+
+    /// <summary>Tongues out of the mouth right now, stepped until they are back in.</summary>
+    private readonly List<TongueView> _tongues = new List<TongueView>();
+
+    /// <summary>The landing bursts (JG-06b), or null when the run was composed without one.</summary>
+    private readonly ViewPool<SlamDustView> _dustPool;
+
+    /// <summary>Bursts on the ground right now, stepped until they have gone.</summary>
+    private readonly List<SlamDustView> _dust = new List<SlamDustView>();
+
+    /// <summary>The camera's landing thud (JG-06b), or null.</summary>
+    private readonly CameraShake _shake;
 
     /// <summary>Core's ring id → the wave standing in for it.</summary>
     private readonly Dictionary<int, ShockwaveView> _shockwaves = new Dictionary<int, ShockwaveView>();
@@ -69,6 +107,42 @@ public sealed class BossViews : IDisposable
 
     /// <summary>The boss's enemy id → the shell it is wearing.</summary>
     private readonly Dictionary<int, BossBeatView> _beats = new Dictionary<int, BossBeatView>();
+
+    /// <summary>Core's lane id → the strip standing in for it.</summary>
+    private readonly Dictionary<int, LaneStrip> _lanes = new Dictionary<int, LaneStrip>();
+
+    /// <summary>Strips not in service. Every strip ever built is in <see cref="_allLanes"/> too.</summary>
+    private readonly Stack<LaneStrip> _freeLanes = new Stack<LaneStrip>();
+
+    private readonly List<LaneStrip> _allLanes = new List<LaneStrip>();
+
+    private readonly MaterialPropertyBlock _laneProperties = new MaterialPropertyBlock();
+
+    private readonly int _baseColorId = Shader.PropertyToID("_BaseColor");
+
+    /// <summary>The fissure prefab's quad, shared and not owned.</summary>
+    private readonly Mesh _laneMesh;
+
+    /// <summary>A white-textured copy of the fissure's material, owned and destroyed here.</summary>
+    private readonly Material _laneMaterial;
+
+    private readonly ViewPool<SprayConeView> _sprayPool;
+    private readonly Dictionary<int, SprayConeView> _sprays = new Dictionary<int, SprayConeView>();
+    private readonly IDisposable _sprayArmedSubscription;
+    private readonly IDisposable _sprayFiredSubscription;
+    private readonly IDisposable _sprayClearedSubscription;
+    private readonly ViewPool<SprayBurstView> _burstPool;
+    private readonly List<SprayBurstView> _bursts = new List<SprayBurstView>();
+
+    private readonly ViewPool<SeedPodView> _podPool;
+    private readonly Dictionary<int, (int BossId, SeedPodView View)> _pods = new Dictionary<int, (int, SeedPodView)>();
+    private readonly IDisposable _podPlantedSubscription;
+    private readonly IDisposable _podHatchedSubscription;
+    private readonly IDisposable _podDeathSubscription;
+    private readonly IDisposable _podDespawnSubscription;
+    private readonly IDisposable _podArrivalSubscription;
+
+    private readonly Transform _parent;
 
     /// <summary>
     /// Scratch for the ids a <see cref="Step"/> found to have run out. Three lists for the life of
@@ -93,6 +167,9 @@ public sealed class BossViews : IDisposable
     private readonly IDisposable _closedSubscription;
     private readonly IDisposable _beatStartedSubscription;
     private readonly IDisposable _beatEndedSubscription;
+    private readonly IDisposable _laneArmedSubscription;
+    private readonly IDisposable _laneFiredSubscription;
+    private readonly IDisposable _laneClosedSubscription;
 
     private bool _disposed;
 
@@ -128,6 +205,15 @@ public sealed class BossViews : IDisposable
     /// whole run happen while the scene is still loading rather than on the frame a boss slams
     /// (AR §14, GD §11.3).
     /// </param>
+    /// <param name="tonguePrefab">
+    /// The tongue a lash strikes with (JG-06a). <b>May be null</b>: the lane still draws and bites,
+    /// and only the tongue along it is missing — the same bargain as <paramref name="arenas"/>.
+    /// </param>
+    /// <param name="slamDustPrefab">
+    /// The earth-and-dust burst a landing throws up (JG-06b). <b>May be null</b>, for
+    /// <paramref name="tonguePrefab"/>'s reason.
+    /// </param>
+    /// <param name="shake">The camera's shake, kicked on every landing (JG-06b). <b>May be null</b>.</param>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="resolver"/>, any of the three prefabs, <paramref name="hub"/> or
     /// <paramref name="enemies"/> is null. <paramref name="parent"/> and <paramref name="arenas"/>
@@ -145,7 +231,13 @@ public sealed class BossViews : IDisposable
         ArenaPool arenas,
         int shockwavePrewarm = 4,
         int fissurePrewarm = 8,
-        int beatPrewarm = 1)
+        int beatPrewarm = 1,
+        TongueView tonguePrefab = null,
+        SlamDustView slamDustPrefab = null,
+        CameraShake shake = null,
+        SprayConeView sprayConePrefab = null,
+        SeedPodView seedPodPrefab = null,
+        SprayBurstView sprayBurstPrefab = null)
     {
         if (hub is null)
         {
@@ -165,6 +257,50 @@ public sealed class BossViews : IDisposable
         _fissurePool = new ViewPool<FissureView>(resolver, fissurePrefab, parent, fissurePrewarm);
         _beatPool = new ViewPool<BossBeatView>(resolver, beatPrefab, parent, beatPrewarm);
 
+        // Unity's ==: a destroyed prefab is as missing as an unset one. One per lane core can hold.
+        _tonguePool = tonguePrefab != null
+            ? new ViewPool<TongueView>(resolver, tonguePrefab, parent, LaneSystem.Capacity)
+            : null;
+
+        // One per ring core can hold: four landings cannot outrun four bursts of 0.6 s.
+        _dustPool = slamDustPrefab != null
+            ? new ViewPool<SlamDustView>(resolver, slamDustPrefab, parent, ShockwaveSystem.Capacity)
+            : null;
+
+        _shake = shake != null ? shake : null;
+        _sprayPool = sprayConePrefab != null
+            ? new ViewPool<SprayConeView>(resolver, sprayConePrefab, parent, 1)
+            : null;
+        _burstPool = sprayBurstPrefab != null
+            ? new ViewPool<SprayBurstView>(resolver, sprayBurstPrefab, parent, 1)
+            : null;
+        _podPool = seedPodPrefab != null
+            ? new ViewPool<SeedPodView>(resolver, seedPodPrefab, parent, Soulvail.Core.Ai.MotherPitcherBehaviour.MaxPodFrogs)
+            : null;
+
+        // Unity's ==, for a destroyed parent; the pools have already refused a missing prefab.
+        _parent = parent != null ? parent : null;
+
+        _laneMesh = fissurePrefab.TryGetComponent(out MeshFilter filter) ? filter.sharedMesh : null;
+
+        if (fissurePrefab.TryGetComponent(out MeshRenderer quad) && quad.sharedMaterial != null)
+        {
+            _laneMaterial = new Material(quad.sharedMaterial) { name = "M_TelegraphLane (runtime)" };
+
+            // The ring's texture is a disc; a strip wants the whole quad.
+            _laneMaterial.mainTexture = Texture2D.whiteTexture;
+
+            if (_laneMaterial.HasProperty(BaseMapName))
+            {
+                _laneMaterial.SetTexture(BaseMapName, Texture2D.whiteTexture);
+            }
+        }
+
+        for (int i = 0; i < LaneSystem.Capacity; i++)
+        {
+            _freeLanes.Push(BuildLane());
+        }
+
         _emittedSubscription = hub.Subscribe<ShockwaveEmitted>(OnShockwaveEmitted);
         _passedSubscription = hub.Subscribe<ShockwavePassed>(OnShockwavePassed);
         _armedSubscription = hub.Subscribe<FissureArmed>(OnFissureArmed);
@@ -172,6 +308,17 @@ public sealed class BossViews : IDisposable
         _closedSubscription = hub.Subscribe<FissureClosed>(OnFissureClosed);
         _beatStartedSubscription = hub.Subscribe<BossBeatStarted>(OnBeatStarted);
         _beatEndedSubscription = hub.Subscribe<BossBeatEnded>(OnBeatEnded);
+        _laneArmedSubscription = hub.Subscribe<LaneArmed>(OnLaneArmed);
+        _laneFiredSubscription = hub.Subscribe<LaneFired>(OnLaneFired);
+        _laneClosedSubscription = hub.Subscribe<LaneClosed>(OnLaneClosed);
+        _sprayArmedSubscription = hub.Subscribe<SprayArmed>(OnSprayArmed);
+        _sprayFiredSubscription = hub.Subscribe<SprayFired>(OnSprayFired);
+        _sprayClearedSubscription = hub.Subscribe<SprayCleared>(OnSprayCleared);
+        _podPlantedSubscription = hub.Subscribe<PodPlanted>(OnPodPlanted);
+        _podHatchedSubscription = hub.Subscribe<PodHatched>(evt => RetirePod(evt.Id));
+        _podDeathSubscription = hub.Subscribe<EnemyDied>(evt => RetireBoss(evt.Id));
+        _podDespawnSubscription = hub.Subscribe<EnemyDespawned>(evt => RetireBoss(evt.Id));
+        _podArrivalSubscription = hub.Subscribe<StageArrived>(_ => ClearBossLeftovers());
     }
 
     /// <summary>How many rings are travelling across the floor right now.</summary>
@@ -179,6 +326,21 @@ public sealed class BossViews : IDisposable
 
     /// <summary>How many cracks are on the floor right now, arming or collapsing.</summary>
     public int FissureCount => _fissures.Count;
+
+    /// <summary>How many lanes are drawn on the floor right now, arming or fired.</summary>
+    public int LaneCount => _lanes.Count;
+
+    /// <summary>How many tongues are out of the mouth right now (JG-06a).</summary>
+    public int TongueCount => _tongues.Count;
+
+    /// <summary>The tongue at <paramref name="index"/> of <see cref="TongueCount"/>.</summary>
+    public TongueView Tongue(int index) => _tongues[index];
+
+    /// <summary>How many landing bursts are on the ground right now (JG-06b).</summary>
+    public int DustCount => _dust.Count;
+
+    /// <summary>The burst at <paramref name="index"/> of <see cref="DustCount"/>.</summary>
+    public SlamDustView Dust(int index) => _dust[index];
 
     /// <summary>How many bosses are wearing a shell right now.</summary>
     public int BeatCount => _beats.Count;
@@ -233,7 +395,12 @@ public sealed class BossViews : IDisposable
     {
         StepShockwaves(dt);
         StepFissures(dt);
+        StepLanes(dt);
+        StepTongues(dt);
+        StepDust(dt);
         StepBeats(dt);
+        StepSprays(dt);
+        StepPods(dt);
     }
 
     /// <summary>
@@ -262,14 +429,52 @@ public sealed class BossViews : IDisposable
         _closedSubscription.Dispose();
         _beatStartedSubscription.Dispose();
         _beatEndedSubscription.Dispose();
+        _laneArmedSubscription.Dispose();
+        _laneFiredSubscription.Dispose();
+        _laneClosedSubscription.Dispose();
+        _sprayArmedSubscription.Dispose();
+        _sprayFiredSubscription.Dispose();
+        _sprayClearedSubscription.Dispose();
+        _sprayPool?.Dispose();
+        _sprays.Clear();
+        _burstPool?.Dispose();
+        _bursts.Clear();
+        _podPlantedSubscription.Dispose();
+        _podHatchedSubscription.Dispose();
+        _podDeathSubscription.Dispose();
+        _podDespawnSubscription.Dispose();
+        _podArrivalSubscription.Dispose();
+        ClearPods();
+        _podPool?.Dispose();
+
+        for (int i = 0; i < _allLanes.Count; i++)
+        {
+            // Unity's ==: a strip parented under a torn-down root is already gone.
+            if (_allLanes[i].Renderer != null)
+            {
+                DestroyObject(_allLanes[i].Renderer.gameObject);
+            }
+        }
+
+        if (_laneMaterial != null)
+        {
+            DestroyObject(_laneMaterial);
+        }
 
         _shockwavePool.Dispose();
         _fissurePool.Dispose();
         _beatPool.Dispose();
+        _tonguePool?.Dispose();
+        _dustPool?.Dispose();
 
         _shockwaves.Clear();
         _fissures.Clear();
         _beats.Clear();
+        _lanes.Clear();
+        _tongues.Clear();
+        _dust.Clear();
+        _freeLanes.Clear();
+        _allLanes.Clear();
         _lastRadius.Clear();
         _orphans.Clear();
     }
@@ -298,10 +503,12 @@ public sealed class BossViews : IDisposable
 
         ShockwaveView view = _shockwavePool.Get();
 
-        view.Bind(evt.Origin.ToUnity(), evt.Speed, evt.MaxRadius);
+        view.Bind(evt.Origin.ToUnity(), evt.Speed, evt.MaxRadius, evt.Thickness);
 
         _shockwaves[evt.Id] = view;
         _lastRadius[evt.Id] = 0f;
+
+        LandHeavy(evt);
 
 #if UNITY_EDITOR
         // Four objects called "VFX_Shockwave" in the hierarchy are unreadable the moment one of them
@@ -309,6 +516,48 @@ public sealed class BossViews : IDisposable
         // pay for — TelegraphRings' rule, for its reason.
         view.name = $"Shockwave {evt.Id}";
 #endif
+    }
+
+    /// <summary>
+    /// A slam's landing is felt (JG-06b): the camera thuds and the ground bursts at the ring's origin.
+    /// Keyed on the ring because the ring <em>is</em> the landing, for the Warden's shield slam as
+    /// much as for Old Croaker's hop.
+    /// </summary>
+    private void LandHeavy(ShockwaveEmitted evt)
+    {
+        // Unity's ==: a camera torn down before the run is a live reference that compares null.
+        if (_shake != null)
+        {
+            _shake.Kick(CameraShake.SlamStrength);
+        }
+
+        if (_dustPool == null)
+        {
+            return;
+        }
+
+        SlamDustView dust = _dustPool.Get();
+
+        dust.Play(evt.Origin.ToUnity(), evt.Id);
+
+        _dust.Add(dust);
+    }
+
+    /// <summary>Steps every burst on the ground and pools the ones that have gone.</summary>
+    private void StepDust(float dt)
+    {
+        for (int i = _dust.Count - 1; i >= 0; i--)
+        {
+            SlamDustView dust = _dust[i];
+
+            if (dust != null && dust.Step(dt))
+            {
+                continue;
+            }
+
+            _dust.RemoveAt(i);
+            _dustPool.Release(dust);
+        }
     }
 
     /// <summary>The ring reached its ceiling, and core is the authority on that.</summary>
@@ -450,6 +699,427 @@ public sealed class BossViews : IDisposable
         }
     }
 
+    private void OnPodPlanted(PodPlanted evt)
+    {
+        if (_podPool == null)
+        {
+            return;
+        }
+
+        RetirePod(evt.Id);
+        SeedPodView view = _podPool.Get();
+        view.Plant(evt.At.ToUnity(), evt.Seconds);
+        _pods.Add(evt.Id, (evt.BossId, view));
+    }
+
+    private void RetirePod(int id)
+    {
+        if (_pods.TryGetValue(id, out var pod))
+        {
+            _pods.Remove(id);
+            _podPool.Release(pod.View);
+        }
+    }
+
+    private void RetireBossPods(int bossId)
+    {
+        _orphans.Clear();
+        foreach (var entry in _pods)
+        {
+            if (entry.Value.BossId == bossId)
+            {
+                _orphans.Add(entry.Key);
+            }
+        }
+
+        for (int i = 0; i < _orphans.Count; i++)
+        {
+            RetirePod(_orphans[i]);
+        }
+    }
+
+    /// <summary>
+    /// A boss that dies or leaves takes its pods and its wind-up fan with it: core clears a spray
+    /// only on a phase beat, so a fan armed when she fell would otherwise never fire or go.
+    /// </summary>
+    private void RetireBoss(int bossId)
+    {
+        RetireBossPods(bossId);
+        RetireSpray(bossId);
+    }
+
+    private void ClearBossLeftovers()
+    {
+        ClearPods();
+        foreach (SprayConeView view in _sprays.Values)
+        {
+            _sprayPool.Release(view);
+        }
+
+        _sprays.Clear();
+    }
+
+    private void ClearPods()
+    {
+        foreach (var pod in _pods.Values)
+        {
+            _podPool.Release(pod.View);
+        }
+
+        _pods.Clear();
+    }
+
+    private void StepPods(float dt)
+    {
+        _orphans.Clear();
+        foreach (var entry in _pods)
+        {
+            if (entry.Value.View == null)
+            {
+                _orphans.Add(entry.Key);
+            }
+            else
+            {
+                entry.Value.View.Step(dt);
+            }
+        }
+
+        for (int i = 0; i < _orphans.Count; i++)
+        {
+            RetirePod(_orphans[i]);
+        }
+    }
+
+    /// <summary>A spray owns one pooled fan until cleared or its flash ends.</summary>
+    private void OnSprayArmed(SprayArmed evt)
+    {
+        if (_sprayPool == null)
+        {
+            return;
+        }
+
+        RetireSpray(evt.Id);
+        SprayConeView view = _sprayPool.Get();
+        view.Arm(evt.Origin.ToUnity(), evt.Direction.ToUnity(), evt.HalfAngleDeg, evt.Range, evt.Seconds);
+        _sprays.Add(evt.Id, view);
+    }
+
+    private void OnSprayFired(SprayFired evt)
+    {
+        if (_sprays.TryGetValue(evt.Id, out SprayConeView view) && view != null)
+        {
+            // The goo reads the fan's clipped rays before its flash can clear them (JG-13g).
+            if (_burstPool != null && view.IsLive)
+            {
+                SprayBurstView burst = _burstPool.Get();
+                burst.Play(view);
+                _bursts.Add(burst);
+            }
+
+            view.Fire();
+        }
+    }
+
+    private void OnSprayCleared(SprayCleared evt) => RetireSpray(evt.Id);
+
+    private void RetireSpray(int id)
+    {
+        if (_sprays.TryGetValue(id, out SprayConeView view))
+        {
+            _sprays.Remove(id);
+            _sprayPool.Release(view);
+        }
+    }
+
+    private void StepSprays(float dt)
+    {
+        _orphans.Clear();
+        foreach (KeyValuePair<int, SprayConeView> entry in _sprays)
+        {
+            if (entry.Value != null)
+            {
+                entry.Value.Step(dt);
+            }
+
+            if (entry.Value == null || !entry.Value.IsLive)
+            {
+                _orphans.Add(entry.Key);
+            }
+        }
+
+        for (int i = 0; i < _orphans.Count; i++)
+        {
+            RetireSpray(_orphans[i]);
+        }
+
+        for (int i = _bursts.Count - 1; i >= 0; i--)
+        {
+            SprayBurstView burst = _bursts[i];
+            if (burst != null)
+            {
+                burst.Step(dt);
+            }
+
+            if (burst == null || !burst.IsLive)
+            {
+                _bursts.RemoveAt(i);
+                _burstPool.Release(burst);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A lash is winding up: a strip from the mouth down the player's line, exactly the rectangle
+    /// <c>LaneSystem</c> will test (JG-04e).
+    /// </summary>
+    private void OnLaneArmed(LaneArmed evt)
+    {
+        if (_lanes.ContainsKey(evt.Id))
+        {
+            RetireLane(evt.Id);
+        }
+
+        // Four were built with the run; a fifth is core's capacity being raised without this.
+        LaneStrip strip = _freeLanes.Count > 0 ? _freeLanes.Pop() : BuildLane();
+
+        strip.Arm = evt.ArmSeconds;
+        strip.Elapsed = 0f;
+        strip.Fired = false;
+        strip.Origin = evt.Origin.ToUnity();
+        strip.Direction = new Vector2(evt.Direction.X, evt.Direction.Y);
+        strip.Length = evt.Length;
+        strip.Tongue = evt.Tongue;
+
+        var direction = new Vector3(evt.Direction.X, 0f, evt.Direction.Y);
+        Vector3 origin = evt.Origin.ToUnity();
+        Vector3 centre = origin + (direction * (evt.Length * 0.5f));
+
+        float yaw = Mathf.Atan2(evt.Direction.X, evt.Direction.Y) * Mathf.Rad2Deg;
+
+        // The quad stands in XY; tipped flat, its Y runs along the lane and its X across it.
+        Transform body = strip.Renderer.transform;
+
+        body.SetPositionAndRotation(
+            new Vector3(centre.x, origin.y + LaneGroundOffset, centre.z),
+            Quaternion.Euler(90f, yaw, 0f));
+        body.localScale = new Vector3(evt.HalfWidth * 2f, evt.Length, 1f);
+
+        body.gameObject.SetActive(true);
+
+        PaintLane(strip);
+
+        _lanes[evt.Id] = strip;
+
+#if UNITY_EDITOR
+        body.name = $"Lane {evt.Id}";
+#endif
+    }
+
+    /// <summary>
+    /// The lane has bitten: the strip flashes, hit or miss, for the fissure's reason, and on a lane armed
+    /// with a tongue one shoots down it to the lane's end (JG-06a). A Lunger's lane has none; the
+    /// dash is its body (JG-07c rule 7).
+    /// </summary>
+    private void OnLaneFired(LaneFired evt)
+    {
+        if (_lanes.TryGetValue(evt.Id, out LaneStrip strip))
+        {
+            FireLane(strip);
+
+            if (strip.Tongue)
+            {
+                ShootTongue(strip);
+            }
+        }
+    }
+
+    /// <summary>One tongue along <paramref name="strip"/>'s lane, unless the run has none to draw.</summary>
+    private void ShootTongue(LaneStrip strip)
+    {
+        if (_tonguePool == null)
+        {
+            return;
+        }
+
+        TongueView tongue = _tonguePool.Get();
+
+        tongue.Fire(strip.Origin, strip.Direction, strip.Length);
+
+        _tongues.Add(tongue);
+    }
+
+    /// <summary>Steps every tongue out of the mouth and pools the ones back in.</summary>
+    private void StepTongues(float dt)
+    {
+        for (int i = _tongues.Count - 1; i >= 0; i--)
+        {
+            TongueView tongue = _tongues[i];
+
+            // Unity's ==, for a body destroyed under a frame that is still finishing.
+            if (tongue != null)
+            {
+                tongue.Step(dt);
+
+                if (tongue.IsLive)
+                {
+                    continue;
+                }
+            }
+
+            _tongues.RemoveAt(i);
+            _tonguePool.Release(tongue);
+        }
+    }
+
+    /// <summary>The lane's window is shut, and core is the authority on that.</summary>
+    private void OnLaneClosed(LaneClosed evt)
+    {
+        RetireLane(evt.Id);
+    }
+
+    /// <summary>
+    /// Ages every strip on its own clock — the arm, then <see cref="LaneSystem.OpenSeconds"/> — so a
+    /// lane core forgot silently (<c>LaneSystem.Clear</c>) is not left drawn.
+    /// </summary>
+    private void StepLanes(float dt)
+    {
+        _orphans.Clear();
+
+        // Negated, so NaN is refused with the rest — FissureView.Step's rule.
+        bool ticks = dt > 0f && !float.IsInfinity(dt);
+
+        foreach (KeyValuePair<int, LaneStrip> entry in _lanes)
+        {
+            LaneStrip strip = entry.Value;
+
+            if (strip.Renderer == null)
+            {
+                _orphans.Add(entry.Key);
+
+                continue;
+            }
+
+            if (!ticks)
+            {
+                continue;
+            }
+
+            strip.Elapsed += dt;
+
+            if (!strip.Fired && strip.Elapsed >= strip.Arm)
+            {
+                FireLane(strip);
+            }
+            else if (strip.Fired && strip.Elapsed >= LaneSystem.OpenSeconds)
+            {
+                _orphans.Add(entry.Key);
+
+                continue;
+            }
+
+            PaintLane(strip);
+        }
+
+        for (int i = 0; i < _orphans.Count; i++)
+        {
+            RetireLane(_orphans[i]);
+        }
+    }
+
+    /// <summary>The flash: the clock restarts for the open window.</summary>
+    private void FireLane(LaneStrip strip)
+    {
+        if (strip.Fired)
+        {
+            return;
+        }
+
+        strip.Fired = true;
+        strip.Elapsed = 0f;
+
+        PaintLane(strip);
+    }
+
+    /// <summary>
+    /// <see cref="Palette.Danger"/> premultiplied by the strip's alpha — <c>FissureView.Paint</c>'s
+    /// rule, because the shared material blends One / OneMinusSrcAlpha.
+    /// </summary>
+    private void PaintLane(LaneStrip strip)
+    {
+        if (strip.Renderer == null)
+        {
+            return;
+        }
+
+        float alpha = strip.Fired
+            ? LaneFireAlpha * (1f - Mathf.Clamp01(strip.Elapsed / LaneSystem.OpenSeconds))
+            : Mathf.Lerp(LaneArmStartAlpha, LaneArmAlpha, Mathf.Clamp01(strip.Elapsed / strip.Arm));
+
+        Color colour = Palette.Danger;
+
+        _laneProperties.SetColor(
+            _baseColorId,
+            new Color(colour.r * alpha, colour.g * alpha, colour.b * alpha, alpha));
+
+        strip.Renderer.SetPropertyBlock(_laneProperties);
+    }
+
+    /// <summary>One strip, parked: a quad body under the decal root, inactive.</summary>
+    private LaneStrip BuildLane()
+    {
+        var body = new GameObject("Lane", typeof(MeshFilter), typeof(MeshRenderer));
+
+        body.SetActive(false);
+        body.transform.SetParent(_parent, false);
+
+        body.GetComponent<MeshFilter>().sharedMesh = _laneMesh;
+
+        MeshRenderer renderer = body.GetComponent<MeshRenderer>();
+
+        renderer.sharedMaterial = _laneMaterial;
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+
+        var strip = new LaneStrip { Renderer = renderer };
+
+        _allLanes.Add(strip);
+
+        return strip;
+    }
+
+    /// <inheritdoc cref="RetireShockwave" />
+    private void RetireLane(int id)
+    {
+        if (!_lanes.TryGetValue(id, out LaneStrip strip))
+        {
+            return;
+        }
+
+        _lanes.Remove(id);
+
+        if (strip.Renderer == null)
+        {
+            return;
+        }
+
+        strip.Renderer.gameObject.SetActive(false);
+
+        _freeLanes.Push(strip);
+    }
+
+    /// <summary>The play-mode split <c>ViewPool.Dispose</c> makes, and for its reason (M0-14).</summary>
+    private static void DestroyObject(UnityEngine.Object target)
+    {
+        if (Application.isPlaying)
+        {
+            UnityEngine.Object.Destroy(target);
+        }
+        else
+        {
+            UnityEngine.Object.DestroyImmediate(target);
+        }
+    }
+
     /// <inheritdoc cref="Step" />
     private void StepBeats(float dt)
     {
@@ -564,5 +1234,29 @@ public sealed class BossViews : IDisposable
         _beats.Remove(enemyId);
 
         _beatPool.Release(view);
+    }
+
+    /// <summary>One lane's body and its clock.</summary>
+    private sealed class LaneStrip
+    {
+        public MeshRenderer Renderer { get; set; }
+
+        /// <summary>The arm, from <c>LaneArmed</c> — always greater than zero.</summary>
+        public float Arm { get; set; }
+
+        /// <summary>Seconds into the arm, or into the open window once fired.</summary>
+        public float Elapsed { get; set; }
+
+        public bool Fired { get; set; }
+
+        /// <summary>The lane's geometry, from <c>LaneArmed</c>, for the tongue that strikes down it.</summary>
+        public Vector3 Origin { get; set; }
+
+        public Vector2 Direction { get; set; }
+
+        public float Length { get; set; }
+
+        /// <summary>Whether a tongue strikes down it, from <c>LaneArmed</c> (JG-07c rule 7).</summary>
+        public bool Tongue { get; set; }
     }
 }

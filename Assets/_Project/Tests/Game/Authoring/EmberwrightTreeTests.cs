@@ -45,6 +45,7 @@ public sealed class EmberwrightTreeTests
 {
     private const string SkillDir = "Assets/_Project/Data/Skills/Emberwright";
     private const string EffectDir = "Assets/_Project/Data/Effects/Emberwright";
+    private const string RangerEffectDir = "Assets/_Project/Data/Effects/Ranger/";
 
     private const string TreePath = "Assets/_Project/Data/Trees/Emberwright.asset";
     private const string OathboundTreePath = "Assets/_Project/Data/Trees/Oathbound.asset";
@@ -565,6 +566,21 @@ public sealed class EmberwrightTreeTests
         }
     }
 
+    [Test]
+    public void OwnTree_TheShippedTreesPass()
+    {
+        // RS-03b rule 7: Start now asks PlayerStats.Has of every player-aimed ModifyStat in a class's
+        // own tree. The three shipped trees name only numbers their own class has. Here because this
+        // file's catalog is the one holding all three shipped trees, and Tests.Core cannot open them.
+        foreach (string id in new[] { OathboundId, GravecallerId, EmberwrightId })
+        {
+            RunSession session = null;
+
+            Assert.DoesNotThrow(() => session = StartRun(id, level: 1, Array.Empty<ContentId>()), id);
+            Assert.That(session.IsRunning, Is.True, id);
+        }
+    }
+
     // ---- The four addresses, from the asset side ---------------------------------------------------
 
     [Test]
@@ -587,7 +603,9 @@ public sealed class EmberwrightTreeTests
     public void Stats_TheEnumIsAppendedNotInserted()
     {
         // PlayerStat's own rule: every shipped asset stores `_stat` as a raw ordinal, so each one
-        // must still name the member it named before M6-08 appended four.
+        // must still name the member it named before M6-08 appended four. The Ranger's effects
+        // (RS-03c) were written after M6-08, and three name RS-03b's VolleyEvery, so they are skipped
+        // with the Emberwright's. Ranger path effects likewise postdate this ordinal snapshot.
         for (int i = 0; i < OrdinalsBeforeM608.Length; i++)
         {
             Assert.That(((PlayerStat)i).ToString(), Is.EqualTo(OrdinalsBeforeM608[i]), $"ordinal {i} moved.");
@@ -597,7 +615,13 @@ public sealed class EmberwrightTreeTests
 
         foreach (string path in ContentValidationTests.PathsOf<EffectDefinition>())
         {
-            if (path.StartsWith(EffectDir, StringComparison.Ordinal))
+            if (path.StartsWith(EffectDir, StringComparison.Ordinal)
+                || path.StartsWith(RangerEffectDir, StringComparison.Ordinal)
+                || path.StartsWith("Assets/_Project/Data/Skills/Marksman/", StringComparison.Ordinal)
+                || path.StartsWith("Assets/_Project/Data/Skills/Skirmisher/", StringComparison.Ordinal)
+                || path.StartsWith("Assets/_Project/Data/Skills/EchoArcher/", StringComparison.Ordinal)
+                || path.StartsWith("Assets/_Project/Data/Effects/Beastmaster/", StringComparison.Ordinal)
+                || path.StartsWith("Assets/_Project/Data/Effects/Packleader/", StringComparison.Ordinal))
             {
                 continue;
             }
@@ -783,8 +807,8 @@ public sealed class EmberwrightTreeTests
         SerializedProperty skills = serialized.FindProperty("_skills");
         SerializedProperty trees = serialized.FindProperty("_trees");
 
-        Assert.That(skills.arraySize, Is.EqualTo(36));
-        Assert.That(trees.arraySize, Is.EqualTo(3));
+        Assert.That(skills.arraySize, Is.EqualTo(54), "Thirty-six since M6-08, plus nine each for Ranger and Beastmaster.");
+        Assert.That(trees.arraySize, Is.EqualTo(5));
 
         var ids = new HashSet<string>(StringComparer.Ordinal);
 
@@ -1058,14 +1082,14 @@ public sealed class EmberwrightTreeTests
     /// <summary>The shipped catalog: all three classes, their trees and all thirty-six nodes.</summary>
     private static ContentCatalog Catalog()
     {
-        var skills = new List<SkillSpec>(36);
+        var skills = new List<SkillSpec>(45);
 
         foreach (string path in ContentValidationTests.PathsOf<SkillDefinition>())
         {
             skills.Add(Load<SkillDefinition>(path).ToSpec());
         }
 
-        Assert.That(skills, Has.Count.EqualTo(36), "Twelve nodes a class, three classes.");
+        Assert.That(skills, Has.Count.EqualTo(134), "Three twelve-node classes, nine each for Ranger and Beastmaster, 60 Ranger path ranks, and twenty Packleader ranks.");
 
         var enemies = new List<EnemySpec>(EnemyPaths.Length);
 

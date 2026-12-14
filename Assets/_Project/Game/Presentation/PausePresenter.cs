@@ -2,6 +2,7 @@ using System;
 using Soulvail.Core.Content;
 using Soulvail.Core.Events;
 using Soulvail.Core.Ports;
+using Soulvail.Core.Run;
 using Soulvail.Game.Adapters;
 using Soulvail.Game.Composition;
 using Soulvail.Game.Controls;
@@ -109,8 +110,40 @@ namespace Soulvail.Game.Presentation
         /// </summary>
         private static readonly LocKey TreeKey = new LocKey("ui.pause.tree");
 
+        /// <summary>
+        /// <see cref="TreeKey"/> with the banked points after it, in a free run with a point to spend
+        /// (UI-03d rule 4). A second row rather than a suffix glued on in code, so a translator owns
+        /// the word order.
+        /// </summary>
+        private static readonly LocKey TreePointsKey = new LocKey("ui.pause.tree.points");
+
         /// <summary>Out to the Menu. It does not delete the run — see the class remarks.</summary>
         private static readonly LocKey QuitKey = new LocKey("ui.pause.quit");
+
+        /// <summary>"Paused", on the ribbon (UI-09b rule 2).</summary>
+        private static readonly LocKey TitleKey = new LocKey("ui.pause.title");
+
+        // The panel's column, in dp (UI-08e rule 3): centred on the safe area, no wider than its width
+        // less a side, every button a thumb tall. Guesses until a phone exists — ledger row 4.
+        private const float ColumnSideDp = 16f;
+        private const float ColumnMaxWidthDp = 320f;
+        private const float ButtonHeightDp = 56f;
+        private const float ButtonGapDp = 12f;
+        private const float ButtonTextDp = 22f;
+
+        // The stone popup round the column (UI-09b rules 1, 2, 4), in dp.
+        private const float FrameSideDp = 24f;
+        private const float FrameTopDp = 40f;
+        private const float FrameBottomDp = 24f;
+        private const float FrameBorderDp = 32f;
+        private const float RibbonExtraDp = 48f;
+        private const float RibbonHeightDp = 64f;
+        private const float TitleTextDp = 28f;
+        private const float GlyphDp = 28f;
+        private const float GlyphInsetDp = 16f;
+
+        /// <summary><c>Popup_Panel</c>'s border, in sprite pixels.</summary>
+        private const float PanelBorderPx = 110f;
 
         [Tooltip("The top-right icon. A Button rather than a read of the Input System — see the " +
                  "class remarks: the one thing this target must never be is tappable anywhere.")]
@@ -161,15 +194,27 @@ namespace Soulvail.Game.Presentation
         [Tooltip("\"Quit\". Written from ui.pause.quit in Start.")]
         [SerializeField] private TMP_Text _quitLabel;
 
+        [Tooltip("The stone popup behind the buttons: Popup_Panel, sliced, sized to the shown " +
+                 "buttons by LayOutColumn (UI-09b rule 1).")]
+        [SerializeField] private Image _frame;
+
+        [Tooltip("The dark title ribbon, Popup_TitleRibbon, sliced, centred on the frame's top edge.")]
+        [SerializeField] private Image _ribbon;
+
+        [Tooltip("\"Paused\". Written from ui.pause.title in Start.")]
+        [SerializeField] private TMP_Text _titleLabel;
+
         [Tooltip("The icon's side in dp — GD §5.2's small top-right target. Applied at runtime for " +
                  "the reason SkillButton applies its own: a Scale-With-Screen-Size canvas measures " +
                  "in reference pixels, which are a different physical size on every phone. A guess " +
                  "until a phone exists — ledger row 4.")]
-        [SerializeField] private float _iconSizeDp = 44f;
+        [SerializeField] private float _iconSizeDp = HudLayout.PauseSizeDp;
 
         [Tooltip("How far the icon's top-right corner sits in from the safe area's right edge and " +
-                 "down from its top, in dp. A guess until a phone exists — ledger row 4.")]
-        [SerializeField] private Vector2 _iconMarginDp = new Vector2(16f, 16f);
+                 "down from its top, in dp — the top band's margin and row, so its centre is the " +
+                 "star's and the stage chip's (UI-01d rule 7). A guess until a phone exists — ledger " +
+                 "row 4.")]
+        [SerializeField] private Vector2 _iconMarginDp = new Vector2(HudLayout.MarginDp, HudLayout.RowTopDp);
 
         private IRunSession _session;
         private RunPause _pause;
@@ -177,6 +222,15 @@ namespace Soulvail.Game.Presentation
         private ILocalizer _localizer;
 
         private IDisposable _diedSubscription;
+
+        /// <summary>
+        /// The count drawn on View Tree; 0 is the plain label. Compared before every write so the
+        /// per-frame <see cref="RefreshPanel"/> allocates nothing while the number stands still.
+        /// </summary>
+        private int _shownPoints;
+
+        /// <summary>The View Tree label's colour as authored, restored when the count goes to 0.</summary>
+        private Color _viewTreeColor;
 
         /// <summary>
         /// The player is dead, so this screen is over for the rest of the run.
@@ -198,6 +252,18 @@ namespace Soulvail.Game.Presentation
         /// </remarks>
         private bool _quitting;
 
+        /// <summary>Canvas units to the dp when set above 0, else read from the screen (UI-08e).</summary>
+        private float _pxPerDpOverride;
+
+        /// <summary>The panel's four buttons, top to bottom: the column <see cref="LayOutColumn"/> stacks.</summary>
+        private Button[] _column;
+
+        /// <summary>Each button's <c>Glyph</c> child, in <see cref="_column"/>'s order; found once.</summary>
+        private RectTransform[] _glyphs;
+
+        /// <summary>The safe area's corners, reused by every layout.</summary>
+        private readonly Vector3[] _corners = new Vector3[4];
+
         /// <summary>True while this screen holds the pause — M3-09b and M3-09c's gate.</summary>
         /// <remarks>
         /// A field rather than a read of <c>RunPause.Holder</c>, so that the panel being up and the
@@ -206,6 +272,19 @@ namespace Soulvail.Game.Presentation
         /// nothing behind it.
         /// </remarks>
         public bool IsOpen { get; private set; }
+
+        /// <summary>
+        /// Lays the panel and the icon out with <paramref name="canvasUnitsPerDp"/> instead of the
+        /// screen's own: what a device would have, for a layout check — <c>TreeViewPresenter</c>'s
+        /// seam (UI-07d rule 4). Zero or less goes back to the screen's.
+        /// </summary>
+        public void UsePixelsPerDp(float canvasUnitsPerDp)
+        {
+            _pxPerDpOverride = float.IsFinite(canvasUnitsPerDp) && canvasUnitsPerDp > 0f ? canvasUnitsPerDp : 0f;
+
+            Place();
+            LayOutColumn();
+        }
 
         /// <param name="session">
         /// The run, for the one thing <see cref="Open"/> has to know: whether there is still a run to
@@ -253,6 +332,8 @@ namespace Soulvail.Game.Presentation
             // Death is the one event this screen renders — see OnPlayerDied.
             _diedSubscription?.Dispose();
             _diedSubscription = hub.Subscribe<PlayerDied>(OnPlayerDied);
+
+            _viewTreeColor = _viewTreeLabel != null ? _viewTreeLabel.color : Color.white;
 
             Wire(_icon, Open);
             Wire(_resume, Close);
@@ -306,6 +387,7 @@ namespace Soulvail.Game.Presentation
             Write(_skillsLabel, SkillsKey);
             Write(_viewTreeLabel, TreeKey);
             Write(_quitLabel, QuitKey);
+            Write(_titleLabel, TitleKey);
 
             // **Taken off the panel rather than left dead** when no Skills screen was dressed into
             // the scene — M3-09a's own rule 6, from the other side: a button that does nothing is
@@ -528,7 +610,28 @@ namespace Soulvail.Game.Presentation
                 return;
             }
 
-            _treeScreen.Open(OnTreeClosed);
+            // A free run's tree screen holds its own pause (UI-03d rule 2): the panel gives up Menu
+            // and the screen takes Tree in the same call, so RunPause never holds two and no frame
+            // ticks between them. A drawing run keeps today's read-only view over the Menu pause.
+            if (_session?.State is { IsFreePick: true } && _pause is not null)
+            {
+                if (_pause.Holder == PauseReason.Menu)
+                {
+                    _pause.Resume(PauseReason.Menu);
+                }
+
+                _treeScreen.OpenHoldingPause(OnFreeTreeClosed);
+
+                // Refused (something else holds the pause): the panel takes Menu back untouched.
+                if (!_treeScreen.IsOpen && !_pause.IsPaused)
+                {
+                    _pause.Pause(PauseReason.Menu);
+                }
+            }
+            else
+            {
+                _treeScreen.Open(OnTreeClosed);
+            }
 
             // Now rather than on the next Update, so the panel underneath cannot take a second tap
             // in the same EventSystem pass that opened the screen — OpenSkills' reason.
@@ -538,6 +641,24 @@ namespace Soulvail.Game.Presentation
         /// <summary>The tree gave the panel back. Rule 5's callback, and this door's whole half of it.</summary>
         private void OnTreeClosed()
         {
+            RefreshPanel();
+        }
+
+        /// <summary>
+        /// A free run's tree screen went down and released <c>Tree</c>: take <c>Menu</c> back and
+        /// give the panel its buttons (UI-03d rule 3).
+        /// </summary>
+        /// <remarks>
+        /// Skipped when <see cref="Close"/> is what closed the tree — <c>IsOpen</c> is already false
+        /// there, and the run is about to play on rather than return to a menu.
+        /// </remarks>
+        private void OnFreeTreeClosed()
+        {
+            if (IsOpen && !_retired && _pause is not null && !_pause.IsPaused)
+            {
+                _pause.Pause(PauseReason.Menu);
+            }
+
             RefreshPanel();
         }
 
@@ -651,6 +772,11 @@ namespace Soulvail.Game.Presentation
             // Through the refresh rather than straight to true, so a panel reopened underneath a
             // Skills screen that is somehow still up comes back inert rather than live.
             RefreshPanel();
+
+            // On every open rather than once, because the safe area is read here and the panel is
+            // invisible until now: a column laid out at Start would be a column for the screen the
+            // app launched on.
+            LayOutColumn();
         }
 
         private void HidePanel()
@@ -710,10 +836,50 @@ namespace Soulvail.Game.Presentation
                 if (_viewTree.gameObject.activeSelf != offered)
                 {
                     _viewTree.gameObject.SetActive(offered);
+
+                    // The column stacks the buttons it shows, so one coming or going re-stacks it.
+                    LayOutColumn();
                 }
             }
 
             SetPanelInteractable(IsOpen && !_quitting && !skillsUp && !treeUp);
+
+            RefreshViewTreeLabel();
+        }
+
+        /// <summary>
+        /// View Tree carries the banked points in <c>Palette.Available</c> in a free run, and the
+        /// plain word at 0 or in a drawing run (UI-03d rule 4).
+        /// </summary>
+        private void RefreshViewTreeLabel()
+        {
+            if (_viewTreeLabel == null)
+            {
+                return;
+            }
+
+            RunState state = _session?.State;
+            int points = state is { IsFreePick: true } ? state.SkillPoints : 0;
+
+            if (points == _shownPoints)
+            {
+                return;
+            }
+
+            _shownPoints = points;
+
+            if (points > 0)
+            {
+                _viewTreeLabel.text = _localizer is null
+                    ? TreePointsKey.ToString()
+                    : _localizer.Format(TreePointsKey, points);
+                _viewTreeLabel.color = Palette.Available;
+            }
+            else
+            {
+                Write(_viewTreeLabel, TreeKey);
+                _viewTreeLabel.color = _viewTreeColor;
+            }
         }
 
         private void SetPanelInteractable(bool value)
@@ -790,6 +956,212 @@ namespace Soulvail.Game.Presentation
         }
 
         /// <summary>
+        /// Stacks the panel's shown buttons as one column centred on the safe area, no wider than the
+        /// safe width less <see cref="ColumnSideDp"/> a side, each <see cref="ButtonHeightDp"/> tall
+        /// (UI-08e rule 3).
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// The panel is full-screen so its scrim covers the notch strip, and the safe area is its
+        /// sibling, so the safe rect is carried into the panel's space through world corners rather
+        /// than assumed to be the panel's own. The prefab authored the column in reference units of
+        /// a 1920 × 1080 canvas; in dp it is the same size on every phone.
+        /// </para>
+        /// <para>
+        /// Only the shown buttons are stacked, so a class with no tree has no gap where View Tree
+        /// was. Allocates nothing after the first call.
+        /// </para>
+        /// </remarks>
+        private void LayOutColumn()
+        {
+            if (_panel == null || _panel.transform is not RectTransform panel)
+            {
+                return;
+            }
+
+            _column ??= new[] { _resume, _skills, _viewTree, _quit };
+
+            float px = PixelsPerDp();
+            Rect safe = SafeRectIn(panel);
+
+            if (!float.IsFinite(px) || px <= 0f || !float.IsFinite(safe.width) || safe.width <= 0f)
+            {
+                return;
+            }
+
+            // The frame's sides come out of the same safe width, so the stone stays inside it on a
+            // 360 dp phone too (UI-09b rule 7); from 400 dp up the column is UI-08e's 320 dp.
+            float width = Mathf.Min(safe.width - (2f * (ColumnSideDp + FrameSideDp) * px), ColumnMaxWidthDp * px);
+            float height = ButtonHeightDp * px;
+            float gap = ButtonGapDp * px;
+            int shown = 0;
+
+            for (int i = 0; i < _column.Length; i++)
+            {
+                if (_column[i] != null && _column[i].gameObject.activeSelf)
+                {
+                    shown++;
+                }
+            }
+
+            // From the panel's centre, which is where a centre-anchored button's position counts from.
+            Vector2 centre = safe.center - panel.rect.center;
+            float span = (shown * height) + (Mathf.Max(shown - 1, 0) * gap);
+            float y = centre.y + (span / 2f) - (height / 2f);
+
+            _glyphs ??= FindGlyphs(_column);
+
+            for (int i = 0; i < _column.Length; i++)
+            {
+                Button button = _column[i];
+
+                if (button == null || !button.gameObject.activeSelf || button.transform is not RectTransform rect)
+                {
+                    continue;
+                }
+
+                rect.anchorMin = new Vector2(0.5f, 0.5f);
+                rect.anchorMax = new Vector2(0.5f, 0.5f);
+                rect.pivot = new Vector2(0.5f, 0.5f);
+                rect.sizeDelta = new Vector2(width, height);
+                rect.anchoredPosition = new Vector2(centre.x, y);
+                HudLayout.FitSlices(button.targetGraphic as Image);
+
+                PlaceGlyph(_glyphs[i], px);
+
+                y -= height + gap;
+            }
+
+            SizeLabel(_resumeLabel, px);
+            SizeLabel(_skillsLabel, px);
+            SizeLabel(_viewTreeLabel, px);
+            SizeLabel(_quitLabel, px);
+
+            float top = centre.y + (span / 2f);
+            float bottom = centre.y - (span / 2f);
+
+            LayOutFrame(centre.x, width, top, bottom, px);
+        }
+
+        /// <summary>
+        /// The stone round the shown buttons and the ribbon on its top edge (UI-09b rules 1, 2): the
+        /// frame <see cref="FrameSideDp"/> wider a side, <see cref="FrameTopDp"/> above the first
+        /// button and <see cref="FrameBottomDp"/> below the last.
+        /// </summary>
+        private void LayOutFrame(float x, float width, float top, float bottom, float px)
+        {
+            float frameTop = top + (FrameTopDp * px);
+            float frameBottom = bottom - (FrameBottomDp * px);
+
+            if (_frame != null)
+            {
+                RectTransform rect = _frame.rectTransform;
+
+                Centre(rect, new Vector2(width + (2f * FrameSideDp * px), frameTop - frameBottom), new Vector2(x, (frameTop + frameBottom) / 2f));
+                _frame.type = Image.Type.Sliced;
+                _frame.pixelsPerUnitMultiplier = PanelBorderPx / (FrameBorderDp * px);
+            }
+
+            if (_ribbon != null)
+            {
+                RectTransform rect = _ribbon.rectTransform;
+
+                Centre(rect, new Vector2(width + (RibbonExtraDp * px), RibbonHeightDp * px), new Vector2(x, frameTop));
+                _ribbon.type = Image.Type.Sliced;
+                HudLayout.FitSlices(_ribbon);
+            }
+
+            if (_titleLabel != null)
+            {
+                _titleLabel.enableAutoSizing = false;
+                _titleLabel.fontSize = TitleTextDp * px;
+                _titleLabel.color = Palette.HudText;
+                _titleLabel.alignment = TextAlignmentOptions.Center;
+                _titleLabel.textWrappingMode = TextWrappingModes.NoWrap;
+                _titleLabel.overflowMode = TextOverflowModes.Ellipsis;
+            }
+        }
+
+        /// <summary>
+        /// A glyph <see cref="GlyphDp"/> square, <see cref="GlyphInsetDp"/> in from its button's left
+        /// edge and centred on its height (UI-09b rule 4).
+        /// </summary>
+        private static void PlaceGlyph(RectTransform glyph, float px)
+        {
+            if (glyph == null)
+            {
+                return;
+            }
+
+            glyph.anchorMin = new Vector2(0f, 0.5f);
+            glyph.anchorMax = new Vector2(0f, 0.5f);
+            glyph.pivot = new Vector2(0f, 0.5f);
+            glyph.sizeDelta = new Vector2(GlyphDp, GlyphDp) * px;
+            glyph.anchoredPosition = new Vector2(GlyphInsetDp * px, 0f);
+        }
+
+        private static RectTransform[] FindGlyphs(Button[] column)
+        {
+            var glyphs = new RectTransform[column.Length];
+
+            for (int i = 0; i < column.Length; i++)
+            {
+                glyphs[i] = column[i] != null ? column[i].transform.Find("Glyph") as RectTransform : null;
+            }
+
+            return glyphs;
+        }
+
+        private static void Centre(RectTransform rect, Vector2 size, Vector2 position)
+        {
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = size;
+            rect.anchoredPosition = position;
+        }
+
+        /// <summary>The safe area's rect in <paramref name="space"/>'s local units, or its own rect without one.</summary>
+        private Rect SafeRectIn(RectTransform space)
+        {
+            var fitter = GetComponentInChildren<SafeAreaFitter>(true);
+
+            if (fitter == null || fitter.transform is not RectTransform safe)
+            {
+                return space.rect;
+            }
+
+            safe.GetWorldCorners(_corners);
+
+            Vector3 min = space.InverseTransformPoint(_corners[0]);
+            Vector3 max = space.InverseTransformPoint(_corners[2]);
+
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+
+        private static void SizeLabel(TMP_Text label, float px)
+        {
+            if (label == null)
+            {
+                return;
+            }
+
+            // The label centres in the button right of its glyph (UI-09b rule 4).
+            RectTransform rect = label.rectTransform;
+
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = new Vector2((GlyphInsetDp + GlyphDp) * px, 0f);
+            rect.offsetMax = Vector2.zero;
+
+            label.enableAutoSizing = false;
+            label.fontSize = ButtonTextDp * px;
+            label.alignment = TextAlignmentOptions.Center;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.overflowMode = TextOverflowModes.Ellipsis;
+        }
+
+        /// <summary>
         /// Draws <paramref name="key"/> onto <paramref name="label"/>, if both are there (M3-14c).
         /// </summary>
         /// <remarks>
@@ -824,6 +1196,11 @@ namespace Soulvail.Game.Presentation
         /// </summary>
         private float PixelsPerDp()
         {
+            if (_pxPerDpOverride > 0f)
+            {
+                return _pxPerDpOverride;
+            }
+
             var canvas = GetComponentInParent<Canvas>();
             float scale = canvas != null && canvas.scaleFactor > 0f ? canvas.scaleFactor : 1f;
 

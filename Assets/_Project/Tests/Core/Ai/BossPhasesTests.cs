@@ -501,11 +501,12 @@ public sealed class BossPhasesTests
             EnemyAgent husk = husks[i];
 
             // Ordinary in every way that matters: the same registry, the same announcement, the same
-            // depth scaling, the same experience (rule 5). Depth 1 multiplies by exactly 1, so the
-            // hit points are the archetype's — what is asserted is that it came through Spawn, which
-            // the announcement is the evidence for.
+            // depth scaling (rule 5). Depth 1 multiplies by exactly 1, so the hit points are the
+            // archetype's — what is asserted is that it came through Spawn, which the announcement
+            // is the evidence for. The one difference: a boss's add pays no experience (owner
+            // ruling, 2026-10-31, every boss).
             Assert.That(_enemies.Registry.TryGet(husk.Id, out _), Is.True);
-            Assert.That(husk.Spec.XpValue, Is.EqualTo(12f).Within(Tolerance));
+            Assert.That(husk.PaysXp, Is.False);
             Assert.That(husk.Health.MaxHp.Value, Is.EqualTo(36f).Within(Tolerance));
         }
 
@@ -668,6 +669,25 @@ public sealed class BossPhasesTests
                 Assert.That(_enemies.Registry.AliveCount, Is.Zero, "A telegraphed body is not standing yet.");
             }
         }
+    }
+
+    /// <summary>
+    /// UI-01c rule 2: a boss stage has one body to come, the boss, until it stands. Here rather than in
+    /// <c>SpawnDirectorTests</c>, because this fixture is the one that builds a boss.
+    /// </summary>
+    [Test]
+    public void Unspawned_ABossIsOneUntilItStands()
+    {
+        SpawnDirector director = Director();
+
+        director.Begin(Plan(), Points(), _clock, Id(BossId));
+
+        Assert.That(director.Unspawned, Is.EqualTo(1), "the boss is to come, and the plan's waves are not.");
+
+        director.Tick(_clock, Vector3.Zero, Stream());
+
+        Assert.That(director.BossEnemyId, Is.Not.Zero, "the fixture's premise: the boss stood up.");
+        Assert.That(director.Unspawned, Is.Zero, "a standing boss is living, not to come.");
     }
 
     [Test]

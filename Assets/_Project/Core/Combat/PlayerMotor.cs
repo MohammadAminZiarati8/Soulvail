@@ -29,7 +29,11 @@ public sealed class PlayerMotor
     /// facing holds instead of following it. Without it a character coasting to a stop would
     /// twitch as the last few millimetres per second changed sign.
     /// </summary>
-    private const float FacingVelocityThreshold = 0.05f;
+    /// <remarks>
+    /// <c>internal</c> since RS-03a, because it is also where <c>PlayerCombat</c> says a player has
+    /// stopped: a class that holds fire while it moves shoots once its speed is at or below this.
+    /// </remarks>
+    internal const float FacingVelocityThreshold = 0.05f;
 
     private const float DegreesPerRadian = 180f / MathF.PI;
     private const float RadiansPerDegree = MathF.PI / 180f;
@@ -37,7 +41,25 @@ public sealed class PlayerMotor
     private readonly MovementSpec _spec;
 
     private Vector3 _velocity;
+    private Vector2 _pendingDrift;
+    private Vector3 _appliedDrift;
     private Vector3 _facing;
+    private float _holdRemaining;
+
+    public bool IsHeld => _holdRemaining > 0f;
+
+    public void Hold(float seconds)
+    {
+        if (!(seconds > 0f) || !float.IsFinite(seconds))
+        {
+            throw new ArgumentOutOfRangeException(nameof(seconds));
+        }
+
+        _holdRemaining = MathF.Max(_holdRemaining, seconds);
+        Stop();
+    }
+
+    public void ClearHold() => _holdRemaining = 0f;
 
     /// <param name="initialFacing">
     /// Which way the character starts looking. Flattened to the ground plane and normalised; if
@@ -73,7 +95,16 @@ public sealed class PlayerMotor
     public Stat Speed { get; }
 
     /// <summary>Current velocity in metres per second. Always on the ground plane: <c>Y == 0</c>.</summary>
-    public Vector3 Velocity => _velocity;
+    public Vector3 Velocity => _velocity + _appliedDrift;
+
+    /// <summary>Adds an external XZ velocity for the next motor tick.</summary>
+    public void AddDrift(Vector2 velocityXZ) => _pendingDrift += velocityXZ;
+
+    internal void ClearDrift()
+    {
+        _pendingDrift = Vector2.Zero;
+        _appliedDrift = Vector3.Zero;
+    }
 
     /// <summary>Current facing. Always a unit vector on the ground plane: <c>Y == 0</c>.</summary>
     public Vector3 Facing => _facing;
@@ -105,7 +136,18 @@ public sealed class PlayerMotor
             return;
         }
 
-        IntegrateVelocity(dt, moveInput);
+        if (IsHeld)
+        {
+            _holdRemaining = MathF.Max(0f, _holdRemaining - dt);
+            _velocity = Vector3.Zero;
+        }
+        else
+        {
+            IntegrateVelocity(dt, moveInput);
+        }
+
+        _appliedDrift = new Vector3(_pendingDrift.X, 0f, _pendingDrift.Y);
+        _pendingDrift = Vector2.Zero;
         IntegrateFacing(dt, faceDirection);
     }
 
@@ -122,6 +164,7 @@ public sealed class PlayerMotor
     public void Stop()
     {
         _velocity = Vector3.Zero;
+        ClearDrift();
     }
 
     private void IntegrateVelocity(float dt, Vector2 moveInput)
@@ -203,7 +246,7 @@ public sealed class PlayerMotor
     /// <paramref name="maxDegrees"/>, along the shorter arc. Both must be unit vectors on the
     /// ground plane.
     /// </summary>
-    private static Vector3 RotateTowards(Vector3 current, Vector3 target, float maxDegrees)
+    internal static Vector3 RotateTowards(Vector3 current, Vector3 target, float maxDegrees)
     {
         // On the XZ plane the dot product is the cosine of the angle from current to target and
         // this cross term is its sine. Feeding both to Atan2 gives a *signed* angle in

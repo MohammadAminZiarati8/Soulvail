@@ -1,4 +1,5 @@
 using System.Numerics;
+using Soulvail.Core.Content;
 
 namespace Soulvail.Core.Events;
 
@@ -138,13 +139,22 @@ public readonly struct PlayerDamaged
     /// <summary>Nothing was applied: hit i-frames were running, or a Charge had raised the flag.</summary>
     public readonly bool Blocked;
 
-    public PlayerDamaged(float toShield, float toHp, float hpFraction, float shieldFraction, bool blocked)
+    /// <summary>Second Wind's after-roll guard turned this hit away.</summary>
+    public readonly bool Guarded;
+
+    /// <summary>Poison's damage over time: no i-frames were checked or started.</summary>
+    public readonly bool IsPulse;
+
+    public PlayerDamaged(float toShield, float toHp, float hpFraction, float shieldFraction, bool blocked, bool guarded = false,
+        bool isPulse = false)
     {
+        IsPulse = isPulse;
         ToShield = toShield;
         ToHp = toHp;
         HpFraction = hpFraction;
         ShieldFraction = shieldFraction;
         Blocked = blocked;
+        Guarded = guarded;
     }
 }
 
@@ -214,6 +224,11 @@ public readonly struct PlayerShieldChanged
 /// the facing, because the swing arc has to be drawn along the same direction the cone will be
 /// resolved along. Two answers to "which way did he swing" is one answer too many.
 /// </para>
+/// <para>
+/// <b>And, since RS-06a, the kind of swing</b>, because only a cone has a wedge to draw. The
+/// Ranger's bow draws a swing like the Censer's, so a view that drew the wedge on every swing
+/// flashed a sword's arc on every arrow.
+/// </para>
 /// </remarks>
 public readonly struct PlayerAttacked
 {
@@ -223,9 +238,83 @@ public readonly struct PlayerAttacked
     /// </summary>
     public readonly Vector2 FacingXZ;
 
-    public PlayerAttacked(Vector2 facingXZ)
+    /// <summary>
+    /// The weapon's kind: <see cref="WeaponKind.Cone"/> for a swing that sweeps a wedge,
+    /// <see cref="WeaponKind.Projectile"/> for one that looses a shot.
+    /// </summary>
+    public readonly WeaponKind Kind;
+
+    /// <summary>
+    /// Seconds from this swing's start to its damage frame — <c>Weapon.DrawSeconds</c>. RS-08a:
+    /// the Ranger's bow fits its draw into it. Zero when unsaid.
+    /// </summary>
+    public readonly float DrawSeconds;
+
+    /// <param name="facingXZ">The swing's facing.</param>
+    /// <param name="kind">
+    /// The weapon's kind. A cone when unsaid, which is what every swing was before M5-01 and what
+    /// <c>default(PlayerAttacked)</c> reads anyway, since <see cref="WeaponKind.Cone"/> is zero.
+    /// </param>
+    /// <param name="drawSeconds">Seconds from the swing's start to its damage frame.</param>
+    public PlayerAttacked(Vector2 facingXZ, WeaponKind kind = WeaponKind.Cone, float drawSeconds = 0f)
     {
         FacingXZ = facingXZ;
+        Kind = kind;
+        DrawSeconds = drawSeconds;
+    }
+}
+
+/// <summary>
+/// The character has started or stopped holding its fire because it is moving. Published by
+/// <c>PlayerCombat.Tick</c> on the tick <c>PlayerCombat.IsHoldingFire</c> changes, and by nothing
+/// else. RS-03a rule 5.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>Only a class that may not fire while it moves ever publishes it</b> — the Ranger, which shoots
+/// standing still. A class whose <c>FireWhileMoving</c> stays above 0.5 never holds, so it never
+/// changes, so it never says anything: the three classes that ship are silent.
+/// </para>
+/// <para>
+/// What a view does with it is lower the bow on <see langword="true"/> and raise it on
+/// <see langword="false"/>. <see cref="TargetChanged"/> is unaffected by a hold: the reticle keeps
+/// showing what the player will shoot when it stops.
+/// </para>
+/// </remarks>
+public readonly struct HoldFireChanged
+{
+    /// <summary>The character is moving and holding its fire. False: it is still, and may shoot.</summary>
+    public readonly bool IsHolding;
+
+    public HoldFireChanged(bool isHolding)
+    {
+        IsHolding = isHolding;
+    }
+}
+
+/// <summary>
+/// The next shot has become a volley, or has stopped being one. Published by <c>Volley</c> on each
+/// change of <c>Volley.IsReady</c>, and by nothing else. RS-03b rule 3.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>True</b> on the shot that fills the count, or on a node that lowers <c>Every</c> under a count
+/// already standing. <b>False</b> on the volley itself, or on a node that takes the volley away. A
+/// class without a volley never publishes it.
+/// </para>
+/// <para>
+/// What a view does with it is light the bow while it is true (RS-03d). Not published by a reset: the
+/// end of a run is not news, <see cref="KindlingChanged"/>'s bargain.
+/// </para>
+/// </remarks>
+public readonly struct VolleyReady
+{
+    /// <summary>The next shot is a volley.</summary>
+    public readonly bool IsReady;
+
+    public VolleyReady(bool isReady)
+    {
+        IsReady = isReady;
     }
 }
 
@@ -299,7 +388,7 @@ public readonly struct ChargeStarted
 }
 
 /// <summary>
-/// The dash is over and the character can be hurt again. Published by <c>PlayerCombat.Tick</c> once
+/// The dash's i-frames have ended. Published by <c>PlayerCombat.Tick</c> once
 /// per <see cref="ChargeStarted"/>.
 /// </summary>
 /// <remarks>
@@ -319,6 +408,19 @@ public readonly struct ChargeStarted
 /// </remarks>
 public readonly struct ChargeEnded
 {
+}
+
+/// <summary>The number of ready movement charges or their capacity changed.</summary>
+public readonly struct ChargeChargesChanged
+{
+    public readonly int Ready;
+    public readonly int Max;
+
+    public ChargeChargesChanged(int ready, int max)
+    {
+        Ready = ready;
+        Max = max;
+    }
 }
 
 /// <summary>
@@ -356,11 +458,18 @@ public readonly struct ShieldGranted
     /// <summary>How long these points stand, in simulated seconds.</summary>
     public readonly float Duration;
 
-    public ShieldGranted(float amount, float total, float duration)
+    /// <summary>
+    /// BT-08: the grant is the Beastmaster's Bond Barrier, which <c>BondBarrierView</c> draws and
+    /// <c>BulwarkView</c>'s cyan shell ignores.
+    /// </summary>
+    public readonly bool BondBarrier;
+
+    public ShieldGranted(float amount, float total, float duration, bool bondBarrier = false)
     {
         Amount = amount;
         Total = total;
         Duration = duration;
+        BondBarrier = bondBarrier;
     }
 }
 
@@ -388,10 +497,31 @@ public readonly struct ShieldGrantExpired
     /// <summary>Granted shield across every remaining source. Zero when this was the last.</summary>
     public readonly float Total;
 
-    public ShieldGrantExpired(float removed, float total)
+    /// <summary>BT-08: the grant that came off was the Bond Barrier.</summary>
+    public readonly bool BondBarrier;
+
+    public ShieldGrantExpired(float removed, float total, bool bondBarrier = false)
     {
         Removed = removed;
         Total = total;
+        BondBarrier = bondBarrier;
+    }
+}
+
+/// <summary>
+/// BT-08: a hit spent the Bond Barrier to zero. Published by <c>PlayerCombat.ApplyDamage</c>, after
+/// the hit's <see cref="PlayerDamaged"/> when there is one (a hit the pool took whole has none), and
+/// before the <see cref="ShieldGrantExpired"/> that takes the empty grant off. An expiry is not a
+/// break and says nothing here.
+/// </summary>
+public readonly struct BondBarrierBroke
+{
+    /// <summary>Where the player stood when it broke — the centre of the shove.</summary>
+    public readonly Vector3 Position;
+
+    public BondBarrierBroke(Vector3 position)
+    {
+        Position = position;
     }
 }
 

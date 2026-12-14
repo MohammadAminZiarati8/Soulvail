@@ -65,6 +65,7 @@ public sealed class SnapshotBuilder
     /// the writer that fills the second array.
     /// </remarks>
     private readonly MinionViews _minions;
+    private readonly PetViews _pets;
 
     private readonly NavPathSense _paths;
 
@@ -77,6 +78,8 @@ public sealed class SnapshotBuilder
     /// census knows only where its own bodies are.
     /// </remarks>
     private readonly LineOfSightSense _sight;
+    private readonly System.Func<System.Numerics.Vector3, System.Numerics.Vector3, System.Numerics.Vector3?> _traceCover;
+    private readonly OpenGroundSense _openGround;
 
     /// <summary>
     /// The arenas, asked once a frame which room is standing and where its door and spawn points
@@ -145,6 +148,7 @@ public sealed class SnapshotBuilder
     /// because the permissive default is the whole of M2-11b rule 3: a fixture with no sense wired
     /// gets the arena M2-07b shipped, not one where no Spitter ever fires.
     /// </param>
+    /// <param name="openGround">The standing floor clear of cover; null in fixtures without this sense.</param>
     public SnapshotBuilder(
         PlayerView player,
         InputAdapter input,
@@ -152,15 +156,19 @@ public sealed class SnapshotBuilder
         MinionViews minions,
         NavPathSense paths,
         ArenaPool arenas,
-        LineOfSightSense sight)
+        LineOfSightSense sight,
+        OpenGroundSense openGround, PetViews pets = null)
     {
         _player = player;
         _input = input;
         _enemies = enemies;
         _minions = minions;
+        _pets = pets;
         _paths = paths;
         _arenas = arenas;
         _sight = sight;
+        _traceCover = sight is null ? null : sight.TraceCover;
+        _openGround = openGround;
     }
 
     /// <summary>
@@ -196,12 +204,19 @@ public sealed class SnapshotBuilder
         // ended up, which core records and never overrides.
         snapshot.PlayerPosition = _player.Position.ToNum();
         snapshot.PlayerVelocity = _player.Velocity.ToNum();
+        snapshot.TraceCover = _traceCover;
 
         // Reported every frame rather than once at composition, and the `!= null` is Unity's
         // lifetime check rather than C#'s: an arena destroyed mid-run is a null the operator catches
         // and a plain reference comparison does not. An arena with no door — or no arena at all —
         // says so, and core parks its stage flow rather than throwing (M2-10 rule 15).
         ArenaView arena = _arenas is null ? null : _arenas.Active;
+
+        if (_openGround is not null)
+        {
+            _openGround.Sense(arena);
+            snapshot.OpenGround = _openGround.Spots;
+        }
 
         // A different room means different pillars, so every cached answer about the old ones is
         // worse than no answer at all (M2-11b rule 8). Compared rather than subscribed to, and
@@ -215,6 +230,12 @@ public sealed class SnapshotBuilder
             {
                 _sight.Clear();
             }
+        }
+
+        snapshot.HasEntry = arena != null && arena.HasEntry;
+        if (snapshot.HasEntry)
+        {
+            snapshot.PlayerStart = arena.PlayerStart.ToNum();
         }
 
         snapshot.HasGate = arena != null && arena.HasGate;
@@ -235,7 +256,7 @@ public sealed class SnapshotBuilder
         // Last, and after the Clear above rather than owning one of its own: the enemies are the
         // only variable-length part of the frame, and the count they leave behind is what core
         // reads to know how many of the array's slots are this frame's (AR §4.2).
-        _enemies.CopyInto(snapshot);
+        _enemies.CopyInto(snapshot, arena == null ? default : arena.PlayBounds);
 
         // Between the enemies and the second pass, and both adjacencies are load-bearing (M5-05a
         // rule 4). *After* the enemies, because the enemy count is what LineOfSightSense's
@@ -249,6 +270,8 @@ public sealed class SnapshotBuilder
         {
             _minions.CopyInto(snapshot);
         }
+
+        _pets?.CopyInto(snapshot);
 
         WriteSenses(snapshot);
     }
@@ -313,6 +336,7 @@ public sealed class SnapshotBuilder
                     _elapsed,
                     snapshot.EnemyCount,
                     snapshot.Dt);
+            sense.BehindCover = _sight is not null && !sense.HasLineOfSight;
         }
     }
 }

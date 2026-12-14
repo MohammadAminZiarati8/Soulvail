@@ -329,7 +329,7 @@ public sealed class RunSessionResumeTests
             _random.Seed,
 
             // Three nodes taken and one pick still owed needs level 5 to add up (M3-08a rule 9):
-            // 5 − 1 − 3 − 1 = 0 Overflow. The fixture's default level 4 describes a run that spent
+            // 5 − 1 = 3 taken + 1 pending. The fixture's default level 4 describes a run that spent
             // four picks having earned three, which RunSession.Start now refuses outright.
             level: 5,
             takenNodeIds: ThreeActives(),
@@ -568,15 +568,11 @@ public sealed class RunSessionResumeTests
                 4,
                 _random.Seed,
 
-                // Level 3 with one node taken and one owed is 3 − 1 − 1 − 1 = 0 Overflow, which is
-                // what keeps this row's maximum exactly 160 (M3-08a rule 9). At the fixture's
-                // default level 4 the run would also carry one Overflow level, and the +2 % would
-                // turn a row that reads as arithmetic into one that reads as a tolerance.
+                // Level 3 earned two picks: one taken and one pending.
                 level: 3,
                 playerHp: SavedHpAboveBaseMax,
                 takenNodeIds: new[] { new ContentId(NodeMaxHp) }));
 
-        Assert.That(_session.State.OverflowLevels, Is.EqualTo(0), "the row's arithmetic assumes none.");
         Assert.That(_session.State.PlayerMaxHp, Is.EqualTo(TreeMaxHp + MaxHpNodeBonus).Within(0.01f));
 
         Assert.That(
@@ -591,75 +587,48 @@ public sealed class RunSessionResumeTests
         Assert.That(SavedHpAboveBaseMax, Is.LessThanOrEqualTo(TreeMaxHp + MaxHpNodeBonus));
     }
 
-    // ---- Overflow on resume (M3-08a rule 9) ------------------------------------------------------
+    // ---- LV-02c: retired grants do not change resumed stats --------------------------------------
 
     [Test]
-    public void Resume_DerivesOverflow()
+    public void Resume_FormerOverflowLevels_GrantNothing()
     {
-        BuildWithTree(seed: 7);
+        BuildWithTree(seed: 7, legacyTreeSize: 20);
+        ContentId[] taken = LegacyNodes(20);
 
-        // **Nothing is stored and nothing needs to be.** Level 15 with no node taken and no pick
-        // owed says that all fourteen picks this run earned went somewhere that is not a node — and
-        // Overflow is the only other place a pick can go: Level − 1 − TakenNodeCount −
-        // PendingLevelUps. The spec's fourteen, arrived at with this fixture's five-node tree rather
-        // than a 27-node one.
-        StartResumed(stage: 4, Snapshot(4, _random.Seed, level: 15, pendingLevelUps: 0, playerHp: 100f));
+        // 30 - 1 - 20 - 2 = 7 levels formerly spent without nodes. Only level growth returns.
+        StartResumed(stage: 4, Snapshot(4, _random.Seed, level: 30, pendingLevelUps: 2,
+            takenNodeIds: taken, playerHp: 100f));
 
-        Assert.That(_session.State.OverflowLevels, Is.EqualTo(14));
-
-        // ×1.28 on a clean stack: fourteen 2 % PercentAdd modifiers pool to +28 %.
-        Assert.That(_session.State.PlayerMaxHp, Is.EqualTo(TreeMaxHp * 1.28f).Within(0.01f));
-
-        Assert.That(
-            _events.Count<OverflowGranted>(),
-            Is.EqualTo(0),
-            "a resumed run's Overflow was earned in a previous session and is not news.");
-
-        Assert.That(
-            RunSnapshot.CurrentVersion,
-            Is.EqualTo(4),
-            "deriving it is what keeps Overflow off the format — v4 added six fields and "
-                + "still carries none for this one.");
+        Assert.That(_session.State.TakenNodeCount, Is.EqualTo(20));
+        Assert.That(_session.State.PendingLevelUps, Is.EqualTo(2));
+        Assert.That(_session.State.PlayerMaxHp, Is.EqualTo(TreeMaxHp * (1f + (29f * 0.03f))).Within(0.01f));
+        Assert.That(_events.Count<LeveledUp>(), Is.Zero);
+        Assert.That(_events.Count<NodeTaken>(), Is.Zero);
+        Assert.That(RunSnapshot.CurrentVersion, Is.EqualTo(8));
     }
 
     [Test]
-    public void Resume_DerivesZeroForAFreshShape()
+    public void Resume_AllPicksBanked_GrantNothing()
     {
         BuildWithTree(seed: 7);
-
-        // Every run in this build: levels earned, nothing spent, because no class ships a tree.
-        // 3 − 1 − 0 − 2 = 0, so the identity holds for the shape that is actually on disk today.
         StartResumed(stage: 4, Snapshot(4, _random.Seed, level: 3, pendingLevelUps: 2));
 
-        Assert.That(_session.State.OverflowLevels, Is.EqualTo(0));
+        Assert.That(_session.State.PendingLevelUps, Is.EqualTo(2));
         Assert.That(_session.State.PlayerMaxHp, Is.EqualTo(TreeMaxHp).Within(0.01f));
     }
 
     [Test]
-    public void Resume_OverflowRunsBeforeHealthRestore()
+    public void Resume_FormerBonusHp_ClampsToCurrentMaximum()
     {
         BuildWithTree(seed: 7);
-
-        // **The second ordering row on this block, and it fails on a swap rather than reporting a
-        // different number** (AR §18.1, M3-03's shape from a second writer). Fourteen Overflow levels
-        // take a 140 class to 179.2, and the run was saved at 170 — above the unmodified maximum on
-        // purpose. Grant the Overflow *after* Health.Restore and 170 is clamped against 140.
         StartResumed(stage: 4, Snapshot(4, _random.Seed, level: 15, pendingLevelUps: 0, playerHp: 170f));
 
-        Assert.That(_session.State.PlayerMaxHp, Is.EqualTo(TreeMaxHp * 1.28f).Within(0.01f));
-
-        Assert.That(
-            _session.State.PlayerHp,
-            Is.EqualTo(170f).Within(0.01f),
-            "Move GrantOverflow below Health.Restore and this is 140 rather than 170.");
-
-        // The fixture's own claims, checked out loud, or the row proves nothing either way.
-        Assert.That(170f, Is.GreaterThan(TreeMaxHp));
-        Assert.That(170f, Is.LessThanOrEqualTo(TreeMaxHp * 1.28f));
+        Assert.That(_session.State.PlayerMaxHp, Is.EqualTo(TreeMaxHp).Within(0.01f));
+        Assert.That(_session.State.PlayerHp, Is.EqualTo(TreeMaxHp).Within(0.01f));
     }
 
     [Test]
-    public void Resume_ArithmeticThatDoesNotAddUp_Throws()
+    public void Resume_TooManyPicks_StillRefused()
     {
         BuildWithTree(seed: 7);
 
@@ -690,6 +659,114 @@ public sealed class RunSessionResumeTests
     }
 
     [Test]
+    public void Resume_TooManyPendingPicks_StillRefused()
+    {
+        BuildWithTree(seed: 7);
+        Assert.Throws<ArgumentException>(() => StartResumed(stage: 4,
+            Snapshot(4, _random.Seed, level: 2, pendingLevelUps: 2)));
+        AssertNothingStands();
+    }
+
+    // ---- FX-01: banked points on resume --------------------------------------------------------
+
+    [Test]
+    public void Resume_AboveCapWithFullTree_KeepsNoExtraPoints()
+    {
+        BuildWithTree(seed: 7, legacyTreeSize: 29, maxLevel: 30);
+
+        StartResumed(stage: 4, Snapshot(4, _random.Seed, level: 36, pendingLevelUps: 6,
+            takenNodeIds: LegacyNodes(29)));
+
+        Assert.That((_session.State.Level, _session.State.TakenNodeCount, _session.State.PendingLevelUps),
+            Is.EqualTo((30, 29, 0)));
+    }
+
+    [Test]
+    public void Resume_AboveCapWithRoom_ClampsToRoom()
+    {
+        BuildWithTree(seed: 7, legacyTreeSize: 29, maxLevel: 30);
+
+        StartResumed(stage: 4, Snapshot(4, _random.Seed, level: 36, pendingLevelUps: 10,
+            takenNodeIds: LegacyNodes(25)));
+
+        Assert.That((_session.State.Level, _session.State.TakenNodeCount, _session.State.PendingLevelUps),
+            Is.EqualTo((30, 25, 4)));
+    }
+
+    [Test]
+    public void Resume_InsideBudget_KeepsPoints()
+    {
+        BuildWithTree(seed: 7, maxLevel: 30);
+        ContentId[] taken = TreeSkills().Select(skill => skill.Id).ToArray();
+
+        StartResumed(stage: 4, Snapshot(4, _random.Seed, level: 12, pendingLevelUps: 6, takenNodeIds: taken));
+
+        Assert.That((_session.State.Level, _session.State.TakenNodeCount, _session.State.PendingLevelUps),
+            Is.EqualTo((12, 5, 6)));
+    }
+
+    [Test]
+    public void Resume_RefundPastBudget_IsClamped()
+    {
+        const string rank = "skill.test.path-rank";
+        var path = new PathSpec(new ContentId("path.test"), new ContentId(OathboundId),
+            new LocKey("path.test.name"), new LocKey("path.test.desc"),
+            new[] { new PathSkillSpec(Branch('p', new[] { rank }), unlockLevel: 11) });
+        BuildWithTree(seed: 7, maxLevel: 30, path: path);
+        var taken = new[] { new ContentId(rank), new ContentId(rank + "-2") };
+
+        // The saved level earned 30 points. At the cap the remaining rank leaves room for 28.
+        StartResumed(stage: 4, Snapshot(4, _random.Seed, level: 31, pendingLevelUps: 28, takenNodeIds: taken));
+
+        Assert.That((_session.State.Level, _session.State.TakenNodeCount, _session.State.PendingLevelUps),
+            Is.EqualTo((30, 1, 28)));
+    }
+
+    [Test]
+    public void Resume_Clamp_PublishesNothing()
+    {
+        BuildWithTree(seed: 7, legacyTreeSize: 29, maxLevel: 30);
+
+        StartResumed(stage: 4, Snapshot(4, _random.Seed, level: 36, pendingLevelUps: 6,
+            takenNodeIds: LegacyNodes(29)));
+
+        Assert.That(_events.Count<RunStarted>(), Is.EqualTo(1));
+        Assert.That(_events.Count<LeveledUp>(), Is.Zero);
+        Assert.That(_events.Count<XpChanged>(), Is.Zero);
+    }
+
+    // ---- LV-01a: level growth is derived from the saved level (rule 5) ----------------------------
+
+    [Test]
+    public void Resume_RestoresLevelGrowth()
+    {
+        Build(seed: 7, new LevelGrowthSpec(0.03f, 0.02f));
+
+        // Saved at level 11 and at 110 HP — above the ungrown 100 on purpose: grow after
+        // Health.Restore and 110 is clamped to 100. No save field, no heal, no LeveledUp.
+        StartResumed(stage: 4, Snapshot(4, _random.Seed, level: 11, pendingLevelUps: 10, playerHp: 110f));
+
+        Assert.That(_session.State.PlayerMaxHp, Is.EqualTo(MaxHp * 1.30f).Within(0.01f));
+        Assert.That(_session.State.PlayerHp, Is.EqualTo(110f).Within(0.01f));
+        Assert.That(_session.State.LevelGrowth.MaxHp, Is.EqualTo(0.03f));
+        Assert.That(_events.Count<LeveledUp>(), Is.EqualTo(0));
+    }
+
+    [Test]
+    public void Resume_ClampsToTheCap()
+    {
+        // Without a tree, a save above the cap keeps its banked points and loses excess experience.
+        Build(seed: 7, xp: new XpCurve(20f, 12f, 1.4f, 3));
+
+        StartResumed(stage: 4, Snapshot(4, _random.Seed, level: 5, xp: 40f, pendingLevelUps: 2));
+
+        Assert.That((_session.State.Level, _session.State.Xp, _session.State.PendingLevelUps),
+            Is.EqualTo((3, 0f, 2)));
+        Assert.That(_session.State.IsMaxLevel, Is.True);
+        Assert.That(_session.State.XpFraction, Is.EqualTo(1f));
+    }
+
+    [Test]
     public void NoTree_BanksTheLevel()
     {
         // **The shipped shape, and the one this whole milestone runs on until M3-12** (M3-08a
@@ -713,9 +790,7 @@ public sealed class RunSessionResumeTests
         Assert.That(_session.State.PendingLevelUps, Is.EqualTo(2), "still banked, still unspent.");
         Assert.That(_session.State.HasOffer, Is.False);
         Assert.That(_session.State.Offer, Is.Empty);
-        Assert.That(_session.State.OverflowLevels, Is.EqualTo(0));
         Assert.That(_events.Count<OfferPresented>(), Is.EqualTo(0));
-        Assert.That(_events.Count<OverflowGranted>(), Is.EqualTo(0));
 
         // And the identity is not asserted over a save whose ids were discarded: with no tree the
         // taken list is ignored, so refusing this arithmetic would refuse a legal save.
@@ -1133,8 +1208,7 @@ public sealed class RunSessionResumeTests
 
         var actives = new[] { new ContentId(NodeActive), new ContentId(NodeActive + ".1") };
 
-        // Level 4, one pick owed and two nodes is 4 − 1 − 2 − 1 = 0 Overflow, so the maximum below is
-        // 140 × 0.8 exactly — the 75 row's fifth and nothing else.
+        // With zero level growth and no HP nodes, the maximum is 140 × 0.8 from Veilrot alone.
         StartResumed(
             stage: 4,
             Snapshot(4, _random.Seed, takenNodeIds: actives, economy: new RunEconomy(SavedEssence, Veilrot.Max, 0, 0)));
@@ -1144,7 +1218,7 @@ public sealed class RunSessionResumeTests
         // A resume hands back ready cooldowns, and the runner casts at most one skill a frame, bought
         // or free (M3-06 rule 6) — so four frames: the first free, the first bought through the wait
         // it just started, then the second the same way.
-        TickFor(4);
+        TickFor(120);
 
         Assert.That(_events.Count<CastBought>(), Is.EqualTo(2), "Arranged: two paid casts.");
         Assert.That(_session.State.Veilrot, Is.EqualTo(90f));
@@ -1593,7 +1667,7 @@ public sealed class RunSessionResumeTests
     // ---- Fixture --------------------------------------------------------------------------------
 
     /// <summary>A catalog, a generator, a clock and a session, all over one seed.</summary>
-    private void Build(int seed)
+    private void Build(int seed, LevelGrowthSpec levelGrowth = default, XpCurve? xp = null)
     {
         _events = new RecordingEvents();
 
@@ -1601,7 +1675,7 @@ public sealed class RunSessionResumeTests
         // 0.5f, which would make every position after that point stop moving.
         _random = new FixedRandom(seed, Alternating(8_192));
         _clock = new FixedClock(Instant);
-        _mode = Mode();
+        _mode = Mode(levelGrowth, xp);
 
         _catalog = new ContentCatalog(new[] { Oathbound() }, new[] { Husk() }, new[] { _mode });
 
@@ -1616,26 +1690,47 @@ public sealed class RunSessionResumeTests
     /// Leaves one of the tree's node ids unauthored, for the row about an authoring mistake being
     /// caught at <c>Start</c>.
     /// </param>
-    private void BuildWithTree(int seed, bool treeNamesAStranger = false)
+    private void BuildWithTree(int seed, bool treeNamesAStranger = false, int legacyTreeSize = 0,
+        int maxLevel = 0, PathSpec path = null)
     {
         _events = new RecordingEvents();
         _random = new FixedRandom(seed, Alternating(8_192));
         _clock = new FixedClock(Instant);
-        _mode = Mode();
+        _mode = Mode(legacyTreeSize > 0 ? new LevelGrowthSpec(0.03f, 0.02f) : default,
+            new XpCurve(20f, 12f, 1.4f, maxLevel));
 
         IReadOnlyList<SkillSpec> skills = treeNamesAStranger
             ? new[] { Passive(NodeDamage, 0.15f), Passive(NodeB, 0.05f), Passive(NodeC, 0.05f) }
             : TreeSkills();
 
+        SkillTreeSpec tree = Tree();
+        if (legacyTreeSize > 0)
+        {
+            string[] ids = LegacyNodes(legacyTreeSize).Select(id => id.Value).ToArray();
+            tree = new SkillTreeSpec(new ContentId(TreeIdValue), new ContentId(OathboundId),
+                new[] { Branch('a', ids[..^2]), Branch('b', new[] { ids[^2] }),
+                    Branch('c', new[] { ids[^1] }) });
+            skills = ids.Select(id => Passive(id, 0f)).ToArray();
+        }
+
+        if (path is not null)
+        {
+            skills = skills.Append(Passive(path.Skills[0].Ranks.Tier(1)[0].Value, 0f)).ToArray();
+        }
+
         _catalog = new ContentCatalog(
-            new[] { Oathbound(TreeMaxHp) },
+            new[] { Oathbound(TreeMaxHp, path: path) },
             new[] { Husk() },
             new[] { _mode },
             skills,
-            new[] { Tree() });
+            new[] { tree },
+            paths: path is null ? null : new[] { path });
 
         _session = SessionOver(_events);
     }
+
+    private static ContentId[] LegacyNodes(int count) =>
+        Enumerable.Range(0, count).Select(i => new ContentId($"skill.legacy.n{i}")).ToArray();
 
     /// <summary>
     /// The same world with a tree whose branch 0 holds <paramref name="actives"/> Actives beside the
@@ -1955,7 +2050,7 @@ public sealed class RunSessionResumeTests
     /// GD §12's curves as the game ships them, so stage 4 is several bodies of a real composition:
     /// two runs agreeing about one Husk would not be evidence that a stream was restored.
     /// </summary>
-    private static ModeSpec Mode()
+    private static ModeSpec Mode(LevelGrowthSpec levelGrowth = default, XpCurve? xp = null)
     {
         var scaling = new ScalingSpec(
             new BudgetCurve(20f, 6f, 0.04f),
@@ -1972,20 +2067,17 @@ public sealed class RunSessionResumeTests
             isEndless: true,
             finalStage: 0,
             scaling,
-            Scalings.Xp(),
+            xp ?? Scalings.Xp(),
             new[] { new RosterEntry(new ContentId(HuskId), 1) },
-            new[] { new ContentId(FirstArenaId), new ContentId(SecondArenaId) },
+            new[] { new ArenaEntry(new ContentId(FirstArenaId)), new ArenaEntry(new ContentId(SecondArenaId)) },
             bossRoster: null,
-
-            // **Authored here, and it is the two Overflow rows below that need it** (M5-06b rule
-            // 8). Since Overflow moved off LevelUpFlow's two consts and onto the mode, a ModeSpec
-            // built without one grants nothing per spare level — which is the honest default and
-            // would make Resume_DerivesOverflow's ×1.28 a ×1.00. Descent's own shipped pair.
-            overflow: new OverflowSpec(0.02f, 0.02f),
 
             // GD §13.3's shop at Descent's prices, for the M6-02b rows: nothing else here buys, and
             // the mode pays no Essence, so every other row is untouched by it.
-            sanctum: new SanctumSpec(25, 40, 40, 30f, 60, 15f));
+            sanctum: new SanctumSpec(25, 40, 40, 30f, 60, 15f),
+
+            // Zero in every row but LV-01a's, so no other row's maximum moves.
+            levelGrowth: levelGrowth);
     }
 
     /// <summary>
@@ -2015,7 +2107,8 @@ public sealed class RunSessionResumeTests
     /// restores to.
     /// </param>
     /// <param name="veilrot">The class's relationship with the Veil; none unless a row says.</param>
-    private static CharacterSpec Oathbound(float maxHp = MaxHp, VeilrotSpec veilrot = null) => new CharacterSpec(
+    private static CharacterSpec Oathbound(float maxHp = MaxHp, VeilrotSpec veilrot = null,
+        PathSpec path = null) => new CharacterSpec(
         new ContentId(OathboundId),
         new LocKey("character.oathbound.name"),
         new LocKey("character.oathbound.description"),
@@ -2029,7 +2122,9 @@ public sealed class RunSessionResumeTests
         new FocusSpec(0.4f, 1f, 1f),
         new MovementSkillSpec(MovementSkillKind.Charge, 10f, 0.22f, 2.5f, 0.15f, 20f, 5f, 0.05f),
         new ShieldSpec(ShieldMax, 3f, 1f),
-        veilrot: veilrot);
+        veilrot: veilrot,
+        pathIds: path is null ? null : new[] { path.Id },
+        pathOpensAtLevel: path is null ? 0 : 11);
 
     /// <summary>
     /// A tree of three branches, with three nodes sharing branch 0's only tier so that every one of

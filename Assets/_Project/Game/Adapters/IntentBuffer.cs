@@ -56,6 +56,11 @@ public sealed class IntentBuffer : IIntentSink
     private const int EnemyMoveCapacity = 64;
 
     private readonly List<ConeHitIntent> _coneHits = new(ConeHitCapacity);
+    // At most one request per landing arrow, prewarmed to the live run's projectile capacity.
+    private readonly List<BindProbeIntent> _bindProbes = new(Composition.BootInstaller.ProjectileCapacity);
+    public IReadOnlyList<BindProbeIntent> BindProbes => _bindProbes;
+    private readonly List<LaneProbeIntent> _laneProbes = new(EnemyMoveCapacity);
+    public IReadOnlyList<LaneProbeIntent> LaneProbes => _laneProbes;
     private readonly List<EnemyKnockbackIntent> _knockbacks = new(KnockbackCapacity);
     private readonly List<EnemyMoveIntent> _enemyMoves = new(EnemyMoveCapacity);
 
@@ -65,9 +70,12 @@ public sealed class IntentBuffer : IIntentSink
     /// literal, so the buffer cannot fall behind the cap the day one moves.
     /// </summary>
     private readonly List<EnemyMoveIntent> _minionMoves = new(MinionSystem.MaxConcurrent);
+    private readonly List<PetLeapIntent> _petLeaps = new(1);
+    private readonly List<EnemyMoveIntent> _petMoves = new(PetSystem.Capacity);
 
     private PlayerMoveIntent _playerMove;
     private ChargeIntent _charge;
+    private PlayerThrowIntent _throw;
 
     /// <summary>Whether core wrote a player move intent during this tick.</summary>
     /// <remarks>
@@ -79,6 +87,15 @@ public sealed class IntentBuffer : IIntentSink
 
     /// <summary>Whether core started a dash during this tick.</summary>
     public bool HasCharge { get; private set; }
+
+    /// <summary>Whether an enemy threw the player during this tick (JG-25b).</summary>
+    public bool HasThrow { get; private set; }
+
+    /// <summary>
+    /// The throw core started this tick. Undefined while <see cref="HasThrow"/> is <c>false</c>,
+    /// for the reason <see cref="Charge"/> is. Callers check the flag.
+    /// </summary>
+    public PlayerThrowIntent Throw => _throw;
 
     /// <summary>
     /// The move intent core wrote this tick. Undefined while <see cref="HasPlayerMove"/> is
@@ -167,6 +184,10 @@ public sealed class IntentBuffer : IIntentSink
     /// </remarks>
     public IReadOnlyList<EnemyMoveIntent> MinionMoves => _minionMoves;
 
+    public IReadOnlyList<PetLeapIntent> PetLeaps => _petLeaps;
+
+    public IReadOnlyList<EnemyMoveIntent> PetMoves => _petMoves;
+
     void IIntentSink.PlayerMove(in PlayerMoveIntent intent)
     {
         _playerMove = intent;
@@ -178,15 +199,32 @@ public sealed class IntentBuffer : IIntentSink
         _coneHits.Add(intent);
     }
 
+    void IIntentSink.BindProbe(in BindProbeIntent intent) => _bindProbes.Add(intent);
+
+    void IIntentSink.LaneProbe(in LaneProbeIntent intent) => _laneProbes.Add(intent);
+
     void IIntentSink.Charge(in ChargeIntent intent)
     {
         _charge = intent;
         HasCharge = true;
     }
 
+    void IIntentSink.Throw(in PlayerThrowIntent intent)
+    {
+        _throw = intent;
+        HasThrow = true;
+    }
+
     void IIntentSink.EnemyMove(in EnemyMoveIntent intent)
     {
         _enemyMoves.Add(intent);
+    }
+
+    void IIntentSink.PetLeap(in PetLeapIntent intent) => _petLeaps.Add(intent);
+
+    void IIntentSink.PetMove(in EnemyMoveIntent intent)
+    {
+        _petMoves.Add(intent);
     }
 
     void IIntentSink.MinionMove(in EnemyMoveIntent intent)
@@ -215,10 +253,15 @@ public sealed class IntentBuffer : IIntentSink
     {
         HasPlayerMove = false;
         HasCharge = false;
+        HasThrow = false;
 
         _coneHits.Clear();
+        _bindProbes.Clear();
+        _laneProbes.Clear();
         _knockbacks.Clear();
         _enemyMoves.Clear();
         _minionMoves.Clear();
+        _petMoves.Clear();
+        _petLeaps.Clear();
     }
 }

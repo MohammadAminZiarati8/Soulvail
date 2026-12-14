@@ -86,12 +86,17 @@ namespace Soulvail.Game.Views
         /// </summary>
         private const float GroundedFallSpeed = -1f;
 
+        /// <summary>How high a leap's cosmetic arc peaks, in metres (JG-21e rule 3).</summary>
+        public const float HopPeak = 1.2f;
+
         private CapsuleCollider _body;
         private CharacterController _controller;
         private EnemyHitFeedback _feedback;
         private bool _searchedForFeedback;
         private EnemyHealthBar _healthBar;
         private bool _searchedForHealthBar;
+        private EnemyAnimatorView _animatorView;
+        private bool _searchedForAnimatorView;
         private int _id = Unbound;
         private Vector3 _velocity;
         private float _fallSpeed;
@@ -100,6 +105,13 @@ namespace Soulvail.Game.Views
         private Vector3 _knockbackTo;
         private float _knockbackElapsed;
         private bool _isKnockedBack;
+
+        /// <summary>The model a leap lifts; never this transform, which the controller owns.</summary>
+        private Transform _hopModel;
+        private float _hopBaseY;
+        private float _hopDelay;
+        private float _hopAir;
+        private float _hopElapsed;
 
         /// <summary>The core-side id this body stands for, or <see cref="Unbound"/>.</summary>
         public int Id => _id;
@@ -111,25 +123,33 @@ namespace Soulvail.Game.Views
         public Vector3 Position => transform.position;
 
         /// <summary>
-        /// The horizontal velocity last applied — the chaser's own walking, or a shove's slide.
+        /// The horizontal velocity the body last achieved — the chaser's own walking, or a shove's
+        /// slide, after collision.
         /// </summary>
         /// <remarks>
         /// <para>
         /// Present since M1-07, and reported into the snapshot since then, for the reason
         /// <c>EnemySense</c> carries the field at all: a zero that is written every frame is a
         /// fact, while a field nobody fills is a slot that keeps whatever the previous occupant of
-        /// the slot left in it. It is what core asked for rather than what collision achieved,
-        /// exactly as <see cref="PlayerView.Velocity"/> is, and for the same reason.
+        /// the slot left in it.
+        /// </para>
+        /// <para>
+        /// <b>It is what collision achieved, not what core asked for</b> (JG-05a). The player's shot
+        /// leads an enemy by this velocity (<c>ProjectileLead</c>), so a Pitcher backing into a wall
+        /// that reported the retreat it was told to make had every arrow aimed into the wall behind
+        /// it. The body's displacement over the step is the only honest answer.
         /// </para>
         /// <para>
         /// <b>A knockback writes it, and that is not a widening of the rule.</b> A shove is core's
-        /// decision arriving as an <c>EnemyKnockbackIntent</c>, so the slide is exactly "what core
-        /// asked for". Leaving it at zero would have the snapshot report a body standing still
+        /// decision arriving as an <c>EnemyKnockbackIntent</c>, and the slide is what it achieved.
+        /// Leaving it at zero would have the snapshot report a body standing still
         /// while its position moved 5 m — two senses about the same enemy that contradict each
         /// other, which is the one thing a sense may not do.
         /// </para>
         /// </remarks>
         public Vector3 Velocity => _velocity;
+
+        internal event Action<float> MoveApplied;
 
         /// <summary>
         /// This body's trigger collider, cached once.
@@ -248,6 +268,28 @@ namespace Soulvail.Game.Views
         }
 
         /// <summary>
+        /// The animator view on this body's model, or null on a body that has none — every capsule.
+        /// </summary>
+        /// <remarks>
+        /// <see cref="HealthBar"/>'s shape, searched in the children because the view lives on the
+        /// model rather than beside this (M7-05h). Searched once, on the first despawn, which is the
+        /// only reader.
+        /// </remarks>
+        private EnemyAnimatorView AnimatorView
+        {
+            get
+            {
+                if (!_searchedForAnimatorView)
+                {
+                    _searchedForAnimatorView = true;
+                    _animatorView = GetComponentInChildren<EnemyAnimatorView>(true);
+                }
+
+                return _animatorView;
+            }
+        }
+
+        /// <summary>
         /// Applies one tick's intent: walk at this velocity, look this way.
         /// </summary>
         /// <param name="intent">What core decided for this enemy this tick.</param>
@@ -274,18 +316,25 @@ namespace Soulvail.Game.Views
         /// </remarks>
         public void Apply(in EnemyMoveIntent intent, float dt)
         {
+            if (intent.LandingPosition is System.Numerics.Vector3 landing)
+            {
+                CancelKnockback();
+                transform.position = landing.ToUnity();
+                _velocity = Vector3.zero;
+                _fallSpeed = 0f;
+                Face(intent.FacingXZ);
+                return;
+            }
+
             if (_isKnockedBack)
             {
                 return;
             }
 
-            Vector3 horizontal = intent.Velocity.ToUnity();
-
-            MoveBody(horizontal, dt);
-
-            _velocity = horizontal;
+            _velocity = MoveBody(intent.Velocity.ToUnity(), dt);
 
             Face(intent.FacingXZ);
+            MoveApplied?.Invoke(dt);
         }
 
         /// <summary>
@@ -331,6 +380,62 @@ namespace Soulvail.Game.Views
             _fallSpeed = 0f;
 
             CancelKnockback();
+            CancelHop();
+        }
+
+        /// <summary>
+        /// Lifts <paramref name="model"/> on a parabola for <paramref name="airSeconds"/>, starting
+        /// <paramref name="delaySeconds"/> from now: a leaper's flight, drawn (JG-21e rule 3).
+        /// </summary>
+        /// <remarks>
+        /// Cosmetic time, like the knockback slide: core moves the body across the ground on its own
+        /// clock and never hears of the height. Only a child moves, so the controller, the trigger
+        /// capsule and every snapshot position stay on the floor. A model that is this transform is
+        /// refused for that reason.
+        /// </remarks>
+        public void Hop(Transform model, float delaySeconds, float airSeconds)
+        {
+            if (model == null || model == transform || !(airSeconds > 0f) || float.IsInfinity(airSeconds))
+            {
+                return;
+            }
+
+            CancelHop();
+
+            _hopModel = model;
+            _hopBaseY = model.localPosition.y;
+            _hopDelay = delaySeconds > 0f ? delaySeconds : 0f;
+            _hopAir = airSeconds;
+            _hopElapsed = 0f;
+        }
+
+        /// <summary>
+        /// Advances the arc by <paramref name="dt"/> seconds. Public for <c>EnemyAnimatorView.Step</c>'s
+        /// reason: an EditMode fixture cannot advance <c>Time.deltaTime</c>.
+        /// </summary>
+        public void StepHop(float dt)
+        {
+            if (_hopModel == null || !(dt > 0f) || float.IsInfinity(dt))
+            {
+                return;
+            }
+
+            _hopElapsed += dt;
+
+            float t = (_hopElapsed - _hopDelay) / _hopAir;
+
+            if (t >= 1f)
+            {
+                CancelHop();
+
+                return;
+            }
+
+            float height = t > 0f ? 4f * HopPeak * t * (1f - t) : 0f;
+
+            Vector3 local = _hopModel.localPosition;
+            local.y = _hopBaseY + height;
+            _hopModel.localPosition = local;
         }
 
         /// <inheritdoc />
@@ -343,6 +448,9 @@ namespace Soulvail.Game.Views
         /// </remarks>
         public void OnSpawn()
         {
+            GetComponent<ShamanView>()?.OnSpawn();
+            GetComponent<StalkerView>()?.OnSpawn();
+            GetComponent<ThornweaverView>()?.OnSpawn();
         }
 
         /// <inheritdoc />
@@ -372,6 +480,10 @@ namespace Soulvail.Game.Views
         /// </remarks>
         public void OnDespawn()
         {
+            GetComponent<ShamanView>()?.OnDespawn();
+            GetComponent<StalkerView>()?.OnDespawn();
+            GetComponent<ThornweaverView>()?.OnDespawn();
+            GetComponent<EnemyStatusView>()?.Unbind();
             EnemyHitFeedback feedback = Feedback;
 
             if (feedback != null)
@@ -388,6 +500,15 @@ namespace Soulvail.Game.Views
             if (healthBar != null)
             {
                 healthBar.Unbind();
+            }
+
+            // M7-05h joins the list: a body with an Animator goes back to its entry state, so the next
+            // enemy to be handed it does not rise from the last one's death into its first walk.
+            EnemyAnimatorView animatorView = AnimatorView;
+
+            if (animatorView != null)
+            {
+                animatorView.Forget();
             }
 
             // Back into the physics query. A death took it out (EnemyHitFeedback.OnDied) so that a
@@ -482,6 +603,8 @@ namespace Soulvail.Game.Views
         /// </remarks>
         private void Update()
         {
+            StepHop(Time.deltaTime);
+
             if (!_isKnockedBack)
             {
                 return;
@@ -506,9 +629,7 @@ namespace Soulvail.Game.Views
             // Zero dt would divide by nothing; the frame is skipped rather than guessed at.
             Vector3 horizontal = dt > 0f ? delta / dt : Vector3.zero;
 
-            MoveBody(horizontal, dt);
-
-            _velocity = horizontal;
+            _velocity = MoveBody(horizontal, dt);
 
             if (finished)
             {
@@ -518,20 +639,35 @@ namespace Soulvail.Game.Views
 
         /// <summary>
         /// Moves the body by <paramref name="horizontal"/> for <paramref name="dt"/> seconds, with
-        /// gravity folded in. The one place this object touches the controller.
+        /// gravity folded in, and returns the horizontal velocity collision actually allowed. The one
+        /// place this object touches the controller.
         /// </summary>
         /// <remarks>
         /// One <c>Move</c> per frame with both components together, exactly as
         /// <see cref="PlayerView.Apply"/> does it: two calls would resolve collision twice and let a
         /// horizontal push climb what a vertical one had just settled onto.
         /// </remarks>
-        private void MoveBody(Vector3 horizontal, float dt)
+        private Vector3 MoveBody(Vector3 horizontal, float dt)
         {
             CharacterController controller = Controller;
 
             _fallSpeed = controller.isGrounded ? GroundedFallSpeed : _fallSpeed + (Gravity * dt);
 
+            Vector3 before = transform.position;
+
             controller.Move((horizontal + new Vector3(0f, _fallSpeed, 0f)) * dt);
+
+            if (!(dt > 0f) || float.IsInfinity(dt))
+            {
+                return Vector3.zero;
+            }
+
+            // What collision let through, flattened: gravity and the step offset are the body's
+            // business, never the sense's (JG-05a rule 3).
+            Vector3 moved = transform.position - before;
+            moved.y = 0f;
+
+            return moved / dt;
         }
 
         /// <summary>
@@ -553,6 +689,20 @@ namespace Soulvail.Game.Views
             {
                 transform.rotation = Quaternion.LookRotation(facing, Vector3.up);
             }
+        }
+
+        /// <summary>Lands any arc in flight: the model back at its rest height.</summary>
+        private void CancelHop()
+        {
+            if (_hopModel != null)
+            {
+                Vector3 local = _hopModel.localPosition;
+                local.y = _hopBaseY;
+                _hopModel.localPosition = local;
+            }
+
+            _hopModel = null;
+            _hopElapsed = 0f;
         }
 
         /// <summary>Stops any shove in flight, leaving the body wherever it got to.</summary>

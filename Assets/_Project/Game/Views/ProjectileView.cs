@@ -1,5 +1,6 @@
 using System;
 using Soulvail.Game.Pooling;
+using Soulvail.Game.Presentation;
 using UnityEngine;
 
 // Block namespace, deliberately — see the note in BootScope.cs. Unity 6.3's script importer cannot
@@ -49,11 +50,64 @@ namespace Soulvail.Game.Views
         /// </summary>
         public const int Unbound = 0;
 
+        /// <summary>How far past <see cref="Palette.Player"/> the glow's emission is pushed (RS-07b).</summary>
+        public const float GlowIntensity = 1.5f;
+
+        internal static Color ShadeTrailTint => new(0.08f, 0.46f, 0.54f, 1f);
+
+        internal static Gradient CreateShadeTrail(Gradient original)
+        {
+            Color tint = ShadeTrailTint;
+            GradientColorKey[] colors = original.colorKeys;
+            GradientAlphaKey[] alphas = original.alphaKeys;
+            for (int i = 0; i < colors.Length; i++)
+            {
+                colors[i].color *= tint;
+            }
+            for (int i = 0; i < alphas.Length; i++)
+            {
+                alphas[i].alpha *= 0.7f;
+            }
+            return new Gradient { mode = original.mode, colorSpace = original.colorSpace, colorKeys = colors, alphaKeys = alphas };
+        }
+
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+
         [Tooltip("How high the bolt humps above the straight line between its endpoints, in " +
                  "metres, at the midpoint of the flight. Cosmetic in the strict sense: core's hit " +
                  "test is XZ, so no value here can change whether a shot lands.")]
         [Min(0f)]
         [SerializeField] private float _arcHeight = 1.2f;
+
+        [Tooltip("What a hit by this shot looks like where it lands (RS-06b), or none. The census " +
+                 "pools it beside this shot's own bodies and plays it on a hit, never on a miss.")]
+        [SerializeField] private ImpactView _impact;
+        [SerializeField] private ImpactView _ricochetSpark;
+
+        [Tooltip("A trail drawn behind this shot (JG-02), or none. Cleared whenever the body is " +
+                 "placed at a new flight's start or returned to the pool, so a reused shot never " +
+                 "draws a streak from where its last flight ended.")]
+        [SerializeField] private TrailRenderer _trail;
+
+        [Tooltip("Whether the trail is a player's shot (RS-07a): its gradient is then a shade ramp, " +
+                 "white for full, multiplied by Palette.Player when the body is first bound. The " +
+                 "player's cyan is read, never authored (GD §16.4), so a copy cannot drift.")]
+        [SerializeField] private bool _trailInPlayerCyan;
+
+        [Tooltip("Paint the trail's shade ramp in Palette.Wind when first bound (RS-08c).")]
+        [SerializeField] private bool _trailInWind;
+
+        [Tooltip("A renderer lit in Palette.Player, base and emission, when the body is first bound " +
+                 "(RS-07b): the volley arrow's glowing head. Or none. Its material carries white; " +
+                 "the cyan is read, never authored (GD §16.4).")]
+        [SerializeField] private Renderer _playerGlow;
+
+        /// <summary>Whether <see cref="_trail"/> has had its palette tint laid on it.</summary>
+        private bool _trailPainted;
+
+        /// <summary>Whether <see cref="_playerGlow"/> has been lit.</summary>
+        private bool _glowLit;
 
         private int _id = Unbound;
         private Vector3 _origin;
@@ -75,12 +129,24 @@ namespace Soulvail.Game.Views
 
         /// <inheritdoc cref="_restPosition" />
         private Quaternion _restRotation = Quaternion.identity;
+        private Vector3? _ordinaryScale;
 
         /// <summary>The core-side id this bolt stands for, or <see cref="Unbound"/>.</summary>
         public int Id => _id;
 
         /// <summary>Whether this view is currently standing in for a shot in the air.</summary>
         public bool IsBound => _id != Unbound;
+
+        /// <summary>The impact a hit by this shot plays, or null for none (RS-06b).</summary>
+        public ImpactView Impact => _impact;
+
+        public ImpactView RicochetSpark => _ricochetSpark;
+
+        /// <summary>
+        /// The flight, origin to target, in world metres: which way the shot was going when it
+        /// landed. Zero for a body in the pool.
+        /// </summary>
+        public Vector3 Travel => _target - _origin;
 
         /// <summary>
         /// Puts this body into service flying <paramref name="origin"/> → <paramref name="target"/>
@@ -136,6 +202,10 @@ namespace Soulvail.Game.Views
             // frame at wherever the previous shot ended. The two calls happen in the same frame,
             // before anything renders.
             transform.position = PositionAt(Progress());
+
+            PaintTrail();
+            LightGlow();
+            ClearTrail();
         }
 
         /// <summary>
@@ -225,8 +295,86 @@ namespace Soulvail.Game.Views
         public void OnDespawn()
         {
             transform.SetPositionAndRotation(_restPosition, _restRotation);
+            if (_ordinaryScale is Vector3 scale)
+            {
+                transform.localScale = scale;
+                _ordinaryScale = null;
+            }
 
+            ClearTrail();
             Unbind();
+        }
+
+        internal void EnlargeForCrossfire()
+        {
+            _ordinaryScale ??= transform.localScale;
+            transform.localScale = _ordinaryScale.Value * 2f;
+        }
+
+        /// <summary>Forgets every point the trail has laid down, if there is one.</summary>
+        private void ClearTrail()
+        {
+            // Unity's ==: a trail destroyed under a live body reads null only through the engine.
+            if (_trail != null)
+            {
+                _trail.Clear();
+            }
+        }
+
+        /// <summary>
+        /// Lays <see cref="Palette.Player"/> over the trail's shade ramp, once per body, if the trail
+        /// is a player's.
+        /// </summary>
+        /// <remarks>
+        /// On the first <see cref="Bind"/> rather than in <see cref="Awake"/>, which outside play mode
+        /// never runs (Traps §5), so an EditMode fixture paints the trail the way a run does. Once,
+        /// because reading and writing a <see cref="Gradient"/> allocates, and a pooled body keeps its
+        /// colour between flights. The instance's gradient, never the prefab's.
+        /// </remarks>
+        private void PaintTrail()
+        {
+            if (_trailPainted || (!_trailInPlayerCyan && !_trailInWind) || _trail == null)
+            {
+                return;
+            }
+
+            _trailPainted = true;
+
+            Gradient gradient = _trail.colorGradient;
+            GradientColorKey[] keys = gradient.colorKeys;
+            Color tint = _trailInPlayerCyan ? Palette.Player : Palette.Wind;
+
+            for (int i = 0; i < keys.Length; i++)
+            {
+                Color shade = keys[i].color;
+
+                keys[i].color = new Color(shade.r * tint.r, shade.g * tint.g, shade.b * tint.b, 1f);
+            }
+
+            gradient.SetKeys(keys, gradient.alphaKeys);
+            _trail.colorGradient = gradient;
+        }
+
+        /// <summary>
+        /// Lights <see cref="_playerGlow"/> in <see cref="Palette.Player"/>, once per body, through a
+        /// property block so the shared material stays white.
+        /// </summary>
+        /// <remarks><see cref="PaintTrail"/>'s timing, for its reasons.</remarks>
+        private void LightGlow()
+        {
+            if (_glowLit || _playerGlow == null)
+            {
+                return;
+            }
+
+            _glowLit = true;
+
+            var block = new MaterialPropertyBlock();
+
+            _playerGlow.GetPropertyBlock(block);
+            block.SetColor(BaseColorId, Palette.Player);
+            block.SetColor(EmissionColorId, Palette.Player * GlowIntensity);
+            _playerGlow.SetPropertyBlock(block);
         }
 
         private void Awake()

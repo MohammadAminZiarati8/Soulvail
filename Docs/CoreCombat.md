@@ -21,16 +21,16 @@ Nothing else. No stages, no waves, no tree, no art. If this isn't fun with untex
 
 ## 2. Movement
 
-### 2.1 The floating joystick
+### 2.1 The fixed joystick
 
 | Property | Value | Notes |
 |---|---|---|
-| **Virtual joystick region (VJR)** | Left **45%** of screen width, full height below the top HUD strip | Touches outside it do not move you |
-| **Origin** | Spawns wherever the thumb lands | *Floating*, never fixed. A fixed stick forces the player to look down to find it. |
+| **Virtual joystick region (VJR)** | Left **45%** of screen width, full height below the top HUD strip | Touches outside it do not move you | *(landscape number; UI-08c re-derives it for portrait)*
+| **Origin** | Fixed: 110 × 110 dp from the safe area's bottom-left, always visible (tune on device) | *Fixed*, by the owner's ruling of 2026-10-13, superseding "floating, never fixed". A touch anywhere in the VJR grabs it and is measured from the fixed centre. The floating stick survives behind `FloatingStick._floating`. |
 | **Deadzone** | 8 dp | Below this, no movement |
 | **Full-speed threshold** | 40 dp | See §2.2 |
-| **Max radius** | 60 dp | Beyond this, recentering kicks in (§2.3) |
-| **Visual base / knob** | 120 dp / 52 dp | Base fades in on touch at 60% opacity |
+| **Max radius** | 60 dp | Fixed: the knob clamps at the rim, no recentring. Floating only: recentring kicks in (§2.3) |
+| **Visual base / knob** | 120 dp / 52 dp | Both always visible (floating only: base fades in on touch at 60% opacity) |
 | **Direction** | Full 360°, analog | Not 8-way. It's a 3D arena. |
 | **Multi-touch** | Required | Movement and buttons must work simultaneously, always |
 
@@ -48,7 +48,9 @@ Between 8dp and 40dp you get proportional speed for fine positioning; past 40dp 
 
 **Why not pure analog to the edge:** in practice players hold near-full deflection ~95% of the time, and demanding thumb precision for normal movement is exactly the ergonomic failure that makes virtual sticks feel bad. **Why not pure binary:** threading between two projectiles wants sub-maximal speed, and losing that costs the game's best moments.
 
-### 2.3 Dynamic recentering — do not skip this
+### 2.3 Dynamic recentering — floating mode only
+
+_Applies only with `FloatingStick._floating` on; the fixed stick (§2.1) never recentres._
 
 When the thumb travels beyond `maxRadius` from the origin, **move the origin so it stays exactly `maxRadius` behind the thumb.**
 
@@ -98,7 +100,7 @@ Runs at **10 Hz**, not per-frame. With 28 enemies this is meaningful CPU on a mi
 
 ```
 1. GATHER    enemies within acquireRange
-2. FILTER    alive, damageable-right-now, (optional) line of sight
+2. FILTER    alive, damageable-right-now, line of sight
 3. SCORE     each candidate
 4. SELECT    highest score, subject to hysteresis
 ```
@@ -107,7 +109,7 @@ Runs at **10 Hz**, not per-frame. With 28 enemies this is meaningful CPU on a mi
 |---|---|
 | `acquireRange` | **12 m** (weapon range × 1.5) |
 | Loop rate | 10 Hz |
-| Line-of-sight check | Skip for V1. Revisit when Bone Orchard cover arrives. |
+| Line-of-sight check | Auto-aim skips enemies behind cover. |
 
 ### 3.2 Scoring
 
@@ -181,7 +183,7 @@ Ship it in V1, expect ~10% adoption, and don't balance around it.
 
 | Property | Value |
 |---|---|
-| Shape | **60° cone, 8 m** along facing |
+| Shape | **120° sweep, 3 m** along facing *(owner, 2026-11-07: was a 60° cone at 8 m, which played as a ranged class; cut for the melee test)* |
 | Damage | **13** per swing, to **every** enemy in the arc |
 | Rate | **3.0 /s** (0.333s interval) |
 | Ammo / reload | None. Ever. |
@@ -195,7 +197,7 @@ Single-target DPS is only 39 — deliberately low. The Oathbound's damage comes 
 
 | Rule | Behaviour |
 |---|---|
-| **Trigger** | Automatic, whenever any enemy is within 8m. Arc is not required to *start* the swing — we're rotating to face anyway. |
+| **Trigger** | Automatic, whenever any enemy is within the 3 m reach. Arc is not required to *start* the swing — we're rotating to face anyway. |
 | **Idle** | No enemy in range → no swing. No wasted VFX, no audio noise. |
 | **Movement** | **Attacking never slows, roots, or interrupts movement.** Non-negotiable. |
 | **Damage frame** | 40% through the swing animation — readable, but not a commitment |
@@ -263,7 +265,7 @@ Passive skills have no toggle and no button. The movement skill is always manual
 
 Attempting to set a 5th skill to Manual prompts: *"Manual slots full — which skill goes back to auto?"* with the current four shown. Never silently refuse, and never silently swap.
 
-Four is the ergonomic ceiling for a right thumb in landscape, and it's the same budget Diablo Immortal settled on for the same reason.
+Four is the ergonomic ceiling for a right thumb in portrait, and it's the same budget Diablo Immortal settled on for the same reason.
 
 ```
                           ╭────╮
@@ -339,7 +341,7 @@ Every number in one place. Expose all of these in a ScriptableObject; do not har
 ### Attack
 | | |
 |---|---|
-| Cone angle / range | 60° / 8 m |
+| Cone angle / range | 120° / 3 m *(60° / 8 m until 2026-11-07)* |
 | Damage | 13 |
 | Rate | 3.0 /s |
 | Damage frame | 40% of animation |
@@ -374,7 +376,7 @@ Build to this, run it on a phone, and be honest about the answers.
 
 > **Renamed in M2-00a.** This was headed "M0 acceptance checklist" from the first draft, but every
 > row it lists — auto-target, reticle, tap-to-focus, Charge, haptics — is M1 work, and both
-> [ROADMAP](plan/ROADMAP.md) and [M1-21](plan/tasks/M1-21-acceptance-and-tag.md) have always cited
+> [ROADMAP](plan/ROADMAP.md) and M1-21 have always cited
 > it as M1's gate. The heading was the only thing that disagreed. The closing question below is
 > M1's question, and it is the one M1-21 answered.
 
@@ -394,4 +396,4 @@ Build to this, run it on a phone, and be honest about the answers.
 
 If yes, build M2. If no, change these numbers before building anything else — they are far cheaper to change now than after three enemy types and a boss are balanced against them.
 
-**Answered in [M1-21](plan/tasks/M1-21-acceptance-and-tag.md): yes, on Editor evidence, with no number changed** — every value above already matched the asset shipping it. Three rows are device-only and unanswerable until a phone exists, and one is deliberately unresolved rather than passed: *"tap-to-focus locks on, and the lock is obvious"* fails for a tap beyond `acquireRange`, which is silent. That sits in the [parking lot](plan/ROADMAP.md#parking-lot) with its three ways out.
+**Answered in M1-21: yes, on Editor evidence, with no number changed** — every value above already matched the asset shipping it. Three rows are device-only and unanswerable until a phone exists, and one is deliberately unresolved rather than passed: *"tap-to-focus locks on, and the lock is obvious"* fails for a tap beyond `acquireRange`, which is silent. That sits in the parking lot with its three ways out.

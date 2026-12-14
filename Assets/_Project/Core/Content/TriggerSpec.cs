@@ -62,6 +62,14 @@ public enum TriggerField
     /// minions, which is what makes the clause false rather than absent (M5-06a rule 7).
     /// </summary>
     MinionCount,
+
+    /// <summary>The closest living enemy's XZ distance in metres, filled by PlayerCombat.</summary>
+    NearestEnemyDistance,
+
+    /// <summary>Living marked enemies the lead pet can reach with Pounce.</summary>
+    MarkedInPounceReach,
+    LowestPetHpFraction,
+    MarkedEnemies,
 }
 
 /// <summary>
@@ -209,6 +217,10 @@ public readonly struct TriggerClause
             TriggerField.StationaryTime => blackboard.StationaryTime,
             TriggerField.FocusRampLevel => blackboard.FocusRampLevel,
             TriggerField.MinionCount => blackboard.MinionCount,
+            TriggerField.NearestEnemyDistance => blackboard.NearestEnemyDistance,
+            TriggerField.MarkedInPounceReach => blackboard.MarkedInPounceReach,
+            TriggerField.LowestPetHpFraction => blackboard.LowestPetHpFraction,
+            TriggerField.MarkedEnemies => blackboard.MarkedEnemies,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(Field),
                 Field,

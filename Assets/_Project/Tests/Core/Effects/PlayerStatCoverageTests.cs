@@ -65,6 +65,82 @@ public sealed class PlayerStatCoverageTests
         _intents = new RecordingIntents();
     }
 
+    [Test]
+    public void AxeStats_ResolveWithNonAxeDefaults()
+    {
+        PlayerStats stats = Stats(Combat());
+        Assert.That(stats.Resolve(PlayerStat.AxeCarry), Is.SameAs(stats.AxeCarry));
+        Assert.That(stats.Resolve(PlayerStat.AxeReturnDamage), Is.SameAs(stats.AxeReturnDamage));
+        Assert.That(stats.Resolve(PlayerStat.AxeReturnSlow), Is.SameAs(stats.AxeReturnSlow));
+        Assert.That(stats.AxeReturnSlow.Base, Is.Zero);
+        Assert.That(stats.AxeCarry.Base, Is.Zero);
+        Assert.That(stats.AxeReturnDamage.Base, Is.EqualTo(1f));
+    }
+
+    [Test]
+    public void DecoyStats_ResolveToTheirOwnersWithBaseDefaults()
+    {
+        PlayerCombat combat = Combat();
+        PlayerStats stats = Stats(combat);
+        Assert.That(stats.Resolve(PlayerStat.DecoySeconds), Is.SameAs(combat.DecoySeconds));
+        Assert.That(stats.Resolve(PlayerStat.DecoyInterval), Is.SameAs(combat.DecoyInterval));
+        Assert.That(combat.DecoySeconds.Base, Is.Zero);
+        Assert.That(combat.DecoyInterval.Base, Is.EqualTo(8f));
+    }
+
+    [Test]
+    public void EchoStats_ResolveToTheirOwnersAndDefaultToZero()
+    {
+        PlayerCombat combat = Combat();
+        PlayerStats stats = Stats(combat);
+        Assert.That(stats.Resolve(PlayerStat.EchoEvery), Is.SameAs(combat.EchoEvery));
+        Assert.That(stats.Resolve(PlayerStat.EchoDamage), Is.SameAs(combat.EchoDamage));
+        Assert.That(combat.EchoEvery.Base, Is.Zero);
+        Assert.That(combat.EchoDamage.Base, Is.Zero);
+    }
+
+    [Test]
+    public void MirrorImageStats_ResolveToTheirOwnersWithRankOneDefaults()
+    {
+        PlayerStats stats = Stats(Combat());
+        Assert.That(stats.Resolve(PlayerStat.MirrorImageShades), Is.SameAs(stats.MirrorImageShades));
+        Assert.That(stats.Resolve(PlayerStat.MirrorImageSeconds), Is.SameAs(stats.MirrorImageSeconds));
+        Assert.That(stats.MirrorImageShades.Value, Is.EqualTo(1f));
+        Assert.That(stats.MirrorImageSeconds.Value, Is.EqualTo(6f));
+    }
+
+    [Test]
+    public void StormRunStats_ResolveToTheirOwnersWithRankOneDefaults()
+    {
+        PlayerStats stats = Stats(Combat());
+        Assert.That(stats.Resolve(PlayerStat.StormRunSeconds), Is.SameAs(stats.StormRunSeconds));
+        Assert.That(stats.Resolve(PlayerStat.StormRunDamage), Is.SameAs(stats.StormRunDamage));
+        Assert.That(stats.StormRunSeconds.Value, Is.EqualTo(6f));
+        Assert.That(stats.StormRunDamage.Value, Is.Zero);
+    }
+
+    [Test]
+    public void WhirlwindStats_ResolveToTheirOwnersWithRankOneDefaults()
+    {
+        PlayerStats stats = Stats(Combat());
+
+        Assert.That(stats.Resolve(PlayerStat.WhirlwindArrows), Is.SameAs(stats.WhirlwindArrows));
+        Assert.That(stats.Resolve(PlayerStat.WhirlwindRings), Is.SameAs(stats.WhirlwindRings));
+        Assert.That(stats.WhirlwindArrows.Value, Is.EqualTo(12f));
+        Assert.That(stats.WhirlwindRings.Value, Is.EqualTo(2f));
+    }
+
+    [Test]
+    public void RicochetStats_ResolveToTheirOwnersWithRankOneDefaults()
+    {
+        PlayerStats stats = Stats(Combat());
+
+        Assert.That(stats.Resolve(PlayerStat.RicochetHits), Is.SameAs(stats.RicochetHits));
+        Assert.That(stats.Resolve(PlayerStat.RicochetDamage), Is.SameAs(stats.RicochetDamage));
+        Assert.That(stats.RicochetHits.Value, Is.EqualTo(3f));
+        Assert.That(stats.RicochetDamage.Value, Is.Zero);
+    }
+
     // ---- Rule 1: the five, each reaching the instance its owner holds -----------------------------
 
     [Test]
@@ -303,11 +379,15 @@ public sealed class PlayerStatCoverageTests
 
         Assert.That(
             values.Length,
-            Is.EqualTo(16),
+            Is.EqualTo(85),
             "Six from M3-05, M3-12a's five, M4-01a's ContactDamage — the first member no "
                 + "player has, added because IStatBlock made this one shared address space rather "
-                + "than two enums — and M6-08's four Kindling and pool numbers. A member arriving "
-                + "without a spec is what this catches; update the number and say which task added it.");
+                + "than two enums — M6-08's four Kindling and pool numbers, RS-03a's "
+                + "FireWhileMoving, RS-03b's three volley numbers, MK-02a's five aim/range numbers "
+                + "and MK-07a's three Rain numbers, MK-08a's BindStun, MK-09a's SnareRoot/SnareDamage "
+                + "MK-10a's KillshotExecute/KillshotDamage, SK-01a's three Skirmisher stats and SK-03a's "
+                + "two Ricochet Shot stats, SK-04a's two Second Wind stats, SK-05a's two Whirlwind stats "
+                + "SK-06a's two Storm Run stats, EA-01a's two Mirror Image stats, EA-01b's two Echo Arrow stats, EA-03a's two Decoy Roll stats and EA-03b's two Fading Burst stats, EA-04a's two Crossfire stats and EA-05a's three Hall of Mirrors stats, BM-01a's two axe stats, and BM-05a's three pet stats and BM-07a's two Feral Bite stats, BM-07b's two slow stats, PL-01a's two pack stats, PL-02a's two Howl stats, PL-03's three pack combat stats, PL-04a's two hawk stats, PL-05a's three Stampede stats, BT-06a's two Frenzy stats, BT-07a's three boar stats, and BT-08's two Bond Barrier stats.");
     }
 
     // ---- Fixtures --------------------------------------------------------------------------------

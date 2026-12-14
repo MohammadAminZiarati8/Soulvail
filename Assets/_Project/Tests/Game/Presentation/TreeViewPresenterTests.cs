@@ -173,7 +173,7 @@ public sealed class TreeViewPresenterTests
 
         Assert.That(_presenter.IsOpen, Is.True, "Open left the screen down.");
 
-        TreeNodeView[] cells = ShownCells();
+        TreeNodeButton[] cells = ShownCells();
 
         Assert.That(cells.Length, Is.EqualTo(FullTreeNodes), "A 27-node tree did not draw 27 cells.");
 
@@ -192,7 +192,7 @@ public sealed class TreeViewPresenterTests
         // index means the same thing on this screen as it does in core.
         for (int b = 0; b < SkillTreeSpec.BranchCount; b++)
         {
-            TreeNodeView[] column = CellsIn(b);
+            TreeNodeButton[] column = CellsIn(b);
             SkillBranchSpec branch = _tree.Branches[b];
 
             int index = 0;
@@ -204,7 +204,7 @@ public sealed class TreeViewPresenterTests
                 for (int i = 0; i < tier.Count; i++)
                 {
                     Assert.That(
-                        column[index].SkillId,
+                        column[index].Node,
                         Is.EqualTo(tier[i]),
                         $"Branch {b} position {index} draws the wrong node, so the column is not "
                             + "in tier order.");
@@ -316,14 +316,14 @@ public sealed class TreeViewPresenterTests
         // **Every cell cross-checked against core rather than counted against a number this file
         // worked out.** A screen and a run that disagree is the whole failure here, and the only
         // authority on which is right is RunState.
-        foreach (TreeNodeView cell in ShownCells())
+        foreach (TreeNodeButton cell in ShownCells())
         {
-            NodeState expected = Expected(cell.SkillId);
+            NodeState expected = Expected(cell.Node);
 
             Assert.That(
                 cell.State,
                 Is.EqualTo(expected),
-                $"'{cell.SkillId}' is drawn as {cell.State} and the run says {expected}.");
+                $"'{cell.Node}' is drawn as {cell.State} and the run says {expected}.");
 
             states[expected]++;
         }
@@ -350,72 +350,34 @@ public sealed class TreeViewPresenterTests
     }
 
     [Test]
-    public void Tree_TintsByKind()
-    {
-        // One of each of CH §4's four kinds, drawn from a *legal* tree rather than from specs built
-        // by hand: the keystone ends its branch alone and the upgrade's parent is below it in the
-        // same branch, which is what TreeRules refuses a tree for getting wrong.
-        StartRun();
-        BuildScreen();
-
-        _presenter.Open(null);
-
-        Color passive = StripOf(Node('a', 1, 'b'));
-        Color active = StripOf(ConsecrateKey);
-        Color upgrade = StripOf(Node('a', 2, 'b'));
-        Color keystone = StripOf(Keystone('a'));
-
-        Assert.That(_catalog.Skill(new ContentId(Node('a', 2, 'b'))).Kind, Is.EqualTo(SkillKind.Upgrade));
-
-        var all = new[] { passive, active, upgrade, keystone };
-
-        // Four different colours — CH §4's four kinds are what a player distinguishes at a glance,
-        // and two kinds sharing a tint is the one failure here that still looks like a working
-        // screen.
-        Assert.That(
-            all.Distinct().Count(),
-            Is.EqualTo(4),
-            "Two of CH §4's four kinds are drawn in the same colour, so the strip says nothing.");
-
-        // **And they are Palette's four, which is what M3-13a changed here.** This used to compare
-        // TreeNodeView's four serialized fields against OfferCard's four, field name by field name,
-        // because the two screens each carried their own copy and two answers to one question is how
-        // a Keystone ends up a different colour on the card that offered it and the tree that holds
-        // it. There is one answer now, so the row asserts the answer rather than the agreement.
-        Assert.That(passive, Is.EqualTo(Palette.KindPassive));
-        Assert.That(active, Is.EqualTo(Palette.KindActive));
-        Assert.That(upgrade, Is.EqualTo(Palette.KindUpgrade));
-        Assert.That(keystone, Is.EqualTo(Palette.KindKeystone));
-    }
-
-    [Test]
-    public void Tree_FrameColoursByState()
+    public void Tree_TilesByState()
     {
         StartRun(level: 3, taken: new[] { ConsecrateKey, Node('a', 1, 'b') });
         BuildScreen();
 
         _presenter.Open(null);
 
-        Color taken = FrameOf(ConsecrateKey);
-        Color available = FrameOf(Node('a', 2, 'b'));
-        Color locked = FrameOf(Node('a', 4, 'a'));
-
         Assert.That(Expected(new ContentId(Node('a', 2, 'b'))), Is.EqualTo(NodeState.Available));
         Assert.That(Expected(new ContentId(Node('a', 4, 'a'))), Is.EqualTo(NodeState.Locked));
 
-        // Three different frames, and the frame is the thing CH §5.1's "the player's path
+        Sprite taken = TileOf(ConsecrateKey);
+        Sprite available = TileOf(Node('a', 2, 'b'));
+        Sprite locked = TileOf(Node('a', 4, 'a'));
+
+        // Three different tiles, and the tile is the thing CH §5.1's "the player's path
         // highlighted" is made of — two states sharing one is a tree that cannot be read at all.
         Assert.That(
             new[] { locked, available, taken }.Distinct().Count(),
             Is.EqualTo(3),
-            "Two of the three node states are drawn in the same frame colour.");
+            "Two of the three node states are drawn on the same tile.");
 
-        // From Palette rather than from three serialized fields on the cell template, which is what
-        // M3-13a changed here. The claim the row makes is the same one — these three frames are the
-        // three states, named — and it is now made against the one place the values live.
-        Assert.That(locked, Is.EqualTo(Palette.NodeLocked));
-        Assert.That(available, Is.EqualTo(Palette.NodeAvailable));
-        Assert.That(taken, Is.EqualTo(Palette.NodeTaken));
+        Assert.That(taken.name, Is.EqualTo("TreeTile_Taken"));
+        Assert.That(available.name, Is.EqualTo("TreeTile_Available"));
+        Assert.That(locked.name, Is.EqualTo("TreeTile_Locked"));
+
+        // The art carries the colour; the one tint left is the icon's, dimmed to Palette's locked grey.
+        Assert.That(Field<Image>(CellFor(Node('a', 4, 'a')), "_icon").color, Is.EqualTo(Palette.NodeLocked));
+        Assert.That(Field<Image>(CellFor(ConsecrateKey), "_icon").color, Is.EqualTo(Color.white));
     }
 
     // ---- The fourth state: a node Banish took (M6-03b rules 7, 8, 9) -----------------------------
@@ -434,18 +396,18 @@ public sealed class TreeViewPresenterTests
         Assert.That(CellFor(Node('b', 1, 'a')).State, Is.EqualTo(NodeState.Banished));
         Assert.That(CellFor(ConsecrateKey).State, Is.EqualTo(NodeState.Taken));
 
-        TreeNodeView[] cells = ShownCells();
+        TreeNodeButton[] cells = ShownCells();
 
         Assert.That(cells.Count(c => c.State == NodeState.Banished), Is.EqualTo(1));
         Assert.That(cells.Count(c => c.State == NodeState.Taken), Is.EqualTo(1));
 
         // The rest are Locked or Available, and each agrees with core.
-        foreach (TreeNodeView cell in cells)
+        foreach (TreeNodeButton cell in cells)
         {
-            Assert.That(cell.State, Is.EqualTo(Expected(cell.SkillId)), $"'{cell.SkillId}'.");
+            Assert.That(cell.State, Is.EqualTo(Expected(cell.Node)), $"'{cell.Node}'.");
         }
 
-        Assert.That(FrameOf(Node('b', 1, 'a')), Is.EqualTo(Palette.NodeBanished));
+        Assert.That(TileOf(Node('b', 1, 'a')).name, Is.EqualTo("TreeTile_Locked"));
     }
 
     [Test]
@@ -485,20 +447,19 @@ public sealed class TreeViewPresenterTests
     }
 
     [Test]
-    public void Node_BanishedDrawsItsOwnFrame()
+    public void Node_BanishedWearsTheLockedTile()
     {
         StartRun();
         BuildScreen();
 
-        TreeNodeView cell = _cellTemplateOf();
+        TreeNodeButton cell = _cellTemplateOf();
 
-        cell.Show(_catalog.Skill(new ContentId(ConsecrateKey)), NodeState.Banished, Passthrough());
+        cell.Show(_catalog.Skill(new ContentId(ConsecrateKey)), NodeState.Banished, null, 1);
 
         Assert.That(cell.State, Is.EqualTo(NodeState.Banished));
-        Assert.That(Field<Image>(cell, "_frame").color, Is.EqualTo(Palette.NodeBanished));
-
-        // Its own, and not Locked's: a banished node drawn locked is M6-02b's gap, still open.
-        Assert.That(Palette.NodeBanished, Is.Not.EqualTo(Palette.NodeLocked));
+        Assert.That(Field<Image>(cell, "_tile").sprite, Is.SameAs(Field<Sprite>(cell, "_lockedTile")));
+        Assert.That(Field<Image>(cell, "_icon").color, Is.EqualTo(Palette.NodeLocked));
+        Assert.That(Field<Image>(cell, "_badge").sprite, Is.SameAs(Field<Sprite>(cell, "_lockBadge")));
     }
 
     [Test]
@@ -523,12 +484,12 @@ public sealed class TreeViewPresenterTests
         StartRun();
         BuildScreen();
 
-        // A fifth member, one past Banished — TreeNodeView's rule survives the fourth.
+        // A fifth member, one past Banished — TreeNodeButton's rule survives the fourth.
         var fifth = (NodeState)(Enum.GetValues(typeof(NodeState)).Cast<int>().Max() + 1);
 
         Assert.That(Enum.IsDefined(typeof(NodeState), fifth), Is.False, "the fixture's premise.");
         Assert.That(
-            () => _cellTemplateOf().Show(_catalog.Skill(new ContentId(ConsecrateKey)), fifth, Passthrough()),
+            () => _cellTemplateOf().Show(_catalog.Skill(new ContentId(ConsecrateKey)), fifth, null, 1),
             Throws.InstanceOf<ArgumentOutOfRangeException>());
     }
 
@@ -537,42 +498,19 @@ public sealed class TreeViewPresenterTests
     {
         StartRun();
 
-        SkillSpec spec = _catalog.Skill(new ContentId(ConsecrateKey));
+        CharacterSpec character = _catalog.Character(_session.State.CharacterId);
 
         BuildScreen(new DictionaryLocalizer(
-            spec.NameKey.Key, "Consecrate",
-            spec.DescriptionKey.Key, "Healing ground underfoot.",
+            character.NameKey.Key, "Paladin",
             _tree.Branches[0].NameKey.Key, "Oath"));
 
         _presenter.Open(null);
 
-        // **M3-09d's `Tree_DrawsKeysNotEnglish`, inverted** — ledger row 9's fourth reader and by a
-        // long way its densest, closing. That row pinned one cell to the exact string a player
-        // would read so that resolving it would be a red row somebody had to argue with; this is
-        // the argument. Rewritten rather than deleted, which is why the count does not move.
-        Assert.That(NameOn(ConsecrateKey), Is.EqualTo("Consecrate"));
-        Assert.That(NameOn(ConsecrateKey), Is.Not.EqualTo(ConsecrateKey));
-        Assert.That(DescriptionOn(ConsecrateKey), Is.EqualTo("Healing ground underfoot."));
-
-        // And the branch's own heading, which is one of rule 7's three.
+        // **M3-09d's `Tree_DrawsKeysNotEnglish`, inverted** — rewritten at UI-04c, when the tile
+        // stopped carrying a node's name: the words left on the screen are the branch headings and the
+        // class plate, and both resolve through the port.
         Assert.That(Field<TMP_Text[]>(_presenter, "_branchLabels")[0].text, Is.EqualTo("Oath"));
-
-        // **Every other cell falls back to its key, and that is rule 1 rather than a gap** — this
-        // fixture's tree is synthetic and the table above holds one node. It is also exactly why
-        // "every key has a row" is M3-14b's: from a cell, a missing row and a wrong key look the
-        // same, so a coverage claim asserted here would be this task grading its own homework.
-        foreach (TreeNodeView cell in ShownCells())
-        {
-            if (cell.SkillId == new ContentId(ConsecrateKey))
-            {
-                continue;
-            }
-
-            Assert.That(
-                Text(cell, "_name"),
-                Does.StartWith("skill."),
-                $"'{cell.SkillId}' has no row, so it should have fallen back to its own key.");
-        }
+        Assert.That(Field<TMP_Text>(Field<TreeBlockView>(_presenter, "_block"), "_className").text, Is.EqualTo("Paladin"));
 
         // And the member is still `Key`. M3-00c recorded the spec's four `.Value` sites two spec
         // groups ago and M3-08b fixed them; this task reads the same member inside TableLocalizer.
@@ -586,62 +524,30 @@ public sealed class TreeViewPresenterTests
     // ---- What it cannot do (rules 1, 10) -------------------------------------------------------
 
     [Test]
-    public void Tree_SendsNothing()
+    public void Tree_DrawingRun_SendsNothing()
     {
-        StartRun();
+        // **UI-03c rule 7, rewritten from M3-09d's "no Button, no command port".** The presenter
+        // takes IProgressionCommands now and every cell carries a Button, so the read-only view of a
+        // drawing run is a state rather than a structure: no cell interactable, and a tap on every
+        // one — Available ones included, with a pick owed — sends nothing.
+        StartRun(level: 2, pending: 1);
         BuildScreen();
 
-        MethodInfo construct = typeof(TreeViewPresenter).GetMethod(nameof(TreeViewPresenter.Construct));
-
-        Assert.That(construct, Is.Not.Null);
-
-        // **Rule 1 at the constructor.** CH §5.1 chose random-from-available *over* free-pick, so a
-        // tree you could buy from would be the screen the design refused arriving through the back
-        // door. A presenter that cannot reach a command port cannot be argued into sending one.
-        Type[] ports = { typeof(IProgressionCommands), typeof(IPlayerCommands) };
-
-        foreach (Type port in ports)
-        {
-            Assert.That(
-                construct.GetParameters().Select(p => p.ParameterType),
-                Has.None.EqualTo(port),
-                $"TreeViewPresenter took an {port.Name}. The tree is read-only (CH §5.1).");
-
-            Assert.That(
-                typeof(TreeViewPresenter).GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
-                    .Select(f => f.FieldType),
-                Has.None.EqualTo(port),
-                $"TreeViewPresenter holds an {port.Name} field, so it can spend a pick by another "
-                    + "route.");
-        }
-
-        // **And it holds no RunPause either** (rule 5). The gate belongs to whichever screen is
-        // underneath — PauseReason.Menu from the panel, PauseReason.LevelUp from the ticker — and
-        // RunPause throws on a second reason (M3-08a rule 12).
-        Assert.That(
-            construct.GetParameters().Select(p => p.ParameterType),
-            Has.None.EqualTo(typeof(RunPause)));
-
-        Assert.That(
-            typeof(TreeViewPresenter).GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
-                .Select(f => f.FieldType),
-            Has.None.EqualTo(typeof(RunPause)));
-
-        // **A cell is not a target**, which is the same rule made structural at the other end: there
-        // is nothing on a cell for a later task to wire a command to without deleting a field first.
         _presenter.Open(null);
 
-        foreach (TreeNodeView cell in ShownCells())
+        Assert.That(_session.State.IsFreePick, Is.False, "The fixture's premise: this mode draws.");
+
+        foreach (TreeNodeButton cell in ShownCells())
         {
-            Assert.That(
-                cell.GetComponentsInChildren<Selectable>(true),
-                Is.Empty,
-                $"The cell for '{cell.SkillId}' carries a Selectable, so it can be tapped.");
+            Assert.That(cell.IsTakeable, Is.False, $"'{cell.Node}' is takeable in a drawing run.");
+
+            // UI-04d: a tap selects, in any run; Learn is pressed too, past its own absence.
+            Field<Button>(cell, "_button").onClick.Invoke();
+            Field<Button>(Field<TreeDetailCard>(_presenter, "_card"), "_learn").onClick.Invoke();
         }
 
-        // Tapping one sends nothing because there is nothing to tap and nothing to send: the run's
-        // node count is untouched by the whole screen being open.
         Assert.That(_session.State.TakenNodeCount, Is.Zero, "The tree view took a node.");
+        Assert.That(_session.State.PendingLevelUps, Is.EqualTo(1), "The tree view spent the pick.");
         Assert.That(_spy.Count<NodeTaken>(), Is.Zero);
     }
 
@@ -674,9 +580,9 @@ public sealed class TreeViewPresenterTests
 
         // And the consequence, spelled out: a sentinel written over a cell survives every frame the
         // screen is up, because nothing in this class runs on one.
-        TreeNodeView cell = ShownCells()[0];
+        TreeNodeButton cell = ShownCells()[0];
 
-        Label(cell, "_name").text = "sentinel";
+        Label(cell, "_numeral").text = "sentinel";
 
         for (int frame = 0; frame < 60; frame++)
         {
@@ -684,7 +590,7 @@ public sealed class TreeViewPresenterTests
         }
 
         Assert.That(
-            Text(cell, "_name"),
+            Text(cell, "_numeral"),
             Is.EqualTo("sentinel"),
             "Something repainted a cell without being asked, so the tree is being polled.");
     }
@@ -729,8 +635,8 @@ public sealed class TreeViewPresenterTests
             Assert.That(PauseButton(button).interactable, Is.True, $"{button} never came back.");
         }
 
-        // **And it lowered nothing**: this screen never held a pause, so closing it is a canvas
-        // going down rather than a gate being released.
+        // **And it lowered nothing**: a door's open holds no pause (only the star's does, UI-03c),
+        // so closing it is a canvas going down rather than a gate being released.
         Assert.That(Pause().IsPaused, Is.True, "Closing the tree resumed the run.");
         Assert.That(Pause().Holder, Is.EqualTo(PauseReason.Menu));
         Assert.That(_pausePresenter.IsOpen, Is.True);
@@ -919,9 +825,9 @@ public sealed class TreeViewPresenterTests
 
         // Every cell still agrees with core, which is the claim the three assertions above are
         // instances of.
-        foreach (TreeNodeView cell in ShownCells())
+        foreach (TreeNodeButton cell in ShownCells())
         {
-            Assert.That(cell.State, Is.EqualTo(Expected(cell.SkillId)), $"'{cell.SkillId}'.");
+            Assert.That(cell.State, Is.EqualTo(Expected(cell.Node)), $"'{cell.Node}'.");
         }
     }
 
@@ -1045,7 +951,7 @@ public sealed class TreeViewPresenterTests
         Assert.That(so.FindProperty("_emptyLabel").objectReferenceValue, Is.Not.Null, "no empty label.");
         Assert.That(so.FindProperty("_close").objectReferenceValue, Is.Not.Null, "no Close button.");
 
-        var template = so.FindProperty("_cellTemplate").objectReferenceValue as TreeNodeView;
+        var template = so.FindProperty("_cellTemplate").objectReferenceValue as TreeNodeButton;
 
         Assert.That(template, Is.Not.Null, "no cell template.");
 
@@ -1056,7 +962,7 @@ public sealed class TreeViewPresenterTests
 
         var cellSo = new SerializedObject(template);
 
-        foreach (string field in new[] { "_name", "_description", "_frame", "_kindStrip" })
+        foreach (string field in new[] { "_tile", "_icon", "_badge", "_numeral", "_button", "_takenTile", "_availableTile", "_lockedTile", "_checkBadge", "_plusBadge", "_lockBadge" })
         {
             Assert.That(
                 cellSo.FindProperty(field).objectReferenceValue,
@@ -1110,7 +1016,7 @@ public sealed class TreeViewPresenterTests
             Is.Not.Null,
             "no SafeAreaFitter on the content root, so a column can land under a notch.");
 
-        // Rule 11: Close is a button, and it is the only way out until the back gesture is wired.
+        // Close is a button, and its label a key (Android Back is the other way out, UI-03c rule 5).
         var close = (Button)so.FindProperty("_close").objectReferenceValue;
 
         Assert.That(
@@ -1159,9 +1065,14 @@ public sealed class TreeViewPresenterTests
         StartRun();
         BuildScreen();
 
-        Assert.That(() => _presenter.Construct(null, _catalog, Passthrough()), Throws.ArgumentNullException);
-        Assert.That(() => _presenter.Construct(_session, null, Passthrough()), Throws.ArgumentNullException);
-        Assert.That(() => _presenter.Construct(_session, _catalog, null), Throws.ArgumentNullException);
+        SkillIconBook icons = NoIcons();
+        CharacterLookBook looks = NoLooks();
+
+        Assert.That(() => _presenter.Construct(null, _session, NewPause(), _catalog, Passthrough(), icons, looks), Throws.ArgumentNullException);
+        Assert.That(() => _presenter.Construct(_session, _session, NewPause(), null, Passthrough(), icons, looks), Throws.ArgumentNullException);
+        Assert.That(() => _presenter.Construct(_session, _session, NewPause(), _catalog, null, icons, looks), Throws.ArgumentNullException);
+        Assert.That(() => _presenter.Construct(_session, _session, NewPause(), _catalog, Passthrough(), null, looks), Throws.ArgumentNullException);
+        Assert.That(() => _presenter.Construct(_session, _session, NewPause(), _catalog, Passthrough(), icons, null), Throws.ArgumentNullException);
     }
 
     [Test]
@@ -1170,24 +1081,18 @@ public sealed class TreeViewPresenterTests
         StartRun();
         BuildScreen();
 
-        TreeNodeView cell = _cellTemplateOf();
+        TreeNodeButton cell = _cellTemplateOf();
 
         Assert.That(
-            () => cell.Show(null, NodeState.Locked, Passthrough()),
+            () => cell.Show(null, NodeState.Locked, null, 1),
             Throws.ArgumentNullException,
             "A cell with no node to draw is a presenter that walked past the end of the tree.");
-
-        // A cell with no localizer would draw two keys, twelve cells at a time — the densest place
-        // in the game for that to happen silently (M3-14a rule 1).
-        Assert.That(
-            () => cell.Show(_catalog.Skill(new ContentId(ConsecrateKey)), NodeState.Locked, null),
-            Throws.ArgumentNullException);
 
         // **Loud rather than silent**, and the reason is that M6-02 is already named as the task
         // that adds a fourth member: a new state with no colour would draw as Locked, which is a
         // node the player owns reading as one they cannot reach (PlayerStats.Resolve's rule).
         Assert.That(
-            () => cell.Show(_catalog.Skill(new ContentId(ConsecrateKey)), (NodeState)7, Passthrough()),
+            () => cell.Show(_catalog.Skill(new ContentId(ConsecrateKey)), (NodeState)7, null, 1),
             Throws.InstanceOf<ArgumentOutOfRangeException>(),
             "A node state with no frame colour was absorbed rather than reported.");
     }
@@ -1257,6 +1162,269 @@ public sealed class TreeViewPresenterTests
     /// <paramref name="level"/> has to account for what is taken and what is owed, or M3-08a rule
     /// 9's identity refuses the run.
     /// </remarks>
+    [Test]
+    public void Skill_PipsMatchRanks()
+    {
+        RankedRun(chosen: true, ranks: 2);
+        Assert.That(ShownCells().Length, Is.EqualTo(9));
+        Assert.That(Steady().RankCount, Is.EqualTo(4));
+        Assert.That(Steady().FilledPips, Is.EqualTo(2));
+        Image[] pips = Steady().GetComponentsInChildren<Image>().Where(i => i.name == "RankPip").ToArray();
+        Assert.That(pips.Length, Is.EqualTo(4));
+        Assert.That(pips.Count(p => p.color == Palette.Player), Is.EqualTo(2));
+    }
+
+    [Test]
+    public void Learn_TakesTheNextRank()
+    {
+        RankedRun(chosen: true, ranks: 2);
+        TapRank(Steady());
+        var card = Field<TreeDetailCard>(_presenter, "_card");
+        Assert.That(card.LevelText, Is.EqualTo("Rank 2/4"));
+        Assert.That(card.DescriptionText, Is.EqualTo(Shipped().Get(_catalog.Skill(new ContentId("skill.marksman.steady-aim-3")).DescriptionKey)));
+        Field<Button>(card, "_learn").onClick.Invoke();
+        Assert.That(_session.State.TakenNodeIds, Does.Contain(new ContentId("skill.marksman.steady-aim-3")));
+        Assert.That(Steady().FilledPips, Is.EqualTo(3));
+        Assert.That(_session.State.SkillPoints, Is.EqualTo(8));
+    }
+
+    [Test]
+    public void Learn_DisabledWithoutPoint()
+    {
+        RankedRun(chosen: true, points: 0);
+        TapRank(Steady());
+        var card = Field<TreeDetailCard>(_presenter, "_card");
+        Assert.That(card.LearnInteractable, Is.False);
+        Field<Button>(card, "_learn").onClick.Invoke();
+        Assert.That(_session.State.TakenNodeIds.Count, Is.Zero);
+    }
+
+    [Test]
+    public void Learn_DisabledWhenMax()
+    {
+        RankedRun(chosen: true, ranks: 4);
+        TapRank(Steady());
+        var card = Field<TreeDetailCard>(_presenter, "_card");
+        Assert.That(card.LearnInteractable, Is.False);
+        Assert.That(card.LearnText, Is.EqualTo("MAX"));
+        Assert.That(card.LevelText, Is.EqualTo("Rank 4/4"));
+    }
+
+    [Test]
+    public void Row_AboveLevel_LockedWithLevel()
+    {
+        RankedRun(chosen: true);
+        TreeNodeButton eagle = CellFor("skill.marksman.eagle-eye");
+        Assert.That(eagle.State, Is.EqualTo(NodeState.Locked));
+        Assert.That(eagle.LockText, Is.EqualTo("Lv 14"));
+        Assert.That(Field<Image>(eagle, "_badge").gameObject.activeSelf, Is.True);
+        TapRank(eagle);
+        Assert.That(Field<TreeDetailCard>(_presenter, "_card").LearnInteractable, Is.False);
+        var block = Field<TreeBlockView>(_presenter, "_block");
+        Assert.That(block.RowText(1), Is.EqualTo("Lv 11"));
+        Assert.That(block.RowText(2), Is.EqualTo("Lv 14"));
+        Assert.That(eagle.transform.position.y, Is.GreaterThan(Steady().transform.position.y));
+    }
+
+    [Test]
+    public void Active_HasCyanEdge()
+    {
+        RankedRun();
+        TreeNodeButton volley = CellFor("skill.ranger.volley");
+        TreeNodeButton draw = CellFor("skill.ranger.quick-draw");
+        Assert.That(volley.HasCyanEdge, Is.True);
+        Assert.That(Field<Image>(volley, "_tile").GetComponent<Outline>().effectColor, Is.EqualTo(Palette.Player));
+        Assert.That(draw.HasCyanEdge, Is.False);
+        Assert.That(Field<Image>(draw, "_tile").GetComponent<Outline>().effectColor, Is.EqualTo(Palette.HudCaption));
+    }
+
+    [Test]
+    public void Cards_ThreeAuthoredPaths()
+    {
+        RankedRun();
+        Assert.That(PathCards().CardText(0), Is.EqualTo("Marksman"));
+        Assert.That(PathCards().CardText(1), Is.EqualTo("Skirmisher"));
+        Assert.That(PathCards().Card(1).interactable, Is.True);
+        Assert.That(PathCards().CardText(2), Is.EqualTo("Echo Archer"));
+        Assert.That(PathCards().Card(2).interactable, Is.True);
+        Assert.That(ShownCells().Length, Is.EqualTo(3));
+        Transform strip = PathCards().Card(0).transform.Find("SkillStrip");
+        Assert.That(strip.childCount, Is.EqualTo(6));
+        Assert.That(strip.GetComponentsInChildren<Image>().All(i => i.sprite != null), Is.True);
+        Transform skirmisherStrip = PathCards().Card(1).transform.Find("SkillStrip");
+        Assert.That(skirmisherStrip.childCount, Is.EqualTo(6));
+        Assert.That(skirmisherStrip.GetComponentsInChildren<Image>().All(i => i.sprite != null), Is.True);
+    }
+
+    [Test]
+    public void Cards_BelowLevel_ChooseDisabled()
+    {
+        RankedRun(level: 10, points: 9);
+        PathCards().Card(2).onClick.Invoke();
+        Assert.That(PathCards().ChooseEnabled, Is.False);
+        foreach (TMP_Text gate in Field<TMP_Text[]>(PathCards(), "_gates"))
+            Assert.That(gate.text, Is.EqualTo("Lv 11"));
+        PathCards().Confirm();
+        Assert.That(_session.State.PathId, Is.EqualTo(default(ContentId)));
+    }
+
+    [Test]
+    public void Choose_SendsChoosePath()
+    {
+        RankedRun();
+        PathCards().Card(0).onClick.Invoke();
+        Assert.That(Steady().State, Is.EqualTo(NodeState.Locked));
+        Assert.That(Field<Image>(Steady(), "_icon").color, Is.EqualTo(Palette.NodeLocked));
+        TapRank(Steady());
+        Assert.That(Field<TreeDetailCard>(_presenter, "_card").LearnInteractable, Is.False);
+        int points = _session.State.SkillPoints;
+        PathCards().Confirm();
+        Assert.That(_session.State.PathId, Is.EqualTo(new ContentId("path.ranger.marksman")));
+        Assert.That(_session.State.SkillPoints, Is.EqualTo(points));
+    }
+
+    [Test]
+    public void Chosen_CardsGo_RowsStay()
+    {
+        RankedRun();
+        PathCards().Card(0).onClick.Invoke();
+        TreeNodeButton before = Steady();
+        PathCards().Confirm();
+        Assert.That(PathCards().gameObject.activeSelf, Is.False);
+        Assert.That(Steady(), Is.SameAs(before));
+        Assert.That(Steady().IsTakeable, Is.True);
+        Assert.That(_presenter.IsOpen, Is.True);
+    }
+
+    [Test]
+    public void Choose_EchoArcher_ShowsLearnableEchoArrowAndHidesCards()
+    {
+        RankedRun(level: 11, points: 10);
+        PathCards().Card(2).onClick.Invoke();
+        TreeNodeButton arrow = CellFor("skill.echo-archer.echo-arrow");
+        Assert.That(arrow.IsTakeable, Is.False);
+
+        PathCards().Confirm();
+
+        Assert.That(_session.State.PathId, Is.EqualTo(new ContentId("path.ranger.echo-archer")));
+        Assert.That(PathCards().gameObject.activeSelf, Is.False);
+        Assert.That(arrow.IsTakeable, Is.True);
+    }
+
+    [TestCase(360, 780)]
+    [TestCase(411, 914)]
+    public void TreeScreen_ThreeCards_DoNotOverlap(int width, int height)
+    {
+        RankedRun();
+        RectTransform safe = SetSafeArea(width, height);
+        PathCards().Card(2).onClick.Invoke();
+        AssertRankLayout(safe);
+    }
+
+    [TestCase(360, 780)]
+    [TestCase(411, 914)]
+    public void Fits_360x780(int width, int height)
+    {
+        RankedRun(futureRows: true);
+        RectTransform safe = SetSafeArea(width, height);
+        PathCards().Card(0).onClick.Invoke();
+        AssertRankLayout(safe);
+        PathCards().Confirm();
+        AssertRankLayout(safe);
+        Assert.That(Field<TreeBlockView>(_presenter, "_block").RowCount, Is.EqualTo(5));
+    }
+
+    private RectTransform SetSafeArea(int width, int height)
+    {
+        var safe = (RectTransform)_presenter.GetComponentInChildren<SafeAreaFitter>(true).transform;
+        safe.anchorMin = safe.anchorMax = new Vector2(0.5f, 0.5f);
+        safe.sizeDelta = new Vector2(width, height);
+        _screen.GetComponent<Canvas>().scaleFactor = 1f;
+        _presenter.UsePixelsPerDp(1f);
+        return safe;
+    }
+
+    private void AssertRankLayout(RectTransform safe)
+    {
+        Canvas.ForceUpdateCanvases();
+        var rects = new List<Rect>();
+        var corners = new Vector3[4];
+        foreach (TreeNodeButton cell in ShownCells())
+        {
+            ((RectTransform)cell.transform).GetWorldCorners(corners);
+            Vector3 lo = safe.InverseTransformPoint(corners[0]);
+            Vector3 hi = safe.InverseTransformPoint(corners[2]);
+            var rect = Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y);
+            Assert.That(safe.rect.Contains(rect.min) && safe.rect.Contains(rect.max), Is.True, cell.Node.Value);
+            Assert.That(rect.width, Is.GreaterThanOrEqualTo(28f));
+            foreach (Rect other in rects)
+                Assert.That(rect.Overlaps(other), Is.False);
+            rects.Add(rect);
+        }
+        if (!PathCards().gameObject.activeSelf)
+            return;
+        foreach (Button button in PathCards().GetComponentsInChildren<Button>())
+        {
+            ((RectTransform)button.transform).GetWorldCorners(corners);
+            Vector3 lo = safe.InverseTransformPoint(corners[0]);
+            Vector3 hi = safe.InverseTransformPoint(corners[2]);
+            var rect = Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y);
+            Assert.That(safe.rect.Contains(rect.min) && safe.rect.Contains(rect.max), Is.True, button.name);
+            foreach (Rect other in rects)
+                Assert.That(rect.Overlaps(other), Is.False, button.name);
+            rects.Add(rect);
+        }
+    }
+
+    private void RankedRun(int level = 12, bool chosen = false, int ranks = 0, int points = 11, bool futureRows = false)
+    {
+        CharacterSpec character = AssetDatabase.LoadAssetAtPath<CharacterDefinition>("Assets/_Project/Data/Characters/Ranger.asset").ToSpec();
+        _tree = AssetDatabase.LoadAssetAtPath<SkillTreeDefinition>("Assets/_Project/Data/Trees/Ranger.asset").ToSpec();
+        PathSpec path = AssetDatabase.LoadAssetAtPath<PathDefinition>("Assets/_Project/Data/Paths/Marksman.asset").ToSpec(character.Id);
+        PathSpec skirmisher = AssetDatabase.LoadAssetAtPath<PathDefinition>("Assets/_Project/Data/Paths/Skirmisher.asset").ToSpec(character.Id);
+        PathSpec echoArcher = AssetDatabase.LoadAssetAtPath<PathDefinition>("Assets/_Project/Data/Paths/EchoArcher.asset").ToSpec(character.Id);
+        var skills = new List<SkillSpec>();
+        foreach (string guid in AssetDatabase.FindAssets("t:SkillDefinition", new[] { "Assets/_Project/Data/Skills" }))
+        {
+            SkillSpec skill = AssetDatabase.LoadAssetAtPath<SkillDefinition>(AssetDatabase.GUIDToAssetPath(guid)).ToSpec();
+            if (skill.Id.Value.StartsWith("skill.ranger.", StringComparison.Ordinal)
+                || skill.Id.Value.StartsWith("skill.marksman.", StringComparison.Ordinal)
+                || skill.Id.Value.StartsWith("skill.skirmisher.", StringComparison.Ordinal)
+                || skill.Id.Value.StartsWith("skill.echo-archer.", StringComparison.Ordinal))
+            {
+                skills.Add(skill);
+            }
+        }
+        if (futureRows)
+        {
+            var pathSkills = path.Skills.ToList();
+            foreach (int unlock in new[] { 17, 20 })
+            {
+                SkillSpec skill = Passive($"skill.test.path{unlock}");
+                skills.Add(skill);
+                pathSkills.Add(new PathSkillSpec(new SkillBranchSpec(skill.NameKey, new[] { (IReadOnlyList<ContentId>)new[] { skill.Id } }), unlock));
+            }
+            path = new PathSpec(path.Id, path.CharacterId, path.NameKey, path.DescriptionKey, pathSkills);
+        }
+        _catalog = new ContentCatalog(new[] { character }, new[] { Husk() }, new[] { Mode(free: true) }, skills, new[] { _tree }, paths: new[] { path, skirmisher, echoArcher });
+        _session = new RunSession(_catalog, _random, _hub, new RecordingIntents(), new RunRecorder(_random, _clock, _hub), Capacity, DeviceCap, ProjectileCapacity);
+        var snapshot = new RunSnapshot(RunSnapshot.CurrentVersion, new ContentId(ModeId), character.Id, _random.Seed, 1,
+            new RandomState(101, 102, 103, 104, 105), 90f, 0f, 120f, Instant, level, 0f, points,
+            Array.Empty<ContentId>(), new ContentId[SkillRunner.MaxManualSlots], default, Array.Empty<ContentId>(), Array.Empty<ContentId>(), Array.Empty<ContentId>());
+        _session.Start(new RunConfig(new ContentId(ModeId), character.Id, _random.Seed, 1, SpawnPlan.Empty, snapshot));
+        if (chosen)
+            _session.ChoosePath(path.Id);
+        for (int r = 1; r <= ranks; r++)
+            _session.TakeNode(path.Skills[0].Ranks.Tier(r)[0]);
+        BuildScreen(Shipped());
+        _presenter.UsePixelsPerDp(1f);
+        _presenter.Open(null);
+    }
+
+    private PathCardsView PathCards() => Field<PathCardsView>(_presenter, "_pathCards");
+    private TreeNodeButton Steady() => CellFor("skill.marksman.steady-aim");
+    private static void TapRank(TreeNodeButton cell) => Field<Button>(cell, "_button").onClick.Invoke();
+
     private void StartRun(
         int level = 1,
         int pending = 0,
@@ -1349,7 +1517,7 @@ public sealed class TreeViewPresenterTests
 
         // What RunScope's RegisterComponent does. Start never runs in EditMode, so nothing else on
         // this object has fired.
-        _presenter.Construct(_session, _catalog, localizer ?? Passthrough());
+        _presenter.Construct(_session, _session, NewPause(), _catalog, localizer ?? Passthrough(), NoIcons(), NoLooks());
     }
 
     /// <summary>The real adapter over an empty table: every key resolves to itself.</summary>
@@ -1408,8 +1576,17 @@ public sealed class TreeViewPresenterTests
         SetPrivate(_levelUpPresenter, "_treeScreen", _presenter);
     }
 
+    /// <summary>
+    /// The run's one gate, built on first ask: the tree screen and the pause panel share it, as they
+    /// do in <c>RunScope</c> (UI-03c).
+    /// </summary>
     private RunPause NewPause()
     {
+        if (_pauses.Count > 0)
+        {
+            return _pauses[0];
+        }
+
         var pause = new RunPause();
 
         _pauses.Add(pause);
@@ -1467,38 +1644,36 @@ public sealed class TreeViewPresenterTests
     private bool[] CardInteractables() =>
         Cards().Select(c => Field<Button>(c, "_button").interactable).ToArray();
 
-    private TreeNodeView _cellTemplateOf() => Field<TreeNodeView>(_presenter, "_cellTemplate");
+    private TreeNodeButton _cellTemplateOf() => Field<TreeNodeButton>(_presenter, "_cellTemplate");
 
-    private TreeNodeView[] ShownCells() =>
-        Field<List<TreeNodeView>>(_presenter, "_cells").Where(c => c.IsShown).ToArray();
+    private TreeNodeButton[] ShownCells() =>
+        Field<List<TreeNodeButton>>(_presenter, "_cells").Where(c => c.IsShown).ToArray();
 
-    private TreeNodeView[] CellsIn(int branch) =>
+    private TreeNodeButton[] CellsIn(int branch) =>
         Field<RectTransform[]>(_presenter, "_branchColumns")[branch]
-            .GetComponentsInChildren<TreeNodeView>(true)
+            .GetComponentsInChildren<TreeNodeButton>(true)
             .Where(c => c.IsShown)
             .ToArray();
 
-    private TreeNodeView CellFor(ContentId id)
+    private TreeNodeButton CellFor(ContentId id)
     {
-        TreeNodeView cell = ShownCells().FirstOrDefault(c => c.SkillId == id);
+        TreeNodeButton cell = ShownCells().FirstOrDefault(c => c.Node == id);
 
         Assert.That(cell, Is.Not.Null, $"'{id}' is not on the screen at all.");
 
         return cell;
     }
 
-    private TreeNodeView CellFor(string id) => CellFor(new ContentId(id));
+    private TreeNodeButton CellFor(string id) => CellFor(new ContentId(id));
 
     private Vector2[] Rects() =>
         ShownCells().Select(c => ((RectTransform)c.transform).sizeDelta).ToArray();
 
-    private string NameOn(string id) => Text(CellFor(id), "_name");
+    private Sprite TileOf(string id) => Field<Image>(CellFor(id), "_tile").sprite;
 
-    private string DescriptionOn(string id) => Text(CellFor(id), "_description");
+    private static SkillIconBook NoIcons() => new SkillIconBook(new Dictionary<ContentId, Sprite>());
 
-    private Color StripOf(string id) => Field<Image>(CellFor(id), "_kindStrip").color;
-
-    private Color FrameOf(string id) => Field<Image>(CellFor(id), "_frame").color;
+    private static CharacterLookBook NoLooks() => new CharacterLookBook(new Dictionary<ContentId, CharacterLook>());
 
     /// <summary>What the run says this node is — the four answers, from core.</summary>
     private NodeState Expected(ContentId id)
@@ -1707,7 +1882,7 @@ public sealed class TreeViewPresenterTests
         aggroRange: 30f,
         behaviour: EnemyBehaviourKind.Static);
 
-    private static ModeSpec Mode()
+    private static ModeSpec Mode(bool free = false)
     {
         var scaling = new ScalingSpec(
             new BudgetCurve(20f, 6f, 0.04f),
@@ -1730,7 +1905,7 @@ public sealed class TreeViewPresenterTests
             // is in another assembly.
             new XpCurve(20f, 12f, 1.4f),
             new[] { new RosterEntry(new ContentId(HuskId), 1) },
-            new[] { new ContentId(ArenaId) });
+            new[] { new ArenaEntry(new ContentId(ArenaId)) }, hasFreePick: free);
     }
 
     private static float[] Alternating(int count)

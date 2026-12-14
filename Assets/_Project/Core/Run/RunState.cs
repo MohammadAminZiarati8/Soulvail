@@ -67,11 +67,15 @@ public sealed class RunState
         RisePassive rise,
         LevelUpFlow levelUp,
         SplashFlow splash,
+        PathFlow path,
         EssenceWallet wallet,
         Veilrot rot,
         SanctumShop shop,
-        Ordeals ordeals)
+        Ordeals ordeals,
+        bool hasSanctum = true,
+        PetSystem pets = null)
     {
+        HasSanctum = hasSanctum;
         ModeId = modeId;
         CharacterId = characterId;
         Seed = seed;
@@ -88,9 +92,11 @@ public sealed class RunState
         Zones = zones;
         Lures = lures;
         Minions = minions;
+        Pets = pets;
         Rise = rise;
         LevelUp = levelUp;
         Splash = splash;
+        Path = path;
         Wallet = wallet;
         Rot = rot;
         Shop = shop;
@@ -177,6 +183,18 @@ public sealed class RunState
     /// than the handle.
     /// </remarks>
     internal PlayerCombat Combat { get; }
+
+    /// <summary>The player's buffs and debuffs, drawn under the HP bar (MK-05).</summary>
+    internal StatusBoard Status { get; } = new();
+
+    /// <summary>How many statuses the row draws.</summary>
+    public int StatusCount => Status.Count;
+
+    /// <summary>True once a ninth status was refused; the row logs it once.</summary>
+    public bool StatusRefused => Status.HasRefused;
+
+    /// <summary>Status <paramref name="index"/>: debuffs first, then buffs, in posting order.</summary>
+    public StatusEntry StatusAt(int index) => Status[index];
 
     /// <summary>Every enemy in the run, and the verbs that create, retire and tick them.</summary>
     /// <remarks>
@@ -280,15 +298,23 @@ public sealed class RunState
     public int TreeNodeCount => Tree is null ? 0 : Tree.Rules.Count;
 
     /// <summary>
-    /// Whether every node of the class's tree is taken — what M3-08 reads to know a pick has
-    /// nothing left to buy and becomes Overflow instead (CH §5.2).
+    /// Whether every class and path node is taken, with no unchosen candidate path still to add.
+    /// Points stay banked even after every node is taken.
     /// </summary>
     /// <remarks>
     /// False for a class with no tree, and that is the right answer rather than a convenient one: a
     /// run with no tree has nodes it has not taken in exactly the sense a run at the start does, so
     /// M3-08 banks the level either way and needs no second question.
     /// </remarks>
-    public bool IsTreeFull => Tree is not null && Tree.IsFull;
+    public bool IsTreeFull => LevelUp is not null && LevelUp.IsFull;
+
+    internal PathFlow Path { get; }
+
+    public ContentId PathId => Path?.ChosenId ?? default;
+    public bool IsPathChoiceOpen => Path is not null && Path.IsOpen;
+    public IReadOnlyList<ContentId> PathCandidates => Path?.Candidates ?? Array.Empty<ContentId>();
+
+    public int UnlockLevelOf(ContentId nodeId) => Tree is null ? 1 : Tree.Rules.UnlockLevelOf(nodeId);
 
     /// <summary>
     /// The nodes taken this run, in take order — the list <c>RunRecorder</c> writes into a
@@ -416,6 +442,25 @@ public sealed class RunState
     /// <paramref name="index"/> is not an owned active.
     /// </exception>
     public bool IsSkillReady(int index) => Skills.IsReady(index);
+
+    /// <summary>
+    /// How many ordinary shots the class's volley counts to: <c>Volley.EveryCount</c>, and 0 for a
+    /// class with no volley or before a node has given one (UI-01e).
+    /// </summary>
+    /// <remarks>
+    /// One of three narrow reads for the skill row's pips, beside the cooldown reads above and for
+    /// their reason: the <c>Volley</c> lives on <see cref="Combat"/>, which stays <c>internal</c>
+    /// (AR §18.2), so a HUD is handed numbers rather than the counter it could advance.
+    /// </remarks>
+    public int VolleyEvery => Combat.Volley?.EveryCount ?? 0;
+
+    /// <summary>Ordinary shots since the last volley — <c>Volley.ShotsTowardNext</c>, or 0 with none.</summary>
+    /// <inheritdoc cref="VolleyEvery" path="/remarks" />
+    public int VolleyShotsTowardNext => Combat.Volley?.ShotsTowardNext ?? 0;
+
+    /// <summary>The next shot is a volley — <c>Volley.IsReady</c>, or false with none.</summary>
+    /// <inheritdoc cref="VolleyEvery" path="/remarks" />
+    public bool IsVolleyReady => Combat.Volley?.IsReady ?? false;
 
     /// <summary>
     /// How many of CC §6.2's four manual slots are occupied — <b>what a screen must ask before
@@ -613,6 +658,25 @@ public sealed class RunState
     /// </remarks>
     internal MinionSystem Minions { get; }
 
+    internal PetSystem Pets { get; }
+
+    /// <summary>Current health for a pet in this stage, if the id is still live.</summary>
+    public float? PetHealthFraction(int id)
+    {
+        if (Pets is not null)
+        {
+            foreach (PetAgent pet in Pets.Pets)
+            {
+                if (pet.Id == id)
+                {
+                    return pet.Health.Fraction;
+                }
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>
     /// CH §3.2's Rise — what turns a quarter of this run's kills into Wights — or
     /// <see langword="null"/> for a class that raises none.
@@ -688,18 +752,30 @@ public sealed class RunState
     /// the whole of this milestone.
     /// </remarks>
     public bool IsLevelUpPending =>
-        LevelUp is not null && !LevelUp.HasOffer && Progression.PendingLevelUps > 0;
+        LevelUp is not null && !LevelUp.IsFree && !LevelUp.HasOffer && Progression.PendingLevelUps > 0;
 
     /// <summary>
-    /// How many levels this run has spent on CH §5.2's Overflow rather than on a node — 0 for a run
-    /// with no tree.
+    /// Whether this run spends banked points on a node of the player's choosing rather than drawing
+    /// an offer — its mode's <c>HasFreePick</c>, and only where there is a tree to spend them on
+    /// (UI-03a).
     /// </summary>
     /// <remarks>
-    /// Derived rather than stored: nothing on <c>RunSnapshot</c> carries it, and a resumed run
-    /// recomputes it as <c>Level − 1 − TakenNodeCount − PendingLevelUps</c> (M3-08a rule 9). The
-    /// read exists because the number is otherwise only observable through the stats it moved.
+    /// Read off the flow rather than stored beside <see cref="HasSanctum"/>: a run with no tree has no
+    /// flow, banks its levels either way, and has nothing for a free pick to be free of.
     /// </remarks>
-    public int OverflowLevels => LevelUp is null ? 0 : LevelUp.OverflowLevels;
+    public bool IsFreePick => LevelUp is not null && LevelUp.IsFree;
+
+    /// <summary>
+    /// How many nodes the player may take right now: the banked points of a free run, and 0 for a run
+    /// that draws or has no tree (UI-03a rule 3).
+    /// </summary>
+    public int SkillPoints => IsFreePick ? Progression.PendingLevelUps : 0;
+
+    /// <summary>
+    /// What every level gained adds in this run (LV-01a) — a value, not the live object, so a view
+    /// can word the level-up toast. <c>default</c> when the run has no growth wired.
+    /// </summary>
+    public LevelGrowthSpec LevelGrowth => Progression.Growth?.Spec ?? default;
 
     /// <summary>
     /// CH §5.4's half-tree moment, or null for a class with no tree — the same runs
@@ -730,7 +806,7 @@ public sealed class RunState
     /// §5.4's own branch (rule 3).
     /// </para>
     /// </remarks>
-    public bool IsSplashPending => Splash is not null && Splash.IsPending && !HasOffer;
+    public bool IsSplashPending => Splash is not null && !IsFreePick && Splash.IsPending && !HasOffer;
 
     /// <summary>Whether the splash screen is up — what the pause is held against.</summary>
     public bool IsSplashOpen => Splash is not null && Splash.IsOpen;
@@ -846,6 +922,18 @@ public sealed class RunState
     public float Veilrot => Rot.Value;
 
     /// <summary>
+    /// Whether this run has the meter at all — its mode's <c>HasVeilrot</c>. A HUD and a Sanctum
+    /// hide what they would draw of it when it is off (RS-05b).
+    /// </summary>
+    public bool HasVeilrot => Rot.IsOn;
+
+    /// <summary>
+    /// Whether this run stops in the Sanctum after each clear — its mode's <c>HasSanctum</c>. The HUD
+    /// draws no Essence when it does not, since only the Sanctum spends it (RS-05d).
+    /// </summary>
+    public bool HasSanctum { get; }
+
+    /// <summary>
     /// Whether GD §10.2's last row has closed. True for the rest of the run once it has.
     /// </summary>
     /// <remarks>
@@ -879,9 +967,17 @@ public sealed class RunState
     /// <remarks>
     /// The open-shop term is here rather than on <c>SanctumShop</c>, which knows nothing about
     /// phases: AR §18.1's boundary row rests on purchases happening only in the Sanctum.
+    /// <para>
+    /// <b>A free run is refused the two that act on offers</b> (UI-03a rule 7): a Reroll charges the
+    /// next draw and a Banish narrows what a draw can find, and a free run draws nothing.
+    /// </para>
     /// </remarks>
     public bool CanBuySanctum(SanctumService service) =>
-        Shop is not null && IsSanctumOpen && Shop.CanBuy(service);
+        Shop is not null && IsSanctumOpen && !(IsFreePick && ActsOnOffers(service)) && Shop.CanBuy(service);
+
+    /// <summary>Whether <paramref name="service"/> only means something to a run that draws offers.</summary>
+    internal static bool ActsOnOffers(SanctumService service) =>
+        service is SanctumService.Reroll or SanctumService.Banish;
 
     /// <summary>Rerolls bought this run — what the save's counter carries. Zero with no shop.</summary>
     public int RerollsBought => Shop is null ? 0 : Shop.RerollsBought;
@@ -946,6 +1042,9 @@ public sealed class RunState
     /// </summary>
     public float XpFraction => Progression.XpFraction;
 
+    /// <summary>Whether the player is at the mode's level cap (LV-02a).</summary>
+    public bool IsMaxLevel => Progression.IsMaxLevel;
+
     /// <summary>
     /// Experience into the current level in absolute points — what a save writes down.
     /// </summary>
@@ -976,6 +1075,17 @@ public sealed class RunState
     /// </remarks>
     public int InFlightProjectiles => Projectiles.InFlightCount;
 
+    public int TornadoCount => Enemies.Tornadoes.Count;
+
+    public TornadoReading TornadoAt(int index) => Enemies.Tornadoes.At(index);
+
+    /// <summary>The current flight poses for the returning axe presentation.</summary>
+    public System.ReadOnlySpan<Axe> InFlightAxes =>
+        Combat.Axes is AxeSystem axes ? axes.InFlight : default;
+
+    /// <summary>BT-07b: the boar's globs in flight, for the glob view to draw.</summary>
+    public System.ReadOnlySpan<PetGlob> InFlightGlobs => Pets is PetSystem pets ? pets.Spit.InFlight : default;
+
     /// <summary>
     /// How many enemies are registered in the run.
     /// </summary>
@@ -985,6 +1095,31 @@ public sealed class RunState
     /// counts here until M1-11 has published its death and despawned it.
     /// </remarks>
     public int EnemyCount => Enemies.Registry.AliveCount;
+
+    /// <summary>The active slow for a body's animation; never hands a live agent to Unity.</summary>
+    public float EnemySlowFraction(int id) =>
+        Enemies.Registry.TryGet(id, out var enemy) && enemy.IsAlive ? enemy.CrowdControl.SlowFraction : 0f;
+
+    public bool IsEnemyAlive(int id) => Enemies.Registry.TryGet(id, out var enemy) && enemy.IsAlive;
+
+    /// <summary>
+    /// The living enemies and the bodies still to come this stage (UI-01c): what the stage has left.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Living, not registered</b>, which is the difference from <see cref="EnemyCount"/>: a corpse
+    /// sits in the registry for <c>EnemySystem.CorpseTime</c> while it dissolves, and a chip that
+    /// counted it would say one was left after the last kill. <b>And the bodies to come</b>, because
+    /// waves overlap (GD §7.3): the living alone dip under five at every wave's start, and a chip that
+    /// read 3 and then 9 would be wrong twice. So this only falls, and it falls to 0 at the clear.
+    /// </para>
+    /// <para>
+    /// <c>internal set</c> and written once a tick by <c>RunSession.Tick</c>, after the flow —
+    /// <see cref="StageIndex"/>'s arrangement, because this state does not hold the director. Zero
+    /// through the arrival beat, which spawns nothing yet, and through the Sanctum.
+    /// </para>
+    /// </remarks>
+    public int EnemiesLeft { get; internal set; }
 
     /// <summary>
     /// The player's current hit points, in <c>[0, <see cref="PlayerMaxHp"/>]</c>. The left-hand
@@ -1078,6 +1213,9 @@ public sealed class RunState
     /// </remarks>
     public float PlayerGrantedShield => Combat.Health.GrantedShield;
 
+    /// <summary>The hero's poison stacks (SS-12a); zero while clean.</summary>
+    public int PlayerPoisonStacks => Combat.PoisonStacks;
+
     /// <summary>
     /// How much of the movement skill's cooldown is left, as a fraction in <c>[0, 1]</c>: 1 the
     /// instant a dash starts, 0 while the button is live. What M1-16's radial fill draws.
@@ -1096,6 +1234,12 @@ public sealed class RunState
     /// </para>
     /// </remarks>
     public float MovementSkillCooldownFraction => Combat.Charge.CooldownFraction;
+
+    /// <summary>The movement skill's current charge capacity.</summary>
+    public int MovementSkillMaxCharges => Combat.Charge.MaxCharges;
+
+    /// <summary>Charges ready to spend on the movement skill.</summary>
+    public int MovementSkillReadyCharges => Combat.Charge.ReadyCharges;
 
     /// <summary>
     /// Seconds of simulated run time, summed from each tick's <c>Dt</c>.

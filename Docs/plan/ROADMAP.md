@@ -1,372 +1,462 @@
 # Soulvail — Roadmap
 
-**The map.** Milestones → tasks, one line each. Where we are *right now* lives in [PROGRESS.md](PROGRESS.md). What each task is exactly lives in [tasks/](tasks/).
+**The plan: milestones → tasks, one line each.** Where the project stands is
+[PROGRESS.md](PROGRESS.md); what a task is exactly is its spec in [tasks/](tasks/).
 
 ## How to read this
 
-- One milestone at a time. Every milestone ends with something **playable on a phone** and a tag on `main`.
-- A task is **one branch, one PR, 1–5 files.** Size S = 1–3 files, M = 4–5, L = must be split before starting. Size counts **new code files and substantial rewrites**; small additive edits to existing files (a new field on a spec, a registration, an event struct) are listed in the spec but don't count — they're trivial to review.
-- Task IDs are `M<milestone>-<nn>`. Branch = lowercase ID + slug: `m0-03-domain-events`. PR title = the spec's H1.
-- **A milestone's specs are written by its own first tasks** — `M<n>-00a…`, themed groups of 3–5 specs each, against the previous milestone's carry-forward ledger — before its `-01` starts. Later milestones are titles + one-line goals. (The earlier rule, "spec the next milestone when this one is ~75 % merged", missed twice; nothing in the protocol could check it.)
-- A box is ticked **in the PR that closes the task**; it becomes true when that PR merges into `dev`. The PR number lives in the merge commit, not here.
-- Splits keep the parent ID: `M0-07a`, `M0-07b`.
+- A task is **1–8 files**. Size S = 1–3, M = 4–8, L = split before starting. Count new code files
+  and substantial rewrites; small additive edits (a field, a registration, an event struct) are
+  listed in the spec but not counted.
+- IDs are `<track>-<nn>` (`M7-01`, `UI-03`); splits keep the parent ID (`UI-03a`, `UI-03b`). Branch
+  = lowercase ID + slug.
+- A milestone's specs are written by its own first tasks (`-00a…`) before its `-01` starts; later
+  milestones stay titles.
+- A box is ticked, its spec link dropped and its spec deleted in the change that closes the task.
 
-**Spec pointers:** GD = [GameDesign.md](../GameDesign.md) · CH = [Characters.md](../Characters.md) · CC = [CoreCombat.md](../CoreCombat.md) · AR = [Architecture.md](../Architecture.md) · ADR = [adr/](../adr/)
+**Spec pointers:** GD = [GameDesign.md](../GameDesign.md) · CH = [Characters.md](../Characters.md) ·
+CC = [CoreCombat.md](../CoreCombat.md) · AR = [Architecture.md](../Architecture.md) ·
+ADR = [adr/](../adr/)
 
-## Milestones
+## Done
 
-| | Milestone | Ends when | Tasks |
-|---|---|---|---|
-| **M0** | **Walking skeleton** | Floating stick → core motor → intent → capsule moves in a grey box **on the phone**, through VContainer scopes, with events/snapshot/intent plumbing real and tested | 21 |
-| **M1** | **Combat feel** | Stat, Health/Aegis, targeting + reticle, tap-to-focus, Censer, Charge, Focus, chaser dummies. [CC §8](../CoreCombat.md) checklist passes on device | 21 |
-| **M2** | **Stage loop** | Mode as data, threat budget, director, Husk/Spitter/Bloater, arenas, seal/gate, run persistence across app kill | 27 |
-| **M3** | **Levelling and the tree** ✅ | XP, tree rules, offers, level-up screen, SkillRunner + auto-cast, effect primitives, first Oathbound nodes, health-bar treatment — **complete, accepted on Editor evidence, tagged `m3`** | 35 |
-| **M4** | **First boss and run end** ✅ | Boss phases, Warden of Ash, death → Shard payout, profile persisted, a run-end screen. The UI work M3-15's acceptance surfaced was ruled out after the tag and stays [ledger row 1](#carry-forward-into-m5) — **now with a number under it** — **complete, accepted on Editor evidence, tagged `m4`** | 11 |
-| **M5** | **Second class** ✅ | Gravecaller: projectile weapon + leading, Shroudstep, Wights, its tree, class select — **complete, accepted on Editor evidence, tagged `m5`** | 15 |
-| **M6** | **Systems complete** ✅ | Sanctum shop, Veilrot + Pacts + Claiming, Ordeals, Emberwright, unlocks, localisation tables — **complete, accepted on Editor evidence; `m6` the owner's to tag** — [both bugs ruled to go first](#m6--systems-complete) are merged | 22 + 5 |
-| **M7** | **Content pass** | Full V1 roster, Elites/affixes, Choirmother, all 81 nodes, both biomes' art, audio | 9 |
-| **M8** | **Feel, perf, ship** | Game-feel checklist, options/accessibility, device tiering, thermal, per-class balance, store build | 6 |
+M0 walking skeleton · M1 combat feel · M2 stage loop · M3 levelling and the tree · M4 first boss and
+run end · M5 second class · M6 systems complete (Sanctum, Veilrot, Pacts, Ordeals, Emberwright,
+unlocks, localisation) · M7 partial (specs for roster, affixes, Choirmother and 81 nodes — removed
+unbuilt; the Jungle's art, Frog and pitcher plant built) · RS the Ranger · UI the Clash-style UI and
+the portrait switch · JG-01–14f the Jungle's stages 1–14 (scripted stages, Pitcher, Puffball, Old
+Croaker, Panther, health bars, Mother Pitcher, cover, Mossguard) · RS-07–09a the Ranger's arrows,
+rate, volley and flinch · DT-01 test start at any stage. Finished specs are deleted; their *As built*
+footers are in `git log` (last sweep 2026-10-31). Tags `m0`–`m5`.
 
----
+- [x] Run scene teardown — stop run ticks before disposal and handle already-destroyed VFX.
 
-## M0 — Walking skeleton
+## Next
 
-**Complete, tagged `m0` on Editor evidence** — 21 tasks, 153 EditMode + 3 PlayMode green. The goal, the task table and its status notes are in [archive/ROADMAP-M0.md](archive/ROADMAP-M0.md); the log is [archive/PROGRESS-M0.md](archive/PROGRESS-M0.md).
+_No milestone. The owner is setting the next direction._
 
-## M1 — Combat feel
+**The Beastmaster, the second character** (owner, 2026-11-07; design [CH §3.6–3.7](../Characters.md)). The Jungle's reward: returning axes, the Mark, the Hound, Wild Swap, a 3 × 3 tree, then the Packleader path. Specs in [tasks/](tasks/); each built only on the owner's go, one at a time, in this order. Playtestable from BM-02a (class select); **playtest pet survival after BM-06c**, before the tree (the 20 s self-revive is the lever, CH §3.6.1). BM-03b, PL-04b and PL-05b need the owner's TRELLIS sculpt (prompt in the spec) any time before their drawn task. The drawn tasks name no screen position, so they hold through the landscape switch.
 
-**Complete, tagged `m1` on Editor evidence** — 21 tasks, 452 EditMode + 3 PlayMode green, the fight playtested and called good in the Editor. Archived in [archive/ROADMAP-M1.md](archive/ROADMAP-M1.md); the log is [archive/PROGRESS-M1.md](archive/PROGRESS-M1.md).
+- [x] BM-01a — Returning axes in core: full-range flight, homing return, hits on both passes (M)
+- [x] **BM-01b** — The Mark in core: an axe hit marks for 4 s (S)
+- [x] **BM-02a** — The Beastmaster's body and character asset, in class select (M)
+- [x] **BM-02b** — Axes and the Mark drawn: spin, cyan trail, claw glyph (M)
+- [x] BM-03a — The Hound in core: `PetSystem`, leash, marked-first, bite, XP, level growth (M)
+- [x] BM-03b — The Hound's model on `Rig_Panther` (M)
+- [x] BM-03c — The Hound drawn and in the run, always-on cyan bar (M)
+- [x] BM-04 — Enemies turn on the Hound: the hunt rule, two hunters, strikes land, it falls (M)
+- [x] BM-05a — Heel, regen and rescue in core (M)
+- [x] BM-05b — Heel, fall and rescue drawn: the ring, the kneel (M)
+- [x] BM-06a — Wild Swap in core on `ChargeSkill` (M)
+- [x] BM-06b — Wild Swap drawn and authored: both leap (M)
+- [x] BM-06c — Wild Swap's cyan streak and button icon (M)
+- [x] BM-07a — Feral Bite and light enemies (M)
+- [x] BM-07b — Cleaving Return and Quick Swap in core (S)
+- [x] BM-07c — Pounce in core (M)
+- [x] **BM-07d** — The tree authored: nine nodes, Pounce in the arc (M)
+- [x] BM-07e — Quick Swap's roar drawn: the howl, the cyan ring (S)
+- [x] BM-08 — The Beastmaster is the Jungle's reward: beat the Apex or buy (S)
+- [x] PL-01a — Pack Hounds in core (M)
+- [x] PL-01b — The Packleader authored: the path slot, its card, Pack Hounds (M)
+- [x] PL-02a — Howl in core (M)
+- [x] PL-02b — Howl authored: four ranks, the second Lv-11 row (S)
+- [x] PL-02c — Howl drawn: the howl, the glow, the pulse (M)
+- [x] PL-03 — Pack Tactics and Thick Pelts (M)
+- [x] PL-04a — Hawk in core (M)
+- [x] PL-04b — The hawk's model on `Rig_Hawk` (M)
+- [x] PL-04c — Hawk drawn and authored (M)
+- [x] PL-05a — Stampede in core (M)
+- [x] PL-05b — The boar's model on `Rig_Panther` (M)
+- [x] PL-05c — Stampede drawn and authored (M)
+- [x] PL-06 — The Packleader's look: cyan war-paint, data and a pet tint (S)
 
-## M2 — Stage loop
+**Beastmaster tune** (owner playtest, 2026-11-08; design CH §3.6–3.7 updated the same day). One at a time on the owner's go, in this order.
 
-**Complete, tagged `m2` on Editor evidence** — 27 tasks, 1 077 EditMode green, the descent playtested and called good in the Editor. The task tables, the spec-group notes and the ledger are in [archive/ROADMAP-M2.md](archive/ROADMAP-M2.md); the log is [archive/PROGRESS-M2.md](archive/PROGRESS-M2.md).
+- [x] BT-01 — Two axes at once, attack speed sets the cadence, Swift Hands (M)
+- [x] BT-02 — Axes stop at cover (S)
+- [x] BT-03 — Animals hunt the whole arena, your last mark first; the hawk climbs back (M)
+- [x] BT-04 — The pack's formation: slots, spacing, eased following (M)
+- [x] BT-05 — Wild Swap lands him exactly where the hound was (S)
+- [x] BT-06a — Frenzy in core; Howl heals only (M)
+- [x] BT-06b — Frenzy authored at Lv 20 and drawn (M)
+- [x] BT-06c — Stampede's code removed (S)
+- [x] BT-07a — The boar in core: a ranged animal that spits (M)
+- [x] BT-07b — The boar drawn and authored at Lv 14 (M)
+- [x] BT-08 — Bond Barrier: every swap shields him; Quick Swap shoves (M)
+- [x] BT-09a — The axe pair closes on its target; the swap shoves nobody (S)
+- [x] BT-09b — A frontal guard judges where a pet's hit comes from (M)
 
-### Carry-forward into M2
+- [ ] AM — Axe Master, the second path (titles only; specced on the owner's word)
+- [ ] AB — Apex Bond, the third path (titles only; specced on the owner's word)
 
-**Closed at M2-15: all fourteen rows struck, none carried into M3.** The rows and the closing notes are in [the archive](archive/ROADMAP-M2.md#carry-forward-into-m2). This heading stays so links into it keep resolving.
+**The Marksman, the Ranger's first path** (owner, 2026-10-31; design [CH §3.5](../Characters.md), HUD [GD §5.2](../GameDesign.md)). Specs written for an outside implementer; each built only on the owner's go, one at a time, in this order. Playtestable from MK-03 on, with DT-01's test start at stage 12+.
 
-## M3 — Levelling and the tree
+- [x] **MK-01a** — A path's shape: `PathSpec`, skills as ranked branches with an unlock level, installed after the class's tree; a gated node is unavailable below its level (M)
+- [x] **MK-01b** — A path is chosen from level 11: `PathFlow`, the free-pick command, derived on resume, no Overflow while a path has room (M)
+- [x] **MK-02a** — Steady Aim and Eagle Eye in core: standing stacks, the stop crit, the full-stack guard, far-target damage (M)
+- [x] **MK-02b** — The Marksman authored: `PathDefinition`, the Ranger's three path slots, Steady Aim and Eagle Eye as assets (M)
+- [x] **MK-03** — The tree screen: one icon per skill with rank pips, path cards, level-locked rows (M)
+- [x] **MK-04** — The skill arc: every active a circle beside the roll, tap casts, long-press toggles auto; passives in the corner; auto-casts 0.5 s apart (M)
+- [x] **MK-05** — The status row: buffs and debuffs beside the HP bar with timers and stacks (M)
+- [x] **MK-06a** — Enemies can be stunned, rooted and slowed (M)
+- [x] **MK-06b** — Stun, root and slow are drawn on the enemy and over its bar (M)
+- [x] **MK-07a** — Rain of Arrows in core (M)
+- [x] **MK-07b** — Rain of Arrows drawn and authored (M)
+- [x] **MK-08a** — Binding Shot in core, with Unity's anchor probe as a port (M)
+- [x] **MK-08b** — Binding Shot in Unity: the probe, the chain, the assets (M)
+- [x] **MK-09a** — Hunter's Snare in core (M)
+- [x] **MK-09b** — Hunter's Snare drawn and authored (M)
+- [x] **MK-10a** — Killshot in core (M)
+- [x] **MK-10b** — Killshot drawn and authored: the kneel, the streak, the jolt (M)
+- [x] **MK-10c** — Killshot pierces frontal guards, keeps boss phase shields, widens to 3 m, and flies as a 4x arrow with wind (M)
+- [x] **MK-11** — The Marksman's look: a path changes the hero's look, data-driven for every later path (M)
 
-**Complete, tagged `m3` on Editor evidence** — 35 tasks, 1 981 EditMode green, accepted on a verdict rather than a number: the mechanisms work and the UI cannot be read, which is why [M4's ledger](#carry-forward-into-m4) opens with a readout. The task tables, the spec-group notes and the ledger are in [archive/ROADMAP-M3.md](archive/ROADMAP-M3.md); the log is [archive/PROGRESS-M3.md](archive/PROGRESS-M3.md).
+**The Skirmisher, the Ranger's second path** (owner, 2026-11-05; design [CH §3.5](../Characters.md)). Each built only on the owner's go, one at a time, in this order. Playtestable from SK-01b on, with DT-01's test start at stage 12+.
 
-### Carry-forward into M3
+- [x] **SK-01a** — Running Shot and Hit and Run in core: moving fire rate, aim-facing, speed burst, Momentum (M)
+- [x] **SK-01b** — The Skirmisher authored: the Ranger's second path slot, its card, both passives as assets (M)
+- [x] **SK-02** — The Ranger shoots on the run: bow up, strafing legs, upper-body release (M)
+- [x] **SK-03a** — Ricochet Shot in core: an arrow chain that bounces to the nearest unhit enemy (M)
+- [x] **SK-03b** — Ricochet Shot drawn and authored: bright trail, bounce sparks (M)
+- [x] **SK-04a** — Second Wind in core: roll cooldown, the after-roll guard, two charges (M)
+- [x] **SK-04b** — Second Wind drawn and authored: charge pips on the roll button, the Dodged pop (M)
+- [x] **SK-05a** — Whirlwind in core: rings of arrows all round, 0.3 s apart (M)
+- [x] **SK-05b** — Whirlwind drawn and authored: the spin and the swirl (M)
+- [x] **SK-06a** — Storm Run in core: rolls end in a volley, roll cooldown halved (M)
+- [x] **SK-06b** — Storm Run drawn and authored: the wind aura, the burst ring (M)
+- [x] **SK-07** — The Skirmisher's look: silver-cyan trim and tints, data only (S)
+- [x] **SK-08** — Skirmisher retune: Running Shot to 125%, Whirlwind and Storm Run cast on one enemy, data only (S)
 
-**Closed at M3-15: seven of nine struck, three carried, none dropped.** What was carried is [M4 rows 2 and 3](#carry-forward-into-m4). The rows, M3-15's closing note and the exponent ruling M4 row 2 cites are in [the archive](archive/ROADMAP-M3.md#carry-forward-into-m3). This heading stays so links into it keep resolving.
+**The Echo Archer, the Ranger's third path** (owner, 2026-11-06; design [CH §3.5](../Characters.md)). Specs in [tasks/](tasks/); each built only on the owner's go, one at a time, in this order. Playtestable from EA-02 on, with DT-01's test start at stage 12+. The drawn tasks name no screen position, so they hold through the landscape switch.
 
-## M4 — First boss and run end
+- [x] **EA-01a** — Shades and Mirror Image in core: bodies that stand and shoot, the cap of 8, expiry (M)
+- [x] **EA-01b** — Echo Arrow in core: every Nth basic arrow loosed again 0.15 s later (S)
+- [x] **EA-01c** — The Echo Archer authored: the third path slot, its card, Echo Arrow's assets (M)
+- [x] **EA-02** — Shades drawn, Mirror Image authored: the smoky copy, its shot, its fade (M)
+- [x] **EA-03a** — Decoy Roll in core (M)
+- [x] **EA-03b** — Fading Burst in core (S)
+- [x] **EA-03c** — Decoy Roll and Fading Burst drawn and authored (M)
+- [x] **EA-04a** — Crossfire in core: two shades appear, every shade looses at the target (M)
+- [x] **EA-04b** — Crossfire drawn and authored: converging heavy arrows (M)
+- [x] **EA-05a** — Hall of Mirrors in core: a ring of shooting shades (M)
+- [x] **EA-05b** — Hall of Mirrors drawn and authored: the ring rising (M)
+- [x] **EA-06** — The Echo Archer's look: smoky deep-cyan trim and tints, data only (S)
 
-**Complete, tagged `m4` on Editor evidence** — 11 tasks, 2 197 EditMode + 16 PlayMode green, and the first acceptance in this project to close a readability row on a **number**: seven of the eight text elements on the two screens clear Android's 12 sp floor and the eighth, S1–S4's labels, sits at **7.9 dp**. The task tables, the spec-group notes and the ledger are in [archive/ROADMAP-M4.md](archive/ROADMAP-M4.md); the log is [archive/PROGRESS-M4.md](archive/PROGRESS-M4.md).
+### Landscape
 
-### Carry-forward into M4
+**Landscape** (owner, 2026-11-06; scope ruled 2026-11-09: the device orientation only, no menu or UI; design [GD §5.2, §7.2](../GameDesign.md)). The phone turns sideways; the arenas keep their square, south-to-north shape and the camera follows as before. LS-01's camera bound and LS-02/03's wide arenas came from a misread of "landscape" and were reverted the same day (owner, 2026-11-09).
 
-**Closed at M4-07: seven rows, two discharged by their owners, one distributed, four carried — none dropped.** What was carried is [M5 rows 1–4](#carry-forward-into-m5), and what was distributed is [M5 row 5](#carry-forward-into-m5) plus one parking-lot line. The rows and M4-07's closing table are in [the archive](archive/ROADMAP-M4.md#carry-forward-into-m4). This heading stays so links into it keep resolving.
+- [x] LS-01 — Landscape orientation (its camera bound reverted: landscape is the device only) (M)
+- [x] ~~LS-02 — The Jungle's arenas go wide~~ — reverted: landscape is the device only
+- [x] ~~LS-03 — Descent and Courtyard go wide~~ — reverted: landscape is the device only
 
-## M5 — Second class
+**For the UI rework** — listed only, never specced or fixed under LS. What will look wrong or break once the phone is sideways:
 
-**Complete — 15 tasks, 2 521 EditMode + 21 PlayMode green, tagged `m5` on Editor evidence.** The game stopped being one character: a card per class at the door, a Gravecaller behind it with a led projectile, a corpse the arena walks at and an army raised from a quarter of the dead, and CH §5.4's half-tree moment where a run borrows one branch of the other class for good. **And it is the first acceptance this project measured rather than argued** — [M5-08](tasks/M5-08-acceptance-and-tag.md) instrumented a build, two played runs reached stages 16 and 19 killing three bosses each, and that log discharged three ledger rows no amount of reading had moved. The task tables, the spec-group notes and the ledger are in [archive/ROADMAP-M5.md](archive/ROADMAP-M5.md); the log is [archive/PROGRESS-M5.md](archive/PROGRESS-M5.md). [M5-08a](tasks/M5-08a-splash-offers-what-install-refuses.md), created *by* the acceptance under its rule 8, merged before the tag; its entry opens [M6's log](archive/PROGRESS-M6.md).
+- Canvas scalers on a 1080 × 1920 portrait reference: `Hud`, `Pause`, `RunEnd`, `DebugOverlay` prefabs and `Menu.unity` (match 0.5) — scaled for a tall screen; `LevelUp`, `Sanctum`, `FirstActiveHint`, `Boot` are still 1920 × 1080.
+- `HudLayout` (UI-08c bottom band, arc, roll, `RollRightDp`), `SkillArc`/`SkillArcButton`, the skill button and passives: derived for 9:20.
+- The move zone (left 45 %, fixed stick bottom-left, GD §5.2) — wider in landscape; the arc sits above the roll and eats the short height.
+- Top row: `HpBarView` width rule, `StatusRow`, `StageReadout` chip, pause, `XpBarView` (cutout on one rotation), `BossBarView`, `VeilrotMeterView` (right edge, vertical).
+- `ThreatArrows`: works on any aspect; its `EdgeMargin` was tuned for portrait.
+- Tree screen: `TreeViewPresenter` portrait branch (`IsPortrait`, `PortraitSideDp`), `TreeBlockView`, `TreeDetailCard`, `PathCardsView`; tests pin portrait (`Layout_FitsPortrait`, `Tree_Portrait_*`).
+- Menus: `MenuPresenter`, `TabBar`, `PlaceList`, `HeroGrid`, `HeroSheetView`, `CharacterPage` (`PreviewShare`), `ClassSelectPresenter` (`Page_FitsPortrait`), `CharacterPreview` camera.
+- Run overlays: `LevelUpPresenter`, `SanctumPresenter`, `PausePresenter`, `RunEndPresenter`, `SplashPresenter`, `FirstActiveHint`, `PointBadge`.
+- Debug: `TestStartPanel` scales by a portrait `ReferenceHeight`; `DebugOverlay` IMGUI rects.
+- `HudLayoutTests`, `SkillsPresenterTests` and the tree tests assert 9:20 layouts.
+- Stage flow (owner, 2026-11-09; world side is SF below): a STAGE CLEAR banner on the last kill; a BOSS label on the arrival card (STAGE N is SF-05); a run progress strip; an off-screen edge arrow to the open gate.
+- `HudPresenter`'s black stage fade (`_fade`): retire it once SF-02's `GateFlashView` covers the transition.
 
-### Carry-forward into M5
+### Stage flow
 
-**Closed at M5-08: nine rows, six discharged by their owners, three closed by the playtest — none dropped.** What carries is [M6 rows 1–4](#carry-forward-into-m6); rows 2, 7 and 8, which three acceptances in a row had owned, were answered by one instrumented session. The rows and M5-08's closing table are in [the archive](archive/ROADMAP-M5.md#carry-forward-into-m5). This heading stays so links into it keep resolving.
+**Stage flow** (owner, 2026-11-09; world side only, no menu or UI; design [GD §7.1](../GameDesign.md)). After a clear the way on must be obvious, and an arrival must read as a new stage. All cyan, never gold; readable at first look on a phone. Core decides every beat (slow motion, idle hint, walk-in, seal, spawn delay, arena choice); Unity renders. The UI pieces are listed under Landscape › *For the UI rework*. Specs in [tasks/](tasks/); each built only on the owner's go, one at a time, in this order. Playtestable from SF-01.
 
-## M6 — Systems complete
+- [x] SF-01 — Clear guide: ~1 s slow-mo beat, tall gate beam, floor trail, idle pulse (M)
+- [x] SF-02 — Entry: cyan-white flash, walk-in through the door opposite the gate, door shuts, a beat before waves (M)
+- [x] SF-03 — The Grove: a third Jungle arena, so no stage repeats the last (M)
+- [x] SF-04 — The gate is a glowing cyan portal; no entry door, no floor trail (owner correction, 2026-11-10) (M)
+- [x] SF-05 — A STAGE N card on every arrival (owner, 2026-11-10) (S)
 
-**Complete — 22 tasks, 3 140 EditMode + 26 PlayMode green, accepted on Editor evidence; `m6` is the owner's to tag** — [M6-11a](tasks/M6-11a-continue-resumes-the-run-on-disk.md) and [M6-11b](tasks/M6-11b-a-resume-keeps-the-claiming.md), the two bugs ruled to go before it, are merged. The systems a run is made of: an Essence economy and a Sanctum that sells four things, a corruption meter with four thresholds and a hundred-second death sentence, Pacts in the offer, Ordeals from stage 25, a third class, Shard-bought unlocks, and every string in a table with a pseudo-locale to prove it. **The acceptance was played past stage 25 for the first time — to 39 — and found five defects no reading had.** The task tables, the spec-group notes and the ledger are in [archive/ROADMAP-M6.md](archive/ROADMAP-M6.md); the log is [archive/PROGRESS-M6.md](archive/PROGRESS-M6.md). **Five tasks were created by the acceptance under its rule 8**, [M6-11a](tasks/M6-11a-continue-resumes-the-run-on-disk.md) to [M6-11e](tasks/M6-11e-two-rows-that-assert-a-premise.md); **all five are merged.**
+### Sunscar
 
-### Carry-forward into M6
+**The Sunscar, place 2** (owner, 2026-11-09; design [GD §3 › The Sunscar](../GameDesign.md#the-sunscar-place-2)). A golden desert after the Jungle: 30 stages, its own enemies decided one at a time, weather visual only. Titles only; each spec is written and built on the owner's go, one at a time.
 
-**Closed at M6-11: eight rows — four discharged by their owners, one measurement discharged with its tuning carried, one ruled and handed to M6-11e, two carried whole — none dropped.** What carries is [M7 rows 1–3 and 8](#carry-forward-into-m7). The rows and M6-11's closing table are in [the archive](archive/ROADMAP-M6.md#carry-forward-into-m6). This heading stays so links into it keep resolving.
+- [x] SS-00 — The Sunscar design pass, docs only (S)
+- [x] SS-01 — The first Sunscar arena, walkable with the Ranger, no enemies (M)
+- [x] SS-02 — The sandstorm: drifting sand that thins around the play space (S)
+- [x] SS-03 — Quicksand patches, ground dressing with no rule (S)
 
-## M7 — Content pass *(titles only)*
+**The sand scorpion, the Sunscar's first enemy** (owner, 2026-11-10; design [GD §8.4](../GameDesign.md)). The Frog's role in the desert: fodder from stage 1 whose pack fans out and closes from several sides, then a locked tail strike into a small warned strip. Specs in [tasks/](tasks/); each built only on the owner's go, one at a time, in this order. SS-04a and SS-04b may swap; SS-04c needs both; SS-04d needs all three. Playtestable from SS-04d with DT-01's test start in the Sunscar.
 
-| ID | Task |
-|---|---|
-| M7-00a | Specs for M7's first group, written against [its ledger](#carry-forward-into-m7) — M6's rule, one milestone on |
-| M7-01 | Lunger, Weaver, Warden (core + views) |
-| M7-02 | Elites + affixes |
-| M7-03 | Choirmother |
-| M7-04 | All 81 nodes |
-| M7-05 | Ashen Reach: 8–12 arenas + art |
-| M7-06 | Drowned Choir: 8–12 arenas + art |
-| M7-07 | Audio layers, telegraph cues, boss music |
-| M7-08 | M7 acceptance, tag `m7` |
+- [x] SS-04a — The scorpion in core: the fan approach and a locked tail strike strip (M)
+- [x] SS-04b — The model: scorpion.py, Rig_Scorpion, six clips, turnaround first (M)
+- [x] SS-04c — The body: prefab, animator, stinger glow and the ground strip (M)
+- [x] SS-04d — The scorpion in the Sunscar: data, roster from stage 1 (M)
 
-### Carry-forward into M7
+**The jackal slinger, the Sunscar's second enemy** (owner, 2026-11-10; design [GD §8.5](../GameDesign.md)). The Pitcher's role in the desert: from stage 8 (moved from 2 by the owner, 2026-11-10, for the beetle) it holds 12 m and slings a stone that lands where the hero is heading, under a red-orange circle; rushed, it backs away slowly and cannot throw. Specs in [tasks/](tasks/); each built only on the owner's go, one at a time, in this order. SS-05a and SS-05b may swap; SS-05b needs the owner's sculpt (prompt in the spec); SS-05c needs both; SS-05d needs all three and SS-06d. Playtestable from SS-05d with DT-01's test start at Sunscar stage 8.
 
-**What M7's specs must absorb.** Opened at [M6-11](tasks/M6-11-acceptance-and-tag.md) on [M2's terms](#carry-forward-into-m2), unchanged through six milestones: every row names the task that must deal with it, and **a row leaves only when its owner's *As built* says it is answered.** Three rows carry from [M6's table](#carry-forward-into-m6), five are the tasks M6-11 created under its rule 8, and three are what its instruments found. **M4-07 rule 11 holds** — every row names an unmerged owner or says it has none and why — **and M5-08's rule applies at the opening**: a row that wants a number names the instrument that will take it. M6-11's instrument is described in [its *As built*](tasks/M6-11-acceptance-and-tag.md#as-built); it was reverted, so a row naming it means *build that probe again*.
+- [x] SS-05a — The slinger in core: a led throw and a retreat that cannot throw (M)
+- [x] SS-05b — The model: the jackal on Rig_Medium and a sling prop (M)
+- [x] SS-05c — The body: prefab, animator, the whirling sling and a red-orange stone (M)
+- [x] SS-05d — The slinger in the Sunscar: data, roster from stage 8 (M)
 
-| # | Finding | Owner | Cost of leaving it |
-|---|---|---|---|
-| 1 | **The device debt, carried whole from [M6 row 1](archive/ROADMAP-M6.md#carry-forward-into-m6), six tags deep.** Nothing has run outside the Editor, and `Screen.dpi` reads 120 here against a phone's 400 ([Traps §9](../Traps.md)). Multi-touch is still the one row that risks a *feature*, kill-from-recents the one *correctness* row. **M6-11 adds four Editor numbers a phone must re-take:** bodies peaked at **25** under Swarm at stage 37 against GD §11.3's 28; frame time held **p95 ≤ 17.8 ms at 60 fps** to stage 39 on this PC; every screen that opens costs **one ~50 ms frame**; and the pseudo-locale walk found **no plain English and nothing clipped** — at 120 dpi. The rest of the list is M6 row 1's, in the archive. | **No owner, by ruling**: the instrument is a phone. The first hardware session; **M8-xx** if none arrives sooner | **High and compounding.** Every milestone adds rows and none retire. |
-| 2 | **Per-class balance against GD §12.4 and §12.5 — the measurement is discharged, the tuning is owed.** M6-11's instrument A took all three curves ([table](tasks/M6-11-acceptance-and-tag.md#as-built)): the Oathbound **4 flat** over 4–16 (M5-08); the Gravecaller **4 → 8** by 16, out of band from 9, with M6-07c's ×1.15 start now holding stages 1–4 at 4; the Emberwright **under the band at 2 hits from stage 1 to 9**, then **3–4 from 10 to 39** with a full tree — its *"3 cold"* is arithmetic nobody lives, because the blast warms Kindling within three orbs. **Kindling at full ran 2 %, 36 % and 0 % of combat** over three runs: it tracks being hit. **The Warden's fight lengthens with depth** — 89, 99, 102, 105, 113 and ~126 s at stages 5–35 — and leaves GD §9.1's 75–120 near stage 33. **A stage-5 Warden hit took 36 % of an Emberwright's maximum**, one point over §12.4's one-shot rule. **No natural run has passed stage 19**, so §12.5's 35–50 horizon is still unmeasured, and every early-levelling number carries [row 6](#carry-forward-into-m7)'s eight extra Husks. | **[M8-05](#m8--feel-perf-ship-titles-only)**, *"balance pass per class against the death horizon"*; the **instrument** is M6-11's probe, rebuilt | **Medium now, high at M7-04**, which authors 81 nodes against these curves. |
-| 3 | **The UI redesign — every taken node shown, Active or Passive marked, Auto marked by something orbiting it — carried unchanged from [M6 row 3](archive/ROADMAP-M6.md#carry-forward-into-m6).** Sequencing is still **icons → readout → rotation**. M6 added to what it will have to draw rather than moving it: four priced Sanctum rows that can refuse, a violet meter with a Claiming mark, a Pact card, three class cards with a lock, a fourth `NodeState`, and a borrowed branch the tree screen still cannot show. | **None, by the owner's standing ruling.** M7-04 brings the nodes and M7-05/06 the art; **M8-01** is the earliest honest owner | **Medium and static** until M7-04 authors 81 nodes the screen cannot draw. |
-| 4 | **Continue resumes the run the Menu read at boot, and its opening write destroys the real save.** `SavedRun` is set once by `BootFlow` and by nothing else, so within one app session a quit-and-Continue restores a stale run — or a dead one. Found by losing a stage-30 run to it. **DISCHARGED at [M6-11a](tasks/M6-11a-continue-resumes-the-run-on-disk.md#as-built)**, before `m6`: `SaveWriter` mirrors every snapshot into `SavedRun` and clears it on every death, each before the disk operation is queued, so Continue offers the run last written — in one session as across a relaunch. Red-checked: without the mirror, exactly the five new rows fail, one of them with *"Continue resumed the run boot read, not the one just played."* A failed write leaves memory newer than disk, which is rule 3's stated cost. | **[M6-11a](tasks/M6-11a-continue-resumes-the-run-on-disk.md)**, before `m6` | **High**: silent data loss on the ordinary in-app path. |
-| 5 | **A resume keeps the meter and drops the Claiming.** A Claimed run whose meter fell below 100 — a paid cast, a Cleanse — comes back unclaimed, so quitting is a way out of GD §10.3's death sentence. Witnessed at stage 36. **DISCHARGED at [M6-11b](tasks/M6-11b-a-resume-keeps-the-claiming.md#as-built)**, before `m6`, as a v4 re-cut rather than a v5: `RunEconomy.Claimed` is saved beside the meter, and `Veilrot.Restore` latches on the flag *or* on 100, so a file written before the flag still restores as M6-04 rule 9 said. Red-checked: with the restore ignoring the flag exactly the three latch rows fail, one with *"A quit is not a way out of GD §10.3's hundred seconds"*; with the recorder and the mirror dropping it, exactly five. `ClaimedFor` still restarts at zero, which is rule 9's stated cost. | **[M6-11b](tasks/M6-11b-a-resume-keeps-the-claiming.md)**, before `m6`: M6-01b's re-cut licence expires at the tag, after which the same fix is a v5 | Medium, and cheaper this week than next. |
-| 6 | **Stage 1 carries eight M1 dummy Husks**, dressed by `Run.unity` at t = 0 — outside the budget and inside the arrival beat, on every run since M2. **DISCHARGED at [M6-11c](tasks/M6-11c-stage-one-without-the-m1-dummies.md#as-built)**: `_dummyPositions` is empty and `_dummySpec` stays, so the pool still prewarms `DeviceEnemyCap + 1`. Red-checked against the old scene: *"Expected: 0 But was: 8"*. Witnessed in Play as **0 enemies from the scene's first frame to t + 2.83 s**, arrival and wave 1's telegraph. Stage 1 is ten Husks now, and row 2's early-XP figures were taken with eighteen. | **[M6-11c](tasks/M6-11c-stage-one-without-the-m1-dummies.md)** | Low, but it skews every early-levelling number [row 2](#carry-forward-into-m7) reads. |
-| 7 | **The Sanctum sells a Reroll a finished tree can never spend** — five bought for 775 Essence at stage 37. **DISCHARGED at [M6-11d](tasks/M6-11d-no-reroll-for-a-finished-tree.md#as-built)**: `CanBuy(Reroll)` asks Banish's question — anything left in the pool — after the price, and the dead row says *"Nothing left to offer"*; a charge already banked stays banked. Red-checked: with `Reroll => true` back, exactly the four refusal rows fail. An orphaned Upgrade still counts as left — the [parking lot](#parking-lot)'s line. | **[M6-11d](tasks/M6-11d-no-reroll-for-a-finished-tree.md)** | Low. |
-| 8 | **Two rows assert a premise rather than a behaviour**: [M6 row 4](archive/ROADMAP-M6.md#carry-forward-into-m6)'s wedge, ruled at M6-11 to mean *"the seam is synchronous"*, and known issue 7's Editor clock. **DISCHARGED at [M6-11e](tasks/M6-11e-two-rows-that-assert-a-premise.md#as-built)**: step 5 probes the body's trigger capsule at fact time — found where the move put it, absent where the snapshot saw it — and the wedge's diagnosis and its control row are gone; **PlayMode 25 / 0 / 0 on ten passes of ten**, the body walking 0.949–1.031 m against a 0.6 m floor. The animator row `Assume`s a zero clock, and a sibling asserts the ratio and its ceiling of 6 on a moved one, so exactly one runs. Red-checked: without the flush, exactly the three fact-time rows fail; without the ceiling, the sibling alone, *"Expected: 6.0f But was: 11.9999971f"*. | **[M6-11e](tasks/M6-11e-two-rows-that-assert-a-premise.md)** | Low but corrosive: a flaking suite trains everyone to re-run rather than read. |
-| 9 | **The Sanctum is not a decision in play.** GD §10 is the section the design says not to cut, and in two natural runs the owner spent **0 of 448 Essence**, declining Heal at 7 / 85 HP **by choice**. From about stage 13 a full tree leaves three of four rows refused, and Essence reaches **2 400 unspent by stage 30**. The shop has nothing worth buying early and nothing to sell late. | **The owner's ruling first** — what a finished tree's Essence buys is a question about the game — **then M8-05** for prices against income; the **instrument** is Essence earned and spent per run, by service | **Medium**: GD §13.3 is one of M6's pillars and it plays as zero. |
-| 10 | **A Pact is taken when it is seen, and it is almost never seen.** One Pact card in **62 offers** across five runs, taken the one time. **4 of 36 nodes carry a Pact and the Emberwright's twelve carry none**, and a finished tree rolls no offer at all — so GD §13.2's *"continuous temptation"* is about 2 % of level-ups, and zero after stage ~13. CH §3.1's new ¾ budget also asks for Keen Censer and Zealotry to be re-read. | **[M7-04](#m7--content-pass-titles-only)**, which authors all 81 nodes — coverage is authoring; the **instrument** is offers rolled against Pacts shown | **Medium**: the signature system is invisible. |
-| 11 | **At depth the waves collapse into Bloaters.** From stage ~21 waves 4–5, and from ~26 waves 3–5, are **Bloaters only**, 20–28 each, with Husks and Spitters confined to waves 1–2. Echo-as-*replace* therefore changes nothing from stage 26 (waves 3, 4 and 5 are identical), and Swarm barely moves the count because the cap already binds. The cause is not diagnosed here. | **[M7-01](#m7--content-pass-titles-only)**, which adds three archetypes the composer can buy, and **[M7-02](#m7--content-pass-titles-only)**, which spends `WavePlan.UnspentThreat`; the **instrument** is per-wave composition at stages 20–35 | **Medium at M7**: GD §8's variety of pressure is gone past stage 25. |
+**The bombardier beetle, the Sunscar's stage-2 enemy** (owner, 2026-11-10; design [GD §8.6](../GameDesign.md)). The Pitcher's role, plainer than the jackal: from stage 2 it plants at 12 m, turns its rear to the hero at 45°/s and lobs one slow glob at where the hero stands, under a red-orange ring; circle it close and it drops the shot. Specs in [tasks/](tasks/); each built only on the owner's go, one at a time, in this order, before SS-05d. SS-06a and SS-06b may swap; SS-06c needs both; SS-06d needs all three. Playtestable from SS-06d with DT-01's test start at Sunscar stage 2.
 
-## M8 — Feel, perf, ship *(titles only)*
+- [x] **SS-06a** — The beetle in core: a slow rear turn and a shot it can drop (M)
+- [x] SS-06b — The owner's beetle sculpt on Rig_Beetle, with seven clips (M)
+- [x] SS-06c — The body: prefab, animator, the glowing vent and a red-orange glob (M)
+- [x] SS-06d — The beetle in the Sunscar: data, roster from stage 2 (M)
 
-| ID | Task |
-|---|---|
-| M8-01 | Game-feel checklist: hit-stop, shake slider, low-HP vignette (GD §16.3) |
-| M8-02 | Options + accessibility: control modes, mirror, sliders, colourblind palettes (GD §18) |
-| M8-03 | Device tiering + device-independence rule (GD §11) |
-| M8-04 | Frame-rate setting, thermal validation |
-| M8-05 | Balance pass per class against the death horizon (GD §12.5) |
-| M8-06 | Store build, signing, V1 tag |
+**The brood scorpion, the Sunscar's stage-4 enemy** (owner, 2026-11-10; design [GD §8.7](../GameDesign.md)). The Weaver's role, one generation: from stage 4 a fat, slow scorpion with a pale brood sac on its back fans in and strikes like the sand scorpion; killed, its hump swells and pulses for 0.5 s, then three small, fast, weak scorplings drop and fan in from three sides. Kill it at range so they cross open sand. Specs in [tasks/](tasks/); each built only on the owner's go, one at a time, in this order, before SS-05b–d. SS-07a and SS-07b may swap; SS-07b needs the owner's sculpt (prompt in the spec, sent with the go); SS-07c needs both; SS-07d needs all three. SS-05d then adds the jackal to a roster that already holds the brood at 4 (its roster rows gain that entry; the code wins). Playtestable from SS-07d with DT-01's test start at Sunscar stage 4.
 
----
+- [x] SS-07a — The brood in core: a swelling corpse that drops three scorplings (M)
+- [x] SS-07b — The brood model on Rig_Scorpion with six clips (M)
+- [x] SS-07c — The body: two prefabs and the swelling hump (M)
+- [x] SS-07d — The brood in the Sunscar: data, roster from stage 4 (M)
 
-## Parking lot
+**The sidewinder viper, the Sunscar's stage-6 enemy** (owner, 2026-11-11; design [GD §8.8](../GameDesign.md)). The Lunger's role in the desert: from stage 6 it slithers to 8 m, coils for 0.9 s while a red-orange strip 12 m long shows on the sand, and strikes down it; between strikes it slides 45° round the hero, alternating sides, so each lane comes from a new angle. A miss leaves it stretched out for 2 s: the punish window. Specs in [tasks/](tasks/); each built only on the owner's go, one at a time, in this order. SS-08c needs SS-08a and SS-08b; SS-08d needs all three. The jackal's SS-05b–d stay queued: whichever of SS-08d and SS-05d lands second inserts its roster entry in stage order (viper 6 before jackal 8); the code wins. Playtestable from SS-08d with DT-01's test start at Sunscar stage 6.
 
-Unscheduled. **One item, one line: what it is and what promotes it.** History lives in the archive; an item that acquires an owning task becomes a ledger row.
+- [x] **SS-08a** — The viper in core: a long recoil on a miss and a sidewind (M)
+- [x] SS-08b — The model: the owner's viper on Rig_Viper, nine clips, turnaround first (M)
+- [x] SS-08c — The body: prefab, animator, the coil and the lane strip (M)
+- [x] SS-08d — The viper in the Sunscar: data, roster from stage 6 (M)
 
-- ~~**`PlayerAnimatorView` has no tests.**~~ Promoted at M2-15 to M3 ledger row 5, closed by M3-11c with fourteen rows and no behaviour change. [History](archive/ROADMAP-M2.md#parking-lot-items-closed-in-m2).
-- **There are two player cyans in the build, and only one of them is GD §16.4's.** `HpBarView`,
-  `ThreatArrows`, `VFX_ConsecrateZone` and `VFX_Bulwark` are `#22D3EE` — now `Palette.Player` — while
-  `ReticleView._colour`, `FocusGlowView._colour` and `PlayerView._swingColour` are `#4CE6FF`, dressed
-  that way on `Player.prefab` and `Reticle.prefab` since M0/M1. Found at **M3-13a** and deliberately
-  left: unifying them recolours the reticle, the focus glow and the swing arc on every frame, which is
-  a **visible** change rather than the relocation that task was, and which cyan the player's own
-  world-space views should be is a look decision rather than an implementation one.
-  `Palette_IsNotTheOnlyCyanInTheBuild` pins all three so neither value can drift further in silence.
-  Promoted by the owner's ruling, or by **M7**'s art pass, which replaces all three surfaces anyway.
-- **A hand-edited save can hang a frame, and no guard in the project is placed to stop it. — *Its named promoter fired and nobody caught it*, found at [M3-15](tasks/M3-15-acceptance-and-tag.md):** this line says *“promoted by M3-14b, which is already the task that refuses content the game cannot survive”*, **M3-14b shipped and did not take it**, and nothing in the protocol noticed. Deliberately **not** made an M4 ledger row — it still has no owner and capping the value is still a ruling about what such a save *becomes*, which is the exact condition for staying here. What changed is that the trigger is now known to have been missed rather than still pending. 
-  `LevelTracker`'s `while (Xp >= XpToNext)` terminates for any finite XP, but `"xp":1e38` in
-  `run.json` is a legal `RunSnapshot` and settles in ~10^15 iterations; `Grant` has the identical
-  exposure through a content-authored `EnemySpec.XpValue`. Found at M3-01b and deliberately not
-  fixed there: a cap means ruling what a save above it *becomes*, which is a decision rather than an
-  implementation detail. Promoted by the first ruling on it, or by **M3-14b**, which is already the
-  task that refuses content the game cannot survive.
-- **`Core/Content` stopped being a leaf at M3-02a, and `Content ↔ Combat` is now a namespace cycle.**
-  Before this task `Core/Content/` held zero `using Soulvail.*`; `TriggerSpec` now names
-  `Core.Combat` (`CombatBlackboard`) and `SkillSpec` names `Core.Effects` (`IEffect`), while
-  `Core/Combat` has depended on `Core/Content` since M0-07. It compiles and nothing is wrong —
-  AR §5's table has no dependency column and §12 promises no acyclicity, and both types are content
-  by AR §10.1 — but it would block AR §5's own escape hatch, *"split into separate assemblies only
-  if compile times demand it."* Nothing owns it; promoted by the first task that wants that split,
-  which would have to move `CombatBlackboard` or invert the `IsMet` call.
-- ~~**CH §5's tree table says 8 nodes a branch and 27 a class, and 3 × 8 is 24.**~~ Corrected at M3-15 — two errors, the table row and the diagram, both now M3-02a rule 7's nine a branch. [History](archive/ROADMAP-M3.md#parking-lot-items-closed-in-m3).
-- ~~**CH §5.2's curve cannot hit its own table past stage 10.**~~ Settled at M3-15 the other way round: the doc's stage-20 row moved and `Descent.asset`'s 1.4 stayed, because 1.5 or 1.6 would push stage-15 TTK to five hits. [History](archive/ROADMAP-M3.md#parking-lot-items-closed-in-m3).
-- **A stage editor — *“maybe later we should have a stage creator”*.** The owner's words at M4-00a, alongside the ruling that **which stages hold which enemies is authored on the mode**. `ModeSpec` already carries an enemy roster with `_introducedAtStage`, and M4-01b adds a boss roster beside it, so the *data* is already per-stage-ish; what does not exist is a way to author a **specific** stage rather than a rule that generates them. Promoted when a designer wants stage 7 to be different from stage 6 for a reason no curve expresses — most likely **M7**, when the roster is full and the biomes differ. **The Ordeal half of this line is answered and struck:** it read *"or M6-04 if Ordeals need per-stage authoring"*, and [M6-06a](tasks/M6-06a-what-an-ordeal-is.md) turns GD §13.4's *"each new biome loop"* into a **period** on the mode — `firstStage` 25, `everyNStages` 10 — with the pool a mode's list, so nothing about Ordeals wants a specific stage authored. **Not M4's**: one boss on a rule is what M4 needs, and building an editor for one entry is the kind of tooling that outlives its content.
-- **A tree editor for `SkillTreeDefinition`.** Three nested arrays in the default Inspector is enough
-  for twelve nodes. Promoted when **M7-04** authors eighty-one by hand and it hurts.
-- **`ProjectileViews` has no answer to the silent boundary sweep, and `MinionViews` now does.** Found
-  at [M5-05a](tasks/M5-05a-wight-views-and-concurrency.md) while discharging [row 9](#carry-forward-into-m5).
-  `StageFlow.Advance` calls `ProjectileSystem.Clear`, which publishes nothing and resets ids to 1, so
-  a bolt in the air at a crossing leaves a body standing in the next arena for ever and the next
-  stage's shot 1 overwrites its census entry — the leak the minion census now closes by tearing down
-  on `StageArrived`. **Inert today by arithmetic rather than by design**: a bolt lives well under a
-  second against a boundary's two of gate and arrival, so the window needs a slow shot to open.
-  **M5-05b fired as promoter and the owner ruled: close the decoy's half, leave this one open.**
-  `DecoyViews` takes the fourth subscription — a 3 s corpse against a 2 s crossing is reachable, so
-  it is the second census to need it — and `ProjectileViews` is still the only one without an
-  answer, now conspicuously rather than by omission. **Two of three closed makes the third a
-  one-line change with two worked precedents**, which is the cheapest this ever gets; the
-  alternative fix — core announcing the sweep — is one line in three `Clear` methods and a ruling
-  about whether a farewell is owed at a boundary but not at a run's end. Promoted by the first task
-  that gives a bolt a reason to live longer than a second, or by any task already in
-  `ProjectileViews`.
-- **A body teleported by `Bind` can be snapped back by its own first `Move`.** Found at
-  [M5-05a](tasks/M5-05a-wight-views-and-concurrency.md), in the fixture rather than in play:
-  `autoSyncTransforms` is 0, so after `transform.position = …` the `CharacterController` PhysX holds
-  is still parked where the pool left the body, and `Move` can resolve from *there*.
-  `Ticker_MinionsMoveBeforeTheFlush` failed about one run in three with the Wight a kilometre from
-  where it was raised until `RaiseTheWight` called `Physics.SyncTransforms()`. **`EnemyView` has the
-  identical shape and has since M1-19**, and `RunTicker` applies the first move **above** its own
-  flush, so the window is open in the game — an enemy's pooled body parks inside the arena, so the
-  snap would be small and read as spawn jitter rather than as a bug, which is why four milestones of
-  playtests have not named it. No owner: the candidate fixes are a sync inside `Bind` (a flush per
-  spawn, on the frame a wave lands) and moving the flush above the bodies step (which is M2-15a
-  inverted), and choosing between them is a ruling. Promoted by the first playtest that reports a
-  body appearing somewhere it was not raised.
-- **CC §6.2's drag-to-reorder for the four manual slots.** Ruled out of V1 at M3-00c, on M3-07a's own
-  terms — *"the mechanic lands in M3-09 or not at all in V1"*. It costs one port member
-  (`SetSkillSlot(skillId, slot)`) and a drag handler, and **no format bump**, because
-  [M3-07b](tasks/M3-07b-save-format-v3.md) rule 1 saves slot *positions* rather than a set. Promoted
-  by a playtest that says the lowest-free-slot rule puts the wrong skill under the thumb.
-- **Icons for the twelve nodes — promoted at [M3-15](tasks/M3-15-acceptance-and-tag.md), by the playtest this line named as one of its two triggers, and it arrived carrying more than icons.** Now [M5 ledger row 1](#carry-forward-into-m5), measured at M4-07. The owner's acceptance verdict was *too cramped to read*, and the redesign asked for on the back of it — **every taken node shown, Active or Passive, with an Auto skill marked by something orbiting it** — turns this from an art nicety into a **blocking dependency**: the auto-cast row admits Actives only today, and putting twelve nodes into 24 dp cells that hold neither an icon nor a word would draw **twelve identical dots**. Sequencing is **icons → readout → rotation**. The original line:  [M3-10b](tasks/M3-10b-progression-hud.md) rule 8's 24 dp auto-cast
-  cells can hold neither a `LocKey` nor a word, so which skill a cell is showing is not communicated
-  at all — the one part of [ledger row 9](#carry-forward-into-m3) that M6-10's localiser cannot fix.
-  [M3-10a](tasks/M3-10a-skill-slot-buttons.md) rule 9 has the same gap on the slot buttons, where
-  position at least distinguishes them. Promoted by **M7**'s art pass, or by M3-15 if a playtest
-  says the row is unreadable without them. **Narrowed at M3-00d: the slot buttons are no longer part
-  of it** — [M3-14a](tasks/M3-14a-localizer-and-english-table.md) puts a *word* on a 60 dp circle,
-  which is what M3-10a rule 9 wanted and could not have. What is left is the 24 dp cells alone, and
-  they are the one reader localisation cannot reach. **M3-13 is no longer named here**: it was, before
-  it split into a palette and a health-bar task, neither of which can hold an icon. **The cells exist
-  as of M3-10b**, so this is no longer a prediction: twelve of them are authored on `Hud.prefab`, each
-  a kind-tinted body with a radial sweep over it, and in every run this build can play they are all
-  deactivated because nothing owns an Active until M3-12. The first build in which anyone sees the gap
-  is M3-12's.
-- **A counting `IRandom` fake in `Tests/Core/Fakes/`.** `SpawnDirectorTests` has a private one and
-  **`OfferGeneratorTests` is now the second, written at M3-04** — same shape, renamed reads
-  (`OffersDraws` / `OtherDraws` rather than `SpawnDraws` / `OtherDraws`), which is the only thing
-  the two copies differ in and the thing a shared fake would have to generalise. **Promoted by the
-  third.** `OfferGeneratorTests` also holds a private **LCG** `IRandomStream`, for the two rows that
-  need ten thousand different answers rather than a script: `SeededRandom` lives in
-  `Soulvail.Game` and `Soulvail.Tests.Core` does not reference it. That is a **first** copy, not a
-  second — it is promoted on its own count.
-- **`EffectRegistry.CanApply` answers only *"is there a handler for this type"*, and the general
-  version — `IEffectHandler<T>` gaining a `CanApply(TEffect)` member — was weighed at **M3-03** and
-  deliberately not built.** The owner's ruling, with the trace behind it: for `ModifyStat`, the one
-  primitive that exists, every other door is already doubled (`ModifyStat`'s constructor and
-  `Modifier`'s both refuse the kind, non-finite values and a null source), the only residual is
-  `PlayerStats.Resolve`'s address throw, and **`ModifyStatDefinition.ToEffect` is the only non-test
-  constructor of a `ModifyStat` in the project** — which is exactly where M3-02b put
-  `Enum.IsDefined`. So nothing reachable is open. Widening the interface now would duplicate that
-  check with *worse* diagnostics (a node id, where the authoring door names the asset file and the
-  field), and most implementations would be `=> true` — a rubber-stamp member that makes
-  `SkillTree`'s rule-4 promise look structural while still resting on each author. **Promoted by the
-  first primitive whose applicability is a *run-scoped* question** — one no authoring check could
-  answer, because the answer depends on the run rather than on the asset (`SpawnZone`, or anything
-  gated on the class) — which is also the first task with a second implementer to write the member
-  against. Until then a new primitive owes its own door, and `SkillTree`'s remarks are where that
-  rule is written down.
-- **`EnemyBlackboard`'s four player fields lie while a corpse stands, and M5-03 made them do it
-  rather than renaming them.** `PlayerPosition`, `DistanceToPlayer`, `DirectionToPlayer` and
-  `PathDirectionToPlayer` mean *"where this enemy's quarry is"* for as long as a Shroudstep's corpse
-  stands ([M5-03](tasks/M5-03-shroudstep-and-corpse-decoy.md) rule 2), which arrives one milestone
-  before the blackboard's own remarks expect it — they say the sketch's `TargetId` *"returns with the
-  first enemy that chooses among targets — the Choir, M7-01."* **Deliberately not renamed at M5-03:**
-  it is roughly forty reader sites across four behaviours and their fixtures, it is a rename rather
-  than a feature, and the honest version needs the `TargetId` that **M7-01** has to build anyway.
-  **What M5-03 added instead is a fifth field, `QuarryIsADecoy`**, written unconditionally by the one
-  site that writes the other four — and it has exactly one reader, `ChaserBehaviour.EnterStrike`,
-  because a melee strike is the only way an enemy hurts the player that does *not* already resolve
-  against the real `RunState.PlayerPosition`. **That reader is what the rename would delete**: with a
-  target id, "am I in reach of my quarry" and "did I hit the player" stop being the same question.
-  Promoted by M7-01, or by the second mechanic that redirects an enemy.
-- **`handslot.l` / `handslot.r` are empty**, so the Knight swings a fist. The 31 props in
-  `ThirdParty/KayKit/Adventurers/Props` are built to parent there. Promoted when the weapon-ownership
-  question (class property vs swappable) is settled, because the answer decides who owns the socket.
-- **The KayKit skeletons are the enemy roster, and M2-06 decided not to import them yet:**
-  `Skeleton_Minion` → Husk, `Skeleton_Warrior` → Elite, `Skeleton_Mage` → Spitter, `Skeleton_Rogue`
-  → Lunger, all on `Rig_Medium` so all 139 clips already play on them. **The pack has no Bloater**,
-  and three bodies means a prefab, a controller and a `ViewPool` each — an M2-art-sized task.
-  [M2-06](tasks/M2-06-enemy-authoring.md) rule 9 buys legibility with a per-archetype tint and
-  scale on the one shared body instead, which is what GD §11.3 asks for anyway. Promoted when the
-  owner brings enemy art in, the way M2-art was brought in. `Rig_Medium_Special`'s
-  `Skeletons_Awaken_Floor` is a diegetic spawn telegraph that would replace
-  [M2-12b](tasks/M2-12b-telegraph-rings.md)'s ring decal.
-- **Arenas 3 through 12.** [M2-11a](tasks/M2-11a-arena-contract-and-pool.md) rule 11 ships two —
-  the contract's proof, not its content — against GD §7.2's target of 8–12 per biome. Promoted by
-  M7-05/06's art pass, or the day a playtest says two rooms is where a run starts feeling repetitive.
-- **`EnemyRegistry` could prefer a free agent whose behaviour already matches the requested kind**,
-  which would make [M2-07b](tasks/M2-07b-spitter-ai.md) rule 4's one-object-per-changed-rental churn
-  rare in a mixed arena. Promoted by a profile that says so, not by a hunch — it is a spawn-path
-  allocation, and AR §14's ban is about the frame path.
-- ~~**The class speed band contradicts the shipped Oathbound.**~~ Done 2026-09-20; closed at [M5-02](tasks/M5-02-gravecaller-and-bone-bolt.md), whose rule 1 scaled the band by the retune's own ×0.5556 to **3.0 / 3.1 / 3.4 m/s**. [GD §6.1](../GameDesign.md)'s row, [Characters.md §3](../Characters.md)'s table and [CoreCombat.md §2.5](../CoreCombat.md)'s flagging paragraph were all three edited in that PR, which is the condition this line set for leaving.
-- ~~**The asset-pinning rows assert number pairs where the invariant is a *ratio*.**~~ Done 2026-09-20; closed at [M5-02](tasks/M5-02-gravecaller-and-bone-bolt.md). `GravecallerTests.Speed_EveryClassOutrunsEveryEnemy` walks both shipped characters against every shipped enemy asset and asserts `speed / moveSpeed > 1` rather than a pinned pair. **The old pinned rows in `EnemyDefinitionTests` were left alone**: they are a different claim — that an asset carries the number it was authored with — and deleting them would trade a row that is occasionally noisy for no row at all.
-- ~~**`PROGRESS.md` is 228 KB with an empty Log, and the Log is no longer what grows it.**~~ Done 2026-09-20; closed at M4-07. [History](archive/ROADMAP-M4.md#parking-lot-items-closed-in-m4).
-- **`ShardPayout.PerStage` and `PerBoss` are `const`s in core, and there is no asset a payout belongs
-  on. — *The promoter fired at M6-00a and the answer is no, with the count behind it.*** Added
-  knowingly at [M4-05a](tasks/M4-05a-shard-payout.md) rule 7, and **struck rather than
-  carried** when M4-07 distributed [M4 ledger row 6](#carry-forward-into-m4): a payout is not a mode, a
-  character or an enemy, so inventing an asset for it would be M6's Sanctum arriving early and
-  unspecified. GD §14.1's `10` and `50` are the one place ADR-0006 is deliberately not honoured, and
-  the doc now says so. This line said *"promoted by **M6-02**, the first task that gives a Shard
-  somewhere to be spent and therefore the first with an asset the two numbers could live on"* — and
-  the task that actually opens `ModeDefinition` for an economy block is
-  [M6-01a](tasks/M6-01a-essence-wallet-and-drops.md), one earlier, which is where the question was
-  asked. **`new ModeSpec(...)` has 63 call sites across 44 files**, so an `EssenceSpec`-shaped
-  optional-and-last argument defaults to **zero** — which is harmless for a number nothing asserts
-  yet and destructive for two that every `ShardPayoutTests` row pins. The two ways out are
-  re-authoring 63 fixtures for no behaviour change, or an `EssenceSpec.Default` in code, which is
-  the second home for a number [M5-06b](tasks/M5-06b-gravecaller-tree-v1.md) rule 10 refused when it
-  deleted the Overflow consts rather than defaulting them. Re-aimed at **M8-05**, the first task
-  that wants to *retune* the payout and would therefore pay the cost for a reason.
-- **GD §10.2's 50-Veilrot threshold summons an enemy V1 does not have.** Found at M6-00a while
-  speccing [M6-04](tasks/M6-04-veilrot-thresholds-and-the-claiming.md): the row reads *"a Revenant
-  stalks you each stage, regardless of depth"*, and the Revenant is GD §8.1's eighth archetype,
-  introduced at stage 17 by GD §8.2 and **placed in V2 by GD §19** — *"Remaining 2 biomes + Choir and
-  Revenant"*. M7-01 builds the Lunger, the Weaver and the Warden and stops. So M6-04 ships the
-  threshold **crossed, published and otherwise silent**, and substituting a shipped archetype is
-  refused on GD §8.1's own rule that two enemies pressuring the player identically means one is
-  redundant: a Husk at 4 threat following a 50-Veilrot player is a free kill, which would make the
-  threshold a **reward**. The ambient half is M7-07's audio pass. Promoted by **M7-01**, the task
-  that builds archetypes — which also inherits the second half of this, that §10.2's *"regardless of
-  depth"* is a deliberate override of §8.2's schedule and needs to be read as one.
-- ~~**`PaletteTests.Palette_HasTheColoursNobodyReadsYet` has been false since M4-06, and it is
-  green.**~~ **Promoted at M6-00b to [ledger row 8](#carry-forward-into-m6), because it acquired two
-  owners** — M6-03a narrows it into a sweep and M6-03b retires it — which is this section's own
-  condition for leaving. The account, including why the fix is the sweep rather than a tenth entry
-  in a hand-kept list, is on the row.
-- ~~**GD §13.2's Pact table and its own worked examples describe two different mechanics.**~~ **Ruled at [M6-11](tasks/M6-11-acceptance-and-tag.md) rule 10, for the build**: the table now reads *"~1.8× the budget, authored — may carry a downside"*, which is what [M6-05a](tasks/M6-05a-what-a-pact-is.md) shipped and what the examples always said. Three of the four shipped Pacts carry a downside, and Keen Censer is the doc's own first example word for word.
-- ~~**CH §3.1's third Oathbound clause is the multiplication M6-05a refused.**~~ **Ruled at M6-11 by the same edit**: *"25 % weaker"* is now an **authoring budget** — his own Pact forms at about ¾ of §13.2's 1.8× — rather than a multiplier that would turn a Pact's downside into a discount. Keen Censer and Zealotry predate it; [M7 row 10](#carry-forward-into-m7) asks M7-04 to re-read them.
-- **Nothing in this project names a second language, so M6-10 ships the mechanism and no table.**
-  Found at M6-00c by sweeping the design documents rather than the code: GD §18's options list has no
-  language row, GD §19's V1 scope has no localisation line, GD §21's open questions has none, and
-  ADR-0012 stops at *"adding a language is adding a table."*
-  [M6-10](tasks/M6-10-the-rest-of-localisation.md) therefore ships a two-deep fallback, a `Format`
-  member, the profile's locale, an assembly sweep and a **pseudo-locale**, and refuses the languages:
-  choosing a list is a business decision that waits on **GD §21.1's business-model question** (the
-  line below), and ~177 rows × *n* is translation this project has no author for and no way to check.
-  Promoted by that ruling, or by **M8-06**, which decides what a store listing says and is therefore
-  the first task that cannot avoid knowing. The **picker** is a separate half and is GD §18's options
-  screen, **M8-02** — which also inherits the redraw problem M6-10 rule 6 states, because every label
-  in this game is written in `Start`. **M6-10 shipped the mechanism, and left the first real language
-  four things**, each ruled rather than missed: `SkillRow`'s seconds threshold and cooldown keep an
-  invariant `0.5 s`, because a missing trigger row must keep its number; the Overflow toast joins its
-  word to `×n` in code; `Boot.unity`'s `"Soulvail"` is typed into the scene; and the default font's
-  static atlas carries Latin-1 and nothing past it, so any language beyond Latin-1 needs a font first.
-- **Cosmetics are the third row of GD §14.2 and nothing owns them.** Opened at
-  [M6-09a](tasks/M6-09a-profile-v4-and-what-a-shard-buys.md), which ships class unlocks and leaves
-  *"Cosmetics · 100–300 · pure vanity, no power"* unbuilt: there is no cosmetic, no slot, no screen
-  and no art. GD §19's V1 list says *"Soul Shards → class unlocks **and cosmetics** only"*, so the
-  half that ships is half of a V1 line rather than all of an optional one. Promoted by **M7-05/06**,
-  the art pass, which is the first thing that could produce one — and by then the profile already has
-  a list-shaped field to copy.
-- **GD §13.4's Fracture cannot be built against the arenas that exist.** Refused at
-  [M6-06b](tasks/M6-06b-four-ordeals-and-two-refusals.md) with three counts: core has never seen an
-  arena's cover (`ArenaView.CoverCount` walks Unity objects on the `Cover` layer); the two shipped
-  prefabs author **4** and **5** pillars against GD §7.2's floor of 3 and `ArenaView.MinCoverPillars`
-  of 3, so *"3 fewer"* leaves 1 and 2 — under the arena contract and under GD §12.4's *Cover
-  guarantee*; and each arena's `NavMeshSurface` collects every layer into a **baked** `NavMeshData`
-  asset, so a pillar deactivated at runtime leaves its carved hole and enemies path around nothing.
-  Promoted by **M7-05/06**, the arena art pass, where *"fractured"* can be an authored variant room
-  swapped through `ModeSpec.ArenaFor` rather than a subtraction from a room built assuming its cover.
-  **[M6-11](tasks/M6-11-acceptance-and-tag.md) rule 10 does not wait on it**: the refusal is counted,
-  `Arena_HasFewerThanFourPillarsToSpare` pins the arithmetic, and answering it needs arenas that do
-  not exist — so nothing this acceptance can measure moves it.
-- **GD §13.4's Echo admits two readings with opposite signs, and the wave curve makes it one wave in
-  five either way.** Refused at [M6-06b](tasks/M6-06b-four-ordeals-and-two-refusals.md).
-  `W(n) = clamp(2 + floor(n/5), 2, 5)` is 5 for every stage from 15 on and Ordeals start at 25, so
-  *"every 4th wave"* is wave 4 of 5, for ever. Read as *replace*, it hands wave 4 wave 3's
-  composition and **removes about 6.7 % of the stage's threat budget** — the triangular split makes
-  wave 3 worth 3/15 and wave 4 worth 4/15 — so a *deep-run modifier* lowers difficulty. Read as
-  *add*, two waves are alive at once and GD §12.2's concurrency cap, which protects frame rate
-  **and** P1's readability, is doubled. Choosing is a design decision; promoted by the owner's
-  ruling, or by **M7-02**, which already has to spend `WavePlan.UnspentThreat` inside
-  `WaveComposer` and arrives with the budget arithmetic open. **[M6-11](tasks/M6-11-acceptance-and-tag.md)
-  rule 10 does not wait on it either, and it is the first task that can put a number under it:**
-  instrument B plays past stage 25 for the first time, so *what one wave in five is actually worth at
-  stage 35* is measured for free rather than derived from the triangular split on paper. The entry
-  records the figure so M7-02 opens with one instead of with 6.7 %. **The figure, from M6-11's log:** from stage ~26 waves 3, 4 and 5 are the **same composition — Bloaters only, 26–28 each** — so *replace* removes nothing at all at the depths Echo would be dealt, and *add* doubles a full-cap Bloater wave. The collapse itself is [M7 row 11](#carry-forward-into-m7).
-- **CI: EditMode tests on every PR** (GitHub Actions + `game-ci/unity-test-runner`). Worth it since M1-21 — 455 tests, and M2 adds migration tests, which rot silently. Blocker: a Unity licence activation secret, not the value.
-- **PR template** mirroring a spec's Acceptance section. Not adopted yet.
-- **A real Android device.** Every **[device]** row is deferred until one exists and the first hardware session runs them all. BlueStacks cannot run the APK (M0-20a), so there is no fallback outside the Editor.
-- **Company name is a placeholder** — `Soulvail`, set in M0-19 with the same status as the application identifier. Both are permanent once uploaded to a store, so M8-06 changes them together before the first upload.
-- **Machine-local Gradle configuration is not in this repo** — `~/.gradle/gradle.properties` (HTTP proxy) and `~/.gradle/init.gradle` (Aliyun mirrors) are what make an Android build resolve on this connection; a second machine needs its own. The why, including the SOCKS-vs-HTTP trap, is [Traps.md §10](../Traps.md).
-- ~~**Four raw UI strings to localise in M6-10.**~~ Owned by M3-14a rule 8 from M3-00d, because the owner's ruling landed `ILocalizer` three milestones early; shipped there. [History](archive/ROADMAP-M3.md#parking-lot-items-closed-in-m3).
-- ~~**GD §16.2 and GD §16.4 contradict each other about a dying enemy's colour.**~~ Resolved at M3-15: an ambiguity, not a contradiction — M3-13b's maroon is *toward red* and 0.361 from `#FF4A1F`; §16.2 gained a half-line. [History](archive/ROADMAP-M3.md#parking-lot-items-closed-in-m3).
-- **Application identifier** — placeholder `com.soulvail.dev`; permanent once uploaded, so it changes in M8-06 before the first store build.
-- ~~**Out-of-range focus tap.**~~ Closed at M2-15 as M2 ledger row 12; built by M2-12a. [History](archive/ROADMAP-M2.md#parking-lot-items-closed-in-m2).
-- ~~**Already-merged specs still point at pre-split task ids.**~~ Fixed at M2-15 in one pass; the class recurs on every split, and the next milestone that splits owes the same pass to its acceptance. **Run again at M5-08 — the fifth milestone it has applied to** — where four tasks split (M5-04, M5-05, M5-06, M5-07a) and thirty-three live pointers were re-aimed. **That pass found the thing this line does not predict:** `PROGRESS-M3.md` had been archived without re-basing its relative paths, so all **73** of its `tasks/`, `ROADMAP.md` and `../Traps.md` links had pointed at nothing since M3 closed. **So the obligation is now two passes, not one** — re-aim the split ids *and* re-base every link in anything moved to `archive/`, which M5-08 did for `PROGRESS-M5.md` and `ROADMAP-M5.md` and verified file-by-file. **Run a sixth time at M6-11**, where seven titles split (M6-01, 02, 03, 05, 06, 07 and 09): **61** split ids across twenty-five specs and AR §6 were re-aimed, counted from the diff, quotations of history left alone, and both of M6's archives re-based and checked link by link by a script that resolves every file and heading anchor. [History](archive/ROADMAP-M2.md#parking-lot-items-closed-in-m2).
-- **Restless Dead is a `StatTarget.Minions` node filed in the Gravecaller's *Rot* branch rather than *Legion*.** Found at [M5-08](tasks/M5-08-acceptance-and-tag.md) while confirming [M6 row 6](#carry-forward-into-m6): it is why an Oathbound borrowing the Gravecaller loses **two** of three branches instead of one, since `SplashFlow` refuses any branch carrying a minion effect. *Legion* being closed to a minionless class is inherent and correct; *Rot* being closed is an accident of where one node was filed. Deliberately not moved at M5-08 — shifting it makes Legion five nodes and Rot three, and re-balancing a branch is authoring rather than acceptance. Promoted by **M7-04**, which authors all 81 nodes and will place this one again anyway.
-- **A spatial hash for `AlliesNearby`** — its `n² − n` comparisons a frame cost 756 at M2-04's cap of 28 and 4,032 at the registry's 64. Promoted the day a device cap above 40 ships (M8-03), and not before.
-- ~~**GD §12.1's stage-40 budget row says 1,772 where its own formula gives 1,876.9.**~~ Corrected at M2-15 to 1,877; the code was pinned against being "fixed" in three places. [History](archive/ROADMAP-M2.md#parking-lot-items-closed-in-m2).
-- **`SanctumOpened` is published before `RunState.IsSanctumOpen` is true.** `StageFlow` publishes from inside its tick and `RunSession` copies the phase after the tick returns, so a subscriber asking the port inside the event is told the shop is shut and `CanBuy` refuses all four. `SanctumPresenter` draws on its next frame instead, and `SanctumPresenterTests.Sanctum_TheFirstDrawWaitsForTheShopToOpen` pins the ordering. Promoted by the first task with a second subscriber that must answer inside the event, or an owner's ruling to move the write — an AR §18.1 change, found at M6-03a.
-- Business model decision (GD §21.1) — was *"needed before M6"*, and M6 shipped without it; it now blocks the second-language line above and **M8-06**'s store listing.
-- Google Play Games save sync (GD §21.6) — after M2's local save exists.
-- **A boot load that lands after a run has started would seed `SavedRun` over a newer mirror** — [M6-11a](tasks/M6-11a-continue-resumes-the-run-on-disk.md#as-built) rule 4's one hazard, harmless while `LocalJsonSaveStore` answers inside `BootFlow.Start`. Promoted by the first asynchronous `ISaveStore`, which is ADR-0007's syncing one and the line above.
-- **The PlayMode suite writes the owner's real `run.json`.** `BootSmokeTests.Descend_StartsARun_AndRefusesASecondTap` reaches a run through boot's `LocalJsonSaveStore` over `persistentDataPath`, unshadowed — unlike `ResumeFlowTests.PlayARun`, which shadows the store for this reason — so every handover's PlayMode pass replaces whatever run an Editor playtest left. Found at [M6-11c](tasks/M6-11c-stage-one-without-the-m1-dummies.md#as-built) by the file's timestamp. Promoted by the next played acceptance that means to Continue a run across sessions, or the next task that touches `BootSmokeTests`.
-- **The Sanctum still sells a Reroll when every untaken node is unreachable** — an Upgrade whose parent was banished, a Keystone its branch can no longer reach. `SanctumShop.AnythingInThePool` counts nodes left, not nodes offerable; [M6-11d](tasks/M6-11d-no-reroll-for-a-finished-tree.md#as-built)'s stated cost. Promoted by M7-04, whose 27-node trees carry enough Upgrades and Keystones for a banish to orphan the last of a pool.
-- ~~**`dotnet` SDK on the dev machine → activates the pre-commit format check.**~~ Struck at M4-07 as stale: SDK **10.0.401** has been installed since before M3-12c, which is the first task the check ever refused, and `dotnet format` has been a live gate in every handover since. Nothing promoted it; it stopped being true and nobody removed the line.
-- GPU Resident Drawer evaluation — when a stage first drops below 60 fps on mid-tier.
-- Separate `.NET` class library for Core (better tooling) — if Unity-hosted tests ever feel slow.
+**The glassback beetle, the Sunscar's stage-9 enemy** (owner, 2026-11-11; design [GD §8.9](../GameDesign.md)). No Jungle role: it punishes firing without looking. A melee chaser that, when it is the hero's target, glints for 0.5 s and then shines for 2 s. While shining it takes no damage and sends a glass bolt back for each hero hit. Then it stands open for 1 s at double damage. Specs in [tasks/](tasks/), each built only on the owner's go, one at a time, in this order. SS-09b needs SS-09a. SS-09c uses the owner's sculpt (path in the spec) and may run beside SS-09a–b. SS-09d needs SS-09a–c, and SS-09e needs all four. Playtestable from SS-09e with DT-01's test start at Sunscar stage 9.
+
+- [x] SS-09a — The glassback in core: glint, shine, open, on the hero's target (M)
+- [x] SS-09b — The reflection: hero hits on a shining shell send glass bolts back (M)
+- [x] SS-09c — The model: the owner's sculpt on Rig_Beetle, wing cases, eight clips (M)
+- [x] SS-09d — The body: prefab, animator, the white shine and the glass bolt (M)
+- [x] SS-09e — The glassback in the Sunscar: data, roster from stage 9 (M)
+
+**The antlion, the Sunscar's stage-11 enemy** (owner, 2026-11-12; design [GD §8.10](../GameDesign.md)). The Revenant's role: it denies safe spots. From stage 11 it tunnels unseen but for a sand ripple, comes round behind the hero, locks a red-orange ring on where the hero stands for 0.8 s and bursts up; then it sits exposed for 2.5 s and digs back in. Specs in [tasks/](tasks/); each built only on the owner's go, one at a time, in this order. SS-10b uses the owner's TRELLIS sculpt; SS-10c needs both; SS-10d needs all three. Playtestable from SS-10d with DT-01's test start at Sunscar stage 11.
+
+- [x] SS-10a — The antlion in core: tunnel behind, a ring under the hero, a slow dig (M)
+- [x] SS-10b — The model: the owner's antlion on Rig_Beetle, mandibles, seven clips (M)
+- [x] SS-10c — The body: prefab, animator, the sand ripple and the eruption ring (M)
+- [x] SS-10d — The antlion in the Sunscar: data, roster from stage 11 (M)
+
+**The jackal priest, the Sunscar's stage-14 enemy** (owner, 2026-11-12; design [GD §8.11](../GameDesign.md)). The Choir's role: a priority target that never attacks. From stage 14 it hides behind the most hurt ally and mends it down a lime beam for up to 3 s; any hit on it breaks the beam and stops it mending for 2 s. Built after the antlion. Specs in [tasks/](tasks/); each built only on the owner's go, one at a time, in this order. SS-11b uses the owner's TRELLIS sculpt (path in the spec) and may run beside SS-11a; SS-11c needs both; SS-11d needs all three and SS-10d. Playtestable from SS-11d with DT-01's test start at Sunscar stage 14.
+
+- [x] SS-11a — The priest in core: a mend beam on the most hurt ally, broken by a hit (M)
+- [x] SS-11b — The model: the jackal priest on Rig_Medium and a sun-disc staff (M)
+- [x] SS-11c — The body: prefab, animator, the lime mend beam (M)
+- [x] SS-11d — The priest in the Sunscar: data, roster from stage 14 (M)
+
+**The spitting cobra, the Sunscar's stage-16 enemy** (owner, 2026-11-13; design [GD §8.12](../GameDesign.md)). The Spitter's role: it punishes standing still. From stage 16 it holds 8 m, slithers in to 4 m when its spit is ready, rears 0.7 s over a locked red-orange cone (60°, 5 m) and spits; a hit poisons the hero, up to three stacks that a roll clears. The hero's first Poison. Specs in [tasks/](tasks/); each built only on the owner's go, one at a time, in this order. SS-12b uses the owner's TRELLIS sculpt (path sent with the go) and may run beside SS-12a; SS-12c needs both; SS-12d needs all three. Playtestable from SS-12d with DT-01's test start at Sunscar stage 16.
+
+- [x] SS-12a — The cobra in core: a locked spit cone and Poison on the hero (M)
+- [x] SS-12b — The model: the owner's cobra on Rig_Viper, hood bones, six clips (M)
+- [x] SS-12c — The body: prefab, animator, the cone and the violet Poison icon (M)
+- [x] SS-12d — The cobra in the Sunscar: data, roster from stage 16 (M)
+
+**The storm caller, the Sunscar's stage-18 enemy** (owner, 2026-11-13; design [GD §8.13](../GameDesign.md)). No Jungle role: a hazard that chases. From stage 18 a hyena sorcerer holds 12 m, flees inside 6 m and channels for 2 s; any hit cancels it. A finished channel raises a tornado that drifts after the hero at half the Ranger's speed for 8 s, hurting and gently pulling only the hero inside a red-orange ring; at most two in the arena, and the caller's death collapses its own. Specs in [tasks/](tasks/); each built only on the owner's go, one at a time, in this order. SS-13a needs SS-12a (the hero's pulse door). SS-13b uses the owner's TRELLIS sculpt (path in the spec) and may run beside SS-13a; SS-13c needs both; SS-13d needs all three and SS-12d. Playtestable from SS-13d with DT-01's test start at Sunscar stage 18.
+
+- [x] SS-13a — The storm caller in core: a breakable channel and a chasing tornado (M)
+- [x] SS-13b — The model: the hyena caller on Rig_Medium and a spiral staff (M)
+- [x] SS-13c — The body: prefab, animator, the sand spiral and the tornado (M)
+- [x] SS-13d — The storm caller in the Sunscar: data, roster from stage 18 (M)
+
+**The carrion vulture, the Sunscar's stage-22 enemy and its last new one** (owner, 2026-11-13; design [GD §8.14](../GameDesign.md)). No Jungle role: untargetable in the air. From stage 22 it circles the hero at 7 m, shown only by its shadow and out of reach as a burrowed antlion is; every 4–6 s it locks a red-orange line 10 m long for 1.0 s, dives down it, and sits grounded and targetable for 2 s before it climbs. The Sunscar then holds eleven enemies; its cousins and bosses come later. Specs in [tasks/](tasks/); each built only on the owner's go, one at a time, in this order. SS-14b uses the owner's TRELLIS sculpt (path in the spec) and may run beside SS-14a; SS-14c needs both; SS-14d needs all three and SS-13d. Playtestable from SS-14d with DT-01's test start at Sunscar stage 22.
+
+- [x] **SS-14a** — The vulture in core: out of reach aloft, a locked dive line, a grounded window (M)
+- [x] **SS-14b** — The model: the owner's vulture on Rig_Hawk, flight and ground clips (M)
+- [x] **SS-14c** — The body: prefab, animator, the ground shadow and the dive (M)
+- [x] SS-14d — The vulture in the Sunscar: data, roster from stage 22 (M)
+
+**The Duneclaw, Sunscar's stage-5 boss** ([GD §9.3](../GameDesign.md#93-the-sunscar--stage-5-the-duneclaw)). Build SS-15a and SS-15b first. SS-15c and SS-15d join the body and arena mechanic before SS-15e wires up the fight.
+
+- [x] SS-15a — Locked sweep and slam, tail recovery and final-phase combo (M)
+- [x] SS-15b — Duneclaw model from the shipped Scorpion rig and ten clips (M)
+- [x] SS-15c — Boss prefab, readable attack tells and sound cues (M)
+- [x] SS-15d — Sandstone slabs that shatter and extend the recovery (M)
+- [x] SS-15e — Stage 5 boss roster, scorplings and clear flow (M)
+- [x] SS-15f — Smooth Duneclaw's visible turns into casts and out of recovery (S)
+
+**The Shardback, Sunscar's stage-10 boss** (owner choice, 2026-11-18; design [GD §9.4](../GameDesign.md#94-the-sunscar--stage-10-the-shardback)). Giant glassback: locked shard lanes, a pillar-breaking charge and a short-range shell burst. Always damageable outside phase beats; no reflection. SS-16a core built; later work requires the owner's go. Later titles receive binding Files/API/test specs before implementation; split further if any exceeds eight files.
+
+- [x] SS-16a — Core fan, burst, recovery and phase cancellation (M)
+- [x] SS-16b — Charge, pillars and cover-clipped fans (split below)
+  - [x] SS-16b1 — Correlated obstruction facts (M, 3 counted; depends on 16a)
+  - [x] SS-16b2 — Measure lanes and stable pillar identity (M, 5 counted; depends on 16b1)
+  - [x] SS-16b3 — Charge travel and clipped fans in core (M, 6 counted; depends on 16b2)
+  - [x] SS-16b4 — Execute pillar lifetime and break decisions (M, 4 counted; depends on 16b3)
+- [x] SS-16c — Shardback body on the shipped Beetle rig, separate crystal cases and attack clips (M)
+- [x] SS-16d — Boss prefab, locked tells, shell openings, pillar break presentation and three sound cues (M)
+- [x] SS-16e — Sunscar stage 10, phase adds, HP probe and clear flow to 11 (S)
+- [x] SS-16f — Shardback turning, attack effects, charge contact and 5.5 m burst (M)
+
+SS-16b is binding in its four ordered specs; implement one only on the owner's go. The combined scope exceeds eight substantial files. Full additive ripple is listed too: extend the existing LaneProbeIntent rather than IIntentSink (so IntentBuffer/RootGate/four sink fakes need no new method), add a separate report door and four session stubs, then wire a dedicated physics adapter at the facts seam. Legacy Warlord/Apex probes remain cover-only. Shardback's stable slots are explicit owner/lifetime-bound markers; ordinary cover cannot become a pillar. ArenaView.PlayBounds supplies boundary clipping on the Unity side: Dunes walls are Default-layer colliders, and no Boundary layer exists. Core rejects stale/duplicate reports, preserves spent slots through beats, clips fan lanes independently and limits charge damage to observed travel. Synthetic all-spent/fresh-fight tests land in 16b3/b4. No production assets or stage registration change in 16b.
+
+SS-16d verified locked tells and broke and restored authored cover with the real charge and fresh fight lifecycle. SS-16e measured 89.63 s with the stage-10 Ranger, including both beats, and guards the two zero-XP bombardiers, Sunscar stages 5/9/11 and the Jungle boss schedule.
+
+- [x] **Sunscar regular waves** — Script all 24 regular stages, with two to five waves and five to 35 enemies per stage (S)
+
+**The Sunscar Hierophant, Sunscar's stage-15 boss** ([GD §9.5](../GameDesign.md#95-the-sunscar--stage-15-the-sunscar-hierophant)). Staff sweep, player-aimed Sun Seals and a final two-seal cast. The body and carved seal use the TRELLIS models.
+
+- [x] **SS-17a** — Locked sweep, seal selection, final pair and cancellation (M)
+- [x] **SS-17b** — Prototype body, phase-safe tells, seal stand-ins and cues (M)
+- [x] **SS-17c** — Stage 15 registration, priest and slinger, HP probe and portal (S)
+- [x] **SS-17d** — Import the Hierophant body and one reusable sandstone seal (M)
+- [x] **SS-17e** — Enlarge the Hierophant and aim Sun Seals at the player (M)
+- [x] **SS-17f** — Recurring Jackals and interruptible ward (M)
+- [x] **SS-17g** — Sun Seal sandstone eruption (S)
+- [x] **SS-17h** — Hierophant fire throw and Jackal heal (M)
+- [x] **SS-17i** — Remove Hierophant warning borders (S)
+
+**The Sundial Colossus, Sunscar's stage-20 boss** ([GD §9.6](../GameDesign.md#96-the-sunscar--stage-20-the-sundial-colossus)). A sandstone giant with a three-sector arm sweep, a close stomp, two Jackal Slingers at 66% and a separately warned backswing at 33%. Build one spec at a time on the owner's go. Stage 20 is playable after SS-18c. SS-18d requires the owner's TRELLIS mesh.
+
+- [x] **SS-18a** — Sweep sectors, Stone Stomp and reverse pass (M)
+- [x] **SS-18b** — Prototype body, floor warnings and cues (M)
+- [x] **SS-18c** — Stage 20, phase adds, pacing and portal (S)
+- [x] **SS-18d** — TRELLIS body on the KayKit rig (M)
+- [x] **SS-18e** — Restore the Colossus's TRELLIS sculpt and materials (M)
+- [x] **SS-18f** — Stage 20 difficulty, Sundial Ray and stomp payoff (M)
+- [x] **SS-18g** — Breakable Colossus shoulder plates and phase repairs (M)
+
+**The Carrion Matriarch, Sunscar's stage-25 boss** ([GD §9.7](../GameDesign.md#97-the-sunscar--stage-25-the-carrion-matriarch)). Stage 25 uses the owner-supplied sculpt on the existing vulture rig.
+
+- [x] **SS-19a** — Ruin Shove, Carrion Pounce and smooth turns (M)
+- [x] **SS-19b** — Brood Call, Feather Spears and Carrion Dive (M)
+- [x] **SS-19c** — Prototype, warnings, cues and landing shake (M)
+- [x] **SS-19d** — Stage 25 registration, arena checks and tuning (M)
+- [x] **SS-19e** — Final model on the vulture rig (M)
+- [x] **SS-19f** — 2,080 HP, double-size body and shadow, moving shadow-only flight (M)
+- [x] **SS-19g** — Replace airborne spear lanes with circular Feather Rain (M)
+
+- [x] **SS-20a** — Buried King Sweep, Cast Scepter and Recall prototype (M)
+- [x] **SS-20b** — Buried King 66% Reclaim Slam (M)
+- [x] **SS-20c** — Buried King 33% Shattered Return (M)
+- [x] **SS-20d** — Buried King Stage 30 registration and Sunscar clear (M)
+- [x] **SS-20e** — Buried King final body on the KayKit rig (M)
+- [x] **SS-20f** — Buried King Heavy Sword Lunge Slash (M)
+- [x] **SS-21a** — Buried King running leap with a locked danger lane (M)
+- [x] **SS-21b** — Buried King planted Sweep and Reclaim cuts (M)
+- [x] **SS-21c** — Buried King pursuit spin at 66% HP (M)
+
+- [x] **SS-22a** — Paired bombardier lobs (S)
+- [x] **SS-22b** — Harder enemy variants debut at 21, 23 and 24 (M)
+
+Balance target: level 30 after stage 24, with at most one level earned per boss. The regular waves set the full-clear XP budgets. The XP curve and boss rewards need a separate tuning pass to reach that target.
+
+**The Mossguard Warlord, stage 15's boss** (owner, 2026-11-01; design [GD §9.1–9.2](../GameDesign.md)). Specs in [tasks/](tasks/); each built only on the owner's go, one at a time, in this order (15e may go any time before 15f). Playtestable from JG-15g with DT-01's test start at stage 15.
+
+- [x] **JG-15a** — The Warlord in core: front guard, slow turn, glaive sweep (M)
+- [x] **JG-15b** — Shield charge and stone daze, with a lane probe port (M)
+- [x] **JG-15c** — War cry: two Mossguards from the edges, shield lock, cleared at beats (M)
+- [x] **JG-15d** — Phases: spear lobs at 66 %, the shield shatters at 33 % (M)
+- [x] **JG-15e** — The model: the Mossguard grown and war-painted, glaive, big shield, sculpt slot (M)
+- [x] **JG-15f** — The body: animator, guard wedge, daze, shatter (M)
+- [x] **JG-15g** — Stage 15 is his: data, stones, spear, lane probe adapter (M)
+
+**Stages 16–19 and the Moss Shaman** (owner, 2026-11-01; design [GD §8.1–8.2](../GameDesign.md)). A lizard shaman in the Choir's role: never attacks, hides behind Mossguards at the edge of range, heals and hastens them, runs when you close. Specs in [tasks/](tasks/); each built only on the owner's go, one at a time, in this order (16a any time; 16c needs the owner's two sculpts and may go any time before 16d). Playtestable from JG-16e with DT-01's test start at stage 17.
+
+- [x] **JG-16a** — Stage 16 is a breather: known enemies, 121 threat (S)
+- [x] **JG-16b** — The Moss Shaman in core: anchor, range-edge hiding, heal and haste pulse, flee (M)
+- [x] **JG-16c** — The model: the owner's sculpt on Rig_Medium, staff on the right hand (M)
+- [x] **JG-16d** — The body: animator, seed glow, aura ring, healed bars, haste mark (M)
+- [x] **JG-16e** — The Shaman in the Jungle: data, roster from 17, stage 17 scripted (M)
+- [x] **JG-16f** — Stages 18 and 19 scripted, climbing to 208 (S)
+- [x] **JG-16g** — Preserve the repaired Shaman body and texture in game (owner correction)
+- [x] **JG-16h** — Preserve the repaired staff and source grip in game (owner correction)
+- [x] **JG-16i** — Shaman gait: hips that move, a staff that stays, faces where it goes (owner correction)
+- [x] **JG-16j** — Shaman hit, cast and death rebuilt without frame flips (owner correction)
+
+**Buffs and debuffs** (owner, 2026-11-02; design [GD §16.5](../GameDesign.md)). Statuses get an identity and a side; heal stays an effect. Specs in [tasks/](tasks/); each built only on the owner's go, one at a time, in this order (ST-02 and ST-03a may swap). Playtestable from ST-03b with the debug overlay's Poison key; a poison source in play is the owner's pick.
+
+- [x] **ST-01** — Enemy statuses get an id, a side and a priority; the enum goes (M)
+- [x] **ST-02** — The enemy bar's row: by id, debuffs first, one icon on basic enemies, four on Elites (M)
+- [x] **ST-03a** — Poison in core: capped stacks, one timer, pulses through the damage door (M)
+- [x] **ST-03b** — Poison drawn: bubbles on the body, a drop on the bar (S)
+- [ ] ST-04 — Regen: heal over time as a buff (titles only from here)
+- [ ] ST-05 — Stat-up buffs: attack, defense, attack speed; strongest wins
+- [ ] ST-06 — Stat-down debuffs: weaken, armour break
+- [ ] ST-07 — A status row under the boss bar, once a boss carries one
+
+**Thornheart, stage 20's boss** (owner, 2026-11-02; design [GD §9.2](../GameDesign.md)). A strangler tree rooted in the centre, always shootable: thorn spokes that block only the player, a slam that bares its heart, seed pods that grow Rootlings unless shot, a thorn ring closing in from 66 %. Specs in [tasks/](tasks/); each built only on the owner's go, one at a time, in this order (20e after 20a, 20f any time before 20g). Playtestable from JG-20h with DT-01's test start at stage 20.
+
+- [x] **JG-20a** — Thorn walls in core: arm, bite, stand, wither (M)
+- [x] **JG-20b** — Thornheart in core: rooted, spokes, the slam that bares its heart (M)
+- [x] **JG-20c** — Seed pods: a kill race that grows Rootlings (M)
+- [x] **JG-20d** — Phases: the strangling ring at 66 %, a faster grove at 33 % (M)
+- [x] **JG-20e** — Thorn walls in Unity: warned strip, a wall that blocks only you (M)
+- [x] **JG-20f** — The model: strangler tree, glowing heart, thorn pod (M)
+- [x] **JG-20g** — The body: tells, lit heart, ripening pods, the ring (M)
+- [x] **JG-20h** — Stage 20 is Thornheart's: data, pod, roster (M)
+- [x] **JG-20i** — The thorn wall's vine: a tiled TRELLIS segment replaces the box (S)
+- [x] **JG-20j** — The ring reads: everything outside it tinted, each bite flashes (S)
+
+**Stages 21–24** (owner, 2026-11-03; design [GD §8.2](../GameDesign.md)). The cousins replace the easy four, then the Chameleon stalker and the Thornweaver arrive; threat climbs 194 → 218 → 242 → 269 into Gravemaw. Specs in [tasks/](tasks/); each built only on the owner's go, in this order. 22b and 24b need the owner's TRELLIS sculpt (prompt in the spec) and may be built any time before their body task.
+
+- [x] **JG-21a** — The Bullfrog's leap: crouch, fixed landing ring, flight, bite (M)
+- [x] **JG-21b** — Shadow panthers pair up: leader in, flanker to the side, lunge together (M)
+- [x] **JG-21c** — The Thorn pitcher throws a fan of three ringed lobs (S)
+- [x] **JG-21d** — The Chain bomber's blast lights nearby bombers (S)
+- [x] **JG-21e** — Drawn: the landing ring, the hop arc, chain links and fuse flash (M)
+- [x] **JG-21f** — Cousin assets, the easy four retired at 21, stage 21 scripted (M)
+- [x] **JG-22a** — Chameleon stalker in core: hides when still, strikes from behind (M)
+- [x] **JG-22b** — The stalker's model on `Rig_Medium` (M)
+- [x] **JG-22c** — The stalker's body: shimmer, reveal flash, hidden bar (M)
+- [x] **JG-22d** — Stalker asset, roster at 22, stage 22 scripted (S)
+- [x] **JG-23** — Stage 23 mixes what the player knows, 242 threat (S)
+- [x] **JG-24a** — Thornweaver in core: walls beyond the player on `ThornSystem` (M)
+- [x] **JG-24b** — The Thornweaver's model on `Rig_Medium` (M)
+- [x] **JG-24c** — The Thornweaver's body: cast, crown glow, root line (M)
+- [x] **JG-24d** — Thornweaver asset, roster at 24, stage 24 scripted (S)
+
+**Stages 25–30** (owner, 2026-11-02; design [GD §8.2, §9.2](../GameDesign.md)). Specced after stages 21–24 are built and played. Titles only.
+
+- [x] **JG-25a** — Gravemaw in core: burrow chase, predicted ring, eruption, window (M)
+- [x] **JG-25b** — Gravemaw's eruption throws the bitten player out of the ring, stopped by walls (S)
+- [x] **JG-25c** — Gravemaw's tremor and rock spit, one move per window (M)
+- [x] **JG-25d** — Gravemaw's phase 2 at 50 %: double surface, Frogs from cracks (M)
+- [x] **JG-25e** — Gravemaw's model: TRELLIS burrower on its own rig, maw lit apart (M)
+- [x] **JG-25f** — Gravemaw's body: trail, ring, rise and dive, lit maw, cracks (M)
+- [x] **JG-25g** — stage 25 is Gravemaw's: boss data, ruins, rock, roster row (M)
+- [x] **JG-25h** — Gravemaw tunnels through cover and surfaces only on open ground (M)
+- [x] **JG-26a** — bosses ignore stun, root and slow; poison still applies (M)
+- [x] **JG-26b** — Binding shot on a boss draws no rope unless it holds an ordinary enemy (S)
+- [x] **JG-26c** — Stages 26–29 mix what the player knows, 295 → 373 threat (S)
+- [x] **JG-26d** — Every boss's adds die with it (S)
+
+**Stage 30, the Apex** (owner, 2026-11-04; design [GD §9.2](../GameDesign.md)). The Jungle's last boss, its one fast one: visible, no grass. Built in this order on the owner's go; 30d needs the owner's TRELLIS sculpt (prompt in the spec) any time before it.
+
+- [x] **JG-30a** — The Apex in core: hunt, dash lane, rake (M)
+- [x] **JG-30b** — The Apex's pounce and feint (M)
+- [x] **JG-30c** — The Apex's phases: the pack at 66 %, the hunt at 33 % (S)
+- [x] **JG-30d** — The Apex's model on `Rig_Panther` (M)
+- [x] **JG-30e** — The Apex drawn: eyes, feint, dash streak, window, roar (M)
+- [x] **JG-30f** — Stage 30 is the Apex's; the Jungle is done (M)
+
+**Killshot presentation** (owner, 2026-11-05).
+
+- [x] **JG-31b** — Killshot reads as a giant arrow: 4x existing arrow, streaky wind particles and faint path trail; view only (S)
+
+**Levelling growth** (owner, 2026-11-05).
+
+- [x] **LV-01a** — Every level-up raises max HP and weapon damage: +3 % HP, +2 % damage of base, mode-authored, heals the gain (S)
+- [x] **LV-01b** — Boss HP rises to match level growth: seven bosses re-authored, fight-length probes price the player's level (S)
+- [x] **LV-02a** — Level cap 30, reached at stage 25 (perLevel 5.1); XP strip reads MAX (S)
+- [x] **LV-02b** — The Overflow toast leaves the HUD (S)
+- [x] **LV-02c** — Overflow leaves core and the modes; old saves still load (M)
+- [x] **LV-02d** — Marksman ranks merge to fit 29 points; over-rank saves refunded (S)
+
+**Shared campaign XP progression.** Build in order on the owner's go. LV-03d also follows SS-22b.
+
+- [x] **LV-03a** — Shared XP policy and boss rewards (M)
+- [x] **LV-03b** — Exact regular-stage budgets, including brood (M)
+- [x] **LV-03c** — Replay shared progression for DT-01 (S)
+- [x] **LV-03d** — Match Jungle and Sunscar pacing through stage 24 (M)
+
+**Playtest fixes** (owner, 2026-11-05). Any order; each its own commit.
+
+- [x] **FX-01** — No banked points past the level budget on resume (S)
+- [x] **FX-02** — Killshot fires on whatever is left in reach (S)
+- [x] **FX-03** — Auto-aim skips enemies behind cover (M)
+- [x] **FX-04** — Ground warnings stay above the floor (S)
+- [x] **FX-05** — Killshot wind-up grants immunity (M)
+
+**Menu UI polish** (owner, 2026-12-01; design [soulvail_ui_prototype.html](file:///C:/Users/mazia/.gemini/antigravity/brain/eab80583-4e1a-41f2-be8e-c998cb6eba2d/soulvail_ui_prototype.html)). Align `Menu.unity` and its presenters with the prototype and sample mockups.
+
+- [x] **UI-14a** — Menu shell and Play tab visual polish (M)
+- [x] **UI-14b** — Heroes tab polish and 360° pedestal stage (S)
+- [x] **UI-14c** — Places tab polish and compact cards (S)
+

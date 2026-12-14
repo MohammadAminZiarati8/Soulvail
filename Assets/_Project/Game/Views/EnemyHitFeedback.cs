@@ -42,30 +42,21 @@ namespace Soulvail.Game.Views
     /// <b>It owns the archetype's look as of M2-06, because it already owned the reset.</b> Every
     /// effect here is written relative to two fields — <c>_liveColour</c> and <c>_liveScale</c> —
     /// and <see cref="SetArchetypeLook"/> re-bases them on the rental so a Bloater flashes, swells
-    /// and dissolves in rust rather than reverting to bone grey mid-effect. Putting the tint
-    /// anywhere else would mean a second writer of the same two shader properties, and the first
-    /// flash to end would undo it. <b>This is AR §18.4's pooled-reset invariant gaining two more
-    /// things to forget</b>: a tint left behind produces a Husk that spawns Bloater-red, which
-    /// reads as a rendering bug three systems from its cause.
+    /// and dissolves in rust rather than reverting to bone grey mid-effect.
     /// </para>
     /// <para>
-    /// <b>The damage tint is a third term in that composition rather than a fourth writer</b>
-    /// (M3-13b rules 1–4). GD §16.2 wants a body that darkens as it dies, and the paragraph above is
-    /// the whole argument for where it goes: a component painting a darkened colour straight onto the
-    /// renderer would be undone by the first flash that ended. So <see cref="_liveColour"/> keeps its
-    /// one meaning — <em>the archetype's colour</em>, what <see cref="SetArchetypeLook"/> was last
-    /// told — and a single scalar <see cref="_damageTint"/> is composed with it by
-    /// <see cref="BodyColour"/>, which is what the flash returns to, what the dissolve fades from,
-    /// and what a rental repaints. The alternative, making <see cref="_liveColour"/> <em>be</em> the
-    /// darkened colour, needs a second field to remember the archetype's and turns
-    /// <see cref="SetArchetypeLook"/> from absolute into remembered — see that method's remarks for
-    /// why absolute is the property AR §18.4 leans on.
+    /// <b>Emission carries the flash and the wind-up as well, as of M7-05h</b>, and only a material that
+    /// emits shows it. A textured body's colour is its texture times <c>_BaseColor</c>, so the white
+    /// base-colour flash leaves the texture as it was; <c>_EmissionColor</c> is added on top, so it
+    /// flashes any body white. A wind-up glows from black to danger red-orange (GD §16.4 gives
+    /// telegraphs that colour) and drops to black at the strike. <c>M_BoneGrey</c> has emission off,
+    /// so the capsules render exactly as they did; <c>M_Enemy</c> has it on (M7-05f). The emission is
+    /// one more thing a rental must forget, and every reset below writes it black.
     /// </para>
     /// <para>
-    /// <b>The tint is composed from <c>EnemyDamaged.HpFraction</c>, so no health is held here.</b>
-    /// That field has ridden the event since M1-11; this reads it, keeps one float, and decides
-    /// nothing. At full health the lerp is identity, so a freshly spawned body looks exactly as M2-06
-    /// authored it and the three archetypes still tell themselves apart (GD §8.1).
+    /// <b>Two switches for the Puffball, as of JG-03b.</b> <c>_sporeTelegraph</c> glows the wind-up in
+    /// <see cref="Palette.SporeGlow"/> rather than danger, the owner's one exception; <c>_deathBurst</c>
+    /// is a particle system the death plays and the reset clears. Both are off on every other body.
     /// </para>
     /// </remarks>
     [RequireComponent(typeof(EnemyView))]
@@ -101,11 +92,32 @@ namespace Soulvail.Game.Views
         [Min(1f)]
         [SerializeField] private float _telegraphSwell = 1.15f;
 
+        [Tooltip("How bright the wind-up glows by the strike, as a multiple of danger red-orange " +
+                 "(GD §16.4). Only a material with emission on shows it — M_Enemy does, M_BoneGrey " +
+                 "does not, so the capsules keep the swell alone.")]
+        [Min(0f)]
+        [SerializeField] private float _telegraphGlow = 0.9f;
+
+        [Tooltip("The wind-up glows Palette.SporeGlow, cyan-white, instead of danger red-orange: the " +
+                 "Puffball's swelling cap, by the owner's ruling (JG-03b). Off on every other body.")]
+        [SerializeField] private bool _sporeTelegraph;
+
+        [Tooltip("A particle system on this body played when it dies, and stopped and cleared when it " +
+                 "goes back to the pool: the Puffball's spore burst. Simulated in world space and done " +
+                 "inside EnemySystem.CorpseTime, or the despawn cuts it off. Empty on most bodies.")]
+        [SerializeField] private ParticleSystem _deathBurst;
+
+        [Tooltip("Shield-face sparks for a blocked hit. Empty on bodies without a shield.")]
+        [SerializeField] private ParticleSystem _glance;
+
         /// <summary>
         /// URP's colour property, hashed once. An instance field rather than a static, because
         /// nothing in this project holds static state (AR §7) and the four bytes are free.
         /// </summary>
         private readonly int _baseColorId = Shader.PropertyToID("_BaseColor");
+
+        /// <summary>URP's emission colour, hashed once, for <see cref="_baseColorId"/>'s reason.</summary>
+        private readonly int _emissionColorId = Shader.PropertyToID("_EmissionColor");
 
         private EnemyView _view;
         private MaterialPropertyBlock _block;
@@ -119,6 +131,14 @@ namespace Soulvail.Game.Views
         private IDisposable _damagedSubscription;
         private IDisposable _diedSubscription;
         private IDisposable _telegraphSubscription;
+        private IDisposable _chainLitSubscription;
+
+        /// <summary>A lit fuse's flash rate, in hertz (JG-21e rule 5).</summary>
+        public const float FuseFlashHz = 8f;
+
+        /// <summary>Seconds of lit fuse still to flash; none at or below zero.</summary>
+        private float _fuseRemaining;
+        private float _fuseElapsed;
 
         /// <summary>
         /// The archetype's colour, and nothing else ever. What <see cref="SetArchetypeLook"/> was
@@ -127,21 +147,6 @@ namespace Soulvail.Game.Views
         private Color _liveColour;
 
         private Vector3 _liveScale;
-
-        /// <summary>
-        /// How far toward <see cref="Palette.EnemyDying"/> the body is drawn: <c>0</c> is unhurt,
-        /// <c>1</c> is the last hit that could land. <c>1 − HpFraction</c>, and nothing derivable
-        /// about the enemy's health beyond it (M3-13b rule 2).
-        /// </summary>
-        /// <remarks>
-        /// <b>The third thing a rental has to forget</b> (AR §18.4, rule 4). M2-06 gave the invariant
-        /// two; the failure this one prevents is specific and would read as a rendering bug: a Bloater
-        /// that died at 5 % HP goes back to the pool nearly black, and the next Husk rented from it
-        /// spawns looking half dead. Both <see cref="ResetVisuals"/> and <see cref="SetArchetypeLook"/>
-        /// clear it, and both clear it <em>before</em> the property-block guard, so a body that has
-        /// never woken up forgets it too.
-        /// </remarks>
-        private float _damageTint;
 
         /// <summary>
         /// The scale the prefab itself was authored at, which <see cref="SetArchetypeLook"/>
@@ -191,7 +196,11 @@ namespace Soulvail.Game.Views
             _damagedSubscription = hub.Subscribe<EnemyDamaged>(OnDamaged);
             _diedSubscription = hub.Subscribe<EnemyDied>(OnDied);
             _telegraphSubscription = hub.Subscribe<EnemyTelegraph>(OnTelegraph);
+            _chainLitSubscription = hub.Subscribe<EnemyChainLit>(OnChainLit);
         }
+
+        /// <summary>Whether a chain's lit fuse is flashing on this body (JG-21e rule 5).</summary>
+        public bool FuseLit => _fuseRemaining > 0f;
 
         /// <exception cref="MissingReferenceException">A part of the prefab is unassigned.</exception>
         private void Awake()
@@ -283,12 +292,6 @@ namespace Soulvail.Game.Views
             _liveColour = tint;
             _liveScale = _prefabScale * bodyScale;
 
-            // Ahead of every guard below, for _liveScale's reason: a body rented without ever having
-            // woken up still has to forget what the last enemy in it died at. This is the half of
-            // rule 4 that makes the restore absolute — the rental is told what it is, rather than
-            // asked to undo what it was.
-            _damageTint = 0f;
-
             transform.localScale = _liveScale;
 
             // Unity's == rather than `is null`: an unassigned serialized reference is a live object
@@ -301,6 +304,7 @@ namespace Soulvail.Game.Views
             _block ??= new MaterialPropertyBlock();
 
             SetColour(BodyColour());
+            SetEmission(Color.black);
         }
 
         /// <summary>
@@ -332,12 +336,7 @@ namespace Soulvail.Game.Views
             _dissolveElapsed = 0f;
             _flashRemaining = 0f;
             _telegraphRemaining = 0f;
-
-            // The third entry on AR §18.4's list, cleared here as well as on the next rental and for
-            // the same reason the scale is: this runs before the property-block guard, so a body that
-            // has never woken up is still left unhurt rather than carrying the last life's darkness
-            // into the pool.
-            _damageTint = 0f;
+            _fuseRemaining = 0f;
 
             // Ahead of the property-block guard below, unlike every other line here, because as of
             // M2-06 a body can have been rescaled before Awake ever ran — SetArchetypeLook writes
@@ -348,6 +347,18 @@ namespace Soulvail.Game.Views
             if (_liveScale != Vector3.zero)
             {
                 transform.localScale = _liveScale;
+            }
+
+            // A burst cut off by the despawn must not resume on the next rental: one more thing a
+            // pooled body forgets (AR §18.4), ahead of the guard for the scale's reason.
+            if (_deathBurst != null)
+            {
+                _deathBurst.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
+
+            if (_glance != null)
+            {
+                _glance.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             }
 
             if (_block is null)
@@ -364,6 +375,7 @@ namespace Soulvail.Game.Views
             }
 
             SetColour(BodyColour());
+            SetEmission(Color.black);
         }
 
         private void OnDestroy()
@@ -374,6 +386,8 @@ namespace Soulvail.Game.Views
             _damagedSubscription?.Dispose();
             _diedSubscription?.Dispose();
             _telegraphSubscription?.Dispose();
+            _chainLitSubscription?.Dispose();
+            _chainLitSubscription = null;
             _damagedSubscription = null;
             _diedSubscription = null;
             _telegraphSubscription = null;
@@ -403,6 +417,7 @@ namespace Soulvail.Game.Views
             }
 
             TickTelegraph(dt);
+            TickFuse(dt);
 
             if (_flashRemaining <= 0f)
             {
@@ -415,6 +430,7 @@ namespace Soulvail.Game.Views
             {
                 _flashRemaining = 0f;
                 SetColour(BodyColour());
+                SetEmission(TelegraphGlow());
             }
         }
 
@@ -425,17 +441,21 @@ namespace Soulvail.Game.Views
                 return;
             }
 
-            // Ahead of the killing-blow return, deliberately: the tint is a pure function of the last
-            // HpFraction this body was told, and the killing blow carries one like every other hit.
-            // Putting it after would leave a body frozen at the fraction before the one that killed
-            // it, so the dissolve would fade from a colour the enemy was never drawn in.
-            SetDamageTint(evt.HpFraction);
-
             // A killing blow does not flash. EnemyDied arrives in the same call and the dissolve is
             // the answer to it; flashing first would be one frame of white under a fade that is
             // already starting, which reads as a glitch rather than as a hit.
             if (evt.Killed)
             {
+                return;
+            }
+
+            if (evt.Blocked)
+            {
+                if (_glance != null)
+                {
+                    _glance.Play(true);
+                }
+
                 return;
             }
 
@@ -445,6 +465,10 @@ namespace Soulvail.Game.Views
             // ledger row had ever counted. The archetype tint it returns to is content and stays
             // authored; this is the one colour here that is the same for every body in the game.
             SetColour(Palette.HitFlash);
+
+            // The same white through emission, which is the only way a textured body flashes at all
+            // (M7-05h rule 6). A material with emission off ignores it.
+            SetEmission(Palette.HitFlash);
         }
 
         private void OnDied(EnemyDied evt)
@@ -457,6 +481,9 @@ namespace Soulvail.Game.Views
             _dissolving = true;
             _dissolveElapsed = 0f;
             _flashRemaining = 0f;
+
+            // A lit bomber that dies goes off now; the fuse it was counting is over (rule 5).
+            _fuseRemaining = 0f;
 
             // A Husk killed mid-windup has had its strike cancelled by core (EnemySystem does not
             // tick a corpse), so the swell it was in the middle of has to stop too. The dissolve
@@ -477,6 +504,18 @@ namespace Soulvail.Game.Views
             // draws with the same transparent asset; what differs between them is the alpha, and
             // that is what the property block is for.
             _renderer.sharedMaterial = _dissolveMaterial;
+
+            // A corpse does not glow: a death mid-wind-up cancels the strike, and a flash is not
+            // drawn over a fade (the killing blow's own rule, above).
+            SetEmission(Color.black);
+
+            // The Puffball's spores (JG-03b). On the death rather than on EnemyExploded, which follows
+            // every death of an archetype that explodes, so the two are the same moment; this is the
+            // event the body already hears.
+            if (_deathBurst != null)
+            {
+                _deathBurst.Play(true);
+            }
 
             TickDissolve(0f);
         }
@@ -506,6 +545,45 @@ namespace Soulvail.Game.Views
         }
 
         /// <summary>
+        /// A chain blast lit this body: it flashes danger red-orange until it goes off (JG-21e rule 5).
+        /// </summary>
+        private void OnChainLit(EnemyChainLit evt)
+        {
+            if (evt.Id != _view.Id || _dissolving || !(evt.Seconds > 0f))
+            {
+                return;
+            }
+
+            _fuseRemaining = evt.Seconds;
+            _fuseElapsed = 0f;
+        }
+
+        /// <summary>
+        /// Blinks the fuse at <see cref="FuseFlashHz"/>: on for the first half of each period. A hit
+        /// flash in flight owns the colour until it ends.
+        /// </summary>
+        private void TickFuse(float dt)
+        {
+            if (_fuseRemaining <= 0f)
+            {
+                return;
+            }
+
+            _fuseRemaining -= dt;
+            _fuseElapsed += dt;
+
+            if (_flashRemaining > 0f)
+            {
+                return;
+            }
+
+            bool on = _fuseRemaining > 0f && (_fuseElapsed * FuseFlashHz) % 1f < 0.5f;
+
+            SetColour(on ? Palette.Danger : BodyColour());
+            SetEmission(on ? Palette.Danger : TelegraphGlow());
+        }
+
+        /// <summary>
         /// Swells the body over the wind-up and drops it back at the damage frame.
         /// </summary>
         /// <remarks>
@@ -527,12 +605,43 @@ namespace Soulvail.Game.Views
                 _telegraphRemaining = 0f;
                 transform.localScale = _liveScale;
 
+                // The glow drops with the swell, in the same frame: the release is the strike.
+                if (_flashRemaining <= 0f)
+                {
+                    SetEmission(Color.black);
+                }
+
                 return;
             }
 
             float t = 1f - (_telegraphRemaining / _telegraphDuration);
 
             transform.localScale = _liveScale * Mathf.Lerp(1f, _telegraphSwell, t);
+
+            // A flash in flight keeps the emission until it ends; then Tick hands it back to this.
+            if (_flashRemaining <= 0f)
+            {
+                SetEmission(TelegraphGlow());
+            }
+        }
+
+        /// <summary>
+        /// The emission a wind-up wants right now: danger red-orange rising with the wind-up to
+        /// <see cref="_telegraphGlow"/>, or black when there is none (M7-05h rule 6). A spore body
+        /// glows <see cref="Palette.SporeGlow"/> instead (JG-03b).
+        /// </summary>
+        private Color TelegraphGlow()
+        {
+            if (_telegraphRemaining <= 0f || !(_telegraphDuration > 0f))
+            {
+                return Color.black;
+            }
+
+            float t = 1f - (_telegraphRemaining / _telegraphDuration);
+            Color glow = (_sporeTelegraph ? Palette.SporeGlow : Palette.Danger) * (_telegraphGlow * t);
+            glow.a = 1f;
+
+            return glow;
         }
 
         private void TickDissolve(float dt)
@@ -545,56 +654,13 @@ namespace Soulvail.Game.Views
             scale.y = _liveScale.y * Mathf.Lerp(1f, _dissolveStretch, t);
             transform.localScale = scale;
 
-            // Both the rgb and the alpha come off the composed colour, so a body that was nearly dead
-            // fades out of the darkness it died in rather than snapping back to its archetype's
-            // colour for the half-second it takes to go.
+            // Fade from the archetype colour, whatever HP the body had on the killing blow.
             Color colour = BodyColour();
             colour.a *= 1f - t;
             SetColour(colour);
         }
 
-        /// <summary>
-        /// Darkens the body toward <see cref="Palette.EnemyDying"/> as HP falls. 1 is unhurt.
-        /// </summary>
-        /// <param name="hpFraction">
-        /// <c>EnemyDamaged.HpFraction</c> — hit points over the live maximum, after the hit. A
-        /// non-finite value is read as unhurt rather than clamped: <c>Mathf.Clamp01</c> is two
-        /// comparisons and every comparison against NaN is false, so a NaN passes straight through
-        /// both bounds and would reach the lerp (AR §18.3, and <c>Palette.Quantise</c>'s own note one
-        /// layer down).
-        /// </param>
-        private void SetDamageTint(float hpFraction)
-        {
-            float fraction = float.IsFinite(hpFraction) ? Mathf.Clamp01(hpFraction) : 1f;
-
-            _damageTint = 1f - fraction;
-
-            // Unity's == rather than `is null`: an unassigned serialized reference is a live object
-            // that only compares equal to null through the engine's operator. Guarded the way
-            // SetArchetypeLook is, so an EditMode body that never woke up still remembers the tint
-            // even though there is nothing to paint it onto.
-            if (_renderer == null)
-            {
-                return;
-            }
-
-            _block ??= new MaterialPropertyBlock();
-
-            SetColour(BodyColour());
-        }
-
-        /// <summary>
-        /// The colour the body rests at right now: the archetype's, darkened by however much health
-        /// it has lost.
-        /// </summary>
-        /// <remarks>
-        /// The one place the two terms are composed, which is what keeps the flash, the telegraph and
-        /// the dissolve written against a single value. The zero case returns
-        /// <see cref="_liveColour"/> itself rather than a lerp of it — free, and it makes
-        /// <c>Tint_FullHealthIsTheArchetypeColour</c> an identity rather than a rounding.
-        /// </remarks>
-        private Color BodyColour() =>
-            _damageTint <= 0f ? _liveColour : Color.Lerp(_liveColour, Palette.EnemyDying, _damageTint);
+        private Color BodyColour() => _liveColour;
 
         /// <remarks>
         /// The block is filled from the renderer first, so any property the material carries that
@@ -605,6 +671,26 @@ namespace Soulvail.Game.Views
         {
             _renderer.GetPropertyBlock(_block);
             _block.SetColor(_baseColorId, colour);
+            _renderer.SetPropertyBlock(_block);
+        }
+
+        /// <summary>
+        /// Writes <paramref name="colour"/> as the body's emission, <see cref="SetColour"/>'s way. A
+        /// material with emission off ignores it, which is what keeps the capsules as they were.
+        /// </summary>
+        /// <remarks>
+        /// Guarded, unlike <see cref="SetColour"/>, because it is called from the paths that run before
+        /// <c>Awake</c> — a look and a reset — where there may be no renderer or no block yet.
+        /// </remarks>
+        private void SetEmission(Color colour)
+        {
+            if (_renderer == null || _block is null)
+            {
+                return;
+            }
+
+            _renderer.GetPropertyBlock(_block);
+            _block.SetColor(_emissionColorId, colour);
             _renderer.SetPropertyBlock(_block);
         }
     }

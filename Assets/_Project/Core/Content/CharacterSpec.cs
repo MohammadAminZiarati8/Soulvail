@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Soulvail.Core.Content;
 
@@ -106,6 +107,10 @@ public sealed class CharacterSpec
     /// price of CH §3's identity axes being real, and M7's fourth class is the day it wants
     /// restructuring.
     /// </param>
+    /// <param name="volley">
+    /// The class's volley, or <see langword="null"/> for a class with none — every class but the
+    /// Ranger (RS-03b). Optional and last, for the counted reason above.
+    /// </param>
     /// <exception cref="ArgumentException">
     /// <paramref name="id"/> is <c>default(ContentId)</c>. A spec with no id cannot be looked
     /// up, cannot be saved, and would sit in the catalog under a key that
@@ -138,7 +143,12 @@ public sealed class CharacterSpec
         MinionSpec minions = null,
         KindlingSpec kindling = null,
         VeilrotSpec veilrot = null,
-        UnlockSpec unlock = null)
+        UnlockSpec unlock = null,
+        VolleySpec volley = null,
+        IReadOnlyList<ContentId> pathIds = null,
+        int pathOpensAtLevel = 0,
+        PetSpec pet = null,
+        PetSpec boar = null)
     {
         if (id.Value is null)
         {
@@ -176,6 +186,29 @@ public sealed class CharacterSpec
                 "hitIFrames must be a finite number of seconds, zero or more.");
         }
 
+        int pathCount = pathIds?.Count ?? 0;
+
+        if (pathCount == 0 ? pathOpensAtLevel != 0 : pathOpensAtLevel < 2)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(pathOpensAtLevel), "No paths means level 0; paths open at level 2 or later.");
+        }
+
+        var paths = new ContentId[pathCount];
+        var uniquePaths = new HashSet<ContentId>();
+
+        for (int i = 0; i < pathCount; i++)
+        {
+            if (pathIds[i].Value is null || !uniquePaths.Add(pathIds[i]))
+            {
+                throw new ArgumentException("Path ids must be valid and unique.", nameof(pathIds));
+            }
+
+            paths[i] = pathIds[i];
+        }
+
+        PathIds = Array.AsReadOnly(paths);
+        PathOpensAtLevel = pathOpensAtLevel;
         Id = id;
         NameKey = nameKey;
         DescriptionKey = descriptionKey;
@@ -188,13 +221,19 @@ public sealed class CharacterSpec
         Shield = shield;
         HitIFrames = hitIFrames;
         Minions = minions;
+        Pet = pet;
+        Boar = boar;
         Kindling = kindling;
         Veilrot = veilrot;
         Unlock = unlock;
+        Volley = volley;
     }
 
     /// <summary>Stable identity, e.g. <c>character.oathbound</c>.</summary>
     public ContentId Id { get; }
+
+    public IReadOnlyList<ContentId> PathIds { get; }
+    public int PathOpensAtLevel { get; }
 
     /// <summary>Localisation key for the display name — never the name itself.</summary>
     public LocKey NameKey { get; }
@@ -266,6 +305,11 @@ public sealed class CharacterSpec
     /// </remarks>
     public MinionSpec Minions { get; }
 
+    public PetSpec Pet { get; }
+
+    /// <summary>BT-07a: the class's ranged second animal, joined by <c>BoarCount</c>; null for every other class.</summary>
+    public PetSpec Boar { get; }
+
     /// <summary>
     /// The class's stacking signature, or <see langword="null"/> for a class with none. Only the
     /// Emberwright has one in V1.
@@ -288,4 +332,11 @@ public sealed class CharacterSpec
     /// fresh install</b>, not an entry in the profile (M6-09a rule 3).
     /// </remarks>
     public UnlockSpec Unlock { get; }
+
+    /// <summary>The class's volley, or <see langword="null"/> for a class with none.</summary>
+    /// <remarks>
+    /// <c>PlayerCombat</c> builds a <c>Volley</c> from this and nothing else reads it (RS-03b). Its
+    /// count is not here: <c>Volley.Every</c> starts at 0 and a node gives it one.
+    /// </remarks>
+    public VolleySpec Volley { get; }
 }

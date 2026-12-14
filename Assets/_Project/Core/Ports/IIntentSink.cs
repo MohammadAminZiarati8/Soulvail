@@ -1,6 +1,92 @@
+using System.Numerics;
 using Soulvail.Core.Run;
 
 namespace Soulvail.Core.Ports;
+
+public readonly struct PetLeapIntent
+{
+    public readonly int PetId;
+    public readonly Vector3 To;
+    public readonly float Seconds;
+
+    public PetLeapIntent(int petId, Vector3 to, float seconds)
+    {
+        PetId = petId;
+        To = to;
+        Seconds = seconds;
+    }
+}
+
+/// <summary>Collider question for a shield charge; core owns the lane and daze decisions.</summary>
+public readonly struct LaneProbeIntent
+{
+    public readonly int EnemyId;
+    public readonly Vector3 From;
+    public readonly Vector3 Direction;
+    public readonly float Reach;
+    public readonly float Radius;
+    public readonly ShardbackProbeKey Key;
+    public readonly int Lane;
+
+    public LaneProbeIntent(int enemyId, Vector3 from, Vector3 direction, float reach, float radius)
+    {
+        EnemyId = enemyId;
+        From = from;
+        Direction = direction;
+        Reach = reach;
+        Radius = radius;
+        Key = default;
+        Lane = 0;
+    }
+    public LaneProbeIntent(int enemyId, Vector3 from, Vector3 direction, float reach,
+        float radius, ShardbackProbeKey key, int lane) : this(enemyId, from, direction, reach, radius)
+    {
+        if (!key.IsValid)
+        {
+            throw new System.ArgumentException("A valid key is required.", nameof(key));
+        }
+        if (lane < 0 || lane > 3)
+        {
+            throw new System.ArgumentOutOfRangeException(nameof(lane));
+        }
+        if (!Finite(from) || !Finite(direction) || (direction.X == 0f && direction.Z == 0f))
+        {
+            throw new System.ArgumentException("Finite origin and nonzero XZ direction are required.");
+        }
+        if (!(reach > 0f) || float.IsInfinity(reach))
+        {
+            throw new System.ArgumentOutOfRangeException(nameof(reach));
+        }
+        if (!(radius > 0f) || float.IsInfinity(radius))
+        {
+            throw new System.ArgumentOutOfRangeException(nameof(radius));
+        }
+        Key = key;
+        Lane = lane;
+    }
+
+    private static bool Finite(Vector3 value) =>
+        !float.IsNaN(value.X) && !float.IsInfinity(value.X)
+        && !float.IsNaN(value.Y) && !float.IsInfinity(value.Y)
+        && !float.IsNaN(value.Z) && !float.IsInfinity(value.Z);
+}
+
+/// <summary>Collider question only. The body reports a hit point; core chooses the bind outcome.</summary>
+public readonly struct BindProbeIntent
+{
+    public BindProbeIntent(int targetId, Vector3 from, Vector3 direction, float reach)
+    {
+        TargetId = targetId;
+        From = from;
+        Direction = direction;
+        Reach = reach;
+    }
+
+    public int TargetId { get; }
+    public Vector3 From { get; }
+    public Vector3 Direction { get; }
+    public float Reach { get; }
+}
 
 /// <summary>
 /// The outbound port core writes per-tick intents to: "this is what the body should do now."
@@ -25,6 +111,12 @@ namespace Soulvail.Core.Ports;
 /// </remarks>
 public interface IIntentSink
 {
+    /// <summary>Accumulated charge lane probes, answered through IRunSession during facts.</summary>
+    void LaneProbe(in LaneProbeIntent intent);
+
+    /// <summary>Accumulated obstacle probes, answered through IRunSession during facts.</summary>
+    void BindProbe(in BindProbeIntent intent);
+
     /// <summary>
     /// Sets the player's movement intent for this tick, replacing whatever was already set.
     /// The session emits exactly one per tick; last write wins.
@@ -62,6 +154,13 @@ public interface IIntentSink
     /// </para>
     /// </remarks>
     void Charge(in ChargeIntent intent);
+
+    /// <summary>
+    /// Tells the body an enemy has thrown the player: this far, this way, over this long (JG-25b).
+    /// Written once per throw; core holds the motor for its duration, so the body may ignore every
+    /// <see cref="PlayerMove"/> until it is over.
+    /// </summary>
+    void Throw(in PlayerThrowIntent intent);
 
     /// <summary>
     /// Tells one enemy's body where to walk and where to look this tick. Written once per living
@@ -103,6 +202,10 @@ public interface IIntentSink
     /// </para>
     /// </remarks>
     void MinionMove(in EnemyMoveIntent intent);
+
+    void PetMove(in EnemyMoveIntent intent);
+
+    void PetLeap(in PetLeapIntent intent);
 
     /// <summary>
     /// Tells the body to shove an enemy: this far, this way. Written while core resolves a

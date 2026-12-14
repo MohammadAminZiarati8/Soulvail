@@ -33,7 +33,7 @@ namespace Soulvail.Game.Presentation;
 /// the ban itself, so the next static has to argue against this rather than against nothing.
 /// </para>
 /// <para>
-/// <b>Every value is opaque, and a view that wants transparency multiplies its own.</b> Alpha is 1 on
+/// <b>Except JG-10's enemy track, every value is opaque, and a view that wants transparency multiplies its own.</b> Alpha is 1 on
 /// every member by construction — <see cref="Rgb"/> is the only way a colour is made here — and
 /// <see cref="Palette"/> has no ramp, no gradient and no per-tier variant, because a palette that
 /// grew a curve would be a style system and GD §16.4 is five rows. The views that fade already own
@@ -68,14 +68,15 @@ public static class Palette
     /// <c>#22D3EE</c> — the player, and the things that keep them safe. GD §16.4.
     /// </summary>
     /// <remarks>
-    /// Read by the health bar, the threat arrows' held focus, the Bulwark shell and the Consecrate
-    /// ground. <b>It is not the only cyan in the build</b>, and that is recorded rather than tidied:
-    /// <c>ReticleView</c>, <c>FocusGlowView</c> and <c>PlayerView._swingColour</c> hold
-    /// <c>#4CE6FF</c>, a lighter cyan that predates GD §16.4's hex, and moving them here would be a
-    /// visible recolour of three world-space views rather than the refactor this file is —
-    /// <c>Palette_IsNotTheOnlyCyanInTheBuild</c> is what keeps that from being forgotten.
+    /// Read by the health bar, the threat arrows' held focus, the Bulwark shell, the Consecrate
+    /// ground, and, since UI-10b, the reticle, the focus glow and the swing arc. <b>It is the only
+    /// player cyan in the build</b>: <c>Palette_IsTheOnlyPlayerCyanInTheBuild</c> fails a serialized
+    /// copy of it, or of the older <c>#4CE6FF</c>, under <c>Prefabs/</c> or <c>Scenes/</c>.
     /// </remarks>
     public static readonly Color Player = Rgb(0x22, 0xD3, 0xEE);
+
+    /// <summary>Near-white, cool wind on an ordinary Ranger arrow (RS-08c).</summary>
+    public static readonly Color Wind = Rgb(0xE5, 0xF5, 0xFA);
 
     /// <summary>
     /// <c>#FF4A1F</c> — GD §16.4's saturated red-orange. <em>Danger, and nothing else, ever.</em>
@@ -184,6 +185,30 @@ public static class Palette
     public static readonly Color PlayerBlocked = new Color(0.78f, 0.98f, 1f, 1f);
 
     /// <summary>
+    /// <c>#A5F3FC</c> — the health bar's ghost: the health that was there a moment ago (UI-01b).
+    /// </summary>
+    /// <remarks>
+    /// <b>Pale cyan, and not the gold it was dressed in from M1-17 to UI-01b</b>, because GD §16.4's
+    /// gold means rewards and a band of it across the player's own bar said <em>"you gained
+    /// something"</em> at the moment they lost it. Its own member rather than <see cref="PlayerBlocked"/>
+    /// again: the ghost and the blocked flash can be on the bar at once, and the flash has to be the
+    /// brighter of the two to be seen.
+    /// </remarks>
+    public static readonly Color PlayerGhost = Rgb(0xA5, 0xF3, 0xFC);
+
+    /// <summary>
+    /// <c>#0E7490</c> — the deep end of the health bar's low-health beat, below a quarter (UI-01b).
+    /// </summary>
+    /// <remarks>
+    /// <b>A darker cyan, never a warmer one.</b> The owner's word for the low state is that it
+    /// <em>"must never turn red-orange"</em>, and GD §16.4 would say the same without being asked: a
+    /// health bar in <see cref="Danger"/> would read as a telegraph on the player's own row. So the
+    /// bar beats between <see cref="Player"/> and this, and a colour it passes through is a mix of two
+    /// cyans.
+    /// </remarks>
+    public static readonly Color PlayerLow = Rgb(0x0E, 0x74, 0x90);
+
+    /// <summary>
     /// M3-11b's healing ground. A safe thing, so <see cref="Player"/>'s family — and today its exact
     /// value, which is what <c>VFX_ConsecrateZone.prefab</c> was dressed with.
     /// </summary>
@@ -198,34 +223,16 @@ public static class Palette
     public static readonly Color HitFlash = Rgb(0xFF, 0xFF, 0xFF);
 
     /// <summary>
-    /// <c>#3B2422</c> — where an enemy's body is heading as its hit points run out (M3-13b). A dark,
-    /// low-saturation maroon, and deliberately <em>not</em> <see cref="Danger"/>.
+    /// <c>#D4F8FF</c> — the Puffball's wind-up glow, cyan-white, where every other body's is
+    /// <see cref="Danger"/> (JG-03b).
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// <b>GD §16.2 and GD §16.4 disagree about this and §16.4 wins.</b> §16.2 says a dying body
-    /// <em>"darkens and shifts toward red"</em>; §16.4 reserves saturated red-orange for danger
-    /// <em>"for nothing else, ever."</em> A Husk at 20 % HP drawn in the telegraph colour would be the
-    /// worst readability bug this project could ship, and <c>EnemyHitFeedback</c> has already made
-    /// this call once — its telegraph is a <em>shape</em> change for exactly this reason. So the body
-    /// darkens toward red without ever arriving at the reserved one. <b>The contradiction is flagged
-    /// for the owner rather than edited</b> (M3-02a rule 7's precedent); M3-15 resolves it.
-    /// </para>
-    /// <para>
-    /// <b>Red is the whole of the margin, and that is a fact about the shipped archetypes rather than
-    /// about this value.</b> The Bloater ships at <c>(0.639, 0.341, 0.220)</c>, whose green is 0.051
-    /// from <see cref="Danger"/>'s and whose blue is 0.098 from it — <em>before</em> any tint is
-    /// applied. As hp falls its green crosses <see cref="Danger"/>'s exactly and its blue converges to
-    /// 0.012 away, so neither channel can carry a distance claim. Red can: it lerps monotonically
-    /// between each archetype's red and the 0.231 here, and the worst case over all three archetypes
-    /// at every step is the Bloater at full health, 0.361 away from <see cref="Danger"/>'s 1.0.
-    /// <c>Tint_NeverApproachesDanger</c> is therefore written as <em>not all three channels within
-    /// 0.15</em>, which is a claim about a colour being the danger colour; <em>no channel within
-    /// 0.15</em> would be a claim about coincidence, and it is red on a Bloater standing at full
-    /// health in the build that exists.
-    /// </para>
+    /// <b>The one telegraph not in danger's colour, by the owner's ruling of 2026-10-22</b>: the cap
+    /// glows cyan-white as it swells. GD §16.4 gives telegraphs red-orange, and the blast ring the burst
+    /// draws still is; this is the body's own glow. A member here rather than a colour on the prefab, so
+    /// the exception is named once and <c>EnemyHitFeedback._sporeTelegraph</c> is a switch, not a value.
     /// </remarks>
-    public static readonly Color EnemyDying = Rgb(0x3B, 0x24, 0x22);
+    public static readonly Color SporeGlow = Rgb(0xD4, 0xF8, 0xFF);
 
     /// <summary>
     /// <c>#CCC4B7</c> — the boss's own bar across the top of the screen (M4-04). <see cref="Neutral"/>
@@ -252,11 +259,11 @@ public static class Palette
     /// <para>
     /// <b>A separate member was necessary rather than tidy, and that is a fact about what is already
     /// taken.</b> <see cref="Neutral"/> itself is spoken for on an enemy <em>body</em> twice over —
-    /// M3-13b's health-bar fill and M4-03's invulnerable-beat shell — and <see cref="EnemyDying"/> is
-    /// the third thing on one. A boss's bar drawn in any of those would say <em>"an ordinary
-    /// enemy"</em> in the one place GD §16.2 wants <em>"the fight you are in"</em>. <c>BossBarView</c>
-    /// reads this for the fill and <see cref="Neutral"/> for the seams between segments, which is the
-    /// contrast that makes a mark legible on a filled bar.
+    /// M3-13b's health-bar fill and M4-03's invulnerable-beat shell. A boss's bar drawn in either
+    /// would say <em>"an ordinary enemy"</em> in the one place GD §16.2 wants <em>"the fight you
+    /// are in"</em>. <c>BossBarView</c>
+    /// reads this for the fill. Its seams were <see cref="Neutral"/> until UI-01f, when they became the
+    /// art's own dark pills, drawn untinted — the same contrast, drawn in.
     /// </para>
     /// </remarks>
     public static readonly Color Boss = Rgb(0xCC, 0xC4, 0xB7);
@@ -274,6 +281,83 @@ public static class Palette
     /// colour's — which is this file's alpha rule (see the class remarks) seen from the other side.
     /// </remarks>
     public static readonly Color HeldFocus = Rgb(0x22, 0xD3, 0xEE);
+
+    // ---- The HUD's art (UI-01). -----------------------------------------------------------------
+
+    /// <summary>
+    /// <c>#0F1419</c> — the outline on every HUD word and number, and the art's own ink (UI-01a).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>The one colour the new art and the code have to agree on.</b> Every piece Gemini drew for
+    /// the HUD is outlined in a near-black, and <c>UI_v2/compose.py</c> strokes the mockup's words in
+    /// exactly this value. <c>LilitaOne_SDF</c>'s material carries it as both its outline and its
+    /// shadow, so a number drawn over a frame is outlined in the frame's own ink — which is why it
+    /// is a member rather than a colour typed into a material, and why <c>HudArtTests</c> reads the
+    /// material back against it.
+    /// </para>
+    /// <para>
+    /// <b>It is <em>everything else</em> in GD §16.4's sense</b>: not the player, not a reward, not
+    /// the Veil, and nowhere near <see cref="Danger"/>. A view that wants it translucent — the skill
+    /// row's cooldown shade — multiplies its own alpha, the class remarks' rule.
+    /// </para>
+    /// </remarks>
+    public static readonly Color Ink = Rgb(0x0F, 0x14, 0x19);
+
+    /// <summary>Light enemy health fill (JG-10).</summary>
+    public static readonly Color EnemyBar = Rgb(0xE8, 0xE2, 0xD6);
+
+    /// <summary>The health just lost (JG-10).</summary>
+    public static readonly Color EnemyBarGhost = Rgb(0xFF, 0xFF, 0xFF);
+
+    /// <summary>Ink at 85% opacity behind enemy health (JG-10).</summary>
+    public static readonly Color EnemyBarTrack = new Color(Ink.r, Ink.g, Ink.b, 0.85f);
+
+    /// <summary>
+    /// A palette colour as a mesh's vertex colour: a material's colour is converted from sRGB in a
+    /// linear project, a vertex colour is not, so without this a vertex-coloured
+    /// <see cref="Danger"/> draws salmon (JG-13g).
+    /// </summary>
+    public static Color Vertex(Color colour) =>
+        QualitySettings.activeColorSpace == ColorSpace.Linear ? colour.linear : colour;
+
+    /// <summary><c>#5E7D2B</c> — Mother Pitcher's body green (<c>M_SeedPod</c>'s): her spray's goo (JG-13g).</summary>
+    public static readonly Color MotherGoo = Rgb(0x5E, 0x7D, 0x2B);
+
+    /// <summary><c>#CCE060</c> — Mother Pitcher's chartreuse rim: the acid sheen on her goo (JG-13g).</summary>
+    public static readonly Color MotherAcid = Rgb(0xCC, 0xE0, 0x60);
+
+    /// <summary>
+    /// <c>#FFFFFF</c> — every number on the top band: the health, the level, the wave (UI-01b).
+    /// </summary>
+    /// <remarks>
+    /// <b>The same white as <see cref="HitFlash"/>, and a member of its own</b> — <see cref="Heal"/>'s
+    /// argument: a meaning, not a value. The day the owner wants the band's numbers a shade warmer,
+    /// the hit flash must not warm with them.
+    /// </remarks>
+    public static readonly Color HudText = Rgb(0xFF, 0xFF, 0xFF);
+
+    /// <summary>
+    /// <c>#CCC4B7</c> — a caption on the band: the <em>STAGE</em> over the wave (UI-01d).
+    /// </summary>
+    /// <remarks>
+    /// GD §16.4's <em>everything else</em>, at the brightness a word on a dark pill needs, which is
+    /// <see cref="Boss"/>'s value and <see cref="Heal"/>'s argument for a member of its own: a
+    /// caption and a boss's bar are two meanings, and the day one moves the other must not.
+    /// </remarks>
+    public static readonly Color HudCaption = Rgb(0xCC, 0xC4, 0xB7);
+
+    /// <summary>
+    /// <c>#4ADE80</c> — a point to spend: the green count on the level star (UI-03b).
+    /// </summary>
+    /// <remarks>
+    /// <b>A green, and never the red-orange.</b> GD §16.4 gives a banked point no colour of its own, so it
+    /// is <em>everything else</em> in the one hue the band does not use: not the player's cyan, not the
+    /// reward gold, not the Veil's violet, and nowhere near <see cref="Danger"/>, which means a
+    /// telegraph and nothing else. A member of its own, <see cref="Heal"/>'s argument: a meaning,
+    /// not a value.
+    /// </remarks>
+    public static readonly Color Available = Rgb(0x4A, 0xDE, 0x80);
 
     /// <summary>
     /// True when <paramref name="colour"/> is GD §16.4's reserved danger colour. How the

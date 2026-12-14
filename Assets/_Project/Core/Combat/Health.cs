@@ -200,6 +200,12 @@ public sealed class Health
     public float GrantedShield => _granted.Total;
 
     /// <summary>
+    /// What <paramref name="source"/>'s grant still holds — zero for a source holding nothing.
+    /// BT-08's Bond Barrier reads its own remainder through this.
+    /// </summary>
+    public float GrantedShieldOf(object source) => _granted.Of(source);
+
+    /// <summary>
     /// HP has reached zero. Spelled as the negation of "alive" so that a maximum which somehow
     /// went non-finite reads as dead — loudly wrong — rather than as permanently unkillable.
     /// </summary>
@@ -237,6 +243,9 @@ public sealed class Health
     /// <param name="now">Simulated run time, in seconds.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="now"/> is NaN or infinite.</exception>
     public DamageResult ApplyDamage(float amount, float now)
+        => ApplyDamage(amount, now, ignoreExternalInvulnerability: false);
+
+    internal DamageResult ApplyDamage(float amount, float now, bool ignoreExternalInvulnerability)
     {
         _now = FiniteTime(now);
 
@@ -250,7 +259,7 @@ public sealed class Health
             return DamageResult.None;
         }
 
-        if (IsInvulnerable)
+        if ((_externalInvulnerable && !ignoreExternalInvulnerability) || _now < _iFramesUntil)
         {
             return new DamageResult(0f, 0f, blocked: true, killed: false);
         }
@@ -318,6 +327,45 @@ public sealed class Health
         // finish it" rather than "was it already over".
         return new DamageResult(toShield, toHp, blocked: false, killed: IsDead);
     }
+
+    /// <summary>
+    /// Damage over time: refused while externally invulnerable, otherwise spent like a hit but never
+    /// checked against, or starting, hit i-frames. Shields absorb it and it can kill.
+    /// </summary>
+    public DamageResult ApplyPulse(float amount, float now)
+    {
+        _now = FiniteTime(now);
+
+        if (IsDead || !(amount > 0f))
+        {
+            return DamageResult.None;
+        }
+
+        if (_externalInvulnerable)
+        {
+            return new DamageResult(0f, 0f, blocked: true, killed: false);
+        }
+
+        float toGranted = _granted.Spend(amount);
+        float toShield = 0f;
+        if (_shieldCurrent > 0f)
+        {
+            toShield = MathF.Min(_shieldCurrent, amount - toGranted);
+            _shieldCurrent -= toShield;
+        }
+
+        float toHp = MathF.Min(_current, amount - toGranted - toShield);
+        _current = MathF.Max(0f, _current - toHp);
+        _shieldCurrent = MathF.Max(0f, _shieldCurrent);
+        if (toGranted + toShield + toHp > 0f)
+        {
+            _lastDamageAt = now;
+        }
+
+        return new DamageResult(toShield, toHp, blocked: false, killed: IsDead);
+    }
+
+    internal bool IsExternallyInvulnerable => _externalInvulnerable;
 
     /// <summary>
     /// Restores HP up to the live maximum and reports how much actually went in — which is what

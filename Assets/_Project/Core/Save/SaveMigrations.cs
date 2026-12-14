@@ -214,7 +214,103 @@ public static class SaveMigrations
                 Array.Empty<ContentId>());
         }
 
+        if (version < 5)
+        {
+            // v5 expands the manual identity list from four slots to six arc circles.
+            current = new RunSnapshot(5, current.ModeId, current.CharacterId, current.Seed,
+                current.StageIndex, current.Random, current.PlayerHp, current.PlayerShield,
+                current.RunTime, current.WrittenAt, current.Level, current.Xp,
+                current.PendingLevelUps, current.TakenNodeIds, current.ManualSkillIds,
+                current.Economy, current.BanishedNodeIds, current.PactedNodeIds, current.OrdealIds);
+        }
+
+        if (version < 6)
+        {
+            // v6: BT-01 turned the Beastmaster's Third Axe into Swift Hands. Same node, new id, so
+            // a run that took it keeps it under its new name; every other id is left alone.
+            current = new RunSnapshot(6, current.ModeId, current.CharacterId, current.Seed,
+                current.StageIndex, current.Random, current.PlayerHp, current.PlayerShield,
+                current.RunTime, current.WrittenAt, current.Level, current.Xp,
+                current.PendingLevelUps, Renamed(current.TakenNodeIds), Renamed(current.ManualSkillIds),
+                current.Economy, Renamed(current.BanishedNodeIds), Renamed(current.PactedNodeIds),
+                current.OrdealIds);
+        }
+
+        if (version < 7)
+        {
+            // v7: BT-06b put Frenzy in Stampede's Lv-20 slot. Same three ranks, new ids, so a run
+            // holding Stampede ranks loads holding the same Frenzy ranks.
+            current = new RunSnapshot(7, current.ModeId, current.CharacterId, current.Seed,
+                current.StageIndex, current.Random, current.PlayerHp, current.PlayerShield,
+                current.RunTime, current.WrittenAt, current.Level, current.Xp,
+                current.PendingLevelUps, Frenzied(current.TakenNodeIds), Frenzied(current.ManualSkillIds),
+                current.Economy, Frenzied(current.BanishedNodeIds), Frenzied(current.PactedNodeIds),
+                current.OrdealIds);
+        }
+
+        if (version < 8)
+        {
+            // v8: BT-07b put Boar in Pack Tactics' Lv-14 slot. Same three ranks, new ids, so a run
+            // holding Pack Tactics ranks loads holding the same Boar ranks.
+            current = new RunSnapshot(8, current.ModeId, current.CharacterId, current.Seed,
+                current.StageIndex, current.Random, current.PlayerHp, current.PlayerShield,
+                current.RunTime, current.WrittenAt, current.Level, current.Xp,
+                current.PendingLevelUps, Boared(current.TakenNodeIds), Boared(current.ManualSkillIds),
+                current.Economy, Boared(current.BanishedNodeIds), Boared(current.PactedNodeIds),
+                current.OrdealIds);
+        }
+
         return current;
+    }
+
+    private static IReadOnlyList<ContentId> Boared(IReadOnlyList<ContentId> ids)
+    {
+        if (ids is null)
+        {
+            return ids;
+        }
+
+        var renamed = new ContentId[ids.Count];
+        for (int i = 0; i < ids.Count; i++)
+        {
+            ContentId id = ids[i];
+            renamed[i] = id == PackTactics ? Boar : id == PackTactics2 ? Boar2 : id == PackTactics3 ? Boar3 : id;
+        }
+
+        return renamed;
+    }
+
+    private static IReadOnlyList<ContentId> Frenzied(IReadOnlyList<ContentId> ids)
+    {
+        if (ids is null)
+        {
+            return ids;
+        }
+
+        var renamed = new ContentId[ids.Count];
+        for (int i = 0; i < ids.Count; i++)
+        {
+            ContentId id = ids[i];
+            renamed[i] = id == Stampede ? Frenzy : id == Stampede2 ? Frenzy2 : id == Stampede3 ? Frenzy3 : id;
+        }
+
+        return renamed;
+    }
+
+    private static IReadOnlyList<ContentId> Renamed(IReadOnlyList<ContentId> ids)
+    {
+        if (ids is null)
+        {
+            return ids;
+        }
+
+        var renamed = new ContentId[ids.Count];
+        for (int i = 0; i < ids.Count; i++)
+        {
+            renamed[i] = ids[i] == ThirdAxe ? SwiftHands : ids[i];
+        }
+
+        return renamed;
     }
 
     /// <summary>
@@ -257,7 +353,11 @@ public static class SaveMigrations
                 shards: 0,
                 Array.Empty<ContentId>(),
                 Array.Empty<ContentId>(),
-                locale: string.Empty);
+                locale: string.Empty,
+                Array.Empty<ContentId>(),
+                Array.Empty<ModeBest>(),
+                default,
+                default);
         }
 
         // **v2 → v3: a player who has never been paid for dying.** A v2 profile was written by a
@@ -282,7 +382,11 @@ public static class SaveMigrations
                 shards: 0,
                 Array.Empty<ContentId>(),
                 Array.Empty<ContentId>(),
-                locale: string.Empty);
+                locale: string.Empty,
+                Array.Empty<ContentId>(),
+                Array.Empty<ModeBest>(),
+                default,
+                default);
         }
 
         // **v3 → v4: a player who owns what their build let them pick — and the one step in this
@@ -311,7 +415,32 @@ public static class SaveMigrations
                 current.Shards,
                 GrandfatheredCharacterIds,
                 Array.Empty<ContentId>(),
-                locale: string.Empty);
+                locale: string.Empty,
+                Array.Empty<ContentId>(),
+                Array.Empty<ModeBest>(),
+                default,
+                default);
+        }
+
+        // **v4 → v5: a player who has finished no place and picked nothing.** v4 had no places to
+        // finish — the campaign's "choose a place" shape arrived with v5 — so empty lists and no
+        // picks are the truth about every v4 install rather than a default standing in for an
+        // unknown. Every v4 field is kept exactly as it was read, which is the Shards rule again:
+        // the step adds, it never rebuilds what the player already earned.
+        if (version < 5)
+        {
+            current = new PlayerProfile(
+                5,
+                current.HapticsEnabled,
+                current.SeenFirstActiveHint,
+                current.Shards,
+                current.UnlockedCharacterIds,
+                current.MetArchetypeIds,
+                current.Locale,
+                Array.Empty<ContentId>(),
+                Array.Empty<ModeBest>(),
+                default,
+                default);
         }
 
         return current;
@@ -324,6 +453,21 @@ public static class SaveMigrations
     /// A read-only array, so the one instance can be handed to every migrated profile; the
     /// profile's constructor copies it regardless.
     /// </remarks>
+    private static readonly ContentId ThirdAxe = new("skill.beastmaster.third-axe");
+    private static readonly ContentId SwiftHands = new("skill.beastmaster.swift-hands");
+    private static readonly ContentId Stampede = new("skill.packleader.stampede");
+    private static readonly ContentId Stampede2 = new("skill.packleader.stampede-2");
+    private static readonly ContentId Stampede3 = new("skill.packleader.stampede-3");
+    private static readonly ContentId Frenzy = new("skill.packleader.frenzy");
+    private static readonly ContentId Frenzy2 = new("skill.packleader.frenzy-2");
+    private static readonly ContentId Frenzy3 = new("skill.packleader.frenzy-3");
+    private static readonly ContentId PackTactics = new("skill.packleader.pack-tactics");
+    private static readonly ContentId PackTactics2 = new("skill.packleader.pack-tactics-2");
+    private static readonly ContentId PackTactics3 = new("skill.packleader.pack-tactics-3");
+    private static readonly ContentId Boar = new("skill.packleader.boar");
+    private static readonly ContentId Boar2 = new("skill.packleader.boar-2");
+    private static readonly ContentId Boar3 = new("skill.packleader.boar-3");
+
     private static readonly IReadOnlyList<ContentId> GrandfatheredCharacterIds =
         Array.AsReadOnly(new[] { new ContentId("character.gravecaller") });
 }

@@ -41,7 +41,9 @@ namespace Soulvail.Core.Effects;
 /// <c>ChargeSkill.PoolDuration</c>, deferred by M6-07a rule 4 and M6-07b rule 11 until the
 /// Emberwright's tree named them. <b>They are the first members a run may not have</b> — an
 /// Oathbound has no Kindling and a Charge leaves no pool — so <see cref="PlayerStats.Has"/> answers
-/// for the run rather than for the enum (M6-08 rule 8).
+/// for the run rather than for the enum (M6-08 rule 8). <b>RS-03b's three volley numbers are the
+/// same kind</b>: only a class that authors a volley has them, and since RS-03b
+/// <c>RunSession.Start</c> asks <see cref="PlayerStats.Has"/> of the class's own tree as well.
 /// </para>
 /// <para>
 /// <b>What is still deliberately not here</b>, each with the task that would claim it and the
@@ -163,6 +165,124 @@ public enum PlayerStat
 
     /// <summary>How long a Blink's fire pool burns — <c>ChargeSkill.PoolDuration</c>.</summary>
     PoolDuration,
+
+    /// <summary>
+    /// Whether the class may attack while it moves — <c>PlayerCombat.FireWhileMoving</c>. Base 1
+    /// for a class that fires on the move, 0 for one that holds fire; above 0.5 means it may.
+    /// </summary>
+    /// <remarks>
+    /// <b>A switch spelled as a number, deliberately</b> (RS-03a rule 1). The Ranger's running shot
+    /// is to be a skill, and a skill that is one <c>ModifyStat(FireWhileMoving, Flat, +1)</c> needs
+    /// no new code. Every class has it, so <see cref="PlayerStats.Has"/> is true for every run.
+    /// </remarks>
+    FireWhileMoving,
+
+    /// <summary>
+    /// How many ordinary shots come before a volley — <c>Volley.Every</c>. Base <b>0</b>, so only
+    /// <see cref="ModifierKind.Flat"/> can give a class its first volley. <b>Only a class with a volley
+    /// has one</b> (RS-03b); see <see cref="PlayerStats.Has"/>.
+    /// </summary>
+    VolleyEvery,
+
+    /// <summary>How many arrows a volley looses — <c>Volley.Arrows</c>.</summary>
+    VolleyArrows,
+
+    /// <summary>Each volley arrow's damage, as a multiple of a shot's — <c>Volley.Damage</c>.</summary>
+    VolleyDamage,
+
+    SteadyAimPerStack,
+    SteadyAimStopCrit,
+    SteadyAimGuard,
+    EagleEyeFarBonus,
+    SteadyAimMaxStacks,
+    RainDamage,
+    RainRadius,
+    RainSlow,
+    BindStun,
+    SnareRoot,
+    SnareDamage,
+    KillshotExecute,
+    KillshotDamage,
+
+    /// <summary>Rate multiplier for an attack started on the move.</summary>
+    MovingFireRate,
+
+    /// <summary>Fractional move speed bonus during Hit and Run.</summary>
+    HitSpeedBurst,
+
+    /// <summary>Fractional arrow damage bonus per recent metre travelled.</summary>
+    MomentumPerMetre,
+
+    RicochetHits,
+    RicochetDamage,
+    MovementSkillCharges,
+    RollGuardSeconds,
+    WhirlwindArrows,
+    WhirlwindRings,
+
+    StormRunSeconds,
+    StormRunDamage,
+    MirrorImageShades,
+    MirrorImageSeconds,
+    EchoEvery,
+    EchoDamage,
+
+    /// <summary>Seconds a roll decoy stands. Zero disables the decoy.</summary>
+    DecoySeconds,
+
+    /// <summary>Minimum seconds between decoy drops.</summary>
+    DecoyInterval,
+
+    /// <summary>Weapon damage multiplier on shade expiry. Zero disables the burst.</summary>
+    FadeBurst,
+
+    /// <summary>Fraction of move speed lost to Fading Burst. Zero disables the slow.</summary>
+    FadeBurstSlow,
+
+    CrossfireShades,
+    CrossfireDamage,
+
+    HallShades,
+    HallSeconds,
+    HallDamage,
+    AxeCarry,
+    AxeReturnDamage,
+    PetHeelRegen,
+    PetReturnAt,
+    PetRescueSeconds,
+    PetBiteStunEvery,
+    PetBiteStunSeconds,
+    AxeReturnSlow,
+    SwapRoarSlow,
+    PackHounds,
+    PackShare,
+    HowlHeal,
+    /// <summary>Retired by BT-06a: Howl heals only, nothing reads it. Kept so ordinals hold.</summary>
+    HowlSeconds,
+    /// <summary>Retired by BT-07a with Pack Tactics: nothing reads it. Kept so ordinals hold.</summary>
+    PackTactics,
+    /// <summary>Retired by BT-07a with Pack Tactics: nothing reads it. Kept so ordinals hold.</summary>
+    PackTacticsSlow,
+    PetDamageTaken,
+    HawkSeconds,
+    HawkDiveInterval,
+    /// <summary>Retired by BT-06c with Stampede: nothing reads it. Kept so ordinals hold.</summary>
+    StampedeBoars,
+    /// <summary>Retired by BT-06c with Stampede: nothing reads it. Kept so ordinals hold.</summary>
+    StampedeDamage,
+    /// <summary>Retired by BT-06c with Stampede: nothing reads it. Kept so ordinals hold.</summary>
+    StampedeHalfWidth,
+    FrenzySeconds,
+    FrenzyBonus,
+    BoarCount,
+    SpitDamage,
+    SpitSlow,
+
+    /// <summary>BT-08: Bond Barrier as a fraction of max HP, on the movement skill.</summary>
+    SwapBarrier,
+
+    /// <summary>BT-08: metres a broken Bond Barrier shoves non-bosses within 3 m.</summary>
+    SwapBarrierShove,
 }
 
 /// <summary>
@@ -201,6 +321,60 @@ public sealed class PlayerStats : IStatBlock
     private readonly PlayerMotor _motor;
     private readonly LevelTracker _progression;
 
+    /// <summary>Extra fraction of Rain's weapon damage per pulse.</summary>
+    public Stat RainDamage { get; } = new(0f);
+
+    /// <summary>Extra metres of Rain radius.</summary>
+    public Stat RainRadius { get; } = new(0f);
+
+    /// <summary>Enemy slow fraction refreshed by Rain pulses; zero until rank three.</summary>
+    public Stat RainSlow { get; } = new(0f);
+
+    /// <summary>Extra seconds for a Binding Shot with an enemy or obstacle anchor.</summary>
+    public Stat BindStun { get; } = new(0f);
+
+    /// <summary>Extra root seconds snapshotted when a snare is placed.</summary>
+    public Stat SnareRoot { get; } = new(0f);
+
+    /// <summary>Additive weapon-damage fraction snapshotted when a snare is placed.</summary>
+    public Stat SnareDamage { get; } = new(0f);
+
+    public Stat KillshotExecute { get; } = new(0f);
+    public Stat KillshotDamage { get; } = new(0f);
+
+    public Stat RicochetHits { get; } = new(3f);
+    public Stat RicochetDamage { get; } = new(0f);
+
+    public Stat WhirlwindArrows { get; } = new(12f);
+    public Stat WhirlwindRings { get; } = new(2f);
+    public Stat MirrorImageShades { get; } = new(1f);
+    public Stat MirrorImageSeconds { get; } = new(6f);
+    public Stat StormRunSeconds { get; } = new(6f);
+    public Stat StormRunDamage { get; } = new(0f);
+
+    public Stat CrossfireShades { get; } = new(2f);
+    public Stat CrossfireDamage { get; } = new(0f);
+
+    public Stat HallShades { get; } = new(4f);
+    public Stat HallSeconds { get; } = new(5f);
+    public Stat HallDamage { get; } = new(0f);
+    public Stat AxeCarry { get; }
+    public Stat AxeReturnDamage { get; } = new(1f);
+    public Stat AxeReturnSlow { get; } = new(0f);
+    public Stat HowlHeal { get; } = new(0.2f);
+    public Stat HowlSeconds { get; } = new(4f);
+    public Stat HawkSeconds { get; } = new(8f);
+    public Stat HawkDiveInterval { get; } = new(1.5f);
+    public Stat StampedeBoars { get; } = new(6f);
+    public Stat StampedeDamage { get; } = new(1f);
+    public Stat StampedeHalfWidth { get; } = new(1.5f);
+    public Stat FrenzySeconds { get; } = new(8f);
+    public Stat FrenzyBonus { get; } = new(0.3f);
+
+    internal int EnemyCapacity => _combat.EnemyCapacity;
+
+    internal HitAndRun HitAndRun => _combat.HitAndRun;
+
     /// <summary>Whether this run's movement skill leaves a fire pool — a Blink, and nothing else.</summary>
     /// <remarks>
     /// Read off the pool's <em>base</em> once, here, rather than off a kind nothing exposes:
@@ -225,6 +399,7 @@ public sealed class PlayerStats : IStatBlock
         _motor = motor ?? throw new ArgumentNullException(nameof(motor));
         _progression = progression ?? throw new ArgumentNullException(nameof(progression));
         _leavesPool = combat.Charge.PoolDuration.Base > 0f;
+        AxeCarry = new Stat(combat.BaseAxeCarry);
     }
 
     /// <summary>
@@ -243,11 +418,28 @@ public sealed class PlayerStats : IStatBlock
     {
         return stat switch
         {
+            PlayerStat.RainDamage => RainDamage,
+            PlayerStat.RainRadius => RainRadius,
+            PlayerStat.RainSlow => RainSlow,
+            PlayerStat.BindStun => BindStun,
+            PlayerStat.SnareRoot => SnareRoot,
+            PlayerStat.SnareDamage => SnareDamage,
+            PlayerStat.KillshotExecute => KillshotExecute,
+            PlayerStat.KillshotDamage => KillshotDamage,
+            PlayerStat.SteadyAimStopCrit => _combat.SteadyAim.StopCrit,
+            PlayerStat.SteadyAimPerStack => _combat.SteadyAim.PerStack,
+            PlayerStat.EagleEyeFarBonus => _combat.EagleEye.FarBonus,
+            PlayerStat.SteadyAimGuard => _combat.SteadyAim.Guard,
+            PlayerStat.SteadyAimMaxStacks => _combat.SteadyAim.MaxStacks,
             PlayerStat.MaxHp => _combat.Health.MaxHp,
             PlayerStat.WeaponDamage => _combat.Weapon.Damage,
             PlayerStat.FireRate => _combat.Weapon.FireRate,
             PlayerStat.MoveSpeed => _motor.Speed,
             PlayerStat.MovementSkillCooldown => _combat.Charge.Cooldown,
+            PlayerStat.MovementSkillCharges => _combat.Charge.BonusCharges,
+            PlayerStat.RollGuardSeconds => _combat.Charge.RollGuardSeconds,
+            PlayerStat.SwapBarrier => _combat.Charge.Barrier,
+            PlayerStat.SwapBarrierShove => _combat.Charge.BarrierShove,
             PlayerStat.XpGain => _progression.XpGain,
             PlayerStat.WeaponRange => _combat.Weapon.Range,
             PlayerStat.WeaponConeAngle => _combat.Weapon.ConeAngleDeg,
@@ -258,6 +450,44 @@ public sealed class PlayerStats : IStatBlock
             PlayerStat.KindlingMaxStacks => RequireKindling(stat).MaxStacks,
             PlayerStat.PoolDamage => RequirePool(stat).PoolDamagePerPulse,
             PlayerStat.PoolDuration => RequirePool(stat).PoolDuration,
+            PlayerStat.FireWhileMoving => _combat.FireWhileMoving,
+            PlayerStat.MovingFireRate => _combat.MovingFireRate,
+            PlayerStat.HitSpeedBurst => HitAndRun.HitSpeedBurst,
+            PlayerStat.MomentumPerMetre => HitAndRun.MomentumPerMetre,
+            PlayerStat.RicochetHits => RicochetHits,
+            PlayerStat.RicochetDamage => RicochetDamage,
+            PlayerStat.WhirlwindArrows => WhirlwindArrows,
+            PlayerStat.WhirlwindRings => WhirlwindRings,
+            PlayerStat.MirrorImageShades => MirrorImageShades,
+            PlayerStat.MirrorImageSeconds => MirrorImageSeconds,
+            PlayerStat.EchoEvery => _combat.EchoEvery,
+            PlayerStat.EchoDamage => _combat.EchoDamage,
+            PlayerStat.DecoySeconds => _combat.DecoySeconds,
+            PlayerStat.DecoyInterval => _combat.DecoyInterval,
+            PlayerStat.FadeBurst => _combat.FadeBurst,
+            PlayerStat.FadeBurstSlow => _combat.FadeBurstSlow,
+            PlayerStat.CrossfireShades => CrossfireShades,
+            PlayerStat.CrossfireDamage => CrossfireDamage,
+            PlayerStat.HallShades => HallShades,
+            PlayerStat.HallSeconds => HallSeconds,
+            PlayerStat.HallDamage => HallDamage,
+            PlayerStat.AxeCarry => AxeCarry,
+            PlayerStat.AxeReturnDamage => AxeReturnDamage,
+            PlayerStat.AxeReturnSlow => AxeReturnSlow,
+            PlayerStat.HowlHeal => HowlHeal,
+            PlayerStat.HowlSeconds => HowlSeconds,
+            PlayerStat.HawkSeconds => HawkSeconds,
+            PlayerStat.HawkDiveInterval => HawkDiveInterval,
+            PlayerStat.StampedeBoars => StampedeBoars,
+            PlayerStat.StampedeDamage => StampedeDamage,
+            PlayerStat.StampedeHalfWidth => StampedeHalfWidth,
+            PlayerStat.FrenzySeconds => FrenzySeconds,
+            PlayerStat.FrenzyBonus => FrenzyBonus,
+            PlayerStat.StormRunSeconds => StormRunSeconds,
+            PlayerStat.StormRunDamage => StormRunDamage,
+            PlayerStat.VolleyEvery => RequireVolley(stat).Every,
+            PlayerStat.VolleyArrows => RequireVolley(stat).Arrows,
+            PlayerStat.VolleyDamage => RequireVolley(stat).Damage,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(stat),
                 stat,
@@ -271,10 +501,12 @@ public sealed class PlayerStats : IStatBlock
     /// <inheritdoc/>
     /// <remarks>
     /// <para>
-    /// <b>A question about this run, not about the enum</b> (M6-08 rule 8). Eleven members every
-    /// player has; <see cref="PlayerStat.ContactDamage"/>, which none has; and four that depend on
+    /// <b>A question about this run, not about the enum</b> (M6-08 rule 8). Twelve members every
+    /// player has, RS-03a's <see cref="PlayerStat.FireWhileMoving"/> the twelfth;
+    /// <see cref="PlayerStat.ContactDamage"/>, which none has; and seven that depend on
     /// the class — the two Kindling numbers on whether <c>PlayerCombat.Kindling</c> exists, the two
-    /// pool numbers on whether the movement skill is a Blink.
+    /// pool numbers on whether the movement skill is a Blink, and RS-03b's three volley numbers on
+    /// whether <c>PlayerCombat.Volley</c> exists.
     /// </para>
     /// <para>
     /// <c>SplashFlow</c> asks it of a borrowed branch before the player may take one, which is what
@@ -286,11 +518,28 @@ public sealed class PlayerStats : IStatBlock
     {
         return stat switch
         {
+            PlayerStat.RainDamage => true,
+            PlayerStat.RainRadius => true,
+            PlayerStat.RainSlow => true,
+            PlayerStat.BindStun => true,
+            PlayerStat.SnareRoot => true,
+            PlayerStat.SnareDamage => true,
+            PlayerStat.KillshotExecute => true,
+            PlayerStat.KillshotDamage => true,
+            PlayerStat.SteadyAimStopCrit => true,
+            PlayerStat.SteadyAimPerStack => true,
+            PlayerStat.EagleEyeFarBonus => true,
+            PlayerStat.SteadyAimGuard => true,
+            PlayerStat.SteadyAimMaxStacks => true,
             PlayerStat.MaxHp => true,
             PlayerStat.WeaponDamage => true,
             PlayerStat.FireRate => true,
             PlayerStat.MoveSpeed => true,
             PlayerStat.MovementSkillCooldown => true,
+            PlayerStat.MovementSkillCharges => true,
+            PlayerStat.RollGuardSeconds => true,
+            PlayerStat.SwapBarrier => true,
+            PlayerStat.SwapBarrierShove => true,
             PlayerStat.XpGain => true,
             PlayerStat.WeaponRange => true,
             PlayerStat.WeaponConeAngle => true,
@@ -301,6 +550,44 @@ public sealed class PlayerStats : IStatBlock
             PlayerStat.KindlingMaxStacks => _combat.Kindling is not null,
             PlayerStat.PoolDamage => _leavesPool,
             PlayerStat.PoolDuration => _leavesPool,
+            PlayerStat.FireWhileMoving => true,
+            PlayerStat.MovingFireRate => true,
+            PlayerStat.HitSpeedBurst => true,
+            PlayerStat.MomentumPerMetre => true,
+            PlayerStat.RicochetHits => true,
+            PlayerStat.RicochetDamage => true,
+            PlayerStat.WhirlwindArrows => true,
+            PlayerStat.WhirlwindRings => true,
+            PlayerStat.MirrorImageShades => true,
+            PlayerStat.MirrorImageSeconds => true,
+            PlayerStat.EchoEvery => true,
+            PlayerStat.EchoDamage => true,
+            PlayerStat.DecoySeconds => true,
+            PlayerStat.DecoyInterval => true,
+            PlayerStat.FadeBurst => true,
+            PlayerStat.FadeBurstSlow => true,
+            PlayerStat.CrossfireShades => true,
+            PlayerStat.CrossfireDamage => true,
+            PlayerStat.HallShades => true,
+            PlayerStat.HallSeconds => true,
+            PlayerStat.HallDamage => true,
+            PlayerStat.AxeCarry => true,
+            PlayerStat.AxeReturnDamage => true,
+            PlayerStat.AxeReturnSlow => true,
+            PlayerStat.HowlHeal => true,
+            PlayerStat.HowlSeconds => true,
+            PlayerStat.HawkSeconds => true,
+            PlayerStat.HawkDiveInterval => true,
+            PlayerStat.StampedeBoars => true,
+            PlayerStat.StampedeDamage => true,
+            PlayerStat.StampedeHalfWidth => true,
+            PlayerStat.FrenzySeconds => true,
+            PlayerStat.FrenzyBonus => true,
+            PlayerStat.StormRunSeconds => true,
+            PlayerStat.StormRunDamage => true,
+            PlayerStat.VolleyEvery => _combat.Volley is not null,
+            PlayerStat.VolleyArrows => _combat.Volley is not null,
+            PlayerStat.VolleyDamage => _combat.Volley is not null,
             _ => false,
         };
     }
@@ -314,6 +601,17 @@ public sealed class PlayerStats : IStatBlock
             "This run's class has no Kindling, so it has no stat at this address. Only the "
                 + "Emberwright authors a KindlingSpec (CH §3.3); SplashFlow refuses a borrowed "
                 + "branch that names one.");
+    }
+
+    /// <summary>This run's volley, or the refusal that says the class has none.</summary>
+    private Volley RequireVolley(PlayerStat stat)
+    {
+        return _combat.Volley ?? throw new ArgumentOutOfRangeException(
+            nameof(stat),
+            stat,
+            "This run's class has no volley, so it has no stat at this address. Only a class that "
+                + "authors a VolleySpec has one (RS-03b); RunSession.Start refuses a tree of its own "
+                + "that names one, and SplashFlow refuses a borrowed branch that does.");
     }
 
     /// <summary>This run's movement skill if it leaves a pool, or the refusal that says it does not.</summary>

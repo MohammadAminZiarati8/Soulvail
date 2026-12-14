@@ -59,6 +59,80 @@ public sealed class BossViewTests
     private const string FissurePath = "Assets/_Project/Prefabs/Vfx/VFX_Fissure.prefab";
     private const string BeatPath = "Assets/_Project/Prefabs/Vfx/VFX_BossBeat.prefab";
 
+    [TestCase(BuriedKingPose.SweepTell)]
+    [TestCase(BuriedKingPose.CastTell)]
+    [TestCase(BuriedKingPose.RecallTell)]
+    [TestCase(BuriedKingPose.SlamTell)]
+    [TestCase(BuriedKingPose.FractureTell)]
+    public void BuriedKing_WarningFillsItsLockedFootprintAndClears(BuriedKingPose pose)
+    {
+        const string path = "Assets/_Project/Prefabs/Enemies/BuriedKing.prefab";
+        EnemyView prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponent<EnemyView>();
+        EnemyView body = Object.Instantiate(prefab);
+        try
+        {
+            Type viewType = typeof(EnemyView).Assembly.GetType("Soulvail.Game.Views.BuriedKingView", true);
+            using var view = (IDisposable)Activator.CreateInstance(viewType, body, 1, _hub);
+            var step = (Action<float>)viewType.GetMethod("Step").CreateDelegate(typeof(Action<float>), view);
+            Transform grip = Array.Find(body.GetComponentsInChildren<Transform>(), bone => bone.name == "handslot.r");
+            Transform sword = grip.GetChild(0);
+            Assert.That(sword.localPosition, Is.EqualTo(UnityEngine.Vector3.zero));
+            Assert.That(sword.GetComponentInChildren<MeshRenderer>(), Is.Not.Null);
+
+            Publish(pose);
+            GameObject floor = GameObject.Find("Buried King warnings");
+            var footprint = floor.transform.Find("Attack warning").GetComponent<MeshFilter>();
+            var fill = floor.transform.Find("Attack warning fill").GetComponent<MeshFilter>();
+            Assert.That(footprint.sharedMesh.triangles, Is.Not.Empty);
+            Assert.That(fill.GetComponent<MeshRenderer>().enabled, Is.False);
+            step(0f);
+            step(0.5f);
+            Assert.That(fill.GetComponent<MeshRenderer>().enabled, Is.True);
+            Assert.That(fill.sharedMesh.bounds.size.z, Is.EqualTo(0.5f * footprint.sharedMesh.bounds.size.z).Within(0.001f));
+            if (pose == BuriedKingPose.CastTell)
+            {
+                var landing = floor.transform.Find("Landing warning").GetComponent<MeshFilter>();
+                var landingFill = floor.transform.Find("Landing warning fill").GetComponent<MeshFilter>();
+                Assert.That(landing.sharedMesh.bounds.size.x, Is.EqualTo(4f).Within(0.001f));
+                Assert.That(landingFill.sharedMesh.bounds.size.x, Is.EqualTo(2f).Within(0.001f));
+            }
+
+            step(0.5f);
+            Assert.That(fill.sharedMesh.bounds.size.z, Is.EqualTo(footprint.sharedMesh.bounds.size.z).Within(0.001f));
+            if (pose == BuriedKingPose.CastTell)
+            {
+                Publish(BuriedKingPose.Embedded);
+                var ring = floor.GetComponentInChildren<LineRenderer>();
+                var dust = floor.GetComponentInChildren<SlamDustView>();
+                Assert.That(ring.enabled, Is.True);
+                Assert.That(dust.IsLive, Is.True);
+                Assert.That(ring.transform.position.z, Is.EqualTo(4f));
+                Assert.That(dust.transform.position.z, Is.EqualTo(4f));
+                float initialRadius = ring.transform.localScale.x;
+                step(0.12f);
+                Assert.That(ring.transform.localScale.x, Is.GreaterThan(initialRadius));
+            }
+
+            Publish(BuriedKingPose.Cleared);
+            Assert.That(footprint.GetComponent<MeshRenderer>().enabled, Is.False);
+            Assert.That(fill.GetComponent<MeshRenderer>().enabled, Is.False);
+            Assert.That(sword.gameObject.activeSelf, Is.False);
+            Assert.That(floor.GetComponentInChildren<LineRenderer>().enabled, Is.False);
+            Assert.That(floor.GetComponentInChildren<SlamDustView>().IsLive, Is.False);
+        }
+        finally
+        {
+            Object.DestroyImmediate(body.gameObject);
+        }
+
+        void Publish(BuriedKingPose current)
+        {
+            var state = (BuriedKingStateChanged)Activator.CreateInstance(typeof(BuriedKingStateChanged), Private,
+                null, new object[] { 1, current, Vector3.Zero, 4f * Vector3.UnitZ, 1.6f, 120f, Vector3.Zero, 3.5f, 0f, 1f, 2f }, null);
+            _hub.Publish(state);
+        }
+    }
+
     /// <summary>
     /// The Warden's shipped ring, duplicated here rather than read through <c>WardenBehaviour</c>.
     /// </summary>
@@ -123,7 +197,7 @@ public sealed class BossViewTests
     [SetUp]
     public void CreateCensus()
     {
-        _shockwavePrefab = Decal<ShockwaveView>("ShockwavePrefab", "_quad");
+        _shockwavePrefab = Decal<ShockwaveView>("ShockwavePrefab", "_band");
         _fissurePrefab = Decal<FissureView>("FissurePrefab", "_quad");
         _beatPrefab = Decal<BossBeatView>("BeatPrefab", "_shell");
 
@@ -195,7 +269,7 @@ public sealed class BossViewTests
 
         // From nothing. A ring that appeared at its ceiling would have already passed the player.
         Assert.That(ring.Radius, Is.Zero);
-        Assert.That(ring.transform.localScale.x, Is.Zero);
+        Assert.That(ring.OuterRadius, Is.Zero, "No thickness on the event: the edge alone, at nothing.");
 
         // Both numbers came off the event and neither is a constant in Soulvail.Game.
         Assert.That(ring.Speed, Is.EqualTo(RingSpeed).Within(1e-4f));
@@ -213,11 +287,11 @@ public sealed class BossViewTests
 
         _views.Step(0.25f);
 
-        // 8 m/s for a quarter of a second is two metres, and the drawn diameter is twice that. This
-        // is the row that would fail if a view ever re-declared WardenBehaviour's constants instead
-        // of reading the event: any other speed lands somewhere other than 2.
+        // 8 m/s for a quarter of a second is two metres, and the drawn rim is there. This is the row
+        // that would fail if a view ever re-declared WardenBehaviour's constants instead of reading
+        // the event: any other speed lands somewhere other than 2.
         Assert.That(ring.Radius, Is.EqualTo(2f).Within(1e-3f));
-        Assert.That(ring.transform.localScale.x, Is.EqualTo(4f).Within(1e-3f));
+        Assert.That(ring.OuterRadius, Is.EqualTo(2f).Within(1e-3f));
     }
 
     [Test]
@@ -623,12 +697,23 @@ public sealed class BossViewTests
         _views.TryGetFissure(1, out FissureView crack);
 
         // A quad's face is its local −Z, so a decal lying on the floor has that pointing at the sky.
-        foreach (Component decal in new Component[] { ring, crack })
+        Assert.That(
+            UnityEngine.Vector3.Dot(-crack.transform.forward, UnityEngine.Vector3.up),
+            Is.EqualTo(1f).Within(1e-3f),
+            "The fissure must lie on the arena floor, not stand up in it.");
+
+        // The ring is a mesh built flat in its own XZ since JG-06c: upright, and every band vertex on
+        // the ground.
+        Assert.That(
+            UnityEngine.Vector3.Dot(ring.transform.up, UnityEngine.Vector3.up),
+            Is.EqualTo(1f).Within(1e-3f),
+            "The ring must not be tilted out of the floor.");
+
+        _views.Step(0.2f);
+
+        for (int i = 0; i < ShockwaveView.Segments * 2; i++)
         {
-            Assert.That(
-                UnityEngine.Vector3.Dot(-decal.transform.forward, UnityEngine.Vector3.up),
-                Is.EqualTo(1f).Within(1e-3f),
-                $"{decal.GetType().Name} must lie on the arena floor, not stand up in it.");
+            Assert.That(ring.BandVertex(i).y, Is.Zero, "The band lies on the arena floor.");
         }
 
         // And none of the three can billboard, which is why rather than a promise that they do not:
@@ -708,6 +793,35 @@ public sealed class BossViewTests
         AssertDressed<ShockwaveView>(ShockwavePath, v => v.IsDrawable);
         AssertDressed<FissureView>(FissurePath, v => v.IsDrawable);
         AssertDressed<BossBeatView>(BeatPath, v => v.IsDrawable);
+    }
+
+    // ---- The lane (JG-07c rule 7) -----------------------------------------------------------------
+
+    [Test]
+    public void Lane_WithoutATongue_FlashesButShootsNone()
+    {
+        // A Lunger's lane: the strip warns and flashes like Old Croaker's, and the dash is the body
+        // itself, so no tongue leaves its mouth.
+        _views = LaneCensus();
+
+        _hub.Publish(new LaneArmed(5, Vector3.Zero, new System.Numerics.Vector2(0f, 1f), 12f, 0.6f, 0.9f));
+        _hub.Publish(new LaneFired(5));
+
+        Assert.That(LaneAlpha(5), Is.GreaterThan(0.9f), "The strip flashes, tongue or none.");
+        Assert.That(_views.TongueCount, Is.Zero);
+    }
+
+    [Test]
+    public void Lane_WithATongue_ShootsOne()
+    {
+        _views = LaneCensus();
+
+        _hub.Publish(new LaneArmed(6, Vector3.Zero, new System.Numerics.Vector2(0f, 1f), 9f, 0.8f, 0.8f, tongue: true));
+        _hub.Publish(new LaneFired(6));
+
+        Assert.That(LaneAlpha(6), Is.GreaterThan(0.9f));
+        Assert.That(_views.TongueCount, Is.EqualTo(1), "Old Croaker's lash, as JG-06a.");
+        Assert.That(_views.Tongue(0).IsLive, Is.True);
     }
 
     // ---- The arena's own hazard (rule 6) ---------------------------------------------------------
@@ -991,6 +1105,40 @@ public sealed class BossViewTests
             shockwaves,
             fissures,
             beats);
+
+    /// <summary><see cref="Census"/> with a bare tongue body to shoot, as <c>TongueViewTests</c> builds one.</summary>
+    private BossViews LaneCensus()
+    {
+        GameObject tongue = Keep(new GameObject("TonguePrefab", typeof(MeshFilter), typeof(MeshRenderer)));
+
+        return new BossViews(
+            _container,
+            _shockwavePrefab,
+            _fissurePrefab,
+            _beatPrefab,
+            _parentObject.transform,
+            _hub,
+            _enemies,
+            _arenas,
+            1,
+            2,
+            1,
+            tongue.AddComponent<TongueView>());
+    }
+
+    /// <summary>The alpha lane <paramref name="id"/>'s strip is painted at, read off its property block.</summary>
+    private float LaneAlpha(int id)
+    {
+        Transform strip = _parentObject.transform.Find($"Lane {id}");
+
+        Assert.That(strip, Is.Not.Null, $"No strip drawn for lane {id}.");
+
+        var block = new MaterialPropertyBlock();
+
+        strip.GetComponent<MeshRenderer>().GetPropertyBlock(block);
+
+        return block.GetColor("_BaseColor").a;
+    }
 
     /// <summary>Publishes a slam's ring the way <c>ShockwaveSystem</c> does.</summary>
     private void Emit(int id, Vector3 origin) =>

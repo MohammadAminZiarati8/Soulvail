@@ -287,7 +287,7 @@ public sealed class FirstActiveHintTests : InputTestFixture
     {
         _profiles.Adopt(new PlayerProfile(
             PlayerProfile.CurrentVersion, hapticsEnabled: true, seenFirstActiveHint: true,
-            shards: 0, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: ""));
+            shards: 0, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default));
 
         StartRun(pending: 1);
         BuildHint();
@@ -846,7 +846,7 @@ public sealed class FirstActiveHintTests : InputTestFixture
             scaling,
             new XpCurve(20f, 12f, 1.4f),
             new[] { new RosterEntry(new ContentId(HuskId), 1) },
-            new[] { new ContentId(ArenaId) });
+            new[] { new ArenaEntry(new ContentId(ArenaId)) });
     }
 
     private static float[] Alternating(int count)

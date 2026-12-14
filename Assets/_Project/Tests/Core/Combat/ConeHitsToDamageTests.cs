@@ -563,6 +563,9 @@ public sealed class ConeHitsToDamageTests
     /// <summary>An <see cref="IIntentSink"/> that keeps nothing, so no list can grow mid-measurement.</summary>
     private sealed class SilentIntents : IIntentSink
     {
+        public void BindProbe(in BindProbeIntent intent) { }
+        public void LaneProbe(in LaneProbeIntent intent) { }
+
         public void PlayerMove(in PlayerMoveIntent intent)
         {
             // Deliberately nothing.
@@ -573,6 +576,8 @@ public sealed class ConeHitsToDamageTests
             // Deliberately nothing.
         }
 
+        public void Throw(in PlayerThrowIntent intent) { }
+
         public void Charge(in ChargeIntent intent)
         {
             // Deliberately nothing. Nothing in this fixture presses the movement-skill button.
@@ -581,6 +586,12 @@ public sealed class ConeHitsToDamageTests
         public void EnemyMove(in EnemyMoveIntent intent)
         {
             // Deliberately nothing. Every Husk in this fixture is a Static dummy.
+        }
+
+        public void PetLeap(in PetLeapIntent intent) { }
+
+        public void PetMove(in EnemyMoveIntent intent)
+        {
         }
 
         public void MinionMove(in EnemyMoveIntent intent)

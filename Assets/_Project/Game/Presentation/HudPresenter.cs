@@ -8,6 +8,7 @@ using Soulvail.Game.Adapters;
 using Soulvail.Game.Controls;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 using VContainer;
 
 // Block namespace, deliberately — see the note in BootScope.cs. Unity 6.3's script importer cannot
@@ -87,24 +88,35 @@ namespace Soulvail.Game.Presentation
     /// zeroed (M4-01a), so the event is the only honest source.
     /// </para>
     /// <para>
-    /// <b>The level is a fourth rect in this row rather than a fourth component</b> (M3-10b rule 3).
+    /// <b>The level is a rect in this row rather than a component of its own</b> (M3-10b rule 3).
     /// GD §16.1 puts it <em>"top-left, beside HP"</em>, and <see cref="Place"/> is deliberately one
     /// method for the whole row — see its own remarks. A second class laying out the same row would
-    /// be a fourth chance for two rects to overlap, so the label lives here with the bar, the
+    /// be another chance for two rects to overlap, so the label lives here with the bar, the
     /// readout and the ring; the XP <em>strip</em> is <c>XpBarView</c>, because it is a full-width
     /// element on the opposite edge and shares no arithmetic with any of them.
+    /// </para>
+    /// <para>
+    /// <b>As of UI-01b the row is the owner's art</b>: the level sits inside a 44 dp star, the Aegis
+    /// ring rings the star from behind, and the readout sits inside the bar. The bar takes the width
+    /// the row leaves it, which is what lets one layout hold at 20:9 and at 9:20 —
+    /// <see cref="HudLayout"/>'s remarks, and <c>HudLayoutTests</c>' two sizes.
+    /// </para>
+    /// <para>
+    /// <b>As of UI-08c it also sizes the two rects the lower half of the screen is shared out by</b>:
+    /// the stick's touch zone, in portrait, and the lane the threat arrows ride, under the boss band.
+    /// See <see cref="PlaceLowerControls"/>.
     /// </para>
     /// </remarks>
     public sealed class HudPresenter : MonoBehaviour
     {
         /// <summary>
-        /// The <c>current/max</c> readout. <c>{0:0}</c> rather than <c>{0}</c> is load-bearing:
-        /// TMP treats an unformatted placeholder as "up to nine decimal places", so the natural
-        /// spelling renders 139.5 HP as <c>139.5</c>, while the <c>0</c> asks for a padded integer
-        /// and rounds. Passed to the float overload, which formats straight into TMP's backing
-        /// array and allocates nothing.
+        /// The <c>current / max</c> readout, spaced as the owner's mockup draws it (UI-01b rule 9).
+        /// <c>{0:0}</c> rather than <c>{0}</c> is load-bearing: TMP treats an unformatted placeholder
+        /// as "up to nine decimal places", so the natural spelling renders 139.5 HP as <c>139.5</c>,
+        /// while the <c>0</c> asks for a padded integer and rounds. Passed to the float overload,
+        /// which formats straight into TMP's backing array and allocates nothing.
         /// </summary>
-        private const string HpFormat = "{0:0}/{1:0}";
+        private const string HpFormat = "{0:0} / {1:0}";
 
         /// <summary>
         /// The level, on its own. <c>{0:0}</c> for <see cref="HpFormat"/>'s reason, and passed to
@@ -118,8 +130,8 @@ namespace Soulvail.Game.Presentation
         private const string EssenceFormat = "{0:0}";
 
         /// <summary>
-        /// How tall the two captions and the Claiming's name are, in dp. A constant for
-        /// <see cref="LevelWidthDp"/>'s reason: no caller passes a value through it. Room for 28 pt,
+        /// How tall the two captions and the Claiming's name are, in dp. A constant because no caller
+        /// passes a value through it, so it owes no non-finite row. Room for 28 pt,
         /// which is 12.36 dp and the smallest size on this prefab that clears Android's floor.
         /// </summary>
         private const float CaptionHeightDp = 20f;
@@ -130,33 +142,39 @@ namespace Soulvail.Game.Presentation
         /// <summary>GD §16.1's <em>"small counter"</em>, captioned.</summary>
         private static readonly LocKey EssenceKey = new LocKey("ui.hud.essence");
 
+        /// <summary>The toast that says a level happened in a mode that banks its points (UI-03b).</summary>
+        private static readonly LocKey LevelUpKey = new LocKey("ui.hud.levelup");
+
+        /// <summary>LV-01a's second toast line: what the level just added, in percent.</summary>
+        private static readonly LocKey LevelGrowthKey = new LocKey("ui.hud.levelup.growth");
+
         /// <summary>The meter's caption, under it.</summary>
         private static readonly LocKey VeilrotKey = new LocKey("ui.hud.veilrot");
 
         /// <summary>What the Claiming is called, beside the meter once it has begun — rule 5's word.</summary>
         private static readonly LocKey ClaimedKey = new LocKey("ui.hud.claimed");
 
-        /// <summary>
-        /// How wide the level label is, in dp.
-        /// </summary>
+        /// <summary>The readout's size, as a fraction of the bar's height (UI-01b rule 9).</summary>
         /// <remarks>
-        /// <para>
-        /// <b>A constant rather than a serialized field, and that is deliberate.</b> Every other
-        /// number in this row is an Inspector door the owner can tune on a device (ledger row 4) —
-        /// and each of those doors owes a non-finite row that <see cref="Place"/> has never had, this
-        /// method having laid the row out untested since M1-17. A width that no caller can pass a
-        /// value through owes none. Two digits at the readout's own point size fit inside 48 with
-        /// room to spare, and a level past 99 is stage 60-odd.
-        /// </para>
-        /// <para>
-        /// <b>This used to cite <c>LevelUpFlow.OverflowDamage</c> as the same argument, and that
-        /// citation died at M5-06b</b>: Overflow's two numbers were exactly the case ADR-0006 was
-        /// about — a number a designer wants to retune — and they are now
-        /// <c>ModeDefinition</c> fields. A layout width that nothing in the game reads twice is
-        /// still not one, which is why this constant stayed.
-        /// </para>
+        /// Sized from the bar rather than authored in points, because a point is a reference pixel on a
+        /// Scale-With-Screen-Size canvas and the bar is dp: the two scale by different rules, and a
+        /// number authored at 36 pt fits a 22 dp bar on one phone and overflows it on the next
+        /// (Traps §9). A constant, for <see cref="CaptionHeightDp"/>'s reason: no caller passes a value
+        /// through it, so it owes no non-finite row.
         /// </remarks>
-        private const float LevelWidthDp = 48f;
+        private const float NumberScale = 0.62f;
+
+        /// <summary>The toast's size, as a fraction of its height (UI-03b).</summary>
+        private const float ToastScale = 0.7f;
+
+        /// <summary>The level's size, as a fraction of the star's (UI-01b rule 2).</summary>
+        private const float LevelScale = 0.45f;
+
+        /// <summary>
+        /// How far below the star's middle the level sits, as a fraction of the star. A star's body is
+        /// below the middle of its box, because its top point is taller than its two feet.
+        /// </summary>
+        private const float LevelDrop = 0.06f;
 
         /// <summary>
         /// No boss is being followed. <c>EnemyRegistry</c> issues ids from 1, so 0 is an id nothing can
@@ -168,6 +186,30 @@ namespace Soulvail.Game.Presentation
         /// would put a namespace edge into a HUD to save declaring a zero.
         /// </remarks>
         private const int NoBoss = 0;
+
+        /// <summary>
+        /// Where the arena's own screen space starts, in dp from the safe area's top: one gap under the
+        /// boss band, so under the whole top band too. <c>DebugOverlay</c>'s text hangs from here
+        /// (UI-08c rule 4).
+        /// </summary>
+        public const float UnderBossDp = HudLayout.BossTopDp + BossBarView.HeightDp + HudLayout.GapDp;
+
+        /// <summary>
+        /// The top of the rect the threat arrows ride the border of, in dp from the safe area's top
+        /// (UI-08c rule 5).
+        /// </summary>
+        /// <remarks>
+        /// One gap lower than <see cref="UnderBossDp"/>, because <c>ThreatArrows</c> holds an arrow's
+        /// centre a fixed distance inside its rect and a corner arrow, turned 45°, reaches a few dp
+        /// past that distance. <c>HudLayoutTests</c> measures that reach at both portrait sizes.
+        /// </remarks>
+        public const float ArrowLaneTopDp = UnderBossDp + HudLayout.GapDp;
+
+        /// <summary>The stick's touch zone in portrait, as fractions of the safe area: the left half (UI-08c rule 3).</summary>
+        public const float StickZoneWidth = 0.5f;
+
+        /// <summary>…and the bottom 40 %.</summary>
+        public const float StickZoneHeight = 0.4f;
 
         [Tooltip("The health bar, with its fill and ghost. The one thing on screen the player is " +
                  "never allowed to be unsure about.")]
@@ -184,38 +226,58 @@ namespace Soulvail.Game.Presentation
                  "boss fight, the player just cannot see a phase transition coming.")]
         [SerializeField] private BossBarView _bossBar;
 
-        [Tooltip("The player's level, beside the Aegis ring — GD §16.1's \"top-left, beside HP\". " +
+        [Tooltip("The player's level, inside the star — GD §16.1's \"top-left, beside HP\". " +
                  "Optional on the same terms as the fade: a HUD without one plays exactly the same " +
                  "fight, it just cannot say which level the player is on. The strip that fills " +
                  "toward the next one is XpBarView, on the top edge.")]
         [SerializeField] private TMP_Text _levelText;
+
+        [Tooltip("The blue star the level sits in (UI-01b rule 2). Optional on the level's terms.")]
+        [SerializeField] private Image _levelStar;
+
+        [Tooltip("The green count of unspent skill points on the star's upper-right corner, and the " +
+                 "\"LEVEL UP!\" toast (UI-03b). Optional on the level's terms: a HUD without one plays " +
+                 "the same run and a free pick just goes unannounced.")]
+        [SerializeField] private PointBadge _badge;
+
+        [Tooltip("The star as a button (UI-03c rule 1): in a free run a tap opens the tree screen. " +
+                 "Inert in every other run, and for a class with no tree (rule 8).")]
+        [SerializeField] private Button _starButton;
+
+        [Tooltip("The tree screen the star opens. Scene dressing, not prefab dressing — the two are " +
+                 "separate root prefabs, as the pause panel's View Tree is (M3-09b).")]
+        [SerializeField] private TreeViewPresenter _treeScreen;
 
         [Tooltip("The full-screen black cover the stage transition fades behind. Optional on the " +
                  "same terms as the reticle: without it a run still crosses every boundary, the " +
                  "arena just swaps in plain sight.")]
         [SerializeField] private CanvasGroup _fade;
 
-        [Tooltip("The health bar's size in dp — GD §16.1's large top-left bar. Applied at runtime " +
-                 "for the reason SkillButton applies its own: a Scale-With-Screen-Size canvas " +
-                 "measures in reference pixels, which are a different physical size on every phone.")]
-        [SerializeField] private Vector2 _barSizeDp = new Vector2(320f, 24f);
+        [Tooltip("The health bar's widest size and its height in dp — GD §16.1's large top-left " +
+                 "bar. The width is a ceiling: the bar takes what the row leaves, up to it. Applied " +
+                 "at runtime for the reason SkillButton applies its own: a Scale-With-Screen-Size " +
+                 "canvas measures in reference pixels, which are a different physical size on every " +
+                 "phone.")]
+        [SerializeField] private Vector2 _barSizeDp = new Vector2(HudLayout.BarMaxWidthDp, HudLayout.BarHeightDp);
 
-        [Tooltip("How wide the current/max readout is, in dp. Tall as the bar, and beside it.")]
-        [Min(1f)]
-        [SerializeField] private float _textWidthDp = 96f;
+        [Tooltip("The level star's size in dp. The bar sits on its centre line.")]
+        [SerializeField] private float _starSizeDp = HudLayout.StarSizeDp;
 
-        [Tooltip("The Aegis ring's diameter in dp.")]
-        [Min(1f)]
-        [SerializeField] private float _ringSizeDp = 40f;
+        [Tooltip("The Aegis ring's diameter in dp. Concentric with the star and behind it, so a few " +
+                 "dp larger than the star is a ring round it.")]
+        [SerializeField] private float _ringSizeDp = HudLayout.StarSizeDp + 8f;
 
-        [Tooltip("Where the row's top-left corner sits, in dp from the safe area's left edge and " +
+        [Tooltip("Where the star's top-left corner sits, in dp from the safe area's left edge and " +
                  "from its top. The bottom corners belong to thumbs (GD §16.1) — nothing here may " +
                  "move into them.")]
-        [SerializeField] private Vector2 _marginDp = new Vector2(16f, 16f);
+        [SerializeField] private Vector2 _marginDp = new Vector2(HudLayout.MarginDp, HudLayout.RowTopDp);
 
-        [Tooltip("The gap between the bar, the readout and the ring, in dp.")]
-        [Min(0f)]
-        [SerializeField] private float _gapDp = 8f;
+        [Tooltip("The gap between the star and the bar, in dp.")]
+        [SerializeField] private float _gapDp = HudLayout.GapDp;
+
+        [Tooltip("What the right-hand end of the row keeps for the pause button and the stage chip, " +
+                 "in dp from the safe area's right edge. The bar stops short of it.")]
+        [SerializeField] private float _rightReserveDp = HudLayout.RightReserveDp;
 
         [Tooltip("GD §16.1's Veilrot meter, down the right edge. Optional on the boss band's terms: " +
                  "a HUD without one plays the same run, the player just cannot see the Veil.")]
@@ -237,18 +299,30 @@ namespace Soulvail.Game.Presentation
         [SerializeField] private Vector2 _meterSizeDp = new Vector2(12f, 160f);
 
         [Tooltip("Where the meter's top-right corner sits, in dp in from the safe area's right edge " +
-                 "and down from its top. Under the pause icon, which owns the corner itself.")]
-        [SerializeField] private Vector2 _meterInsetDp = new Vector2(16f, 76f);
+                 "and down from its top. In the right-hand column under the boss band's row, below " +
+                 "the Essence counter and its caption (UI-01d rule 8).")]
+        [SerializeField] private Vector2 _meterInsetDp = new Vector2(16f, HudLayout.EconomyTopDp + 48f);
 
         [Tooltip("The Essence counter's width and height in dp.")]
         [SerializeField] private Vector2 _essenceSizeDp = new Vector2(96f, 24f);
 
         [Tooltip("Where the counter's top-right corner sits, in dp in from the safe area's right " +
-                 "edge and down from its top — left of the 44 dp pause icon and its 16 dp margin.")]
-        [SerializeField] private Vector2 _essenceInsetDp = new Vector2(68f, 16f);
+                 "edge and down from its top — at the head of the column under the boss band's row, " +
+                 "over the Veilrot meter. Its old place left of the pause icon is the stage chip's (UI-01d).")]
+        [SerializeField] private Vector2 _essenceInsetDp = new Vector2(16f, HudLayout.EconomyTopDp);
+
+        [Tooltip("The stick's touch zone: FloatingStick's region. In portrait it is re-anchored to the " +
+                 "left half of the safe area's bottom 40 % (UI-08c rule 3); in landscape the prefab's " +
+                 "left 45 % stands. Optional: without it the stick keeps whatever the prefab drew.")]
+        [SerializeField] private RectTransform _stickZone;
+
+        [Tooltip("The rect ThreatArrows rides the border of. Its top is held under the boss band, so " +
+                 "no arrow lands on the top band (UI-08c rule 5). Optional on the stick zone's terms.")]
+        [SerializeField] private RectTransform _arrowLane;
 
         private IRunSession _session;
         private ILocalizer _localizer;
+        private DomainEventHub _hub;
 
         private IDisposable _startedSubscription;
         private IDisposable _damagedSubscription;
@@ -272,6 +346,18 @@ namespace Soulvail.Game.Presentation
 
         /// <summary>Whether the Claiming has begun — <c>RunState.IsClaimed</c>'s latch, mirrored.</summary>
         private bool _isClaimed;
+
+        /// <summary>
+        /// Whether the run has the meter at all — <c>RunState.HasVeilrot</c>, mirrored. Off, the meter
+        /// and its two words are not drawn (RS-05b rule 1).
+        /// </summary>
+        private bool _hasVeilrot = true;
+
+        /// <summary>
+        /// Whether the run stops in the Sanctum — <c>RunState.HasSanctum</c>, mirrored. Off, the
+        /// Essence counter and its word are not drawn (RS-05d rule 3).
+        /// </summary>
+        private bool _hasSanctum = true;
 
         /// <summary>Where the cover is heading: 1 while the screen is closing, 0 while it opens.</summary>
         private float _fadeTarget;
@@ -324,6 +410,8 @@ namespace Soulvail.Game.Presentation
                 throw new ArgumentNullException(nameof(hub));
             }
 
+            _hub = hub;
+
             _startedSubscription = hub.Subscribe<RunStarted>(OnRunStarted);
             _damagedSubscription = hub.Subscribe<PlayerDamaged>(OnPlayerDamaged);
             _shieldSubscription = hub.Subscribe<PlayerShieldChanged>(OnShieldChanged);
@@ -367,6 +455,34 @@ namespace Soulvail.Game.Presentation
             _essenceSubscription = hub.Subscribe<EssenceChanged>(OnEssenceChanged);
             _veilrotSubscription = hub.Subscribe<VeilrotChanged>(OnVeilrotChanged);
             _claimingSubscription = hub.Subscribe<ClaimingBegan>(OnClaimingBegan);
+
+            // The star's tap (UI-03c), wired here for PausePresenter.Construct's reason. Removed
+            // first, so a component injected twice reports one tap once.
+            if (_starButton != null)
+            {
+                _starButton.onClick.RemoveListener(OnStarTapped);
+                _starButton.onClick.AddListener(OnStarTapped);
+            }
+        }
+
+        /// <summary>
+        /// The level star (UI-03c rules 1, 8): opens the tree screen in a free run whose class has a
+        /// tree, and does nothing in any other.
+        /// </summary>
+        /// <remarks>
+        /// <c>TreeViewPresenter.Open()</c> holds its own pause and refuses quietly when anything else
+        /// holds it, so a tap during a level-up or the Sanctum is nothing rather than a throw.
+        /// </remarks>
+        private void OnStarTapped()
+        {
+            RunState state = _session?.State;
+
+            if (state is null || !state.IsFreePick || _treeScreen == null || !_treeScreen.HasTree)
+            {
+                return;
+            }
+
+            _treeScreen.Open();
         }
 
         /// <exception cref="MissingReferenceException">A view or the readout is not dressed.</exception>
@@ -436,6 +552,11 @@ namespace Soulvail.Game.Presentation
             _essenceSubscription?.Dispose();
             _veilrotSubscription?.Dispose();
             _claimingSubscription?.Dispose();
+
+            if (_starButton != null)
+            {
+                _starButton.onClick.RemoveListener(OnStarTapped);
+            }
 
             _essenceSubscription = null;
             _veilrotSubscription = null;
@@ -573,6 +694,43 @@ namespace Soulvail.Game.Presentation
         private void OnLeveledUp(LeveledUp evt)
         {
             WriteLevel(evt.Level);
+            WriteGrowth();
+        }
+
+        /// <summary>
+        /// LV-01a rule 8: a growing mode's toast adds what the level gave, and the level's heal and
+        /// new maximum are drawn now — core grew both before this event was published.
+        /// </summary>
+        /// <remarks>
+        /// Placeholder UI (the HUD is to be redone): a smaller second line on the same label. The
+        /// numbers go through TMP's <c>SetText</c> format overload rather than
+        /// <c>ILocalizer.Format</c>, which this frame-adjacent type may not call
+        /// (<c>TableLocalizerTests.Localizer_TheFrameAdjacentCallersDoNotFormat</c>).
+        /// </remarks>
+        private void WriteGrowth()
+        {
+            RunState state = _session?.State;
+
+            if (state is null)
+            {
+                return;
+            }
+
+            _hp.Set(state.PlayerHpFraction);
+            WriteHp();
+
+            LevelGrowthSpec growth = state.LevelGrowth;
+            TMP_Text label = _badge == null ? null : _badge.ToastLabel;
+
+            if (label == null || !growth.Grows)
+            {
+                return;
+            }
+
+            string word = _localizer is null ? LevelUpKey.ToString() : _localizer.Get(LevelUpKey);
+            string line = _localizer is null ? LevelGrowthKey.ToString() : _localizer.Get(LevelGrowthKey);
+
+            label.SetText(word + "\n<size=60%>" + line + "</size>", growth.MaxHp * 100f, growth.Damage * 100f);
         }
 
         /// <remarks>
@@ -741,10 +899,18 @@ namespace Soulvail.Game.Presentation
         /// <remarks>TMP's float overload for <see cref="WriteHp"/>'s reason: it allocates nothing.</remarks>
         private void WriteEssence(int balance)
         {
+            // Only the Sanctum spends Essence, so a run without it draws no counter (RS-05d rule 3).
+            if (_essenceLabel != null)
+            {
+                SetShown(_essenceLabel.gameObject, _hasSanctum);
+            }
+
             if (_essenceText == null)
             {
                 return;
             }
+
+            SetShown(_essenceText.gameObject, _hasSanctum);
 
             _essenceText.color = Palette.Essence;
             _essenceText.SetText(EssenceFormat, balance);
@@ -759,17 +925,29 @@ namespace Soulvail.Game.Presentation
         {
             if (_meter != null)
             {
+                SetShown(_meter.gameObject, _hasVeilrot);
                 _meter.Set(_veilrot, _isClaimed);
+            }
+
+            if (_veilrotLabel != null)
+            {
+                SetShown(_veilrotLabel.gameObject, _hasVeilrot);
             }
 
             if (_claimedLabel != null)
             {
                 _claimedLabel.color = Palette.Veilrot;
 
-                if (_claimedLabel.gameObject.activeSelf != _isClaimed)
-                {
-                    _claimedLabel.gameObject.SetActive(_isClaimed);
-                }
+                SetShown(_claimedLabel.gameObject, _hasVeilrot && _isClaimed);
+            }
+        }
+
+        /// <summary>Shows or hides <paramref name="target"/>, touching it only when that changes.</summary>
+        private static void SetShown(GameObject target, bool shown)
+        {
+            if (target.activeSelf != shown)
+            {
+                target.SetActive(shown);
             }
         }
 
@@ -779,6 +957,11 @@ namespace Soulvail.Game.Presentation
             Write(_essenceLabel, EssenceKey, Palette.Essence);
             Write(_veilrotLabel, VeilrotKey, Palette.Veilrot);
             Write(_claimedLabel, ClaimedKey, Palette.Veilrot);
+
+            if (_badge != null)
+            {
+                _badge.SetToastText(_localizer is null ? LevelUpKey.ToString() : _localizer.Get(LevelUpKey));
+            }
         }
 
         private void Write(TMP_Text label, LocKey key, Color colour)
@@ -847,9 +1030,18 @@ namespace Soulvail.Game.Presentation
             // the only way a resumed run's 317 Essence and 78 Veilrot ever reach the screen.
             _veilrot = state.Veilrot;
             _isClaimed = state.IsClaimed;
+            _hasVeilrot = state.HasVeilrot;
+            _hasSanctum = state.HasSanctum;
 
             WriteEssence(state.Essence);
             WriteMeter();
+
+            // UI-03b rule 6: a resumed run's banked points are restored silently, so this read is the
+            // only way they reach the badge before the first tick.
+            if (_badge != null && _hub is not null)
+            {
+                _badge.Bind(state, _hub);
+            }
         }
 
         /// <remarks>
@@ -884,13 +1076,14 @@ namespace Soulvail.Game.Presentation
         }
 
         /// <summary>
-        /// Lays the row out left to right in dp: bar, readout, ring, level.
+        /// Lays the row out in dp: the star, the ring behind it, the level in it, and the bar with its
+        /// readout inside (UI-01b rules 2–4, 9).
         /// </summary>
         /// <remarks>
         /// <para>
         /// Here rather than in the prefab, and in one method rather than four, for two reasons. The
         /// first is <c>SkillButton</c>'s: a Scale-With-Screen-Size canvas measures in reference
-        /// pixels, so a bar authored at 320 of those is a different physical width on every phone —
+        /// pixels, so a bar authored at 240 of those is a different physical width on every phone —
         /// and a HUD whose two halves scaled by different rules would be visibly wrong on a tablet,
         /// where the Charge button is sized in real dp. The second is that the rects have to
         /// agree about where each other are, and four components each doing their own arithmetic
@@ -902,55 +1095,202 @@ namespace Soulvail.Game.Presentation
         /// cutout eats into exactly this corner on one of the two rotations.
         /// </para>
         /// <para>
-        /// <b>The level went on the end rather than into the middle</b> (M3-10b rule 3), so that
-        /// adding it moved nothing that was already here: every existing rect lands where it landed
-        /// before, which matters on a method that has laid this row out untested since M1-17. It is
-        /// still <em>"beside HP"</em> in GD §16.1's sense — the whole row is the HP readout — and
-        /// <c>Level_IsPlacedInTheHudRow</c> is the first assertion ever made about any of it.
+        /// <b>The bar's width is the one number measured rather than authored.</b> It is
+        /// <see cref="HudLayout.BarWidth"/> of the safe area's width, which <c>SafeAreaFitter</c> has
+        /// set in its <c>OnEnable</c> by the time any <c>Start</c> runs. So it is 240 dp on today's
+        /// landscape phone and about 200 on a 9:20 portrait one, and the right-hand chips keep their
+        /// room in both.
+        /// </para>
+        /// <para>
+        /// <b>A nonsense dp field leaves its own pieces where the prefab put them</b> (UI-01b rule
+        /// 15), <c>XpBarView.Place</c>'s answer rather than a substitute constant. A piece is placed
+        /// when every number it depends on is usable: the star and the level need the margin and the
+        /// star; the ring those and its own size; the bar and its readout those, the gap, the bar and
+        /// the right-hand reserve.
         /// </para>
         /// </remarks>
         private void Place()
         {
             float pxPerDp = PixelsPerDp();
 
-            float left = _marginDp.x;
+            bool marginUsable = IsUsableInset(_marginDp);
+            bool starUsable = marginUsable && IsUsableLength(_starSizeDp);
 
-            left = PlaceRect(_hp.transform as RectTransform, left, _marginDp.y, _barSizeDp, pxPerDp);
-            left += _gapDp;
+            if (starUsable)
+            {
+                var star = new Vector2(_starSizeDp, _starSizeDp);
 
-            left = PlaceRect(
-                _hpText.transform as RectTransform,
-                left,
-                _marginDp.y,
-                new Vector2(_textWidthDp, _barSizeDp.y),
-                pxPerDp);
-            left += _gapDp;
+                PlaceRect(_levelStar == null ? null : _levelStar.transform as RectTransform, _marginDp.x, _marginDp.y, star, pxPerDp);
 
-            // Centred on the bar's centre line rather than on its top edge, so a ring taller than
-            // the bar sits beside it instead of hanging off it.
-            float ringTop = _marginDp.y + ((_barSizeDp.y - _ringSizeDp) * 0.5f);
+                PlaceRect(
+                    _levelText == null ? null : _levelText.transform as RectTransform,
+                    _marginDp.x,
+                    _marginDp.y + (LevelDrop * _starSizeDp),
+                    star,
+                    pxPerDp);
 
-            left = PlaceRect(
-                _shield.transform as RectTransform,
-                left,
-                ringTop,
-                new Vector2(_ringSizeDp, _ringSizeDp),
-                pxPerDp);
-            left += _gapDp;
+                SizeText(_levelText, _starSizeDp * LevelScale * pxPerDp);
 
-            // Tall as the bar and back on the bar's own top edge rather than the ring's centre
-            // line, so the number reads as part of the row rather than as a caption under the ring.
-            // A HUD dressed without a label places nothing and the row is unchanged — PlaceRect's
-            // own null answer, reached through a field that is allowed to be empty.
-            PlaceRect(
-                _levelText == null ? null : _levelText.transform as RectTransform,
-                left,
-                _marginDp.y,
-                new Vector2(LevelWidthDp, _barSizeDp.y),
-                pxPerDp);
+                // Concentric with the star, whatever its size: centred on the star's centre rather than
+                // hung from its corner, so a ring larger than the star rings it.
+                if (IsUsableLength(_ringSizeDp))
+                {
+                    float inset = (_starSizeDp - _ringSizeDp) * 0.5f;
 
+                    PlaceRect(
+                        _shield.transform as RectTransform,
+                        _marginDp.x + inset,
+                        _marginDp.y + inset,
+                        new Vector2(_ringSizeDp, _ringSizeDp),
+                        pxPerDp);
+                }
+            }
+
+            if (starUsable && IsUsableGap(_gapDp) && IsUsableSize(_barSizeDp) && float.IsFinite(_rightReserveDp))
+            {
+                float left = _marginDp.x + _starSizeDp + _gapDp;
+                float width = HudLayout.BarWidth(SafeWidthDp(pxPerDp), left, _barSizeDp.x, _rightReserveDp);
+
+                // On the star's centre line, so the two read as one badge-and-bar rather than as a bar
+                // hanging off the star's top.
+                float top = _marginDp.y + ((_starSizeDp - _barSizeDp.y) * 0.5f);
+                var bar = new Vector2(width, _barSizeDp.y);
+
+                PlaceRect(_hp.transform as RectTransform, left, top, bar, pxPerDp);
+                PlaceRect(_hpText.transform as RectTransform, left, top, bar, pxPerDp);
+
+                SizeText(_hpText, _barSizeDp.y * NumberScale * pxPerDp);
+
+                _hp.Fit();
+            }
+
+            Paint(_hpText);
+            Paint(_levelText);
+
+            if (starUsable)
+            {
+                PlaceBadge(pxPerDp);
+            }
+
+            PlaceToast(pxPerDp);
             PlaceRightEdge(pxPerDp);
+            PlaceLowerControls(pxPerDp);
         }
+
+        /// <summary>
+        /// UI-08c rules 3 and 5: the stick's touch zone from the safe area's bottom edge in portrait,
+        /// and the threat arrows' rect under the boss band.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// <b>The stick and the buttons place themselves</b> — <c>FloatingStick</c> its fixed centre
+        /// from the zone's bottom-left corner, <c>SkillButton</c> and <c>SkillBarPresenter</c> theirs
+        /// from the safe area's bottom-right — so all this does for them is size the zone the thumb
+        /// lands in. The zone's bottom-left corner is the safe area's in both orientations, so the
+        /// stick's centre does not move when the zone is re-anchored, and the stick re-places its
+        /// sprites from it every <c>LateUpdate</c>.
+        /// </para>
+        /// <para>
+        /// <b>Fractions for the zone, dp for the lane.</b> The zone is a share of the thumb's half of
+        /// the screen, whatever the phone; the lane's top is the band's floor, which is dp. The prefab
+        /// keeps the landscape zone, so a test that reads the asset still reads UI-02d's 45 %.
+        /// </para>
+        /// </remarks>
+        private void PlaceLowerControls(float pxPerDp)
+        {
+            if (_arrowLane != null && float.IsFinite(pxPerDp) && pxPerDp > 0f)
+            {
+                _arrowLane.anchorMin = Vector2.zero;
+                _arrowLane.anchorMax = Vector2.one;
+                _arrowLane.offsetMin = Vector2.zero;
+                _arrowLane.offsetMax = new Vector2(0f, -ArrowLaneTopDp * pxPerDp);
+            }
+
+            if (_stickZone != null && _stickZone.parent is RectTransform safe && safe.rect.height > safe.rect.width)
+            {
+                _stickZone.anchorMin = Vector2.zero;
+                _stickZone.anchorMax = new Vector2(StickZoneWidth, StickZoneHeight);
+                _stickZone.offsetMin = Vector2.zero;
+                _stickZone.offsetMax = Vector2.zero;
+            }
+        }
+
+        /// <summary>
+        /// UI-03b rule 1: the badge on the star's upper-right corner, in dp. Its top is the star's, so
+        /// it never reaches the strip, and it hangs <see cref="HudLayout.PointBadgeOverhangDp"/> past
+        /// the star's edge, which is less than the gap, so it never reaches the bar.
+        /// </summary>
+        private void PlaceBadge(float pxPerDp)
+        {
+            if (_badge == null)
+            {
+                return;
+            }
+
+            float size = HudLayout.PointBadgeSizeDp;
+            float left = _marginDp.x + _starSizeDp + HudLayout.PointBadgeOverhangDp - size;
+
+            PlaceRect(_badge.Badge, left, _marginDp.y, new Vector2(size, size), pxPerDp);
+            SizeText(_badge.Count, size * NumberScale * pxPerDp);
+        }
+
+        /// <summary>UI-03b rule 3: the toast above the arena's centre, centred on it horizontally.</summary>
+        private void PlaceToast(float pxPerDp)
+        {
+            RectTransform toast = _badge == null ? null : _badge.Toast;
+
+            if (toast == null)
+            {
+                return;
+            }
+
+            toast.anchorMin = new Vector2(0.5f, 0.5f);
+            toast.anchorMax = new Vector2(0.5f, 0.5f);
+            toast.pivot = new Vector2(0.5f, 0.5f);
+            toast.sizeDelta = new Vector2(HudLayout.LevelUpToastWidthDp, HudLayout.LevelUpToastHeightDp) * pxPerDp;
+            toast.anchoredPosition = new Vector2(0f, HudLayout.LevelUpToastRiseDp * pxPerDp);
+
+            SizeText(_badge.ToastLabel, HudLayout.LevelUpToastHeightDp * ToastScale * pxPerDp);
+        }
+
+        /// <summary>A number's size, from dp rather than from the prefab's points (Traps §9).</summary>
+        private static void SizeText(TMP_Text text, float size)
+        {
+            if (text == null || !float.IsFinite(size) || size <= 0f)
+            {
+                return;
+            }
+
+            text.enableAutoSizing = false;
+            text.fontSize = size;
+        }
+
+        /// <summary>A number on the band is <see cref="Palette.HudText"/> (UI-01b rule 13).</summary>
+        private static void Paint(TMP_Text text)
+        {
+            if (text != null && text.color != Palette.HudText)
+            {
+                text.color = Palette.HudText;
+            }
+        }
+
+        /// <summary>
+        /// The safe area's width in dp — the bar's parent's, which is <c>SafeAreaFitter</c>'s rect.
+        /// </summary>
+        /// <remarks>NaN when the bar has no parent rect, which <see cref="HudLayout.BarWidth"/> answers with the bar's full width.</remarks>
+        private float SafeWidthDp(float pxPerDp)
+        {
+            if (_hp.transform.parent is not RectTransform parent || !(pxPerDp > 0f))
+            {
+                return float.NaN;
+            }
+
+            return parent.rect.width / pxPerDp;
+        }
+
+        private static bool IsUsableLength(float dp) => float.IsFinite(dp) && dp > 0f;
+
+        private static bool IsUsableGap(float dp) => float.IsFinite(dp) && dp >= 0f;
 
         /// <summary>
         /// M6-03b rule 10: the Essence counter and the Veilrot meter, in dp from the top-right corner.
@@ -959,9 +1299,10 @@ namespace Soulvail.Game.Presentation
         /// <para>
         /// A second method rather than more of <see cref="Place"/>'s row, because nothing here shares
         /// an edge with it: the row reads left to right from the top-left, and these two hang from the
-        /// top-right around the pause icon, which <c>PausePresenter</c> places 44 dp across at a 16 dp
-        /// margin. So the counter's default inset is 68 dp from the right and the meter's is 76 dp
-        /// down — beside the icon and under it respectively.
+        /// top-right. <b>Since UI-01d they hang below the band</b>, from
+        /// <see cref="HudLayout.EconomyTopDp"/>: the stage chip took the counter's place left of the
+        /// pause icon, and the enemies-left chip took the meter's under it. Both are switched off in
+        /// every shipped mode (RS-05b, RS-05d), and switched off is not removed.
         /// </para>
         /// <para>
         /// <b>A nonsense dp field leaves the prefab's layout alone</b>, <c>XpBarView.Place</c>'s

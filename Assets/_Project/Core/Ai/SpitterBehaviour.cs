@@ -14,10 +14,9 @@ namespace Soulvail.Core.Ai;
 /// archetype after it reuses.
 /// </summary>
 /// <remarks>
-/// Five states, flat, no hierarchy — the same shape <see cref="ChaserState"/> has, and the one that
-/// looks odd is <see cref="Release"/> for the same reason <c>ChaserState.Strike</c> does: it lasts
-/// exactly one tick, because the shot leaves on the way in and the state exists so the moment of it
-/// is nameable by anything watching.
+/// The states are flat. <see cref="Release"/> behaves like <c>ChaserState.Strike</c>: it lasts
+/// one tick for an ordinary Spitter. A bombardier enters Recover on the release tick. The shot leaves
+/// on entry.
 /// </remarks>
 public enum SpitterState
 {
@@ -30,14 +29,17 @@ public enum SpitterState
     /// </summary>
     Approach,
 
-    /// <summary>Planted, facing the player, telegraphing the throw. Never cancelled (rule 7).</summary>
+    /// <summary>Planted and telegraphing the throw.</summary>
     Aim,
 
-    /// <summary>The shot leaves. One tick.</summary>
+    /// <summary>The shot leaves.</summary>
     Release,
 
     /// <summary>Rooted and reloading for <c>EnemySpec.RecoverTime</c> — the window the player closes in.</summary>
     Recover,
+
+    /// <summary>A rushed slinger retreats before it can start another wind-up.</summary>
+    Backoff,
 }
 
 /// <summary>
@@ -104,6 +106,9 @@ public sealed class SpitterBehaviour : IEnemyBehaviour
     /// <summary>Simulated run time as of the tick in progress. See the class remarks.</summary>
     private float _now;
 
+    // Core spawn data carries no rotation. The default forward is +Z.
+    private Vector2 _facing = Vector2.UnitY;
+
     private PlayerCombat _player;
     private IIntentSink _intents;
     private IDomainEvents _events;
@@ -127,6 +132,7 @@ public sealed class SpitterBehaviour : IEnemyBehaviour
         _machine.OnTick(SpitterState.Idle, TickIdle);
 
         _machine.OnTick(SpitterState.Approach, TickApproach);
+        _machine.OnTick(SpitterState.Backoff, TickBackoff);
 
         _machine.OnEnter(SpitterState.Aim, EnterAim);
         _machine.OnTick(SpitterState.Aim, TickAim);
@@ -190,6 +196,7 @@ public sealed class SpitterBehaviour : IEnemyBehaviour
     public void Reset()
     {
         _machine.Transition(SpitterState.Idle);
+        _facing = Vector2.UnitY;
 
         _agent.Blackboard.StateTimer = 0f;
     }
@@ -202,7 +209,7 @@ public sealed class SpitterBehaviour : IEnemyBehaviour
     /// </remarks>
     private void TickIdle(float dt)
     {
-        Stand(Vector2.Zero);
+        Stand(_agent.Spec.Bombardier is null ? Vector2.Zero : _facing);
 
         if (_agent.Blackboard.DistanceToPlayer <= _agent.Spec.AggroRange)
         {
@@ -253,16 +260,35 @@ public sealed class SpitterBehaviour : IEnemyBehaviour
                 ? blackboard.PathDirectionToPlayer
                 : blackboard.DirectionToPlayer;
 
+            _facing = inbound;
             Emit(Ground(inbound, speed), inbound);
+
+            return;
+        }
+
+        BombardierSpec bombardier = _agent.Spec.Bombardier;
+        if (bombardier is not null)
+        {
+            TurnRear(bombardier, dt);
+            if (blackboard.HasLineOfSight && MathF.Abs(RearError()) <= bombardier.StartConeDegrees)
+            {
+                _machine.Transition(SpitterState.Aim);
+            }
 
             return;
         }
 
         if (distance < standoff * RetreatFraction)
         {
-            Vector2 away = -blackboard.DirectionToPlayer;
+            SlingerSpec slinger = _agent.Spec.Slinger;
+            if (slinger is not null)
+            {
+                blackboard.StateTimer = 0f;
+                _machine.Transition(SpitterState.Backoff);
+                speed *= slinger.RetreatSpeedFraction;
+            }
 
-            Emit(Ground(away, speed), blackboard.DirectionToPlayer);
+            Emit(Ground(-blackboard.DirectionToPlayer, speed), blackboard.DirectionToPlayer);
 
             return;
         }
@@ -283,6 +309,34 @@ public sealed class SpitterBehaviour : IEnemyBehaviour
         _machine.Transition(SpitterState.Aim);
     }
 
+    private void TickBackoff(float dt)
+    {
+        EnemyBlackboard blackboard = _agent.Blackboard;
+        SlingerSpec slinger = _agent.Spec.Slinger;
+        if (blackboard.DistanceToPlayer >= _agent.Spec.Projectile.StandoffRange)
+        {
+            blackboard.StateTimer = 0f;
+            Stand(blackboard.DirectionToPlayer);
+            _machine.Transition(SpitterState.Approach);
+            return;
+        }
+
+        blackboard.StateTimer += dt;
+        if (blackboard.StateTimer >= slinger.RetreatTime)
+        {
+            blackboard.StateTimer = 0f;
+            if (blackboard.HasLineOfSight)
+            {
+                Stand(blackboard.DirectionToPlayer);
+                _machine.Transition(SpitterState.Aim);
+                return;
+            }
+        }
+
+        float speed = _agent.MoveSpeed.Value * slinger.RetreatSpeedFraction;
+        Emit(Ground(-blackboard.DirectionToPlayer, speed), blackboard.DirectionToPlayer);
+    }
+
     /// <summary>Rule 7, the tell: announce the windup so the body can show it.</summary>
     /// <remarks>
     /// GD §9.1 rule 1 — every attack is telegraphed. The event carries the duration rather than
@@ -296,9 +350,9 @@ public sealed class SpitterBehaviour : IEnemyBehaviour
         _events.Publish(new EnemyTelegraph(_agent.Id, _agent.Spec.WindupTime));
     }
 
-    /// <summary>Rule 7: stand, face, and throw whatever the player does.</summary>
+    /// <summary>Rule 7: stand through the windup. Bombardiers brace and check their rear cone at release.</summary>
     /// <remarks>
-    /// <b>An aim never cancels, and that is the deliberate opposite of the Chaser's windup.</b> A
+    /// <b>An ordinary Spitter aim never cancels, unlike the Chaser's windup.</b> A
     /// Spitter that abandoned its aim whenever the player moved would never fire, because moving is
     /// what the player does — the dodge window is the <em>flight</em>, not the telegraph (M2-07a
     /// rule 3). So there is no distance test here at all: it stands and faces for the whole windup,
@@ -318,14 +372,23 @@ public sealed class SpitterBehaviour : IEnemyBehaviour
 
         blackboard.StateTimer += dt;
 
-        // Face, do not move. The stare is the tell, so the facing is live even though the velocity
-        // is zero — see EnemyMoveIntent on why the two are separate fields.
-        Stand(blackboard.DirectionToPlayer);
+        BombardierSpec bombardier = _agent.Spec.Bombardier;
+        Stand(bombardier is null ? blackboard.DirectionToPlayer : _facing);
 
-        if (blackboard.StateTimer >= _agent.Spec.WindupTime)
+        if (!(blackboard.StateTimer >= _agent.Spec.WindupTime))
         {
-            _machine.Transition(SpitterState.Release);
+            return;
         }
+
+        if (bombardier is not null && MathF.Abs(RearError()) > bombardier.DropConeDegrees)
+        {
+            blackboard.StateTimer = 0f;
+            _events.Publish(new EnemyAimDropped(_agent.Id));
+            _machine.Transition(SpitterState.Approach);
+            return;
+        }
+
+        _machine.Transition(SpitterState.Release);
     }
 
     /// <summary>Rule 8: the shot leaves.</summary>
@@ -336,15 +399,13 @@ public sealed class SpitterBehaviour : IEnemyBehaviour
     /// shape, for <c>Strike</c>'s reason.
     /// </para>
     /// <para>
-    /// <b>It is aimed at where the player is standing at that instant</b>, never led (CC §3.7 is the
-    /// player's problem and M5-01's decision): an enemy that led its target would remove the dodge
-    /// the archetype exists to demand. The damage is the agent's <c>ContactDamage</c> stat, so GD
+    /// The aim samples the quarry on release. Slingers lead that position by up to their configured
+    /// limit. The damage is the agent's <c>ContactDamage</c> stat, so GD
     /// §12.3's d(n) is already in it; the speed and the radius are the archetype's projectile block.
     /// </para>
     /// <para>
-    /// <b>A refused shot is not a special case.</b> <c>Fire</c> answers <c>NoProjectile</c> when the
-    /// sky is full and this does not look: the Spitter believes it fired, which is the only reading
-    /// that does not require an enemy to know the projectile system's capacity (M2-07a rule 7).
+    /// When <c>Fire</c> answers <c>NoProjectile</c>, the remaining lobs are skipped and the Spitter
+    /// follows its normal recovery (M2-07a rule 7).
     /// </para>
     /// </remarks>
     private void EnterRelease()
@@ -355,16 +416,95 @@ public sealed class SpitterBehaviour : IEnemyBehaviour
 
         ProjectileSpec projectile = _agent.Spec.Projectile;
 
-        var shot = new Projectile(
-            _agent.Spec.Id,
-            _agent.Id,
-            blackboard.SelfPosition,
-            blackboard.PlayerPosition,
-            projectile.Speed,
-            projectile.Radius,
-            _agent.ContactDamage.Value);
+        Vector3 origin = blackboard.SelfPosition;
+        SlingerSpec slinger = _agent.Spec.Slinger;
+        Vector3 target = slinger is null
+            ? blackboard.PlayerPosition
+            : LeadPoint(origin, blackboard.PlayerPosition, blackboard.PlayerVelocity, projectile.Speed, slinger.MaxLead);
+        Vector3 across = Across(target - origin, blackboard.DirectionToPlayer);
+        int count = projectile.Count;
+        float damage = _agent.ContactDamage.Value;
+        float impactGap = _agent.Spec.Bombardier?.ImpactGap ?? 0f;
+        float secondLobFlight = 0f;
 
-        _projectiles.Fire(shot, _now);
+        // JG-21c: centre out, so a full sky drops the outside lobs first (rule 4). Lob i's offset in
+        // spreads: odd counts 0, −1, +1, −2, +2; even counts −½, +½, −1½, +1½.
+        for (int i = 0; i < count; i++)
+        {
+            float offset = (count & 1) == 1
+                ? ((i + 1) / 2) * ((i & 1) == 1 ? -1f : 1f)
+                : ((i / 2) + 0.5f) * ((i & 1) == 0 ? -1f : 1f);
+
+            var shot = new Projectile(
+                _agent.Spec.Id,
+                _agent.Id,
+                origin,
+                target + (across * (offset * projectile.Spread)),
+                projectile.Speed,
+                projectile.Radius,
+                damage,
+                minimumFlight: secondLobFlight);
+
+            if (_projectiles.Fire(shot, _now) == ProjectileSystem.NoProjectile)
+            {
+                // Whatever is left is further out and will not fit either.
+                break;
+            }
+
+            if (count == 2 && i == 0 && impactGap > 0f)
+            {
+                // Both offsets have equal flight distance. Give the second lob more time in
+                // the air so both rings appear on release and count down to distinct impacts.
+                secondLobFlight = shot.FlightTime + impactGap;
+            }
+        }
+
+        if (_agent.Spec.Bombardier is not null)
+        {
+            _machine.Transition(SpitterState.Recover);
+        }
+    }
+
+    /// <summary>Projects the quarry along its XZ velocity over the unled flight time, up to the lead limit.</summary>
+    public static Vector3 LeadPoint(Vector3 self, Vector3 quarry, Vector2 velocity, float projectileSpeed, float maxLead)
+    {
+        if (velocity == Vector2.Zero)
+        {
+            return quarry;
+        }
+
+        var separation = new Vector2(quarry.X - self.X, quarry.Z - self.Z);
+        Vector2 offset = velocity * (separation.Length() / projectileSpeed);
+        float lead = offset.Length();
+        if (lead > maxLead)
+        {
+            offset *= maxLead / lead;
+        }
+
+        return quarry + new Vector3(offset.X, 0f, offset.Y);
+    }
+
+    /// <summary>
+    /// The unit XZ perpendicular to a throw along <paramref name="throwVector"/> — +X for a throw due
+    /// north. Falls back to the perceived direction, then to +X, when the player stands on the agent.
+    /// </summary>
+    private static Vector3 Across(Vector3 throwVector, Vector2 directionToPlayer)
+    {
+        var flat = new Vector2(throwVector.X, throwVector.Z);
+
+        if (!(flat.LengthSquared() > 0f))
+        {
+            flat = directionToPlayer;
+        }
+
+        if (!(flat.LengthSquared() > 0f))
+        {
+            return Vector3.UnitX;
+        }
+
+        flat = Vector2.Normalize(flat);
+
+        return new Vector3(flat.Y, 0f, -flat.X);
     }
 
     /// <summary>Rule 8: one tick, then the reload.</summary>
@@ -393,12 +533,55 @@ public sealed class SpitterBehaviour : IEnemyBehaviour
 
         blackboard.StateTimer += dt;
 
-        Stand(blackboard.DirectionToPlayer);
+        BombardierSpec bombardier = _agent.Spec.Bombardier;
+        if (bombardier is null)
+        {
+            Stand(blackboard.DirectionToPlayer);
+        }
+        else
+        {
+            TurnRear(bombardier, dt);
+        }
 
         if (blackboard.StateTimer >= _agent.Spec.RecoverTime)
         {
             _machine.Transition(SpitterState.Approach);
         }
+    }
+
+    private void TurnRear(BombardierSpec bombardier, float dt)
+    {
+        Vector2 direction = _agent.Blackboard.DirectionToPlayer;
+        if (direction != Vector2.Zero)
+        {
+            float error = RearError();
+            float maxTurn = bombardier.TurnRateDegrees * dt;
+            if (MathF.Abs(error) <= maxTurn)
+            {
+                _facing = -direction;
+            }
+            else
+            {
+                float turn = (error < 0f ? -maxTurn : maxTurn) * (MathF.PI / 180f);
+                float sin = MathF.Sin(turn);
+                float cos = MathF.Cos(turn);
+                _facing = new Vector2((_facing.X * cos) - (_facing.Y * sin), (_facing.X * sin) + (_facing.Y * cos));
+            }
+        }
+
+        Stand(_facing);
+    }
+
+    private float RearError()
+    {
+        Vector2 target = -_agent.Blackboard.DirectionToPlayer;
+        if (target == Vector2.Zero)
+        {
+            return 0f;
+        }
+
+        float cross = (_facing.X * target.Y) - (_facing.Y * target.X);
+        return MathF.Atan2(cross, Vector2.Dot(_facing, target)) * (180f / MathF.PI);
     }
 
     /// <summary>A ground-plane velocity: <paramref name="directionXZ"/> at <paramref name="speed"/>.</summary>

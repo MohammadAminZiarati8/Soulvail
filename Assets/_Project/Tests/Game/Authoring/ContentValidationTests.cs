@@ -115,6 +115,14 @@ public sealed class ContentValidationTests
         TriggerField.FocusRampLevel,
         TriggerField.StationaryTime,
 
+        // MK-09a: PlayerCombat.UpdateBlackboard's living-enemy XZ census, each tick.
+        TriggerField.NearestEnemyDistance,
+
+        // RunSession writes the lead pet's Pounce census before SkillRunner ticks.
+        TriggerField.MarkedInPounceReach,
+        TriggerField.LowestPetHpFraction,
+        TriggerField.MarkedEnemies, // RunSession.Tick counts living marks within weapon range.
+
         // PlayerCombat.UpdateBlackboard again, from the army it is handed (M5-06a rule 6).
         TriggerField.MinionCount,
 
@@ -152,22 +160,22 @@ public sealed class ContentValidationTests
     /// having: left at twelve after a second tree landed, the skill filter could stop matching half
     /// the project and the row would say nothing.
     /// </remarks>
-    private const int ShippedCharacters = 3;
+    private const int ShippedCharacters = 4;
 
     private const int ShippedEnemies = 3;
     private const int ShippedModes = 1;
-    private const int ShippedSkills = 36;
-    private const int ShippedTrees = 3;
-    private const int ShippedEffects = 45;
+    private const int ShippedSkills = 45;
+    private const int ShippedTrees = 4;
+    private const int ShippedEffects = 54;
     private const int ShippedTables = 1;
 
     /// <summary>GD §13.4's four that M6-06b makes work (M6-06a) — Fracture and Echo are refused.</summary>
     private const int ShippedOrdeals = 4;
 
     /// <summary>
-    /// The bosses the project ships — GD §9.2's Warden, with the other three at M7 (M4-02).
+    /// The bosses the project ships — GD §9.2's Warden (M4-02) and the Jungle's Old Croaker (JG-04c).
     /// </summary>
-    private const int ShippedBosses = 1;
+    private const int ShippedBosses = 2;
 
     /// <summary>
     /// The shortest telegraph GD §9.1 rule 1 permits, in seconds. <c>WardenBehaviour</c> floors
@@ -409,6 +417,58 @@ public sealed class ContentValidationTests
         AssertNoProblems(problems, "Boss telegraph lengths (GD §9.1 rule 1)");
     }
 
+    // ---- Old Croaker in the Jungle, over the assets that ship (JG-04c rules 3 and 4) -------------
+
+    [Test]
+    public void Jungle_Stage5_IsTheCroaker()
+    {
+        ModeSpec jungle = LoadShippedModes()["mode.jungle"];
+
+        Assert.That(jungle.TryGetBossFor(5, out ContentId bossId), Is.True, "The Jungle names no boss for stage 5.");
+        Assert.That(bossId.Value, Is.EqualTo("boss.croaker"));
+    }
+
+    [Test]
+    public void Descent_Stage5_IsTheWarden()
+    {
+        ModeSpec descent = LoadShippedModes()["mode.descent"];
+
+        Assert.That(descent.TryGetBossFor(5, out ContentId bossId), Is.True, "Descent names no boss for stage 5.");
+        Assert.That(bossId.Value, Is.EqualTo("boss.warden"));
+    }
+
+    /// <summary>
+    /// One phase, no summons: the owner's ruling after playtesting (2026-10-26). The fight does not
+    /// get harder as it goes, and the boss bar is one band.
+    /// </summary>
+    [Test]
+    public void CroakerBoss_IsOnePhase_SummonsNothing()
+    {
+        BossSpec croaker = LoadShippedBoss("boss.croaker");
+
+        Assert.That(croaker.EnemySpecId.Value, Is.EqualTo("enemy.croaker"));
+        Assert.That(croaker.Phases, Has.Count.EqualTo(1));
+        Assert.That(croaker.Phases[0].EntersBelow, Is.EqualTo(1f));
+        Assert.That(croaker.Phases[0].Summons, Is.Empty);
+    }
+
+    private static BossSpec LoadShippedBoss(string id)
+    {
+        foreach (string path in PathsOf<BossDefinition>())
+        {
+            var definition = AssetDatabase.LoadAssetAtPath<BossDefinition>(path);
+
+            if (definition != null && definition.ToSpec().Id.Value == id)
+            {
+                return definition.ToSpec();
+            }
+        }
+
+        Assert.Fail($"No BossDefinition on disk holds '{id}'.");
+
+        return null;
+    }
+
     // ---- GD §15, over the modes that ship (M6-01a rule 3) ----------------------------------------
 
     [Test]
@@ -455,6 +515,89 @@ public sealed class ContentValidationTests
         }
 
         AssertNoProblems(problems, "Mode Essence income (GD §15)");
+    }
+
+    [Test]
+    public void Modes_UnlockedByIsKnown()
+    {
+        // UI-11b rule 4: a place waiting on a mode that is not in the catalog is never opened.
+        Dictionary<string, ModeSpec> modes = LoadShippedModes();
+        var problems = new List<string>();
+
+        foreach (ModeSpec mode in modes.Values)
+        {
+            if (mode.UnlockedBy.Value is not null && !modes.ContainsKey(mode.UnlockedBy.Value))
+            {
+                problems.Add($"{mode.Id}: unlocked by '{mode.UnlockedBy}', which no mode asset authors.");
+            }
+        }
+
+        AssertNoProblems(problems, "Mode UnlockedBy names a known mode (UI-11b)");
+    }
+
+    [Test]
+    public void Modes_UnlockedByIsFinite()
+    {
+        // An endless mode is never finished, so a place behind one is never opened.
+        Dictionary<string, ModeSpec> modes = LoadShippedModes();
+        var problems = new List<string>();
+
+        foreach (ModeSpec mode in modes.Values)
+        {
+            if (mode.UnlockedBy.Value is not null
+                && modes.TryGetValue(mode.UnlockedBy.Value, out ModeSpec previous)
+                && previous.IsEndless)
+            {
+                problems.Add($"{mode.Id}: unlocked by '{previous.Id}', which is endless and can never be finished.");
+            }
+        }
+
+        AssertNoProblems(problems, "Mode UnlockedBy names a finite mode (UI-11b)");
+    }
+
+    [Test]
+    public void Modes_UnlockChainHasNoLoop()
+    {
+        Dictionary<string, ModeSpec> modes = LoadShippedModes();
+        var problems = new List<string>();
+
+        foreach (ModeSpec start in modes.Values)
+        {
+            ModeSpec at = start;
+
+            for (int hops = 0; hops <= modes.Count; hops++)
+            {
+                if (at.UnlockedBy.Value is null || !modes.TryGetValue(at.UnlockedBy.Value, out at))
+                {
+                    break;
+                }
+
+                if (hops == modes.Count)
+                {
+                    problems.Add($"{start.Id}: its unlock chain loops back on itself.");
+                }
+            }
+        }
+
+        AssertNoProblems(problems, "Mode unlock chains end (UI-11b)");
+    }
+
+    private static Dictionary<string, ModeSpec> LoadShippedModes()
+    {
+        var modes = new Dictionary<string, ModeSpec>();
+
+        foreach (string path in PathsOf<ModeDefinition>())
+        {
+            var definition = AssetDatabase.LoadAssetAtPath<ModeDefinition>(path);
+
+            if (definition != null)
+            {
+                ModeSpec spec = definition.ToSpec();
+                modes[spec.Id.Value] = spec;
+            }
+        }
+
+        return modes;
     }
 
     [Test]
@@ -693,7 +836,7 @@ public sealed class ContentValidationTests
     [Test]
     public void EveryTriggerKey_ResolvesInEnglish()
     {
-        // Twenty: ten TriggerFields × two comparisons. A trigger line with no row reads as a key on
+        // Twenty-eight after PL-04a: fourteen TriggerFields × two comparisons. A trigger line with no row reads as a key on
         // the Skills list, which is a screen the player uses constantly — and TriggerText's own
         // Trigger_EveryPairHasAKey proves the *table* is complete, not that the words exist.
         TableLocalizer localizer = English();
@@ -716,7 +859,7 @@ public sealed class ContentValidationTests
             }
         }
 
-        Assert.That(pairs, Is.EqualTo(20), "Ten TriggerFields × two comparisons.");
+        Assert.That(pairs, Is.EqualTo(28), "Fourteen TriggerFields × two comparisons.");
 
         AssertNoProblems(problems, "Trigger keys resolvable");
     }
@@ -1046,11 +1189,11 @@ public sealed class ContentValidationTests
 
             ModeSpec spec = definition.ToSpec();
 
-            foreach (ContentId arena in spec.Arenas)
+            foreach (ArenaEntry arena in spec.Arenas)
             {
-                if (!arena.Value.StartsWith(ArenaNamespace, StringComparison.Ordinal))
+                if (!arena.ArenaId.Value.StartsWith(ArenaNamespace, StringComparison.Ordinal))
                 {
-                    problems.Add($"{path}: arena reference '{arena}' is not '{ArenaNamespace}*'.");
+                    problems.Add($"{path}: arena reference '{arena.ArenaId}' is not '{ArenaNamespace}*'.");
                 }
             }
 
@@ -1098,13 +1241,13 @@ public sealed class ContentValidationTests
             // same word written twice, and `Vow.asset` does not answer it at all. The id is what
             // every spec, save file and test refers to; the file name is what a human navigates by,
             // and when they disagree every future search for a node finds the wrong asset.
-            string flattened = segment.Replace("-", string.Empty).Replace("_", string.Empty);
+            // SS-07d uses the prefab name for this asset and keeps the short roster id.
+            string expectedFile = authored.Id == "enemy.brood" ? "BroodMother" : PascalOf(segment);
 
-            if (!string.Equals(file, flattened, StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(file, expectedFile, StringComparison.OrdinalIgnoreCase))
             {
                 problems.Add(
-                    $"{authored.Path}: the id '{authored.Id}' ends in '{segment}', so the file "
-                        + $"should be named '{PascalOf(segment)}.asset'.");
+                    $"{authored.Path}: the file for id '{authored.Id}' should be named '{expectedFile}.asset'.");
 
                 continue;
             }
@@ -1302,6 +1445,21 @@ public sealed class ContentValidationTests
     /// </remarks>
     internal static IEnumerable<AuthoredKey> EveryAuthoredKey()
     {
+        foreach (string path in PathsOf<PathDefinition>())
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<PathDefinition>(path);
+
+            if (asset == null)
+            {
+                continue;
+            }
+
+            var serialized = new SerializedObject(asset);
+
+            yield return new AuthoredKey(path, "the path's name key", new LocKey(serialized.FindProperty("_nameKey").stringValue));
+            yield return new AuthoredKey(path, "the path's description key", new LocKey(serialized.FindProperty("_descriptionKey").stringValue));
+        }
+
         foreach (string path in PathsOf<CharacterDefinition>())
         {
             var asset = AssetDatabase.LoadAssetAtPath<CharacterDefinition>(path);
@@ -1318,6 +1476,30 @@ public sealed class ContentValidationTests
             // M6-10: the class card has drawn this since M5-07, and this walk never asked for it —
             // LocalisationSweepTests found the three rows named by nothing it could see.
             yield return new AuthoredKey(path, "the description key", spec.DescriptionKey);
+
+            // UI-05d: the Space move's words live on the look, beside its icon, and the skill strip draws them.
+            CharacterLook look = asset.ToLook();
+
+            if (look.SpaceNameKey.Key is not null)
+            {
+                yield return new AuthoredKey(path, "the Space move's name key", look.SpaceNameKey);
+            }
+
+            if (look.SpaceDescriptionKey.Key is not null)
+            {
+                yield return new AuthoredKey(path, "the Space move's description key", look.SpaceDescriptionKey);
+            }
+
+            // UI-12c: the basic attack's words, drawn by the hero page.
+            if (look.AttackNameKey.Key is not null)
+            {
+                yield return new AuthoredKey(path, "the attack's name key", look.AttackNameKey);
+            }
+
+            if (look.AttackDescriptionKey.Key is not null)
+            {
+                yield return new AuthoredKey(path, "the attack's description key", look.AttackDescriptionKey);
+            }
 
             // The same gap, one field over, and nothing draws a minion's name yet. Swept anyway,
             // so the first screen that does gets a word rather than 'minion.wight.name'.

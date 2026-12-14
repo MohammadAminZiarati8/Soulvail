@@ -135,6 +135,16 @@ public sealed class Weapon
     public bool IsSwinging { get; private set; }
 
     /// <summary>
+    /// Seconds from the current swing's start to its damage frame: the spec's <c>DamageFrame</c>
+    /// times the interval, sampled at swing start and held for the swing. Zero at rest.
+    /// </summary>
+    /// <remarks>
+    /// RS-08a rule 3. Carried on <c>PlayerAttacked</c> so a view can time a draw to the shot it
+    /// is drawing, instead of guessing from the gap since the last one.
+    /// </remarks>
+    public float DrawSeconds { get; private set; }
+
+    /// <summary>
     /// What a second of uninterrupted fire is expected to do to one enemy — 39 for the Censer.
     /// </summary>
     /// <remarks>
@@ -172,7 +182,9 @@ public sealed class Weapon
     /// Whether there is something worth swinging at right now. Its owner decides what that means —
     /// for <c>PlayerCombat</c> it is a live, unblocked target inside <see cref="Range"/>.
     /// </param>
-    public WeaponTick Tick(float dt, float now, bool targetInRange)
+    public WeaponTick Tick(float dt, float now, bool targetInRange) => Tick(dt, now, targetInRange, 1f);
+
+    internal WeaponTick Tick(float dt, float now, bool targetInRange, float rateMultiplier)
     {
         bool damageFrame = false;
 
@@ -192,12 +204,13 @@ public sealed class Weapon
 
         bool swingStarted = false;
 
-        if (!IsSwinging && targetInRange && now >= _nextSwingAt && TryGetInterval(out float interval))
+        if (!IsSwinging && targetInRange && now >= _nextSwingAt && TryGetInterval(rateMultiplier, out float interval))
         {
             IsSwinging = true;
             swingStarted = true;
 
-            _damageFrameAt = now + (_spec.DamageFrame * interval);
+            DrawSeconds = _spec.DamageFrame * interval;
+            _damageFrameAt = now + DrawSeconds;
             _damageFrameFired = false;
             _swingEndsAt = now + interval;
 
@@ -226,6 +239,7 @@ public sealed class Weapon
         _nextSwingAt = 0f;
         _swingEndsAt = 0f;
         _damageFrameAt = 0f;
+        DrawSeconds = 0f;
     }
 
     /// <summary>
@@ -241,9 +255,9 @@ public sealed class Weapon
     /// swing at all says the same thing and says it reversibly: take the modifier off and the next
     /// tick swings.
     /// </remarks>
-    private bool TryGetInterval(out float interval)
+    private bool TryGetInterval(float rateMultiplier, out float interval)
     {
-        float rate = FireRate.Value;
+        float rate = rateMultiplier > 0f ? FireRate.Value * rateMultiplier : 0f;
 
         if (!(rate > 0f) || float.IsInfinity(rate))
         {

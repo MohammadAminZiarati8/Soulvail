@@ -73,7 +73,8 @@ public sealed class StatBlockTests
 
     /// <summary>
     /// What this file's Oathbound fixture has no stat for: <see cref="PlayerStat.ContactDamage"/>, which
-    /// no player has, and M6-08's four, which only a class with Kindling and a Blink has (rule 8).
+    /// no player has, M6-08's four, which only a class with Kindling and a Blink has (rule 8), and
+    /// RS-03b's three, which only a class with a volley has.
     /// </summary>
     /// <remarks>
     /// Named rather than read off <c>Has</c>, so a <c>Has</c> that wrongly said false for a member
@@ -82,10 +83,27 @@ public sealed class StatBlockTests
     private static readonly PlayerStat[] NotAnOathbounds =
     {
         PlayerStat.ContactDamage,
+        PlayerStat.PetHeelRegen,
+        PlayerStat.PetReturnAt,
+        PlayerStat.PetRescueSeconds,
+        PlayerStat.PetBiteStunEvery,
+        PlayerStat.PetBiteStunSeconds,
+        PlayerStat.SwapRoarSlow,
+        PlayerStat.PackHounds,
+        PlayerStat.PackShare,
+        PlayerStat.PackTactics,
+        PlayerStat.PackTacticsSlow,
+        PlayerStat.PetDamageTaken,
+        PlayerStat.BoarCount,
+        PlayerStat.SpitDamage,
+        PlayerStat.SpitSlow,
         PlayerStat.KindlingPerStack,
         PlayerStat.KindlingMaxStacks,
         PlayerStat.PoolDamage,
         PlayerStat.PoolDuration,
+        PlayerStat.VolleyEvery,
+        PlayerStat.VolleyArrows,
+        PlayerStat.VolleyDamage,
     };
 
     private SilentEvents _events;
@@ -355,7 +373,7 @@ public sealed class StatBlockTests
         }
 
         Assert.That(answered, Is.EqualTo(3), "MaxHp, MoveSpeed and ContactDamage, and no fourth.");
-        Assert.That(refused, Is.EqualTo(13), "The other thirteen of sixteen are player numbers — M6-08 added four.");
+        Assert.That(refused, Is.EqualTo(82), "Only three addresses are shared by these bodies.");
     }
 
     [Test]
@@ -432,8 +450,90 @@ public sealed class StatBlockTests
             nameof(PlayerStat.KindlingMaxStacks),
             nameof(PlayerStat.PoolDamage),
             nameof(PlayerStat.PoolDuration),
-        }), "M4-01a's twelve in the same order, then M6-08's four. A new member goes *after* "
-            + "PoolDuration and updates this row saying which task added it.");
+
+            // RS-03a, appended: every player has it, and no Wight does.
+            nameof(PlayerStat.FireWhileMoving),
+
+            // RS-03b, appended: only a class with a volley has them, and no Wight does.
+            nameof(PlayerStat.VolleyEvery),
+            nameof(PlayerStat.VolleyArrows),
+            nameof(PlayerStat.VolleyDamage),
+
+            // MK-02a, appended: Steady Aim and Eagle Eye are player numbers.
+            nameof(PlayerStat.SteadyAimPerStack),
+            nameof(PlayerStat.SteadyAimStopCrit),
+            nameof(PlayerStat.SteadyAimGuard),
+            nameof(PlayerStat.EagleEyeFarBonus),
+            nameof(PlayerStat.SteadyAimMaxStacks),
+            // MK-07a, appended: Rain upgrades are player numbers, never combatant numbers.
+            nameof(PlayerStat.RainDamage),
+            nameof(PlayerStat.RainRadius),
+            nameof(PlayerStat.RainSlow),
+            // MK-08a, appended: the bound stun upgrade is never an enemy or minion stat.
+            nameof(PlayerStat.BindStun),
+            // MK-09a, appended: trap upgrades are player numbers, never body stats.
+            nameof(PlayerStat.SnareRoot),
+            nameof(PlayerStat.SnareDamage),
+            // MK-10a, appended: execution and damage upgrades belong to the player.
+            nameof(PlayerStat.KillshotExecute),
+            nameof(PlayerStat.KillshotDamage),
+            nameof(PlayerStat.MovingFireRate),
+            nameof(PlayerStat.HitSpeedBurst),
+            nameof(PlayerStat.MomentumPerMetre),
+            nameof(PlayerStat.RicochetHits),
+            nameof(PlayerStat.RicochetDamage),
+            nameof(PlayerStat.MovementSkillCharges),
+            nameof(PlayerStat.RollGuardSeconds),
+            nameof(PlayerStat.WhirlwindArrows),
+            nameof(PlayerStat.WhirlwindRings),
+            nameof(PlayerStat.StormRunSeconds),
+            nameof(PlayerStat.StormRunDamage),
+            nameof(PlayerStat.MirrorImageShades),
+            nameof(PlayerStat.MirrorImageSeconds),
+            nameof(PlayerStat.EchoEvery),
+            nameof(PlayerStat.EchoDamage),
+            nameof(PlayerStat.DecoySeconds),
+            nameof(PlayerStat.DecoyInterval),
+            nameof(PlayerStat.FadeBurst),
+            nameof(PlayerStat.FadeBurstSlow),
+            nameof(PlayerStat.CrossfireShades),
+            nameof(PlayerStat.CrossfireDamage),
+            nameof(PlayerStat.HallShades),
+            nameof(PlayerStat.HallSeconds),
+            nameof(PlayerStat.HallDamage),
+            nameof(PlayerStat.AxeCarry),
+            nameof(PlayerStat.AxeReturnDamage),
+            nameof(PlayerStat.PetHeelRegen),
+            nameof(PlayerStat.PetReturnAt),
+            nameof(PlayerStat.PetRescueSeconds),
+            nameof(PlayerStat.PetBiteStunEvery),
+            nameof(PlayerStat.PetBiteStunSeconds),
+            nameof(PlayerStat.AxeReturnSlow),
+            nameof(PlayerStat.SwapRoarSlow),
+            nameof(PlayerStat.PackHounds),
+            nameof(PlayerStat.PackShare),
+            nameof(PlayerStat.HowlHeal),
+            nameof(PlayerStat.HowlSeconds),
+            nameof(PlayerStat.PackTactics),
+            nameof(PlayerStat.PackTacticsSlow),
+            nameof(PlayerStat.PetDamageTaken),
+            nameof(PlayerStat.HawkSeconds),
+            nameof(PlayerStat.HawkDiveInterval),
+            nameof(PlayerStat.StampedeBoars),
+            nameof(PlayerStat.StampedeDamage),
+            nameof(PlayerStat.StampedeHalfWidth),
+            nameof(PlayerStat.FrenzySeconds),
+            nameof(PlayerStat.FrenzyBonus),
+            nameof(PlayerStat.BoarCount),
+            nameof(PlayerStat.SpitDamage),
+            nameof(PlayerStat.SpitSlow),
+            nameof(PlayerStat.SwapBarrier),
+            nameof(PlayerStat.SwapBarrierShove),
+        }), "M4-01a's twelve in the same order, then M6-08's four, RS-03a's FireWhileMoving and "
+            + "RS-03b's three volley numbers, MK-02a's five, MK-07a's three, MK-08a's BindStun, "
+            + "MK-09a's SnareRoot/SnareDamage, MK-10a's KillshotExecute/KillshotDamage, SK-01a's three stats "
+            + "SK-03a's two Ricochet Shot stats, SK-04a's two Second Wind stats, SK-05a's two Whirlwind stats "
+            + "SK-06a's two Storm Run stats, EA-01a's two Mirror Image stats, EA-01b's two Echo Arrow stats, EA-03a's two Decoy Roll stats and EA-03b's two Fading Burst stats and EA-04a's two Crossfire stats, then EA-05a's three Hall of Mirrors stats, BM-01a's two axe stats, and BM-05a's three pet stats, then BT-07a's three boar stats and BT-08's two barrier stats.");
     }
 
     // ---- Rules 3 and 4: the target, and the default that keeps the ripple at nothing --------------

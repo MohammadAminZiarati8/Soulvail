@@ -1,7 +1,10 @@
 using System;
+using Soulvail.Core.Content;
 using Soulvail.Core.Ports;
 using Soulvail.Core.Run;
+using Soulvail.Game.Presentation;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using VContainer;
 
@@ -35,25 +38,48 @@ namespace Soulvail.Game.Controls
     /// tap made too soon.
     /// </para>
     /// <para>
-    /// <b>It reads one number per frame and holds none.</b> The fill comes from
+    /// <b>It samples the recharge and ready charges each frame.</b> The fill comes from
     /// <see cref="RunState.MovementSkillCooldownFraction"/>, sampled in <c>Update</c> rather than
     /// driven by an event, because a fill slides continuously for two and a half seconds — an event
     /// carrying it would be an event per frame. Everything about <em>when</em> a dash may happen
     /// stays in core; this cannot make the button lie about it, because it owns no clock to be
     /// wrong with.
     /// </para>
+    /// <para>
+    /// <b>A class with no movement skill has no button</b> (RS-03a rule 9). On a
+    /// <see cref="MovementSkillKind.None"/> class the group goes to alpha 0 and stops blocking
+    /// raycasts, so the thumb reaches whatever is under it. The keyboard's Space still sends the
+    /// press, and core ignores it.
+    /// </para>
     /// </remarks>
-    public sealed class SkillButton : MonoBehaviour
+    public sealed class SkillButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
     {
         /// <summary>Opacity while the cooldown is running. CC §6.2.</summary>
         private const float CoolingAlpha = 0.4f;
+
+        [Tooltip("The button frame image whose sprite swaps between states.")]
+        [SerializeField] private Image _buttonFrame;
+
+        [Tooltip("The centered icon image wearing Icon_Roll.")]
+        [SerializeField] private Image _icon;
+        [SerializeField] private Sprite _swapIcon;
+
+        [Tooltip("The frame sprite when movement skill is ready (RollButton_Ready).")]
+        [SerializeField] private Sprite _readySprite;
+
+        [Tooltip("The frame sprite while movement skill is cooling (RollButton_Cooling).")]
+        [SerializeField] private Sprite _coolingSprite;
+
+        [Tooltip("The frame sprite on pointer down (RollButton_Pressed).")]
+        [SerializeField] private Sprite _pressedSprite;
 
         [Tooltip("The radial sweep drawn over the button. Its Image must be Filled / Radial360 — " +
                  "fillAmount is the only thing written to it.")]
         [SerializeField] private Image _radialFill;
 
         [Tooltip("The whole button's opacity: 100 % when the Charge is live, 40 % while it is " +
-                 "cooling. Raycasts are deliberately left on either way — see the class remarks.")]
+                 "cooling. Raycasts are deliberately left on either way — see the class remarks. " +
+                 "A class with no movement skill hides the button: 0 % and raycasts off.")]
         [SerializeField] private CanvasGroup _group;
 
         [Tooltip("The button's diameter in dp. 72 is CC §6.2's movement-skill size; the four skill " +
@@ -66,6 +92,13 @@ namespace Soulvail.Game.Controls
         [SerializeField] private Vector2 _marginDp = new Vector2(96f, 96f);
 
         private IRunSession _session;
+        private Sprite _rollIcon;
+        private Image[] _chargePips;
+        private int _shownCapacity = 1;
+        private int _shownReady = -1;
+
+        /// <summary>Whether the button is currently pressed down.</summary>
+        private bool _isPressed;
 
         /// <summary>
         /// The last fraction written, so a frame that changed nothing costs no canvas rebuild.
@@ -73,8 +106,11 @@ namespace Soulvail.Game.Controls
         /// </summary>
         private float _shownFraction = -1f;
 
+        /// <summary>The button is hidden because the run's class has no movement skill.</summary>
+        private bool _hidden;
+
         /// <param name="session">
-        /// The run, read for one number a frame. Not <c>IPlayerCommands</c>: this button sends
+        /// The run, read for the recharge and ready charges. Not <c>IPlayerCommands</c>: this button sends
         /// nothing — the press goes through the Input System, as the class remarks explain.
         /// </param>
         /// <exception cref="ArgumentNullException"><paramref name="session"/> is null.</exception>
@@ -84,7 +120,26 @@ namespace Soulvail.Game.Controls
             _session = session ?? throw new ArgumentNullException(nameof(session));
         }
 
-        /// <exception cref="MissingReferenceException">The fill or the group is not dressed.</exception>
+        /// <summary>Rule 3: displays RollButton_Pressed on pointer down.</summary>
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            _isPressed = true;
+            UpdateFrameSprite();
+        }
+
+        /// <summary>Restores Ready or Cooling sprite on pointer up.</summary>
+        public void OnPointerUp(PointerEventData eventData)
+        {
+            _isPressed = false;
+            UpdateFrameSprite();
+        }
+
+        private void OnDisable()
+        {
+            _isPressed = false;
+        }
+
+        /// <exception cref="MissingReferenceException">The fill, group, or frame is not dressed.</exception>
         /// <exception cref="InvalidOperationException">Nothing injected this button.</exception>
         /// <remarks>
         /// Checked in <c>Start</c> rather than <c>Awake</c> for the reason every other injected view
@@ -102,6 +157,13 @@ namespace Soulvail.Game.Controls
                     "button at all.");
             }
 
+            if (_buttonFrame == null)
+            {
+                throw new MissingReferenceException(
+                    $"{nameof(SkillButton)} is missing its button frame image. Drag the Image onto " +
+                    "Button Frame — without it the Roll button has no frame sprite to display.");
+            }
+
             if (_session is null)
             {
                 throw new InvalidOperationException(
@@ -111,10 +173,11 @@ namespace Soulvail.Game.Controls
             }
 
             Place();
+            _rollIcon = _icon != null ? _icon.sprite : null;
 
             // Drawn once immediately, so a button that shows nothing is unambiguous evidence that
             // the run never started rather than a first frame that has not come round yet.
-            Draw(Fraction());
+            Refresh();
         }
 
         /// <summary>
@@ -169,54 +232,151 @@ namespace Soulvail.Game.Controls
         /// </remarks>
         private void Update()
         {
-            Draw(Fraction());
+            Refresh();
         }
 
-        /// <summary>
-        /// How much cooldown is left, or zero when there is no run to ask.
-        /// </summary>
+        /// <summary>One frame of the button: hidden on a class with no movement skill, drawn otherwise.</summary>
         /// <remarks>
-        /// A button drawn before the first <c>Start</c> — the frame the Run scene loads, or a HUD
-        /// left in a scene with no run in it — reads as live rather than as permanently cooling.
-        /// That is the honest of the two: there is no cooldown running, because there is nothing to
-        /// dash with.
+        /// <para>
+        /// Asked every frame rather than once in <c>Start</c>, because the run may not have started by
+        /// then: <c>State</c> is null until it has, and a class read too early would be no class at all.
+        /// </para>
+        /// <para>
+        /// With no run to ask, the button reads as live rather than as permanently cooling — the frame
+        /// the Run scene loads, or a HUD left in a scene with no run in it. That is the honest of the
+        /// two: there is no cooldown running, because there is nothing to dash with.
+        /// </para>
         /// </remarks>
-        private float Fraction()
+        private void Refresh()
         {
             RunState state = _session.State;
+            MovementSkillKind kind = state?.Character.MovementSkill.Kind ?? MovementSkillKind.None;
+            if (_icon != null)
+            {
+                Sprite icon = kind == MovementSkillKind.Swap && _swapIcon != null ? _swapIcon : _rollIcon;
+                if (_icon.sprite != icon)
+                {
+                    _icon.sprite = icon;
+                }
+            }
 
-            return state is null ? 0f : state.MovementSkillCooldownFraction;
+            bool hide = state is not null && kind == MovementSkillKind.None;
+
+            if (hide)
+            {
+                Hide();
+                return;
+            }
+
+            if (_hidden)
+            {
+                // Shown again: raycasts back on, and the next Draw forced to write.
+                _hidden = false;
+                _group.blocksRaycasts = true;
+                _shownReady = -1;
+            }
+
+            Draw(state?.MovementSkillCooldownFraction ?? 0f,
+                state?.MovementSkillReadyCharges ?? 1, state?.MovementSkillMaxCharges ?? 1);
         }
 
-        /// <summary>
-        /// Rule 5: the fill is <c>1 − fraction</c> — empty the instant a dash starts, full when the
-        /// button is live again — and the whole button dims while it is cooling.
-        /// </summary>
-        /// <remarks>
-        /// The fraction is clamped rather than trusted. Core guarantees <c>[0, 1]</c> and there is
-        /// no path by which it would not, but a <c>fillAmount</c> outside the range is the kind of
-        /// thing uGUI renders as an empty or a full ring rather than as an error — and a Charge
-        /// button that reads "ready" while it is not is the most misleading thing on the screen.
-        /// </remarks>
-        private void Draw(float fraction)
+        /// <summary>Rule 9: invisible, and no longer in the way of a thumb.</summary>
+        private void Hide()
         {
-            float clamped = Mathf.Clamp01(fraction);
-
-            // Not merely an optimisation: assigning fillAmount marks the graphic dirty and queues a
-            // canvas rebuild, so writing an unchanged value would rebuild the HUD every frame of
-            // the two and a half seconds in every three that nothing is happening.
-            if (Mathf.Approximately(clamped, _shownFraction))
+            if (_hidden)
             {
                 return;
             }
 
-            _shownFraction = clamped;
+            _hidden = true;
+            _group.alpha = 0f;
+            _group.blocksRaycasts = false;
+        }
 
-            _radialFill.fillAmount = 1f - clamped;
+        private void Draw(float fraction, int ready, int capacity)
+        {
+            float clamped = Mathf.Clamp01(fraction);
+            if (!Mathf.Approximately(clamped, _shownFraction))
+            {
+                _shownFraction = clamped;
+                _radialFill.fillAmount = 1f - clamped;
+            }
 
-            // Alpha only. blocksRaycasts and interactable are deliberately untouched, so an early
-            // tap still reaches core and the input buffer keeps working — see the class remarks.
-            _group.alpha = clamped > 0f ? CoolingAlpha : 1f;
+            if (ready == _shownReady && capacity == _shownCapacity)
+            {
+                return;
+            }
+
+            _shownReady = ready;
+            _shownCapacity = capacity;
+            DrawChargePips(ready, capacity);
+
+            // Keep the raycast target live so early presses reach the core input buffer.
+            _group.alpha = ready > 0 ? 1f : CoolingAlpha;
+            UpdateFrameSprite();
+        }
+
+        private void DrawChargePips(int ready, int capacity)
+        {
+            int count = capacity > 1 ? capacity : 0;
+            if (_chargePips == null && count == 0)
+            {
+                return;
+            }
+
+            int existing = _chargePips?.Length ?? 0;
+            if (existing < count)
+            {
+                Array.Resize(ref _chargePips, count);
+                for (int i = existing; i < count; i++)
+                {
+                    var pip = new GameObject($"Roll Charge {i + 1}", typeof(RectTransform));
+                    pip.transform.SetParent(transform, false);
+                    Image image = pip.AddComponent<Image>();
+                    image.raycastTarget = false;
+                    image.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+                    _chargePips[i] = image;
+                }
+            }
+
+            for (int i = 0; i < _chargePips.Length; i++)
+            {
+                Image pip = _chargePips[i];
+                pip.gameObject.SetActive(i < count);
+                if (i < count)
+                {
+                    // Place the diamonds along the lower rim, proportional to the button's size.
+                    float x = (i - (count - 1) * 0.5f) * Mathf.Min(0.16f, 0.6f / count);
+                    var anchor = new Vector2(0.5f + x, 0.09f + x * x);
+                    RectTransform rect = pip.rectTransform;
+                    rect.anchorMin = anchor - Vector2.one * 0.035f;
+                    rect.anchorMax = anchor + Vector2.one * 0.035f;
+                    rect.sizeDelta = Vector2.zero;
+                    pip.color = i < ready ? Palette.Wind : Palette.Ink;
+                }
+            }
+        }
+
+        private void UpdateFrameSprite()
+        {
+            Sprite target;
+            if (_isPressed && _pressedSprite != null)
+            {
+                target = _pressedSprite;
+            }
+            else if (_shownReady == 0 && _coolingSprite != null)
+            {
+                target = _coolingSprite;
+            }
+            else
+            {
+                target = _readySprite;
+            }
+
+            if (_buttonFrame.sprite != target)
+            {
+                _buttonFrame.sprite = target;
+            }
         }
     }
 }

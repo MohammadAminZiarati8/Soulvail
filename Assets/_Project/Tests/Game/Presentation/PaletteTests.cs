@@ -66,11 +66,10 @@ public sealed class PaletteTests
     /// M3-13a, and the ninth that nothing had ever counted.
     /// </summary>
     /// <remarks>
-    /// <b>Nine and not twelve, and the difference is a ruling rather than an oversight.</b>
-    /// <c>ReticleView</c>, <c>FocusGlowView</c> and <c>PlayerView</c> each hold a serialized cyan
-    /// too — but it is <c>#4CE6FF</c>, not GD §16.4's <c>#22D3EE</c>, so moving them here would be a
-    /// visible recolour of three world-space views rather than the relocation this task is.
-    /// <see cref="Palette_IsNotTheOnlyCyanInTheBuild"/> is where that is recorded and pinned.
+    /// <b>Nine and not twelve.</b> <c>ReticleView</c>, <c>FocusGlowView</c> and <c>PlayerView</c>
+    /// joined the palette later (UI-10b), as properties rather than relocated fields, so they are not
+    /// among the nine this list was written against.
+    /// <see cref="Reticle_DrawsPalettePlayer"/> is where they are pinned.
     /// </remarks>
     private static readonly Type[] Readers =
     {
@@ -78,8 +77,8 @@ public sealed class PaletteTests
         typeof(TelegraphRings),
         typeof(HpBarView),
         typeof(OfferCard),
-        typeof(TreeNodeView),
-        typeof(AutoCastRow),
+        typeof(TreeNodeButton),
+        typeof(SkillArcButton),
         typeof(ZoneView),
         typeof(BulwarkView),
         typeof(EnemyHitFeedback),
@@ -400,14 +399,14 @@ public sealed class PaletteTests
         }
 
         // **The three this row is deliberately not told about**, so it cannot go red on views it was
-        // never scoped to. See Palette_IsNotTheOnlyCyanInTheBuild for the ruling and the reason.
+        // never scoped to. See UI-10b: they read the palette through a property, not a relocated field.
         foreach (Type outside in new[] { typeof(ReticleView), typeof(FocusGlowView), typeof(PlayerView) })
         {
             Assert.That(
                 Readers,
                 Has.No.Member(outside),
-                $"{outside.Name} was added to the nine readers without the ruling that keeps its "
-                    + "#4CE6FF out of the palette being revisited.");
+                $"{outside.Name} was added to the nine readers as a field reader; they "
+                    + "read the palette through a property (UI-10b).");
         }
     }
 
@@ -416,7 +415,7 @@ public sealed class PaletteTests
     /// </summary>
     /// <remarks>
     /// <b>The spec's list named <c>_secondsShown</c> and no reader has one.</b> That field is on
-    /// <c>FirstActiveHint</c> and <c>OverflowToast</c>, neither of which ever held a colour, so the
+    /// <c>FirstActiveHint</c>, which never held a colour, so the
     /// list here is the timing and feel fields that actually live on the nine — including the two
     /// alphas, which are feel numbers rather than colour and are exactly what rule 8 says a view
     /// keeps.
@@ -491,6 +490,80 @@ public sealed class PaletteTests
     }
 
     /// <summary>
+    /// UI-01a: the HUD's outline is the art's own near-black, and it is nowhere near the danger colour.
+    /// </summary>
+    [Test]
+    public void Ink_IsTheArtsOutline()
+    {
+        AssertHex(Palette.Ink, 0x0F, 0x14, 0x19, nameof(Palette.Ink));
+
+        Assert.That(Palette.IsDanger(Palette.Ink), Is.False, "Palette.Ink is the danger colour.");
+
+        Color.RGBToHSV(Palette.Ink, out _, out _, out float value);
+
+        Assert.That(value, Is.LessThan(0.15f), "an outline that is not near-black does not read as the art's ink.");
+    }
+
+    /// <summary>
+    /// UI-01b rule 13: the ghost is a pale cyan in the player's family, and no longer the prefab's gold.
+    /// </summary>
+    [Test]
+    public void Ghost_IsPaleCyan()
+    {
+        AssertHex(Palette.PlayerGhost, 0xA5, 0xF3, 0xFC, nameof(Palette.PlayerGhost));
+
+        Assert.That(Palette.IsDanger(Palette.PlayerGhost), Is.False);
+        Assert.That(SameColour(Palette.PlayerGhost, Palette.Essence), Is.False, "the ghost is the reward gold again.");
+        Assert.That(HueDistance(Palette.PlayerGhost, Palette.Player), Is.LessThan(15f),
+            "the ghost has left the player's cyan.");
+        Assert.That(Reads(typeof(HpBarView), typeof(Palette).GetField(nameof(Palette.PlayerGhost))), Is.True,
+            "HpBarView does not draw the ghost in Palette.PlayerGhost.");
+    }
+
+    /// <summary>
+    /// UI-01b rule 8: the low beat's deep end is a darker cyan, so the bar never warms toward danger.
+    /// </summary>
+    [Test]
+    public void PlayerLow_IsADeeperCyan()
+    {
+        AssertHex(Palette.PlayerLow, 0x0E, 0x74, 0x90, nameof(Palette.PlayerLow));
+
+        Assert.That(Palette.IsDanger(Palette.PlayerLow), Is.False);
+        Assert.That(HueDistance(Palette.PlayerLow, Palette.Player), Is.LessThan(15f),
+            "the low beat has left the player's cyan.");
+
+        Color.RGBToHSV(Palette.PlayerLow, out _, out _, out float low);
+        Color.RGBToHSV(Palette.Player, out _, out _, out float player);
+
+        Assert.That(low, Is.LessThan(player), "the low end is not darker than the player's cyan.");
+    }
+
+    /// <summary>UI-01d rule 9: a caption on the band is bone, <em>everything else</em>, and not danger.</summary>
+    [Test]
+    public void HudCaption_IsBone()
+    {
+        AssertHex(Palette.HudCaption, 0xCC, 0xC4, 0xB7, nameof(Palette.HudCaption));
+
+        Assert.That(Palette.IsDanger(Palette.HudCaption), Is.False);
+
+        Color.RGBToHSV(Palette.HudCaption, out _, out float saturation, out _);
+
+        Assert.That(saturation, Is.LessThan(0.2f), "a caption that is not a desaturated bone reads as a meaning.");
+        Assert.That(Reads(typeof(StageReadout), typeof(Palette).GetField(nameof(Palette.HudCaption))), Is.True,
+            "StageReadout does not paint STAGE in Palette.HudCaption.");
+    }
+
+    /// <summary>UI-01b rule 13: the band's numbers are white, and a member of their own.</summary>
+    [Test]
+    public void HudText_IsWhite()
+    {
+        AssertHex(Palette.HudText, 0xFF, 0xFF, 0xFF, nameof(Palette.HudText));
+
+        Assert.That(Reads(typeof(HudPresenter), typeof(Palette).GetField(nameof(Palette.HudText))), Is.True,
+            "HudPresenter does not paint the band's numbers in Palette.HudText.");
+    }
+
+    /// <summary>
     /// GD §16.3's white hit flash — the ninth reader, and the one no ledger row had ever counted.
     /// </summary>
     /// <remarks>
@@ -559,18 +632,15 @@ public sealed class PaletteTests
     }
 
     [Test]
-    public void Palette_IsEntirelyOpaque()
+    public void Palette_IsOpaqueExceptTheEnemyTrack()
     {
         foreach (FieldInfo field in ColourMembers())
         {
             Assert.That(
                 Value(field).a,
-                Is.EqualTo(1f),
-                $"Palette.{field.Name} is not opaque. Rule 8: a view that wants transparency "
-                    + "multiplies its own — ThreatArrows ramps by distance, ZoneView carries a "
-                    + "resting and a pulse alpha, BulwarkView a maximum, and PlayerView._swingColour "
-                    + "is authored at 0.25. A palette that grew a curve would be a style system, and "
-                    + "GD §16.4 is five rows.");
+                Is.EqualTo(field.Name == nameof(Palette.EnemyBarTrack) ? 0.85f : 1f),
+                $"Palette.{field.Name} has the wrong opacity. JG-10's enemy track is 0.85; "
+                    + "every other member stays opaque.");
         }
     }
 
@@ -614,8 +684,12 @@ public sealed class PaletteTests
 
         Assert.That(
             typeof(Palette).GetFields(BindingFlags.Public | BindingFlags.Static).Count(f => f.FieldType == typeof(Color)),
-            Is.EqualTo(19),
-            "Palette gained a member. A Pact is GD §16.4's violet, not a second one.");
+            Is.EqualTo(31),
+            "Palette gained a member. A Pact is GD §16.4's violet, not a second one. "
+                + "The twentieth is UI-01a's Ink, the HUD art's outline; the next three are UI-01b's "
+                + "ghost, low beat and band text; the twenty-fourth is UI-01d's caption; the twenty-fifth is UI-03b's Available green; "
+                + "the twenty-sixth is JG-03b's SporeGlow; JG-10 adds enemy fill, ghost and track; "
+                + "JG-13g adds Mother's goo and acid.");
     }
 
     /// <summary>
@@ -653,7 +727,8 @@ public sealed class PaletteTests
         // GD §16.4's reward gold on the run-end payout (M4-06) and on the Sanctum's balance (M6-03a).
         // ServiceRow reads it too, for the prices, and is the Sanctum's own control; HudPresenter
         // joined at M6-03b for GD §16.1's corner counter; ClassSelectPresenter and ClassCard at
-        // M6-09b, for the Shard balance and a price that can be paid.
+        // M6-09b, for the Shard balance and a price that can be paid; CharacterPage at UI-05c, for the
+        // price pill; HeroGrid and PlaceList (UI-11f, UI-11g) for a price and a "Finished" line.
         Assert.That(readers, Does.Contain(typeof(RunEndPresenter)));
         Assert.That(readers, Does.Contain(typeof(SanctumPresenter)));
         Assert.That(
@@ -661,7 +736,8 @@ public sealed class PaletteTests
             Is.EquivalentTo(new[]
             {
                 typeof(RunEndPresenter), typeof(SanctumPresenter), typeof(ServiceRow), typeof(HudPresenter),
-                typeof(ClassSelectPresenter), typeof(ClassCard),
+                typeof(ClassSelectPresenter), typeof(ClassCard), typeof(CharacterPage), typeof(HeroGrid),
+                typeof(PlaceList),
             }));
 
         // And the summary says so. XML docs do not exist at run time, so the source is read: the
@@ -695,69 +771,91 @@ public sealed class PaletteTests
     }
 
     /// <summary>
-    /// The finding this task made and did not act on: there are <em>two</em> player cyans in the
-    /// shipped build, and only one of them is GD §16.4's.
+    /// The reticle, the focus glow and the swing arc used to hold <c>#4CE6FF</c>, a second cyan that
+    /// predates GD §16.4's. UI-10b moved them onto <see cref="Palette.Player"/> (the owner's ruling);
+    /// these rows keep them there.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <c>ReticleView._colour</c>, <c>FocusGlowView._colour</c> and <c>PlayerView._swingColour</c>
-    /// all hold <c>#4CE6FF</c> — a lighter cyan that predates GD §16.4's hex — while
-    /// <c>HpBarView</c>, <c>ThreatArrows</c> and both M3-11c prefabs hold <c>#22D3EE</c>. That is
-    /// exactly the drift ledger row 6 exists to catch, arrived at <em>before</em> the palette rather
-    /// than after it, and neither the row nor M3-13a's spec had counted it.
-    /// </para>
-    /// <para>
-    /// <b>They are out of scope on purpose.</b> Moving them onto <see cref="Palette.Player"/> would
-    /// recolour the reticle, the focus glow and the swing arc on every frame of every run, which
-    /// manual step 2 forbids and the spec's <em>Out of scope</em> — <em>"any new colour; this task
-    /// moves what exists"</em> — rules out. Which cyan the player's own world-space views should be
-    /// is the owner's call, and it is a parking-lot line rather than a ledger row because no task
-    /// owns it. This row is what stops it being quietly tidied either way.
-    /// </para>
-    /// </remarks>
     [Test]
-    public void Palette_IsNotTheOnlyCyanInTheBuild()
+    public void Reticle_DrawsPalettePlayer()
     {
-        var player = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
         var reticle = AssetDatabase.LoadAssetAtPath<GameObject>(ReticlePrefabPath);
-
-        Assert.That(player, Is.Not.Null, $"No prefab at {PlayerPrefabPath}.");
         Assert.That(reticle, Is.Not.Null, $"No prefab at {ReticlePrefabPath}.");
 
-        var dressed = new (string Name, Color Colour)[]
+        Assert.That(SameColour(reticle.GetComponentInChildren<ReticleView>(true).Colour, Palette.Player), Is.True);
+    }
+
+    [Test]
+    public void FocusGlow_DrawsPalettePlayer()
+    {
+        var player = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
+        Assert.That(player, Is.Not.Null, $"No prefab at {PlayerPrefabPath}.");
+
+        Assert.That(SameColour(player.GetComponentInChildren<FocusGlowView>(true).Colour, Palette.Player), Is.True);
+    }
+
+    [Test]
+    public void Swing_DrawsPalettePlayerAtItsAlpha()
+    {
+        var player = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
+        Assert.That(player, Is.Not.Null, $"No prefab at {PlayerPrefabPath}.");
+
+        Color swing = player.GetComponentInChildren<PlayerView>(true).SwingColour;
+
+        Assert.That(SameColour(new Color(swing.r, swing.g, swing.b, 1f), Palette.Player), Is.True);
+        Assert.That(swing.a, Is.EqualTo(0.25f).Within(1e-4f));
+    }
+
+    /// <summary>
+    /// No serialized colour under <c>Prefabs/</c> or <c>Scenes/</c> is either player cyan, so a second
+    /// one cannot come back through the Inspector: the player's cyan is read from
+    /// <see cref="Palette.Player"/>, and an authored copy of it is a copy that can drift.
+    /// </summary>
+    [Test]
+    public void Palette_IsTheOnlyPlayerCyanInTheBuild()
+    {
+        string root = System.IO.Path.Combine(Application.dataPath, "_Project");
+        var rgb = new System.Text.RegularExpressions.Regex(
+            @"\{r: (?<r>[-\d.e]+), g: (?<g>[-\d.e]+), b: (?<b>[-\d.e]+), a: [-\d.e]+\}");
+        var cyans = new[] { Palette.Player, (Color)new Color32(0x4C, 0xE6, 0xFF, 0xFF) };
+        var found = new List<string>();
+
+        foreach (string folder in new[] { "Prefabs", "Scenes" })
         {
-            ("PlayerView._swingColour", Field<Color>(player.GetComponentInChildren<PlayerView>(true), "_swingColour")),
-            ("FocusGlowView._colour", Field<Color>(player.GetComponentInChildren<FocusGlowView>(true), "_colour")),
-            ("ReticleView._colour", Field<Color>(reticle.GetComponentInChildren<ReticleView>(true), "_colour")),
-        };
+            foreach (string path in System.IO.Directory.GetFiles(
+                         System.IO.Path.Combine(root, folder), "*.*", System.IO.SearchOption.AllDirectories))
+            {
+                if (!path.EndsWith(".prefab", StringComparison.Ordinal)
+                    && !path.EndsWith(".unity", StringComparison.Ordinal))
+                {
+                    continue;
+                }
 
-        // Asserted as the floats the three actually ship rather than as a hex, deliberately: 0.3 and
-        // 0.9 sit within half an eight-bit step of two different bytes, so naming a hex here would
-        // make the row's failure message an argument about rounding rather than about a colour. What
-        // matters is that all three hold one value, that it is not the palette's, and that nobody has
-        // moved it.
-        var lighter = new Color(0.3f, 0.9f, 1f, 1f);
+                foreach (string line in System.IO.File.ReadLines(path))
+                {
+                    var m = rgb.Match(line);
+                    if (!m.Success)
+                    {
+                        continue;
+                    }
 
-        foreach ((string name, Color colour) in dressed)
-        {
-            Assert.That(colour.r, Is.EqualTo(lighter.r).Within(1e-4f), $"{name} red moved.");
-            Assert.That(colour.g, Is.EqualTo(lighter.g).Within(1e-4f), $"{name} green moved.");
-            Assert.That(colour.b, Is.EqualTo(lighter.b).Within(1e-4f), $"{name} blue moved.");
+                    var c = new Color(
+                        float.Parse(m.Groups["r"].Value, System.Globalization.CultureInfo.InvariantCulture),
+                        float.Parse(m.Groups["g"].Value, System.Globalization.CultureInfo.InvariantCulture),
+                        float.Parse(m.Groups["b"].Value, System.Globalization.CultureInfo.InvariantCulture),
+                        1f);
 
-            Assert.That(
-                SameColour(colour, Palette.Player),
-                Is.False,
-                $"{name} is now GD §16.4's #22D3EE. If that was deliberate it is a visible recolour "
-                    + "and belongs in a task's As built with a playtest behind it; if it was not, "
-                    + "three world-space views have quietly changed colour.");
-
-            Assert.That(Palette.IsDanger(colour), Is.False, $"{name} is drawn in the danger colour.");
+                    foreach (Color cyan in cyans)
+                    {
+                        if (SameColour(c, new Color(cyan.r, cyan.g, cyan.b, 1f)))
+                        {
+                            found.Add($"{System.IO.Path.GetFileName(path)}: {line.Trim()}");
+                        }
+                    }
+                }
+            }
         }
 
-        // The one that carries an alpha, which is why it could not have moved into the palette as-is
-        // even if the hue had matched: rule 8 says every member here is opaque and a view multiplies
-        // its own.
-        Assert.That(dressed[0].Colour.a, Is.EqualTo(0.25f).Within(1e-4f));
+        Assert.That(found, Is.Empty, "A serialized player cyan is back; read Palette.Player instead.");
     }
 
     [Test]
@@ -795,7 +893,7 @@ public sealed class PaletteTests
     /// fixture, the method and the palette member the rewritten body must read, so a row that is
     /// removed goes red on the lookup, a row that is renamed goes red on the same lookup, and a row
     /// that is gutted into a tautology goes red on the IL. <b>Five rather than the spec's four</b>:
-    /// <c>Tree_TintsByKind</c> compared <c>TreeNodeView</c>'s four serialized tints against
+    /// <c>Tree_TintsByKind</c> compared <c>TreeNodeButton</c>'s four serialized tints against
     /// <c>OfferCard</c>'s field by field and could not survive the fields going either.
     /// </remarks>
     [Test]
@@ -805,9 +903,9 @@ public sealed class PaletteTests
         {
             ("Soulvail.Tests.Game.Views.SkillViewTests", "Views_UseNoDangerColour", nameof(Palette.Player)),
             ("Soulvail.Tests.Game.Presentation.LevelUpPresenterTests", "Card_TintsByKind", nameof(Palette.KindPassive)),
-            ("Soulvail.Tests.Game.Presentation.TreeViewPresenterTests", "Tree_TintsByKind", nameof(Palette.KindKeystone)),
-            ("Soulvail.Tests.Game.Presentation.TreeViewPresenterTests", "Tree_FrameColoursByState", nameof(Palette.NodeLocked)),
-            ("Soulvail.Tests.Game.Presentation.AutoCastRowTests", "Row_TintsByKind", nameof(Palette.KindActive)),
+            ("Soulvail.Tests.Game.Presentation.TreeViewPresenterTests", "Tree_TilesByState", nameof(Palette.NodeLocked)),
+            // UI-01e took the row's kind tint away with the icons, so the row that asserts its colours
+            // is the one that replaced Row_TintsByKind, and its member is the sweep's ink.
         };
 
         foreach ((string fixture, string row, string member) in rows)
@@ -956,6 +1054,17 @@ public sealed class PaletteTests
         Byte(a.r) == Byte(b.r) && Byte(a.g) == Byte(b.g) && Byte(a.b) == Byte(b.b);
 
     private static int Byte(float channel) => Mathf.RoundToInt(Mathf.Clamp01(channel) * 255f);
+
+    /// <summary>How far apart two colours' hues are round the wheel, in degrees.</summary>
+    private static float HueDistance(Color a, Color b)
+    {
+        Color.RGBToHSV(a, out float hueA, out _, out _);
+        Color.RGBToHSV(b, out float hueB, out _, out _);
+
+        float turn = Mathf.Abs(hueA - hueB);
+
+        return Mathf.Min(turn, 1f - turn) * 360f;
+    }
 
     /// <summary>One <see cref="Image"/> on a child of <paramref name="root"/>, named for a message.</summary>
     private static Image Graphic(GameObject root, string name)

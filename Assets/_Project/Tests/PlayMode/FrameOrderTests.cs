@@ -12,6 +12,7 @@ using Soulvail.Game.Adapters;
 using Soulvail.Game.Authoring;
 using Soulvail.Game.Composition;
 using Soulvail.Game.Views;
+using Soulvail.Tests.PlayMode.Support;
 using UnityEngine;
 using UnityEngine.TestTools;
 using VContainer;
@@ -54,12 +55,14 @@ namespace Soulvail.Tests.PlayMode;
 /// <b>The commands phase was the one step not observed here, and since M3-10a it is observed.</b>
 /// Its two original members reach core only when the Input System reports a press, and this assembly
 /// does not reference the Input System — adding it would put un-isolated device state into the
-/// assembly that also holds the boot smoke tests. <c>SkillSlotInput</c> needs none: a slot button
+/// assembly that also holds the boot smoke tests. <c>SkillArcInput</c> needs none: a slot button
 /// writes an <c>int</c> into it and <c>CommandPhase</c> polls that, so
-/// <see cref="Frame_SlotPollSitsBesideTapToFocus"/> pins the adjacency the other two still inherit
+/// <see cref="Input_PolledFromCommandPhase"/> pins the adjacency the other two still inherit
 /// by sitting in the same three lines.
 /// </para>
 /// </remarks>
+[PrebuildSetup(typeof(SaveShelter))]
+[PostBuildCleanup(typeof(SaveShelter))]
 public sealed class FrameOrderTests
 {
     private static readonly ContentId HuskId = new ContentId("enemy.husk");
@@ -154,13 +157,14 @@ public sealed class FrameOrderTests
     private InputAdapter _input;
     private RunTicker _ticker;
     private EnemyView _body;
+    private Soulvail.Game.Arena.ArenaPool _probeArenas;
 
     /// <summary>
     /// The frame's one-press buffer for CC §6.2's slot buttons. Real rather than a fake: it is half
-    /// of what <see cref="Frame_SlotPollSitsBesideTapToFocus"/> is about, and the other half is where
+    /// of what <see cref="Input_PolledFromCommandPhase"/> is about, and the other half is where
     /// the ticker polls it (M3-10a rule 3).
     /// </summary>
-    private SkillSlotInput _skillSlots;
+    private SkillArcInput _skillArc;
 
     /// <summary>
     /// The gate the level-up phase raises. Real rather than a fake: it is the object under test in
@@ -254,7 +258,10 @@ public sealed class FrameOrderTests
 
         _pause = new RunPause();
 
-        _skillSlots = new SkillSlotInput(_core);
+        _skillArc = new SkillArcInput(_core);
+
+        _probeArenas = new Soulvail.Game.Arena.ArenaPool(_container,
+            Array.Empty<Soulvail.Game.Arena.ArenaView>(), null, _hub, player);
 
         _ticker = new RunTicker(
             _core,
@@ -265,7 +272,7 @@ public sealed class FrameOrderTests
             new ContentCatalog(Array.Empty<CharacterSpec>(), Array.Empty<EnemySpec>()),
             new SeededRandom(7),
             _snapshot,
-            new SnapshotBuilder(player, _input, _enemyViews, _minionViews, null, null, null),
+            new SnapshotBuilder(player, _input, _enemyViews, _minionViews, null, null, null, null),
             _intents,
             player,
             charge,
@@ -291,8 +298,10 @@ public sealed class FrameOrderTests
             _input,
             SpawnPlan.Empty,
             new TapToFocusAdapter(_input, _core, cameraObject.AddComponent<Camera>()),
-            _skillSlots,
-            cone);
+            _skillArc,
+            cone,
+            laneProbe: new LaneProbeAdapter(LayerMask.GetMask("Cover")),
+            shardbackProbe: new ShardbackProbeAdapter(LayerMask.GetMask("Cover"), _probeArenas));
 
         // Announced the way core announces it, so the body arrives through the subscription M1-07
         // wired rather than by this fixture reaching into the census.
@@ -309,6 +318,8 @@ public sealed class FrameOrderTests
     [TearDown]
     public void DropTheFrame()
     {
+        _probeArenas?.Dispose();
+        _probeArenas = null;
         // First, and unconditionally: it writes Time.timeScale and Application.targetFrameRate, so a
         // row that ended paused would otherwise leave the Editor — and every later fixture in the
         // run — on a frozen clock.
@@ -348,7 +359,7 @@ public sealed class FrameOrderTests
         _ticker = null;
         _core = null;
         _body = null;
-        _skillSlots = null;
+        _skillArc = null;
 
         for (int i = 0; i < _created.Count; i++)
         {
@@ -368,6 +379,49 @@ public sealed class FrameOrderTests
     /// The whole chain in one run of frames: every adjacency of AR §18.1's order, each pinned by a
     /// consequence a reordering removes.
     /// </summary>
+    [UnityTest]
+    public IEnumerator Facts_TaggedOnly_AfterSync()
+    {
+        var arenaObject = new GameObject("Probe arena");
+        Track(arenaObject);
+        arenaObject.transform.position = Origin;
+        var arena = arenaObject.AddComponent<Soulvail.Game.Arena.ArenaView>();
+        typeof(Soulvail.Game.Arena.ArenaView).GetField("_halfSize",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+            .SetValue(arena, new Vector2(20f, 20f));
+        typeof(Soulvail.Game.Arena.ArenaPool).GetProperty("Active").SetValue(_probeArenas, arena);
+        var cover = new GameObject("Moving cover") { layer = LayerMask.NameToLayer("Cover") };
+        Track(cover);
+        cover.transform.position = Origin + new Vector3(10f, 1f, 5f);
+        cover.AddComponent<BoxCollider>().size = new Vector3(1f, 2f, 1f);
+        Physics.SyncTransforms();
+        var key = new ShardbackProbeKey(Guid.NewGuid(), 1);
+        _core.OnProbeTick = () =>
+        {
+            cover.transform.position = Origin + new Vector3(0f, 1f, 5f);
+            ((IIntentSink)_intents).LaneProbe(new LaneProbeIntent(7, Origin.ToNum(), CoreVector3.UnitZ, 12f, 1f, key, 0));
+            ((IIntentSink)_intents).LaneProbe(new LaneProbeIntent(9, Origin.ToNum(), CoreVector3.UnitZ, 12f, 0.8f));
+        };
+        yield return Frame();
+        Assert.That(_core.TaggedReports, Is.EqualTo(1));
+        Assert.That(_core.LegacyReports, Is.EqualTo(1));
+        Assert.That(_core.TaggedStop.Kind, Is.EqualTo(ShardbackStopKind.Cover));
+        Assert.That(_core.TaggedStop.Distance, Is.EqualTo(3.5f).Within(0.01f));
+        Assert.That(_core.TaggedStop.Key, Is.EqualTo(key));
+        Assert.That(_core.TaggedStop.BossId, Is.EqualTo(7));
+        Assert.That(_core.TaggedStop.Lane, Is.Zero);
+        Assert.That(_core.LegacyDistance, Is.EqualTo(3.7f).Within(0.01f));
+        _pause.Pause(PauseReason.Menu);
+        yield return Frame();
+        Assert.That(_core.TaggedReports, Is.EqualTo(1));
+        Assert.That(_core.LegacyReports, Is.EqualTo(1));
+        _pause.Resume(PauseReason.Menu);
+        yield return Frame();
+        Assert.That(_core.TaggedReports, Is.EqualTo(2));
+        Assert.That(_core.LegacyReports, Is.EqualTo(2));
+        LogAssert.NoUnexpectedReceived();
+    }
+
     [UnityTest]
     public IEnumerator Ticker_RunsTheStepsInOrder()
     {
@@ -727,6 +781,26 @@ public sealed class FrameOrderTests
 
         Assert.That(_pause.IsPaused, Is.False);
         Assert.That(Time.timeScale, Is.EqualTo(1f));
+
+        LogAssert.NoUnexpectedReceived();
+    }
+
+    /// <summary>
+    /// A banked point is settled instead of opened, and settling holds nothing (UI-03a rule 6).
+    /// </summary>
+    [UnityTest]
+    public IEnumerator Frame_BankedPointIsSettledNotOpened()
+    {
+        _core.SkillPoints = 2;
+
+        yield return Frame();
+
+        Assert.That(_core.Touched[0], Is.EqualTo("level-up:settle"), "The phase runs first.");
+        Assert.That(_core.Touched, Has.None.EqualTo("level-up:open"), "A free run draws nothing.");
+
+        // Nothing is on the table, so nothing is paused and the frame went on to tick.
+        Assert.That(_pause.IsPaused, Is.False);
+        Assert.That(_core.Touched, Has.Some.EqualTo("tick"));
 
         LogAssert.NoUnexpectedReceived();
     }
@@ -1126,7 +1200,7 @@ public sealed class FrameOrderTests
     /// <b>This is the row that retires the fixture's standing exemption.</b> The class remarks above
     /// say the commands phase is "the one step not observed here", because it reached core only when
     /// the Input System reported a press and this assembly does not reference the Input System.
-    /// <see cref="SkillSlotInput"/> needs no Input System at all — a button writes an
+    /// <see cref="SkillArcInput"/> needs no Input System at all — a button writes an
     /// <see cref="int"/> into it — so the phase is finally observable, and AR §18.1's first row is
     /// asserted end to end.
     /// </para>
@@ -1140,7 +1214,7 @@ public sealed class FrameOrderTests
     /// </para>
     /// </remarks>
     [UnityTest]
-    public IEnumerator Frame_SlotPollSitsBesideTapToFocus()
+    public IEnumerator Input_PolledFromCommandPhase()
     {
         CoreVector3 snapshotAtCommandTime = default;
         bool sawCommand = false;
@@ -1152,12 +1226,13 @@ public sealed class FrameOrderTests
         };
 
         // A thumb, whenever in the frame uGUI happened to report it. Nothing has polled it yet.
-        _skillSlots.Press(0);
+        _skillArc.Tap(new ContentId("skill.test.arc"));
 
         Assert.That(_core.Touched, Is.Empty, "The press reached core without a frame asking for it.");
 
         yield return Frame();
 
+        Assert.That(_core.LastCastSkill, Is.EqualTo(new ContentId("skill.test.arc")));
         Assert.That(sawCommand, Is.True, "The slot poll never ran, so a tap on S1 casts nothing.");
 
         // 1. It ran *above the snapshot build*, which is the claim: the player stands a kilometre
@@ -1178,12 +1253,12 @@ public sealed class FrameOrderTests
 
         // 3. Beside the focus tap and above the tick, in the phase AR §18.1 names.
         Assert.That(
-            IndexIn(_core.Touched, "command:cast-slot"),
+            IndexIn(_core.Touched, "command:cast-now"),
             Is.EqualTo(0),
             "Something reached core before the command phase did.");
 
         Assert.That(
-            IndexIn(_core.Touched, "command:cast-slot"),
+            IndexIn(_core.Touched, "command:cast-now"),
             Is.LessThan(IndexIn(_core.Touched, "tick")),
             "The command phase ran below the tick it is meant to precede.");
 
@@ -1192,7 +1267,7 @@ public sealed class FrameOrderTests
         yield return Frame();
 
         Assert.That(
-            CountIn(_core.Touched, "command:cast-slot"),
+            CountIn(_core.Touched, "command:cast-now"),
             Is.EqualTo(1),
             "The press outlived the frame it was made in.");
 
@@ -1205,6 +1280,49 @@ public sealed class FrameOrderTests
 
         _ticker.Tick();
     }
+
+#if UNITY_EDITOR
+    [UnityTest]
+    public IEnumerator Arc_CircleReceivesUiRaycasts()
+    {
+        var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/UI/Hud.prefab");
+        GameObject hud = Track(UnityEngine.Object.Instantiate(prefab));
+        // The fixture tests the saved circle's raycast path, without starting an uninjected HUD.
+        foreach (MonoBehaviour behaviour in hud.GetComponentsInChildren<MonoBehaviour>(true))
+        {
+            if (behaviour.GetType().Assembly == typeof(Soulvail.Game.Presentation.SkillArc).Assembly)
+            {
+                behaviour.enabled = false;
+            }
+        }
+
+        var safe = (RectTransform)hud.GetComponentInChildren<Soulvail.Game.Controls.SafeAreaFitter>(true).transform;
+        safe.anchorMin = Vector2.zero;
+        safe.anchorMax = Vector2.one;
+        safe.offsetMin = safe.offsetMax = Vector2.zero;
+        var circle = hud.GetComponentInChildren<Soulvail.Game.Presentation.SkillArcButton>(true);
+        circle.Bind(new ContentId("skill.test.arc"), _skillArc, true, null, Color.white);
+        circle.gameObject.SetActive(true);
+        var events = Track(new GameObject("ArcEventSystem", typeof(UnityEngine.EventSystems.EventSystem)));
+        yield return null;
+        yield return null;
+        Canvas.ForceUpdateCanvases();
+        var pointer = new UnityEngine.EventSystems.PointerEventData(events.GetComponent<UnityEngine.EventSystems.EventSystem>())
+        {
+            position = RectTransformUtility.WorldToScreenPoint(null, circle.transform.position),
+        };
+        var hits = new List<UnityEngine.EventSystems.RaycastResult>();
+        events.GetComponent<UnityEngine.EventSystems.EventSystem>().RaycastAll(pointer, hits);
+        bool found = false;
+        foreach (var hit in hits)
+        {
+            found |= hit.gameObject == circle.gameObject;
+        }
+
+        Assert.That(circle.GetComponent<UnityEngine.UI.Image>().depth, Is.GreaterThanOrEqualTo(0), "the fixture never rendered the circle");
+        Assert.That(found, Is.True, "the saved circle did not receive a UI raycast");
+    }
+#endif
 
     /// <summary>
     /// Stands one Wight up, announced the way core announces it, and hands back its body.
@@ -1604,6 +1722,7 @@ public sealed class FrameOrderTests
                 new CoreVector3(MinionWalk.x, MinionWalk.y, MinionWalk.z),
                 new CoreVector2(0f, 1f)));
 
+            OnProbeTick?.Invoke();
             if (!EmitCone)
             {
                 return;
@@ -1652,6 +1771,15 @@ public sealed class FrameOrderTests
 
         public void ReportChargeHits(ReadOnlySpan<int> enemyIds) => _touched.Add("charge-facts");
 
+        public void ReportBindAnchor(int targetId, bool hit, System.Numerics.Vector3 point) { }
+        public Action OnProbeTick { get; set; }
+        public int TaggedReports { get; private set; }
+        public int LegacyReports { get; private set; }
+        public ShardbackStop TaggedStop { get; private set; }
+        public float LegacyDistance { get; private set; }
+        public void ReportShardbackStop(in ShardbackStop report) { TaggedReports++; TaggedStop = report; }
+        public void ReportLaneStop(int enemyId, bool hit, float distance) { LegacyReports++; LegacyDistance = distance; }
+
         public void End()
         {
             _touched.Add("end");
@@ -1667,17 +1795,26 @@ public sealed class FrameOrderTests
 
         /// <summary>
         /// What <see cref="CastSkill"/> does when the frame calls it — how
-        /// <see cref="Frame_SlotPollSitsBesideTapToFocus"/> looks at the snapshot from inside the
+        /// <see cref="Input_PolledFromCommandPhase"/> looks at the snapshot from inside the
         /// command phase. <see cref="OnOpenLevelUp"/>'s shape.
         /// </summary>
         public Action OnCastSkill { get; set; }
 
         // M3-07a grew IPlayerCommands. Recorded like the three above rather than left empty, so
         // this fake keeps saying what it was asked for — and since M3-10a one row does send it,
-        // through SkillSlotInput and RunTicker's command phase.
+        // through SkillArcInput and RunTicker's command phase.
+        public void CastSkillNow(ContentId skillId)
+        {
+            LastCastSkill = skillId;
+            _touched.Add("command:cast-now");
+            OnCastSkill?.Invoke();
+        }
+
+        public ContentId LastCastSkill { get; private set; }
+
         public void CastSkill(int slot)
         {
-            _touched.Add("command:cast-slot");
+            _touched.Add("command:cast-now");
 
             OnCastSkill?.Invoke();
         }
@@ -1730,6 +1867,8 @@ public sealed class FrameOrderTests
             OnOpenSplash?.Invoke();
         }
 
+        public void ChoosePath(ContentId pathId) => _touched.Add("path:choose");
+
         public void ChooseSplash(ContentId characterId, int branch) =>
             _touched.Add("splash:choose");
 
@@ -1773,6 +1912,14 @@ public sealed class FrameOrderTests
         public void Banish(ContentId skillId) => _touched.Add("sanctum:banish");
 
         public int BanishableInto(Span<ContentId> destination) => 0;
+
+        // UI-03a's three. SkillPoints is settable for the reason the level-up's pair is, and left 0
+        // by every row that is not about a free pick, which keeps the phase's new branch inert.
+        public int SkillPoints { get; set; }
+
+        public void TakeNode(ContentId id) => _touched.Add("level-up:take");
+
+        public void SettleFullTree() => _touched.Add("level-up:settle");
 
         private static CoreVector3 Find(WorldSnapshot snapshot, int id)
         {

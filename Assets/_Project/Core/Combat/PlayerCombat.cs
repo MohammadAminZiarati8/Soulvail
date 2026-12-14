@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using Soulvail.Core.Ai;
 using Soulvail.Core.Content;
+using Soulvail.Core.Effects;
 using Soulvail.Core.Events;
 using Soulvail.Core.Ports;
 using Soulvail.Core.Run;
@@ -58,6 +59,12 @@ namespace Soulvail.Core.Combat;
 /// been hit.
 /// </para>
 /// <para>
+/// <b>A class may hold its fire while it moves</b> (RS-03a). The Ranger shoots standing still: while
+/// it moves, <see cref="IsHoldingFire"/> is true, no swing starts, a shot still being drawn is dropped
+/// and <see cref="FaceDirection"/> lets it face where it runs. <see cref="FireWhileMoving"/> is the
+/// switch, and every class that ships fires on the move exactly as it did.
+/// </para>
+/// <para>
 /// <b>Nothing here ends the run.</b> A death is published and then let go of (M1-17 wires the
 /// flow), which is also why the weapon keeps its cadence through it: until the death flow exists
 /// there is nothing to stop, and a rule here about not swinging while dead would be a second
@@ -66,6 +73,9 @@ namespace Soulvail.Core.Combat;
 /// </remarks>
 public sealed class PlayerCombat
 {
+    public const float EchoDelay = 0.15f;
+    public const int MaxPendingEchoes = 2;
+
     /// <summary>
     /// The radius <c>CombatBlackboard.EnemiesWithin6m</c> counts. CC §6.4's Sever fires at three
     /// enemies inside it, and GD §8.1's clustering is what puts them there.
@@ -122,6 +132,25 @@ public sealed class PlayerCombat
     /// </remarks>
     private const float ChargeReportGrace = 0.1f;
 
+    /// <summary>
+    /// The line <see cref="FireWhileMoving"/> is read against: above it the class may attack while it
+    /// moves (RS-03a rule 1).
+    /// </summary>
+    /// <remarks>
+    /// Halfway between the two bases the stat is seeded with, so a +1 node on a holding class and a
+    /// −1 Pact on a firing one each cross it, and nothing smaller does. A NaN stack fails the
+    /// <c>&gt;</c> and holds, which is the direction that shoots nothing rather than everything.
+    /// </remarks>
+    private const float FireWhileMovingThreshold = 0.5f;
+
+    /// <summary>
+    /// The speed at or below which the player has stopped, squared — <c>PlayerMotor</c>'s own
+    /// threshold for a velocity whose direction is noise, so "stopped" means one thing in both
+    /// (RS-03a rule 2).
+    /// </summary>
+    private const float StillSpeedSquared =
+        PlayerMotor.FacingVelocityThreshold * PlayerMotor.FacingVelocityThreshold;
+
     private readonly IDomainEvents _events;
     private readonly IIntentSink _intents;
     private readonly TargetingSpec _targeting;
@@ -150,6 +179,8 @@ public sealed class PlayerCombat
     /// a second kind.
     /// </remarks>
     private readonly WeaponSpec _weaponSpec;
+    internal AxeSystem Axes { get; set; }
+    internal int BaseAxeCarry => _weaponSpec.AxeCarry;
 
     /// <summary>
     /// The class's authored movement skill: the numbers <see cref="Charge"/> deliberately does not
@@ -220,6 +251,14 @@ public sealed class PlayerCombat
     /// </summary>
     private float _chargeHitWindowUntil = float.NegativeInfinity;
 
+    // BT-08's Bond Barrier: the grant's identity in the pool, when it comes off, and the shove a
+    // break owes the next tick (ApplyDamage has no enemy list; Tick does).
+    private readonly object _bondBarrier = new();
+    private float _bondBarrierUntil = float.NegativeInfinity;
+    private bool _bondShovePending;
+    private Vector3 _bondShoveFrom;
+    private float _bondShoveDistance;
+
     /// <summary>
     /// Whether <see cref="ChargeSkill.IsInvulnerable"/> was true as of the previous tick. The edge
     /// this class watches for: it is what turns a property anyone can read into the one
@@ -285,6 +324,56 @@ public sealed class PlayerCombat
     /// </remarks>
     private Vector2 _pendingConeFacingXZ;
 
+    /// <summary>
+    /// The swing in progress has already had its damage frame: its shot has left, or its cone has been
+    /// asked. Set on a <see cref="WeaponTick.DamageFrame"/>, cleared on a
+    /// <see cref="WeaponTick.SwingStarted"/>.
+    /// </summary>
+    /// <remarks>
+    /// <b>What decides whether a hold drops the swing</b> (RS-03a rule 3). A swing still drawing is
+    /// dropped with <see cref="Weapon.Reset"/>, so no arrow leaves on the move and the next one starts
+    /// on the first still tick. A swing whose shot has left is <em>not</em> reset: the reset clears the
+    /// cadence too, and a tap of the stick straight after each arrow would then start the next draw
+    /// early — a faster fire rate bought by stepping. It runs out its interval instead, and no new swing
+    /// starts until the player is still.
+    /// </remarks>
+    private bool _swingLanded;
+
+    /// <summary>
+    /// The shots this tick's damage frame produced, in aim order: <c>[_shotHead, _shotCount)</c> are
+    /// still to be taken. One for an ordinary shot, one per in-range enemy for a volley.
+    /// </summary>
+    /// <remarks>
+    /// Sized once to the enemy capacity, the most one damage frame can loose, so a
+    /// volley allocates nothing. A head rather than a shift, and both go back to zero when the last
+    /// shot is taken.
+    /// </remarks>
+    private readonly Projectile[] _shots;
+
+    /// <summary>The next shot <see cref="TryTakeShot"/> hands out.</summary>
+    private int _shotHead;
+
+    /// <summary>How many of <see cref="_shots"/> the last damage frame wrote.</summary>
+    private int _shotCount;
+
+    private readonly (int TargetId, float Damage, float DueAt)[] _pendingEchoes = new (int, float, float)[MaxPendingEchoes];
+    private int _pendingEchoCount;
+    private int _basicArrowsTowardEcho;
+
+    public Stat EchoEvery { get; } = new(0f);
+    public Stat EchoDamage { get; } = new(0f);
+
+    private ShadeSystem _shades;
+    private float _nextDecoyAt = float.NegativeInfinity;
+
+    public Stat DecoySeconds { get; } = new(0f);
+    public Stat DecoyInterval { get; } = new(8f);
+
+    public Stat FadeBurst { get; } = new(0f);
+    public Stat FadeBurstSlow { get; } = new(0f);
+
+    private bool _isStanding;
+
     /// <param name="spec">
     /// The class being played. Read once, here: its health numbers seed <see cref="Health"/>, its
     /// <see cref="CharacterSpec.Targeting"/> is shared by the scorer and the targeter, which both
@@ -306,6 +395,11 @@ public sealed class PlayerCombat
     /// <exception cref="ArgumentNullException">Any of the three references is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="enemyCapacity"/> is not positive.</exception>
     public PlayerCombat(CharacterSpec spec, IDomainEvents events, IIntentSink intents, int enemyCapacity)
+        : this(spec, events, intents, enemyCapacity, null)
+    {
+    }
+
+    internal PlayerCombat(CharacterSpec spec, IDomainEvents events, IIntentSink intents, int enemyCapacity, Stat moveSpeed)
     {
         if (spec is null)
         {
@@ -327,7 +421,9 @@ public sealed class PlayerCombat
         _movementSkill = spec.MovementSkill;
         _characterId = spec.Id;
         _weaponSpec = spec.Weapon;
+        HitAndRun = new HitAndRun(moveSpeed);
         _candidates = new TargetCandidate[enemyCapacity];
+        _shots = new Projectile[enemyCapacity + StormRun.MaxArrows + MaxPendingEchoes];
         _hitIds = new int[enemyCapacity];
         _chargeHitIds = new int[enemyCapacity];
 
@@ -356,10 +452,18 @@ public sealed class PlayerCombat
         // class without one, which is an Oathbound and a Gravecaller byte for byte as they were.
         Kindling = spec.Kindling is null ? null : new Kindling(spec.Kindling, Weapon.Damage, _events);
 
+        // RS-03b's volley, for a class that authors one. Here rather than in the run for Kindling's
+        // reason: the one edge that moves it — a shot leaving — is this class's. Null for every class
+        // that ships.
+        Volley = spec.Volley is null ? null : new Volley(spec.Volley, _events);
+        EchoEvery.Changed += OnEchoEveryChanged;
+        SteadyAim = new SteadyAim(_events);
+        EagleEye = new EagleEye();
+
         // The class's dodge, live. Its Cooldown is a Stat for the reason the weapon's two are, and
         // it is handed the whole spec rather than the cooldown alone because M5-03's Shroudstep and
         // M6-07's Blink are the same clock with a different payload — see MovementSkillKind.
-        Charge = new ChargeSkill(spec.MovementSkill);
+        Charge = new ChargeSkill(spec.MovementSkill, _events);
 
         // Zero, and the only one of M3-12a's five that is new rather than promoted — see the
         // property's own remarks for what a node has to do to move it.
@@ -368,6 +472,10 @@ public sealed class PlayerCombat
         // Zero too, and for the same reason and with the same trap in it: a swing shoves nobody
         // until a node says so. See the property's own remarks.
         SwingKnockback = new Stat(0f);
+
+        // One or zero, read off the weapon as authored (RS-03a rule 1). A Stat rather than the
+        // spec's bool, so the running shot the Ranger is to earn is one ModifyStat of +1.
+        FireWhileMoving = new Stat(spec.Weapon.FiresWhileMoving ? 1f : 0f);
 
         Blackboard = new CombatBlackboard();
 
@@ -378,6 +486,12 @@ public sealed class PlayerCombat
 
     /// <summary>HP, the Aegis, i-frames and death. The player's, and nobody else's.</summary>
     public Health Health { get; }
+
+    /// <summary>How far a broken Bond Barrier shoves, in metres around the player (BT-08 rule 4).</summary>
+    public const float BondBarrierShoveRadius = 3f;
+
+    /// <summary>What the Bond Barrier still holds, in shield points; zero while none stands.</summary>
+    public float BondBarrier => Health.GrantedShieldOf(_bondBarrier);
 
     /// <summary>Which enemy the character is facing, and why. Ticked from <see cref="Tick"/>.</summary>
     /// <remarks>
@@ -394,6 +508,8 @@ public sealed class PlayerCombat
     /// a modifier has to reach.
     /// </summary>
     public Weapon Weapon { get; }
+
+    internal int EnemyCapacity => _candidates.Length;
 
     /// <summary>
     /// CC §4.3's Focus ramp: the stationary clock, the level it is worth, and the modifier that
@@ -429,6 +545,21 @@ public sealed class PlayerCombat
     public Kindling Kindling { get; }
 
     /// <summary>
+    /// The volley — after every <em>n</em> shots, one arrow per eligible enemy, each dealing more — or
+    /// <see langword="null"/> for a class without one, which is every class that ships (RS-03b).
+    /// </summary>
+    /// <remarks>
+    /// <b>One door feeds it</b>: <see cref="OfferShot"/> calls <see cref="Volley.Loose"/> once per
+    /// damage frame that looses anything, and that answer decides whether the frame is one shot or a
+    /// volley. A cone looses nothing, so a volley on a cone class never counts.
+    /// </remarks>
+    public Volley Volley { get; }
+
+    public SteadyAim SteadyAim { get; }
+
+    public EagleEye EagleEye { get; }
+
+    /// <summary>
     /// CC §5's dodge: when it may fire, which way it goes, how long it protects, and how much of
     /// the cooldown is left. Ticked first in <see cref="Tick"/>; exposed for the same reason
     /// <see cref="Targeter"/> is, and because a press has to be able to reach
@@ -454,6 +585,14 @@ public sealed class PlayerCombat
     /// </para>
     /// </remarks>
     public ChargeSkill Charge { get; }
+
+    internal void RequestMovementSkill(float now, PetSystem pets)
+    {
+        if (_movementSkill.Kind != MovementSkillKind.Swap || (pets is not null && !pets.Pets.IsEmpty))
+        {
+            Charge.Request(now);
+        }
+    }
 
     /// <summary>
     /// Hit points restored for each enemy that dies, live. Zero until a node says otherwise.
@@ -512,11 +651,87 @@ public sealed class PlayerCombat
     /// </remarks>
     public Stat SwingKnockback { get; }
 
+    /// <summary>
+    /// Whether the class may attack while it moves, live: above 0.5 it may. Base 1 when
+    /// <see cref="WeaponSpec.FiresWhileMoving"/> is true — every class that ships — and 0 when it is
+    /// false, which is the Ranger.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>A switch spelled as a number</b> (RS-03a rule 1). The owner ruled that shooting on the move
+    /// is to be a skill, and a <see cref="Stat"/> makes that skill one
+    /// <c>ModifyStat(FireWhileMoving, Flat, +1)</c> with no new code. Read once a tick, at the top of
+    /// <see cref="Tick"/>, so a node taken mid-stage lifts the hold on the next tick.
+    /// </para>
+    /// <para>
+    /// A percentage modifier cannot lift a hold: 0 × anything is 0, <see cref="HealPerKill"/>'s trap.
+    /// The skill must be authored <see cref="ModifierKind.Flat"/>.
+    /// </para>
+    /// </remarks>
+    public Stat FireWhileMoving { get; }
+
+    public Stat MovingFireRate { get; } = new(1f);
+
+    public HitAndRun HitAndRun { get; }
+
+    /// <summary>
+    /// The player is moving on a class that may not fire while it moves, so no swing starts. False on
+    /// every tick of a class whose <see cref="FireWhileMoving"/> is above 0.5.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Moving means anything but stopped</b> (RS-03a rule 2): the stick pushed, a dash in flight,
+    /// or the body still carrying more than <c>PlayerMotor</c>'s 0.05 m/s. So a player who lets go of
+    /// the stick holds until the body has actually stopped, and the first arrow leaves from a
+    /// standstill rather than from the slide.
+    /// </para>
+    /// <para>
+    /// Every change is published as a <see cref="HoldFireChanged"/> (rule 5). <see cref="Reset"/> does
+    /// not touch it: it is a reading of how the body moves, and the next tick reads it again, so a
+    /// reset that cleared it without an event would leave a view drawing a hold that had ended.
+    /// </para>
+    /// </remarks>
+    public bool IsHoldingFire { get; private set; }
+
     /// <summary>What the player perceives, refilled every tick. See <see cref="CombatBlackboard"/>.</summary>
     public CombatBlackboard Blackboard { get; }
 
     /// <summary>The player's HP has reached zero.</summary>
     public bool IsDead => Health.IsDead;
+
+    private readonly ContentId _secondWindStatus = new("status.second-wind");
+    private readonly ContentId _poisonStatus = new("status.poisoned");
+    private readonly Poison _poison = new();
+    private StatusBoard _status;
+    private StormRunHandler _stormRun;
+
+    public bool IsHeld { get; private set; }
+
+    internal void AttachStormRun(StormRunHandler stormRun) => _stormRun = stormRun;
+
+    internal void AttachShades(ShadeSystem shades) => _shades = shades;
+
+    internal void ResetDecoy() => _nextDecoyAt = float.NegativeInfinity;
+
+    internal void EndStormRun() => _stormRun?.Clear();
+
+    public void AttachStatus(StatusBoard status)
+    {
+        _status = status;
+        SteadyAim.AttachStatus(status);
+        HitAndRun.AttachStatus(status);
+        SyncSecondWindStatus();
+    }
+
+    internal void SetKillshotWindUp(bool active)
+    {
+        IsHeld = active;
+        Health.SetExternalInvulnerable(active || Charge.IsInvulnerable);
+        if (_status is not null)
+        {
+            _status.RejectDebuffs = active || Charge.IsGuarding;
+        }
+    }
 
     /// <summary>
     /// A unit vector on the ground plane pointing at the current target, or <see langword="null"/>
@@ -533,6 +748,11 @@ public sealed class PlayerCombat
     /// "face the way you are moving". Also null when the target is standing exactly on the player:
     /// there is genuinely no direction there, and inventing one from float noise would make the
     /// character spin.
+    /// </para>
+    /// <para>
+    /// <b>And null while the stick is pushed on a class that holds fire</b> (RS-03a rule 4), so the
+    /// Ranger faces where it runs. With the stick centred it points at the target again, before the
+    /// body has stopped, so the turn is under way while the slide finishes.
     /// </para>
     /// </remarks>
     public Vector3? FaceDirection { get; private set; }
@@ -563,46 +783,62 @@ public sealed class PlayerCombat
     public int PendingConeRequestId { get; private set; } = -1;
 
     /// <summary>
-    /// The shot this tick's damage frame produced, or <see langword="null"/>. Read and cleared by
-    /// the run.
+    /// The enemy the last axe pair was thrown at; 0 before any throw. BT-03: the animals' first
+    /// choice while it is marked.
+    /// </summary>
+    public int LastThrowTargetId { get; private set; }
+
+    /// <summary>
+    /// The next shot this tick's damage frame produced, or <see langword="null"/>. Taken by the run
+    /// through <see cref="TryTakeShot"/>.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// <b>This class fires nothing; it offers a shot</b> (M5-01 rule 6). It deliberately owns no
+    /// <b>This class fires nothing; it offers shots</b> (M5-01 rule 6). It deliberately owns no
     /// <see cref="ProjectileSystem"/>, for the reason it owns no registry: it is handed the world each
     /// time it is asked to think about it, and a constructor argument here would ripple through every
-    /// fixture that builds one. <c>RunSession.Tick</c> takes the shot immediately after the combat
-    /// step and puts it in the air on the same tick.
+    /// fixture that builds one. <c>RunSession.Tick</c> takes every shot immediately after the combat
+    /// step and puts them in the air on the same tick.
     /// </para>
     /// <para>
-    /// <b>Overwritten rather than queued.</b> A <see cref="Projectile"/> in a nullable is a struct in
-    /// a struct — nothing allocates, and there is no buffer to size. A second damage frame before the
-    /// first shot was taken replaces it, which is <see cref="PendingConeRequestId"/>'s bargain
-    /// exactly: a shot decided two frames ago was aimed with two-frame-old positions and is worth
-    /// less than the newest one. It cannot happen while the run takes one every tick.
+    /// <b>A queue since RS-03b, and this is its head.</b> A volley is several shots from one damage
+    /// frame, so one slot overwrote all but the last. The queue holds up to
+    /// the enemy capacity in registry order, plus up to eight arrows from a Storm Run roll.
+    /// </para>
+    /// <para>
+    /// <b>A new damage frame still replaces what was not taken</b>, which is
+    /// <see cref="PendingConeRequestId"/>'s bargain exactly: a shot decided two frames ago was aimed
+    /// with two-frame-old positions and is worth less than the newest one. It cannot happen while the
+    /// run takes every shot every tick.
     /// </para>
     /// </remarks>
-    public Projectile? PendingShot { get; private set; }
+    public Projectile? PendingShot => _shotHead < _shotCount ? _shots[_shotHead] : null;
 
-    /// <summary>Takes the pending shot, leaving none behind.</summary>
+    /// <summary>Takes the next pending shot, in aim order.</summary>
     /// <remarks>
     /// The clearing half matters more than the taking half: a shot left here would be fired again on
     /// the next tick that read it, so "take" is the only operation offered and there is no way to
-    /// look without also consuming. Called unconditionally once a tick by <c>RunSession</c>, which is
-    /// why it answers <see langword="false"/> rather than throwing when there is nothing.
+    /// look without also consuming. <c>RunSession</c> calls it until it answers
+    /// <see langword="false"/>, every tick, which is why it answers rather than throwing when there is
+    /// nothing (RS-03b rule 6).
     /// </remarks>
     /// <param name="shot">The shot, or <see langword="default"/> when there was none.</param>
     /// <returns>Whether there was a shot to take.</returns>
     public bool TryTakeShot(out Projectile shot)
     {
-        if (PendingShot is null)
+        if (_shotHead >= _shotCount)
         {
             shot = default;
             return false;
         }
 
-        shot = PendingShot.Value;
-        PendingShot = null;
+        shot = _shots[_shotHead];
+        _shotHead++;
+
+        if (_shotHead == _shotCount)
+        {
+            ClearShots();
+        }
 
         return true;
     }
@@ -628,15 +864,40 @@ public sealed class PlayerCombat
     /// </remarks>
     /// <param name="amount">Damage to apply. Zero, negative and NaN all do nothing.</param>
     /// <param name="now">Simulated run time, in seconds — <c>RunState.Time</c>, never a wall clock.</param>
-    /// <returns>What <see cref="Health"/> did, unchanged, for a caller that has its own conclusions to draw.</returns>
+    /// <returns>The outcome of the hit, including a block by the roll guard.</returns>
     public DamageResult ApplyDamage(float amount, float now)
     {
-        DamageResult result = Health.ApplyDamage(amount, now);
+        amount *= SteadyAim.IncomingMultiplier;
+        float barrierBefore = BondBarrier;
+        bool guarded = false;
+        if (amount > 0f && !IsDead && Charge.IsGuardingAt(now))
+        {
+            // Check ordinary i-frames against this hit's time before spending the guard.
+            Health.Tick(0f, now);
+            guarded = !Health.IsInvulnerable && Charge.ConsumeGuard();
+            if (guarded)
+            {
+                _status?.Clear(_secondWindStatus);
+            }
+        }
+
+        DamageResult result = guarded
+            ? new DamageResult(0f, 0f, blocked: true, killed: false)
+            : Health.ApplyDamage(amount, now);
+
+        // BT-08 rule 4. Read here because a hit the granted pool took whole reports Applied 0 and
+        // leaves below, and that hit breaks the barrier as surely as one that bled through.
+        bool barrierBroke = barrierBefore > 0f && !(BondBarrier > 0f);
 
         // Spelled as "nothing arrived" rather than as a comparison against None, so a future
         // DamageResult field cannot quietly change what counts as silence.
         if (!result.Blocked && !(result.Applied > 0f))
         {
+            if (barrierBroke)
+            {
+                BreakBondBarrier();
+            }
+
             return result;
         }
 
@@ -655,12 +916,30 @@ public sealed class PlayerCombat
             Kindling?.OnPlayerDamaged();
         }
 
-        _events.Publish(new PlayerDamaged(
-            result.ToShield,
-            result.ToHp,
-            Health.Fraction,
-            Health.ShieldFraction,
-            result.Blocked));
+        try
+        {
+            _events.Publish(new PlayerDamaged(
+                result.ToShield,
+                result.ToHp,
+                Health.Fraction,
+                Health.ShieldFraction,
+                result.Blocked,
+                guarded));
+        }
+        finally
+        {
+            if (guarded)
+            {
+                // Reject this hit's debuffs through its blocked-damage notification.
+                SyncSecondWindStatus();
+            }
+        }
+
+        // BT-08 rule 4: after the hit is announced, so the break reads as its consequence.
+        if (barrierBroke)
+        {
+            BreakBondBarrier();
+        }
 
         // **Routed through the one publisher rather than publishing here** (M6-04 rule 8). Killed is
         // true only on the call that took HP to zero and every later call finds a dead target and
@@ -673,6 +952,92 @@ public sealed class PlayerCombat
         }
 
         return result;
+    }
+
+    /// <summary>Poison stacks on the hero; zero while clean.</summary>
+    public int PoisonStacks => _poison.Stacks;
+
+    /// <summary>
+    /// Adds a poison stack worth <paramref name="maxHpFractionPerStackPerSecond"/> of max HP per
+    /// second, capped at <paramref name="maxStacks"/>. Refused while the hero is externally
+    /// invulnerable or the status board refuses debuffs.
+    /// </summary>
+    /// <returns>True when the stacks or the remaining time grew.</returns>
+    public bool ApplyPoison(float maxHpFractionPerStackPerSecond, float seconds, int maxStacks)
+    {
+        if (IsDead || Health.IsExternallyInvulnerable || (_status is not null && _status.RejectDebuffs)
+            || !(maxHpFractionPerStackPerSecond > 0f) || !(seconds > 0f) || maxStacks < 1)
+        {
+            return false;
+        }
+
+        bool grew = _poison.Apply(maxHpFractionPerStackPerSecond * Health.MaxHp.Value, seconds, maxStacks);
+        _status?.Post(_poisonStatus, isBuff: false, _poison.Remaining, _poison.Stacks);
+
+        return grew;
+    }
+
+    /// <summary>
+    /// Damage over time: no hit i-frames are checked or started. Refused while externally
+    /// invulnerable (reports <see cref="DamageResult.Blocked"/>, publishes nothing).
+    /// </summary>
+    public DamageResult ApplyPulse(float amount, float now)
+    {
+        float barrierBefore = BondBarrier;
+        DamageResult result = Health.ApplyPulse(amount, now);
+        if (result.Blocked || !(result.Applied > 0f))
+        {
+            return result;
+        }
+
+        bool barrierBroke = barrierBefore > 0f && !(BondBarrier > 0f);
+        _lastReportedShieldFraction = Health.ShieldFraction;
+        Kindling?.OnPlayerDamaged();
+        _events.Publish(new PlayerDamaged(result.ToShield, result.ToHp, Health.Fraction, Health.ShieldFraction,
+            blocked: false, guarded: false, isPulse: true));
+        if (barrierBroke)
+        {
+            BreakBondBarrier();
+        }
+
+        if (result.Killed)
+        {
+            AnnounceDeath(now);
+        }
+
+        return result;
+    }
+
+    private void TickPoison(float dt, float now)
+    {
+        if (_poison.Stacks == 0)
+        {
+            return;
+        }
+
+        if (IsDead)
+        {
+            ClearPoison();
+            return;
+        }
+
+        bool ended = _poison.Tick(dt, out int pulses);
+        float damage = _poison.PulseDamage;
+        for (int i = 0; i < pulses; i++)
+        {
+            ApplyPulse(damage, now);
+        }
+
+        if (ended)
+        {
+            _status?.Clear(_poisonStatus);
+        }
+    }
+
+    private void ClearPoison()
+    {
+        _poison.Reset();
+        _status?.Clear(_poisonStatus);
     }
 
     /// <summary>
@@ -707,7 +1072,11 @@ public sealed class PlayerCombat
         }
 
         _deathAnnounced = true;
-
+        ClearPoison();
+        ClearEchoes();
+        ResetDecoy();
+        EndStormRun();
+        SetKillshotWindUp(false);
         _events.Publish(new PlayerDied(now));
     }
 
@@ -849,7 +1218,7 @@ public sealed class PlayerCombat
             // `this` is what a blast would be resolved against: killing an enemy can now hurt the
             // player, because an archetype carrying an ExplosionSpec goes off where it died
             // (M2-08 rule 3). A cone hit that kills a Bloater in melee therefore costs the swinger.
-            DamageResult result = enemies.ApplyDamage(id, damage, now, this);
+            DamageResult result = enemies.ApplyHeroDamage(id, damage, now, this);
 
             // Recorded only when the hit reached something, which is what bounds the buffer: an
             // id that resolved to nothing costs nothing to process again, and one that was
@@ -920,6 +1289,12 @@ public sealed class PlayerCombat
     /// is what that looks like, and a corpse sliding a metre while it dissolves is better than one
     /// that plants itself the instant it dies.
     /// </para>
+    /// <para>
+    /// <b>A dash that deals nothing touches nobody</b> (RS-03a rule 8). Each half is asked on its own:
+    /// no damage call when the damage is not above zero, and no shove when the knockback is not. A
+    /// dash with neither — the Shroudstep, the Blink, the Ranger's roll — returns before it records
+    /// anyone, so it passes through a pack without a zero-damage hit or a zero-metre shove.
+    /// </para>
     /// </remarks>
     /// <param name="enemyIds">
     /// Who the body has swept through so far. Duplicates, ids an earlier frame of this dash already
@@ -954,6 +1329,16 @@ public sealed class PlayerCombat
         float damage = Charge.Damage.Value;
         float knockback = _movementSkill.Knockback;
 
+        // Rule 8. `> 0f` is false for NaN too, so a stack nobody can read deals nothing, as it did
+        // when it reached ApplyDamage. The knockback is authored and validated finite.
+        bool deals = damage > 0f;
+        bool shoves = knockback > 0f;
+
+        if (!deals && !shoves)
+        {
+            return;
+        }
+
         // The dash's direction, not the direction to each enemy: everything a Charge passes through
         // is swept the same way. See EnemyKnockbackIntent.DirectionXZ.
         Vector2 direction = Charge.Direction;
@@ -979,9 +1364,15 @@ public sealed class PlayerCombat
             // `this` for the reason ResolveConeHits passes it: a Charge that kills a Bloater is a
             // Charge that set one off, and the dash's own i-frames are what decide whether the
             // blast reaches the player — PlayerCombat.ApplyDamage owns that question, not the blast.
-            enemies.ApplyDamage(id, damage, now, this);
+            if (deals)
+            {
+                enemies.ApplyHeroDamage(id, damage, now, this);
+            }
 
-            _intents.EnemyKnockback(new EnemyKnockbackIntent(id, direction, knockback));
+            if (shoves)
+            {
+                _intents.EnemyKnockback(new EnemyKnockbackIntent(id, direction, knockback));
+            }
         }
     }
 
@@ -1118,12 +1509,16 @@ public sealed class PlayerCombat
         Vector3 bodyFacing,
         LureSystem lures = null,
         MinionSystem minions = null,
-        ZoneSystem zones = null)
+        ZoneSystem zones = null,
+        PetSystem pets = null)
     {
         // Before the ramp, because the ramp asks it a question. A dash that started this tick has
         // to be in flight by the time "am I moving" is answered, or the tick it begins on would be
         // counted as another tick of standing still.
-        TickCharge(dt, now, snapshot.MoveInput, bodyFacing, snapshot.PlayerPosition, lures, zones);
+        _stormRun?.ExpireBeforeRoll(now);
+        bool rollEnded = TickCharge(dt, now, snapshot.MoveInput, bodyFacing, snapshot.PlayerPosition, lures, zones, pets);
+        ExpireBondBarrier(now);
+        ResolveBondShove(enemies);
 
         // Then the ramp, and before DpsOneSecond is read below. It is the only thing in the tick
         // that changes the fire rate, so running it here is what lets the rest of the tick — the
@@ -1138,7 +1533,24 @@ public sealed class PlayerCombat
         // direction the old inline clock took and matters for one input: a NaN stick fails the
         // equality and counts as movement, so a broken input resets the ramp instead of quietly
         // ramping forever. See FocusTracker.LevelAt for the other half of the same care.
-        Focus.Tick(dt, snapshot.MoveInput.LengthSquared() != 0f || Charge.IsActive);
+        bool stickPushed = snapshot.MoveInput.LengthSquared() != 0f;
+        HitAndRun.TrackPosition(snapshot.PlayerPosition, now);
+
+        Focus.Tick(dt, stickPushed || Charge.IsActive);
+
+        // RS-03a: whether this class may fire on the move, read once so the hold, the facing and the
+        // swing below all see the same answer. Beside the ramp, because it is the other question
+        // about moving, and after the dash, whose flight counts as moving here too.
+        bool firesWhileMoving = FireWhileMoving.Value > FireWhileMovingThreshold;
+
+        _isStanding = !Charge.IsActive
+            && snapshot.PlayerVelocity.LengthSquared() <= StillSpeedSquared;
+        if (!_isStanding)
+        {
+            SteadyAim.OnMoved();
+        }
+
+        UpdateHoldFire(firesWhileMoving, stickPushed, snapshot.PlayerVelocity);
 
         DpsOneSecond = Weapon.DpsOneSecond;
 
@@ -1165,12 +1577,61 @@ public sealed class PlayerCombat
         }
 
         Health.Tick(dt, now);
+        TickPoison(dt, now);
         PublishShieldIfDrifted();
 
         UpdateBlackboard(count, snapshot.PlayerPosition, minions?.Count ?? 0);
         UpdateFaceDirection(snapshot.PlayerPosition, enemies);
 
-        TickWeapon(dt, now, snapshot.PlayerPosition, bodyFacing, count, enemies);
+        // Rule 4: a class that holds fire faces where it runs while the stick is pushed. The stick,
+        // not the hold, so the turn back to the target starts the tick the stick is let go, while
+        // the body is still sliding to a stop.
+        if (stickPushed && !firesWhileMoving)
+        {
+            FaceDirection = null;
+        }
+
+        bool fireStormVolley = rollEnded && _stormRun?.IsActive == true && !IsDead
+            && _movementSkill.Kind == MovementSkillKind.Charge && _weaponSpec.Kind == WeaponKind.Projectile;
+        if (fireStormVolley)
+        {
+            // A new damage frame replaces stale shots. A weapon shot can share this frame.
+            ClearShots();
+        }
+
+        if (IsHeld)
+        {
+            Volley?.ClearRequest();
+        }
+        // A manual Volley uses this frame's target and senses, without waiting for a basic shot.
+        // Refuse a targetless/blocked request this tick rather than buffering it into a later cast.
+        else if (Volley?.HasRequest == true)
+        {
+            if (IsTargetInWeaponRange(count))
+            {
+                OfferShot(snapshot.PlayerPosition, enemies, now);
+            }
+
+            Volley.ClearRequest();
+        }
+        else
+        {
+            float rateMultiplier = firesWhileMoving && (stickPushed || !_isStanding) ? MovingFireRate.Value : 1f;
+            TickWeapon(dt, now, snapshot.PlayerPosition, bodyFacing, count, enemies, rateMultiplier);
+        }
+
+        if (fireStormVolley)
+        {
+            QueueStormVolley(snapshot.PlayerPosition, enemies, now);
+        }
+
+        QueueDueEchoes(snapshot.PlayerPosition, enemies, now);
+    }
+
+    internal void ClearEchoes()
+    {
+        _pendingEchoCount = 0;
+        _basicArrowsTowardEcho = 0;
     }
 
     /// <summary>
@@ -1186,9 +1647,18 @@ public sealed class PlayerCombat
     /// </remarks>
     public void Reset()
     {
+        ClearPoison();
+        EndStormRun();
+        SetKillshotWindUp(false);
+        HitAndRun.Reset();
+        SteadyAim.OnMoved();
         Health.Reset();
         Targeter.Reset();
         Weapon.Reset();
+
+        // With the weapon: nothing is swinging, so nothing has landed. IsHoldingFire is left alone
+        // on purpose — see its remarks.
+        _swingLanded = false;
 
         // After the weapon, and it does take its modifier off where Weapon.Reset deliberately does
         // not: the tracker is the source of that modifier, so it is the one thing entitled to
@@ -1200,6 +1670,11 @@ public sealed class PlayerCombat
         // ×1.60 carried over would be a perfect stretch paid for by a run that has not started.
         Kindling?.Reset();
 
+        // And the volley's count, as silently: shots toward a volley belong to the run that fired them.
+        Volley?.Reset();
+        ClearEchoes();
+        ResetDecoy();
+
         // The dash goes back to rest with everything else, and the three fields that track it here
         // go with it. Health.Reset above has already lowered the external flag — a dash interrupted
         // by a reset would otherwise leave the next life invulnerable with nothing holding the flag
@@ -1207,10 +1682,13 @@ public sealed class PlayerCombat
         // is what publishes the next ChargeEnded, and the window, so a report from the dash that
         // was interrupted cannot damage enemies the reset has cleared out from under it.
         Charge.Reset();
+        SyncSecondWindStatus();
 
         _wasChargeInvulnerable = false;
         _chargeHitWindowUntil = float.NegativeInfinity;
         _chargeHitCount = 0;
+        _bondBarrierUntil = float.NegativeInfinity;
+        _bondShovePending = false;
 
         Blackboard.Reset();
 
@@ -1233,7 +1711,7 @@ public sealed class PlayerCombat
         // And the other kind of damage frame's leftover, for the same reason as the line above: a
         // shot offered on the last tick of a stage and never taken would be fired into the next one,
         // aimed at a point in an arena that no longer exists.
-        PendingShot = null;
+        ClearShots();
     }
 
     /// <summary>
@@ -1272,23 +1750,42 @@ public sealed class PlayerCombat
     /// <see cref="Charge"/>'s own remarks refuse.
     /// </para>
     /// </remarks>
-    private void TickCharge(
+    private bool TickCharge(
         float dt,
         float now,
         Vector2 stickXZ,
         Vector3 bodyFacing,
         Vector3 playerPosition,
         LureSystem lures,
-        ZoneSystem zones)
+        ZoneSystem zones,
+        PetSystem pets)
     {
         // The stick aims it, the body's facing is the fallback when the stick is centred — CC §5,
         // and ChargeSkill's rule rather than this method's. The facing is the one from last tick's
         // turn, for the reason TickWeapon's is: combat runs before the motor.
-        bool started = Charge.Tick(dt, now, stickXZ, new Vector2(bodyFacing.X, bodyFacing.Z));
+        bool wasActive = Charge.IsActive;
+        bool wasGuarding = Charge.IsGuarding;
+        bool swap = _movementSkill.Kind == MovementSkillKind.Swap;
+        ChargeAim aim = default;
+        if (swap && pets is not null && !pets.Pets.IsEmpty)
+        {
+            Vector3 offset = pets.Pets[0].Position - playerPosition;
+            var direction = new Vector2(offset.X, offset.Z);
+            aim = new ChargeAim(direction, direction.Length());
+        }
+
+        bool started = Charge.Tick(dt, now, stickXZ, new Vector2(bodyFacing.X, bodyFacing.Z), !IsHeld, aim);
+        if (wasGuarding != Charge.IsGuarding)
+        {
+            SyncSecondWindStatus();
+        }
+
         bool invulnerable = Charge.IsInvulnerable;
 
         if (started)
         {
+            ClearPoison();
+            SteadyAim.OnMoved();
             Health.SetExternalInvulnerable(true);
 
             // Both cleared on the start rather than on the end of the previous dash, so a report
@@ -1302,10 +1799,22 @@ public sealed class PlayerCombat
             // the same one a swing makes.
             _intents.Charge(new ChargeIntent(
                 Charge.Direction,
-                _movementSkill.Distance,
-                _movementSkill.Duration));
+                Charge.Distance,
+                _movementSkill.Duration,
+                passesCover: swap));
 
             _events.Publish(new ChargeStarted(Charge.Direction));
+
+            if (swap)
+            {
+                pets.SwapTo(playerPosition, now, _movementSkill.Duration);
+                GrantBondBarrier(now);
+            }
+
+            if (_movementSkill.Kind == MovementSkillKind.Charge && _weaponSpec.Kind == WeaponKind.Projectile)
+            {
+                DropDecoy(playerPosition, now);
+            }
 
             // **And the corpse, where the blink *left*** (rule 6). CH §3.2 says the Shroudstep
             // "leaves a corpse-decoy" — a thing left behind — so it is dropped from the player's
@@ -1342,12 +1851,149 @@ public sealed class PlayerCombat
         }
         else if (_wasChargeInvulnerable && !invulnerable)
         {
-            Health.SetExternalInvulnerable(false);
+            Health.SetExternalInvulnerable(IsHeld);
 
             _events.Publish(new ChargeEnded());
         }
 
         _wasChargeInvulnerable = invulnerable;
+
+        // A buffered roll can start on the same tick the previous roll ends.
+        return wasActive && (started || !Charge.IsActive);
+    }
+
+    /// <summary>
+    /// BT-08 rules 1, 2 and 5: a swap that starts grants <c>Barrier × MaxHp</c> through the granted
+    /// pool, replacing whatever the last one left, held until landing plus
+    /// <see cref="MovementSkillSpec.BarrierSeconds"/>.
+    /// </summary>
+    private void GrantBondBarrier(float now)
+    {
+        float fraction = Charge.Barrier.Value;
+        if (!(fraction > 0f))
+        {
+            return;
+        }
+
+        float amount = MathF.Min(1f, fraction) * MathF.Max(0f, Health.MaxHp.Value);
+        if (!(amount > 0f) || float.IsInfinity(amount))
+        {
+            return;
+        }
+
+        float seconds = _movementSkill.Duration + _movementSkill.BarrierSeconds;
+        Health.GrantShield(amount, _bondBarrier);
+        _bondBarrierUntil = now + seconds;
+        _events.Publish(new ShieldGranted(amount, Health.GrantedShield, seconds, bondBarrier: true));
+    }
+
+    /// <summary>BT-08 rule 4: the deadline takes what is left off, and an expiry is not a break.</summary>
+    private void ExpireBondBarrier(float now)
+    {
+        if (now < _bondBarrierUntil)
+        {
+            return;
+        }
+
+        _bondBarrierUntil = float.NegativeInfinity;
+        float before = Health.GrantedShield;
+        if (Health.RemoveGrantedShield(_bondBarrier))
+        {
+            float total = Health.GrantedShield;
+            _events.Publish(new ShieldGrantExpired(before - total, total, bondBarrier: true));
+        }
+    }
+
+    /// <summary>
+    /// BT-08 rule 4: a hit that spent the barrier to zero breaks it — the event, the empty grant
+    /// taken off, and a shove booked for the next tick while <see cref="ChargeSkill.BarrierShove"/>
+    /// is above zero.
+    /// </summary>
+    private void BreakBondBarrier()
+    {
+        Vector3 position = Blackboard.PlayerPosition;
+        _bondBarrierUntil = float.NegativeInfinity;
+        Health.RemoveGrantedShield(_bondBarrier);
+
+        float shove = Charge.BarrierShove.Value;
+        if (shove > 0f && !float.IsInfinity(shove))
+        {
+            _bondShovePending = true;
+            _bondShoveFrom = position;
+            _bondShoveDistance = shove;
+        }
+
+        _events.Publish(new BondBarrierBroke(position));
+        _events.Publish(new ShieldGrantExpired(0f, Health.GrantedShield, bondBarrier: true));
+    }
+
+    /// <summary>Every living non-boss within <see cref="BondBarrierShoveRadius"/> is pushed away.</summary>
+    private void ResolveBondShove(ReadOnlySpan<EnemyAgent> enemies)
+    {
+        if (!_bondShovePending)
+        {
+            return;
+        }
+
+        _bondShovePending = false;
+        for (int i = 0; i < enemies.Length; i++)
+        {
+            EnemyAgent agent = enemies[i];
+            if (!agent.IsAlive || agent.Behaviour is BossBehaviour)
+            {
+                continue;
+            }
+
+            var offset = new Vector2(agent.Position.X - _bondShoveFrom.X, agent.Position.Z - _bondShoveFrom.Z);
+            float distanceSquared = offset.LengthSquared();
+            if (distanceSquared > BondBarrierShoveRadius * BondBarrierShoveRadius)
+            {
+                continue;
+            }
+
+            Vector2 away = distanceSquared > MinDirectionDistanceSquared
+                ? offset / MathF.Sqrt(distanceSquared)
+                : Vector2.UnitY;
+            _intents.EnemyKnockback(new EnemyKnockbackIntent(agent.Id, away, _bondShoveDistance));
+        }
+    }
+
+    private void DropDecoy(Vector3 position, float now)
+    {
+        float seconds = DecoySeconds.Value;
+        if (_shades is null || IsDead || !(now >= _nextDecoyAt) || !(seconds > 0f)
+            || !float.IsFinite(now + seconds))
+        {
+            return;
+        }
+
+        _nextDecoyAt = now + DecoyInterval.Value;
+        _shades.Spawn(ShadeKind.Decoy, position, now, seconds, 0f);
+    }
+
+    internal void ResetSecondWind()
+    {
+        Charge.ResetSecondWind();
+        SyncSecondWindStatus();
+    }
+
+    private void SyncSecondWindStatus()
+    {
+        if (_status is null)
+        {
+            return;
+        }
+
+        bool guarding = Charge.IsGuarding;
+        _status.RejectDebuffs = IsHeld || guarding;
+        if (guarding)
+        {
+            _status.Post(_secondWindStatus, isBuff: true, Charge.GuardRemaining, stacks: 1);
+        }
+        else
+        {
+            _status.Clear(_secondWindStatus);
+        }
     }
 
     /// <summary>
@@ -1425,9 +2071,37 @@ public sealed class PlayerCombat
         Vector3 playerPosition,
         Vector3 bodyFacing,
         int count,
-        ReadOnlySpan<EnemyAgent> enemies)
+        ReadOnlySpan<EnemyAgent> enemies,
+        float rateMultiplier)
     {
-        WeaponTick tick = Weapon.Tick(dt, now, IsTargetInWeaponRange(count));
+        // RS-03a rule 3: a draw the player moved out of is dropped before it can loose anything.
+        // Only a draw — see _swingLanded for why a swing whose shot has left keeps its cadence.
+        if (IsHoldingFire && Weapon.IsSwinging && !_swingLanded)
+        {
+            Weapon.Reset();
+            ClearShots();
+        }
+
+        // And no new swing starts while holding.
+        // BT-01 rule 3: the axes leave as a pair, so a swing starts only with every carried axe
+        // in hand — and never while a draw is still owed its throw, which a late frame that ends
+        // one swing and starts the next would otherwise empty the hand for.
+        bool hasAmmo = _weaponSpec.Kind != WeaponKind.ReturningAxe
+            || (Axes is not null && Axes.InFlight.Length == 0 && Axes.InHand > 0
+                && !(Weapon.IsSwinging && !_swingLanded));
+        WeaponTick tick = Weapon.Tick(dt, now, hasAmmo && !IsHoldingFire && IsTargetInWeaponRange(count), rateMultiplier);
+
+        // The damage frame belongs to the swing that was running, and a start on the same tick is
+        // the next swing — Weapon.Tick's own order, so the two lines go in that order too.
+        if (tick.DamageFrame)
+        {
+            _swingLanded = true;
+        }
+
+        if (tick.SwingStarted)
+        {
+            _swingLanded = false;
+        }
 
         // Read once and shared by both, so the arc a view draws and the wedge the body sweeps
         // cannot describe two different swings.
@@ -1435,7 +2109,7 @@ public sealed class PlayerCombat
 
         if (tick.SwingStarted)
         {
-            _events.Publish(new PlayerAttacked(facingXZ));
+            _events.Publish(new PlayerAttacked(facingXZ, _weaponSpec.Kind, Weapon.DrawSeconds));
         }
 
         if (!tick.DamageFrame)
@@ -1450,7 +2124,16 @@ public sealed class PlayerCombat
                 return;
 
             case WeaponKind.Projectile:
-                OfferShot(playerPosition, enemies);
+                OfferShot(playerPosition, enemies, now);
+                return;
+
+            case WeaponKind.ReturningAxe:
+                if (Axes.TryThrowPair(playerPosition, playerPosition + (FaceDirection ?? bodyFacing),
+                    ShotDamage(Weapon.Damage.Value), now) > 0)
+                {
+                    LastThrowTargetId = Math.Max(0, Targeter.CurrentTargetId);
+                }
+
                 return;
 
             default:
@@ -1491,7 +2174,8 @@ public sealed class PlayerCombat
 
     /// <summary>
     /// A <see cref="WeaponKind.Projectile"/> damage frame: a shot aimed at where the target will be,
-    /// left on <see cref="PendingShot"/> for the run to put in the air (M5-01 rules 6 and 8).
+    /// left on <see cref="PendingShot"/> for the run to put in the air (M5-01 rules 6 and 8) — or,
+    /// when the <see cref="Volley"/> is ready, one for every eligible enemy (RS-08b).
     /// </summary>
     /// <remarks>
     /// <para>
@@ -1528,7 +2212,7 @@ public sealed class PlayerCombat
     /// a position nor a velocity.
     /// </para>
     /// </remarks>
-    private void OfferShot(Vector3 playerPosition, ReadOnlySpan<EnemyAgent> enemies)
+    private void OfferShot(Vector3 playerPosition, ReadOnlySpan<EnemyAgent> enemies, float now)
     {
         int id = Targeter.CurrentTargetId;
 
@@ -1554,22 +2238,218 @@ public sealed class PlayerCombat
                 return;
             }
 
-            PendingShot = new Projectile(
-                _characterId,
-                sourceId: 0,
-                playerPosition,
-                ProjectileLead.Solve(
-                    playerPosition, agent.Position, agent.Velocity, _weaponSpec.ShotSpeed),
-                _weaponSpec.ShotSpeed,
-                _weaponSpec.ShotRadius,
-                ShotDamage(Weapon.Damage.Value),
-                ShotSide.AtEnemies);
+            // The newest damage frame replaces anything not taken — see PendingShot.
+            ClearShots();
+
+            float momentum = HitAndRun.DamageMultiplier(now);
+
+            // RS-03b: asked here, where a shot is known to leave, so a dropped draw and a dead target
+            // count nothing (rule 3). The answer decides whether this frame is one shot or a volley.
+            if (Volley is null || !Volley.Loose())
+            {
+                Vector3 aim = ProjectileLead.Solve(
+                    playerPosition, agent.Position, agent.Velocity, _weaponSpec.ShotSpeed);
+                float basicDamage = QueueShot(playerPosition, aim, agent.Position,
+                    Weapon.Damage.Value * momentum, isVolley: false);
+
+                // Make room for the new echo if an older one is due on this frame.
+                QueueDueEchoes(playerPosition, enemies, now);
+                ScheduleEcho(agent.Id, basicDamage, now);
+
+                return;
+            }
+
+            // One damage frame, one tell. Every live, vulnerable enemy within the weapon's XZ
+            // range gets its own lead-solved arrow; the registry span bounds the preallocated queue.
+            float damage = ShotDamage(Weapon.Damage.Value * Volley.DamageMultiplier * momentum);
+            float range = ConeRange(Weapon.Range.Value);
+            float rangeSquared = range * range;
+
+            for (int enemy = 0; enemy < enemies.Length; enemy++)
+            {
+                EnemyAgent candidate = enemies[enemy];
+                if (!candidate.IsAlive || !candidate.IsVulnerable || candidate.IsHidden)
+                {
+                    continue;
+                }
+
+                float dx = candidate.Position.X - playerPosition.X;
+                float dz = candidate.Position.Z - playerPosition.Z;
+                if ((dx * dx) + (dz * dz) > rangeSquared)
+                {
+                    continue;
+                }
+
+                Vector3 lead = ProjectileLead.Solve(
+                    playerPosition, candidate.Position, candidate.Velocity, _weaponSpec.ShotSpeed);
+                QueueShot(playerPosition, lead, candidate.Position, damage, isVolley: true);
+            }
 
             return;
         }
 
         // Unreachable while the targeter is fed from this same span, and cheap to be right about: a
         // target with no agent behind it is nothing to shoot at.
+    }
+
+    private void QueueStormVolley(Vector3 origin, ReadOnlySpan<EnemyAgent> enemies, float now)
+    {
+        float range = ConeRange(Weapon.Range.Value);
+        if (!(range > 0f))
+        {
+            return;
+        }
+
+        Span<(int Index, float DistanceSquared)> nearest = stackalloc (int, float)[StormRun.MaxArrows];
+        int count = 0;
+        float rangeSquared = range * range;
+        for (int i = 0; i < enemies.Length; i++)
+        {
+            EnemyAgent candidate = enemies[i];
+            if (!candidate.IsAlive || !candidate.IsVulnerable || candidate.IsHidden || candidate.Blackboard.IsBehindCover)
+            {
+                continue;
+            }
+
+            float dx = candidate.Position.X - origin.X;
+            float dz = candidate.Position.Z - origin.Z;
+            float distanceSquared = (dx * dx) + (dz * dz);
+            if (!(distanceSquared <= rangeSquared))
+            {
+                continue;
+            }
+
+            // Keep only the closest eight, with the usual lowest-id tie break.
+            int slot = count;
+            while (slot > 0)
+            {
+                var previous = nearest[slot - 1];
+                if (previous.DistanceSquared < distanceSquared
+                    || (previous.DistanceSquared == distanceSquared && enemies[previous.Index].Id < candidate.Id))
+                {
+                    break;
+                }
+
+                if (slot < nearest.Length)
+                {
+                    nearest[slot] = previous;
+                }
+
+                slot--;
+            }
+
+            if (slot < nearest.Length)
+            {
+                nearest[slot] = (i, distanceSquared);
+                count = Math.Min(count + 1, nearest.Length);
+            }
+        }
+
+        float damage = Weapon.Damage.Value * _stormRun.DamageMultiplier * HitAndRun.DamageMultiplier(now);
+        for (int i = 0; i < count; i++)
+        {
+            EnemyAgent candidate = enemies[nearest[i].Index];
+            Vector3 lead = ProjectileLead.Solve(origin, candidate.Position, candidate.Velocity, _weaponSpec.ShotSpeed);
+            QueueShot(origin, lead, candidate.Position, damage, isVolley: true);
+        }
+    }
+
+    /// <summary>One of this class's shots, onto the end of the queue.</summary>
+    /// <remarks>
+    /// The weapon writes at most one arrow per registry entry. Storm Run and echoes have reserved slots.
+    /// <paramref name="isVolley"/> marks a volley's arrow for the view (RS-07b) and changes nothing here.
+    /// </remarks>
+    private float QueueShot(Vector3 origin, Vector3 target, Vector3 targetPosition, float damage, bool isVolley)
+    {
+        float standing = ArrowAimMultiplier(out bool isCrit);
+        float dx = targetPosition.X - origin.X;
+        float dz = targetPosition.Z - origin.Z;
+        damage = ShotDamage(damage * standing * EagleEye.MultiplierAt(MathF.Sqrt((dx * dx) + (dz * dz))));
+
+        _shots[_shotCount] = new Projectile(
+            _characterId,
+            sourceId: 0,
+            origin,
+            target,
+            _weaponSpec.ShotSpeed,
+            _weaponSpec.ShotRadius,
+            damage,
+            ShotSide.AtEnemies,
+            isVolley,
+            isCrit);
+
+        _shotCount++;
+        return damage;
+    }
+
+    private void OnEchoEveryChanged(Stat every)
+    {
+        if (!(every.Value >= 1f))
+        {
+            _basicArrowsTowardEcho = 0;
+        }
+    }
+
+    private void ScheduleEcho(int targetId, float damage, float now)
+    {
+        float every = EchoEvery.Value;
+        if (IsDead || !(every >= 1f))
+        {
+            return;
+        }
+
+        int threshold = every >= int.MaxValue ? int.MaxValue : (int)MathF.Round(every);
+        if (++_basicArrowsTowardEcho < threshold)
+        {
+            return;
+        }
+
+        _basicArrowsTowardEcho = 0;
+        if (_pendingEchoCount < MaxPendingEchoes)
+        {
+            _pendingEchoes[_pendingEchoCount++] = (targetId, damage, now + EchoDelay);
+        }
+    }
+
+    private void QueueDueEchoes(Vector3 origin, ReadOnlySpan<EnemyAgent> enemies, float now)
+    {
+        int remaining = 0;
+        for (int i = 0; i < _pendingEchoCount; i++)
+        {
+            var echo = _pendingEchoes[i];
+            if (now < echo.DueAt)
+            {
+                _pendingEchoes[remaining++] = echo;
+                continue;
+            }
+
+            foreach (EnemyAgent agent in enemies)
+            {
+                if (agent.Id == echo.TargetId && agent.IsAlive)
+                {
+                    Vector3 lead = ProjectileLead.Solve(origin, agent.Position, agent.Velocity, _weaponSpec.ShotSpeed);
+                    _shots[_shotCount++] = new Projectile(_characterId, sourceId: 0, origin, lead,
+                        _weaponSpec.ShotSpeed, _weaponSpec.ShotRadius, ShotDamage(echo.Damage * EchoDamage.Value),
+                        ShotSide.AtEnemies, shotOrigin: ShotOrigin.Echo);
+                    break;
+                }
+            }
+        }
+
+        _pendingEchoCount = remaining;
+    }
+
+    internal float ArrowAimMultiplier(out bool isCrit)
+    {
+        isCrit = false;
+        return _isStanding ? SteadyAim.OnLoose(out isCrit) : 1f;
+    }
+
+    /// <summary>Empties the shot queue, leaving nothing for <see cref="TryTakeShot"/>.</summary>
+    private void ClearShots()
+    {
+        _shotHead = 0;
+        _shotCount = 0;
     }
 
     /// <summary>
@@ -1599,7 +2479,7 @@ public sealed class PlayerCombat
     /// which is documented never to manufacture a NaN from finite inputs.
     /// </para>
     /// </remarks>
-    private static float ShotDamage(float damage)
+    internal static float ShotDamage(float damage)
     {
         // The negated comparison, so NaN lands on zero rather than falling through — the spelling
         // ConeAngle uses, for its reason.
@@ -1736,9 +2616,18 @@ public sealed class PlayerCombat
                     + "snapshot must all be built with the same capacity.");
         }
 
+        int count = 0;
+
         for (int i = 0; i < enemies.Length; i++)
         {
             EnemyAgent agent = enemies[i];
+
+            // Hidden enemies and enemies behind cover cannot be aimed at, by any weapon (BT-02).
+            if (agent.IsHidden || agent.Blackboard.IsBehindCover)
+            {
+                continue;
+            }
+
             Vector3 position = agent.Position;
 
             // XZ, like every other distance in this project: the height difference between a
@@ -1747,16 +2636,17 @@ public sealed class PlayerCombat
             float dx = position.X - playerPosition.X;
             float dz = position.Z - playerPosition.Z;
 
-            _candidates[i] = new TargetCandidate(
+            _candidates[count++] = new TargetCandidate(
                 agent.Id,
                 MathF.Sqrt((dx * dx) + (dz * dz)),
                 agent.Spec.TargetPriority,
                 agent.Spec.IsElite,
                 agent.IsAlive && agent.IsVulnerable,
-                agent.Health.Current);
+                agent.Health.Current,
+                agent.IsWarding);
         }
 
-        return enemies.Length;
+        return count;
     }
 
     /// <summary>Rule 2's last step: everything a trigger condition may ask about, refilled.</summary>
@@ -1783,6 +2673,7 @@ public sealed class PlayerCombat
         int within6 = 0;
         int within8 = 0;
         int inRange = 0;
+        float nearest = float.PositiveInfinity;
 
         for (int i = 0; i < count; i++)
         {
@@ -1797,6 +2688,7 @@ public sealed class PlayerCombat
             }
 
             float distance = candidate.Distance;
+            nearest = MathF.Min(nearest, distance);
 
             // Three independent tests rather than nested bands, because the three radii are
             // authored separately and the widest is a per-class number: nesting them would encode
@@ -1822,6 +2714,7 @@ public sealed class PlayerCombat
         Blackboard.EnemiesWithin6m = within6;
         Blackboard.EnemiesWithin8m = within8;
         Blackboard.EnemiesInAcquireRange = inRange;
+        Blackboard.NearestEnemyDistance = nearest;
 
         // The fourth count, and the only one that is not about enemies (M5-06a rule 6). Written in
         // this block rather than by the army itself — the way ProjectileSystem writes
@@ -1892,6 +2785,32 @@ public sealed class PlayerCombat
         // Unreachable while the targeter is fed from this same span, and cheap to be right about:
         // an id with no agent behind it is nothing to look at.
         FaceDirection = null;
+    }
+
+    /// <summary>
+    /// RS-03a rules 2, 3 and 5: whether this tick holds fire, and the event when that changes.
+    /// </summary>
+    /// <param name="firesWhileMoving">This tick's reading of <see cref="FireWhileMoving"/>.</param>
+    /// <param name="stickPushed">The move stick is off centre, a NaN stick included.</param>
+    /// <param name="velocity">
+    /// The body's reported velocity, <c>WorldSnapshot.PlayerVelocity</c>: last frame's motor intent, so
+    /// a player who has let go of the stick is still moving until the slide has run out.
+    /// </param>
+    private void UpdateHoldFire(bool firesWhileMoving, bool stickPushed, Vector3 velocity)
+    {
+        // `<=` rather than a negated `>`, so a NaN velocity is not still and a broken sense holds
+        // fire rather than shooting on the move.
+        bool still = !stickPushed && !Charge.IsActive && velocity.LengthSquared() <= StillSpeedSquared;
+        bool holding = !firesWhileMoving && !still;
+
+        if (holding == IsHoldingFire)
+        {
+            return;
+        }
+
+        IsHoldingFire = holding;
+
+        _events.Publish(new HoldFireChanged(holding));
     }
 
     /// <summary>Whether this report has already spent its swing on <paramref name="id"/>.</summary>

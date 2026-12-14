@@ -62,6 +62,36 @@ public enum EnemyBehaviourKind
     /// in practice (M4-01a's finding on <c>PlayerStat</c>).
     /// </remarks>
     Boss,
+
+    /// <summary>
+    /// Stalks, warns with a lane, and dashes down it — GD §8.1's Lunger, the Jungle's panther.
+    /// Implemented by <c>LungerBehaviour</c> in JG-07a. Appended, for <see cref="Boss"/>'s reason.
+    /// </summary>
+    Lunger,
+
+    /// <summary>Turns a frontal shield toward the player, then commits to a melee bash (JG-14a).</summary>
+    Bulwark,
+
+    /// <summary>Range-edge healer and haste support (JG-16b).</summary>
+    Shaman,
+
+    /// <summary>Lurks behind the player hidden, then strikes down a warned lane (JG-22a).</summary>
+    Stalker,
+
+    /// <summary>Keeps its distance and plants thorn walls beyond the player (JG-24a).</summary>
+    Thornweaver,
+
+    /// <summary>Tunnels behind the hero and erupts from a locked warning ring.</summary>
+    Antlion,
+
+    /// <summary>Holds its range, rears over a locked cone and spits poison.</summary>
+    Cobra,
+
+    /// <summary>Keeps its distance and channels a chasing tornado.</summary>
+    StormCaller,
+
+    /// <summary>Circles out of reach, dives down a locked lane, then lands exposed.</summary>
+    Vulture,
 }
 
 /// <summary>
@@ -117,6 +147,12 @@ public enum EnemyBehaviourKind
 /// </remarks>
 public sealed class EnemySpec
 {
+    /// <summary>
+    /// The body's XZ radius at a body scale of 1: <c>Enemy.prefab</c>'s capsule, which every
+    /// archetype's body inherits.
+    /// </summary>
+    public const float BaseBodyRadius = 0.4f;
+
     /// <summary>The lowest legal <see cref="TargetPriority"/> — GD §8.1's Husk.</summary>
     private const int MinPriority = 1;
 
@@ -182,6 +218,20 @@ public sealed class EnemySpec
     /// What it does when it goes off, or <see langword="null"/> for an archetype that does not —
     /// which is every archetype but the Bloater.
     /// </param>
+    /// <param name="hopTime">Seconds a hop spends in the air; zero walks. See <see cref="HopTime"/>.</param>
+    /// <param name="hopRestTime">Seconds a hopper sits between hops. See <see cref="HopRestTime"/>.</param>
+    /// <param name="lunge">
+    /// How it dashes, or <see langword="null"/> for an archetype that does not — which is every
+    /// archetype but the Lunger.
+    /// </param>
+    /// <param name="bodyRadius">How wide the body is on XZ. See <see cref="BodyRadius"/>.</param>
+    /// <param name="bulwark">Front shield and steering, or null for an archetype without them.</param>
+    /// <param name="leap">
+    /// How it leaps, or <see langword="null"/> for one that does not. Honoured by a Chaser only.
+    /// </param>
+    /// <param name="pack">
+    /// How it pairs, or <see langword="null"/> for one that hunts alone. Honoured by a Lunger only.
+    /// </param>
     /// <exception cref="ArgumentException">
     /// <paramref name="id"/> is <c>default(ContentId)</c>. Refused where the data is built rather
     /// than where it is read, for the reason <see cref="CharacterSpec"/> gives: a spec with no id
@@ -195,11 +245,19 @@ public sealed class EnemySpec
     /// <paramref name="maxHp"/>, <paramref name="reach"/> or <paramref name="aggroRange"/> is not a
     /// finite number greater than zero; <paramref name="moveSpeed"/>,
     /// <paramref name="contactDamage"/>, <paramref name="windupTime"/> or
-    /// <paramref name="recoverTime"/> is negative, NaN or infinite;
-    /// <paramref name="xpValue"/> is not a finite number greater than zero;
-    /// <paramref name="targetPriority"/> is outside 1–8; or <paramref name="threatCost"/> is
-    /// below 1.
+    /// <paramref name="recoverTime"/>, <paramref name="hopTime"/> or <paramref name="hopRestTime"/>
+    /// is negative, NaN or infinite;
+    /// <paramref name="xpValue"/> or <paramref name="bodyRadius"/> is not a finite number greater
+    /// than zero; <paramref name="targetPriority"/> is outside 1–8; <paramref name="threatCost"/> is
+    /// below 1; or a Lunger's or Bulwark's <paramref name="windupTime"/> is under GD §9.1 rule 1's
+    /// <see cref="Ai.WardenBehaviour.MinTelegraphSeconds"/>.
     /// </exception>
+    /// <param name="skitter">Optional fan approach and tail strike, used by Chasers.</param>
+    /// <param name="slinger">Optional led throw and retreat, used by Spitters.</param>
+    /// <param name="bombardier">Optional rear turn and braced shot, used by Spitters.</param>
+    /// <param name="brood">Optional delayed child drop on death.</param>
+    /// <param name="sidewinder">Optional miss recovery and circling movement for a solo Lunger.</param>
+    /// <param name="shine">Optional targeted shell defence for a solo Chaser.</param>
     public EnemySpec(
         ContentId id,
         LocKey nameKey,
@@ -216,13 +274,46 @@ public sealed class EnemySpec
         float aggroRange,
         EnemyBehaviourKind behaviour,
         ProjectileSpec projectile = null,
-        ExplosionSpec explosion = null)
+        ExplosionSpec explosion = null,
+        float hopTime = 0f,
+        float hopRestTime = 0f,
+        LungeSpec lunge = null,
+        float bodyRadius = BaseBodyRadius,
+        BulwarkSpec bulwark = null,
+        ShamanSpec shaman = null,
+        LeapSpec leap = null,
+        PackSpec pack = null,
+        StalkerSpec stalker = null,
+        ThornweaverSpec thornweaver = null,
+        bool isLight = false,
+        SkitterSpec skitter = null,
+        SlingerSpec slinger = null,
+        BombardierSpec bombardier = null,
+        BroodSpec brood = null,
+        SidewinderSpec sidewinder = null,
+        ShineSpec shine = null, BurrowSpec burrow = null, MendSpec mend = null,
+        SpitConeSpec spitCone = null, StormCallSpec stormCall = null, DiveSpec dive = null)
     {
         if (id.Value is null)
         {
             throw new ArgumentException(
                 "id must be a valid ContentId; default(ContentId) has none.",
                 nameof(id));
+        }
+
+        if (isLight && (isElite || behaviour == EnemyBehaviourKind.Boss))
+        {
+            throw new ArgumentException($"'{id}' is an elite or boss and cannot be light.", nameof(isLight));
+        }
+
+        if (slinger is not null && behaviour != EnemyBehaviourKind.Spitter)
+        {
+            throw new ArgumentException("Only a Spitter can carry a SlingerSpec.", nameof(slinger));
+        }
+
+        if (bombardier is not null && (behaviour != EnemyBehaviourKind.Spitter || slinger is not null))
+        {
+            throw new ArgumentException("Only a Spitter without a SlingerSpec can carry a BombardierSpec.", nameof(bombardier));
         }
 
         if (behaviour == EnemyBehaviourKind.Spitter && projectile is null)
@@ -240,6 +331,59 @@ public sealed class EnemySpec
                 "A Bloater must carry an ExplosionSpec — a fuse with no blast behind it is an " +
                 "enemy that walks up, telegraphs, and then simply stops.",
                 nameof(explosion));
+        }
+
+        if (behaviour == EnemyBehaviourKind.Lunger && lunge is null)
+        {
+            throw new ArgumentException(
+                "A Lunger must carry a LungeSpec — the dash is the whole of what it does, and a " +
+                "behaviour with no dash would stalk the player for the rest of the run.",
+                nameof(lunge));
+        }
+
+        if (behaviour == EnemyBehaviourKind.Shaman && shaman is null)
+        {
+            throw new ArgumentException("A Shaman must carry a ShamanSpec.", nameof(shaman));
+        }
+
+        if (mend is not null && behaviour != EnemyBehaviourKind.Shaman)
+        {
+            throw new ArgumentException("A MendSpec requires a Shaman.", nameof(mend));
+        }
+
+        Mend = mend;
+
+        if (behaviour == EnemyBehaviourKind.Stalker && stalker is null)
+        {
+            throw new ArgumentException("A Stalker must carry a StalkerSpec.", nameof(stalker));
+        }
+
+        if (behaviour == EnemyBehaviourKind.Thornweaver && thornweaver is null)
+        {
+            throw new ArgumentException("A Thornweaver must carry a ThornweaverSpec.", nameof(thornweaver));
+        }
+
+        if (behaviour == EnemyBehaviourKind.Bulwark && bulwark is null)
+        {
+            throw new ArgumentException("A Bulwark must carry a BulwarkSpec.", nameof(bulwark));
+        }
+
+        if (behaviour == EnemyBehaviourKind.Bulwark && windupTime < Ai.WardenBehaviour.MinTelegraphSeconds)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(windupTime), windupTime,
+                $"A Bulwark must warn for at least {Ai.WardenBehaviour.MinTelegraphSeconds} s before a bash.");
+        }
+
+        // Before the general NonNegative check runs below, so NaN is refused there and a number
+        // that is merely too short is refused here, with the rule it breaks.
+        if (behaviour == EnemyBehaviourKind.Lunger && windupTime < Ai.WardenBehaviour.MinTelegraphSeconds)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(windupTime),
+                windupTime,
+                $"A Lunger's windupTime is how long its lane warns, and GD §9.1 rule 1 wants at least "
+                    + $"{Ai.WardenBehaviour.MinTelegraphSeconds} s of warning before a hit.");
         }
 
         if (targetPriority < MinPriority || targetPriority > MaxPriority)
@@ -270,6 +414,7 @@ public sealed class EnemySpec
         ThreatCost = threatCost;
         XpValue = Positive(xpValue, nameof(xpValue));
         IsElite = isElite;
+        IsLight = isLight;
         ContactDamage = NonNegative(contactDamage, nameof(contactDamage));
         Reach = Positive(reach, nameof(reach));
         WindupTime = NonNegative(windupTime, nameof(windupTime));
@@ -278,6 +423,71 @@ public sealed class EnemySpec
         Behaviour = behaviour;
         Projectile = projectile;
         Explosion = explosion;
+        HopTime = NonNegative(hopTime, nameof(hopTime));
+        HopRestTime = NonNegative(hopRestTime, nameof(hopRestTime));
+        Lunge = lunge;
+        BodyRadius = Positive(bodyRadius, nameof(bodyRadius));
+        Bulwark = bulwark;
+        Shaman = shaman;
+        Leap = leap;
+        Skitter = skitter;
+        Slinger = slinger;
+        Bombardier = bombardier;
+        Brood = brood;
+        Pack = pack;
+        Sidewinder = sidewinder;
+
+        if (sidewinder is not null)
+        {
+            if (behaviour != EnemyBehaviourKind.Lunger || pack is not null)
+            {
+                throw new ArgumentException("A SidewinderSpec requires a Lunger without a PackSpec.", nameof(sidewinder));
+            }
+
+            if (sidewinder.Radius >= Lunge.Range)
+            {
+                throw new ArgumentException("A sidewinder's radius must be within lunge range.", nameof(sidewinder));
+            }
+
+            if (sidewinder.MissRecoverTime < RecoverTime)
+            {
+                throw new ArgumentException("A sidewinder's miss recovery must be at least its normal recovery.", nameof(sidewinder));
+            }
+        }
+        if (shine is not null && (behaviour != EnemyBehaviourKind.Chaser
+            || pack is not null || leap is not null || brood is not null))
+        {
+            throw new ArgumentException("A ShineSpec requires a Chaser without PackSpec, LeapSpec or BroodSpec.", nameof(shine));
+        }
+
+        if ((behaviour == EnemyBehaviourKind.Antlion) != (burrow is not null))
+        {
+            throw new ArgumentException("A BurrowSpec is required for Antlion and only for Antlion.", nameof(burrow));
+        }
+
+        if ((behaviour == EnemyBehaviourKind.Cobra) != (spitCone is not null))
+        {
+            throw new ArgumentException("A SpitConeSpec is required for Cobra and only for Cobra.", nameof(spitCone));
+        }
+
+        if ((behaviour == EnemyBehaviourKind.StormCaller) != (stormCall is not null))
+        {
+            throw new ArgumentException("A StormCallSpec is required for StormCaller and only for StormCaller.", nameof(stormCall));
+        }
+
+        StormCall = stormCall;
+
+        if ((behaviour == EnemyBehaviourKind.Vulture) != (dive is not null))
+        {
+            throw new ArgumentException("A DiveSpec is required for Vulture and only for Vulture.", nameof(dive));
+        }
+
+        Dive = dive;
+        SpitCone = spitCone;
+        Shine = shine;
+        Burrow = burrow;
+        Stalker = stalker;
+        Thornweaver = thornweaver;
     }
 
     /// <summary>Stable identity, e.g. <c>enemy.husk</c>.</summary>
@@ -339,6 +549,8 @@ public sealed class EnemySpec
     /// <summary>Whether this archetype is an Elite (M7-02).</summary>
     public bool IsElite { get; }
 
+    public bool IsLight { get; }
+
     /// <summary>Damage one strike deals; zero for an enemy that never attacks.</summary>
     public float ContactDamage { get; }
 
@@ -384,6 +596,89 @@ public sealed class EnemySpec
     /// </summary>
     /// <remarks>Same rule, same reason as <see cref="Projectile"/>, for the Bloater and M2-08.</remarks>
     public ExplosionSpec Explosion { get; }
+
+    public BroodSpec Brood { get; }
+
+    /// <summary>
+    /// Seconds one hop spends in the air, or zero for an archetype that walks. The Frog's 0.5 is its
+    /// Hop clip's leap at 1x.
+    /// </summary>
+    /// <remarks>
+    /// A hopper moves only while it is in the air and sits still for <see cref="HopRestTime"/>
+    /// between hops; the air speed is raised so the average over a hop and a rest is still
+    /// <see cref="MoveSpeed"/>, which keeps every speed number, depth scaling included, meaning what
+    /// it meant. Read by <c>ChaserBehaviour</c>'s chase.
+    /// </remarks>
+    public float HopTime { get; }
+
+    /// <summary>Seconds a hopper sits between hops. Ignored when <see cref="HopTime"/> is zero.</summary>
+    public float HopRestTime { get; }
+
+    /// <summary>
+    /// How it dashes, or <see langword="null"/> on an archetype that does not.
+    /// </summary>
+    /// <remarks>Same rule, same reason as <see cref="Projectile"/>, for the Lunger and JG-07a.</remarks>
+    public LungeSpec Lunge { get; }
+
+    /// <summary>Frontal shield and steering; absent on archetypes that do not use them.</summary>
+    public BulwarkSpec Bulwark { get; }
+
+    public ShamanSpec Shaman { get; }
+
+    /// <summary>
+    /// How it leaps, or <see langword="null"/> on an archetype that does not. Read by
+    /// <c>ChaserBehaviour</c> alone; every other behaviour ignores it (JG-21a).
+    /// </summary>
+    public LeapSpec Leap { get; }
+
+    /// <summary>The optional fan approach and tail strike of a skittering Chaser.</summary>
+    public SkitterSpec Skitter { get; }
+
+    /// <summary>The optional led throw and retreat of a slinging Spitter.</summary>
+    public SlingerSpec Slinger { get; }
+
+    /// <summary>The optional rear turn and braced shot of a bombardier Spitter.</summary>
+    public BombardierSpec Bombardier { get; }
+
+    /// <summary>
+    /// How it pairs with one of its kind, or <see langword="null"/> on one that hunts alone. Read by
+    /// <c>LungerBehaviour</c> alone (JG-21b).
+    /// </summary>
+    public PackSpec Pack { get; }
+
+    /// <summary>Optional miss recovery and circling movement for a solo Lunger.</summary>
+    public SidewinderSpec Sidewinder { get; }
+
+    /// <summary>Optional shell defence triggered by the hero targeting this chaser.</summary>
+    public ShineSpec Shine { get; }
+
+    public MendSpec Mend { get; }
+
+    public BurrowSpec Burrow { get; }
+
+    public SpitConeSpec SpitCone { get; }
+
+    public StormCallSpec StormCall { get; }
+
+    public DiveSpec Dive { get; }
+
+    /// <summary>
+    /// Where it lurks and how it strikes, or <see langword="null"/> on an archetype that does not.
+    /// Read by <c>StalkerBehaviour</c> and by <c>EnemySystem</c>'s reveal on damage (JG-22a).
+    /// </summary>
+    public StalkerSpec Stalker { get; }
+
+    /// <summary>
+    /// Where it holds and the walls it plants, or <see langword="null"/> on an archetype that does
+    /// not. Read by <c>ThornweaverBehaviour</c> alone (JG-24a).
+    /// </summary>
+    public ThornweaverSpec Thornweaver { get; }
+
+    /// <summary>
+    /// Metres from the body's centre to its edge on XZ — what a player's shot has to come within
+    /// to touch it. <see cref="BaseBodyRadius"/> times the authored body scale.
+    /// </summary>
+    public float BodyRadius { get; }
 
     /// <remarks>
     /// <c>!(value &gt; 0f)</c> rather than <c>value &lt;= 0f</c>, so NaN is refused too: every

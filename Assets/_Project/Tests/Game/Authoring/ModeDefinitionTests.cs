@@ -148,32 +148,23 @@ public sealed class ModeDefinitionTests
         Assert.That(xp.ToReach(30), Is.EqualTo(1423f).Within(0.5f));
     }
 
-    [Test]
-    public void Descent_CarriesItsOverflow()
+    [TestCase("Descent")]
+    [TestCase("Jungle")]
+    public void Mode_HasNoOverflowBlock(string name)
     {
-        // **CH §5.2's other half, on the asset for the first time** (M5-06b rules 8, 9, 11). From
-        // M3-08a to M5-06b these two were `public const float` on LevelUpFlow, so what more than
-        // half of a deep run's power is worth could not be retuned without a rebuild — ledger row
-        // 5(i). Traps §7 applies exactly as it does to the XP row above: OverflowBlock's C#
-        // initialisers *are* 0.02 and 0.02, so Descent_EveryYamlKeyBindsToAField is the row that
-        // can tell a bound key from a dropped one and this one cannot.
-        var definition = AssetDatabase.LoadAssetAtPath<ModeDefinition>(DescentPath);
-        Assert.That(definition, Is.Not.Null, $"No ModeDefinition at {DescentPath}.");
-
-        OverflowSpec overflow = definition.ToSpec().Overflow;
-
-        // **Rule 11: the shipped values are the values that shipped.** Moving a number out of code
-        // and into an asset is an ADR-0006 change, not a balance change, and these two literals are
-        // what says so. Retuning them is M8-05's, and now costs an Inspector edit.
-        Assert.That(overflow.Damage, Is.EqualTo(0.02f).Within(1e-7f));
-        Assert.That(overflow.MaxHp, Is.EqualTo(0.02f).Within(1e-7f));
+        string path = $"Assets/_Project/Data/Modes/{name}.asset";
+        var definition = AssetDatabase.LoadAssetAtPath<ModeDefinition>(path);
+        Assert.That(definition, Is.Not.Null);
+        var serialized = new SerializedObject(definition);
+        Assert.That(serialized.FindProperty("_overflow"), Is.Null);
+        Assert.That(System.IO.File.ReadAllText(path), Does.Not.Contain("_overflow:"));
     }
 
     [Test]
     public void Descent_CarriesItsEssence()
     {
         // **GD §15's income table, on the asset from the first task that needs it** (M6-01a rule
-        // 2). Traps §7 applies exactly as it does to the Overflow row above: EssenceBlock's C#
+        // 2). Traps §7 applies exactly as it does to the XP row above: EssenceBlock's C#
         // initialisers *are* 20 / 4 / 15 / 60, so Descent_EveryYamlKeyBindsToAField is the row that
         // can tell a bound key from a dropped one and this one cannot.
         var definition = AssetDatabase.LoadAssetAtPath<ModeDefinition>(DescentPath);
@@ -310,19 +301,64 @@ public sealed class ModeDefinitionTests
         // `_startingStage` initialises to 1 and ships 1, `_isEndless` initialises to true and
         // ships true, so the row above cannot tell a bound key from a misspelled one for either.
         //
-        // ForceReserializeAssets drops keys matching no field, so a reserialise that changes the
-        // file is a key that did not bind. Comparing the text either side is the assertion — and
-        // it leaves no diff behind when it passes, which a bare reserialise would not (M1-03).
+        // Reserialising drops unknown keys and adds newly declared fields. JG-12a deliberately
+        // leaves assets unchanged, so allow only its omitted cycle-row default, _atStage: 0.
         string before = System.IO.File.ReadAllText(DescentPath);
 
-        AssetDatabase.ForceReserializeAssets(new[] { DescentPath });
+        try
+        {
+            AssetDatabase.ForceReserializeAssets(new[] { DescentPath });
+            string after = System.IO.File.ReadAllText(DescentPath);
+            string expected = before.Replace("    _everyNStages: 5\n", "    _everyNStages: 5\n    _atStage: 0\n");
+            if (before.Contains("    _atStage:"))
+            {
+                expected = before;
+            }
 
-        string after = System.IO.File.ReadAllText(DescentPath);
+            Assert.That(after, Is.EqualTo(expected),
+                "Reserialising Descent.asset dropped or changed an authored key, or added a field " +
+                "other than the default boss stage. Compare the two and fix the binding.");
+        }
+        finally
+        {
+            System.IO.File.WriteAllText(DescentPath, before);
+            AssetDatabase.ImportAsset(DescentPath);
+        }
+    }
 
-        Assert.That(after, Is.EqualTo(before),
-            "Reserialising Descent.asset changed it, which means at least one of its YAML keys " +
-            "matches no field on ModeDefinition and was dropped. Compare the two and fix the " +
-            "name — a dropped key reads as a field quietly holding its C# initialiser.");
+    [Test]
+    public void Jungle_CarriesItsLevelGrowth()
+    {
+        // LV-01a rule 7. The block's initialisers are zero (Traps §7), so these two literals can
+        // tell a bound key from a dropped one. LV-01b's boss probes assume the 0.02.
+        LevelGrowthSpec growth = AssetDatabase.LoadAssetAtPath<ModeDefinition>(
+            "Assets/_Project/Data/Modes/Jungle.asset").ToSpec().LevelGrowth;
+
+        Assert.That(growth.MaxHp, Is.EqualTo(0.03f).Within(1e-7f));
+        Assert.That(growth.Damage, Is.EqualTo(0.02f).Within(1e-7f));
+    }
+
+    [Test]
+    public void Jungle_IsFiniteAt30_Listed_Open()
+    {
+        // UI-11b rule 5: a place ends on a boss kill, so its final stage is a boss stage.
+        ModeSpec jungle = AssetDatabase.LoadAssetAtPath<ModeDefinition>(
+            "Assets/_Project/Data/Modes/Jungle.asset").ToSpec();
+
+        Assert.That(jungle.IsEndless, Is.False);
+        Assert.That(jungle.FinalStage, Is.EqualTo(30));
+        Assert.That(jungle.TryGetBossFor(30, out _), Is.True, "stage 30 holds a boss.");
+        Assert.That(jungle.IsListed, Is.True);
+        Assert.That(jungle.UnlockedBy.Value, Is.Null, "the first place is open from the start.");
+    }
+
+    [Test]
+    public void Descent_IsUnlisted()
+    {
+        // A switch, not a removal (focus build): still in the catalog, not on the Places tab.
+        ModeSpec descent = AssetDatabase.LoadAssetAtPath<ModeDefinition>(DescentPath).ToSpec();
+
+        Assert.That(descent.IsListed, Is.False);
     }
 
     [Test]
@@ -353,6 +389,38 @@ public sealed class ModeDefinitionTests
     }
 
     [Test]
+    public void ToSpec_CarriesWhetherTheModeHasVeilrot()
+    {
+        // RS-05a rule 1: on unless the asset says otherwise, and the asset's word reaches the spec.
+        ModeDefinition definition = NewDefinition("VeilMode");
+
+        SetString(definition, "_id", "mode.veil");
+        SetString(definition, "_nameKey", "mode.veil.name");
+
+        Assert.That(definition.ToSpec().HasVeilrot, Is.True, "a new mode has the meter.");
+
+        SetBool(definition, "_hasVeilrot", false);
+
+        Assert.That(definition.ToSpec().HasVeilrot, Is.False);
+    }
+
+    [Test]
+    public void ToSpec_CarriesWhetherTheModeHasASanctum()
+    {
+        // RS-05d rule 1: on unless the asset says otherwise, and the asset's word reaches the spec.
+        ModeDefinition definition = NewDefinition("SanctumMode");
+
+        SetString(definition, "_id", "mode.sanctum");
+        SetString(definition, "_nameKey", "mode.sanctum.name");
+
+        Assert.That(definition.ToSpec().HasSanctum, Is.True, "a new mode has the Sanctum.");
+
+        SetBool(definition, "_hasSanctum", false);
+
+        Assert.That(definition.ToSpec().HasSanctum, Is.False);
+    }
+
+    [Test]
     public void ToSpec_EndlessIgnoresFinalStage()
     {
         // The one place the conversion has an opinion of its own worth pinning: an endless mode
@@ -369,6 +437,40 @@ public sealed class ModeDefinitionTests
 
         Assert.That(spec.FinalStage, Is.EqualTo(int.MaxValue));
         Assert.That(spec.HasStage(9999), Is.True);
+    }
+
+    [Test]
+    public void EveryShippedMode_HasTheVeilrotMeterOff()
+    {
+        // RS-05b rule 3: the owner's ruling of 2026-09-28. Switched off, not removed — this row is
+        // the one to change when it comes back on.
+        string[] guids = AssetDatabase.FindAssets($"t:{nameof(ModeDefinition)}");
+
+        Assert.That(guids, Is.Not.Empty, "The project ships at least Descent.");
+
+        foreach (string guid in guids)
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            ModeSpec spec = AssetDatabase.LoadAssetAtPath<ModeDefinition>(path).ToSpec();
+
+            Assert.That(spec.HasVeilrot, Is.False, $"{path} has the Veilrot meter on.");
+        }
+    }
+
+    [Test]
+    public void EveryShippedMode_HasTheSanctumOff()
+    {
+        // RS-05d rule 5: the owner's ruling of 2026-09-28. Switched off, not removed — this row is
+        // the one to change when it comes back on.
+        foreach (string guid in AssetDatabase.FindAssets($"t:{nameof(ModeDefinition)}"))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+
+            Assert.That(
+                AssetDatabase.LoadAssetAtPath<ModeDefinition>(path).ToSpec().HasSanctum,
+                Is.False,
+                $"{path} has the Sanctum on.");
+        }
     }
 
     [Test]
@@ -506,6 +608,45 @@ public sealed class ModeDefinitionTests
         SetString(definition, "_id", "Mode.Descent");
     }
 
+    [Test]
+    public void Definition_ArenaRowsCarryTheirSpans()
+    {
+        // M7-05d rule 7: the asset's row is the entry's, and a last stage of 0 is a room left open
+        // to the end — the value a row added in the Inspector starts with.
+        ModeDefinition definition = NewDefinition("SpannedMode");
+
+        SetString(definition, "_id", "mode.spanned");
+        SetString(definition, "_nameKey", "mode.spanned.name");
+        SetArenas(definition, new[] { ("arena.a", 1, 4), ("arena.b", 3, 0) });
+
+        ModeSpec spec = definition.ToSpec();
+
+        Assert.That(spec.Arenas, Has.Count.EqualTo(2));
+        Assert.That(spec.Arenas[0].ArenaId.Value, Is.EqualTo("arena.a"));
+        Assert.That(spec.Arenas[0].FirstStage, Is.EqualTo(1));
+        Assert.That(spec.Arenas[0].LastStage, Is.EqualTo(4));
+        Assert.That(spec.Arenas[1].ArenaId.Value, Is.EqualTo("arena.b"));
+        Assert.That(spec.Arenas[1].FirstStage, Is.EqualTo(3));
+        Assert.That(spec.Arenas[1].LastStage, Is.EqualTo(ArenaEntry.NoLastStage));
+    }
+
+    [Test]
+    public void ToSpec_ArenaGap_ThrowsNamingAsset()
+    {
+        // A stage with no room open is refused at boot, naming the asset a designer has to open,
+        // rather than at the door of stage 5 forty minutes into a run (M7-05d rule 4).
+        ModeDefinition definition = NewDefinition("GappedArenas");
+
+        SetString(definition, "_id", "mode.gapped");
+        SetString(definition, "_nameKey", "mode.gapped.name");
+        SetArenas(definition, new[] { ("arena.a", 1, 4), ("arena.b", 6, 0) });
+
+        var thrown = Assert.Throws<ArgumentException>(() => definition.ToSpec());
+
+        Assert.That(thrown.Message, Does.Contain("GappedArenas"));
+        Assert.That(thrown.InnerException?.Message, Does.Contain("stage 5"));
+    }
+
     private ModeDefinition NewDefinition(string assetName)
     {
         var definition = ScriptableObject.CreateInstance<ModeDefinition>();
@@ -577,6 +718,27 @@ public sealed class ModeDefinitionTests
             SerializedProperty row = roster.GetArrayElementAtIndex(i);
             row.FindPropertyRelative("_specId").stringValue = rows[i].SpecId;
             row.FindPropertyRelative("_introducedAtStage").intValue = rows[i].Stage;
+        }
+
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    /// <summary>
+    /// Writes the arena rows through <see cref="SerializedObject"/>, for <see cref="SetRoster"/>'s
+    /// reason: <c>ArenaRow</c> is a private nested type.
+    /// </summary>
+    private static void SetArenas(ModeDefinition definition, (string ArenaId, int First, int Last)[] rows)
+    {
+        var serialized = new SerializedObject(definition);
+        SerializedProperty arenas = serialized.FindProperty("_arenas");
+        arenas.arraySize = rows.Length;
+
+        for (int i = 0; i < rows.Length; i++)
+        {
+            SerializedProperty row = arenas.GetArrayElementAtIndex(i);
+            row.FindPropertyRelative("_arenaId").stringValue = rows[i].ArenaId;
+            row.FindPropertyRelative("_firstStage").intValue = rows[i].First;
+            row.FindPropertyRelative("_lastStage").intValue = rows[i].Last;
         }
 
         serialized.ApplyModifiedPropertiesWithoutUndo();

@@ -6,26 +6,6 @@
 
 ---
 
-## 0. What changed from v0.1, and why it's better
-
-v0.1 put the skill tree in **meta-progression** — permanent, levelled across runs, with a separate in-run card system beside it. That was wrong for this game.
-
-**The tree is in-run.** You pick a class, enter stage 1, kill things, gain XP, level up mid-run, and each level lets you take a node. At death the tree is gone and the next run builds a new one.
-
-This is strictly better here, and it collapses three problems at once:
-
-| v0.1 problem | Resolved by |
-|---|---|
-| Two progression systems (tree + Sanctum cards) competing for the same design space | **They merge.** The tree *is* the in-run progression. Cards are deleted as a separate system; every former card is now a tree node. |
-| Replay fatigue — good players re-grinding solved early stages | **Dissolved.** Replaying stages 1–10 isn't repeating solved content, it's *rebuilding your build*, which is the core fun. |
-| **Anchors** (§14.3) existed only to paper over that fatigue | **Cut entirely.** A whole system removed from scope. |
-
-Meta-progression shrinks to one job: **unlocking characters**. That's a significant scope reduction, and it makes the game more of a roguelite rather than less.
-
-**v0.3 changed one thing on top of that:** halfway through the tree, a run picks up **one branch of a second unlocked class** (§5.4). It adds no nodes — it multiplies the ones v0.2 already scoped — and it gives the unlocks above something to be worth.
-
----
-
 ## 1. Mode context
 
 This document describes character behaviour in **Descent** — the first and, for V1, only mode.
@@ -75,7 +55,7 @@ The Oathbound starts unlocked because tanky and forgiving is the right teaching 
 
 | | |
 |---|---|
-| **Weapon** | **Censer** — 8m forward cone, 18 dmg, 3.0/s, hits everything in the arc |
+| **Weapon** | **Censer** — 3 m forward sweep (120°), 18 dmg, 3.0/s, hits everything in the arc *(was an 8 m, 60° cone until the 2026-11-07 melee test; CC §4.1)* |
 | **Movement** | **Charge** — 10m, damages and knocks back everything hit, full i-frames |
 | **Signature** | **Aegis** — a 30-point shield regenerating after 4s without damage. The only regeneration in the game. |
 | **Veilrot** | Gains **−40%** from Pact nodes, Cleanses at half price — but his Pacts are weaker: **his own Pact forms are authored to about ¾ of GD §13.2's 1.8× budget** *(ruled at M6-11 — a Pact is authored, so "25 % weaker" is a budget and not a multiplier, which would have turned a Pact's downside into a discount; the two shipped, Keen Censer and Zealotry, predate the rule and M7-04 re-reads them against it)* |
@@ -131,9 +111,202 @@ Minions are also pure class identity at zero input cost, which is why this is th
 
 Pleasing synergy worth noting: slow projectiles are normally the hardest thing to aim, and our auto-targeter leads shots for you. A weapon that would be miserable to thumb-aim becomes the class's whole appeal.
 
-**30 damage breaks GD §6.2 and `Emberwright.asset` ships 17.** A Husk has 36 HP, so `ceil(36 / 30)` is two hits at stage 1 with no tree, no Overflow and no Kindling — under the *"3–5 hits from any class"* GD §6.2 calls the primary balance invariant, and it stays at two until stage 13 on the shipped curve. Lowering the fire rate instead would move DPS without moving hits, which is the argument M5-02 already refused for the Bone Bolt. At 17 it is three hits and 25.5 DPS against one body — the slowest single-target killer in the game and the widest blast in it, which is *"enormous, slow, unforgiving"* as two numbers. Against four bodies inside the 3 m it is 102. The 30 stays in the table because it is what the design published and [M6-07a](plan/tasks/M6-07a-the-emberwright-and-the-cinder-orb.md)'s control test measures it; the number the game plays is the asset's, and the owner overrides it by typing a different one.
+**30 damage breaks GD §6.2 and `Emberwright.asset` ships 17.** A Husk has 36 HP, so `ceil(36 / 30)` is two hits at stage 1 with no tree, no Overflow and no Kindling — under the *"3–5 hits from any class"* GD §6.2 calls the primary balance invariant, and it stays at two until stage 13 on the shipped curve. Lowering the fire rate instead would move DPS without moving hits, which is the argument M5-02 already refused for the Bone Bolt. At 17 it is three hits and 25.5 DPS against one body — the slowest single-target killer in the game and the widest blast in it, which is *"enormous, slow, unforgiving"* as two numbers. Against four bodies inside the 3 m it is 102. The 30 stays in the table because it is what the design published and M6-07a's control test measures it; the number the game plays is the asset's, and the owner overrides it by typing a different one.
 
 **Kindling at full ramp goes under the band on purpose.** +60 % is ×1.6 and GD §6.2's band is 5 / 3 wide, so any weapon at three hits cold is at two hits hot: `ceil(36 / 27.2) = 2`. Thirty consecutive hits without taking a point of damage is the price, and `KindlingTests.Kindling_AtFullRampGoesUnderTheBand` makes a retune of either number a decision rather than a drift.
+
+### 3.4 Ranger — *archer* (the class that ships today)
+
+| | |
+|---|---|
+| **Body** | Own model on `Rig_Medium`. 90 HP, no Aegis, 3.2 m/s |
+| **Weapon** | **Longbow** — 13 dmg arrows, 2.2/s, 10 m range, 30 m/s. **Holds fire while moving**, bow down; stops to shoot |
+| **Movement** | **Roll** on Space — 5 m in 0.3 s, 2.5 s cooldown, its own animation |
+| **Active** | **Volley**, earned from the tree; the cell glows cyan when ready |
+| **Tree** | 3 branches × 3 nodes, free-pick (§5.1). No Veilrot relationship yet |
+
+### 3.5 Ranger paths — levels 11 to 30
+
+*Owner's ruling, 2026-10-31. For the Ranger this replaces §5.4: the second discipline is a specialisation of the Ranger, not a branch of another class.*
+
+The level cap is **30**. Points from levels 2–10 fill the Ranger tree (9). From level **11** the player chooses **one** of three paths, locked for the run; levels 11–30 (20 points) are spent in it. **The Ranger's skills stay** — the path is added above them.
+
+A path is **a handful of skills, most of them actives, each with 3–5 ranks**, and no "ultimate": its last skill is simply the strongest, unlocking at Lv 20. Skills are level-gated. A path holds **exactly 20 ranks for its 20 points**, so level 30 buys everything (LV-02d). Choosing a path costs no point; the choice opens at level 11 whether or not the Ranger tree is full.
+
+Built one at a time: the **Marksman** and the **Skirmisher** are built; the **Echo Archer** is next (EA specs) and last.
+
+**Marksman — stand still.** (Owner, 2026-10-31.)
+
+| Lv | Skill | Kind | Ranks | Effect |
+|---|---|---|---|---|
+| 11 | **Steady Aim** | Passive | 4 | Each arrow loosed standing still adds a damage stack (max 5); moving or rolling clears them. Rank 2+: the first arrow after stopping crits ×2. Rank 4: −20% damage taken at 5 stacks. |
+| 11 | **Rain of Arrows** | Active | 4 | Arrows fall on a 3 m circle for 2 s at the densest group. Ranks: damage, cooldown; rank 3: wider and slows. |
+| 14 | **Binding Shot** | Active | 3 | Chains the target to an enemy, stone, tree or wall within 4 m behind it: both stunned 2–3 s. Nothing behind: 0.75 s. Bosses: half. |
+| 14 | **Eagle Eye** | Passive | 3 | +1/2/3 m range; +10/20/30% damage to targets farther than 6 m. |
+| 17 | **Hunter's Snare** | Active | 3 | A trap at your feet when an enemy closes in; the first to step on it is rooted and hurt. |
+| 20 | **Killshot** | Active | 3 | Kneel and draw 0.7 s, then one arrow across the arena down the most crowded line, losing damage per enemy; non-bosses under 15/20/25% HP die outright. The line is 3 m wide and pierces frontal guards, not a boss's phase shield; the Ranger is immune while drawing. |
+
+Every active auto-casts on its own trigger (densest group · nearest threat · an enemy closing in · the longest line), and no two auto-casts fire within 0.5 s of each other. Each skill has its own effect and animation; a chosen path changes the hero's look.
+
+**Skirmisher — never stop.** (Owner, 2026-11-05: Caltrop Roll cut, Ricochet Shot in its place; Momentum folded into Hit and Run, Untouchable into Second Wind, Storm Run made the Lv-20 active. 2026-11-06: Running Shot out-fires standing at max rank; Whirlwind and Storm Run cast on one enemy.)
+
+| Lv | Skill | Kind | Ranks | Effect |
+|---|---|---|---|---|
+| 11 | **Running Shot** | Passive | 4 | The Ranger fires while moving, at 50/75/100/125% of the standing rate: at rank 4 running out-fires standing. Standing still fires at the full rate. |
+| 11 | **Ricochet Shot** | Active | 4 | One arrow that bounces to the nearest enemy it has not hit within 5 m: 3 hits, 1× weapon each. Ranks: 4 hits; +25% damage; 5 hits and cooldown 8 → 6 s. |
+| 14 | **Hit and Run** | Passive | 3 | Every arrow that hits gives +15/20/25% move speed for 1.5 s (refreshes). Rank 2+: **Momentum** — +2/3% damage per metre moved in the last 2 s, counting up to 8 m. |
+| 14 | **Second Wind** | Passive | 3 | Roll cooldown −0.5/−1.0 s. Rank 2+: the first hit within 1 s after a roll ends misses. Rank 3: two roll charges. |
+| 17 | **Whirlwind** | Active | 3 | A spin on the run: a ring of 12 arrows outward, twice 0.3 s apart, 0.6× weapon each. Ranks: 16 arrows a ring; a third ring and cooldown 10 → 8 s. |
+| 20 | **Storm Run** | Active | 3 | For 6 s every roll ends in a Volley (one arrow at each enemy in range) and the roll cooldown is halved. Ranks: 8 s; Volley arrows +30% damage. |
+
+Triggers: Ricochet — at least 3 enemies in range · Whirlwind — at least 1 within 6 m · Storm Run — at least 1 in range, cooldown 30 s. The Skirmisher's tint is a pale silver-cyan, apart from the Marksman's trim and from every enemy's lime.
+
+**Echo Archer — be in many places.** (Owner, 2026-11-06: the 8-skill draft reshaped to 20 ranks — Umbral Link, Shared Volley and Twin Shadow cut, Fading Burst a skill of its own; Shadow Swap cut for Crossfire, because a teleport on a phone loses the hero and an auto-cast must never move the player.)
+
+A **shade** is a see-through copy of the Ranger in smoky deep cyan. It stands where it appears, nothing can hit or target it, and it fades after its seconds. Up to 8 stand at once; a ninth replaces the oldest, which leaves without bursting. A shade that shoots looses the Ranger's arrow at the nearest enemy in weapon range of where it stands, at the Ranger's standing rate, for its own share of weapon damage; its kills pay as the Ranger's.
+
+| Lv | Skill | Kind | Ranks | Effect |
+|---|---|---|---|---|
+| 11 | **Echo Arrow** | Passive | 4 | Every 4th basic arrow is loosed again 0.15 s later at the same target, for 60% damage. Ranks: every 3rd; 80%; every 2nd. |
+| 11 | **Mirror Image** | Active | 4 | A shade beside you for 6 s, shooting at 50% damage. Ranks: 2 shades; 8 s; 3 shades and cooldown 14 → 11 s. |
+| 14 | **Decoy Roll** | Passive | 3 | A roll leaves a shade where it began, for 2 s, at most once every 8 s. It does not shoot; every enemy but a boss walks at it. Ranks: 3 s and every 6 s; every 5 s. |
+| 14 | **Fading Burst** | Passive | 3 | A shade that fades bursts: every enemy within 3 m takes 1.5/2/2.5× weapon damage. Rank 3: the burst slows by 40% for 2 s. |
+| 17 | **Crossfire** | Active | 3 | Two shades appear at your sides, and every standing shade looses one arrow at your target, 1.5× weapon each; its own two fade after 1 s. Ranks: 3 shades; 2× and cooldown 12 → 9 s. |
+| 20 | **Hall of Mirrors** | Active | 3 | A ring of 4 shades 3 m around you for 5 s, each shooting at 70% damage. Ranks: 6 shades; 7 s and 100% damage. |
+
+Triggers: Mirror Image and Crossfire — at least 1 enemy in range · Hall of Mirrors — at least 1 in range, cooldown 30 s. Crossfire's arrows are ordinary arrows: the first enemy in the way takes one, and nothing pierces. Shades, shade arrows and echo arrows are smoky deep cyan — the player's colour, darker than the Marksman's trim and the Skirmisher's silver-cyan; violet stays Veilrot's (GD §16.4).
+
+**The tree screen** shows one icon per skill with rank pips (●●○), not a node per rank: Ranger row at the bottom, the chosen path's level rows above, locked rows marked with their level. Before level 11 the path area shows the cards (tap = greyed preview); after the choice the others disappear.
+
+**The battle HUD** (owner, 2026-10-31; GD §5.2): the roll button sits in from the bottom-right corner; every owned active is a circle in an arc above and left of it — cooldown sweep, cyan ready glow, an "A" badge while auto-cast is on, a padlock and level while locked. Tap casts now; long-press toggles auto-cast. Passives are small untappable icons in the corner below and right of the roll. **Buffs and debuffs** — on the player beside the HP bar, with a timer or stack count; stun, root and slow also as an icon over an enemy's bar.
+
+### 3.6 Beastmaster — *axe-thrower and hound* (the second character; designed, not built)
+
+*Owner, 2026-11-07. Melee is on hold: the Oathbound playtest showed melee needs a stagger/poise system, and he stays in class select as a test with his 3 m, 120° Censer. The second character is ranged. **Each campaign place rewards a character themed on it**; the Beastmaster is the Jungle's. Unlock: beat the Apex (Jungle stage 30), or buy him in the store. The price is set when the store is built, and no power is ever for sale.*
+
+| | |
+|---|---|
+| **Body** | KayKit **Barbarian** on `Rig_Medium`; the axes are separate props. 100 HP, no Aegis, 3.1 m/s |
+| **Weapon** | **Returning axes** *(owner, 2026-11-08)*. He carries **two axes, never more**, and throws **both at once** at the nearest enemy within 8 m, fanned so each passes 0.25 m beside it (at most 8° either side), so both reach it *(BT-09a)*. Each flies out to the full 8 m whatever the target's distance, turns, and spins back to his hand, homing on wherever he is now. A rock stops the out pass: the axe turns where it hit; the way back passes cover. 6 dmg per pass; each pass hits an enemy once, and at most 3 enemies. **A throw every 1.2 s, and only with both axes in hand.** Attack speed shortens the interval and speeds the flight by the same factor, so the axes are always back in time. **He stands to throw**, as the Ranger does; axes in flight still come home while he runs |
+| **Signature** | **Mark.** Every axe hit marks the enemy for 4 s (refreshed by each hit). Every animal goes for the enemy his last throw aimed at while it is marked, then the nearest marked, then the enemy nearest him, anywhere in the arena |
+| **Pet** | **The Hound** (§3.6.2), a real animal with real stats. It can fall, and it can be rescued |
+| **Movement** | **Wild Swap** on Space: he and the hound leap past each other and trade places (§3.6.3), 6 s cooldown, its own animation |
+| **Active** | **Pounce**, earned from the tree; the hound's leap, cast from his arc like any active |
+| **Tree** | 3 branches × 3 nodes, free-pick (§5.1), like the Ranger's; three paths from Lv 11 (§3.7) |
+
+**Sized against the Ranger.** Against one enemy standing on the axe's line both passes land, so a throw does 2 axes × 2 passes × 6 = 24 every 1.2 s ≈ **20 dps**. The hound adds **7 dps**: **27** in all, against the Ranger's 13 × 2.2 = **28.6** standing. A Frog (36 HP) takes 2 throws. The axes hit up to three enemies a pass and the bites hit one, so a crowd adds only on the axe's line. The Oathbound's lesson is that area damage meeting the Jungle's crowds is what breaks the curve, and nothing in the base kit is an area. **The hound is about a quarter of his damage**: it helps and never carries, and losing it costs a quarter, not half.
+
+#### 3.6.1 Pet survival — the problem, and the ruling
+
+A pet that fights in melee next to a crowd, with no thumb of its own, dies fast. **The fix is not to make it unkillable. It is to make every death visible, slow, caused by something the player saw, and undoable.**
+
+| Option | Verdict | Why |
+|---|---|---|
+| **Enemies prefer the player** | **Yes, the core rule** | An enemy hunts you. It turns on the hound only if the hound bit it in the last 2 s **and** the hound is nearer than you. **At most 2 enemies hunt the hound at once**; a third stays on you. **Bosses never turn on it**, and boss adds follow the rule. Only melee kinds turn on it (chasers and lungers: Frog, Rootling, Bullfrog, the panthers); ranged and bursting enemies never do |
+| **What can hurt it** | **Only what turned on it** | An attack aimed at the hound can hit only the hound, and one aimed at you only you. Projectiles, hazard zones and red-orange telegraphs aimed at you pass the hound by. A death always has a culprit standing next to the body |
+| **HP scales with level** | **Yes** | The player's own curve: +3% HP and +2% damage a level, healed like the player's. **Thick Hide** counts for both |
+| **Retreat to heel** | **Yes** | Below 35% HP it breaks off and runs to your side. It is faster than anything in the Jungle (4.0 m/s against the panther's 2.4), and enemies hunting it lose it once it stops biting. At heel it regenerates 6% max HP a second and goes back in at 80%. Between waves it is always at heel |
+| **Downed → revive timer** | **No** (kept as the tuning lever) | A clock that brings it back alone hides the cost, and the owner's ruling is that pets can die |
+| **Falls, waits for a rescue** | **Yes** | At 0 HP it falls where it stood, and the body stays with a cyan ring. Stand within 2.5 m for 2 s (progress is kept if you step away) and it gets up at 50%. Enemies ignore the body. **Unrescued, it stays down for the rest of the stage**; every stage starts with it at full HP |
+| **Rescue through the swap** | **Yes** | Swapping with a hunted hound pulls it out of the fight and drops every enemy's hold on it. Swapping to a fallen hound leaps you onto the body with the rescue half done |
+| **A heal / mend active** | **Not in the base kit** | Another button for a job heel already does. Two paths carry a heal (Howl, Shared Blood) |
+| **Tree nodes toughen it** | **Yes** | Thick Hide (Lv 2–10); Thick Pelts (Packleader); Shared Blood and Last Stand (Apex Bond) |
+| **It blocks enemies** | **No** | Enemies walk through it. It cannot be used as a wall, and it never gets pinned |
+
+**Why this is fair.** The hound gives three warnings before it is lost: its cyan bar, the run to heel, and a fall that can be undone. Only what it was fighting can kill it, never more than two at once, never a boss. And the only way to lose it for the stage is to leave the body. With a Frog's 8 dmg it takes about six bites to send it to heel, and with a Panther's 14 about four lunges. **Tuning lever** if the fall plays too harsh: an unrescued hound gets up on its own after 20 s at 25%.
+
+#### 3.6.2 The animals
+
+**The Hound** is the base pet. It is a big jungle hound, chosen against the Jungle's panthers on every axis GD §16.4 and P1 care about:
+
+| | Enemy panther | The Hound |
+|---|---|---|
+| Silhouette | Long and low, head down, an arrow along its dash | **Upright and tall-legged**: head up, pricked ears, a raised curled tail |
+| Coat | Charcoal | **Sandy bone with darker brindle** (desaturated, off the green floor) |
+| Accents | Lime | **Cyan** `#22D3EE` leather collar with a lit tag, and cyan-lacquered bone plates on shoulders and back |
+| Moves | Prowl, crouch, lunge | Trot, snap-and-spring-back, pounce, heel, fall |
+
+| Stat | Value |
+|---|---|
+| HP | 70 (+3%/level) |
+| Speed | 4.0 m/s |
+| Bite | 7 dmg every 1.0 s, 1.4 m reach (+2%/level) |
+| Reach | Any enemy in the arena *(owner, 2026-11-08; the 8 m leash is gone)* |
+| Target order | Your last throw's target while marked → the nearest marked enemy → the enemy nearest you; rechosen every 0.5 s, and at once when your throw target changes |
+| Following | Out of a fight each animal holds a slot: the Hound at your right, pack hounds at your left and behind, the boar behind-left. Animals keep 1.1 m apart; they ease into the slot, ignore a nudge under 0.5 m, and turn at a capped rate, so they never read as steered by the stick |
+
+There is no red-orange, violet, gold or lime anywhere on it. Its bar is a small cyan one over its body, always shown: its health is the player's to manage (GD §16.2). The Barbarian's own atlas gets the same check: any cell reading gold or red-orange is repainted bone or cyan. **What each path adds:** Packleader brings pack hounds (smaller copies of the same body), a **hawk** and a spitting **boar**: two new animals. Axe Master adds no animal. Apex Bond grows the one hound: armour and size, on the same body. The art cost is one hound and, later, a hawk and a boar.
+
+#### 3.6.3 Wild Swap
+
+*The draft's "Spirit Swap", renamed: nothing in this class is a spirit.*
+
+Space: he and the hound **leap past each other** in 0.25 s and land in each other's places. Both stay visible, and a cyan streak joins the two points for 0.3 s. It is a leap, not a cut, because the Echo Archer ruled that a teleport on a phone loses the hero. Both are immune during the leap and for 0.2 s after. The leap arcs, so nothing stops it — no cover, no enemy, no animal — and each lands exactly on the other's spot. Every enemy hunting the hound loses it. It hurts and shoves no one it passes *(BT-09a)*. Cooldown **6 s**. With the hound fallen, he leaps onto the body and the rescue starts half done. Clips: `Jump_Full_Short` for him, a lunge for the hound.
+
+**Bond Barrier** *(BT-08)*: every swap shields him for **15% max HP**, standing until 3 s after landing — a pale bubble on his body and a granted-shield segment on the HP bar. A new swap replaces what is left rather than stacking. It absorbs like any granted shield, bosses included; a hit spent past it lands the difference. A hit that empties it pops the bubble; running out of time does not.
+
+#### 3.6.4 Tree — levels 2 to 10
+
+Free-pick, tier *N* needs *N−1* in its branch (§5). The Lv-10 tree costs 9 points, exactly as the Ranger's does.
+
+| Tier | **Axe** | **Beast** | **Wild** |
+|---|---|---|---|
+| 1 | **Heavy Edge** — +12% axe damage | **Sharp Claws** — +15% hound damage | **Thick Hide** — +10% max HP, for you and the hound |
+| 2 | **Swift Hands** — +20% attack speed: a throw every 1.0 s, axes 20% faster *(replaced Third Axe, owner 2026-11-08)* | **Feral Bite** — every 3rd bite stuns a light enemy 0.5 s | **Lick Wounds** — the hound heals twice as fast at heel (12%/s) and goes back in at 60% instead of 80% |
+| 3 | **Cleaving Return** — the return pass deals +50% and slows 25% for 1.5 s | **Pounce** — *active.* The hound leaps up to 6 m at a marked enemy: 2× bite, and knocks a light enemy down 0.8 s. Cooldown 8 s | **Quick Swap** — swap cooldown −1 s; the hound lands with a roar that slows enemies within 3 m by 30% for 2 s; the Bond Barrier rises to 25%, and when a hit breaks it every non-boss within 3 m is shoved 2 m away |
+
+**Light** is a flag each enemy's content carries: Frog, Rootling, Puffball, Spitter, Panther and their kind. It excludes Bullfrog, Mossguard, Shaman, every elite and every boss. Pounce's trigger is a marked enemy 3–6 m from the hound.
+
+### 3.7 Beastmaster paths — levels 11 to 30
+
+The Ranger's rules (§3.5) word for word: one path from Lv 11, locked for the run, six skills and **exactly 20 ranks**, the strongest unlocking at Lv 20. The level-2–10 tree stays. Every active auto-casts on its own trigger, and no two auto-casts fire within 0.5 s of each other; the hound's skills count as his. **Weapon** below means one axe pass (6 dmg, before levels and nodes). Every animal follows §3.6.1: it heels, falls, waits to be rescued, and turns enemies only by biting them.
+
+**Packleader — run with the pack.** More animals.
+
+| Lv | Skill | Kind | Ranks | Effect |
+|---|---|---|---|---|
+| 11 | **Pack Hounds** | Passive | 4 | A pack hound runs with you, at 50% of the Hound's HP and damage. Ranks: 65%; a second pack hound; 80%. Swap trades with the Hound alone |
+| 11 | **Howl** | Active | 4 | Every animal heals 20% max HP. A heal, not a buff: the attack-speed part moved to Frenzy. Ranks: 30%; 40%; cooldown 14 → 11 s |
+| 14 | **Boar** | Passive | 3 | *(Owner, 2026-11-08; replaced Pack Tactics.)* A jungle boar joins the pack, a **ranged** animal: 60 HP (+3%/level), 3.6 m/s, holds 5 m from its target and spits a toxic-green glob (`#16A34A`, never the enemies' lime, with a thin cyan trail) every 1.5 s at 12 m/s, 7 m range, 6 dmg (+2%/level). Cover stops a glob, so it spits only with a clear line. A melee enemy its glob hits may turn on it by the hunt rule. Ranks: +30% spit damage; the glob slows 25% for 1.5 s |
+| 14 | **Thick Pelts** | Passive | 3 | Animals take −10/−20/−30% damage. Rank 3: a rescue takes 1 s |
+| 17 | **Hawk** | Active | 3 | A jungle hawk circles above you for 8 s and dives at marked enemies every 1.5 s: 2× weapon, and a 0.4 s stun on light ones. It flies, so nothing hits it. After each strike it climbs back to its circle over 0.4 s. Ranks: 10 s; a dive every 1.0 s and cooldown 16 → 12 s |
+| 20 | **Frenzy** | Active | 3 | *(Owner, 2026-11-08; replaced Stampede.)* Every animal gets +30% attack speed, +30% move speed and +30% damage for 8 s, the buff icon over its bar (GD §16.5). Ranks: 10 s; +40% and cooldown 30 → 24 s |
+
+Triggers: Howl — an animal under 50% HP · Hawk — at least 1 marked enemy · Frenzy — at least 1 in range, cooldown 30 s. Bites stay single-target, so even three hounds add nothing to a crowd that one hound would not: the pack grows the hound's share, not the area. Look: cyan war-paint stripes on him and on every hound.
+
+**Axe Master — the axe.** No new animal; the Hound stays as base.
+
+| Lv | Skill | Kind | Ranks | Effect |
+|---|---|---|---|---|
+| 11 | **Long Arc** | Passive | 4 | +1 m axe range. Rank 2: the axe hovers 0.3 s at its turn, spinning, and hits everything within 1.5 m once more. Rank 3: +2 m. Rank 4: a 0.5 s hover that hits twice |
+| 11 | **Hurl** | Active | 4 | A great axe at the densest group: it flies 10 m, spins 1.5 s on a 2 m circle hitting 4 times for 1× weapon, then returns, hitting on the way. Ranks: +25% damage; 2.5 m circle; cooldown 10 → 8 s |
+| 14 | **Splitter** | Passive | 3 | Every 5th throw is a heavy axe: 2× damage, and it knocks light enemies back 1 m. Ranks: every 4th; 2.5×, every 3rd |
+| 14 | **Battle Rhythm** | Passive | 3 | Each axe kill gives +5% throw rate for 3 s (refreshes), stacking to 3/4/5 |
+| 17 | **Whirling Axes** | Active | 3 | He spins for 1.5 s at full speed, axes in both hands: 3 hits of 0.8× weapon on every enemy within 2 m, and light ones are pushed out to 2.5 m. Throws pause while he spins. Ranks: 4 hits; cooldown 12 → 9 s |
+| 20 | **Axe Storm** | Active | 3 | For 6 s, +100% attack speed: throws twice as often and the axes fly twice as fast (still two axes, §3.6). Ranks: 8 s; axes +30% damage |
+
+Triggers: Hurl — at least 3 enemies in range · Whirling Axes — at least 2 within 2.5 m · Axe Storm — at least 1 in range, cooldown 30 s. Look: bright cyan axe edges and a cyan spin trail.
+
+**Apex Bond — one great beast.** The callback to the fight that earned him.
+
+| Lv | Skill | Kind | Ranks | Effect |
+|---|---|---|---|---|
+| 11 | **Deep Bond** | Passive | 4 | +15% Hound HP and +10% Hound damage a rank. Rank 4: it grows a size (×1.2) and its bite reaches 1.8 m |
+| 11 | **Maul** | Active | 4 | The Hound rears on its target: 3 bites in 0.6 s, 1.5× bite each. Ranks: 4 bites; the last stuns 1 s (bosses half); cooldown 10 → 8 s |
+| 14 | **Shared Blood** | Passive | 3 | The Hound heals 10/15/20% of the damage it deals. Rank 3: you heal a quarter as much |
+| 14 | **Challenge** | Active | 3 | The Hound roars: every non-boss enemy within 4 m of it turns on it for 3 s, past the two-hunter cap, and it takes −40% damage for those 3 s. Ranks: 5 m; 4 s and cooldown 14 → 11 s |
+| 17 | **Last Stand** | Passive | 3 | Once a stage, a blow that would fell the Hound leaves it at 1 HP, immune for 1.5 s, and it runs to heel. Ranks: 2.5 s; twice a stage |
+| 20 | **Apex Form** | Active | 3 | For 8 s the Hound grows to the Apex's size (×1.8): +50% max HP (the gain is healed), its bites hit every enemy in a 2 m cone, and it cannot be stunned or knocked down. Ranks: 10 s; +30% damage and an opening pounce that knocks light enemies within 3 m down |
+
+Triggers: Maul — the Hound is biting a marked enemy · Challenge — at least 2 enemies within 3 m of you · Apex Form — at least 3 enemies within 8 m of the Hound, or a boss in range, cooldown 30 s. Look: the Hound's bone plates grow and glow cyan, and the Apex's broken fang hangs on its collar. It is a hound grown huge, never a panther and never lime.
+
+#### 3.7.1 What the code already has (checked 2026-11-07)
+
+- **Minions.** `MinionSystem` (Core/Ai) holds Gravecaller's Wights: a fixed 8-slot array (`MaxConcurrent = 8`) and a live `Cap` stat. Each Wight walks at the nearest enemy and hits it, retargets every 0.5 s and expires on a clock. Its kills go through `EnemySystem.ApplyDamage(..., player)`, so **they pay XP as the player's**. The Hound's do the same. Boss adds still pay 0 (they are `SpawnSummon`s), whoever kills them. The player's targeter and the stage-complete check cannot see a Wight. `MinionSystem.ApplyDamage` exists but **nothing calls it**, by ruling ("enemies do not fight back"). The Hound needs a hunt/heel/fall/rescue state machine, no clock, a leash and a mark priority. That is a `PetSystem` of its own built on the same patterns, not a stretched `MinionSystem`, whose remarks rule against one class serving two shapes. `MinionStats` addresses MaxHp/MoveSpeed/ContactDamage, and its remarks name the missing piece: no `StatTarget` reaches "my pet", which Sharp Claws and Thick Hide need.
+- **Enemies have no target id.** `LureSystem` only redirects where an enemy *walks*; `EnemyBlackboard` carries no `TargetId`, and lured enemies still face the real player (the Mossguard fix). **An enemy attack landing on the Hound is the largest new piece of this design**, and it gets its own task.
+- **Panther.** `Art/Enemies/Panther.fbx` is a generated body on its own `Rig_Panther` skeleton (Generic), with clips Crouch, Death, Hit, Idle, Lunge, Prowl. The Hound is a new generated quadruped. Skinning it to `Rig_Panther` to inherit the clips is worth trying, but whether the clips key bone translations, which would break on longer legs, is to be checked in the art task.
+- **Barbarian and axes.** `ThirdParty/KayKit/Adventurers/Characters/Barbarian.fbx` (Generic) and `Prefabs/Characters/Barbarian.prefab` exist, already driven by Rig_Medium clips (`AC_Barbarian_Showcase`). Props include `axe_1handed.fbx` and `axe_2handed.fbx`. Rig_Medium has `Throw`, `Jump_Full_Short` (swap) and `Interact` / `PickUp` (rescue kneel).
+- **Blink.** `MovementSkillKind.Blink` is a 0.05 s, 10 m dash along the stick on `ChargeSkill`'s clock, buffer, i-frames and HUD button, with a fire-pool payload. Wild Swap reuses all of that. Its **direction and distance** come from the Hound's position, not the stick, and it moves a second body, so it is a new kind appended to the enum (`None` is last but ordinals are stored, so append after it). Whether the dash is stopped by cover is checked in its task; the swap must not be.
 
 ---
 
@@ -207,10 +380,10 @@ Identical skeleton for every class, so the UI is built once and content varies.
 
 **Two nodes a tier, four tiers, then the Keystone alone: 9 a branch, 27 a class.** The earlier drawing here
 showed eight tiers of one node, which is 24 — it disagreed with the *Total nodes* row directly beneath it
-for two milestones. Corrected at [M3-15](plan/tasks/M3-15-acceptance-and-tag.md) against the shape ruled at
-M3-00a and shipped by [M3-02a](plan/tasks/M3-02a-skill-specs.md) rule 7, which is what `SkillTreeSpec` has
+for two milestones. Corrected at M3-15 against the shape ruled at
+M3-00a and shipped by M3-02a rule 7, which is what `SkillTreeSpec` has
 enforced since it was written. **M3's v1 tree is a subset of this, not a different shape**: three branches ×
-two tiers × two nodes = twelve, no Keystones ([M3-12c](plan/tasks/M3-12c-oathbound-tree-v1.md)).
+two tiers × two nodes = twelve, no Keystones (M3-12c).
 
 | Rule | Value |
 |---|---|
@@ -222,7 +395,7 @@ two tiers × two nodes = twelve, no Keystones ([M3-12c](plan/tasks/M3-12c-oathbo
 | Keystone | Requires all **8** preceding nodes in its branch |
 
 **A deep run reaches roughly level 42 by stage 30 and level 50 by stage 35** — measured at
-[M3-15](plan/tasks/M3-15-acceptance-and-tag.md), not estimated. So a deep run **completes** the tree
+M3-15, not estimated. So a deep run **completes** the tree
 (27 picks, filled around stage 21) and spends everything after that on Overflow; a stage-15 run gets
 twenty picks, which is about three-quarters of it. Reaching a Keystone requires committing **9** of your
 picks to one branch — expensive enough to be a real decision, and reachable in any run that gets past
@@ -235,9 +408,15 @@ between.** Overflow is where more than half a stage-30 run's power comes from, s
 completes the tree"* stopped being true some time before anyone noticed. Whether that is the right shape is
 [§8](#8-open-questions)'s fourth open question, and M7-04 is the task that can move it.
 
-### 5.1 The level-up screen
+### 5.1 Levelling: banked points, and the tree screen
 
-Levelling pauses the game and offers **3 nodes drawn at random from everything currently available** (prerequisites met, not yet taken). Tap to take.
+**In the Jungle (a mode with `HasFreePick`), a level banks a point and play goes on.** A green count on the level star shows the points unspent, and a "LEVEL UP!" toast marks the moment without stopping anything. Tapping the star — or View Tree in the pause menu — **pauses and opens the tree as a grid** (a column per branch, tier 1 at the bottom). A banked point takes **any available node**; the screen stays open until the player closes it, and closing returns to play (from the star) or to the pause menu (from the menu). **Overflow comes only once nothing is open to spend on**: a full tree's leftover points settle into Overflow as before.
+
+Free-pick is a tree of 3 × 3, so it ships for the Ranger alone. **Pacts, Reroll, Banish and the half-tree splash are off while free** — switched off, not removed — because each of them acts on the random-three offer, which a free run does not make.
+
+#### Descent, until its classes are reshaped
+
+Descent keeps the older flow, because its classes have 12-node trees not yet reshaped into 3 × 3, and class select offers the Ranger alone. Levelling there pauses the game and offers **3 nodes drawn at random from everything currently available** (prerequisites met, not yet taken). Tap to take.
 
 Random-from-available rather than free-pick-anything, because:
 
@@ -245,7 +424,7 @@ Random-from-available rather than free-pick-anything, because:
 - It preserves run-to-run variety, which is the entire point of a roguelite
 - It makes Upgrade nodes exciting rather than automatic
 
-But **a "View Tree" toggle on the level-up screen** shows the full tree with your path highlighted, for players who want to plan. Opt-in, so it never slows down anyone who doesn't care. The tree is also viewable any time from pause.
+But **a "View Tree" toggle on the level-up screen** shows the full tree with your path highlighted, for players who want to plan. Opt-in, so it never slows down anyone who doesn't care. The tree is also viewable any time from pause (read-only in a mode without free-pick).
 
 | Sanctum service | Cost | Effect |
 |---|---|---|
@@ -271,7 +450,7 @@ XP to reach level N  ≈  20 + 12·N^1.4
 | 20 | **~27** | 65 s |
 | 35 | **~50** | 90 s |
 
-**These are measured, not intended** — corrected at [M3-15](plan/tasks/M3-15-acceptance-and-tag.md) by
+**These are measured, not intended** — corrected at M3-15 by
 running the shipped `XpCurve` against `Descent.asset`'s threat budget at the real `ToReach(Level + 1)`
 threshold. The exponent **stays at 1.4** and the table moved to meet it, which is the reverse of what the
 ROADMAP's parking lot expected: at stages 5 and 10 — the two depths M3-00d's checklist actually tests —
@@ -282,7 +461,7 @@ with no headroom until M7-04 authors all twenty-seven nodes.
 
 **The tree fills at stage 9** on a twelve-node v1 tree (level 13), and at **stage 21** on a full 27-node one.
 Everything past that is Overflow, which by stage 30 is **29 levels** and more than half the damage a run has
-gained — the reason [M3's ledger row 1](plan/ROADMAP.md#carry-forward-into-m3) closes at 5 hits, and the
+gained — the reason M3's ledger row 1 closes at 5 hits, and the
 thing M7-04 shifts back.
 
 Past the point where the tree is full, further levels grant **Overflow**: +2% damage and +2% max HP each, forever. Small, uncapped, and just enough that levelling never stops meaning something in an endless mode.
@@ -348,65 +527,18 @@ If retention data later demands a permanent layer, add it as **cosmetics and cla
 
 ## 7. Scope
 
-Merging cards into the tree and cutting Anchors makes this **smaller** than v0.1, not larger.
+Meta-progression is **class unlocks only**: no respec, no Anchors, no separate card pool (all cut with v0.1). V1 scopes three classes at 27 tree nodes each, ~81 content units.
 
-| | v0.1 (meta trees + cards) | v0.2 (in-run trees) |
-|---|---|---|
-| Classes in V1 | 2 | **3** |
-| Per class | 33 tree nodes + ~10 cards | **27 tree nodes** |
-| Shared card pool | 24 | — *(deleted)* |
-| Anchors | Yes | **Cut** |
-| Meta systems | XP, levels, skill points, respec, meta tree UI | **Class unlocks only** |
-| Total content units | ~110 | **~81** |
-
-**v0.3 adds no content units.** §5.4's second class is a rule over nodes that already exist: three classes make **18 pairings** where there were three, and the count above stays at ~81. The cost is one screen (**M5-07a-ii**) and a wider draw (**M5-07a-i**).
-
-### 7.1 Build order — one class, all the way through
-
-**We build the Oathbound first and completely** — movement, targeting, attack, Charge, Aegis, its full 27-node tree — before starting a second class.
-
-Why the Oathbound:
-
-- It's the **free starter**, so it ships no matter what the schedule does
-- **140 HP and a regenerating shield** make it forgiving to playtest with; you can spend an hour feeling out movement without dying every 20 seconds
-- A cone attack is the **cheapest thing to get on screen** for M0 — no projectile pooling required on day one
-
-The tradeoff worth naming: a short-range cone is the **least representative weapon in the roster**, so there's a real risk of under-building the systems the other classes need. Two mitigations, both in [CoreCombat.md](CoreCombat.md):
-
-1. The cone still drives the **full targeting system** for facing, so scoring, hysteresis, tap-to-focus, and vulnerability awareness all get properly exercised.
-2. The **projectile-leading seam** gets built at M2 even though nothing uses it, because the Emberwright's 25 m/s orb is unusable without it and discovering that at M6 is a rewrite.
-
-### 7.2 Then three
-
-**V1 still targets three classes.** Three is what makes "choose your character" a real proposition — with two, the select screen is a coin flip.
-
-**Designated cut line: the Emberwright.** If the schedule slips, ship two and add the wizard post-launch. Don't ship one; a class-based game with one class is a different game, and the class system is the retention hook.
-
-The expensive part remains the **balance pass per class**, which does not parallelise. Budget for it explicitly.
+The Oathbound first and completely, then the Gravecaller, the Emberwright and the Ranger. The current build ships **the Ranger alone** in class select; the other three are switched off, not removed.
 
 ---
 
 ## 8. Open questions
 
-1. ~~**Do Wights count against the enemy concurrency cap?**~~ ([GameDesign.md §11.1](GameDesign.md)) Rendering says yes, fairness says no. Leaning: separate pool with a tighter cap, and low-tier devices get fewer Wights *plus* a compensating minion damage buff, so difficulty stays device-independent. **Answered at M5-05a rule 5, and the answer takes half the leaning and refuses the other half.** A Wight is **not** in `EnemyRegistry` at all, so it cannot count against GD §11.1's enemy cap even in principle; `MinionSystem.MaxConcurrent` is a **separate pool capped at 8**, which is the tighter cap the leaning asked for. **The device-tiered damage buff is refused**: nothing in the build reads a device tier yet, and authoring a compensating buff against a tier that does not exist would pin a balance number to a guess. It is **M8-03's**, with the rest of device tiering — the day a tier exists is the day *"fewer Wights"* becomes a real consequence worth compensating. **What the cap of 8 has never met is a phone**: 37 bodies in one arena against GD §11.3 is a device row on [ledger row 3](plan/ROADMAP.md#carry-forward-into-m5), not an Editor one.
-2. **Does levelling pause the game?** Assumed yes. Vampire Survivors pauses; Survivor.io pauses. The alternative — choosing while enemies close in — sounds tense and mostly produces mis-taps on a phone.
+1. ~~**Do Wights count against the enemy concurrency cap?**~~ **Answered: no.** Wights live in `MinionSystem`, a separate pool capped at 8, outside `EnemyRegistry`. A device-tiered compensating buff waits until device tiers exist.
+2. ~~**Does levelling pause the game?**~~ **Answered (2026-09-29):** a level banks a point and play goes on; the tree screen pauses (§5.1).
 3. **Should the level-up offer guarantee variety?** e.g. never 3 nodes from the same branch, or always ≥1 Active if you own fewer than 2. Probably yes, with soft weighting — pure random produces genuinely dead offers, and a dead offer at level 12 costs a run.
 4. **Is Overflow (§5.2) enough for very deep runs?** A player at level 45 with a full tree is gaining +2%/level against quadratic enemy scaling. That's intentionally a losing race, but it needs playtesting to confirm it feels like a heroic last stand rather than a slow suffocation.
 5. **Does the Archon mirror the class?** ([GameDesign.md §9.2](GameDesign.md)) The stage-20 boss reflects your Pacts. Against a Gravecaller it should raise *your own Wights* against you. Excellent fight, three times the boss scripting.
 
 ---
-
-## 9. Milestone impact
-
-| # | Change |
-|---|---|
-| **M0** | Unchanged. One capsule, one stick, one weapon. **Do not let classes delay the feel test.** |
-| **M1** | Weapon, movement skill, and passive must be **data-driven from the start** — `CharacterDefinition` assets, not a switch on an enum. Cheap now, brutal at M6. |
-| **M2** | *(changed)* **Levelling and the tree**, not cards. XP, level-up screen, ~12 nodes for one class, auto-cast, cooldowns. This is now the core progression milestone and it comes early. |
-| **M3** | First boss. |
-| **M4** | **Second class playable** — Gravecaller with Bone Bolt, Shroudstep, Wights, and its own tree. Proves the class abstraction survives a real second case. |
-| **M5** | Sanctum shop, Pact nodes, manual pinning, View Tree UI, third class. |
-| **M6** | Content pass across all three trees (81 nodes), Elites, 2nd boss, both biomes with real art. |
-| **M7** | Balance pass **per class** against the death horizon. Budget for three. |
-
-**M4 is the load-bearing milestone.** Building the second class *before* the systems around it are finished means the class abstraction gets tested by a real second case while it's still cheap to change — rather than discovering at M6 that everything quietly assumed one class.

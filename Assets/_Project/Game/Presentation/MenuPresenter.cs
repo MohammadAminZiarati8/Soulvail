@@ -1,9 +1,15 @@
 using System;
+using System.Collections.Generic;
 using Soulvail.Core.Content;
 using Soulvail.Core.Ports;
+using Soulvail.Core.Progression;
+using Soulvail.Core.Save;
+using Soulvail.Game.Adapters;
+using Soulvail.Game.Authoring;
 using Soulvail.Game.Composition;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using VContainer;
 
@@ -13,125 +19,208 @@ using VContainer;
 namespace Soulvail.Game.Presentation
 {
     /// <summary>
-    /// The menu, which is two buttons — one of them usually hidden. Tapping <c>Descend</c> opens
-    /// the class-select screen; tapping <c>Continue</c> records the run most recently written — the
-    /// one <c>SavedRun</c> holds, which boot seeds and every run's writer keeps current (M6-11a) —
-    /// and loads the Run scene. See AR §3 — this is presentation: it decides nothing about the run
-    /// beyond which mode, which class and which seed, and all three are choices a player makes, not
-    /// outcomes a simulation computes.
+    /// The home screen (UI-13a): shell (<see cref="MenuTopBar"/>, <see cref="TabBar"/>) and the
+    /// <c>Play</c> tab (full-bleed rotatable <see cref="CharacterPreview"/> stage, Place pill, Info
+    /// pill, <c>Play</c> and <c>Continue</c>). UGUI anchors and layout groups own sizing.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b><c>Descend</c> stopped starting a run at M5-07 (rule 1).</b> It used to set
-    /// <c>PendingRun</c> from the catalog's first mode and first class and await the load in one
-    /// method — keeping the mode and losing the class, which is why six merged tasks shipped a
-    /// second class nobody could reach. That write now belongs to the card the player taps, and the
-    /// double-tap guard, the <c>async void</c> and the <c>catch</c> that gives the buttons back went
-    /// with it rather than being copied, so there is still one method in the project that starts a
-    /// fresh run. This file no longer reads the catalog at all.
-    /// </para>
-    /// <para>
-    /// The seed is wall-clock derived, because no mode supplies one yet — Daily mode is where a
-    /// seed stops being arbitrary. A <c>Continue</c> chooses none of the three: mode, class and
-    /// seed all come off the snapshot (M2-14b rule 7), so a resumed Gravecaller run resumes as a
-    /// Gravecaller without <see cref="ClassSelectPresenter"/> having an opinion.
-    /// </para>
-    /// <para>
-    /// <b><c>Descend</c> with a save present does not delete it</b>, and the absence of that line is
-    /// deliberate. The new run's opening write overwrites the file on its first frame (M2-14a rule
-    /// 1), so the abandonment is recorded by the thing that already records every run — and the
-    /// alternative would put an <c>ISaveStore</c> and a fire-and-forget delete into a presenter.
-    /// A confirmation dialog before abandoning a deep run is real UX and it is M8-02's, with the
-    /// string M6-10 owns. <b>Opening the class-select screen is not abandoning anything</b>: nothing
-    /// is written until a card is tapped, and <c>Back</c> costs the player nothing.
-    /// </para>
-    /// <para>
-    /// <b>The three strings on screen stopped being raw English at M3-14a</b> (rule 8). They were
-    /// typed into <c>Menu.unity</c> from M0-17, and the ROADMAP's parking-lot line said they would
-    /// become <see cref="LocKey"/>s <em>"when <c>ILocalizer</c> and the English tables land"</em> —
-    /// which is this task, three milestones early. <b>Three, not the two that line names</b>:
-    /// <c>Continue</c> was added by M3-07b's resume flow and counted by nobody. So M6-10 inherits
-    /// no English typed into this scene, and AR §11.5's <em>"no raw user-facing string anywhere"</em>
-    /// is a thing a test asserts here rather than an aspiration. Showing anything <em>about</em> the
-    /// saved run on the button — "Stage 9, 12 minutes ago" — needs a format as well as a key, and is
-    /// still M8-02's.
-    /// </para>
-    /// </remarks>
-    public sealed class MenuPresenter : MonoBehaviour
+    public sealed class MenuPresenter : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
-        /// <summary>The game's name. Shared with <c>Boot.unity</c>'s splash, which nothing resolves.</summary>
+        /// <summary>Degrees the preview model turns per dragged pixel on the Play stage.</summary>
+        public const float DegreesPerPixel = 0.5f;
+
         private static readonly LocKey TitleKey = new LocKey("ui.app.title");
-
-        /// <summary>The button that starts a new run.</summary>
-        private static readonly LocKey DescendKey = new LocKey("ui.menu.descend");
-
-        /// <summary>The button that resumes the run on disk (M3-07b).</summary>
+        private static readonly LocKey HeroesTitleKey = new LocKey("ui.heroes.title");
+        private static readonly LocKey PlacesTitleKey = new LocKey("ui.places.title");
+        private static readonly LocKey PlayKey = new LocKey("ui.menu.play");
         private static readonly LocKey ContinueKey = new LocKey("ui.menu.continue");
+        private static readonly LocKey ContinueStageKey = new LocKey("ui.menu.continue.stage");
+        private static readonly LocKey BestKey = new LocKey("ui.home.best");
+        private static readonly LocKey InfoKey = new LocKey("ui.home.info");
+        private static readonly LocKey RoleInfoKey = new LocKey("ui.home.roleInfo");
+        private static readonly LocKey RangedKey = new LocKey("ui.classselect.role.ranged");
+        private static readonly LocKey MeleeKey = new LocKey("ui.classselect.role.melee");
 
+        private const int FallbackPreviewPx = 512;
+
+        [Tooltip("The Play button: starts a run with the picked place and class.")]
         [SerializeField] private Button _descend;
 
-        /// <summary>
-        /// Offered only when there is a run to continue, by being switched off entirely rather than
-        /// merely made non-interactable: a greyed-out <c>Continue</c> on a fresh install advertises
-        /// a feature the player cannot use and cannot find out how to.
-        /// </summary>
+        [Tooltip("The Continue button: resumes the saved run in slate-blue above Play.")]
         [SerializeField] private Button _continue;
 
-        [Tooltip("The game's name over the menu. Written from ui.app.title on enable, so the " +
-                 "scene's own value is a placeholder — see the class remarks.")]
-        [SerializeField] private TMP_Text _title;
-
-        [Tooltip("The Descend button's label, written from ui.menu.descend.")]
         [SerializeField] private TMP_Text _descendLabel;
-
-        [Tooltip("The Continue button's label, written from ui.menu.continue.")]
         [SerializeField] private TMP_Text _continueLabel;
 
-        [Tooltip("The class-select screen Descend opens (M5-07). Dressed in Menu.unity rather " +
-                 "than on this object, because the screen is its own prefab — PausePresenter " +
-                 "reaches the Skills screen the same way and for the same reason.")]
+        [Tooltip("The class page the Heroes tab opens (M5-07).")]
         [SerializeField] private ClassSelectPresenter _classSelect;
+
+        [Header("Shell (UI-13a)")]
+        [SerializeField] private MenuTopBar _topBar;
+        [SerializeField] private TabBar _tabs;
+        [SerializeField] private GameObject _playTab;
+
+        [Header("Play Tab (UI-13a)")]
+        [Tooltip("The Place pill: tapping it opens the Places tab.")]
+        [SerializeField] private Button _placeCard;
+
+        [SerializeField] private Image _placeArt;
+        [SerializeField] private TMP_Text _placeName;
+
+        [Tooltip("\"Best: stage N\", off when the best is 0.")]
+        [SerializeField] private TMP_Text _placeBest;
+
+        [Tooltip("The Info pill: tapping it opens the Heroes tab.")]
+        [SerializeField] private Button _classCard;
+
+        [SerializeField] private TMP_Text _infoLabel;
+
+        [Tooltip("The picked class's body, drawn from CharacterPreview's texture.")]
+        [SerializeField] private RawImage _classPreview;
+
+        [SerializeField] private TMP_Text _className;
+
+        [Header("Other Tabs")]
+        [Tooltip("The redesigned Heroes tab (UI-13b), a child of Safe between MenuTopBar and TabBar.")]
+        [SerializeField] private HeroesTabPresenter _heroesTab;
+
+        [Tooltip("The legacy Heroes tab grid (UI-11f), kept for compatibility tests until removed.")]
+        [SerializeField] private HeroGrid _heroes;
+
+        [Tooltip("The Places tab's column (UI-11g), a child of Safe under the tab bar. Off until the tab is tapped.")]
+        [SerializeField] private PlaceList _places;
+
+        [Header("Dressing")]
+        [SerializeField] private Image _background;
+        [SerializeField] private Sprite _greenButton;
+        [SerializeField] private Sprite _greenPressed;
+        [SerializeField] private Sprite _blueButton;
+        [SerializeField] private Sprite _bluePressed;
 
         private PendingRun _pending;
         private SavedRun _saved;
         private SceneLoader _loader;
         private ILocalizer _localizer;
+        private ContentCatalog _catalog;
+        private ProfileStore _profile;
+        private ClassSelectRoster _roster;
+        private CharacterPreview _preview;
+        private CharacterLookBook _looks;
+        private PlaceLookBook _pictures;
+        private bool _starting;
+        private bool _bodyDirty;
+        private bool _classSelectWasOpen;
+        private bool _draggingStage;
 
-        /// <param name="localizer">
-        /// What turns this screen's three keys into words (M3-14a rule 8). Resolved from
-        /// <c>BootScope</c>, which is why the localizer is registered there rather than in
-        /// <c>RunScope</c> — <b>the Menu needs it and has no run</b> (rule 4).
-        /// </param>
-        /// <exception cref="ArgumentNullException">Any dependency is null.</exception>
-        /// <remarks>
-        /// <b>The <c>ContentCatalog</c> left this signature at M5-07</b>, with the two methods that
-        /// read it. Nothing on this screen asks what content exists any more — the class-select
-        /// screen does, and it resolves its own — and an injected dependency nobody reads is a
-        /// claim about a file that has stopped being true.
-        /// </remarks>
+        /// <summary>The place the home screen shows and <c>Play</c> starts, as of the last <see cref="Draw"/>.</summary>
+        public ContentId SelectedMode { get; private set; }
+
+        /// <summary>The class the home screen shows and <c>Play</c> starts, as of the last <see cref="Draw"/>.</summary>
+        public ContentId SelectedCharacter { get; private set; }
+
+        /// <summary>Injects dependencies from <c>BootScope</c> / <c>MenuScope</c>.</summary>
+        /// <exception cref="ArgumentNullException">A required dependency is null.</exception>
         [Inject]
         public void Construct(
             PendingRun pending,
             SavedRun saved,
             SceneLoader loader,
-            ILocalizer localizer)
+            ILocalizer localizer,
+            ContentCatalog catalog = null,
+            ProfileStore profile = null,
+            ClassSelectRoster roster = null,
+            CharacterPreview preview = null,
+            CharacterLookBook looks = null,
+            PlaceLookBook places = null)
         {
             _pending = pending ?? throw new ArgumentNullException(nameof(pending));
             _saved = saved ?? throw new ArgumentNullException(nameof(saved));
             _loader = loader ?? throw new ArgumentNullException(nameof(loader));
             _localizer = localizer ?? throw new ArgumentNullException(nameof(localizer));
+            _catalog = catalog;
+            _profile = profile;
+            _roster = roster;
+            _preview = preview;
+            _looks = looks;
+            _pictures = places;
         }
 
-        /// <remarks>
-        /// Subscribed here and dropped in <see cref="OnDisable"/> rather than held for the object's
-        /// life: AR §8's rule for views, and the reason a disabled menu cannot start a run.
-        /// </remarks>
+        /// <summary>
+        /// The place a run starts in: the profile's pick if it is listed and open, otherwise the first
+        /// listed open place, otherwise the catalog's first (UI-11e rule 1).
+        /// </summary>
+        /// <exception cref="InvalidOperationException">The catalog holds no modes.</exception>
+        public static ContentId PickedMode(ContentCatalog catalog, in PlayerProfile profile)
+        {
+            ContentId picked = profile.SelectedModeId;
+
+            if (picked.Value is not null
+                && catalog.TryGetMode(picked, out ModeSpec chosen)
+                && chosen.IsListed
+                && PlaceUnlocks.IsUnlocked(picked, profile, catalog))
+            {
+                return picked;
+            }
+
+            IReadOnlyList<ModeSpec> modes = catalog.Modes;
+
+            for (int i = 0; i < modes.Count; i++)
+            {
+                if (modes[i].IsListed && PlaceUnlocks.IsUnlocked(modes[i].Id, profile, catalog))
+                {
+                    return modes[i].Id;
+                }
+            }
+
+            if (modes.Count == 0)
+            {
+                throw new InvalidOperationException(
+                    "The content catalog holds no modes, so a run has no mode to start in. Add a " +
+                    "ModeDefinition to BootScope's mode list.");
+            }
+
+            return modes[0].Id;
+        }
+
+        /// <summary>
+        /// The class a run starts as: the profile's pick if it is on offer and owned, otherwise the
+        /// first owned class on offer (UI-11e rule 1).
+        /// </summary>
+        /// <exception cref="InvalidOperationException">No class is on offer.</exception>
+        public static ContentId PickedCharacter(ContentCatalog catalog, ClassSelectRoster roster, in PlayerProfile profile)
+        {
+            IReadOnlyList<CharacterSpec> shown = roster is null ? catalog.Characters : roster.ShownFrom(catalog);
+            ContentId picked = profile.SelectedCharacterId;
+
+            for (int i = 0; i < shown.Count; i++)
+            {
+                if (shown[i].Id == picked && ClassUnlocks.IsUnlocked(shown[i].Id, profile, catalog))
+                {
+                    return picked;
+                }
+            }
+
+            for (int i = 0; i < shown.Count; i++)
+            {
+                if (ClassUnlocks.IsUnlocked(shown[i].Id, profile, catalog))
+                {
+                    return shown[i].Id;
+                }
+            }
+
+            if (shown.Count == 0)
+            {
+                throw new InvalidOperationException("No class is on offer, so a run has nobody to start as.");
+            }
+
+            return shown[0].Id;
+        }
+
         private void OnEnable()
         {
             if (_descend == null)
             {
                 throw new MissingReferenceException(
-                    $"{nameof(MenuPresenter)} has no {nameof(Button)} assigned. Drag the Descend " +
+                    $"{nameof(MenuPresenter)} has no {nameof(Button)} assigned. Drag the Play " +
                     "button in this scene onto its Descend field — without it the menu has no way " +
                     "into a run.");
             }
@@ -149,37 +238,259 @@ namespace Soulvail.Game.Presentation
                 throw new MissingReferenceException(
                     $"{nameof(MenuPresenter)} has no {nameof(ClassSelectPresenter)} assigned. Drag " +
                     "the ClassSelect object in this scene onto its Class Select field — without it " +
-                    "Descend has no screen to open and the menu has no way into a run.");
+                    "the class card has no screen to open.");
             }
 
-            _descend.onClick.AddListener(Descend);
+            _descend.onClick.AddListener(Play);
             _continue.onClick.AddListener(Continue);
+            AddListener(_placeCard, OpenPlaces);
+            AddListener(_classCard, OpenHeroes);
 
-            // Written on every enable rather than once at injection, for the reason the Continue
-            // button's visibility is decided here: this is the screen the app comes back to after a
-            // death, and drawing it at the moment it goes on screen is the only reading that is true
-            // when the player sees it. Three labels, and none of them typed into the scene (rule 8).
-            Write(_title, TitleKey);
-            Write(_descendLabel, DescendKey);
-            Write(_continueLabel, ContinueKey);
+            _classSelect.Picked += OnPicked;
 
-            // Decided here, on every enable, rather than once at injection. The Menu is the screen
-            // the app comes back to after a death, so the answer changes while this object is
-            // alive — and reading it at the moment the menu goes on screen is the only reading that
-            // is true when the player sees it.
-            _continue.gameObject.SetActive(_saved.IsPresent);
+            if (_heroesTab != null)
+            {
+                if (_catalog != null && _profile != null)
+                {
+                    _heroesTab.Configure(_catalog, _profile, _roster, _preview, _looks, _localizer);
+                }
+
+                _heroesTab.Picked += OnHeroTabPicked;
+                _heroesTab.Unlocked += OnHeroTabUnlocked;
+                _heroesTab.Hide();
+            }
+
+            if (_heroes != null)
+            {
+                if (_catalog != null)
+                {
+                    _heroes.Configure(_catalog, _roster, _localizer, _looks);
+                }
+
+                _heroes.Tapped += OnHeroTapped;
+                _heroes.Hide();
+            }
+
+            if (_places != null)
+            {
+                if (_catalog != null)
+                {
+                    _places.Configure(_catalog, _localizer, _pictures);
+                }
+
+                _places.Tapped += OnPlaceTapped;
+                _places.Hide();
+            }
+
+            if (_tabs != null)
+            {
+                _tabs.Selected += OnTab;
+                _tabs.Configure(_localizer);
+                _tabs.Show(Tab.Play);
+            }
+
+            if (_playTab != null)
+            {
+                _playTab.SetActive(true);
+            }
+
+            Write(_descendLabel, PlayKey);
+            Write(_infoLabel, InfoKey);
+
+            DressButtons(_saved.IsPresent);
+
+            _starting = false;
+            _draggingStage = false;
+
+            Draw();
         }
 
         /// <summary>
-        /// Draws <paramref name="key"/> onto <paramref name="label"/>, if both are there.
+        /// Resolves the picks and draws the top bar, Place pill, and hero stage from the profile.
         /// </summary>
-        /// <remarks>
-        /// <b>A missing label is silent and a missing localizer falls back to the key</b>, which is
-        /// deliberately softer than the two <c>MissingReferenceException</c>s above it: a button with
-        /// no <c>Button</c> is a menu with no way into a run, where a button with no <em>label</em>
-        /// is a menu the player can still use. <c>TreeViewPresenter.Resolve</c>'s answer, and
-        /// <c>ToString()</c> rather than <c>Key</c> for <c>TableLocalizer.Get</c>'s reason.
-        /// </remarks>
+        public void Draw()
+        {
+            RefreshTopBar();
+
+            if (_catalog is null || _profile is null)
+            {
+                return;
+            }
+
+            PlayerProfile profile = _profile.Current;
+
+            SelectedMode = PickedMode(_catalog, profile);
+            SelectedCharacter = PickedCharacter(_catalog, _roster, profile);
+
+            ModeSpec mode = _catalog.Mode(SelectedMode);
+            int best = profile.BestStage(SelectedMode);
+
+            if (_placeName != null)
+            {
+                _placeName.text = _localizer.Get(mode.NameKey);
+            }
+
+            if (_placeArt != null)
+            {
+                Sprite art = _pictures?.For(SelectedMode);
+                _placeArt.sprite = art;
+                _placeArt.enabled = art != null;
+            }
+
+            if (_placeBest != null)
+            {
+                _placeBest.gameObject.SetActive(best > 0);
+                _placeBest.text = best > 0 ? _localizer.Format(BestKey, best) : string.Empty;
+            }
+
+            CharacterSpec character = _catalog.Character(SelectedCharacter);
+
+            if (_className != null)
+            {
+                _className.text = _localizer.Get(character.NameKey);
+            }
+
+            if (_infoLabel != null)
+            {
+                string role = Localize(character.Weapon.Kind == WeaponKind.Cone ? MeleeKey : RangedKey);
+                _infoLabel.text = _localizer.Format(RoleInfoKey, role);
+            }
+
+            _bodyDirty = true;
+        }
+
+        /// <summary>
+        /// Dresses the <c>Play</c>/<c>Continue</c> buttons and forwards <paramref name="px"/> to the
+        /// legacy <c>Heroes</c> grid if present.
+        /// </summary>
+        public void Layout(float px, bool hasSave)
+        {
+            px = px > 0f ? px : 1f;
+            DressButtons(hasSave);
+
+            if (_heroes != null)
+            {
+                _heroes.Layout(px);
+            }
+        }
+
+        /// <inheritdoc />
+        public void OnBeginDrag(PointerEventData eventData)
+        {
+            if (!IsPlayTabActive() || _classPreview == null || eventData == null)
+            {
+                _draggingStage = false;
+                return;
+            }
+
+            GameObject pressed = eventData.pointerPressRaycast.gameObject != null
+                ? eventData.pointerPressRaycast.gameObject
+                : eventData.pointerPress;
+
+            _draggingStage = pressed != null && pressed.transform.IsChildOf(_classPreview.transform);
+        }
+
+        /// <inheritdoc />
+        public void OnDrag(PointerEventData eventData)
+        {
+            if (!_draggingStage || _preview == null || eventData == null)
+            {
+                return;
+            }
+
+            _preview.Rotate(-eventData.delta.x * DegreesPerPixel);
+        }
+
+        /// <inheritdoc />
+        public void OnEndDrag(PointerEventData eventData)
+        {
+            _draggingStage = false;
+        }
+
+        private void LateUpdate()
+        {
+            bool open = _classSelect != null && _classSelect.IsOpen;
+
+            if (_classSelectWasOpen && !open)
+            {
+                _bodyDirty = true;
+            }
+
+            _classSelectWasOpen = open;
+
+            if (_bodyDirty && !open && IsPlayTabActive())
+            {
+                _bodyDirty = false;
+                ShowBody();
+            }
+        }
+
+        private void ShowBody()
+        {
+            if (_preview == null || _looks == null || _classPreview == null || SelectedCharacter.Value is null)
+            {
+                return;
+            }
+
+            float scale = _classPreview.canvas != null && _classPreview.canvas.scaleFactor > 0f ? _classPreview.canvas.scaleFactor : 1f;
+            Vector2 size = _classPreview.rectTransform.rect.size * scale;
+            bool usable = size.x > 1f && size.y > 1f && float.IsFinite(size.x) && float.IsFinite(size.y);
+
+            _preview.Resize(
+                usable ? Mathf.RoundToInt(size.x) : FallbackPreviewPx,
+                usable ? Mathf.RoundToInt(size.y) : FallbackPreviewPx);
+            _classPreview.texture = _preview.Texture;
+            _preview.Show(_looks.For(SelectedCharacter));
+        }
+
+        private void DressButtons(bool hasSave)
+        {
+            _continue.gameObject.SetActive(hasSave);
+
+            DressButton(_descend, _greenButton, _greenPressed);
+            DressButton(_continue, _blueButton, _bluePressed);
+
+            if (hasSave && _continueLabel != null)
+            {
+                if (_saved != null && _saved.IsPresent)
+                {
+                    int stage = _saved.Value.StageIndex + 1;
+                    _continueLabel.text = _localizer is null
+                        ? $"{ContinueStageKey} {stage}"
+                        : _localizer.Format(ContinueStageKey, stage);
+                }
+                else
+                {
+                    Write(_continueLabel, ContinueKey);
+                }
+            }
+        }
+
+        private static void DressButton(Button button, Sprite face, Sprite pressed)
+        {
+            if (button == null)
+            {
+                return;
+            }
+
+            button.transition = Selectable.Transition.SpriteSwap;
+            SpriteState sprites = button.spriteState;
+            sprites.pressedSprite = pressed;
+            button.spriteState = sprites;
+
+            if (button.targetGraphic is Image image && face != null)
+            {
+                image.sprite = face;
+                image.color = Color.white;
+                image.type = Image.Type.Sliced;
+            }
+        }
+
+        private string Localize(LocKey key)
+        {
+            return _localizer is null ? key.ToString() : _localizer.Get(key);
+        }
+
         private void Write(TMP_Text label, LocKey key)
         {
             if (label == null)
@@ -187,94 +498,328 @@ namespace Soulvail.Game.Presentation
                 return;
             }
 
-            label.text = _localizer is null ? key.ToString() : _localizer.Get(key);
+            label.text = Localize(key);
         }
 
         private void OnDisable()
         {
             if (_descend != null)
             {
-                _descend.onClick.RemoveListener(Descend);
+                _descend.onClick.RemoveListener(Play);
             }
 
             if (_continue != null)
             {
                 _continue.onClick.RemoveListener(Continue);
             }
+
+            RemoveListener(_placeCard, OpenPlaces);
+            RemoveListener(_classCard, OpenHeroes);
+
+            if (_classSelect != null)
+            {
+                _classSelect.Picked -= OnPicked;
+            }
+
+            if (_heroesTab != null)
+            {
+                _heroesTab.Picked -= OnHeroTabPicked;
+                _heroesTab.Unlocked -= OnHeroTabUnlocked;
+            }
+
+            if (_heroes != null)
+            {
+                _heroes.Tapped -= OnHeroTapped;
+            }
+
+            if (_places != null)
+            {
+                _places.Tapped -= OnPlaceTapped;
+            }
+
+            if (_tabs != null)
+            {
+                _tabs.Selected -= OnTab;
+            }
         }
 
-        /// <summary>
-        /// Opens the class-select screen (M5-07 rule 1). Nothing is recorded and no scene loads.
-        /// </summary>
-        /// <remarks>
-        /// <para>
-        /// <b>Synchronous, and it writes nothing.</b> Until M5-07 this method set
-        /// <c>PendingRun</c> from the catalog's first mode and first class and awaited the Run
-        /// scene; the write, the await, the double-tap guard and the <c>catch</c> that gave the
-        /// buttons back are all <see cref="ClassSelectPresenter"/>'s now, on the card's tap, because
-        /// that is where the class is finally known. What is left here is a screen going up.
-        /// </para>
-        /// <para>
-        /// <b>No double-tap guard, and its absence is the point.</b> The screen is a full-screen
-        /// <see cref="CanvasGroup"/> that blocks raycasts, so a second touch lands on it rather than
-        /// on this button, and <c>Open</c> called twice draws the same cards twice. The guard that
-        /// matters is on the thing that starts a run, which is one screen along.
-        /// </para>
-        /// </remarks>
-        private void Descend()
+        private static void AddListener(Button button, UnityEngine.Events.UnityAction handler)
         {
-            if (_classSelect == null || _classSelect.IsOpen)
+            if (button != null)
+            {
+                button.onClick.AddListener(handler);
+            }
+        }
+
+        private static void RemoveListener(Button button, UnityEngine.Events.UnityAction handler)
+        {
+            if (button != null)
+            {
+                button.onClick.RemoveListener(handler);
+            }
+        }
+
+        private bool IsPlayTabActive()
+        {
+            bool heroesTabOpen = _heroesTab != null && _heroesTab.gameObject.activeSelf;
+            bool heroesOpen = _heroes != null && _heroes.gameObject.activeSelf;
+            bool placesOpen = _places != null && _places.gameObject.activeSelf;
+            bool classOpen = _classSelect != null && _classSelect.IsOpen;
+
+            return !heroesTabOpen && !heroesOpen && !placesOpen && !classOpen;
+        }
+
+        private void OnTab(Tab tab)
+        {
+            switch (tab)
+            {
+                case Tab.Heroes:
+                    OpenHeroes();
+                    break;
+                case Tab.Play:
+                    ShowHome();
+                    break;
+                case Tab.Places:
+                    OpenPlaces();
+                    break;
+            }
+        }
+
+        /// <summary>The Heroes tab and the Info pill: unified roster, 3D stage, and detail card (UI-13b).</summary>
+        private void OpenHeroes()
+        {
+            if (_catalog is null || _profile is null)
             {
                 return;
             }
 
-            _classSelect.Open();
+            if (_heroesTab != null)
+            {
+                if (_playTab != null)
+                {
+                    _playTab.SetActive(false);
+                }
+
+                if (_places != null)
+                {
+                    _places.Hide();
+                }
+
+                if (_heroes != null)
+                {
+                    _heroes.Hide();
+                }
+
+                _heroesTab.Open(SelectedCharacter);
+
+                if (_tabs != null)
+                {
+                    _tabs.Show(Tab.Heroes);
+                }
+
+                _topBar?.SetTitle(Localize(HeroesTitleKey));
+
+                return;
+            }
+
+            if (_heroes == null)
+            {
+                return;
+            }
+
+            if (_playTab != null)
+            {
+                _playTab.SetActive(false);
+            }
+
+            if (_places != null)
+            {
+                _places.Hide();
+            }
+
+            _heroes.Show(_profile.Current, SelectedCharacter);
+            _heroes.Layout(1f);
+
+            if (_tabs != null)
+            {
+                _tabs.Show(Tab.Heroes);
+            }
+
+            _topBar?.SetTitle(Localize(HeroesTitleKey));
         }
 
-        /// <summary>
-        /// Records the run on disk as the one to play, and loads the scene it is played in.
-        /// </summary>
-        /// <remarks>
-        /// <para>
-        /// <b>The same path <see cref="Descend"/> takes, differing in one call.</b> The mode, the
-        /// class and the seed all come off the snapshot rather than being chosen here, which is
-        /// what makes a resume unable to disagree with the run it is resuming — and is why this
-        /// method reads nothing from the catalog at all.
-        /// </para>
-        /// <para>
-        /// <b>Nothing is deleted, here or anywhere on this path</b> (M2-14b rule 10). The file
-        /// survives until the next stage boundary overwrites it or death clears it, so a player
-        /// interrupted twice inside one stage resumes twice. The cost is that a resumed run rewinds
-        /// to the top of its stage each time, which the owner ruled acceptable at M2-00e.
-        /// </para>
-        /// </remarks>
-        private async void Continue()
+        /// <summary>The Play tab proper: stage up, other tabs down, Play tab lit.</summary>
+        private void ShowHome()
         {
-            // Both buttons, not just this one: the guard below is about not starting two runs, and
-            // a Descend tapped during the load would start the other kind.
-            _continue.interactable = false;
-            _descend.interactable = false;
+            if (_heroesTab != null)
+            {
+                _heroesTab.Hide();
+            }
+
+            if (_heroes != null)
+            {
+                _heroes.Hide();
+            }
+
+            if (_places != null)
+            {
+                _places.Hide();
+            }
+
+            if (_playTab != null)
+            {
+                _playTab.SetActive(true);
+            }
+
+            if (_tabs != null)
+            {
+                _tabs.Show(Tab.Play);
+            }
+
+            _topBar?.SetTitle(Localize(TitleKey));
+
+            _bodyDirty = true;
+        }
+
+        private void RefreshTopBar()
+        {
+            if (_topBar == null)
+            {
+                return;
+            }
+
+            int shards = _profile is null ? 0 : _profile.Current.Shards;
+            _topBar.Show(Localize(TitleKey), shards);
+        }
+
+        /// <summary>Select on the Heroes tab saved a pick: home again, drawn with it (UI-13b).</summary>
+        private void OnHeroTabPicked(ContentId characterId)
+        {
+            ShowHome();
+            Draw();
+        }
+
+        /// <summary>Unlock on the Heroes tab spent Shards: refresh the top bar balance (UI-13b).</summary>
+        private void OnHeroTabUnlocked()
+        {
+            RefreshTopBar();
+        }
+
+        /// <summary>A hero card was tapped: the character page opens on that class.</summary>
+        private void OnHeroTapped(ContentId characterId)
+        {
+            if (_classSelect != null && !_classSelect.IsOpen)
+            {
+                _classSelect.Open(characterId);
+            }
+        }
+
+        /// <summary>Choose on the page saved a pick: home again, drawn with it (UI-11f rule 5).</summary>
+        private void OnPicked(ContentId characterId)
+        {
+            ShowHome();
+            Draw();
+        }
+
+        /// <summary>The Places tab and the Place pill: the column of every listed place (UI-11g).</summary>
+        private void OpenPlaces()
+        {
+            if (_places == null || _catalog is null || _profile is null)
+            {
+                return;
+            }
+
+            if (_playTab != null)
+            {
+                _playTab.SetActive(false);
+            }
+
+            if (_heroesTab != null)
+            {
+                _heroesTab.Hide();
+            }
+
+            if (_heroes != null)
+            {
+                _heroes.Hide();
+            }
+
+            _places.Show(_profile.Current, SelectedMode);
+
+            if (_tabs != null)
+            {
+                _tabs.Show(Tab.Places);
+            }
+
+            _topBar?.SetTitle(Localize(PlacesTitleKey));
+        }
+
+        /// <summary>An open place was tapped: it becomes the pick, with the current class, and home shows it.</summary>
+        private void OnPlaceTapped(ContentId modeId)
+        {
+            if (_profile is null)
+            {
+                return;
+            }
+
+            _profile.Pick(SelectedCharacter, modeId);
+            ShowHome();
+            Draw();
+        }
+
+        private async void Play()
+        {
+            if (_starting || _catalog is null || _profile is null)
+            {
+                return;
+            }
+
+            _starting = true;
+            SetButtons(false);
 
             try
             {
-                // Read before the await, while this object is certainly alive, and read through
-                // Value rather than guarded here — the button is only on screen because IsPresent
-                // was true, so a throw at this line is a wiring fault worth hearing about.
+                _profile.Pick(SelectedCharacter, SelectedMode);
+                _pending.Set(SelectedMode, SelectedCharacter, Environment.TickCount);
+
+                await _loader.LoadAsync(SceneLoader.Run);
+            }
+            catch (Exception exception)
+            {
+                _starting = false;
+                SetButtons(true);
+                Debug.LogException(exception, this);
+            }
+        }
+
+        private async void Continue()
+        {
+            if (_starting)
+            {
+                return;
+            }
+
+            _starting = true;
+            SetButtons(false);
+
+            try
+            {
                 _pending.Resume(_saved.Value);
 
                 await _loader.LoadAsync(SceneLoader.Run);
             }
             catch (Exception exception)
             {
-                _continue.interactable = true;
-                _descend.interactable = true;
+                _starting = false;
+                SetButtons(true);
                 Debug.LogException(exception, this);
             }
         }
 
-        // FirstModeId and FirstCharacterId left this file at M5-07. The first is
-        // ClassSelectPresenter.FirstModeId, unchanged and beside the write it feeds — GD §4.5's
-        // rule that no code may assume Descent is enforced in the same one place it always was.
-        // The second is gone outright: the class is a tap now, which is the whole task.
+        private void SetButtons(bool value)
+        {
+            _continue.interactable = value;
+            _descend.interactable = value;
+        }
     }
 }

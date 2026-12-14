@@ -39,6 +39,11 @@ namespace Soulvail.Game.Composition
 
         [SerializeField] private ClassSelectPresenter _classSelect;
 
+        [SerializeField] private CharacterPreview _preview;
+
+        [Tooltip("DT-01's development start. Leave empty to remove it from the menu.")]
+        [SerializeField] private TestStartPanel _testStart;
+
         protected override void Configure(IContainerBuilder builder)
         {
             if (_menu == null)
@@ -62,6 +67,24 @@ namespace Soulvail.Game.Composition
             // injects them and destroys nothing.
             builder.RegisterComponent(_menu);
             builder.RegisterComponent(_classSelect);
+
+            // Required since UI-05c: the character page shows the class's body through it.
+            if (_preview == null)
+            {
+                throw new MissingReferenceException(
+                    $"{nameof(MenuScope)} has no {nameof(CharacterPreview)} assigned. Drag the " +
+                    "CharacterStage object in this scene onto its Preview field — without it the " +
+                    "class-select page stands no body on its pedestal.");
+            }
+
+            builder.RegisterComponent(_preview);
+
+            // Optional, unlike the three above (DT-01 rule 7): the development start is a tool, and
+            // a Menu scene without it is the menu as it shipped before it.
+            if (_testStart != null)
+            {
+                builder.RegisterComponent(_testStart);
+            }
         }
     }
 }

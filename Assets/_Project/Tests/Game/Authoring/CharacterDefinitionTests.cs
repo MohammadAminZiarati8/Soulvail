@@ -115,7 +115,8 @@ public sealed class CharacterDefinitionTests
         // the transposition risk: 3 / 2 / 1 / 1.5 are close enough that a swapped pair would
         // still produce plausible-looking targeting, and no behaviour row would notice.
         Assert.That(spec.Targeting.AcquireRange, Is.EqualTo(12f).Within(Tolerance),
-            "CC §7 targeting: acquire range 12 m — weapon range × 1.5.");
+            "CC §7 targeting: acquire range 12 m — it was weapon range × 1.5 until the 3 m sweep, and stays " +
+            "at 12 so the body still faces what is coming.");
         Assert.That(spec.Targeting.DistanceWeight, Is.EqualTo(3f).Within(Tolerance),
             "CC §7 targeting: distance weight 3.0, not the elite bonus.");
         Assert.That(spec.Targeting.EliteBonus, Is.EqualTo(2f).Within(Tolerance),
@@ -148,10 +149,12 @@ public sealed class CharacterDefinitionTests
             "CC §7 attack: 13 damage a swing, not the swing rate.");
         Assert.That(spec.Weapon.SwingsPerSecond, Is.EqualTo(3f).Within(Tolerance),
             "CC §7 attack: 3.0 swings a second, not the damage.");
-        Assert.That(spec.Weapon.Range, Is.EqualTo(8f).Within(Tolerance),
-            "CC §7 attack: 8 m — and the acquire range above is this × 1.5.");
-        Assert.That(spec.Weapon.ConeAngleDeg, Is.EqualTo(60f).Within(Tolerance),
-            "CC §7 attack: a 60° full arc, not a 60° half-angle.");
+        // Owner, 2026-11-07: at 8 m the Censer played as a ranged class, so the melee test cut it to
+        // a 3 m sweep, widened to 120° so it still reads as a swing.
+        Assert.That(spec.Weapon.Range, Is.EqualTo(3f).Within(Tolerance),
+            "CC §4.1 attack: a 3 m sweep, not the 8 m cone it was.");
+        Assert.That(spec.Weapon.ConeAngleDeg, Is.EqualTo(120f).Within(Tolerance),
+            "CC §4.1 attack: a 120° full arc, not a 120° half-angle.");
         Assert.That(spec.Weapon.DamageFrame, Is.EqualTo(0.4f).Within(Tolerance),
             "CC §4.2: the damage lands 40 % through the swing.");
 
@@ -478,6 +481,33 @@ public sealed class CharacterDefinitionTests
                 $"{path} repeats the id '{spec.Id.Value}'. Two classes under one id means the " +
                 "catalog silently keeps one of them.");
         }
+    }
+
+    [Test]
+    public void Shipped_EveryClassFiresWhileMoving()
+    {
+        // RS-03a rule 6: holding fire on the move is the Ranger's rule, and none of the three that
+        // ship has it. The field is read as authored, and then as converted.
+        foreach (string path in new[] { OathboundPath, GravecallerPath, EmberwrightPath })
+        {
+            var definition = AssetDatabase.LoadAssetAtPath<CharacterDefinition>(path);
+
+            Assert.That(definition, Is.Not.Null, $"No CharacterDefinition at {path}.");
+
+            bool authored = new SerializedObject(definition).FindProperty("_weaponFiresWhileMoving").boolValue;
+
+            Assert.That(authored, Is.True, $"{path} holds fire on the move.");
+            Assert.That(definition.ToSpec().Weapon.FiresWhileMoving, Is.True, path);
+        }
+
+        // And the switch converts: a definition set to hold fire produces a weapon that does.
+        CharacterDefinition holding = NewDefinition("HoldingClass");
+
+        var serialized = new SerializedObject(holding);
+        serialized.FindProperty("_weaponFiresWhileMoving").boolValue = false;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+
+        Assert.That(holding.ToSpec().Weapon.FiresWhileMoving, Is.False);
     }
 
     /// <summary>

@@ -213,7 +213,7 @@ public sealed class LocalJsonSaveStoreTests
     private const string V3Profile =
         "{\"version\":3,\"hapticsEnabled\":false,\"seenFirstActiveHint\":true,\"shards\":220}";
 
-    /// <summary>A v4 profile, as it is spelled on disk — what this build writes.</summary>
+    /// <summary>A v4 profile, as it is spelled on disk — now a migration input.</summary>
     /// <remarks>
     /// <b>Three new keys, flat, following <c>shards</c></b> (M6-09a rule 7): two string arrays and a
     /// string, so the document stays one a human can read in a bug report.
@@ -222,6 +222,17 @@ public sealed class LocalJsonSaveStoreTests
         "{\"version\":4,\"hapticsEnabled\":false,\"seenFirstActiveHint\":true,\"shards\":220," +
         "\"unlockedCharacterIds\":[\"character.emberwright\"],\"metArchetypeIds\":[\"enemy.husk\"]," +
         "\"locale\":\"fr\"}";
+
+    /// <summary>A v5 profile, as it is spelled on disk — what this build writes.</summary>
+    /// <remarks>
+    /// <b>Five new keys, flat, following <c>locale</c></b> (UI-11a): the bests are two parallel
+    /// arrays, ids then stages, so the document stays one a human can read in a bug report.
+    /// </remarks>
+    private const string V5Profile =
+        "{\"version\":5,\"hapticsEnabled\":false,\"seenFirstActiveHint\":true,\"shards\":220," +
+        "\"unlockedCharacterIds\":[\"character.emberwright\"],\"metArchetypeIds\":[\"enemy.husk\"]," +
+        "\"locale\":\"fr\",\"finishedModeIds\":[\"mode.jungle\"],\"bestStageModeIds\":[\"mode.jungle\"]," +
+        "\"bestStages\":[12],\"selectedCharacterId\":\"character.ranger\",\"selectedModeId\":\"mode.jungle\"}";
 
     private static readonly ContentId Mode = new ContentId("mode.descent");
     private static readonly ContentId Character = new ContentId("character.oathbound");
@@ -327,7 +338,7 @@ public sealed class LocalJsonSaveStoreTests
         // one row that walks the entire path a player's loadout takes: the runner's table, the
         // recorder's read, the DTO's copy, the mirror's array, the file's bytes, and back through
         // all five into a live run's slots.
-        var slots = new[] { Bulwark, default(ContentId), Consecrate, default(ContentId) };
+        var slots = new[] { Bulwark, default(ContentId), Consecrate, default(ContentId), default(ContentId), default(ContentId) };
 
         Await(_store.SaveRun(Snapshot()));
 
@@ -406,7 +417,7 @@ public sealed class LocalJsonSaveStoreTests
             PlayerProfile.CurrentVersion,
             hapticsEnabled: false,
             seenFirstActiveHint: true,
-            shards: 220, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "")));
+            shards: 220, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default)));
 
         PlayerProfile? loaded = Result(_store.LoadProfile());
 
@@ -455,7 +466,7 @@ public sealed class LocalJsonSaveStoreTests
             PlayerProfile.CurrentVersion,
             hapticsEnabled: false,
             seenFirstActiveHint: false,
-            shards: 0, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "")));
+            shards: 0, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default)));
 
         Await(_store.ClearRun());
 
@@ -595,7 +606,7 @@ public sealed class LocalJsonSaveStoreTests
         // order. Asserting it here rather than only on SaveMigrations is the difference between "the
         // steps are correct" and "the steps are wired up", and ledger row 2's trap is precisely that
         // the second can be false while the first is true.
-        Assert.That(run.Version, Is.EqualTo(4));
+        Assert.That(run.Version, Is.EqualTo(8));
 
         // A v1 run was unlevelled by construction (rule 3). The mirror's `level = 1` initialiser is
         // what lets the document reach the constructor at all — a v1 file has no `level` key, and
@@ -645,7 +656,7 @@ public sealed class LocalJsonSaveStoreTests
         // unchanged from M2-13b; what changed is first that loading it became a migration rather
         // than a read (M3-09c), and now that the migration is three steps deep — and this is the
         // only place the steps and the code that calls them are tested together.
-        Assert.That(profile.Version, Is.EqualTo(4));
+        Assert.That(profile.Version, Is.EqualTo(5));
         Assert.That(profile.UnlockedCharacterIds, Is.EqualTo(new[] { Gravecaller }), "grandfathered.");
 
         // Haptics as before: the one v1 field is something the player chose and survives both steps.
@@ -672,7 +683,7 @@ public sealed class LocalJsonSaveStoreTests
         // every bump, and what used to be this row's subject is now a migration input — which is
         // exactly the transition a bump makes. `Fixture_V2Run_DecodesToTheExpectedSnapshot` made
         // the same move on the other format at M3-07b.
-        Assert.That(profile.Version, Is.EqualTo(4));
+        Assert.That(profile.Version, Is.EqualTo(5));
 
         // The document has no `shards` key at all, so this is the v2 → v3 step's answer read
         // through the real adapter rather than through the mirror's field initialiser: JsonUtility
@@ -694,7 +705,7 @@ public sealed class LocalJsonSaveStoreTests
 
         PlayerProfile profile = Result(_store.LoadProfile()).Value;
 
-        Assert.That(profile.Version, Is.EqualTo(4));
+        Assert.That(profile.Version, Is.EqualTo(5));
         Assert.That(profile.Shards, Is.EqualTo(220), "the banked total survives the step.");
         Assert.That(profile.UnlockedCharacterIds, Is.EqualTo(new[] { Gravecaller }), "and the Gravecaller is unlocked.");
         Assert.That(profile.MetArchetypeIds, Is.Empty);
@@ -704,25 +715,69 @@ public sealed class LocalJsonSaveStoreTests
     }
 
     [Test]
-    public void Store_WritesAV4ProfileLiteral()
+    public void Profile_V5_RoundTrips()
     {
+        var jungle = new ContentId("mode.jungle");
+        var ranger = new ContentId("character.ranger");
+
         Await(_store.SaveProfile(new PlayerProfile(
-            version: 4, hapticsEnabled: false, seenFirstActiveHint: true, shards: 220,
-            new[] { new ContentId("character.emberwright") }, new[] { new ContentId("enemy.husk") }, locale: "fr")));
+            version: 5, hapticsEnabled: false, seenFirstActiveHint: true, shards: 220,
+            new[] { new ContentId("character.emberwright") }, new[] { new ContentId("enemy.husk") }, locale: "fr",
+            new[] { jungle }, new[] { new ModeBest(jungle, 12) }, ranger, jungle)));
 
         string written = File.ReadAllText(
             Path.Combine(_directory, LocalJsonSaveStore.ProfileFileName));
 
-        // Byte for byte, and the three new keys flat on the end (rule 7). A field renamed,
-        // reordered or added changes this text.
-        Assert.That(written, Is.EqualTo(V4Profile));
+        // Byte for byte, and the five new keys flat on the end. A field renamed, reordered or
+        // added changes this text.
+        Assert.That(written, Is.EqualTo(V5Profile));
 
-        // And it reads back as written: the round trip of every one of the seven.
+        // And it reads back as written: the round trip of every one of the eleven.
         PlayerProfile loaded = Result(_store.LoadProfile()).Value;
 
+        Assert.That(loaded.Version, Is.EqualTo(5));
         Assert.That(loaded.UnlockedCharacterIds, Is.EqualTo(new[] { new ContentId("character.emberwright") }));
         Assert.That(loaded.MetArchetypeIds, Is.EqualTo(new[] { new ContentId("enemy.husk") }));
         Assert.That(loaded.Locale, Is.EqualTo("fr"));
+        Assert.That(loaded.FinishedModeIds, Is.EqualTo(new[] { jungle }));
+        Assert.That(loaded.BestStage(jungle), Is.EqualTo(12));
+        Assert.That(loaded.SelectedCharacterId, Is.EqualTo(ranger));
+        Assert.That(loaded.SelectedModeId, Is.EqualTo(jungle));
+    }
+
+    [Test]
+    public void Store_ReadsTheV4ProfileLiteral()
+    {
+        File.WriteAllText(Path.Combine(_directory, LocalJsonSaveStore.ProfileFileName), V4Profile);
+
+        PlayerProfile profile = Result(_store.LoadProfile()).Value;
+
+        Assert.That(profile.Version, Is.EqualTo(5));
+        Assert.That(profile.Shards, Is.EqualTo(220));
+        Assert.That(profile.UnlockedCharacterIds, Is.EqualTo(new[] { new ContentId("character.emberwright") }));
+        Assert.That(profile.Locale, Is.EqualTo("fr"));
+        Assert.That(profile.FinishedModeIds, Is.Empty);
+        Assert.That(profile.BestStages, Is.Empty);
+        Assert.That(profile.SelectedModeId, Is.EqualTo(default(ContentId)));
+    }
+
+    [Test]
+    public void Store_AMalformedBestRowIsDroppedNotFatal()
+    {
+        // Stage 0, a repeat, and a stray id: each costs its row, never the Shards beside it.
+        File.WriteAllText(
+            Path.Combine(_directory, LocalJsonSaveStore.ProfileFileName),
+            "{\"version\":5,\"hapticsEnabled\":true,\"seenFirstActiveHint\":false,\"shards\":900," +
+            "\"finishedModeIds\":[\"mode.jungle\",\"mode.jungle\"]," +
+            "\"bestStageModeIds\":[\"mode.jungle\",\"mode.jungle\",\"mode.desert\",\"Not An Id\"]," +
+            "\"bestStages\":[7,9,0,3]}");
+
+        PlayerProfile profile = Result(_store.LoadProfile()).Value;
+
+        Assert.That(profile.Shards, Is.EqualTo(900));
+        Assert.That(profile.FinishedModeIds, Is.EqualTo(new[] { new ContentId("mode.jungle") }));
+        Assert.That(profile.BestStages, Has.Count.EqualTo(1));
+        Assert.That(profile.BestStage(new ContentId("mode.jungle")), Is.EqualTo(7));
     }
 
     [Test]
@@ -771,7 +826,7 @@ public sealed class LocalJsonSaveStoreTests
         // **v4, because this literal is the input to a two-step walk as of M6-01b.** The document is
         // unchanged from M3-01b; what changed is first that loading it became a migration rather
         // than a read, and now that the migration runs a second step over the top.
-        Assert.That(run.Version, Is.EqualTo(4));
+        Assert.That(run.Version, Is.EqualTo(8));
         Assert.That(run.Level, Is.EqualTo(7));
         Assert.That(run.Xp, Is.EqualTo(33.5f));
         Assert.That(run.PendingLevelUps, Is.EqualTo(1));
@@ -808,7 +863,7 @@ public sealed class LocalJsonSaveStoreTests
 
         // **v4, because this literal is now the v3 → v4 step's input.** The document is unchanged
         // from M3-07b; what changed is that loading it is a migration rather than a read.
-        Assert.That(run.Version, Is.EqualTo(4));
+        Assert.That(run.Version, Is.EqualTo(8));
 
         // A v3 run had no economy by construction — none of GD §15's or §13's mechanics existed —
         // so its v4 form is a fresh economy and three empty lists. The document has none of the
@@ -821,7 +876,7 @@ public sealed class LocalJsonSaveStoreTests
         // move a button out from under the thumb that had learned it (rule 1).
         Assert.That(
             run.ManualSkillIds,
-            Is.EqualTo(new[] { Bulwark, default(ContentId), Consecrate, default(ContentId) }));
+            Is.EqualTo(new[] { Bulwark, default(ContentId), Consecrate, default(ContentId), default(ContentId), default(ContentId) }));
 
         // And the v1 and v2 halves of the document are still read the same way, which is the part a
         // bump is most likely to break by shifting a field.
@@ -847,7 +902,7 @@ public sealed class LocalJsonSaveStoreTests
 
         RunSnapshot run = Result(_store.LoadRun()).Value;
 
-        Assert.That(run.Version, Is.EqualTo(4));
+        Assert.That(run.Version, Is.EqualTo(8));
         Assert.That(
             run.Economy.Essence,
             Is.Zero,
@@ -862,7 +917,7 @@ public sealed class LocalJsonSaveStoreTests
         RunSnapshot run = Result(_store.LoadRun()).Value;
 
         // No migration ran: this is what the build writes, read back.
-        Assert.That(run.Version, Is.EqualTo(4));
+        Assert.That(run.Version, Is.EqualTo(8));
 
         // **The five scalars and the three lists, each a value no step could have produced.** The
         // step writes zeroes and empties, so every one of these assertions fails the day the mirror
@@ -880,7 +935,7 @@ public sealed class LocalJsonSaveStoreTests
         // bump is most likely to break by shifting a field.
         Assert.That(
             run.ManualSkillIds,
-            Is.EqualTo(new[] { Bulwark, default(ContentId), Consecrate, default(ContentId) }));
+            Is.EqualTo(new[] { Bulwark, default(ContentId), Consecrate, default(ContentId), default(ContentId), default(ContentId) }));
 
         Assert.That(run.Level, Is.EqualTo(7));
         Assert.That(run.TakenNodeIds, Is.EqualTo(new[] { Bulwark, Consecrate }));
@@ -917,15 +972,15 @@ public sealed class LocalJsonSaveStoreTests
 
         // No migration ran, so the four scalars are still the document's own — which is what makes
         // this a row about the arrays rather than about the step.
-        Assert.That(run.Version, Is.EqualTo(4));
+        Assert.That(run.Version, Is.EqualTo(8));
         Assert.That(run.Economy.Essence, Is.EqualTo(317));
     }
 
     [Test]
-    public void Fixture_V4Run_IsWhatThisBuildWrites()
+    public void Fixture_V5Run_IsWhatThisBuildWrites()
     {
         Await(_store.SaveRun(new RunSnapshot(
-            version: 4,
+            version: 5,
             Mode,
             Character,
             seed: -20260912,
@@ -939,7 +994,7 @@ public sealed class LocalJsonSaveStoreTests
             xp: 33.5f,
             pendingLevelUps: 1,
             takenNodeIds: new[] { Bulwark, Consecrate },
-            manualSkillIds: new[] { Bulwark, default(ContentId), Consecrate, default(ContentId) },
+            manualSkillIds: new[] { Bulwark, default(ContentId), Consecrate, default(ContentId), default(ContentId), default(ContentId) },
             economy: new RunEconomy(317, 42.5f, 2, 1, claimed: true),
             banishedNodeIds: new[] { Reprisal },
             pactedNodeIds: new[] { Consecrate },
@@ -961,7 +1016,9 @@ public sealed class LocalJsonSaveStoreTests
         // **Re-pointed once, at M6-11b's re-cut**, from V4Run to V4RunClaimed: the shape did change
         // — one key — and the version did not, which M6-01b licensed until `m6` was tagged. V4Run
         // was not edited to match; it is now the pre-re-cut document the next row reads.
-        Assert.That(written, Is.EqualTo(V4RunClaimed));
+        string expected = V4RunClaimed.Replace("\"version\":4", "\"version\":5")
+            .Replace("\"\"],\"essence\"", "\"\",\"\",\"\"],\"essence\"");
+        Assert.That(written, Is.EqualTo(expected));
     }
 
     [Test]
@@ -981,7 +1038,7 @@ public sealed class LocalJsonSaveStoreTests
         Assert.That(run.Economy.Veilrot, Is.EqualTo(42.5f), "the meter as written.");
 
         // No migration ran, and no step was needed: the version is the same four.
-        Assert.That(run.Version, Is.EqualTo(4));
+        Assert.That(run.Version, Is.EqualTo(8));
         Assert.That(run.Economy.Essence, Is.EqualTo(317));
     }
 
@@ -1054,7 +1111,7 @@ public sealed class LocalJsonSaveStoreTests
             xp: 33.5f,
             pendingLevelUps: 1,
             takenNodeIds: new[] { Bulwark, Consecrate },
-            manualSkillIds: new[] { Bulwark, default(ContentId), Consecrate, default(ContentId) },
+            manualSkillIds: new[] { Bulwark, default(ContentId), Consecrate, default(ContentId), default(ContentId), default(ContentId) },
             economy: economy ?? new RunEconomy(317, 42.5f, 2, 1),
             banishedNodeIds: new[] { Reprisal },
             pactedNodeIds: new[] { Consecrate },

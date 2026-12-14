@@ -1,3 +1,4 @@
+using System;
 using System.Numerics;
 using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
@@ -26,7 +27,7 @@ namespace Soulvail.Core.Ai;
 /// fresh one per spawn would allocate and leave the old one wired to a stat nobody owns.
 /// </para>
 /// <para>
-/// <b>A recycled agent forgets everything, and <see cref="Initialise"/> is where.</b> All three of
+/// <b>A recycled agent forgets everything, and <see cref="Initialise"/> is where.</b> All four of
 /// its stats are wiped with <c>Stat.RemoveAll()</c> — the no-argument overload — before they are
 /// re-based, so an agent handed back out cannot arrive wearing the previous life's depth scaling
 /// (M2-03) or, later, the previous life's Elite affixes (M7-02) and player-inflicted debuffs (M3).
@@ -59,6 +60,9 @@ public sealed class EnemyAgent
         // times, and Initialise re-bases these two exactly as it re-bases MaxHp.
         MoveSpeed = new Stat(spec.MoveSpeed);
         ContactDamage = new Stat(spec.ContactDamage);
+        DamageTaken = new Stat(1f);
+
+        CrowdControl = new CrowdControl(MoveSpeed);
 
         Blackboard = new EnemyBlackboard();
 
@@ -104,6 +108,22 @@ public sealed class EnemyAgent
     /// depth, which is an acceptance check against d(n) rather than a clamp here (M2-15).
     /// </remarks>
     public Stat ContactDamage { get; }
+
+    /// <summary>Multiplier applied to every incoming hit before Health sees it; base 1.</summary>
+    public Stat DamageTaken { get; }
+
+    internal Vector3? PendingBoltLanding { get; set; }
+
+    internal float BoltDamage { get; set; }
+
+    /// <summary>
+    /// Its stun, root and slow timers (MK-06a). Stable across recycling; cleared by
+    /// <see cref="Initialise"/>. Written through <c>EnemySystem</c>, never by a behaviour.
+    /// </summary>
+    public CrowdControl CrowdControl { get; }
+
+    /// <summary>Its poison stacks and pulse clock (ST-03a). Stable across recycling; cleared by <see cref="Initialise"/>.</summary>
+    public Poison Poison { get; } = new();
 
     /// <summary>Its perception and working memory. The instance is stable across recycling.</summary>
     public EnemyBlackboard Blackboard { get; }
@@ -179,6 +199,28 @@ public sealed class EnemyAgent
     /// </remarks>
     internal float DiedAt { get; set; } = float.NegativeInfinity;
 
+    private int[] _brood;
+    private int _broodCount;
+
+    public bool BroodPending => BroodBurstAt < float.PositiveInfinity;
+
+    internal float BroodBurstAt { get; set; }
+
+    public ReadOnlySpan<int> Brood => new ReadOnlySpan<int>(_brood, 0, _broodCount);
+
+    internal Vector2 BroodFacing { get; set; }
+
+    internal void AddBroodChild(int id)
+    {
+        _brood[_broodCount++] = id;
+    }
+
+    /// <summary>
+    /// Run time at which a neighbour's chain blast kills it, or positive infinity while unlit
+    /// (JG-21d). Set once by <c>EnemySystem</c>'s explosion, burned by its tick.
+    /// </summary>
+    public float ChainFuseAt { get; internal set; } = float.PositiveInfinity;
+
     /// <summary>
     /// Whether damage can land on it right now. True for everything in M1 — the first archetype
     /// that lowers it is the Warden, whose front shield blocks all damage (GD §8.1, M7-01) — and
@@ -188,7 +230,36 @@ public sealed class EnemyAgent
     public bool IsVulnerable { get; internal set; }
 
     /// <summary>
-    /// Establishes a fresh agent: a new id, an archetype, a position, three stats wiped and
+    /// Whether its death banks <see cref="EnemySpec.XpValue"/>. True for every body but a boss's
+    /// summon — lowered by <c>EnemySystem.SpawnSummon</c>, because a boss's adds pay no experience
+    /// (owner ruling, 2026-10-31, every boss). A summon still counts as a kill.
+    /// </summary>
+    public bool PaysXp { get; internal set; }
+
+    internal ArraySegment<int> XpShares { get; set; }
+
+    /// <summary>
+    /// True only for a body <c>EnemySystem.SpawnSummon</c> made, this life: a boss's add. When any boss
+    /// dies, every living summon dies with it (JG-26d). Cleared by <c>Initialise</c>, so a pooled body
+    /// a wave reuses is not a summon.
+    /// </summary>
+    public bool IsSummon { get; internal set; }
+
+    internal HierophantBehaviour EscortOwner { get; set; }
+    internal bool IsWarding => EscortOwner?.IsWardPriest(Id) == true;
+    internal bool IsHealingEscort => EscortOwner?.IsHealingPriest(Id) == true;
+
+    /// <summary>
+    /// A stalker gone hidden: no auto-aim, skill or focus selects it, though anything that reaches it
+    /// still hurts it (JG-22a rule 5). False on every other kind and on the dead.
+    /// </summary>
+    public bool IsHidden { get; internal set; }
+
+    /// <summary>Run seconds until which damage keeps it from hiding (JG-22a rule 6).</summary>
+    internal float RevealedUntil { get; set; } = float.NegativeInfinity;
+
+    /// <summary>
+    /// Establishes a fresh agent: a new id, an archetype, a position, four stats wiped and
     /// re-based to that archetype, full health and a blank blackboard.
     /// </summary>
     /// <remarks>
@@ -203,18 +274,30 @@ public sealed class EnemyAgent
         Position = position;
         Velocity = Vector3.Zero;
         IsVulnerable = true;
+        PaysXp = true;
+        XpShares = default;
+        IsSummon = false;
+        EscortOwner = null;
+        IsHidden = false;
+        RevealedUntil = float.NegativeInfinity;
 
         // Back to "has never died", so a recycled agent cannot inherit the previous life's death
         // stamp and be swept the moment it spawns.
         DiedAt = float.NegativeInfinity;
+        ChainFuseAt = float.PositiveInfinity;
+        BroodBurstAt = float.PositiveInfinity;
+        BroodFacing = Vector2.UnitY;
+        _broodCount = 0;
+
+        if (spec.Brood != null)
+        {
+            _brood ??= new int[BroodSpec.MaxCount];
+        }
 
         Blackboard.Reset();
+        PendingBoltLanding = null;
+        BoltDamage = spec.Shine?.BoltDamage ?? 0f;
 
-        // After the blackboard, and the order is load-bearing the same way the two health lines
-        // below are: a behaviour's Reset clears StateTimer, and doing it before Blackboard.Reset
-        // would simply have that clear it again — harmless today, and exactly the kind of ordering
-        // that stops being harmless the first time a behaviour remembers something Reset does not.
-        //
         // Kept when the kind still matches and rebuilt when it does not (rule 4). The `as` is what
         // asks that question without a second field to keep in step: an agent coming back as the
         // archetype it just was finds its own behaviour and pays nothing, and one whose archetype
@@ -226,6 +309,15 @@ public sealed class EnemyAgent
             EnemyBehaviourKind.Chaser => Behaviour as ChaserBehaviour ?? new ChaserBehaviour(this),
             EnemyBehaviourKind.Spitter => Behaviour as SpitterBehaviour ?? new SpitterBehaviour(this),
             EnemyBehaviourKind.Bloater => Behaviour as BloaterBehaviour ?? new BloaterBehaviour(this),
+            EnemyBehaviourKind.Lunger => Behaviour as LungerBehaviour ?? new LungerBehaviour(this),
+            EnemyBehaviourKind.Shaman => Behaviour as ShamanBehaviour ?? new ShamanBehaviour(this),
+            EnemyBehaviourKind.Bulwark => Behaviour as BulwarkBehaviour ?? new BulwarkBehaviour(this),
+            EnemyBehaviourKind.Stalker => Behaviour as StalkerBehaviour ?? new StalkerBehaviour(this),
+            EnemyBehaviourKind.Thornweaver => Behaviour as ThornweaverBehaviour ?? new ThornweaverBehaviour(this),
+            EnemyBehaviourKind.Antlion => Behaviour as AntlionBehaviour ?? new AntlionBehaviour(this),
+            EnemyBehaviourKind.Cobra => Behaviour as CobraBehaviour ?? new CobraBehaviour(this),
+            EnemyBehaviourKind.StormCaller => Behaviour as StormCallerBehaviour ?? new StormCallerBehaviour(this),
+            EnemyBehaviourKind.Vulture => Behaviour as VultureBehaviour ?? new VultureBehaviour(this),
 
             // Boss falls through to null on purpose, and it is the one kind that does so while
             // meaning something. A BossBehaviour cannot be built from an EnemySpec — it needs the
@@ -236,18 +328,21 @@ public sealed class EnemyAgent
             _ => null,
         };
 
-        // Reset whatever survived: a behaviour left mid-telegraph would come back mid-telegraph.
-        Behaviour?.Reset();
-
         // Ledger row 2, and the whole of its answer. Every modifier goes, whoever put it there:
         // this agent may have died at stage 40 wearing DepthScaling's three PercentMults, and it
         // is about to be handed back out as a fresh Husk at whatever depth the arena is on now.
         // Wiped *before* the re-basing below rather than after, so nothing is ever briefly true —
         // and with the no-argument overload rather than a list of known sources, because a list is
         // what gets one entry short the first time something else buffs an enemy (Stat.RemoveAll).
+        // The previous life's stun, root and slow, silently (MK-06a rule 8) — and before the wipe
+        // below, so its slow modifier is taken off by its own source rather than swept.
+        CrowdControl.Reset();
+        Poison.Reset();
+
         Health.MaxHp.RemoveAll();
         MoveSpeed.RemoveAll();
         ContactDamage.RemoveAll();
+        DamageTaken.RemoveAll();
 
         MoveSpeed.Base = spec.MoveSpeed;
         ContactDamage.Base = spec.ContactDamage;
@@ -257,6 +352,9 @@ public sealed class EnemyAgent
         // archetype's hit points — a Husk arriving with a Warden's 90.
         Health.MaxHp.Base = spec.MaxHp;
         Health.Reset();
+
+        // After the blackboard and health resets: the vulture starts this life invulnerable.
+        Behaviour?.Reset();
 
         // Seeded after Health.Reset, and the order is load-bearing again: Blackboard.Reset zeroed
         // these two, and a zero HP fraction does not read as "not filled in yet" — it reads as

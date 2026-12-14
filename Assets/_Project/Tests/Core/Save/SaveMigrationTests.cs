@@ -70,7 +70,7 @@ public sealed class SaveMigrationTests
     }
 
     [Test]
-    public void Gate_AcceptsOneToFourRefusesFive()
+    public void Gate_AcceptsOneToEightRefusesNine()
     {
         // The numbers written out, which the four rows around this one deliberately cannot say:
         // they are all phrased against CurrentVersion, so they would keep passing unchanged if the
@@ -81,17 +81,21 @@ public sealed class SaveMigrationTests
         Assert.That(SaveMigrations.CanReadRun(2), Is.True, "and so are v2 ones.");
         Assert.That(SaveMigrations.CanReadRun(3), Is.True, "and so are v3 ones.");
         Assert.That(SaveMigrations.CanReadRun(4), Is.True);
-        Assert.That(SaveMigrations.CanReadRun(5), Is.False);
+        Assert.That(SaveMigrations.CanReadRun(5), Is.True);
+        Assert.That(SaveMigrations.CanReadRun(6), Is.True);
+        Assert.That(SaveMigrations.CanReadRun(7), Is.True);
+        Assert.That(SaveMigrations.CanReadRun(8), Is.True);
+        Assert.That(SaveMigrations.CanReadRun(9), Is.False);
 
         Assert.That(SaveMigrations.OldestSupportedRunVersion, Is.EqualTo(1));
-        Assert.That(RunSnapshot.CurrentVersion, Is.EqualTo(4));
+        Assert.That(RunSnapshot.CurrentVersion, Is.EqualTo(8));
 
         // And a version above the current one is refused at the gate *and* at the migration, which
         // are two different answers a downgraded build has to get right: reading a v5 document as
         // though the fields it does not know were absent would silently delete them on the next
         // write. `ProfileGate_AcceptsOneToFourRefusesFive`'s pairing, for this format.
         Assert.Throws<NotSupportedException>(
-            () => SaveMigrations.MigrateRun(5, SnapshotAt(RunSnapshot.CurrentVersion)));
+            () => SaveMigrations.MigrateRun(9, SnapshotAt(RunSnapshot.CurrentVersion)));
     }
 
     [Test]
@@ -155,7 +159,7 @@ public sealed class SaveMigrationTests
             xp: 99f,
             pendingLevelUps: 2,
             takenNodeIds: new[] { Bulwark },
-            manualSkillIds: new[] { Bulwark, default(ContentId), Consecrate, default(ContentId) },
+            manualSkillIds: new[] { Bulwark, default(ContentId), Consecrate, default(ContentId), default(ContentId), default(ContentId) },
             economy: new RunEconomy(500, 42.5f, 3, 2),
             banishedNodeIds: new[] { Bulwark },
             pactedNodeIds: new[] { Consecrate },
@@ -167,7 +171,7 @@ public sealed class SaveMigrationTests
         // what a chain whose later steps read `decoded` instead of `current` would produce, and
         // landing at 4 with an earlier step's fields unwritten is what one whose steps ran out of
         // order would — so this single number is load-bearing three times over.
-        Assert.That(migrated.Version, Is.EqualTo(4));
+        Assert.That(migrated.Version, Is.EqualTo(8));
 
         // A v1 run was unlevelled by construction, so its v2 form is the opening state of a run.
         Assert.That(migrated.Level, Is.EqualTo(1));
@@ -207,7 +211,7 @@ public sealed class SaveMigrationTests
     }
 
     [Test]
-    public void Migrate_V4_IsIdentity()
+    public void Migrate_V6_IsIdentity()
     {
         // **Renamed from Migrate_V3_IsIdentity rather than joined by a second row**: identity is a
         // property of the *current* version, so it moves up with every bump and there is only ever
@@ -219,7 +223,7 @@ public sealed class SaveMigrationTests
             xp: 33.5f,
             pendingLevelUps: 1,
             takenNodeIds: new[] { Bulwark, Consecrate },
-            manualSkillIds: new[] { Bulwark, default(ContentId), Consecrate, default(ContentId) },
+            manualSkillIds: new[] { Bulwark, default(ContentId), Consecrate, default(ContentId), default(ContentId), default(ContentId) },
             economy: new RunEconomy(317, 42.5f, 2, 1),
             banishedNodeIds: new[] { Reprisal },
             pactedNodeIds: new[] { Consecrate },
@@ -246,7 +250,7 @@ public sealed class SaveMigrationTests
         // 1 exists to refuse, and it would be invisible in a fixture whose slots were contiguous.
         Assert.That(
             migrated.ManualSkillIds,
-            Is.EqualTo(new[] { Bulwark, default(ContentId), Consecrate, default(ContentId) }));
+            Is.EqualTo(new[] { Bulwark, default(ContentId), Consecrate, default(ContentId), default(ContentId), default(ContentId) }));
 
         Assert.That(migrated.Version, Is.EqualTo(original.Version));
         Assert.That(migrated.ModeId, Is.EqualTo(original.ModeId));
@@ -262,6 +266,104 @@ public sealed class SaveMigrationTests
         Assert.That(migrated.PlayerShield, Is.EqualTo(original.PlayerShield));
         Assert.That(migrated.RunTime, Is.EqualTo(original.RunTime));
         Assert.That(migrated.WrittenAt, Is.EqualTo(original.WrittenAt));
+    }
+
+    [Test]
+    public void Migrate_ThirdAxe_BecomesSwiftHands()
+    {
+        // BT-01 rule 7: the node kept its place in the tree and changed its id, so a v5 run that
+        // took it, slotted it, banished or pacted it loads holding Swift Hands everywhere instead.
+        var thirdAxe = new ContentId("skill.beastmaster.third-axe");
+        var swiftHands = new ContentId("skill.beastmaster.swift-hands");
+        RunSnapshot decoded = SnapshotAt(
+            5,
+            takenNodeIds: new[] { Bulwark, thirdAxe },
+            manualSkillIds: new[] { thirdAxe, default(ContentId), Consecrate, default(ContentId), default(ContentId), default(ContentId) },
+            banishedNodeIds: new[] { thirdAxe },
+            pactedNodeIds: new[] { Reprisal, thirdAxe },
+            ordealIds: new[] { Thinblood });
+
+        RunSnapshot migrated = SaveMigrations.MigrateRun(5, decoded);
+
+        Assert.That(migrated.Version, Is.EqualTo(8));
+        Assert.That(migrated.TakenNodeIds, Is.EqualTo(new[] { Bulwark, swiftHands }));
+        Assert.That(
+            migrated.ManualSkillIds,
+            Is.EqualTo(new[] { swiftHands, default(ContentId), Consecrate, default(ContentId), default(ContentId), default(ContentId) }));
+        Assert.That(migrated.BanishedNodeIds, Is.EqualTo(new[] { swiftHands }));
+        Assert.That(migrated.PactedNodeIds, Is.EqualTo(new[] { Reprisal, swiftHands }));
+        Assert.That(migrated.OrdealIds, Is.EqualTo(new[] { Thinblood }));
+        Assert.That(migrated.Level, Is.EqualTo(decoded.Level));
+        Assert.That(migrated.Seed, Is.EqualTo(decoded.Seed));
+    }
+
+    [Test]
+    public void Migrate_StampedeRanks_BecomeFrenzy()
+    {
+        // BT-06b rule 6: Frenzy took Stampede's slot rank for rank, so a v6 run holding Stampede
+        // ranks anywhere loads holding the same Frenzy ranks; every other id is left alone.
+        ContentId[] stampede =
+        {
+            new("skill.packleader.stampede"), new("skill.packleader.stampede-2"), new("skill.packleader.stampede-3"),
+        };
+        ContentId[] frenzy =
+        {
+            new("skill.packleader.frenzy"), new("skill.packleader.frenzy-2"), new("skill.packleader.frenzy-3"),
+        };
+        RunSnapshot decoded = SnapshotAt(
+            6,
+            takenNodeIds: new[] { Bulwark, stampede[0], stampede[1], stampede[2] },
+            manualSkillIds: new[] { stampede[0], default(ContentId), Consecrate, default(ContentId), default(ContentId), default(ContentId) },
+            banishedNodeIds: new[] { stampede[2] },
+            pactedNodeIds: new[] { Reprisal, stampede[0] },
+            ordealIds: new[] { Thinblood });
+
+        RunSnapshot migrated = SaveMigrations.MigrateRun(6, decoded);
+
+        Assert.That(migrated.Version, Is.EqualTo(8));
+        Assert.That(migrated.TakenNodeIds, Is.EqualTo(new[] { Bulwark, frenzy[0], frenzy[1], frenzy[2] }));
+        Assert.That(
+            migrated.ManualSkillIds,
+            Is.EqualTo(new[] { frenzy[0], default(ContentId), Consecrate, default(ContentId), default(ContentId), default(ContentId) }));
+        Assert.That(migrated.BanishedNodeIds, Is.EqualTo(new[] { frenzy[2] }));
+        Assert.That(migrated.PactedNodeIds, Is.EqualTo(new[] { Reprisal, frenzy[0] }));
+        Assert.That(migrated.OrdealIds, Is.EqualTo(new[] { Thinblood }));
+        Assert.That(migrated.Level, Is.EqualTo(decoded.Level));
+    }
+
+    [Test]
+    public void Migrate_PackTacticsRanks_BecomeBoar()
+    {
+        // BT-07b rule 5: Boar took Pack Tactics' slot rank for rank, so a v7 run holding Pack
+        // Tactics ranks anywhere loads holding the same Boar ranks; every other id is left alone.
+        ContentId[] tactics =
+        {
+            new("skill.packleader.pack-tactics"), new("skill.packleader.pack-tactics-2"),
+            new("skill.packleader.pack-tactics-3"),
+        };
+        ContentId[] boar =
+        {
+            new("skill.packleader.boar"), new("skill.packleader.boar-2"), new("skill.packleader.boar-3"),
+        };
+        RunSnapshot decoded = SnapshotAt(
+            7,
+            takenNodeIds: new[] { Bulwark, tactics[0], tactics[1], tactics[2] },
+            manualSkillIds: new[] { tactics[0], default(ContentId), Consecrate, default(ContentId), default(ContentId), default(ContentId) },
+            banishedNodeIds: new[] { tactics[2] },
+            pactedNodeIds: new[] { Reprisal, tactics[0] },
+            ordealIds: new[] { Thinblood });
+
+        RunSnapshot migrated = SaveMigrations.MigrateRun(7, decoded);
+
+        Assert.That(migrated.Version, Is.EqualTo(8));
+        Assert.That(migrated.TakenNodeIds, Is.EqualTo(new[] { Bulwark, boar[0], boar[1], boar[2] }));
+        Assert.That(
+            migrated.ManualSkillIds,
+            Is.EqualTo(new[] { boar[0], default(ContentId), Consecrate, default(ContentId), default(ContentId), default(ContentId) }));
+        Assert.That(migrated.BanishedNodeIds, Is.EqualTo(new[] { boar[2] }));
+        Assert.That(migrated.PactedNodeIds, Is.EqualTo(new[] { Reprisal, boar[0] }));
+        Assert.That(migrated.OrdealIds, Is.EqualTo(new[] { Thinblood }));
+        Assert.That(migrated.Level, Is.EqualTo(decoded.Level));
     }
 
     [Test]
@@ -283,7 +385,7 @@ public sealed class SaveMigrationTests
 
         // **4 rather than 3 as of M6-01b**: a v2 document walks the v2 → v3 step this row is about
         // and then the v3 → v4 one, which is what a chain being a chain means.
-        Assert.That(migrated.Version, Is.EqualTo(4));
+        Assert.That(migrated.Version, Is.EqualTo(8));
 
         // A v2 run had no loadout by construction, so its v3 form is four empty slots — every skill
         // on Auto, which is also CC §6.1's default (rule 5).
@@ -322,7 +424,7 @@ public sealed class SaveMigrationTests
             xp: 33.5f,
             pendingLevelUps: 1,
             takenNodeIds: new[] { Bulwark, Consecrate },
-            manualSkillIds: new[] { Bulwark, default(ContentId), Consecrate, default(ContentId) },
+            manualSkillIds: new[] { Bulwark, default(ContentId), Consecrate, default(ContentId), default(ContentId), default(ContentId) },
             economy: new RunEconomy(500, 42.5f, 3, 2),
             banishedNodeIds: new[] { Reprisal },
             pactedNodeIds: new[] { Consecrate },
@@ -330,7 +432,7 @@ public sealed class SaveMigrationTests
 
         RunSnapshot migrated = SaveMigrations.MigrateRun(3, decoded);
 
-        Assert.That(migrated.Version, Is.EqualTo(4));
+        Assert.That(migrated.Version, Is.EqualTo(8));
 
         // A v3 run had no economy by construction — none of the mechanics existed — so its v4 form
         // is `default(RunEconomy)` and three empty lists, which is the opening state of a fresh run
@@ -354,7 +456,7 @@ public sealed class SaveMigrationTests
         Assert.That(migrated.TakenNodeIds, Is.EqualTo(new[] { Bulwark, Consecrate }));
         Assert.That(
             migrated.ManualSkillIds,
-            Is.EqualTo(new[] { Bulwark, default(ContentId), Consecrate, default(ContentId) }),
+            Is.EqualTo(new[] { Bulwark, default(ContentId), Consecrate, default(ContentId), default(ContentId), default(ContentId) }),
             "The hole included: a step that compacted the slots is the silent re-bind M3-07a refuses.");
 
         Assert.That(migrated.ModeId, Is.EqualTo(decoded.ModeId));
@@ -413,7 +515,7 @@ public sealed class SaveMigrationTests
             version++)
         {
             var profile = new PlayerProfile(
-                version, hapticsEnabled: false, seenFirstActiveHint: false, shards: 0, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "");
+                version, hapticsEnabled: false, seenFirstActiveHint: false, shards: 0, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default);
 
             PlayerProfile migrated = SaveMigrations.MigrateProfile(version, profile);
 
@@ -434,7 +536,7 @@ public sealed class SaveMigrationTests
     }
 
     [Test]
-    public void ProfileGate_AcceptsOneToFourRefusesFive()
+    public void ProfileGate_AcceptsOneToFiveRefusesSix()
     {
         // The numbers written out, which the row above deliberately cannot say: it is phrased
         // against CurrentVersion throughout, so it would keep passing unchanged if the floor were
@@ -445,24 +547,25 @@ public sealed class SaveMigrationTests
         Assert.That(SaveMigrations.CanReadProfile(2), Is.True, "and so are v2 ones.");
         Assert.That(SaveMigrations.CanReadProfile(3), Is.True, "and v3, which is every install since m4.");
         Assert.That(SaveMigrations.CanReadProfile(4), Is.True);
+        Assert.That(SaveMigrations.CanReadProfile(5), Is.True);
 
         Assert.That(SaveMigrations.OldestSupportedProfileVersion, Is.EqualTo(1));
-        Assert.That(PlayerProfile.CurrentVersion, Is.EqualTo(4));
+        Assert.That(PlayerProfile.CurrentVersion, Is.EqualTo(5));
 
         // And the two formats still version independently: they read 4 and 4 as of M6-09a, which
         // is a coincidence of arithmetic again rather than a rule — M6-01b bumped the run alone and
         // this task bumps the profile alone.
-        Assert.That(RunSnapshot.CurrentVersion, Is.EqualTo(4));
+        Assert.That(RunSnapshot.CurrentVersion, Is.EqualTo(8));
     }
 
     [Test]
     public void Migrate_RefusesAVersionAboveThis()
     {
-        // A downgraded build must refuse a v5 document at the gate *and* at the migration: reading
+        // A downgraded build must refuse a v6 document at the gate *and* at the migration: reading
         // it as though the fields it does not know were absent would silently delete them on the
         // next write. A throw rather than a null, because by there the caller has asked the gate.
-        Assert.That(SaveMigrations.CanReadProfile(5), Is.False);
-        Assert.Throws<NotSupportedException>(() => SaveMigrations.MigrateProfile(5, PlayerProfile.Default));
+        Assert.That(SaveMigrations.CanReadProfile(6), Is.False);
+        Assert.Throws<NotSupportedException>(() => SaveMigrations.MigrateProfile(6, PlayerProfile.Default));
     }
 
     [Test]
@@ -473,13 +576,13 @@ public sealed class SaveMigrationTests
         // "the input happened to be that" (M3-01b rule 3's shape, on the other format).
         var decoded = new PlayerProfile(
             1, hapticsEnabled: false, seenFirstActiveHint: true, shards: 999,
-            new[] { Emberwright }, new[] { Husk }, locale: "fr");
+            new[] { Emberwright }, new[] { Husk }, locale: "fr", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default);
 
         PlayerProfile migrated = SaveMigrations.MigrateProfile(1, decoded);
 
-        // v4 from a v1 input: the chain, now three steps. Landing anywhere short of 4 is a step
+        // v5 from a v1 input: the chain, now four steps. Landing anywhere short of 5 is a step
         // reading `decoded` instead of `current`, or a step missing.
-        Assert.That(migrated.Version, Is.EqualTo(4));
+        Assert.That(migrated.Version, Is.EqualTo(5));
 
         // The first step: no build that wrote v1 had a skill, so the callout cannot have been shown.
         Assert.That(migrated.SeenFirstActiveHint, Is.False, "a v1 document is a v1 document whatever it carries.");
@@ -505,11 +608,11 @@ public sealed class SaveMigrationTests
         // authority and writes its field regardless of what the mirror held, and an input that was
         // already zero could not tell that apart from a step that passed the field through.
         var decoded = new PlayerProfile(
-            2, hapticsEnabled: false, seenFirstActiveHint: true, shards: 999, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "");
+            2, hapticsEnabled: false, seenFirstActiveHint: true, shards: 999, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default);
 
         PlayerProfile migrated = SaveMigrations.MigrateProfile(2, decoded);
 
-        Assert.That(migrated.Version, Is.EqualTo(4), "through v3 and on to v4.");
+        Assert.That(migrated.Version, Is.EqualTo(5), "through v3 and v4 and on to v5.");
         Assert.That(
             migrated.Shards,
             Is.Zero,
@@ -529,11 +632,11 @@ public sealed class SaveMigrationTests
         // M4-05b rule 8's failure direction: a thing not written is data destroyed.
         var decoded = new PlayerProfile(
             3, hapticsEnabled: false, seenFirstActiveHint: true, shards: 650,
-            Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "");
+            Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default);
 
         PlayerProfile migrated = SaveMigrations.MigrateProfile(3, decoded);
 
-        Assert.That(migrated.Version, Is.EqualTo(4));
+        Assert.That(migrated.Version, Is.EqualTo(5));
         Assert.That(migrated.UnlockedCharacterIds, Is.EqualTo(new[] { Gravecaller }), "exactly the Gravecaller.");
         Assert.That(migrated.Shards, Is.EqualTo(650), "the banked total, as read.");
         Assert.That(migrated.MetArchetypeIds, Is.Empty);
@@ -549,7 +652,7 @@ public sealed class SaveMigrationTests
         // so grandfathering it would gate nothing in the only install that exists.
         var decoded = new PlayerProfile(
             3, hapticsEnabled: true, seenFirstActiveHint: false, shards: 650,
-            Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "");
+            Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default);
 
         PlayerProfile migrated = SaveMigrations.MigrateProfile(3, decoded);
 
@@ -559,18 +662,48 @@ public sealed class SaveMigrationTests
     }
 
     [Test]
-    public void Migrate_V4IsTheIdentity()
+    public void Migrate_V5IsTheIdentity()
     {
         // Identity is a property of the *current* version, so it moves up with every bump and there
         // is only ever one of it. Every field away from its default, and the lists holding what the
-        // v3 step would never write, so a step that ran when it should not have goes red.
+        // earlier steps would never write, so a step that ran when it should not have goes red.
+        var decoded = new PlayerProfile(
+            5, hapticsEnabled: false, seenFirstActiveHint: true, shards: 220,
+            new[] { Emberwright }, new[] { Husk }, locale: "fr",
+            new[] { Jungle }, new[] { new ModeBest(Jungle, 12) }, Emberwright, Jungle);
+
+        PlayerProfile migrated = SaveMigrations.MigrateProfile(5, decoded);
+
+        Assert.That(migrated.Version, Is.EqualTo(5));
+        Assert.That(migrated.HapticsEnabled, Is.False);
+        Assert.That(migrated.SeenFirstActiveHint, Is.True);
+        Assert.That(migrated.Shards, Is.EqualTo(220));
+        Assert.That(migrated.UnlockedCharacterIds, Is.EqualTo(new[] { Emberwright }));
+        Assert.That(migrated.MetArchetypeIds, Is.EqualTo(new[] { Husk }));
+        Assert.That(migrated.Locale, Is.EqualTo("fr"));
+        Assert.That(migrated.FinishedModeIds, Is.EqualTo(new[] { Jungle }));
+        Assert.That(migrated.BestStage(Jungle), Is.EqualTo(12));
+        Assert.That(migrated.SelectedCharacterId, Is.EqualTo(Emberwright));
+        Assert.That(migrated.SelectedModeId, Is.EqualTo(Jungle));
+    }
+
+    [Test]
+    public void Migrate_V4_AddsEmptyPlaces()
+    {
+        // Rule 5. Places and picks set on the v4 input, which no real v4 document can carry: the
+        // step is the authority and writes them empty, and every v4 field is kept as it was read.
         var decoded = new PlayerProfile(
             4, hapticsEnabled: false, seenFirstActiveHint: true, shards: 220,
-            new[] { Emberwright }, new[] { Husk }, locale: "fr");
+            new[] { Emberwright }, new[] { Husk }, locale: "fr",
+            new[] { Jungle }, new[] { new ModeBest(Jungle, 12) }, Emberwright, Jungle);
 
         PlayerProfile migrated = SaveMigrations.MigrateProfile(4, decoded);
 
-        Assert.That(migrated.Version, Is.EqualTo(4));
+        Assert.That(migrated.Version, Is.EqualTo(5));
+        Assert.That(migrated.FinishedModeIds, Is.Empty);
+        Assert.That(migrated.BestStages, Is.Empty);
+        Assert.That(migrated.SelectedCharacterId, Is.EqualTo(default(ContentId)));
+        Assert.That(migrated.SelectedModeId, Is.EqualTo(default(ContentId)));
         Assert.That(migrated.HapticsEnabled, Is.False);
         Assert.That(migrated.SeenFirstActiveHint, Is.True);
         Assert.That(migrated.Shards, Is.EqualTo(220));
@@ -579,9 +712,26 @@ public sealed class SaveMigrationTests
         Assert.That(migrated.Locale, Is.EqualTo("fr"));
     }
 
+    [Test]
+    public void Migrate_V1_ReachesV5()
+    {
+        var decoded = new PlayerProfile(
+            1, hapticsEnabled: false, seenFirstActiveHint: false, shards: 0,
+            Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "",
+            Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default);
+
+        PlayerProfile migrated = SaveMigrations.MigrateProfile(1, decoded);
+
+        Assert.That(migrated.Version, Is.EqualTo(5));
+        Assert.That(migrated.FinishedModeIds, Is.Empty);
+        Assert.That(migrated.BestStages, Is.Empty);
+        Assert.That(migrated.HapticsEnabled, Is.False);
+    }
+
     private static readonly ContentId Gravecaller = new ContentId("character.gravecaller");
     private static readonly ContentId Emberwright = new ContentId("character.emberwright");
     private static readonly ContentId Husk = new ContentId("enemy.husk");
+    private static readonly ContentId Jungle = new ContentId("mode.jungle");
 
     /// <summary>A snapshot in <paramref name="version"/>'s format, with every field distinct.</summary>
     /// <remarks>

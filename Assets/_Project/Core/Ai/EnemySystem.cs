@@ -120,6 +120,12 @@ public sealed class EnemySystem
     public const float CorpseTime = 0.6f;
 
     /// <summary>
+    /// Seconds between a chain blast lighting a bomber and that bomber going off (JG-21d) — the
+    /// beat that makes a crowd of them a fuse rather than one explosion.
+    /// </summary>
+    public const float ChainFuseSeconds = 0.3f;
+
+    /// <summary>
     /// Metres within which another enemy counts as an ally, for
     /// <see cref="EnemyBlackboard.AlliesNearby"/> — GD §8.1's clustering pressure.
     /// </summary>
@@ -151,6 +157,7 @@ public sealed class EnemySystem
     /// <c>RunSession.Start</c> from the mode's curves.
     /// </summary>
     private readonly DepthScaling _scaling;
+    private readonly List<Modifier> _spawnDamageModifiers = new(1);
 
     /// <summary>
     /// Ids queued by <see cref="DespawnAtEndOfTick"/>, retired at the bottom of <see cref="Tick"/>.
@@ -196,6 +203,8 @@ public sealed class EnemySystem
     /// cent of one wave's move speed.
     /// </remarks>
     private readonly Veilrot _veilrot;
+    private readonly bool _usesCampaignBossXp;
+    private int _pendingBossRewards;
 
     private int _depth = MinDepth;
 
@@ -213,6 +222,9 @@ public sealed class EnemySystem
     private int _deferredCount;
 
     private int _deathCount;
+
+    /// <summary>Zeroes a rooted agent's moves; stands between the behaviours and the sink (MK-06a).</summary>
+    private readonly RootGate _rootGate;
 
     /// <param name="catalog">Where a spawn's <see cref="ContentId"/> becomes an <see cref="EnemySpec"/>.</param>
     /// <param name="events">Where <see cref="EnemySpawned"/> and <see cref="EnemyDespawned"/> go.</param>
@@ -260,7 +272,8 @@ public sealed class EnemySystem
         DepthScaling scaling,
         int capacity,
         Func<EnemyAgent, BossSpec, IEnemyBehaviour> bossInner = null,
-        Veilrot veilrot = null)
+        Veilrot veilrot = null,
+        bool usesCampaignBossXp = false)
     {
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
         _events = events ?? throw new ArgumentNullException(nameof(events));
@@ -268,8 +281,10 @@ public sealed class EnemySystem
         _scaling = scaling ?? throw new ArgumentNullException(nameof(scaling));
         _bossInner = bossInner;
         _veilrot = veilrot;
+        _usesCampaignBossXp = usesCampaignBossXp;
 
         Registry = new EnemyRegistry(capacity);
+        Tornadoes = new TornadoField(_events);
 
         // Sized to the registry it drains into, because nothing can be queued that is not
         // registered and nothing is queued twice — see DespawnAtEndOfTick. Allocated here rather
@@ -280,6 +295,8 @@ public sealed class EnemySystem
         // the registry's capacity is the most deaths one tick can produce. Allocated here rather
         // than grown, because Rise puts this write behind every kill (M5-04b rule 2).
         _deaths = new EnemyDeath[Registry.Capacity];
+
+        _rootGate = new RootGate(Registry);
     }
 
     /// <summary>
@@ -288,6 +305,13 @@ public sealed class EnemySystem
     /// register an enemy that was never announced.
     /// </summary>
     public EnemyRegistry Registry { get; }
+
+    internal TornadoField Tornadoes { get; }
+
+    internal void AttachMotor(PlayerMotor motor) => Tornadoes.AttachMotor(motor);
+
+    /// <summary>The ids and rules of the statuses an enemy can be under.</summary>
+    public EnemyStatuses Statuses { get; } = new();
 
     /// <summary>
     /// What the deaths since the last <see cref="DrainXp"/> are worth, in experience.
@@ -395,16 +419,56 @@ public sealed class EnemySystem
     /// <exception cref="InvalidOperationException">
     /// The registry is full at its capacity. The caller chooses which enemies matter (GD §11).
     /// </exception>
-    public EnemyAgent Spawn(ContentId specId, Vector3 position)
-    {
-        EnemySpec spec = _catalog.Enemy(specId);
+    public EnemyAgent Spawn(ContentId specId, Vector3 position) =>
+        Spawn(specId, position, isSummon: false);
 
+    private EnemyAgent Spawn(ContentId specId, Vector3 position, bool isSummon,
+        HierophantBehaviour escortOwner = null, float hpBonus = 0f, float damageBonus = 0f,
+        bool usesAuthoredMaxHp = false) =>
+        Spawn(_catalog.Enemy(specId), position, isSummon, escortOwner, hpBonus, damageBonus, usesAuthoredMaxHp);
+
+    internal EnemyAgent SpawnPlanned(ContentId specId, Vector3 position, ArraySegment<int> xpShares) =>
+        Spawn(Enemy(specId), position, isSummon: false, xpShares: xpShares);
+
+    internal EnemySpec Enemy(ContentId id) => _catalog.Enemy(id);
+
+    private EnemyAgent Spawn(EnemySpec spec, Vector3 position, bool isSummon,
+        HierophantBehaviour escortOwner = null, float hpBonus = 0f, float damageBonus = 0f,
+        bool usesAuthoredMaxHp = false, ArraySegment<int> xpShares = default)
+    {
         EnemyAgent agent = Registry.Spawn(spec, position);
+        agent.XpShares = xpShares;
+        agent.PaysXp = !isSummon;
+        agent.IsSummon = isSummon;
+        agent.EscortOwner = escortOwner;
 
         // The registry has just wiped and re-based all three of this agent's stats
         // (EnemyAgent.Initialise, ledger row 2), so this is applying depth to an archetype's
         // authored numbers and never on top of a previous life's.
-        _scaling.Apply(agent, _depth);
+        _scaling.Apply(agent, _depth, usesAuthoredMaxHp);
+        if (hpBonus > 0f)
+        {
+            agent.Health.MaxHp.Add(new Modifier(ModifierKind.PercentMult, hpBonus, escortOwner));
+            agent.Health.Reset();
+        }
+        if (damageBonus > 0f)
+        {
+            agent.ContactDamage.Add(new Modifier(ModifierKind.PercentMult, damageBonus, escortOwner));
+        }
+        // Scaling refills health and clears its external flag. Preserve the spawn stance.
+        if (IsOutOfReach(agent))
+        {
+            agent.Health.SetExternalInvulnerable(true);
+        }
+
+        if (spec.Shine is ShineSpec shine)
+        {
+            // At spawn, contact damage carries only the depth modifier. Reuse it even
+            // for a glassback whose base bite is zero.
+            agent.ContactDamage.CopyModifiersTo(_spawnDamageModifiers);
+            agent.BoltDamage = shine.BoltDamage * (1f + _spawnDamageModifiers[0].Value);
+            _spawnDamageModifiers.Clear();
+        }
 
         // **GD §10.2's first row, applied here because here is where a body is born** (M6-04
         // rule 4). Immediately after the depth scaling, on top of it rather than instead of it: a
@@ -429,6 +493,26 @@ public sealed class EnemySystem
 
         return agent;
     }
+
+    /// <summary>
+    /// <see cref="Spawn"/> for a body a boss calls up — a phase add or a hatched pod — which pays
+    /// no experience when it dies (<see cref="EnemyAgent.PaysXp"/>). Every boss summons through
+    /// here, so the rule holds for each one without its behaviour having to remember it.
+    /// </summary>
+    /// <exception cref="KeyNotFoundException">As <see cref="Spawn"/>.</exception>
+    /// <exception cref="InvalidOperationException">As <see cref="Spawn"/>.</exception>
+    public EnemyAgent SpawnSummon(ContentId specId, Vector3 position) =>
+        Spawn(specId, position, isSummon: true);
+
+    internal EnemyAgent SpawnEscort(ContentId specId, Vector3 position, HierophantBehaviour owner,
+        float hpBonus, float damageBonus) =>
+        Spawn(specId, position, isSummon: true, owner, hpBonus, damageBonus);
+
+    /// <summary>The authored boss data used by the director before spawning its body.</summary>
+    internal BossSpec Boss(ContentId bossId) => _catalog.Boss(bossId);
+
+    internal int BroodCount(ContentId id) =>
+        _catalog.TryGetEnemy(id, out EnemySpec spec) ? spec.Brood?.Count ?? 0 : 0;
 
     /// <summary>
     /// Brings the boss <paramref name="bossId"/> names into being at <paramref name="position"/>:
@@ -466,7 +550,8 @@ public sealed class EnemySystem
     {
         BossSpec boss = _catalog.Boss(bossId);
 
-        EnemyAgent agent = Spawn(boss.EnemySpecId, position);
+        EnemyAgent agent = Spawn(boss.EnemySpecId, position, isSummon: false,
+            usesAuthoredMaxHp: boss.UsesAuthoredMaxHp);
 
         // After the spawn, because a behaviour holds the agent it drives and there is no agent to
         // hold until this line has run — see _bossInner. An explicit `inner` wins, so a fixture
@@ -481,6 +566,28 @@ public sealed class EnemySystem
 
         return agent;
     }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+    public EnemyAgent SpawnBuriedKingPrototype(Vector3 position)
+    {
+        if (!float.IsFinite(position.X) || !float.IsFinite(position.Y) || !float.IsFinite(position.Z))
+        {
+            throw new ArgumentOutOfRangeException(nameof(position));
+        }
+
+        var id = BuriedKingBehaviour.PrototypeBodyId;
+        var body = new EnemySpec(id, new LocKey("enemy.husk.name"),
+            maxHp: 650f, moveSpeed: 2.5f, targetPriority: 8, threatCost: 1, xpValue: 1f,
+            isElite: false, contactDamage: 0f, reach: 4f, windupTime: 0.85f, recoverTime: 1.4f,
+            aggroRange: 30f, behaviour: EnemyBehaviourKind.Boss);
+        var boss = new BossSpec(new ContentId("boss.buried_king_prototype"), id,
+            new[] { new BossPhaseSpec(1f) }, beatSeconds: 1f);
+        EnemyAgent agent = Spawn(body, position, isSummon: false, usesAuthoredMaxHp: true);
+        agent.PaysXp = false;
+        agent.Behaviour = new BossBehaviour(agent, boss, new BuriedKingBehaviour(agent));
+        return agent;
+    }
+#endif
 
     /// <summary>
     /// Queues <paramref name="id"/> to be retired at the end of this tick, rather than now.
@@ -563,6 +670,26 @@ public sealed class EnemySystem
     /// </returns>
     public bool Despawn(int id)
     {
+        if (Registry.TryGet(id, out EnemyAgent agent))
+        {
+            if (agent.Behaviour is BossBehaviour { Inner: HierophantBehaviour hierophant })
+                hierophant.SuspendWard(hierophant.LastTickTime, _events);
+            if (agent.Behaviour is BossBehaviour { Inner: MatriarchBehaviour matriarch })
+                matriarch.ClearEncounter();
+            if (agent.Behaviour is BossBehaviour { Inner: BuriedKingBehaviour king })
+                king.ClearEncounter(_events);
+            agent.EscortOwner?.OnEscortDespawn(id, Registry, _events);
+
+            if (agent.Spec.Mend is not null && agent.Behaviour is ShamanBehaviour priest)
+            {
+                priest.LoseMend();
+            }
+            else if (agent.Behaviour is StormCallerBehaviour caller)
+            {
+                caller.Reset();
+            }
+        }
+
         if (!Registry.Despawn(id))
         {
             return false;
@@ -571,6 +698,220 @@ public sealed class EnemySystem
         _events.Publish(new EnemyDespawned(id));
 
         return true;
+    }
+
+    public bool IsLight(int enemyId) =>
+        TryLiving(enemyId, out EnemyAgent agent) && agent.Spec.IsLight && agent.Behaviour is not BossBehaviour;
+
+    /// <summary>
+    /// Stuns a living enemy for <paramref name="seconds"/> (never a boss, JG-26a): its behaviour is not
+    /// ticked, so its timers freeze and it neither moves nor attacks (MK-06a rule 2).
+    /// </summary>
+    /// <returns>
+    /// <see langword="false"/> for an unknown id or a corpse, with nothing changed; a living boss
+    /// returns <see langword="true"/> with nothing changed and nothing published.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="seconds"/> is not positive and finite.</exception>
+    public bool Stun(int enemyId, float seconds)
+    {
+        Duration(seconds);
+
+        if (!TryLiving(enemyId, out EnemyAgent agent))
+        {
+            return false;
+        }
+
+        if (Shrugs(agent, Statuses.Stunned))
+        {
+            return true;
+        }
+
+        Announce(enemyId, Statuses.Stunned, agent.CrowdControl.Stun(Scaled(agent, Statuses.Stunned, seconds)));
+
+        return true;
+    }
+
+    /// <summary>
+    /// Roots a living enemy: its behaviour ticks and may attack, and every move it asks for —
+    /// a dash, a hop, a lunge — is zeroed (MK-06a rule 3).
+    /// </summary>
+    /// <returns>As <see cref="Stun"/>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">As <see cref="Stun"/>.</exception>
+    public bool Root(int enemyId, float seconds)
+    {
+        Duration(seconds);
+
+        if (!TryLiving(enemyId, out EnemyAgent agent))
+        {
+            return false;
+        }
+
+        if (Shrugs(agent, Statuses.Rooted))
+        {
+            return true;
+        }
+
+        Announce(enemyId, Statuses.Rooted, agent.CrowdControl.Root(Scaled(agent, Statuses.Rooted, seconds)));
+
+        return true;
+    }
+
+    /// <summary>
+    /// Slows a living enemy's <see cref="EnemyAgent.MoveSpeed"/> by <paramref name="fraction"/>;
+    /// the strongest active slow wins (MK-06a rule 4).
+    /// </summary>
+    /// <returns>As <see cref="Stun"/>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="fraction"/> is outside (0, <see cref="CrowdControl.MaxSlow"/>], or
+    /// <paramref name="seconds"/> is not positive and finite.
+    /// </exception>
+    public bool Slow(int enemyId, float fraction, float seconds)
+        => Slow(enemyId, fraction, seconds, allowHalfDurationOnBoss: false);
+
+    internal bool Slow(int enemyId, float fraction, float seconds, bool allowHalfDurationOnBoss)
+    {
+        if (!(fraction > 0f) || fraction > CrowdControl.MaxSlow)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(fraction),
+                fraction,
+                $"A slow is a fraction in (0, {CrowdControl.MaxSlow}]; a full stop is a root.");
+        }
+
+        Duration(seconds);
+
+        if (!TryLiving(enemyId, out EnemyAgent agent))
+        {
+            return false;
+        }
+
+        if (IsOutOfReach(agent))
+        {
+            return true;
+        }
+
+        float duration = Scaled(agent, Statuses.Slowed, seconds);
+        if (allowHalfDurationOnBoss && agent.Behaviour is BossBehaviour)
+        {
+            duration = seconds * 0.5f;
+        }
+
+        if (duration > 0f)
+        {
+            Announce(enemyId, Statuses.Slowed, agent.CrowdControl.Slow(fraction, duration));
+        }
+
+        return true;
+    }
+
+    /// <summary>Marks a living enemy for a finite positive duration, refreshing to the longer.</summary>
+    public bool Mark(int enemyId, float seconds)
+    {
+        if (!(seconds > 0f) || float.IsInfinity(seconds) || !TryLiving(enemyId, out EnemyAgent agent))
+        {
+            return false;
+        }
+
+        if (!IsOutOfReach(agent))
+        {
+            Announce(enemyId, Statuses.Marked, agent.CrowdControl.Mark(Scaled(agent, Statuses.Marked, seconds)));
+        }
+
+        return true;
+    }
+
+    public bool IsMarked(int enemyId) =>
+        TryLiving(enemyId, out EnemyAgent agent) && agent.CrowdControl.IsMarked;
+
+    /// <summary>Hastens a living enemy; strongest wins and the duration refreshes.</summary>
+    public bool Haste(int enemyId, float fraction, float seconds)
+    {
+        if (!(fraction > 0f) || float.IsInfinity(fraction))
+        {
+            throw new ArgumentOutOfRangeException(nameof(fraction));
+        }
+        Duration(seconds);
+        if (!TryLiving(enemyId, out EnemyAgent agent))
+        { return false; }
+        Announce(enemyId, Statuses.Hasted, agent.CrowdControl.Haste(fraction, Scaled(agent, Statuses.Hasted, seconds)));
+        return true;
+    }
+
+    /// <summary>
+    /// Poisons a living enemy: one more stack up to <see cref="Ai.Poison.MaxStacks"/>, one shared timer
+    /// refreshed to the longer, and the strongest damage per stack (ST-03a rules 2–4).
+    /// </summary>
+    /// <returns><see langword="false"/> for an unknown id or a corpse, with nothing changed.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="damagePerStackPerSecond"/> or <paramref name="seconds"/> is not positive and finite.
+    /// </exception>
+    public bool Poison(int enemyId, float damagePerStackPerSecond, float seconds)
+    {
+        if (!(damagePerStackPerSecond > 0f) || float.IsInfinity(damagePerStackPerSecond))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(damagePerStackPerSecond),
+                damagePerStackPerSecond,
+                "Poison deals a positive, finite damage per second.");
+        }
+
+        Duration(seconds);
+
+        if (!TryLiving(enemyId, out EnemyAgent agent))
+        {
+            return false;
+        }
+
+        if (!IsOutOfReach(agent)
+            && agent.Poison.Apply(damagePerStackPerSecond, Scaled(agent, Statuses.Poisoned, seconds)))
+        {
+            _events.Publish(new EnemyStatusChanged(enemyId, Statuses.Poisoned, agent.Poison.Remaining, agent.Poison.Stacks));
+        }
+
+        return true;
+    }
+
+    /// <summary>Poison stacks on an enemy; 0 for an unknown id or a corpse.</summary>
+    public int PoisonStacks(int enemyId) => TryLiving(enemyId, out EnemyAgent agent) ? agent.Poison.Stacks : 0;
+
+    /// <summary>Rules 5–7: pulses go through the damage door; expiry announces, a death says nothing.</summary>
+    private void TickPoison(EnemyAgent agent, in EnemyTickContext ctx)
+    {
+        bool expired = agent.Poison.Tick(ctx.Dt, out int pulses);
+
+        for (int i = 0; i < pulses && agent.IsAlive; i++)
+        {
+            ApplyDamage(agent.Id, agent.Poison.PulseDamage, ctx.Now, ctx.Player);
+        }
+
+        if (expired && agent.IsAlive)
+        {
+            ctx.Events.Publish(new EnemyStatusChanged(agent.Id, Statuses.Poisoned, 0f, 0));
+        }
+    }
+
+    /// <summary>Whether a living enemy is under <paramref name="status"/>; false for an unknown id.</summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="status"/> is not an enemy status.</exception>
+    public bool Has(int enemyId, ContentId status)
+    {
+        StatusRule rule = Rule(status);
+
+        return TryLiving(enemyId, out EnemyAgent agent)
+            && (rule.Id.Value == EnemyStatuses.PoisonedKey ? agent.Poison.Stacks > 0 : agent.CrowdControl.Has(rule));
+    }
+
+    /// <summary>Seconds of <paramref name="status"/> left; 0 for an unknown id.</summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="status"/> is not an enemy status.</exception>
+    public float Remaining(int enemyId, ContentId status)
+    {
+        StatusRule rule = Rule(status);
+
+        if (!TryLiving(enemyId, out EnemyAgent agent))
+        {
+            return 0f;
+        }
+
+        return rule.Id.Value == EnemyStatuses.PoisonedKey ? agent.Poison.Remaining : agent.CrowdControl.Remaining(rule);
     }
 
     /// <summary>
@@ -620,6 +961,65 @@ public sealed class EnemySystem
     /// <exception cref="ArgumentNullException"><paramref name="player"/> is null.</exception>
     /// <returns>What <see cref="Health"/> did, unchanged, for a caller with its own conclusions to draw.</returns>
     public DamageResult ApplyDamage(int enemyId, float amount, float now, PlayerCombat player)
+        => ResolveDamage(enemyId, amount, now, player, execute: false, explode: true);
+
+    /// <summary>Resolves a hero weapon hit and lets a shining shell reflect it.</summary>
+    public DamageResult ApplyHeroDamage(int enemyId, float amount, float now, PlayerCombat player)
+        => ResolveDamage(enemyId, amount, now, player, execute: false, explode: true,
+            heroPosition: player?.Blackboard.PlayerPosition);
+
+    internal DamageResult ApplyHeroDamage(int enemyId, float amount, float now, PlayerCombat player,
+        Vector3 heroPosition, Vector3 towardSource)
+        => ResolveDamage(enemyId, amount, now, player, execute: false, explode: true,
+            heroPosition: heroPosition, towardSource: towardSource);
+
+    /// <summary>
+    /// BT-09b: damage that knows where it came from. A frontal guard judges <paramref name="from"/>
+    /// against its arc: a hit it does not cover takes the guard-piercing path, one it covers is
+    /// blocked as today. Without a guard, or with a source on top of the enemy or non-finite, this
+    /// is <see cref="ApplyDamage"/>.
+    /// </summary>
+    public DamageResult ApplyDamageFrom(int enemyId, float amount, float now, PlayerCombat player, Vector3 from)
+    {
+        if (player is null)
+        {
+            throw new ArgumentNullException(nameof(player));
+        }
+
+        bool pierce = Registry.TryGet(enemyId, out EnemyAgent agent) && agent.IsAlive
+            && FindGuard(agent) is IFrontalGuard guard && !Covers(guard, agent.Position, from);
+        return ResolveDamage(enemyId, amount, now, player, execute: false, explode: true,
+            pierceGuard: pierce, damageSource: from);
+    }
+
+    /// <summary>Killshot ignores frontal guards, while phase beats and other immunity still block it.</summary>
+    public DamageResult ApplyGuardPiercingDamage(int enemyId, float amount, float now, PlayerCombat player)
+        => ResolveDamage(enemyId, amount, now, player, execute: false, explode: true, pierceGuard: true);
+
+    /// <summary>Kill a living non-boss through the same reward and announcement path as damage.</summary>
+    public DamageResult Execute(int enemyId, float now, PlayerCombat player)
+        => ResolveDamage(enemyId, 0f, now, player, execute: true, explode: true);
+
+    // BT-09b rule 1: the behaviour itself, or a boss's fighting behaviour outside its phase beat.
+    private static IFrontalGuard FindGuard(EnemyAgent agent) => agent.Behaviour switch
+    {
+        IFrontalGuard guard => guard,
+        BossBehaviour { IsInBeat: false, Inner: IFrontalGuard inner } => inner,
+        _ => null,
+    };
+
+    // BT-09b rule 3: a source with no direction to give is inside the arc — today's behaviour.
+    private static bool Covers(IFrontalGuard guard, Vector3 position, Vector3 from)
+    {
+        var toward = new Vector2(from.X - position.X, from.Z - position.Z);
+        float distance = toward.Length();
+        return !float.IsFinite(distance) || !(distance >= MinDirectionDistance) || guard.Covers(toward / distance);
+    }
+
+    private DamageResult ResolveDamage(
+        int enemyId, float amount, float now, PlayerCombat player, bool execute, bool explode,
+        bool pierceGuard = false, Vector3? heroPosition = null, Vector3? towardSource = null,
+        Vector3? damageSource = null)
     {
         if (player is null)
         {
@@ -633,7 +1033,31 @@ public sealed class EnemySystem
             return DamageResult.None;
         }
 
-        DamageResult result = agent.Health.ApplyDamage(amount, now);
+        DamageResult result;
+        if (execute)
+        {
+            if (agent.Spec.Behaviour == EnemyBehaviourKind.Boss || IsOutOfReach(agent))
+            {
+                return DamageResult.None;
+            }
+
+            result = new DamageResult(0f, agent.Health.Current, blocked: false, killed: true);
+            agent.Health.Restore(0f, 0f);
+        }
+        else
+        {
+            // A boss wraps its fighting behaviour. Its phase beat owns the same external flag,
+            // so only bypass the Warlord's guard while the wrapper is outside that beat.
+            bool ignoreGuard = pierceGuard && FindGuard(agent) is not null;
+            float wardScale = agent.Behaviour is BossBehaviour { Inner: HierophantBehaviour hierophant }
+                ? hierophant.WardDamageScale(Registry)
+                : 1f;
+            float scaledAmount = amount * agent.DamageTaken.Value * wardScale;
+            result = !pierceGuard && agent.Behaviour is BossBehaviour { Inner: ColossusBehaviour colossus }
+                && (towardSource ?? ((damageSource ?? heroPosition) - agent.Position)) is Vector3 direction
+                ? colossus.ApplyShoulderHit(scaledAmount, now, direction, _events)
+                : agent.Health.ApplyDamage(scaledAmount, now, ignoreGuard);
+        }
 
         // Spelled as "nothing arrived" rather than as a comparison against None, so a future
         // DamageResult field cannot quietly change what counts as silence. The same spelling, for
@@ -643,7 +1067,41 @@ public sealed class EnemySystem
             return result;
         }
 
-        _events.Publish(new EnemyDamaged(enemyId, result.Applied, agent.Health.Fraction, result.Killed));
+        if (result.Blocked && heroPosition is Vector3 landing && agent.Behaviour is ChaserBehaviour { IsShining: true } chaser)
+        {
+            chaser.QueueReflection(now, landing);
+        }
+
+        if (result.Applied > 0f)
+            agent.EscortOwner?.OnEscortHit(enemyId, result.Killed, now, Registry, _events);
+        if (result.Killed && agent.Behaviour is BossBehaviour { Inner: HierophantBehaviour deadHierophant })
+            deadHierophant.SuspendWard(now, _events);
+
+        _events.Publish(new EnemyDamaged(enemyId, result.Applied, agent.Health.Fraction, result.Killed, result.Blocked));
+
+        // Poison and pet bites also come through here. A heal before the next behaviour tick
+        // can hide the drop in Current, so record the landed HP loss at the source.
+        if (result.ToHp > 0f && agent.Spec.Mend is not null && agent.Behaviour is ShamanBehaviour priest)
+        {
+            priest.OnHpLost(now);
+        }
+        else if (result.ToHp > 0f && agent.Behaviour is StormCallerBehaviour caller)
+        {
+            caller.BreakChannel(now, _events);
+        }
+
+        // JG-22a rule 6: any damage shows a stalker, and keeps it from hiding for a while. Here, at
+        // the one door, so an arrow, a zone, a trap and a Wight all reveal it alike.
+        if (agent.Spec.Stalker != null && !result.Killed)
+        {
+            agent.RevealedUntil = now + agent.Spec.Stalker.RevealSeconds;
+
+            if (agent.IsHidden)
+            {
+                agent.IsHidden = false;
+                _events.Publish(new EnemyHiddenChanged(enemyId, false));
+            }
+        }
 
         // Exactly once per life without a flag to remember it: Killed is true only on the call that
         // took HP to zero, and every later call finds a corpse and returns None above.
@@ -652,13 +1110,33 @@ public sealed class EnemySystem
             // Stamped before the announcement, so the corpse is already on the clock by the time
             // anything handles the death — the same order as Spawn's register-then-announce.
             agent.DiedAt = now;
+            if (agent.Behaviour is StormCallerBehaviour)
+            {
+                Tornadoes.Collapse(enemyId, now);
+            }
 
             // Every death pays, whoever caused it (M3-01a rule 3). This is the one door a death
             // comes through (AR §18.2), so a Bloater that lit its own fuse, a Charge, a cone and
             // M5-04's Wights all bank the same way without anybody having to ask who swung. A rule
             // about *who* killed it would need a second mechanism the day minions exist, and GD §15
             // says only that experience is granted on kill.
-            PendingXp += agent.Spec.XpValue;
+            //
+            // Summons pay nothing. Campaign bosses bank a grant to be priced by progression.
+            if (agent.PaysXp)
+            {
+                if (agent.XpShares.Count != 0)
+                {
+                    PendingXp += agent.XpShares[0];
+                }
+                else if (_usesCampaignBossXp && agent.Behaviour is BossBehaviour)
+                {
+                    _pendingBossRewards++;
+                }
+                else
+                {
+                    PendingXp += agent.Spec.XpValue;
+                }
+            }
 
             // On the same line and through the same door, so that "every death pays" is one rule
             // with two currencies rather than two rules that can drift apart. Anything that ever
@@ -674,20 +1152,78 @@ public sealed class EnemySystem
             // the time anything handles EnemyDied, everything this death is worth has been banked.
             Bank(agent);
 
+            // Death ends every status silently (MK-06a rule 7): nothing about it follows EnemyDied.
+            // Hidden too, and as silently (JG-22a rule 8).
+            agent.IsHidden = false;
+            agent.CrowdControl.Reset();
+            agent.Poison.Reset();
+
+            if (agent.Spec.Shine is not null && agent.Behaviour is ChaserBehaviour glassback)
+            {
+                glassback.EndShineOnDeath(_events);
+            }
+
+            MatriarchBehaviour matriarch = (agent.Behaviour as BossBehaviour)?.Inner as MatriarchBehaviour;
+            matriarch?.ClearEncounter();
+            BuriedKingBehaviour king = (agent.Behaviour as BossBehaviour)?.Inner as BuriedKingBehaviour;
+            king?.ClearEncounter(_events);
+
             _events.Publish(new EnemyDied(enemyId, agent.Spec.Id, agent.Position));
+
+            if (explode && agent.Spec.Brood is BroodSpec brood)
+            {
+                agent.BroodBurstAt = now + brood.BurstDelay;
+                _events.Publish(new EnemyBroodSwelling(enemyId, brood.BurstDelay));
+            }
+
+            // JG-24a rule 6: a Thornweaver's walls go with it, and only its own.
+            if (agent.Behaviour is ThornweaverBehaviour weaver)
+            {
+                weaver.WitherWalls();
+            }
 
             // After the death and not instead of it (M2-08 rule 1). The trigger is the spec rather
             // than the kind, which is what makes "explodes on death" true however it died — shot at
             // range, cut down mid-fuse, killed by a Charge, or killed by its own fuse — and true for
             // anything that ever gets an explosion block, M7-02's Volatile affix included, with no
             // switch on an archetype to keep in step.
-            if (agent.Spec.Explosion != null)
+            //
+            // JG-26d rule 4: a summon taken by its boss's death does not go off, so the boss falling
+            // never hurts the player.
+            if (explode && agent.Spec.Explosion != null)
             {
                 Explode(agent, now, player);
+            }
+
+            // JG-26d rule 2: last, so the boss's own EnemyDied comes first.
+            if (agent.Spec.Behaviour == EnemyBehaviourKind.Boss && matriarch is null && king is null)
+            {
+                KillSummons(now, player);
             }
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// JG-26d rules 2–4: every living summon dies, in registry order, through the execute path —
+    /// an ordinary death (event, kill, banked death, no XP) without its explosion. A death leaves the
+    /// corpse registered, so the walk mutates no registry and is safe from inside the behaviour pass;
+    /// <c>Execute</c> refuses bosses, so it never recurses.
+    /// </summary>
+    private void KillSummons(float now, PlayerCombat player)
+    {
+        ReadOnlySpan<EnemyAgent> agents = Registry.Alive;
+
+        for (int i = 0; i < agents.Length; i++)
+        {
+            EnemyAgent other = agents[i];
+
+            if (other.IsSummon && other.IsAlive)
+            {
+                ResolveDamage(other.Id, 0f, now, player, execute: true, explode: false);
+            }
+        }
     }
 
     /// <summary>
@@ -705,7 +1241,8 @@ public sealed class EnemySystem
     /// that <see cref="Tick"/> may be walking. That wants a work queue and a recursion guard, and it
     /// is a bigger change than the archetype. Player-only keeps the whole blast a single leaf call:
     /// one XZ distance test, one <c>PlayerCombat.ApplyDamage</c>, no registry mutation, no
-    /// re-entrancy. M7-02 is where a chain can be afforded.
+    /// re-entrancy. JG-21d's chain keeps that: a blast only <em>lights</em> its neighbours, and each
+    /// dies a beat later from <see cref="Tick"/> — see <see cref="LightChain"/>.
     /// </para>
     /// <para>
     /// <b>XZ, from where it died</b> (AR §18.4) — the height between two capsule centres is a
@@ -744,6 +1281,53 @@ public sealed class EnemySystem
         }
 
         _events.Publish(new EnemyExploded(agent.Id, agent.Spec.Id, centre, radius, caught));
+
+        if (agent.Spec.Explosion.ChainRadius > 0f)
+        {
+            LightChain(agent, centre, now);
+        }
+    }
+
+    /// <summary>
+    /// JG-21d rules 1, 3 and 5: every other living, unlit, non-boss bomber within the blast's
+    /// <see cref="ExplosionSpec.ChainRadius"/> (XZ) is lit to go off <see cref="ChainFuseSeconds"/>
+    /// from <paramref name="now"/>. Lighting only stamps a time — the death comes later through
+    /// <see cref="Execute"/>, in <see cref="Tick"/> — so the walk here mutates no registry and is
+    /// safe from inside the behaviour pass.
+    /// </summary>
+    private void LightChain(EnemyAgent source, Vector3 centre, float now)
+    {
+        float chainRadius = source.Spec.Explosion.ChainRadius;
+        float chainSquared = chainRadius * chainRadius;
+        float fuseAt = now + ChainFuseSeconds;
+
+        ReadOnlySpan<EnemyAgent> agents = Registry.Alive;
+
+        for (int i = 0; i < agents.Length; i++)
+        {
+            EnemyAgent other = agents[i];
+
+            if (other == source
+                || !other.IsAlive
+                || other.Spec.Explosion is null
+                || other.Spec.Behaviour == EnemyBehaviourKind.Boss
+                || !float.IsPositiveInfinity(other.ChainFuseAt))
+            {
+                continue;
+            }
+
+            float dx = other.Position.X - centre.X;
+            float dz = other.Position.Z - centre.Z;
+
+            if ((dx * dx) + (dz * dz) > chainSquared)
+            {
+                continue;
+            }
+
+            other.ChainFuseAt = fuseAt;
+
+            _events.Publish(new EnemyChainLit(other.Id, source.Id, centre, other.Position, ChainFuseSeconds));
+        }
     }
 
     /// <summary>
@@ -773,7 +1357,7 @@ public sealed class EnemySystem
     /// owns no view of what is standing on the floor, and a retained reference would be one more
     /// thing to keep in step with a run's lifetime. Null and empty mean the same thing.
     /// </param>
-    public void Ingest(WorldSnapshot snapshot, LureSystem lures = null)
+    public void Ingest(WorldSnapshot snapshot, LureSystem lures = null, PetSystem pets = null, float now = 0f)
     {
         // Stops at EnemyCount, never at Enemies.Length: Clear() leaves the array's contents alone,
         // so everything past the count is last frame's enemies (AR §4.2).
@@ -788,12 +1372,22 @@ public sealed class EnemySystem
 
             agent.Position = sense.Position;
             agent.Velocity = sense.Velocity;
+            if (agent.Behaviour is BossBehaviour { Inner: BuriedKingBehaviour king })
+            {
+                king.ObserveLungeClearance(sense.KingLungeClearance);
+            }
+
+            if (agent.Behaviour is BossBehaviour { Inner: ColossusBehaviour colossus })
+            {
+                colossus.ObserveShoulders(sense.ShoulderAxis);
+            }
 
             // The two senses core cannot derive: pathfinding is Unity's (AR §3) and so is
             // visibility. Copied as given, zero included — a behaviour reads a zero path direction
             // as "no path" and falls back to the straight line.
             agent.Blackboard.PathDirectionToPlayer = sense.PathDirectionToPlayer;
             agent.Blackboard.HasLineOfSight = sense.HasLineOfSight;
+            agent.Blackboard.IsBehindCover = sense.BehindCover;
         }
 
         // Kept for Tick's spawn-safety check, which runs after this in the same frame — see the
@@ -801,7 +1395,13 @@ public sealed class EnemySystem
         // because an empty arena is precisely when a respawn is about to be decided.
         _playerPosition = snapshot.PlayerPosition;
 
-        Perceive(snapshot.PlayerPosition, lures);
+        var playerVelocity = new Vector2(snapshot.PlayerVelocity.X, snapshot.PlayerVelocity.Z);
+        if (!float.IsFinite(playerVelocity.X) || !float.IsFinite(playerVelocity.Y))
+        {
+            playerVelocity = Vector2.Zero;
+        }
+
+        Perceive(snapshot.PlayerPosition, playerVelocity, lures, pets, now);
     }
 
     /// <summary>
@@ -864,6 +1464,64 @@ public sealed class EnemySystem
 
         ReadOnlySpan<EnemyAgent> agents = Registry.Alive;
 
+        // MK-06a rule 6: every timer counts down before any behaviour runs, in a pass of its own so
+        // a status one behaviour applies to a later agent is not shortened on the tick it landed.
+        bool needsMoveGate = false;
+
+        for (int i = 0; i < agents.Length; i++)
+        {
+            EnemyAgent agent = agents[i];
+
+            if (!agent.IsAlive)
+            {
+                continue;
+            }
+
+            // JG-21d rule 2: a lit bomber whose chain fuse has burned dies through the one door, so it
+            // pays and counts like any death and then explodes — which may light agents later in this
+            // span, stamped a full fuse ahead, so none of them burns this tick. A bomber that already
+            // died by its own fuse is not alive and never gets here (rule 4).
+            if (ctx.Now >= agent.ChainFuseAt)
+            {
+                agent.ChainFuseAt = float.PositiveInfinity;
+                Execute(agent.Id, ctx.Now, ctx.Player);
+                continue;
+            }
+
+            // A stun that expires during this step still interrupts a glint it overlapped.
+            if (agent.CrowdControl.IsStunned && agent.Behaviour is ChaserBehaviour chaser)
+            {
+                chaser.CancelGlint(ctx.Now, ctx.Events);
+            }
+
+            // Count the part of the step covered by either hold, even when it expires this tick.
+            if (agent.Behaviour is AntlionBehaviour { State: AntlionPhase.Surfaced } antlion)
+            {
+                antlion.SurfaceHoldSeconds = MathF.Max(agent.CrowdControl.Remaining(Statuses.Stunned),
+                    agent.CrowdControl.Remaining(Statuses.Rooted));
+            }
+            else if (agent.Behaviour is VultureBehaviour { State: VulturePhase.Grounded } vulture)
+            {
+                vulture.GroundedHoldSeconds = MathF.Max(agent.CrowdControl.Remaining(Statuses.Stunned),
+                    agent.CrowdControl.Remaining(Statuses.Rooted));
+            }
+
+            agent.CrowdControl.Tick(ctx.Dt, agent.Id, ctx.Events, Statuses);
+
+            TickPoison(agent, ctx);
+
+            needsMoveGate |= agent.CrowdControl.IsRooted || agent.Spec.Brood != null;
+        }
+
+        // One derived context per tick lets the gate apply roots and remember brood facing.
+        _rootGate.Inner = ctx.Intents;
+
+        EnemyTickContext behaviourCtx = needsMoveGate
+            ? new EnemyTickContext(
+                ctx.Dt, ctx.Now, ctx.Player, _rootGate, ctx.Events, ctx.Projectiles, ctx.Enemies, ctx.Lanes, ctx.OpenGround,
+                ctx.PlayerFacing, ctx.Thorns, ctx.Pets)
+            : ctx;
+
         for (int i = 0; i < agents.Length; i++)
         {
             EnemyAgent agent = agents[i];
@@ -880,6 +1538,36 @@ public sealed class EnemySystem
                 continue;
             }
 
+            // Rule 2: a stunned behaviour is not ticked, so a wind-up resumes where it stopped and no
+            // strike can land. It stands instead — without an intent its body would replay the last
+            // velocity it was given. Zero facing keeps the rotation it had.
+            if (agent.CrowdControl.IsStunned)
+            {
+                if (agent.Behaviour is ChaserBehaviour chaser)
+                {
+                    // A stun applied by an earlier behaviour this tick can still cancel a glint.
+                    chaser.CancelGlint(ctx.Now, ctx.Events);
+                    if (chaser.State is ChaserState.Shine or ChaserState.Open)
+                    {
+                        chaser.Tick(behaviourCtx);
+                        continue;
+                    }
+                }
+
+                if (agent.Behaviour != null)
+                {
+                    ctx.Intents.EnemyMove(new EnemyMoveIntent(agent.Id, Vector3.Zero, Vector2.Zero));
+                }
+
+                continue;
+            }
+
+            if (agent.IsWarding || agent.IsHealingEscort)
+            {
+                ctx.Intents.EnemyMove(new EnemyMoveIntent(agent.Id, Vector3.Zero, Vector2.Zero));
+                continue;
+            }
+
             switch (agent.Spec.Behaviour)
             {
                 case EnemyBehaviourKind.Static:
@@ -888,7 +1576,16 @@ public sealed class EnemySystem
                 case EnemyBehaviourKind.Chaser:
                 case EnemyBehaviourKind.Spitter:
                 case EnemyBehaviourKind.Bloater:
-                    agent.Behaviour.Tick(ctx);
+                case EnemyBehaviourKind.Lunger:
+                case EnemyBehaviourKind.Shaman:
+                case EnemyBehaviourKind.Bulwark:
+                case EnemyBehaviourKind.Stalker:
+                case EnemyBehaviourKind.Thornweaver:
+                case EnemyBehaviourKind.Antlion:
+                case EnemyBehaviourKind.Cobra:
+                case EnemyBehaviourKind.StormCaller:
+                case EnemyBehaviourKind.Vulture:
+                    agent.Behaviour.Tick(behaviourCtx);
                     break;
 
                 case EnemyBehaviourKind.Boss:
@@ -906,7 +1603,7 @@ public sealed class EnemySystem
                                 + "the one place that holds both its BossSpec and its body.");
                     }
 
-                    agent.Behaviour.Tick(ctx);
+                    agent.Behaviour.Tick(behaviourCtx);
                     break;
 
                 default:
@@ -915,9 +1612,11 @@ public sealed class EnemySystem
             }
         }
 
-        // Last, and after the walk rather than inside it — see DespawnAtEndOfTick. Nothing between
-        // here and the loop may take a span over the registry.
+        _rootGate.Inner = null;
+
+        BurstBroods(ctx.Now);
         DrainDeferredDespawns();
+        Tornadoes.Tick(ctx, _playerPosition);
     }
 
     /// <summary>
@@ -940,6 +1639,24 @@ public sealed class EnemySystem
     /// </remarks>
     public void Clear()
     {
+        Tornadoes.Clear();
+        foreach (EnemyAgent agent in Registry.Alive)
+        {
+            if (agent.Behaviour is BossBehaviour { Inner: MatriarchBehaviour matriarch })
+            {
+                matriarch.Reset();
+            }
+
+            if (agent.Spec.Mend is not null && agent.Behaviour is ShamanBehaviour priest)
+            {
+                priest.LoseMend();
+            }
+            else if (agent.Behaviour is StormCallerBehaviour caller)
+            {
+                caller.Reset();
+            }
+        }
+
         Registry.Clear();
 
         // The queue goes with the bodies. An id queued by a boss's last beat and drained after the
@@ -953,6 +1670,7 @@ public sealed class EnemySystem
         // here so that the day something clears the arena mid-tick, the loss is a documented one
         // rather than a stage's last kill silently paying twice or not at all.
         PendingXp = 0f;
+        _pendingBossRewards = 0;
 
         // And the kills that earned it, for exactly the same reason and with exactly the same
         // caveat — banked on the same line, so they are dropped on the same one.
@@ -973,6 +1691,14 @@ public sealed class EnemySystem
         // census: M2-10 clears an arena at a stage boundary and the next stage's depth is the
         // point of the transition, so zeroing it here would mean the two had to happen in an order
         // this method could not state.
+    }
+
+    /// <summary>Hands over the campaign boss deaths since the last drain.</summary>
+    internal int DrainBossRewards()
+    {
+        int earned = _pendingBossRewards;
+        _pendingBossRewards = 0;
+        return earned;
     }
 
     /// <summary>
@@ -1126,6 +1852,48 @@ public sealed class EnemySystem
     /// 10 says an Oathbound run pays one array write per kill and nothing else.
     /// </para>
     /// </remarks>
+    private static void Duration(float seconds)
+    {
+        if (!(seconds > 0f) || float.IsInfinity(seconds))
+        {
+            throw new ArgumentOutOfRangeException(nameof(seconds), seconds, "A status lasts a positive, finite time.");
+        }
+    }
+
+    /// <summary>JG-26a: a boss refuses a status whose boss scale is zero — no timer, no event.</summary>
+    private static bool Shrugs(EnemyAgent agent, StatusRule rule) =>
+        IsOutOfReach(agent) || (agent.Behaviour is BossBehaviour && !(rule.BossScale > 0f));
+
+    private static bool IsOutOfReach(EnemyAgent agent) =>
+        !agent.IsVulnerable && agent.Behaviour is
+            (AntlionBehaviour or VultureBehaviour or BossBehaviour { Inner: MatriarchBehaviour { IsAirborne: true } });
+
+    /// <summary>Rule 1: an agent driven by a <see cref="BossSpec"/> takes the rule's share; an Elite takes full.</summary>
+    private static float Scaled(EnemyAgent agent, StatusRule rule, float seconds) =>
+        agent.Behaviour is BossBehaviour ? seconds * rule.BossScale : seconds;
+
+    private StatusRule Rule(ContentId status)
+    {
+        if (!Statuses.TryGet(status, out StatusRule rule))
+        {
+            throw new ArgumentOutOfRangeException(nameof(status), status, "Not an enemy status.");
+        }
+
+        return rule;
+    }
+
+    private bool TryLiving(int enemyId, out EnemyAgent agent) =>
+        Registry.TryGet(enemyId, out agent) && agent.IsAlive;
+
+    /// <summary>Rule 7: a start or a lengthening; 0 means neither, and says nothing.</summary>
+    private void Announce(int enemyId, StatusRule rule, float seconds)
+    {
+        if (seconds > 0f)
+        {
+            _events.Publish(new EnemyStatusChanged(enemyId, rule, seconds, 1));
+        }
+    }
+
     private void Bank(EnemyAgent agent)
     {
         if (_deathCount == _deaths.Length)
@@ -1160,7 +1928,15 @@ public sealed class EnemySystem
 
         for (int i = 0; i < count; i++)
         {
-            Despawn(_deferredDespawn[i]);
+            int id = _deferredDespawn[i];
+
+            // A dead brood still owes its burst or wave handoff. The corpse sweep retires it.
+            if (Registry.TryGet(id, out EnemyAgent agent) && (agent.BroodPending || !agent.Brood.IsEmpty))
+            {
+                continue;
+            }
+
+            Despawn(id);
         }
     }
 
@@ -1195,12 +1971,49 @@ public sealed class EnemySystem
             // `< CorpseTime` rather than a negated `>=`, so a corpse whose stamp is negative
             // infinity — one that died without going through ApplyDamage — fails this test and is
             // retired now. See EnemyAgent.DiedAt.
-            if (now - agent.DiedAt < CorpseTime)
+            if (agent.BroodPending || now - agent.DiedAt < CorpseTime)
             {
                 continue;
             }
 
             Despawn(agent.Id);
+        }
+    }
+
+    private void BurstBroods(float now)
+    {
+        // Only the bodies already registered can have a pending brood. Spawn appends to the registry.
+        int count = Registry.AliveCount;
+
+        for (int i = 0; i < count; i++)
+        {
+            EnemyAgent mother = Registry.Alive[i];
+
+            if (!mother.BroodPending || now < mother.BroodBurstAt)
+            {
+                continue;
+            }
+
+            BroodSpec brood = mother.Spec.Brood;
+            Vector3 center = mother.Position;
+            float facing = MathF.Atan2(mother.BroodFacing.X, mother.BroodFacing.Y);
+            float step = 2f * MathF.PI / brood.Count;
+
+            _events.Publish(new EnemyBroodBurst(mother.Id, center));
+
+            for (int child = 0; child < brood.Count; child++)
+            {
+                float angle = facing + child * step;
+                Vector3 offset = new Vector3(MathF.Sin(angle), 0f, MathF.Cos(angle)) * brood.DropRadius;
+                EnemyAgent agent = mother.IsSummon
+                    ? SpawnSummon(brood.Child, center + offset)
+                    : SpawnPlanned(brood.Child, center + offset, mother.XpShares.Count == 0
+                        ? default
+                        : mother.XpShares.Slice(child + 1, 1));
+                mother.AddBroodChild(agent.Id);
+            }
+
+            mother.BroodBurstAt = float.PositiveInfinity;
         }
     }
 
@@ -1227,9 +2040,10 @@ public sealed class EnemySystem
     /// acceptable over six metres and three seconds and is written down rather than discovered.
     /// </para>
     /// </remarks>
-    private void Perceive(Vector3 playerPosition, LureSystem lures)
+    private void Perceive(Vector3 playerPosition, Vector2 playerVelocity, LureSystem lures, PetSystem pets, float now)
     {
         ReadOnlySpan<EnemyAgent> agents = Registry.Alive;
+        pets?.ReviewHunters(Registry, playerPosition, now);
 
         for (int i = 0; i < agents.Length; i++)
         {
@@ -1243,22 +2057,32 @@ public sealed class EnemySystem
             EnemyBlackboard blackboard = agent.Blackboard;
             Vector3 position = agent.Position;
 
-            // Where this enemy's quarry is: the player, unless a corpse is standing. Asked per
-            // agent rather than once for the arena because the answer is "the nearest decoy to
-            // *you*" — which is not a filter on who is taunted (every living enemy is, rule 8) but
-            // a choice between the two that may stand at once.
+            // Burrows, storm calls and dives are aimed at the actual hero.
             Vector3 quarry = playerPosition;
             bool lured = false;
+            bool heroOnly = agent.Spec.Behaviour is EnemyBehaviourKind.Antlion
+                or EnemyBehaviourKind.StormCaller or EnemyBehaviourKind.Vulture;
 
-            if (lures is not null && lures.TryGetLure(position, out Vector3 decoy))
+            if (!heroOnly && agent.Spec.Behaviour != EnemyBehaviourKind.Boss
+                && lures is not null && lures.TryGetLure(position, out Vector3 decoy))
             {
                 quarry = decoy;
                 lured = true;
             }
 
+            PetAgent pet = heroOnly ? null : pets?.HuntQuarry(agent, playerPosition);
+            blackboard.QuarryPetId = pet?.Id ?? 0;
+            blackboard.QuarryIsAPet = pet is not null;
+            if (pet is not null)
+            {
+                quarry = pet.Position;
+                lured = false;
+            }
+
             blackboard.SelfPosition = position;
             blackboard.SelfVelocity = agent.Velocity;
             blackboard.PlayerPosition = quarry;
+            blackboard.PlayerVelocity = lured || pet is not null ? Vector2.Zero : playerVelocity;
 
             // XZ, not the full 3D separation: everything here happens on the ground plane, and the
             // Y difference between a player capsule's centre and an enemy's is a rendering detail
@@ -1271,6 +2095,19 @@ public sealed class EnemySystem
                 ? Vector2.Zero
                 : toPlayer / distance;
 
+            // The real player's bearing, written every tick whether lured or not, so a shield
+            // faces the arrows rather than the decoy the bearer is walking at.
+            var toRealPlayer = new Vector2(playerPosition.X - position.X, playerPosition.Z - position.Z);
+            float realDistance = toRealPlayer.Length();
+            if (agent.Spec.Shine is not null && agent.Behaviour is ChaserBehaviour glassback)
+            {
+                glassback.DistanceToHero = realDistance;
+            }
+
+            blackboard.DirectionToRealPlayer = realDistance < MinDirectionDistance
+                ? Vector2.Zero
+                : toRealPlayer / realDistance;
+
             // Written unconditionally, so a decoy that rotted since the last tick lowers it — the
             // same discipline every perception field on this blackboard keeps.
             blackboard.QuarryIsADecoy = lured;
@@ -1278,7 +2115,7 @@ public sealed class EnemySystem
             // After the copy in Ingest's first pass and therefore winning over it. See the remarks:
             // the body's path was computed against the player, so it is the one sense that lies
             // while a decoy stands.
-            if (lured)
+            if (lured || blackboard.QuarryIsAPet)
             {
                 blackboard.PathDirectionToPlayer = Vector2.Zero;
             }
@@ -1333,5 +2170,61 @@ public sealed class EnemySystem
         }
 
         return count;
+    }
+    /// <summary>
+    /// Records brood facing and suppresses rooted velocity. Keyed on the intent's id because a boss
+    /// may steer bodies other than its own.
+    /// </summary>
+    private sealed class RootGate : IIntentSink
+    {
+        private readonly EnemyRegistry _registry;
+
+        public RootGate(EnemyRegistry registry)
+        {
+            _registry = registry;
+        }
+
+        /// <summary>The tick's real sink; set for the behaviour pass and cleared after it.</summary>
+        public IIntentSink Inner { get; set; }
+
+        public void PlayerMove(in PlayerMoveIntent intent) => Inner.PlayerMove(intent);
+
+        public void ConeHit(in ConeHitIntent intent) => Inner.ConeHit(intent);
+
+        public void BindProbe(in BindProbeIntent intent) => Inner.BindProbe(intent);
+
+        public void LaneProbe(in LaneProbeIntent intent) => Inner.LaneProbe(intent);
+
+        public void Charge(in ChargeIntent intent) => Inner.Charge(intent);
+
+        public void Throw(in PlayerThrowIntent intent) => Inner.Throw(intent);
+
+        public void EnemyMove(in EnemyMoveIntent intent)
+        {
+            if (_registry.TryGet(intent.Id, out EnemyAgent agent))
+            {
+                if (agent.IsAlive && agent.Spec.Brood != null && intent.FacingXZ != Vector2.Zero)
+                {
+                    agent.BroodFacing = intent.FacingXZ;
+                }
+
+                if (agent.CrowdControl.IsRooted && !IsOutOfReach(agent))
+                {
+                    Inner.EnemyMove(new EnemyMoveIntent(intent.Id, Vector3.Zero, intent.FacingXZ));
+
+                    return;
+                }
+            }
+
+            Inner.EnemyMove(intent);
+        }
+
+        public void MinionMove(in EnemyMoveIntent intent) => Inner.MinionMove(intent);
+
+        public void PetMove(in EnemyMoveIntent intent) => Inner.PetMove(intent);
+
+        public void PetLeap(in PetLeapIntent intent) => Inner.PetLeap(intent);
+
+        public void EnemyKnockback(in EnemyKnockbackIntent intent) => Inner.EnemyKnockback(intent);
     }
 }

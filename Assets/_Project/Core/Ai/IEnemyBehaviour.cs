@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Numerics;
 using Soulvail.Core.Combat;
 using Soulvail.Core.Ports;
 
@@ -57,6 +59,12 @@ public readonly struct EnemyTickContext
     /// enemy through (M2-08 rule 8). See the class remarks for why it was refused in M2-07b and what
     /// changed.
     /// </param>
+    /// <param name="lanes">
+    /// Where a Lunger's warning lane is opened (JG-07a). Optional and trailing, so every fixture that
+    /// builds a context without one still compiles: only <c>RunSession</c> passes it, and a
+    /// <c>LungerBehaviour</c> ticked without one throws rather than dashing unwarned.
+    /// </param>
+    /// <param name="thorns">Where a Thornweaver plants its walls (JG-24a); optional, as <paramref name="lanes"/> is.</param>
     /// <exception cref="ArgumentNullException">Any of the five references is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="dt"/> or <paramref name="now"/> is not finite. A NaN clock does not produce a
@@ -76,7 +84,11 @@ public readonly struct EnemyTickContext
         IIntentSink intents,
         IDomainEvents events,
         ProjectileSystem projectiles,
-        EnemySystem enemies)
+        EnemySystem enemies,
+        LaneSystem lanes = null,
+        IReadOnlyList<Vector3> openGround = null,
+        Vector2 playerFacing = default,
+        ThornSystem thorns = null, PetSystem pets = null)
     {
         Dt = Finite(dt, nameof(dt));
         Now = Finite(now, nameof(now));
@@ -85,10 +97,17 @@ public readonly struct EnemyTickContext
         Events = events ?? throw new ArgumentNullException(nameof(events));
         Projectiles = projectiles ?? throw new ArgumentNullException(nameof(projectiles));
         Enemies = enemies ?? throw new ArgumentNullException(nameof(enemies));
+        Lanes = lanes;
+        OpenGround = openGround ?? Array.Empty<Vector3>();
+        PlayerFacing = playerFacing;
+        Thorns = thorns;
+        Pets = pets;
     }
 
     /// <summary>Seconds since the last tick, from the snapshot.</summary>
     public float Dt { get; }
+
+    public PetSystem Pets { get; }
 
     /// <summary>Simulated run seconds, never a wall clock.</summary>
     public float Now { get; }
@@ -109,6 +128,27 @@ public readonly struct EnemyTickContext
     /// The census — the one door damage reaches an enemy through, this enemy included (M2-08).
     /// </summary>
     public EnemySystem Enemies { get; }
+
+    /// <summary>
+    /// Where a lane is opened, or <see langword="null"/> in a context built without one — see the
+    /// constructor. Read by <c>LungerBehaviour</c> alone.
+    /// </summary>
+    public LaneSystem Lanes { get; }
+
+    /// <summary>This tick's open-ground report; empty when omitted.</summary>
+    public IReadOnlyList<Vector3> OpenGround { get; }
+
+    /// <summary>
+    /// <c>PlayerMotor.Facing</c> on XZ; zero in a context built without one. Read by
+    /// <c>StalkerBehaviour</c> to find "behind" (JG-22a).
+    /// </summary>
+    public Vector2 PlayerFacing { get; }
+
+    /// <summary>
+    /// Where a thorn wall is planted, or <see langword="null"/> in a context built without one. Read
+    /// by <c>ThornweaverBehaviour</c> alone (JG-24a); Thornheart is handed its own at construction.
+    /// </summary>
+    public ThornSystem Thorns { get; }
 
     private static float Finite(float value, string paramName)
     {

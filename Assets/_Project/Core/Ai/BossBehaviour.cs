@@ -84,6 +84,8 @@ public sealed class BossBehaviour : IEnemyBehaviour
 
     private int _addCount;
 
+    private bool _openingSummoned;
+
     /// <param name="agent">The body this drives. Its <c>Health</c> is what the phases are read off.</param>
     /// <param name="spec">The boss it is an instance of.</param>
     /// <param name="inner">
@@ -147,6 +149,12 @@ public sealed class BossBehaviour : IEnemyBehaviour
     /// </remarks>
     public void Tick(in EnemyTickContext ctx)
     {
+        if (!_openingSummoned)
+        {
+            _openingSummoned = true;
+            Summon(ctx);
+        }
+
         bool wasInBeat = _phases.IsInBeat;
 
         // Health.Fraction, never Blackboard.HpFraction — see the class remarks, and M4-01a's
@@ -155,22 +163,29 @@ public sealed class BossBehaviour : IEnemyBehaviour
 
         if (entered)
         {
+            (Inner as HierophantBehaviour)?.SuspendWard(ctx.Now, ctx.Events);
+            if (Inner is IBossPhaseListener listener)
+            {
+                listener.OnPhaseEntered(_phases.Current);
+            }
+
             EnterPhase(ctx);
 
-            Stand(ctx);
+            StandOrFinishPounce(ctx);
 
             return;
         }
 
         if (_phases.IsInBeat)
         {
-            Stand(ctx);
+            StandOrFinishPounce(ctx);
 
             return;
         }
 
         if (wasInBeat)
         {
+            (Inner as ColossusBehaviour)?.RepairPlates();
             SetBeat(false);
 
             ctx.Events.Publish(new BossBeatEnded(_agent.Id));
@@ -186,6 +201,19 @@ public sealed class BossBehaviour : IEnemyBehaviour
         Inner.Tick(ctx);
     }
 
+    private void StandOrFinishPounce(in EnemyTickContext ctx)
+    {
+        // JG-30b: phase entry drops a crouch, but cannot stop a pounce already in the air.
+        if (Inner is ApexBehaviour apex && (apex.IsAirborne || apex.InWindow))
+        {
+            apex.Tick(ctx);
+        }
+        else
+        {
+            Stand(ctx);
+        }
+    }
+
     /// <summary>
     /// Back to the opening phase, no beat, no adds remembered, and hurtable again.
     /// </summary>
@@ -198,6 +226,7 @@ public sealed class BossBehaviour : IEnemyBehaviour
     public void Reset()
     {
         _phases.Reset();
+        _openingSummoned = false;
 
         _addCount = 0;
 
@@ -243,6 +272,8 @@ public sealed class BossBehaviour : IEnemyBehaviour
     private void EnterPhase(in EnemyTickContext ctx)
     {
         ClearAdds(ctx);
+
+        (Inner as IBossAddOwner)?.ClearAdds(ctx);
 
         SetBeat(true);
 
@@ -297,9 +328,8 @@ public sealed class BossBehaviour : IEnemyBehaviour
     /// waves to pace.
     /// </para>
     /// <para>
-    /// <b>Positions are derived, never drawn</b> (ADR-0011's spirit): a ring around the boss, evenly
-    /// spaced, so summoning consumes no randomness at all and a seeded run replays a boss fight
-    /// identically whatever else has drawn from the <c>Spawn</c> stream.
+    /// <b>The default is an evenly spaced ring</b>, without random draws for Warden and Croaker.
+    /// An inner <see cref="ISummonPlacer"/> may place its own adds from the ground report instead.
     /// </para>
     /// </remarks>
     private void Summon(in EnemyTickContext ctx)
@@ -339,7 +369,12 @@ public sealed class BossBehaviour : IEnemyBehaviour
                     centre.Y,
                     centre.Z + (MathF.Sin(angle) * AddRingRadius));
 
-                EnemyAgent add = ctx.Enemies.Spawn(wave.SpecId, at);
+                if (Inner is ISummonPlacer placer)
+                {
+                    at = placer.PlaceAdd(ctx, at);
+                }
+
+                EnemyAgent add = ctx.Enemies.SpawnSummon(wave.SpecId, at);
 
                 _addIds[placed] = add.Id;
 

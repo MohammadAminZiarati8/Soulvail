@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: aba53057ee7f828418c0472ade3e38ae, type: 3}
   m_Name: English
   m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Authoring.LocalizationTable
-  _locale:
+  _locale: 
   _rows:
   - _key: skill.oathbound.long-reach.name
     _text: Long Reach
@@ -108,44 +108,102 @@ MonoBehaviour:
     _text: Wights standing below
   - _key: trigger.minionCount.atLeast
     _text: Wights standing at least
+  - _key: trigger.nearestEnemyDistance.below
+    _text: Nearest enemy distance (m) below
+  - _key: trigger.nearestEnemyDistance.atLeast
+    _text: Nearest enemy distance (m) at least
+  - _key: trigger.markedInPounceReach.below
+    _text: Marked enemies in Pounce reach below
+  - _key: trigger.markedInPounceReach.atLeast
+    _text: Marked enemies in Pounce reach at least
+  - _key: trigger.markedEnemies.below
+    _text: Marked enemies in weapon range below
+  - _key: trigger.markedEnemies.atLeast
+    _text: Marked enemies in weapon range at least
+  - _key: trigger.lowestPetHpFraction.below
+    _text: Lowest pet health below
+  - _key: trigger.lowestPetHpFraction.atLeast
+    _text: Lowest pet health at least
   - _key: ui.hint.firstActive
     _text: "Skills can be set to Manual: Pause \u2192 Skills"
-  - _key: ui.overflow.granted
-    _text: Overflow
+  - _key: ui.xp.max
+    _text: MAX
   - _key: ui.skills.empty
     _text: You own no active skills yet.
   - _key: ui.tree.none
     _text: This class has no skill tree yet.
   - _key: ui.app.title
     _text: Soulvail
-  - _key: ui.menu.descend
-    _text: Descend
+  - _key: ui.menu.play
+    _text: Play
   - _key: ui.menu.continue
     _text: Continue
+  - _key: ui.menu.continue.stage
+    _text: "Continue \xB7 Stage {0}"
+  - _key: ui.tab.heroes
+    _text: Heroes
+  - _key: ui.tab.play
+    _text: Play
+  - _key: ui.tab.places
+    _text: Places
+  - _key: ui.home.best
+    _text: 'Best: stage {0}'
+  - _key: ui.home.info
+    _text: "Info \u203A"
+  - _key: ui.home.roleInfo
+    _text: "{0} \u2022 Info \u203A"
+  - _key: ui.heroes.title
+    _text: Heroes
+  - _key: ui.heroes.picked
+    _text: Picked
+  - _key: ui.heroes.select
+    _text: Select
+  - _key: ui.heroes.ready
+    _text: Ready
+  - _key: ui.heroes.locked
+    _text: Locked
+  - _key: ui.places.title
+    _text: Places
+  - _key: ui.places.best
+    _text: 'Best: stage {0} / {1}'
+  - _key: ui.places.finished
+    _text: Finished
+  - _key: ui.places.locked
+    _text: Finish {0} to open
+  - _key: ui.places.soon
+    _text: More places coming
   - _key: ui.death.title
     _text: You died
   - _key: ui.death.hint
-    _text: Tap to return
+    _text: Home
   - _key: ui.runend.depth
     _text: Depth
   - _key: ui.runend.bosses
     _text: Bosses
   - _key: ui.runend.shards
     _text: Soul Shards
+  - _key: ui.runend.finished
+    _text: '{0} cleared!'
+  - _key: ui.runend.opened
+    _text: 'New place: {0}'
   - _key: ui.pause.resume
     _text: Resume
   - _key: ui.pause.skills
     _text: Skills
   - _key: ui.pause.tree
     _text: View Tree
+  - _key: ui.pause.tree.points
+    _text: View Tree ({0:0})
   - _key: ui.pause.quit
     _text: Quit
+  - _key: ui.pause.title
+    _text: Paused
   - _key: ui.skills.close
     _text: Close
   - _key: ui.skills.cancel
     _text: Cancel
   - _key: ui.skills.slotsFull
-    _text: All four slots are full. Which goes back to Auto?
+    _text: All six slots are full. Which goes back to Auto?
   - _key: ui.levelup.tree
     _text: View Tree
   - _key: ui.levelup.level
@@ -154,6 +212,20 @@ MonoBehaviour:
     _text: Pick {0:0} of {1:0}
   - _key: ui.tree.close
     _text: Close
+  - _key: ui.tree.title
+    _text: Skill Tree
+  - _key: ui.tree.row
+    _text: LV {0:0}
+  - _key: ui.tree.points
+    _text: '{0:0}'
+  - _key: ui.tree.learn
+    _text: Learn
+  - _key: ui.tree.level
+    _text: Level {0:0} of {1:0}
+  - _key: ui.tree.pick
+    _text: Tap a skill to see it
+  - _key: ui.tree.learned
+    _text: Learned
   - _key: character.oathbound.name
     _text: Oathbound
   - _key: enemy.husk.name
@@ -278,18 +350,24 @@ MonoBehaviour:
     _text: Arcana
   - _key: tree.emberwright.ash
     _text: Ash
-  - _key: ui.classselect.title
-    _text: Choose your class
-  - _key: ui.classselect.back
-    _text: Back
-  - _key: ui.classselect.balance
-    _text: '{0} Soul Shards'
   - _key: ui.classselect.locked.price
     _text: '{0} Soul Shards'
   - _key: ui.classselect.locked.buy
     _text: 'Unlock: {0} Soul Shards'
   - _key: ui.classselect.locked.deed
     _text: or reach stage {0}
+  - _key: ui.classselect.locked.deedBoss
+    _text: or beat {0}
+  - _key: ui.classselect.choose
+    _text: Choose
+  - _key: ui.classselect.unlock
+    _text: Unlock
+  - _key: ui.classselect.role.ranged
+    _text: Ranged
+  - _key: ui.classselect.role.melee
+    _text: Melee
+  - _key: ui.classselect.role.caster
+    _text: Caster
   - _key: ui.classselect.hp
     _text: '{0:0} HP'
   - _key: ui.classselect.speed
@@ -305,8 +383,8 @@ MonoBehaviour:
   - _key: character.emberwright.name
     _text: Emberwright
   - _key: character.emberwright.description
-    _text: A wizard. Enormous, slow, unforgiving. The orb is the widest blast in the
-      game, and every hit you land without being touched makes the next one hotter.
+    _text: A wizard. Enormous, slow, unforgiving. The orb is the widest blast in
+      the game, and every hit you land without being touched makes the next one hotter.
   - _key: ui.splash.title
     _text: Borrow a discipline
   - _key: ui.splash.class
@@ -318,7 +396,7 @@ MonoBehaviour:
   - _key: ui.splash.refused.primitive
     _text: Needs a power your class cannot use
   - _key: ui.splash.refused.minions
-    _text: Commands minions — your class raises none
+    _text: "Commands minions \u2014 your class raises none"
   - _key: ui.splash.refused.address
     _text: Needs a number your class does not have
   - _key: ui.sanctum.title
@@ -363,6 +441,14 @@ MonoBehaviour:
     _text: Veilrot
   - _key: ui.hud.claimed
     _text: Claimed
+  - _key: ui.hud.stage
+    _text: STAGE {0:0}
+  - _key: ui.hud.wave
+    _text: Wave {0:0}/{1:0}
+  - _key: ui.hud.levelup
+    _text: LEVEL UP!
+  - _key: ui.hud.levelup.growth
+    _text: "+{0:0}% HP \xB7 +{1:0}% DMG"
   - _key: skill.oathbound.keen-censer.pact.description
     _text: +45% censer damage, but -25 maximum health.
   - _key: skill.oathbound.zealotry.pact.description
@@ -389,3 +475,589 @@ MonoBehaviour:
     _text: Hunger
   - _key: ordeal.hunger.description
     _text: +50% Veilrot from every source.
+  - _key: skill.ranger.quick-draw.name
+    _text: Quick Draw
+  - _key: skill.ranger.quick-draw.description
+    _text: +12% fire rate.
+  - _key: skill.ranger.quick-draw-2.name
+    _text: Quick Draw II
+  - _key: skill.ranger.quick-draw-2.description
+    _text: +12% fire rate.
+  - _key: skill.ranger.quick-draw-3.name
+    _text: Quick Draw III
+  - _key: skill.ranger.quick-draw-3.description
+    _text: +12% fire rate.
+  - _key: skill.ranger.volley.name
+    _text: Volley
+  - _key: skill.ranger.volley.description
+    _text: After every 5 shots, the next one fires an arrow at every enemy in range,
+      each dealing 50% more.
+  - _key: skill.ranger.volley-2.name
+    _text: Volley II
+  - _key: skill.ranger.volley-2.description
+    _text: A volley comes after every 4 shots, not 5.
+  - _key: skill.ranger.volley-3.name
+    _text: Volley III
+  - _key: skill.ranger.volley-3.description
+    _text: A volley comes after every 3 shots, not 4.
+  - _key: skill.ranger.fleet-foot.name
+    _text: Fleet Foot
+  - _key: skill.ranger.fleet-foot.description
+    _text: +8% movement speed.
+  - _key: skill.ranger.fleet-foot-2.name
+    _text: Fleet Foot II
+  - _key: skill.ranger.fleet-foot-2.description
+    _text: +8% movement speed.
+  - _key: skill.ranger.fleet-foot-3.name
+    _text: Fleet Foot III
+  - _key: skill.ranger.fleet-foot-3.description
+    _text: +8% movement speed.
+  - _key: tree.ranger.draw
+    _text: Draw
+  - _key: tree.ranger.volley
+    _text: Volley
+  - _key: tree.ranger.stride
+    _text: Stride
+  - _key: character.ranger.name
+    _text: Ranger
+  - _key: character.ranger.description
+    _text: 'An archer. The bow stays down while you run and comes up the moment you
+      stop: pick your ground, plant your feet, and loose.'
+  - _key: character.ranger.space.name
+    _text: Roll
+  - _key: character.ranger.space.description
+    _text: A quick roll that slips past attacks.
+  - _key: enemy.rootling.name
+    _text: Rootling
+  - _key: mode.jungle.name
+    _text: Jungle
+  - _key: mode.sunscar.name
+    _text: The Sunscar
+  - _key: enemy.scorpion.name
+    _text: Sand Scorpion
+  - _key: enemy.hooktail-scorpion.name
+    _text: Hooktail Scorpion
+  - _key: enemy.beetle.name
+    _text: Bombardier Beetle
+  - _key: enemy.twinshot-bombardier.name
+    _text: Twinshot Bombardier
+  - _key: enemy.brood.name
+    _text: Brood Scorpion
+  - _key: enemy.scorpling.name
+    _text: Scorpling
+  - _key: enemy.viper.name
+    _text: Sidewinder Viper
+  - _key: enemy.crosswind-viper.name
+    _text: Crosswind Viper
+  - _key: enemy.jackal.name
+    _text: Jackal Slinger
+  - _key: enemy.glassback.name
+    _text: Glassback Beetle
+  - _key: enemy.antlion.name
+    _text: Antlion
+  - _key: enemy.jackal-priest.name
+    _text: Jackal Priest
+  - _key: enemy.cobra.name
+    _text: Spitting cobra
+  - _key: enemy.storm-caller.name
+    _text: Storm caller
+  - _key: enemy.vulture.name
+    _text: Carrion vulture
+  - _key: enemy.frog.name
+    _text: Frog
+  - _key: enemy.pitcher.name
+    _text: Pitcher
+  - _key: enemy.puffball.name
+    _text: Puffball
+  - _key: enemy.panther.name
+    _text: Panther
+  - _key: enemy.mossguard.name
+    _text: Mossguard
+  - _key: enemy.croaker.name
+    _text: Old Croaker
+  - _key: ui.hero.stats
+    _text: Stats
+  - _key: ui.hero.attack
+    _text: Basic attack
+  - _key: ui.hero.space
+    _text: Special move
+  - _key: ui.hero.tree
+    _text: Skill tree
+  - _key: ui.hero.rank
+    _text: Rank {0}
+  - _key: ui.hero.stat.health
+    _text: Health
+  - _key: ui.hero.stat.damage
+    _text: Damage
+  - _key: ui.hero.stat.rate
+    _text: Attacks/s
+  - _key: ui.hero.stat.range
+    _text: Range
+  - _key: ui.hero.stat.speed
+    _text: Speed
+  - _key: ui.hero.value.whole
+    _text: '{0:0}'
+  - _key: ui.hero.value.tenths
+    _text: '{0:0.0}'
+  - _key: ui.hero.value.metres
+    _text: '{0:0} m'
+  - _key: ui.hero.value.speed
+    _text: '{0:0.0} m/s'
+  - _key: character.ranger.attack.name
+    _text: Longbow
+  - _key: character.ranger.attack.description
+    _text: Looses an arrow at the nearest enemy in range. The Ranger only shoots
+      while standing still.
+  - _key: enemy.mother_pitcher.name
+    _text: Mother Pitcher
+  - _key: enemy.pitcher_bud.name
+    _text: Pitcher Bud
+  - _key: enemy.mossguard_warlord.name
+    _text: Mossguard Warlord
+  - _key: enemy.thornheart.name
+    _text: Thornheart
+  - _key: enemy.gravemaw.name
+    _text: Gravemaw
+  - _key: enemy.thorn_pod.name
+    _text: Thorn Pod
+  - _key: path.ranger.marksman.name
+    _text: Marksman
+  - _key: path.ranger.marksman.description
+    _text: Stand your ground. Every arrow you loose standing still hits harder.
+  - _key: skill.marksman.steady-aim.name
+    _text: Steady Aim 1
+  - _key: skill.marksman.steady-aim.description
+    _text: Each arrow you loose standing still deals +5% damage, up to 5 times. Moving
+      or rolling resets it.
+  - _key: skill.marksman.steady-aim-2.name
+    _text: Steady Aim 2
+  - _key: skill.marksman.steady-aim-2.description
+    _text: Standing arrows add 14% damage per stack, up to 5 stacks. The first arrow
+      after stopping deals double damage. Moving or rolling resets stacks.
+  - _key: skill.marksman.steady-aim-3.name
+    _text: Steady Aim 3
+  - _key: skill.marksman.steady-aim-3.description
+    _text: Standing arrows add 16% damage per stack, up to 5 stacks. The first arrow
+      after stopping still deals double damage.
+  - _key: skill.marksman.steady-aim-4.name
+    _text: Steady Aim 4
+  - _key: skill.marksman.steady-aim-4.description
+    _text: At 5 standing-arrow stacks, take 20% less damage. Moving or rolling resets
+      the stacks.
+  - _key: skill.marksman.eagle-eye.name
+    _text: Eagle Eye 1
+  - _key: skill.marksman.eagle-eye.description
+    _text: Gain +1 m range and deal +10% damage to targets farther than 6 m.
+  - _key: skill.marksman.eagle-eye-2.name
+    _text: Eagle Eye 2
+  - _key: skill.marksman.eagle-eye-2.description
+    _text: Gain +2 m range and deal +20% damage to targets farther than 6 m.
+  - _key: skill.marksman.eagle-eye-3.name
+    _text: Eagle Eye 3
+  - _key: skill.marksman.eagle-eye-3.description
+    _text: Gain +3 m range and deal +30% damage to targets farther than 6 m.
+  - _key: ui.tree.path.choose
+    _text: Choose
+  - _key: ui.tree.path.rank
+    _text: Rank {0:0}/{1:0}
+  - _key: ui.tree.path.max
+    _text: MAX
+  - _key: ui.tree.coming-soon
+    _text: Coming soon
+  - _key: ui.tree.unlocks-at
+    _text: Lv {0:0}
+  - _key: skill.marksman.rain-of-arrows.name
+    _text: Rain of Arrows
+  - _key: skill.marksman.rain-of-arrows.description
+    _text: Arrows rain on the largest group for 2 s.
+  - _key: skill.marksman.rain-of-arrows-2.name
+    _text: Rain of Arrows 2
+  - _key: skill.marksman.rain-of-arrows-2.description
+    _text: Rain of Arrows deals 25% more damage.
+  - _key: skill.marksman.rain-of-arrows-3.name
+    _text: Rain of Arrows 3
+  - _key: skill.marksman.rain-of-arrows-3.description
+    _text: Rain of Arrows reaches 0.5 m farther and slows enemies by 30%.
+  - _key: skill.marksman.rain-of-arrows-4.name
+    _text: Rain of Arrows 4
+  - _key: skill.marksman.rain-of-arrows-4.description
+    _text: Rain of Arrows cooldown is reduced by 2 s.
+  - _key: skill.marksman.binding-shot.name
+    _text: Binding Shot
+  - _key: skill.marksman.binding-shot.description
+    _text: 'Chains an enemy to whatever is behind it: another enemy, a stone, a tree
+      or a wall. Both are stunned.'
+  - _key: skill.marksman.binding-shot-2.name
+    _text: Binding Shot 2
+  - _key: skill.marksman.binding-shot-2.description
+    _text: Bound stun lasts 1.0 s longer.
+  - _key: skill.marksman.binding-shot-3.name
+    _text: Binding Shot 3
+  - _key: skill.marksman.binding-shot-3.description
+    _text: Binding Shot cooldown is reduced by 3 s.
+  - _key: skill.marksman.hunters-snare.name
+    _text: Hunter's Snare
+  - _key: skill.marksman.hunters-snare.description
+    _text: When an enemy gets close, drop a trap. The first to step on it is rooted
+      and hurt.
+  - _key: skill.marksman.hunters-snare-2.name
+    _text: Hunter's Snare 2
+  - _key: skill.marksman.hunters-snare-2.description
+    _text: Snare roots 0.5 s longer and hurts 33% more.
+  - _key: skill.marksman.hunters-snare-3.name
+    _text: Hunter's Snare 3
+  - _key: skill.marksman.hunters-snare-3.description
+    _text: Snare roots another 0.5 s longer. Hunter's Snare cooldown is reduced by
+      2 s.
+  - _key: skill.marksman.killshot.name
+    _text: Killshot
+  - _key: skill.marksman.killshot.description
+    _text: Kneel and loose one arrow across the whole arena. It weakens through each
+      enemy and kills the badly wounded outright.
+  - _key: skill.marksman.killshot-2.name
+    _text: Killshot 2
+  - _key: skill.marksman.killshot-2.description
+    _text: Killshot deals 25% more damage and executes non-bosses at 20% HP or below.
+  - _key: skill.marksman.killshot-3.name
+    _text: Killshot 3
+  - _key: skill.marksman.killshot-3.description
+    _text: Killshot executes non-bosses at 25% HP or below. Cooldown is reduced by
+      8 s.
+  - _key: enemy.shaman.name
+    _text: Moss Shaman
+  - _key: enemy.bullfrog.name
+    _text: Bullfrog
+  - _key: enemy.thorn_pitcher.name
+    _text: Thorn Pitcher
+  - _key: enemy.chain_bomber.name
+    _text: Chain Bomber
+  - _key: enemy.shadow_panther.name
+    _text: Shadow Panther
+  - _key: enemy.stalker.name
+    _text: Chameleon Stalker
+  - _key: enemy.thornweaver.name
+    _text: Thornweaver
+  - _key: enemy.apex.name
+    _text: The Apex
+  - _key: ui.combat.immune
+    _text: Immune
+  - _key: path.ranger.skirmisher.name
+    _text: Skirmisher
+  - _key: path.ranger.skirmisher.description
+    _text: Never stop. Shoot on the run, roll often, strike as you pass.
+  - _key: skill.skirmisher.running-shot.name
+    _text: Running Shot
+  - _key: skill.skirmisher.running-shot.description
+    _text: Fire while moving, at 50% of your standing rate.
+  - _key: skill.skirmisher.running-shot-2.name
+    _text: Running Shot 2
+  - _key: skill.skirmisher.running-shot-2.description
+    _text: 75%
+  - _key: skill.skirmisher.running-shot-3.name
+    _text: Running Shot 3
+  - _key: skill.skirmisher.running-shot-3.description
+    _text: 100%
+  - _key: skill.skirmisher.running-shot-4.name
+    _text: Running Shot 4
+  - _key: skill.skirmisher.running-shot-4.description
+    _text: "125% \u2014 faster on the run than standing."
+  - _key: skill.skirmisher.ricochet-shot.name
+    _text: Ricochet Shot
+  - _key: skill.skirmisher.ricochet-shot.description
+    _text: An arrow that bounces between 3 enemies within 5 m.
+  - _key: skill.skirmisher.ricochet-shot-2.name
+    _text: Ricochet Shot 2
+  - _key: skill.skirmisher.ricochet-shot-2.description
+    _text: Bounces between 4 enemies.
+  - _key: skill.skirmisher.ricochet-shot-3.name
+    _text: Ricochet Shot 3
+  - _key: skill.skirmisher.ricochet-shot-3.description
+    _text: +25% damage.
+  - _key: skill.skirmisher.ricochet-shot-4.name
+    _text: Ricochet Shot 4
+  - _key: skill.skirmisher.ricochet-shot-4.description
+    _text: Bounces between 5. Cooldown 6 s.
+  - _key: skill.skirmisher.hit-and-run.name
+    _text: Hit and Run
+  - _key: skill.skirmisher.hit-and-run.description
+    _text: Hits give +15% move speed for 1.5 s.
+  - _key: skill.skirmisher.hit-and-run-2.name
+    _text: Hit and Run 2
+  - _key: skill.skirmisher.hit-and-run-2.description
+    _text: '+20% speed. Momentum: +2% damage per metre moved in the last 2 s, up
+      to 8 m.'
+  - _key: skill.skirmisher.hit-and-run-3.name
+    _text: Hit and Run 3
+  - _key: skill.skirmisher.hit-and-run-3.description
+    _text: +25% speed; +3% per metre.
+  - _key: ui.combat.dodged
+    _text: Dodged
+  - _key: skill.skirmisher.second-wind.name
+    _text: Second Wind
+  - _key: skill.skirmisher.second-wind.description
+    _text: "Roll cooldown \u22120.5 s."
+  - _key: skill.skirmisher.second-wind-2.name
+    _text: Second Wind 2
+  - _key: skill.skirmisher.second-wind-2.description
+    _text: "Roll cooldown \u22121 s. The first hit within 1 s after a roll misses."
+  - _key: skill.skirmisher.second-wind-3.name
+    _text: Second Wind 3
+  - _key: skill.skirmisher.second-wind-3.description
+    _text: Two roll charges.
+  - _key: skill.skirmisher.whirlwind.name
+    _text: Whirlwind
+  - _key: skill.skirmisher.whirlwind.description
+    _text: Spin and loose two rings of 12 arrows all round.
+  - _key: skill.skirmisher.whirlwind-2.name
+    _text: Whirlwind 2
+  - _key: skill.skirmisher.whirlwind-2.description
+    _text: 16 arrows a ring.
+  - _key: skill.skirmisher.whirlwind-3.name
+    _text: Whirlwind 3
+  - _key: skill.skirmisher.whirlwind-3.description
+    _text: Three rings. Cooldown 8 s.
+  - _key: skill.skirmisher.storm-run.name
+    _text: Storm Run
+  - _key: skill.skirmisher.storm-run.description
+    _text: For 6 s every roll ends in a volley and the roll recharges twice as fast.
+  - _key: skill.skirmisher.storm-run-2.name
+    _text: Storm Run 2
+  - _key: skill.skirmisher.storm-run-2.description
+    _text: Lasts 8 s.
+  - _key: skill.skirmisher.storm-run-3.name
+    _text: Storm Run 3
+  - _key: skill.skirmisher.storm-run-3.description
+    _text: Storm volley +30% damage.
+  - _key: path.ranger.echo-archer.name
+    _text: Echo Archer
+  - _key: path.ranger.echo-archer.description
+    _text: Be in many places. Shades of you shoot, lure and burst.
+  - _key: skill.echo-archer.echo-arrow.name
+    _text: Echo Arrow
+  - _key: skill.echo-archer.echo-arrow.description
+    _text: Every 4th arrow is loosed again by a shade, for 60% damage.
+  - _key: skill.echo-archer.echo-arrow-2.name
+    _text: Echo Arrow 2
+  - _key: skill.echo-archer.echo-arrow-2.description
+    _text: Every 3rd arrow.
+  - _key: skill.echo-archer.echo-arrow-3.name
+    _text: Echo Arrow 3
+  - _key: skill.echo-archer.echo-arrow-3.description
+    _text: 80% damage.
+  - _key: skill.echo-archer.echo-arrow-4.name
+    _text: Echo Arrow 4
+  - _key: skill.echo-archer.echo-arrow-4.description
+    _text: Every 2nd arrow.
+  - _key: skill.echo-archer.mirror-image.name
+    _text: Mirror Image
+  - _key: skill.echo-archer.mirror-image.description
+    _text: A shade beside you shoots for 6 s, at 50% damage.
+  - _key: skill.echo-archer.mirror-image-2.name
+    _text: Mirror Image 2
+  - _key: skill.echo-archer.mirror-image-2.description
+    _text: 2 shades.
+  - _key: skill.echo-archer.mirror-image-3.name
+    _text: Mirror Image 3
+  - _key: skill.echo-archer.mirror-image-3.description
+    _text: 8 s.
+  - _key: skill.echo-archer.mirror-image-4.name
+    _text: Mirror Image 4
+  - _key: skill.echo-archer.mirror-image-4.description
+    _text: 3 shades. Cooldown 11 s.
+  - _key: skill.echo-archer.decoy-roll.name
+    _text: Decoy Roll
+  - _key: skill.echo-archer.decoy-roll.description
+    _text: A roll leaves a shade enemies chase for 2 s, at most every 8 s. Bosses
+      ignore it.
+  - _key: skill.echo-archer.decoy-roll-2.name
+    _text: Decoy Roll 2
+  - _key: skill.echo-archer.decoy-roll-2.description
+    _text: 3 s, every 6 s.
+  - _key: skill.echo-archer.decoy-roll-3.name
+    _text: Decoy Roll 3
+  - _key: skill.echo-archer.decoy-roll-3.description
+    _text: Every 5 s.
+  - _key: skill.echo-archer.fading-burst.name
+    _text: Fading Burst
+  - _key: skill.echo-archer.fading-burst.description
+    _text: "Shades burst when they fade: 1.5\xD7 weapon damage within 3 m."
+  - _key: skill.echo-archer.fading-burst-2.name
+    _text: Fading Burst 2
+  - _key: skill.echo-archer.fading-burst-2.description
+    _text: "2\xD7."
+  - _key: skill.echo-archer.fading-burst-3.name
+    _text: Fading Burst 3
+  - _key: skill.echo-archer.fading-burst-3.description
+    _text: "2.5\xD7, and the burst slows."
+  - _key: skill.echo-archer.crossfire.name
+    _text: Crossfire
+  - _key: skill.echo-archer.crossfire.description
+    _text: "Two shades appear, and every shade looses a heavy arrow at your target:
+      1.5\xD7 weapon damage each."
+  - _key: skill.echo-archer.crossfire-2.name
+    _text: Crossfire 2
+  - _key: skill.echo-archer.crossfire-2.description
+    _text: Three shades appear.
+  - _key: skill.echo-archer.crossfire-3.name
+    _text: Crossfire 3
+  - _key: skill.echo-archer.crossfire-3.description
+    _text: "2\xD7 damage. Cooldown 9 s."
+  - _key: skill.echo-archer.hall-of-mirrors.name
+    _text: Hall of Mirrors
+  - _key: skill.echo-archer.hall-of-mirrors.description
+    _text: 4 shades rise around you and shoot for 5 s, at 70% damage.
+  - _key: skill.echo-archer.hall-of-mirrors-2.name
+    _text: Hall of Mirrors 2
+  - _key: skill.echo-archer.hall-of-mirrors-2.description
+    _text: 6 shades.
+  - _key: skill.echo-archer.hall-of-mirrors-3.name
+    _text: Hall of Mirrors 3
+  - _key: skill.echo-archer.hall-of-mirrors-3.description
+    _text: 7 s, 100% damage.
+  - _key: character.beastmaster.name
+    _text: Beastmaster
+  - _key: character.beastmaster.description
+    _text: Hurls returning axes and keeps moving.
+  - _key: tree.beastmaster.axe
+    _text: Axe
+  - _key: tree.beastmaster.beast
+    _text: Beast
+  - _key: tree.beastmaster.wild
+    _text: Wild
+  - _key: skill.beastmaster.heavy-edge.name
+    _text: Heavy Edge
+  - _key: skill.beastmaster.heavy-edge.description
+    _text: +12% axe damage.
+  - _key: skill.beastmaster.swift-hands.name
+    _text: Swift Hands
+  - _key: skill.beastmaster.swift-hands.description
+    _text: +20% attack speed.
+  - _key: skill.beastmaster.cleaving-return.name
+    _text: Cleaving Return
+  - _key: skill.beastmaster.cleaving-return.description
+    _text: Returning axes deal 50% more damage and slow by 25%.
+  - _key: skill.beastmaster.sharp-claws.name
+    _text: Sharp Claws
+  - _key: skill.beastmaster.sharp-claws.description
+    _text: +15% hound bite damage.
+  - _key: skill.beastmaster.feral-bite.name
+    _text: Feral Bite
+  - _key: skill.beastmaster.feral-bite.description
+    _text: Every third bite stuns a light enemy.
+  - _key: skill.beastmaster.pounce.name
+    _text: Pounce
+  - _key: skill.beastmaster.pounce.description
+    _text: "The hound leaps at a marked enemy 3\u20136 m away for double bite damage
+      and knocks light enemies down."
+  - _key: skill.beastmaster.thick-hide.name
+    _text: Thick Hide
+  - _key: skill.beastmaster.thick-hide.description
+    _text: +10% max health for you and the hound.
+  - _key: skill.beastmaster.lick-wounds.name
+    _text: Lick Wounds
+  - _key: skill.beastmaster.lick-wounds.description
+    _text: The hound heals 6% more max health per second at heel and rejoins at 60%
+      health.
+  - _key: skill.beastmaster.quick-swap.name
+    _text: Quick Swap
+  - _key: skill.beastmaster.quick-swap.description
+    _text: "Swap recharges 1 s sooner and slows enemies near the hound's landing by 30%. Its barrier rises to 25% and shoves enemies 2 m when it breaks."
+  - _key: path.packleader.name
+    _text: Packleader
+  - _key: path.packleader.description
+    _text: Lead a pack of hounds into battle.
+  - _key: skill.packleader.pack-hounds.name
+    _text: Pack Hounds
+  - _key: skill.packleader.pack-hounds.description
+    _text: A hound joins your pack with 50% of the lead Hound's health and bite damage.
+  - _key: skill.packleader.pack-hounds-2.description
+    _text: Pack hounds gain another 15% of the lead Hound's health and bite damage.
+  - _key: skill.packleader.pack-hounds-3.description
+    _text: A second hound joins your pack.
+  - _key: skill.packleader.pack-hounds-4.description
+    _text: Pack hounds gain another 15% of the lead Hound's health and bite damage.
+  - _key: skill.packleader.pack-hounds-2.name
+    _text: Pack Hounds 2
+  - _key: skill.packleader.pack-hounds-3.name
+    _text: Pack Hounds 3
+  - _key: skill.packleader.pack-hounds-4.name
+    _text: Pack Hounds 4
+  - _key: skill.packleader.howl.name
+    _text: Howl
+  - _key: skill.packleader.howl.description
+    _text: Every animal heals 20% of max HP.
+  - _key: skill.packleader.howl-2.description
+    _text: Howl heals 30% of max HP.
+  - _key: skill.packleader.howl-3.description
+    _text: Howl heals 40% of max HP.
+  - _key: skill.packleader.howl-4.description
+    _text: Howl cooldown drops to 11 s.
+  - _key: skill.packleader.howl-2.name
+    _text: Howl 2
+  - _key: skill.packleader.howl-3.name
+    _text: Howl 3
+  - _key: skill.packleader.howl-4.name
+    _text: Howl 4
+  - _key: skill.packleader.boar.name
+    _text: Boar
+  - _key: skill.packleader.boar.description
+    _text: A jungle boar joins the pack. It hangs back and spits a toxic glob at
+      its target every 1.5 s; stones stop the glob.
+  - _key: skill.packleader.boar-2.name
+    _text: Boar 2
+  - _key: skill.packleader.boar-2.description
+    _text: The boar's globs deal 30% more damage.
+  - _key: skill.packleader.boar-3.name
+    _text: Boar 3
+  - _key: skill.packleader.boar-3.description
+    _text: The boar's globs slow what they hit by 25% for 1.5 s.
+  - _key: skill.packleader.thick-pelts.name
+    _text: Thick Pelts
+  - _key: skill.packleader.thick-pelts.description
+    _text: Pets take 10% less damage.
+  - _key: skill.packleader.thick-pelts-2.name
+    _text: Thick Pelts 2
+  - _key: skill.packleader.thick-pelts-2.description
+    _text: Pets take 20% less damage.
+  - _key: skill.packleader.thick-pelts-3.name
+    _text: Thick Pelts 3
+  - _key: skill.packleader.thick-pelts-3.description
+    _text: Pets take 30% less damage and can be rescued in 1 s.
+  - _key: skill.packleader.hawk.name
+    _text: Call Hawk
+  - _key: skill.packleader.hawk.description
+    _text: Call a hawk to dive on marked enemies for 200% weapon damage and stun
+      light enemies for 0.4 s.
+  - _key: skill.packleader.hawk-2.name
+    _text: Long Flight
+  - _key: skill.packleader.hawk-2.description
+    _text: The hawk stays for 2 s longer.
+  - _key: skill.packleader.hawk-3.name
+    _text: Relentless Hawk
+  - _key: skill.packleader.hawk-3.description
+    _text: The hawk dives 0.5 s sooner between strikes, and Call Hawk recharges 4
+      s faster.
+  - _key: skill.packleader.frenzy.name
+    _text: Frenzy
+  - _key: skill.packleader.frenzy.description
+    _text: Every standing animal attacks, runs and bites 30% harder for 8 s.
+  - _key: skill.packleader.frenzy-2.name
+    _text: Frenzy 2
+  - _key: skill.packleader.frenzy-2.description
+    _text: Frenzy lasts 10 s.
+  - _key: skill.packleader.frenzy-3.name
+    _text: Frenzy 3
+  - _key: skill.packleader.frenzy-3.description
+    _text: Frenzy grants +40%, and its cooldown drops to 24 s.
+  - _key: enemy.duneclaw.name
+    _text: The Duneclaw
+  - _key: enemy.shardback.name
+    _text: Shardback
+  - _key: enemy.hierophant.name
+    _text: Sunscar Hierophant
+  - _key: enemy.sundial_colossus.name
+    _text: Sundial Colossus
+  - _key: enemy.carrion_matriarch.name
+    _text: Carrion Matriarch
+  - _key: enemy.buried_king.name
+    _text: Buried King

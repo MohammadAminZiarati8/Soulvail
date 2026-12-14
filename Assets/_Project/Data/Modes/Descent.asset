@@ -16,6 +16,7 @@ MonoBehaviour:
   _nameKey: mode.descent.name
   _startingStage: 1
   _isEndless: 1
+  _isCampaign: 0
   _finalStage: 1
   _scaling:
     _budgetBase: 40
@@ -46,9 +47,10 @@ MonoBehaviour:
     _base: 20
     _perLevel: 12
     _exponent: 1.4
-  _overflow:
-    _damage: 0.02
-    _maxHp: 0.02
+    _maxLevel: 0
+  _levelGrowth:
+    _maxHp: 0
+    _damage: 0
   _essence:
     _perStageBase: 20
     _perStageDepth: 4
@@ -64,16 +66,30 @@ MonoBehaviour:
   _roster:
   - _specId: enemy.husk
     _introducedAtStage: 1
+    _retiredAtStage: 0
   - _specId: enemy.spitter
     _introducedAtStage: 2
+    _retiredAtStage: 0
   - _specId: enemy.bloater
     _introducedAtStage: 4
+    _retiredAtStage: 0
   _arenas:
-  - arena.pillars
-  - arena.tiered
+  - _arenaId: arena.pillars
+    _firstStage: 1
+    _lastStage: 0
+  - _arenaId: arena.tiered
+    _firstStage: 1
+    _lastStage: 0
+  - _arenaId: arena.ashen-reach.courtyard
+    _firstStage: 1
+    _lastStage: 0
+  - _arenaId: arena.jungle.clearing
+    _firstStage: 1
+    _lastStage: 0
   _bossRoster:
   - _bossId: boss.warden
     _everyNStages: 5
+  _scriptedStages: []
   _ordeals:
     _firstStage: 25
     _everyNStages: 10
@@ -82,3 +98,9 @@ MonoBehaviour:
     - {fileID: 11400000, guid: 90e7cd4d2b6328045ab7db04fc9238c4, type: 2}
     - {fileID: 11400000, guid: a77653db0e6bb5a48a9d50437d840f2c, type: 2}
     - {fileID: 11400000, guid: 57ed2632d8c128d47a7a184aba8b3295, type: 2}
+  _hasVeilrot: 0
+  _hasSanctum: 0
+  _hasFreePick: 0
+  _unlockedBy: 
+  _isListed: 0
+  _picture: {fileID: 0}

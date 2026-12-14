@@ -250,6 +250,16 @@ public sealed class ModeSpecTests
     }
 
     [Test]
+    public void Ctor_UnlockedBySelf_Throws()
+    {
+        // UI-11b rule 4: a place opened by itself could never be opened.
+        Assert.Throws<ArgumentException>(
+            () => new ModeSpec(
+                Id(), Name(), 1, false, 30, Scalings.Design(), Scalings.Xp(), DesignRoster,
+                unlockedBy: Id()));
+    }
+
+    [Test]
     public void Ctor_Guards()
     {
         Assert.Throws<ArgumentException>(
@@ -289,62 +299,6 @@ public sealed class ModeSpecTests
 
         Assert.That(mode.Scaling, Is.SameAs(scaling),
             "Held, not copied: a ScalingSpec is immutable, so sharing one is what a spec does.");
-    }
-
-    // ---- CH §5.2's Overflow, the mode's as of M5-06b (ledger row 5(i)) ---------------------------
-
-    [Test]
-    public void Overflow_IsWhatItWasGiven()
-    {
-        // Beside the XP curve and finishing its sentence: one says what a level costs, the other
-        // what a spare one buys once the tree is full (GD §4.5, M5-06b rule 9).
-        ModeSpec mode = new ModeSpec(
-            Id(), Name(), 1, true, 0, Scalings.Design(), Scalings.Xp(), DesignRoster,
-            overflow: new OverflowSpec(0.05f, 0.01f));
-
-        Assert.That(mode.Overflow.Damage, Is.EqualTo(0.05f).Within(1e-7f));
-        Assert.That(mode.Overflow.MaxHp, Is.EqualTo(0.01f).Within(1e-7f), "two numbers, not one.");
-    }
-
-    [Test]
-    public void Overflow_OmittedIsNothing()
-    {
-        // **Last and optional, which is placement rather than importance** — it belongs beside the
-        // XP curve, and putting it there would have moved forty-two call sites for a widening that
-        // changes nothing any of them says. Omitted it is `default(OverflowSpec)`, which is the
-        // honest reading of a mode that never mentioned Overflow: spare levels are worth nothing.
-        // Unlike a defaulted XpCurve this is legal content rather than a hole, which is why the
-        // constructor makes no second check of it.
-        Assert.That(Mode(DesignRoster).Overflow.Damage, Is.Zero);
-        Assert.That(Mode(DesignRoster).Overflow.MaxHp, Is.Zero);
-    }
-
-    [Test]
-    public void Overflow_RefusesAnImpossibleValue()
-    {
-        // Refused where the curve is *authored*, for ModifyStat's reason: a NaN here is a
-        // PercentAdd modifier that poisons a player stat for the rest of the run, thirty minutes
-        // from the asset that caused it. The message names the field, so a designer reading the
-        // Console knows which of the two moved.
-        foreach (float bad in new[] { float.NaN, float.PositiveInfinity, -0.01f })
-        {
-            var damage = Assert.Throws<ArgumentOutOfRangeException>(
-                () => new ModeSpec(
-                    Id(), Name(), 1, true, 0, Scalings.Design(), Scalings.Xp(), DesignRoster,
-                    overflow: new OverflowSpec(bad, 0.02f)));
-
-            Assert.That(damage.ParamName, Is.EqualTo("damage"), $"{bad} on the damage field.");
-
-            var maxHp = Assert.Throws<ArgumentOutOfRangeException>(
-                () => new ModeSpec(
-                    Id(), Name(), 1, true, 0, Scalings.Design(), Scalings.Xp(), DesignRoster,
-                    overflow: new OverflowSpec(0.02f, bad)));
-
-            Assert.That(maxHp.ParamName, Is.EqualTo("maxHp"), $"{bad} on the maxHp field.");
-        }
-
-        // And the shape that is legal and looks like the ones above: a mode that pays nothing.
-        Assert.DoesNotThrow(() => new OverflowSpec(0f, 0f));
     }
 
     // ---- GD §15's income, the mode's as of M6-01a -------------------------------------------------
@@ -433,8 +387,6 @@ public sealed class ModeSpecTests
         Assert.That(mode.Roster.Count, Is.EqualTo(3));
         Assert.That(mode.Arenas, Is.Empty);
         Assert.That(mode.BossRoster, Is.Empty);
-        Assert.That(mode.Overflow.Damage, Is.Zero);
-        Assert.That(mode.Overflow.MaxHp, Is.Zero);
     }
 
     [Test]
@@ -552,14 +504,18 @@ public sealed class ModeSpecTests
     [Test]
     public void Ctor_CopiesArenas()
     {
-        var list = new List<ContentId> { new ContentId("arena.a"), new ContentId("arena.b") };
+        var list = new List<ArenaEntry>
+        {
+            new ArenaEntry(new ContentId("arena.a")),
+            new ArenaEntry(new ContentId("arena.b")),
+        };
 
-        ModeSpec mode = new ModeSpec(Id(), Name(), 1, true, 0, Scalings.Design(), Scalings.Xp(), DesignRoster, list);
+        ModeSpec mode = WithArenas(list);
 
         list.Clear();
 
         Assert.That(mode.Arenas.Count, Is.EqualTo(2));
-        Assert.That(mode.Arenas as ContentId[], Is.Null,
+        Assert.That(mode.Arenas as ArenaEntry[], Is.Null,
             "And handed out as a wrapper rather than as the array, like the roster beside it.");
     }
 
@@ -567,24 +523,349 @@ public sealed class ModeSpecTests
     public void Ctor_BadArena_Throws()
     {
         Assert.Throws<ArgumentException>(
-            () => new ModeSpec(
-                Id(), Name(), 1, true, 0, Scalings.Design(), Scalings.Xp(), DesignRoster, new ContentId[1]),
+            () => WithArenas(new ArenaEntry[1]),
             "An entry that names no arena is a row somebody left blank.");
 
         Assert.Throws<ArgumentException>(
-            () => new ModeSpec(
-                Id(),
-                Name(),
-                1,
-                true,
-                0,
-                Scalings.Design(),
-                Scalings.Xp(),
-                DesignRoster,
-                new[] { new ContentId("arena.a"), new ContentId("arena.a") }),
+            () => WithArenas(new[] { new ArenaEntry(new ContentId("arena.a")), new ArenaEntry(new ContentId("arena.a")) }),
             "ArenaFor steps by index to avoid repeating a room, so a duplicate would let it step " +
             "onto itself.");
     }
+
+    // ---- Spans (M7-05d) --------------------------------------------------------------------------
+
+    [Test]
+    public void ArenaEntry_OmittedSpanIsEveryStage()
+    {
+        var entry = new ArenaEntry(new ContentId("arena.a"));
+
+        Assert.That(entry.FirstStage, Is.EqualTo(1));
+        Assert.That(entry.LastStage, Is.EqualTo(ArenaEntry.NoLastStage));
+        Assert.That(entry.IsOpenAt(1), Is.True);
+        Assert.That(entry.IsOpenAt(10_000), Is.True,
+            "Omitted, a span is what every arena row meant before spans existed (rule 1).");
+    }
+
+    [Test]
+    public void ArenaEntry_RefusesABadSpan()
+    {
+        var id = new ContentId("arena.a");
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ArenaEntry(id, 0),
+            "Stages are numbered from 1.");
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ArenaEntry(id, 5, 4),
+            "A span that ends before it starts is a room nobody can be sent to.");
+        Assert.Throws<ArgumentException>(() => new ArenaEntry(default, 1, 4));
+    }
+
+    [Test]
+    public void Ctor_DefaultArenaEntry_Throws()
+    {
+        // default(ArenaEntry) never passed the constructor above, so the roster copy is the other
+        // end of AR §18.3's both-ends rule.
+        Assert.Throws<ArgumentException>(
+            () => WithArenas(new[] { new ArenaEntry(new ContentId("arena.a")), default }));
+    }
+
+    [Test]
+    public void ArenaFor_OnlyPicksRoomsOpenAtTheStage()
+    {
+        ModeSpec mode = WithArenas(SmallThenLarge());
+
+        for (int seed = 0; seed < 40; seed++)
+        {
+            for (int stage = 1; stage <= 12; stage++)
+            {
+                string arena = mode.ArenaFor(stage, seed).Value;
+
+                if (stage > 4)
+                {
+                    Assert.That(arena, Is.Not.EqualTo("arena.small"),
+                        $"Seed {seed} sent stage {stage} to a room that closes after stage 4.");
+                }
+
+                if (stage < 5)
+                {
+                    Assert.That(arena, Is.Not.EqualTo("arena.late"),
+                        $"Seed {seed} sent stage {stage} to a room that opens at stage 5.");
+                }
+            }
+        }
+    }
+
+    [Test]
+    public void ArenaFor_NeverRepeatsAcrossAWindowEdge()
+    {
+        // Two rooms are open at every stage of this roster, so the no-repeat rule applies at every
+        // stage — including 4 → 5, where the room the walk is stepping away from may have closed.
+        ModeSpec mode = WithArenas(SmallThenLarge());
+
+        for (int seed = 0; seed < 40; seed++)
+        {
+            ContentId previous = default;
+
+            for (int stage = 1; stage <= 30; stage++)
+            {
+                ContentId arena = mode.ArenaFor(stage, seed);
+
+                Assert.That(arena, Is.Not.EqualTo(previous),
+                    $"Seed {seed}: stage {stage} repeats the room stage {stage - 1} was fought in.");
+
+                previous = arena;
+            }
+        }
+    }
+
+    [Test]
+    public void ArenaFor_ALoneOpenRoomRepeats()
+    {
+        ModeSpec mode = WithArenas(new[]
+        {
+            new ArenaEntry(new ContentId("arena.first"), 1, 3),
+            new ArenaEntry(new ContentId("arena.rest"), 4),
+        });
+
+        for (int stage = 1; stage <= 3; stage++)
+        {
+            Assert.That(mode.ArenaFor(stage, 11).Value, Is.EqualTo("arena.first"),
+                "One room open, so it is the room — repeating, as a roster of one always has.");
+        }
+
+        Assert.That(mode.ArenaFor(4, 11).Value, Is.EqualTo("arena.rest"));
+    }
+
+    [TestCase(2, 1, "1010101010101010")]
+    [TestCase(2, 7, "0101010101010101")]
+    [TestCase(2, 99, "1010101010101010")]
+    [TestCase(2, -5, "0101010101010101")]
+    [TestCase(2, 123456, "1010101010101010")]
+    [TestCase(3, 1, "2020101212021202")]
+    [TestCase(3, 7, "1202121201012101")]
+    [TestCase(3, 99, "2021201202021020")]
+    [TestCase(3, -5, "2012101202020202")]
+    [TestCase(3, 123456, "2102010120212012")]
+    [TestCase(8, 1, "7013720543210272")]
+    [TestCase(8, 7, "4756375301210601")]
+    [TestCase(8, 99, "5126505231204527")]
+    [TestCase(8, -5, "6136173601567626")]
+    [TestCase(8, 123456, "7361012305076470")]
+    public void ArenaFor_AnOpenRosterPicksWhatItPickedBefore(int count, int seed, string before)
+    {
+        // Recorded from the pre-span walk on 2026-09-27, stages 1-16, one digit per stage: the row
+        // index of the room picked. Rule 3 — a roster that never mentions a span, which is Descent's,
+        // lands every seed where it always did, so no saved run resumes in a different room.
+        ModeSpec mode = WithArenas(count);
+
+        var picked = new System.Text.StringBuilder();
+
+        for (int stage = 1; stage <= 16; stage++)
+        {
+            string id = mode.ArenaFor(stage, seed).Value;
+            picked.Append(id[^1]);
+        }
+
+        Assert.That(picked.ToString(), Is.EqualTo(before));
+    }
+
+    [Test]
+    public void Ctor_AGapBetweenWindowsThrows()
+    {
+        var thrown = Assert.Throws<ArgumentException>(() => WithArenas(new[]
+        {
+            new ArenaEntry(new ContentId("arena.a"), 1, 4),
+            new ArenaEntry(new ContentId("arena.b"), 6),
+        }));
+
+        StringAssert.Contains("stage 5", thrown.Message,
+            "The message names the stage with no room, which is what a designer has to widen.");
+    }
+
+    [Test]
+    public void Ctor_AnEndlessModeWhoseRoomsCloseThrows()
+    {
+        var thrown = Assert.Throws<ArgumentException>(
+            () => WithArenas(new[] { new ArenaEntry(new ContentId("arena.a"), 1, 10) }));
+
+        StringAssert.Contains("stage 11", thrown.Message);
+    }
+
+    [Test]
+    public void Ctor_AFiniteModeNeedsOnlyItsOwnStages()
+    {
+        // A trial of ten stages whose one room closes after its tenth is complete, not short.
+        var arenas = new[] { new ArenaEntry(new ContentId("arena.a"), 1, 10) };
+
+        Assert.That(
+            () => new ModeSpec(Id(), Name(), 1, false, 10, Scalings.Design(), Scalings.Xp(), DesignRoster, arenas),
+            Throws.Nothing);
+    }
+
+    [Test]
+    public void Ctor_AModeStartingDeepNeedsNoRoomBeforeIt()
+    {
+        // The coverage check starts at the mode's first stage, so a mode entered at 5 is not refused
+        // for having nothing open at 1-4 — and the walk carries no room through those stages.
+        var arenas = new[]
+        {
+            new ArenaEntry(new ContentId("arena.a"), 5),
+            new ArenaEntry(new ContentId("arena.b"), 5),
+        };
+
+        var mode = new ModeSpec(Id(), Name(), 5, true, 0, Scalings.Design(), Scalings.Xp(), DesignRoster, arenas);
+
+        Assert.That(mode.ArenaFor(5, 3).Value, Is.Not.Null);
+        Assert.That(mode.ArenaFor(2, 3).Value, Is.Null, "No room is open at a stage the mode does not have.");
+    }
+
+    [Test]
+    public void ArenaFor_WithWindows_AllocatesNothing()
+    {
+        ModeSpec mode = WithArenas(SmallThenLarge());
+
+        AllocationAssert.None(() => mode.ArenaFor(9, 7), 10_000);
+    }
+
+    [Test]
+    public void BossRow_CycleOrStage_NeverBoth()
+    {
+        var id = new ContentId("boss.croaker");
+        Assert.That(new BossRosterEntry(id, 5).AtStage, Is.Zero);
+        Assert.That(new BossRosterEntry(id, 0, 10).EveryNStages, Is.Zero);
+        Assert.That(new BossRosterEntry(id, 0, 10).AtStage, Is.EqualTo(10));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new BossRosterEntry(id, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new BossRosterEntry(id, 5, 10));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new BossRosterEntry(id, 0, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new BossRosterEntry(id, -1, 10));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new BossRosterEntry(id, 5, -1));
+        Assert.Throws<ArgumentException>(() => BossMode(new[] { default(BossRosterEntry) }));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void BossRoster_StageRowWins_WhateverTheOrder(bool reverse)
+    {
+        var croaker = new ContentId("boss.croaker");
+        var mother = new ContentId("boss.mother");
+        var rows = new[] { new BossRosterEntry(croaker, 5), new BossRosterEntry(mother, 0, 10) };
+        if (reverse)
+        {
+            Array.Reverse(rows);
+        }
+
+        ModeSpec mode = BossMode(rows);
+        foreach (int stage in new[] { 5, 10, 15, 20 })
+        {
+            Assert.That(mode.TryGetBossFor(stage, out ContentId boss), Is.True);
+            Assert.That(boss, Is.EqualTo(stage == 10 ? mother : croaker));
+        }
+    }
+
+    [Test]
+    public void BossRoster_RefusesTwoOnAStage_OrAStageItLacks()
+    {
+        var first = new ContentId("boss.first");
+        var second = new ContentId("boss.second");
+        Assert.Throws<ArgumentException>(() => BossMode(new[]
+        {
+            new BossRosterEntry(first, 0, 10), new BossRosterEntry(second, 0, 10),
+        }));
+        Assert.Throws<ArgumentException>(() => BossMode(new[] { new BossRosterEntry(first, 0, 99) }));
+        Assert.Throws<ArgumentException>(() => BossMode(new[] { new BossRosterEntry(first, 0, 1) }, startingStage: 2));
+        Assert.Throws<ArgumentException>(() => BossMode(new[]
+        {
+            new BossRosterEntry(first, 5), new BossRosterEntry(second, 5),
+        }));
+        Assert.That(() => BossMode(new[]
+        {
+            new BossRosterEntry(first, 0, 10), new BossRosterEntry(second, 0, 20),
+        }), Throws.Nothing, "Stage rows do not share a cycle interval of zero.");
+    }
+
+    [Test]
+    public void BossRoster_ScriptOnAStageRow_IsRefused()
+    {
+        var stage = new ScriptedStage(10, new[] { new ScriptedSpawn(1, DesignRoster[0].SpecId, 1) });
+        Assert.Throws<ArgumentException>(() => BossMode(
+            new[] { new BossRosterEntry(new ContentId("boss.mother"), 0, 10) }, new[] { stage }));
+    }
+
+    [TestCase(false, "boss.warden")]
+    [TestCase(true, "boss.croaker")]
+    public void BossRoster_CycleOnly_AnswersAsBefore(bool finite, string bossId)
+    {
+        var id = new ContentId(bossId);
+        var mode = new ModeSpec(Id(), Name(), 1, !finite, finite ? 30 : 0,
+            Scalings.Design(), Scalings.Xp(), DesignRoster,
+            bossRoster: new[] { new BossRosterEntry(id, 5) });
+        for (int stage = 1; stage <= 40; stage++)
+        {
+            bool found = mode.TryGetBossFor(stage, out ContentId boss);
+            Assert.That(found, Is.EqualTo(stage % 5 == 0), $"Stage {stage}");
+            Assert.That(boss, Is.EqualTo(found ? id : default));
+        }
+    }
+
+    [Test]
+    public void Roster_RetiredEntryLeavesFromItsStage()
+    {
+        ModeSpec mode = Mode(new[]
+        {
+            new RosterEntry(new ContentId(HuskId), 1, 21),
+            new RosterEntry(new ContentId(SpitterId), 2),
+        });
+        var buffer = new RosterEntry[4];
+
+        Assert.That(mode.RosterFor(20, buffer), Is.EqualTo(2));
+        Assert.That(buffer[0].SpecId, Is.EqualTo(new ContentId(HuskId)));
+
+        // Retired *at* 21 means gone at 21: the boundary is exclusive, the mirror of introduction.
+        Assert.That(mode.RosterFor(21, buffer), Is.EqualTo(1));
+        Assert.That(buffer[0].SpecId, Is.EqualTo(new ContentId(SpitterId)));
+        Assert.That(mode.Roster[0].RetiredAtStage, Is.EqualTo(21));
+        Assert.That(mode.Roster[1].RetiredAtStage, Is.Zero, "0 = never retired.");
+    }
+
+    [Test]
+    public void Roster_RefusesRetireAtOrBeforeIntro()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new RosterEntry(new ContentId(HuskId), 21, 21));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new RosterEntry(new ContentId(HuskId), 21, 20));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new RosterEntry(new ContentId(HuskId), 21, -1));
+        Assert.DoesNotThrow(() => new RosterEntry(new ContentId(HuskId), 21, 22));
+    }
+
+    [Test]
+    public void Roster_SharedStageNeedsAScript()
+    {
+        RosterEntry[] shared =
+        {
+            new RosterEntry(new ContentId(HuskId), 1),
+            new RosterEntry(new ContentId(SpitterId), 4),
+            new RosterEntry(new ContentId(BloaterId), 4),
+        };
+        var script = new ScriptedStage(4, new[]
+        {
+            new ScriptedSpawn(1, new ContentId(SpitterId), 2),
+            new ScriptedSpawn(2, new ContentId(BloaterId), 2),
+        });
+
+        Assert.DoesNotThrow(() => new ModeSpec(Id(), Name(), 1, true, 0, Scalings.Design(),
+            Scalings.Xp(), shared, scriptedStages: new[] { script }));
+
+        // Unscripted, GD §8.2's refusal stands, and a script on another stage does not excuse it.
+        Assert.Throws<ArgumentException>(() => Mode(shared));
+        var elsewhere = new ScriptedStage(3, new[] { new ScriptedSpawn(1, new ContentId(HuskId), 2) });
+        Assert.Throws<ArgumentException>(() => new ModeSpec(Id(), Name(), 1, true, 0,
+            Scalings.Design(), Scalings.Xp(), shared, scriptedStages: new[] { elsewhere }));
+    }
+
+    private ModeSpec BossMode(
+        BossRosterEntry[] rows, ScriptedStage[] scripts = null, int startingStage = 1) =>
+        new ModeSpec(Id(), Name(), startingStage, false, 30, Scalings.Design(), Scalings.Xp(),
+            DesignRoster, bossRoster: rows, scriptedStages: scripts);
 
     private static ContentId Id() => new ContentId(DescentId);
 
@@ -593,16 +874,31 @@ public sealed class ModeSpecTests
     private static ModeSpec Mode(IReadOnlyList<RosterEntry> roster) =>
         new ModeSpec(Id(), Name(), 1, true, 0, Scalings.Design(), Scalings.Xp(), roster);
 
-    /// <summary>A mode with <paramref name="count"/> arenas named <c>arena.a0</c> onwards.</summary>
+    /// <summary>A mode with <paramref name="count"/> open arenas named <c>arena.a0</c> onwards.</summary>
     private static ModeSpec WithArenas(int count)
     {
-        var arenas = new ContentId[count];
+        var arenas = new ArenaEntry[count];
 
         for (int i = 0; i < count; i++)
         {
-            arenas[i] = new ContentId($"arena.a{i}");
+            arenas[i] = new ArenaEntry(new ContentId($"arena.a{i}"));
         }
 
-        return new ModeSpec(Id(), Name(), 1, true, 0, Scalings.Design(), Scalings.Xp(), DesignRoster, arenas);
+        return WithArenas(arenas);
     }
+
+    /// <summary>An endless mode from stage 1 with exactly these arena rows.</summary>
+    private static ModeSpec WithArenas(IReadOnlyList<ArenaEntry> arenas) =>
+        new ModeSpec(Id(), Name(), 1, true, 0, Scalings.Design(), Scalings.Xp(), DesignRoster, arenas);
+
+    /// <summary>
+    /// A small room for stages 1–4, one open throughout, and one from stage 5 — the Jungle's shape
+    /// with a room that never closes, so two are open at every stage.
+    /// </summary>
+    private static ArenaEntry[] SmallThenLarge() => new[]
+    {
+        new ArenaEntry(new ContentId("arena.small"), 1, 4),
+        new ArenaEntry(new ContentId("arena.open")),
+        new ArenaEntry(new ContentId("arena.late"), 5),
+    };
 }

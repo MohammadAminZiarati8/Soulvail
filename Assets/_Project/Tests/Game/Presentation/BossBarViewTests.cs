@@ -170,7 +170,7 @@ public sealed class BossBarViewTests
 
         // **And it takes no touches, in any state.** The stick and the Charge button are under this
         // canvas and the fight runs for the whole time a boss is alive, so a full-width band in the
-        // raycast path would eat a third of the screen's input — OverflowToast's rule, on a wider
+        // raycast path would eat a third of the screen's input — the HUD readout rule, on a wider
         // element.
         Assert.That(Root().blocksRaycasts, Is.False);
         Assert.That(Root().interactable, Is.False);
@@ -227,6 +227,22 @@ public sealed class BossBarViewTests
         // rather than a line drawn on it.
         Assert.That(_bar.MarkCount, Is.EqualTo(3));
         Assert.That(LiveMarks().Count, Is.EqualTo(3), "the seams on screen disagree with the count.");
+    }
+
+    [Test]
+    public void Bar_ShipsAsOneUnbrokenLine()
+    {
+        BuildHud(seams: false);
+
+        // The owner's JG-13 playtest: three marked segments told the player nothing, so the shipped
+        // band is one fill over one track. The fight still has its phases; the bar just doesn't cut.
+        Announce(BossEnemyId, ofPhases: 3, entersBelow: WardenPhases);
+        _hub.Publish(new EnemyDamaged(BossEnemyId, 100f, 0.5f, false));
+
+        Assert.That(_bar.IsShown, Is.True, "the band never appeared.");
+        Assert.That(_bar.MarkCount, Is.Zero, "the shipped band still draws phase seams.");
+        Assert.That(LiveMarks(), Is.Empty);
+        Assert.That(_bar.Fraction, Is.EqualTo(0.5f).Within(1e-4f), "the one line stopped tracking health.");
     }
 
     [Test]
@@ -300,33 +316,94 @@ public sealed class BossBarViewTests
         _hub.Publish(new EnemyDamaged(BossEnemyId, 400f, 0.5f, false));
 
         Assert.That(_bar.Fraction, Is.EqualTo(0.5f).Within(1e-4f));
-        Assert.That(Fill().fillAmount, Is.EqualTo(0.5f).Within(1e-4f));
+
+        // UI-01f rule 2: a sliced fill does not draw fillAmount, so its width is its right-hand anchor,
+        // from the well's left edge — the band drains from the right, and a mark at 0.66 is two-thirds
+        // along from the full end.
+        var fillRect = (RectTransform)Fill().transform;
+
+        Assert.That(fillRect.anchorMin.x, Is.EqualTo(0f).Within(1e-4f));
+        Assert.That(fillRect.anchorMax.x, Is.EqualTo(0.5f).Within(1e-4f));
 
         // **And structurally there is one bar rather than three**, which is the half of rule 3 a
-        // fraction cannot show: exactly one Filled image in the whole band, stretched across all of it,
-        // and the seams are Simple images drawn over the top.
-        Image[] filled = BandGraphics().OfType<Image>()
-            .Where(image => image.type == Image.Type.Filled)
+        // fraction cannot show: exactly one fill in the whole band, in the well, and the seams are
+        // separate images drawn over it.
+        Image[] fills = BandGraphics().OfType<Image>()
+            .Where(image => image.sprite != null && image.sprite.name == "Fill_Bar")
             .ToArray();
 
         Assert.That(
-            filled.Length,
+            fills.Length,
             Is.EqualTo(1),
-            "the band holds more than one Filled image, so the segments are separate bars — which is "
-                + "the shape rule 3 exists to refuse.");
+            "the band holds more than one fill, so the segments are separate bars — which is the "
+                + "shape rule 3 exists to refuse.");
 
-        var fillRect = (RectTransform)filled[0].transform;
+        Assert.That(fills[0].transform.parent, Is.SameAs(Field<RectTransform>(_bar, "_well")), "the fill is not in the well.");
+    }
 
-        Assert.That(fillRect.anchorMin.x, Is.EqualTo(0f).Within(1e-4f));
-        Assert.That(fillRect.anchorMax.x, Is.EqualTo(1f).Within(1e-4f));
-        Assert.That(
-            filled[0].fillMethod,
-            Is.EqualTo(Image.FillMethod.Horizontal),
-            "the fill is not Horizontal, so fillAmount draws a ring rather than a bar.");
-        Assert.That(
-            filled[0].fillOrigin,
-            Is.EqualTo((int)Image.OriginHorizontal.Left),
-            "the fill drains from the wrong end, so a mark at 0.66 is two-thirds from the wrong side.");
+    [Test]
+    public void Bar_FillHidesAtZero()
+    {
+        BuildHud();
+
+        Announce(BossEnemyId, WardenPhases);
+
+        _hub.Publish(new EnemyDamaged(BossEnemyId, 4000f, 0f, false));
+
+        // Switched off rather than drawn at no width, for HpBarView.DrawWidth's reason: a sliced pill
+        // with none draws its two end caps as a dot.
+        Assert.That(Fill().enabled, Is.False);
+    }
+
+    [Test]
+    public void Bar_FillIsBone()
+    {
+        BuildHud();
+
+        Announce(BossEnemyId, WardenPhases);
+
+        Assert.That(SameColour(Fill().color, Palette.Boss), Is.True, "the fill is not Palette.Boss.");
+        Assert.That(Fill().sprite.name, Is.EqualTo("Fill_Bar"));
+        Assert.That(Fill().type, Is.EqualTo(Image.Type.Sliced));
+    }
+
+    [Test]
+    public void Bar_SeamsAreTheArtUntinted()
+    {
+        BuildHud();
+
+        Announce(BossEnemyId, WardenPhases);
+
+        List<Image> marks = LiveMarks();
+
+        Assert.That(marks, Has.Count.EqualTo(2), "a three-phase boss draws two seams.");
+
+        foreach (Image mark in marks)
+        {
+            Assert.That(mark.sprite.name, Is.EqualTo("BossBar_PhaseSeam"));
+            Assert.That(mark.color, Is.EqualTo(Color.white), "a seam is tinted; it is the art's own dark pill.");
+            Assert.That(mark.transform.parent, Is.SameAs(Field<RectTransform>(_bar, "_well")), "a seam is not in the well.");
+        }
+    }
+
+    [Test]
+    public void Bar_TheFrameHoldsTheWell()
+    {
+        BuildHud();
+
+        Announce(BossEnemyId, WardenPhases);
+
+        var band = (RectTransform)_bar.transform;
+        var well = Field<RectTransform>(_bar, "_well");
+        float height = band.rect.height;
+
+        // UI-01f rule 1: the well sits a third of the band's height in from each end, past the frame's
+        // round caps, and a quarter in from the top and bottom.
+        Assert.That(well.offsetMin.x, Is.EqualTo(height / 3f).Within(0.01f));
+        Assert.That(well.offsetMin.y, Is.EqualTo(height * 0.25f).Within(0.01f));
+        Assert.That(well.offsetMax.x, Is.EqualTo(-height / 3f).Within(0.01f));
+        Assert.That(well.offsetMax.y, Is.EqualTo(-height * 0.25f).Within(0.01f));
+        Assert.That(Track().sprite.name, Is.EqualTo("BossBar_Frame"));
     }
 
     [Test]
@@ -351,7 +428,7 @@ public sealed class BossBarViewTests
                 $"{bad} threw.");
 
             Assert.That(_bar.Fraction, Is.EqualTo(0.5f).Within(1e-4f), $"{bad} moved the fill.");
-            Assert.That(float.IsFinite(Fill().fillAmount), Is.True, $"{bad} reached fillAmount.");
+            Assert.That(float.IsFinite(((RectTransform)Fill().transform).anchorMax.x), Is.True, $"{bad} reached the fill's anchor.");
         }
 
         // And a fraction outside the range is clamped rather than written through: core cannot produce
@@ -402,13 +479,15 @@ public sealed class BossBarViewTests
                 + "reading the phases (rule 4).");
         Assert.That(_bar.MarkFraction(1), Is.Not.EqualTo(1f / 3f).Within(1e-2f));
 
-        // Each seam spans the band's full height, so it reads as a division rather than as a tick.
+        // Each seam spans at least the well's full height, so it reads as a division rather than as a
+        // tick — and since UI-01f rule 3 a little more, so the art's pill notches through the fill
+        // rather than sitting on it.
         foreach (Image mark in marks)
         {
             var rect = (RectTransform)mark.transform;
 
-            Assert.That(rect.anchorMin.y, Is.EqualTo(0f).Within(1e-4f));
-            Assert.That(rect.anchorMax.y, Is.EqualTo(1f).Within(1e-4f));
+            Assert.That(rect.anchorMin.y, Is.LessThanOrEqualTo(0f));
+            Assert.That(rect.anchorMax.y, Is.GreaterThanOrEqualTo(1f));
         }
     }
 
@@ -609,14 +688,14 @@ public sealed class BossBarViewTests
         Assert.That(
             colours.Select(f => f.Name),
             Is.Empty,
-            "BossBarView carries a serialized Color. Every colour it draws is Palette's: the fill is "
-                + "Palette.Boss, the track is that colour at its own alpha, and the seams are "
-                + "Palette.Neutral.");
+            "BossBarView carries a serialized Color. The one colour it draws is Palette's: the fill "
+                + "is Palette.Boss, and the frame and the seams are the art, untinted (UI-01f).");
 
-        // The two alphas *are* allowed, and saying so here is what stops the row above being read as
+        // The beat's alpha *is* allowed, and saying so here is what stops the row above being read as
         // "the view may hold no numbers about how it looks" — rule 8 is explicit that a view that wants
-        // transparency multiplies its own.
-        foreach (string kept in new[] { "_trackAlpha", "_beatAlpha" })
+        // transparency multiplies its own. The track's alpha went at UI-01f, with the faint track: the
+        // frame's dark well is the track now.
+        foreach (string kept in new[] { "_beatAlpha" })
         {
             Assert.That(
                 typeof(BossBarView).GetField(kept, Everything),
@@ -668,31 +747,23 @@ public sealed class BossBarViewTests
                 $"the band's {name} is GD §16.4's reserved #FF4A1F.");
         }
 
-        // And it is the palette's colours rather than merely not the forbidden one, which is the half
-        // of rule 6 an absence cannot show.
+        // And the fill is the palette's colour rather than merely not the forbidden one, which is the
+        // half of rule 6 an absence cannot show. The frame and the seams are the art, untinted, since
+        // UI-01f: the frame's dark well is the spent half, and a seam's dark pill is the contrast
+        // Palette.Neutral gave a flat line.
         Assert.That(SameColour(Fill().color, Palette.Boss), Is.True, "the fill is not Palette.Boss.");
-        Assert.That(SameColour(Track().color, Palette.Boss), Is.True, "the track is not Palette.Boss.");
-        Assert.That(
-            Track().color.a,
-            Is.LessThan(Fill().color.a),
-            "the track is as opaque as the fill, so the spent and unspent halves of the band cannot "
-                + "be told apart.");
+        Assert.That(Track().color, Is.EqualTo(Color.white), "the frame is tinted; it is the art.");
 
         foreach (Image mark in marks)
         {
-            Assert.That(
-                SameColour(mark.color, Palette.Neutral),
-                Is.True,
-                "a seam is not Palette.Neutral, which is the contrast that makes one legible on a "
-                    + "band drawn in a brightened bone.");
+            Assert.That(mark.color, Is.EqualTo(Color.white), "a seam is tinted; it is the art.");
         }
 
         // Palette.Boss is a *tenth member* rather than a second name for one that was taken:
         // Palette.Neutral is already an enemy's health bar (M3-13b) and M4-03's invulnerable-beat
-        // shell, and Palette.EnemyDying is the dying tint. A boss's band in any of those would say
+        // shell. A boss's band in either would say
         // "an ordinary enemy".
         Assert.That(SameColour(Palette.Boss, Palette.Neutral), Is.False);
-        Assert.That(SameColour(Palette.Boss, Palette.EnemyDying), Is.False);
         Assert.That(SameColour(Palette.Boss, Palette.Player), Is.False);
     }
 
@@ -751,7 +822,7 @@ public sealed class BossBarViewTests
     // ---- Rule 8: the arrangement, which is all the Editor can answer ------------------------------
 
     [Test]
-    public void Hud_StripAndBarDoNotOverlap()
+    public void Hud_TheBandHangsUnderTheTopBand()
     {
         BuildHud();
 
@@ -762,50 +833,38 @@ public sealed class BossBarViewTests
         (float Top, float Bottom) strip = VerticalSpan((RectTransform)_strip.transform);
         (float Top, float Bottom) band = VerticalSpan((RectTransform)_bar.transform);
 
-        // **Rule 8's collision, asserted in the Editor even though legibility cannot be.** The band is
-        // a full-width element on the same edge as GD §16.1's 4 dp XP strip, which M3-10b put on the
-        // very top of the safe area — and both are serialized dp, so if they ever met the fix is one
-        // number (manual step 4).
+        // **UI-01b rule 11, which replaced M4-04 rule 8's arrangement.** From M4-04 the band ran the
+        // full width at 5–15 dp, between a 4 dp strip and an HP row at 16. UI-01b made the strip 8 dp
+        // and put a 44 dp star at 13, so there was no gap left: the band hangs under the whole top band
+        // instead, centred, at most 400 dp wide. HudLayoutTests lays that out at two phone sizes; this
+        // row pins the shipped numbers on the shipped prefab.
+        Assert.That(band.Top, Is.GreaterThanOrEqualTo(strip.Bottom - 1e-2f), "the band covers the XP strip.");
         Assert.That(
             band.Top,
-            Is.GreaterThanOrEqualTo(strip.Bottom - 1e-2f),
-            "the boss band starts before the XP strip ends, so the band covers GD §16.1's one "
-                + "always-there element.");
+            Is.GreaterThanOrEqualTo((HudLayout.BandBottomDp * pxPerDp) - 1e-2f),
+            "the boss band starts inside the top band, where the star, the bar and the skill row are.");
 
-        // And the HP row below it, which the spec does not name and which shares the same top edge:
-        // HudPresenter.Place puts the bar, the readout, the ring and the level at _marginDp.y down.
-        float hpRowTop = Field<Vector2>(_presenter, "_marginDp").y * pxPerDp;
-
-        Assert.That(
-            band.Bottom,
-            Is.LessThanOrEqualTo(hpRowTop + 1e-2f),
-            "the boss band runs into the HP row, which is the collision rule 8 did not name and the "
-                + "one a full-width element was always going to reach first.");
-
-        // The arrangement this task shipped, stated as a number rather than as a description: 0–4 dp
-        // the XP strip, 5–15 dp the band, 16 dp down the HP row. Two 1 dp gaps, on a HUD M3-15 already
-        // found too cramped to read — **whether that is legible is M4-07's and this task may not tick
-        // it** (ledger row 1).
-        Assert.That(strip.Top, Is.EqualTo(0f).Within(1e-2f));
-        Assert.That(strip.Bottom, Is.EqualTo(XpBarView.HeightDp * pxPerDp).Within(1e-2f));
         Assert.That(band.Top, Is.EqualTo(BossBarView.TopDp * pxPerDp).Within(1e-2f));
         Assert.That(
             band.Bottom,
             Is.EqualTo((BossBarView.TopDp + BossBarView.HeightDp) * pxPerDp).Within(1e-2f));
 
-        // Full width, and the width is the anchors' rather than this class's arithmetic — XpBarView's
-        // words: 0 to 1 with a zero sizeDelta.x is exactly the safe area's width however wide it turns
-        // out to be, on both rotations.
+        // Centred, and never wider than 400 dp or the safe area less its margins.
         var bandRect = (RectTransform)_bar.transform;
+        float safeWidth = ((RectTransform)bandRect.parent).rect.width;
 
-        Assert.That(bandRect.anchorMin, Is.EqualTo(new Vector2(0f, 1f)));
-        Assert.That(bandRect.anchorMax, Is.EqualTo(new Vector2(1f, 1f)));
-        Assert.That(bandRect.sizeDelta.x, Is.EqualTo(0f).Within(1e-3f));
-        Assert.That(bandRect.pivot, Is.EqualTo(new Vector2(0f, 1f)));
+        Assert.That(bandRect.anchorMin, Is.EqualTo(new Vector2(0.5f, 1f)));
+        Assert.That(bandRect.anchorMax, Is.EqualTo(new Vector2(0.5f, 1f)));
+        Assert.That(bandRect.pivot, Is.EqualTo(new Vector2(0.5f, 1f)));
+        Assert.That(bandRect.anchoredPosition.x, Is.EqualTo(0f).Within(1e-3f));
+        Assert.That(
+            bandRect.sizeDelta.x,
+            Is.EqualTo(HudLayout.BossWidth(safeWidth / pxPerDp, HudLayout.BossMaxWidthDp) * pxPerDp).Within(1e-2f));
+        Assert.That(bandRect.sizeDelta.x, Is.LessThanOrEqualTo((HudLayout.BossMaxWidthDp * pxPerDp) + 1e-2f));
 
-        // Under the same SafeAreaFitter as everything else on this prefab, so "across the top of the
-        // screen" means across the part of it a landscape cutout has not eaten. `includeInactive` is
-        // mandatory rather than defensive — see XpBarViewTests.Prefab_IsDressed.
+        // Under the same SafeAreaFitter as everything else on this prefab, so the width it measures is
+        // the part of the screen a landscape cutout has not eaten. `includeInactive` is mandatory
+        // rather than defensive — see XpBarViewTests.Prefab_IsDressed.
         Assert.That(
             _bar.GetComponentInParent<SafeAreaFitter>(includeInactive: true),
             Is.Not.Null,
@@ -942,12 +1001,14 @@ public sealed class BossBarViewTests
         Assert.That(fill, Is.Not.Null, "the band has no fill.");
         Assert.That(mark, Is.Not.Null, "the band has no seam template.");
 
-        Assert.That(fill.type, Is.EqualTo(Image.Type.Filled));
-        Assert.That(
-            fill.fillMethod,
-            Is.EqualTo(Image.FillMethod.Horizontal),
-            "the band's fill is not Horizontal, so fillAmount draws a ring rather than a bar.");
-        Assert.That(fill.fillOrigin, Is.EqualTo((int)Image.OriginHorizontal.Left));
+        // UI-01f: the owner's art. A sliced frame whose well is the track, a sliced pill of a fill in
+        // the well, and the phase seam as the template.
+        Assert.That(track.sprite.name, Is.EqualTo("BossBar_Frame"));
+        Assert.That(track.type, Is.EqualTo(Image.Type.Sliced));
+        Assert.That(fill.sprite.name, Is.EqualTo("Fill_Bar"));
+        Assert.That(fill.type, Is.EqualTo(Image.Type.Sliced));
+        Assert.That(mark.sprite.name, Is.EqualTo("BossBar_PhaseSeam"));
+        Assert.That(bandSo.FindProperty("_well").objectReferenceValue, Is.Not.Null, "the band has no well.");
 
         // A sprite on all three, because an Image with none renders nothing and a band that drew
         // nothing would pass every behavioural row in this file.
@@ -977,12 +1038,11 @@ public sealed class BossBarViewTests
         // asset having been saved rather than about the objects added to it. This is the fourth task to
         // touch the one asset every screen in the game sorts against.
         Assert.That(prefab.GetComponentInChildren<XpBarView>(true), Is.Not.Null, "XpBarView is gone.");
-        Assert.That(prefab.GetComponentInChildren<AutoCastRow>(true), Is.Not.Null, "AutoCastRow is gone.");
-        Assert.That(prefab.GetComponentInChildren<OverflowToast>(true), Is.Not.Null, "OverflowToast is gone.");
+        Assert.That(prefab.GetComponentInChildren<SkillArc>(true), Is.Not.Null, "SkillArc is gone.");
         Assert.That(
-            prefab.GetComponentInChildren<SkillBarPresenter>(true),
+            prefab.GetComponentInChildren<SkillArc>(true),
             Is.Not.Null,
-            "SkillBarPresenter is gone.");
+            "SkillArc is gone.");
         Assert.That(
             new SerializedObject(prefab.GetComponentInChildren<XpBarView>(true))
                 .FindProperty("_heightDp").floatValue,
@@ -1064,7 +1124,11 @@ public sealed class BossBarViewTests
     /// A started run and the shipped HUD over it, injected and started — the screen under test is the
     /// asset.
     /// </summary>
-    private void BuildHud()
+    /// <param name="seams">
+    /// The shipped band draws no seams (JG-13 playtest); every row about the seam machinery switches
+    /// it back on, so only <see cref="Bar_ShipsAsOneUnbrokenLine"/> reads the asset's own setting.
+    /// </param>
+    private void BuildHud(bool seams = true)
     {
         StartRun();
 
@@ -1083,7 +1147,12 @@ public sealed class BossBarViewTests
         // is deliberately *not* constructed — nothing injects it, which is the whole of why RunScope
         // registers nothing new.
         _presenter.Construct(_hub, _session, Passthrough());
-        _strip.Construct(_session, _hub);
+        _strip.Construct(_session, _hub, new TableLocalizer(ScriptableObject.CreateInstance<LocalizationTable>()));
+
+        if (seams)
+        {
+            SetPrivate(_bar, "_drawSeams", true);
+        }
 
         Invoke(_presenter, "Start");
         Invoke(_strip, "Start");
@@ -1239,7 +1308,7 @@ public sealed class BossBarViewTests
             // CH §5.2's shipped levelling curve, ToReach(N) = 20 + 12·N^1.4.
             new XpCurve(20f, 12f, 1.4f),
             new[] { new RosterEntry(new ContentId(HuskId), 1) },
-            new[] { new ContentId(ArenaId) });
+            new[] { new ArenaEntry(new ContentId(ArenaId)) });
     }
 
     /// <summary>The real adapter over an empty table: every key resolves to itself.</summary>

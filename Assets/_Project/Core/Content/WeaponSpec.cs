@@ -34,6 +34,7 @@ public enum WeaponKind
     /// <see cref="WeaponSpec.ShotRadius"/> of the impact takes full damage.
     /// </summary>
     Projectile,
+    ReturningAxe,
 }
 
 /// <summary>
@@ -99,6 +100,11 @@ public sealed class WeaponSpec
     /// <see cref="WeaponKind.Projectile"/> and refused on a <see cref="WeaponKind.Cone"/>.
     /// </param>
     /// <param name="shotSpread">Reserved and required to be zero, whatever the kind — see <see cref="ShotSpread"/>.</param>
+    /// <param name="firesWhileMoving">
+    /// Whether the class may attack while it moves — true for every class that ships. False is the
+    /// Ranger's rule (RS-03a): it holds fire until it stops. Defaulted so every
+    /// <c>new WeaponSpec(...)</c> written before RS-03a keeps meaning what it meant.
+    /// </param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="damage"/>, <paramref name="swingsPerSecond"/> or <paramref name="range"/> is
     /// not a finite number greater than zero; <paramref name="coneAngleDeg"/> is outside
@@ -116,7 +122,12 @@ public sealed class WeaponSpec
         float damageFrame,
         float shotSpeed = 0f,
         float shotRadius = 0f,
-        float shotSpread = 0f)
+        float shotSpread = 0f,
+        bool firesWhileMoving = true,
+        float axeSpeed = 0f,
+        int axeCarry = 0,
+        int axeHitsPerPass = 0,
+        float markSeconds = 0f)
     {
         // `!(x > 0f)` throughout rather than `x <= 0f`, so NaN is refused with everything else —
         // the spelling every spec in this folder uses, for the reason TargetingSpec.Positive gives.
@@ -158,6 +169,28 @@ public sealed class WeaponSpec
 
         ValidateShotNumbers(kind, coneAngleDeg, shotSpeed, shotRadius);
 
+        if (kind == WeaponKind.ReturningAxe)
+        {
+            RequirePositive(axeSpeed, nameof(axeSpeed), kind);
+            RequirePositive(axeCarry, nameof(axeCarry), kind);
+            RequirePositive(axeHitsPerPass, nameof(axeHitsPerPass), kind);
+        }
+        else
+        {
+            RequireZero(axeSpeed, nameof(axeSpeed), kind);
+            RequireZero(axeCarry, nameof(axeCarry), kind);
+            RequireZero(axeHitsPerPass, nameof(axeHitsPerPass), kind);
+        }
+
+        if (!(markSeconds >= 0f) || float.IsInfinity(markSeconds))
+        {
+            throw new ArgumentOutOfRangeException(nameof(markSeconds), markSeconds, "Mark duration must be finite and nonnegative.");
+        }
+
+        MarkSeconds = markSeconds;
+        AxeSpeed = axeSpeed;
+        AxeCarry = axeCarry;
+        AxeHitsPerPass = axeHitsPerPass;
         Kind = kind;
         Damage = Positive(damage, nameof(damage));
         SwingsPerSecond = Positive(swingsPerSecond, nameof(swingsPerSecond));
@@ -167,6 +200,7 @@ public sealed class WeaponSpec
         ShotSpeed = shotSpeed;
         ShotRadius = shotRadius;
         ShotSpread = shotSpread;
+        FiresWhileMoving = firesWhileMoving;
     }
 
     /// <summary>What shape the attack takes.</summary>
@@ -205,6 +239,13 @@ public sealed class WeaponSpec
     /// </remarks>
     public float ShotRadius { get; }
 
+    public float AxeSpeed { get; }
+    public int AxeCarry { get; }
+    public int AxeHitsPerPass { get; }
+
+    /// <summary>Seconds an axe hit marks its target. Zero disables the mark.</summary>
+    public float MarkSeconds { get; }
+
     /// <summary>Reserved and required to be zero.</summary>
     /// <remarks>
     /// <b>A decision about seeds rather than about aim.</b> <c>ProjectileSystem</c>'s own remarks
@@ -215,6 +256,15 @@ public sealed class WeaponSpec
     /// callers; it is refused today so that it cannot first become a number nobody draws for.
     /// </remarks>
     public float ShotSpread { get; }
+
+    /// <summary>Whether the class may attack while it moves. True for every class that ships.</summary>
+    /// <remarks>
+    /// <b>The seed of a <c>Stat</c>, not the rule itself</b> (RS-03a rule 1).
+    /// <c>PlayerCombat.FireWhileMoving</c> starts at 1 when this is true and 0 when it is false, so a
+    /// node can lift the hold with one <c>ModifyStat</c> of +1 — the running shot the Ranger is to
+    /// earn as a skill, with no new code.
+    /// </remarks>
+    public bool FiresWhileMoving { get; }
 
     /// <summary>
     /// Rule 2: which of the three shot numbers this kind requires, and which it refuses.
@@ -247,6 +297,11 @@ public sealed class WeaponSpec
             case WeaponKind.Cone:
                 RequireZero(shotSpeed, nameof(shotSpeed), kind);
                 RequireZero(shotRadius, nameof(shotRadius), kind);
+                return;
+
+            case WeaponKind.ReturningAxe:
+                RequireZero(shotSpeed, nameof(shotSpeed), kind);
+                RequirePositive(shotRadius, nameof(shotRadius), kind);
                 return;
 
             case WeaponKind.Projectile:

@@ -55,6 +55,7 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
 
     private readonly PendingRun _pending;
     private readonly ContentCatalog _catalog;
+    private readonly ClassSelectRoster _classSelect;
 
     /// <summary>
     /// The run's generator, held for one reason: <see cref="Start"/> has to state the seed in the
@@ -81,6 +82,7 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
     /// snapshot's <c>Dt</c>.
     /// </summary>
     private readonly MinionViews _minionViews;
+    private readonly PetViews _petViews;
 
     /// <summary>
     /// The bolts in the air. Held for two reasons and both are the same one: it has to be stepped
@@ -131,9 +133,14 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
     /// The second poller that phase has ever had, and the first since M1-09's. It is here for
     /// exactly the reason the first one is — see <see cref="CommandPhase"/>.
     /// </remarks>
-    private readonly SkillSlotInput _skillSlots;
+    private readonly SkillArcInput _skillArc;
 
     private readonly ConeOverlapQuery _cone;
+    private readonly BindProbeAdapter _bindProbe;
+    private readonly LaneProbeAdapter _laneProbe;
+    private readonly ShardbackProbeAdapter _shardbackProbe;
+    private readonly BindingChainView _bindingChains;
+    private readonly ChainLinkViews _chainLinks;
 
     /// <summary>
     /// Where a swing's answer is assembled before it is handed back to core. One array for the
@@ -174,9 +181,32 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
         InputAdapter input,
         SpawnPlan spawnPlan,
         TapToFocusAdapter tapToFocus,
-        SkillSlotInput skillSlots,
-        ConeOverlapQuery cone)
+        SkillArcInput skillArc,
+        ConeOverlapQuery cone,
+        ClassSelectRoster classSelect = null,
+        PlaceWriter placeWriter = null,
+        BindProbeAdapter bindProbe = null,
+        BindingChainView bindingChains = null,
+        LaneProbeAdapter laneProbe = null,
+        ChainLinkViews chainLinks = null,
+        PetViews petViews = null,
+        ShardbackProbeAdapter shardbackProbe = null)
     {
+        _shardbackProbe = shardbackProbe;
+        _chainLinks = chainLinks;
+        _petViews = petViews;
+        _bindProbe = bindProbe;
+        _laneProbe = laneProbe;
+        _bindingChains = bindingChains;
+        // Taken and not kept: being on this chain is what constructs the writer before core can
+        // publish (AR §18.1). Optional for the fixtures that build a ticker by hand, like the
+        // roster above; the scope always supplies it.
+        _ = placeWriter;
+
+        // Optional and last, for the fixtures that build a ticker by hand: RunCharacter's fallback
+        // reads it, and none means the catalog's first class (RS-05c rule 4).
+        _classSelect = classSelect;
+
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _commands = commands ?? throw new ArgumentNullException(nameof(commands));
         _progression = progression ?? throw new ArgumentNullException(nameof(progression));
@@ -222,7 +252,7 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
         _input = input ?? throw new ArgumentNullException(nameof(input));
         _spawnPlan = spawnPlan ?? throw new ArgumentNullException(nameof(spawnPlan));
         _tapToFocus = tapToFocus ?? throw new ArgumentNullException(nameof(tapToFocus));
-        _skillSlots = skillSlots ?? throw new ArgumentNullException(nameof(skillSlots));
+        _skillArc = skillArc ?? throw new ArgumentNullException(nameof(skillArc));
         _cone = cone ?? throw new ArgumentNullException(nameof(cone));
 
         _coneHitIds = new int[cone.Capacity];
@@ -276,9 +306,12 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
         // The plan is the scene's, built by RunScope from the dummies dressed into it (M1-07). It
         // is SpawnPlan.Empty when nothing is dressed, never null, so this line always says out
         // loud what the arena starts with — see RunConfig. M2-05's director takes it over.
+        //
+        // The class is RunCharacter's, the one choice RunScope raised the body from (RS-02b rule
+        // 3): the pending run's class, or the catalog's first on a direct Play.
         _session.Start(new RunConfig(
             modeId,
-            _pending.IsSet ? _pending.CharacterId : FallbackCharacterId(),
+            RunCharacter.Choose(_pending, _catalog, _classSelect),
             _random.Seed,
             restore?.StageIndex ?? mode.StartingStage,
             _spawnPlan,
@@ -408,7 +441,13 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
 
         // Before the move below, so that the dash this starts is already in flight when the guard
         // there asks whether one is. Core suspends the motor on the same tick, so there is no
-        // PlayerMove to suppress today — but the two would only have to disagree once.
+        // PlayerMove to suppress today — but the two would only have to disagree once. A throw
+        // first (JG-25b), so a dash core started on the same tick replaces it.
+        if (_intents.HasThrow)
+        {
+            _charge.Throw(_intents.Throw);
+        }
+
         if (_intents.HasCharge)
         {
             _charge.Begin(_intents.Charge, _session);
@@ -434,6 +473,8 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
         // (M2-15a): nothing sweeps a Wight today, and a body written after the flush would be the
         // one exception nobody remembered on the day something does.
         ApplyMinionMoves();
+        _petViews?.ApplyLeaps(_intents.PetLeaps);
+        _petViews?.ApplyMoves(_intents.PetMoves, _snapshot.Dt);
 
         // Beside the two bodies above and with the same step, which is the whole of M2-09 rule 3:
         // core timed every flight with the snapshot's clamped Dt, so a bolt advanced on
@@ -488,7 +529,13 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
 
         ResolveConeHits();
 
+        _bindProbe?.Resolve(_intents, _session);
+        _laneProbe?.Resolve(_intents, _session);
+        _shardbackProbe?.Resolve(_intents, _session);
+
         ApplyKnockbacks();
+        _bindingChains?.Step(_snapshot.Dt);
+        _chainLinks?.Tick(_snapshot.Dt);
     }
 
     /// <summary>
@@ -550,14 +597,7 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
 
         for (int i = 0; i < moves.Count; i++)
         {
-            EnemyMoveIntent move = moves[i];
-
-            if (!_enemyViews.TryGet(move.Id, out EnemyView view) || view == null)
-            {
-                continue;
-            }
-
-            view.Apply(move, _snapshot.Dt);
+            _enemyViews.ApplyMove(moves[i], _snapshot.Dt);
         }
     }
 
@@ -714,6 +754,13 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
         {
             _progression.OpenLevelUp();
         }
+        else if (_progression.SkillPoints > 0)
+        {
+            // A free run draws nothing (UI-03a): a banked point waits for the player, unless the
+            // tree has no node left to spend it on, which is Overflow's job exactly as it is for a
+            // run that draws.
+            _progression.SettleFullTree();
+        }
 
         bool splash = _progression.IsSplashOpen;
         bool offer = _progression.HasOffer;
@@ -815,7 +862,7 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
     {
         _tapToFocus.Poll();
 
-        _skillSlots.Poll();
+        _skillArc.Poll();
 
         if (_input.MovementSkillPressedThisFrame)
         {
@@ -849,39 +896,21 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
         }
 
         _session.End();
+        if (_bindingChains != null)
+        {
+            _bindingChains.Dispose();
+        }
+        _chainLinks?.Dispose();
         _input.Disable();
         Screen.sleepTimeout = SleepTimeout.SystemSetting;
-    }
-
-    /// <summary>
-    /// The class to play when no menu chose one: the first the catalog holds.
-    /// </summary>
-    /// <remarks>
-    /// The same bargain <c>RunInstaller</c> makes with the seed (M0-12 rule 6), for the same
-    /// workflow — pressing Play with the Run scene already open is how this game is iterated on,
-    /// and throwing there would break the fastest loop in development. Silent rather than warning,
-    /// unlike the seed: an unseeded run looks identical to a broken one and has to say so, while
-    /// "you got the first class" is visible on screen the moment the run starts.
-    /// </remarks>
-    /// <exception cref="InvalidOperationException">The catalog holds no characters.</exception>
-    private ContentId FallbackCharacterId()
-    {
-        if (_catalog.Characters.Count == 0)
-        {
-            throw new InvalidOperationException(
-                "No run is pending and the content catalog is empty, so there is no class to " +
-                "play. Add a CharacterDefinition to BootScope's character list.");
-        }
-
-        return _catalog.Characters[0].Id;
     }
 
     /// <summary>
     /// The mode to play when nobody chose one: the first the catalog holds.
     /// </summary>
     /// <remarks>
-    /// The matching half of <see cref="FallbackCharacterId"/>, for the same workflow — pressing
-    /// Play with the Run scene already open, which no menu ran before. The first rather than
+    /// The matching half of <see cref="RunCharacter.Choose"/>'s fallback, for the same workflow —
+    /// pressing Play with the Run scene already open, which no menu ran before. The first rather than
     /// <c>mode.descent</c> written here, for the reason <c>MenuPresenter</c> gives: GD §4.5 says
     /// no code may assume Descent, and an id literal on the direct-Play path would be the copy
     /// nobody remembered to change.

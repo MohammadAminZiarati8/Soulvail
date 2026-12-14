@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Soulvail.Core.Ai;
 using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
+using Soulvail.Core.Ports;
 using Soulvail.Core.Run;
 using Soulvail.Game.Adapters;
 using Soulvail.Game.Arena;
@@ -73,7 +74,29 @@ namespace Soulvail.Game.Composition
         /// </remarks>
         private const int TelegraphRingPrewarm = 8;
 
+        /// <summary>How many chain links can be drawn at once; a 17th redraws the oldest (JG-21e rule 6).</summary>
+        private const int ChainLinkCapacity = 16;
+
+        /// <summary>
+        /// How many bodies each class's own shot, and each impact a shot names, is built with before
+        /// the run starts (RS-06b rule 3).
+        /// </summary>
+        /// <remarks>
+        /// Two of the largest volley core allows: a Ranger's arrow is in the air for at most a third of
+        /// a second and an impact lasts under that, so two volleys overlapping is the most either pool
+        /// is ever asked for. Past it a pool grows, the cost of being wrong is one <c>Instantiate</c>,
+        /// and it keeps what it grew.
+        /// </remarks>
+        private const int ClassShotPrewarm = 2 * VolleySpec.MaxArrows;
+
         [SerializeField] private PlayerView _playerView;
+        [SerializeField] private TornadoViews _tornadoViews;
+        [SerializeField] private GateGuideView _gateGuidePrefab;
+
+        [Tooltip("The body a run wears when its class names none: Prefabs/Player/Bodies/Knight. " +
+                 "Required, like the Player View — the body is raised under it at the start of " +
+                 "every run, and without one the player would be an invisible capsule.")]
+        [SerializeField] private GameObject _defaultBody;
 
         [Tooltip("The dash, on the Player object. Not optional, unlike the reticle and the glow: " +
                  "without it a Charge moves nothing and sweeps nobody, and it would fail silently.")]
@@ -83,17 +106,18 @@ namespace Soulvail.Game.Composition
                  "from a keyboard, it just cannot be dashed with a thumb.")]
         [SerializeField] private SkillButton _skillButton;
 
-        [Tooltip("CC §6.2's four slot buttons, clustered beside the Charge on the HUD. Optional on " +
-                 "the Charge button's terms — an arena without one plays the same fight and every " +
-                 "skill the player set to Manual is uncastable, which is the whole of what this " +
-                 "object is for.")]
-        [SerializeField] private SkillBarPresenter _skillBar;
+        [Tooltip("The skill arc beside the roll, and its passive corner. Optional in an undressed scene.")]
+        [SerializeField] private SkillArc _skillArc;
+
+        [Tooltip("The status icons under the HP bar (MK-05). Optional in an undressed scene.")]
+        [SerializeField] private StatusRow _statusRow;
 
         [Tooltip("The player's row on the HUD: health, the Aegis, the level and the boss band. " +
                  "Optional on the same terms as the reticle — an arena without one plays exactly " +
                  "the same, it just cannot say how the player is doing. The way out of a death is " +
                  "the run-end screen's as of M4-06, and that one is required.")]
         [SerializeField] private HudPresenter _hudPresenter;
+        [SerializeField] private GateFlashView _gateFlash;
 
         [Tooltip("The run-end screen: the payout and one button back to the Menu, on its own canvas " +
                  "above every other. Required, unlike every optional screen below it — a scene " +
@@ -106,16 +130,11 @@ namespace Soulvail.Game.Composition
                  "level is.")]
         [SerializeField] private XpBarView _xpBar;
 
-        [Tooltip("GD §16.1's auto-cast cooldowns, under the health bar. Optional on the HUD's " +
-                 "terms, and the one here whose absence costs the *default* build the most: every " +
-                 "skill starts on Auto (CC §6.1), so a scene without this row is one where a " +
-                 "player who never opens a menu has no readout of their build at all.")]
-        [SerializeField] private AutoCastRow _autoCastRow;
 
-        [Tooltip("The Overflow announcement, on the HUD. Optional on the HUD's terms — a scene " +
-                 "without one grants CH §5.2's Overflow silently, which by stage 30 is more than " +
-                 "half the power the player has gained (ledger row 1).")]
-        [SerializeField] private OverflowToast _overflowToast;
+        [Tooltip("The stage chip and the enemies-left chip, top-right on the HUD (UI-01d). Optional " +
+                 "on the HUD's terms — a scene without it plays the same stage and simply never says " +
+                 "which one it is or how many are left.")]
+        [SerializeField] private StageReadout _stageReadout;
 
         [Tooltip("The level-up screen: three cards and a header, on its own canvas above the HUD. " +
                  "Optional on the HUD's terms — but read its registration below before leaving it " +
@@ -171,11 +190,6 @@ namespace Soulvail.Game.Composition
                  "runs, it is just invisible.")]
         [SerializeField] private FocusGlowView _focusGlow;
 
-        [Tooltip("Drives the character model's Animator from the fight core has already decided. " +
-                 "On the Player object, and optional on the same terms as the glow: without it " +
-                 "the run plays identically, the body just never changes pose.")]
-        [SerializeField] private PlayerAnimatorView _playerAnimator;
-
         [Tooltip("The shell drawn while a granted shield is up (CC §6.4). On the Player object, " +
                  "and optional on the same terms as the glow: without it Bulwark still absorbs " +
                  "exactly as much, the player just cannot see that it is there.")]
@@ -193,6 +207,19 @@ namespace Soulvail.Game.Composition
                  "the enemy body's mesh at 0.7 of its scale in the player's own cyan — smaller " +
                  "than every archetype, so size is what separates a Wight from the player.")]
         [SerializeField] private MinionView _minionPrefab;
+        [SerializeField] private ShadeView _shadePrefab;
+        [SerializeField] private ShadeBurstView _shadeBurstPrefab;
+        [SerializeField] private Material _crossfireLineMaterial;
+        [SerializeField] private LineRenderer _swapStreakPrefab;
+        [SerializeField] private LineRenderer _roarRingPrefab;
+        [SerializeField] private LineRenderer _howlPulsePrefab;
+        [Tooltip("BT-07b: the boar's glob, Prefabs/Vfx/PetGlob. Empty: globs fly unseen.")]
+        [SerializeField] private GameObject _petGlobPrefab;
+        [SerializeField] private HawkView _hawkPrefab;
+        [SerializeField] private AxeView _axePrefab;
+        [SerializeField] private RescueRingView _rescueRingPrefab;
+        [SerializeField] private SpriteRenderer _markGlyphPrefab;
+        [SerializeField] private HallOfMirrorsView _hallRingPrefab;
 
         [Tooltip("Where standing Wights are parented. Optional — they go to the scene root " +
                  "without it, which is untidy rather than wrong. Deliberately not the arena: one " +
@@ -205,8 +232,8 @@ namespace Soulvail.Game.Composition
                  "colour is reserved.")]
         [SerializeField] private DecoyView _decoyPrefab;
 
-        [Tooltip("The one bolt prefab. Every archetype's shot shares it, the same argument the " +
-                 "enemy prefab makes — a body per kind of shot arrives with the art.")]
+        [Tooltip("The default bolt: every enemy's shot, and every class's that names no Projectile " +
+                 "on its CharacterDefinition (RS-02c). A class that names one flies that instead.")]
         [SerializeField] private ProjectileView _projectilePrefab;
 
         [Tooltip("Where bolts in flight are parented. Optional on the same terms as the enemy " +
@@ -222,6 +249,11 @@ namespace Soulvail.Game.Composition
                  "pillars on, and nothing else. Never the Enemy layer — a Spitter that could not " +
                  "fire because a Husk stood in front of it reads as broken (GD §7.2).")]
         [SerializeField] private LayerMask _coverLayer;
+        [SerializeField] private BindingChainView _bindingChainPrefab;
+
+        [Tooltip("Materials/Enemies/M_ChainLink.mat: the line a chain blast runs to each bomber " +
+                 "it lights (JG-21e). Empty draws no links.")]
+        [SerializeField] private Material _chainLinkMaterial;
 
         [Tooltip("The archetype the dummies below are spawned as — and what the enemy pool's " +
                  "prewarm keys on, so empty means no bodies built up front. An arena that starts " +
@@ -267,6 +299,28 @@ namespace Soulvail.Game.Composition
                  "boss's own body rather than on a canvas, so its size follows the archetype's.")]
         [SerializeField] private BossBeatView _bossBeatPrefab;
 
+        [Tooltip("Old Croaker's drawn tongue (JG-06a), shot down a lash's lane as it bites. " +
+                 "Optional — without it the lane still draws and bites, with no tongue along it.")]
+        [SerializeField] private TongueView _tonguePrefab;
+
+        [Tooltip("The earth-and-dust burst a slam's landing throws up (JG-06b). Optional — " +
+                 "without it a landing only shakes the camera.")]
+        [SerializeField] private SlamDustView _slamDustPrefab;
+
+        [SerializeField] private SprayConeView _sprayConePrefab;
+        [Tooltip("Mother's goo when her spray fires (JG-13g). Optional — without it only the fan flashes.")]
+        [SerializeField] private SprayBurstView _sprayBurstPrefab;
+        [SerializeField] private SeedPodView _seedPodPrefab;
+
+        [Tooltip("Thornheart's thorn wall (JG-20e): warning strip, rising bramble, and a Cover " +
+                 "collider that stops the player but not enemies. Optional — without it walls " +
+                 "still bite in core but nothing stands in the arena.")]
+        [SerializeField] private GameObject _thornWallPrefab;
+
+        [Tooltip("The shake on this scene's camera, kicked by every slam's landing (JG-06b). " +
+                 "Optional — without it the camera never shakes.")]
+        [SerializeField] private CameraShake _cameraShake;
+
         [Tooltip("Every arena this run may be played in, one prefab per arena id. Empty leaves " +
                  "the run in whatever the scene was dressed with, which is the M0 grey box and " +
                  "the undressed-scene iteration workflow.")]
@@ -276,7 +330,16 @@ namespace Soulvail.Game.Composition
                  "root without it, which is untidy rather than wrong.")]
         [SerializeField] private Transform _arenaRoot;
 
+        protected override void OnDestroy()
+        {
+            // Stop this run's player-loop callbacks before disposing any service that uses scene
+            // objects. VContainer otherwise reaches the dispatcher after those services.
+            Container?.Resolve<EntryPointDispatcher>().Dispose();
+            base.OnDestroy();
+        }
+
         protected override void Configure(IContainerBuilder builder)
+
         {
             RunInstaller.Install(builder);
 
@@ -286,6 +349,16 @@ namespace Soulvail.Game.Composition
                     $"{nameof(RunScope)} has no {nameof(PlayerView)} assigned. Drag the Player " +
                     "object in this scene onto its Player View field — without it the run has no " +
                     "body to move and no position to report.");
+            }
+
+            // Guarded like the Player View and for its sentence, one layer out: the view moves the
+            // capsule and the body is what the player sees of it (RS-02b rule 4).
+            if (_defaultBody == null)
+            {
+                throw new MissingReferenceException(
+                    $"{nameof(RunScope)} has no default body assigned. Drag " +
+                    "Prefabs/Player/Bodies/Knight.prefab onto its Default Body field — without it " +
+                    "a class that names no body of its own is played by an invisible capsule.");
             }
 
             if (_chargeMotion == null)
@@ -346,6 +419,40 @@ namespace Soulvail.Game.Composition
             // not construct, so registering the live component is exactly right: the container
             // injects it and destroys nothing.
             builder.RegisterComponent(_playerView);
+            if (_tornadoViews != null)
+            {
+                builder.RegisterComponent(_tornadoViews);
+            }
+
+            if (_gateFlash != null)
+            {
+                builder.RegisterComponent(_gateFlash);
+            }
+
+            builder.RegisterEntryPoint<TimeScaleDriver>(Lifetime.Scoped);
+            if (_gateGuidePrefab != null)
+            {
+                builder.RegisterBuildCallback(resolver => resolver.Instantiate(_gateGuidePrefab, transform));
+            }
+
+            // The body (RS-02b rule 4). A build callback, because which body is a question about
+            // the class, and the class is known only once the container exists: PendingRun and the
+            // look book live at the root. It runs before any entry point starts, so the body is
+            // standing and injected before RunTicker.Start publishes a thing.
+            builder.RegisterBuildCallback(RaiseBody);
+
+            if (_hallRingPrefab != null)
+            {
+                builder.RegisterBuildCallback(container =>
+                {
+                    var root = new GameObject("Hall of Mirrors (pooled)");
+                    root.SetActive(false);
+                    root.transform.SetParent(_decalRoot, false);
+                    HallOfMirrorsView hall = Instantiate(_hallRingPrefab, root.transform, false);
+                    hall.Construct(container.Resolve<DomainEventHub>());
+                    root.SetActive(true);
+                });
+            }
 
             // Guarded like the player view rather than treated as optional, because the tap-to-focus
             // adapter cannot be built without it and the whole run scope would fail to compose. The
@@ -404,6 +511,12 @@ namespace Soulvail.Game.Composition
             if (_hudPresenter != null)
             {
                 builder.RegisterComponent(_hudPresenter);
+
+                var stageCard = _hudPresenter.GetComponentInChildren<StageCardView>(true);
+                if (stageCard != null)
+                {
+                    builder.RegisterComponent(stageCard);
+                }
             }
 
             // The other three readouts on Hud.prefab (M3-10b), all optional on the HUD's terms and
@@ -421,14 +534,13 @@ namespace Soulvail.Game.Composition
                 builder.RegisterComponent(_xpBar);
             }
 
-            if (_autoCastRow != null)
-            {
-                builder.RegisterComponent(_autoCastRow);
-            }
 
-            if (_overflowToast != null)
+            // UI-01d's chips, on the same terms as the strip and the row above: a live component in
+            // this scene, injected and destroyed with it, and loud from its own Start if it is on the
+            // prefab and not dressed here.
+            if (_stageReadout != null)
             {
-                builder.RegisterComponent(_overflowToast);
+                builder.RegisterComponent(_stageReadout);
             }
 
             // Optional on the HUD's terms — the undressed Run scene is the fastest iteration loop
@@ -558,17 +670,9 @@ namespace Soulvail.Game.Composition
                 builder.RegisterComponent(_focusGlow);
             }
 
-            // Optional on the same terms again. Animation is a pure consequence here — it reads
-            // combat events and the body's speed, and publishes nothing back — so an arena with a
-            // grey capsule instead of a character plays exactly the same fight.
-            if (_playerAnimator != null)
-            {
-                builder.RegisterComponent(_playerAnimator);
-            }
-
-            // Optional on the same terms as the two above, and for the animator's exact reason: the
-            // grant is core's and absorbs the same damage whether or not anything draws it, so a
-            // scene without a shell plays the identical fight — the player just cannot see why they
+            // Optional on the same terms as the two above, and for the glow's reason: the grant is
+            // core's and absorbs the same damage whether or not anything draws it, so a scene
+            // without a shell plays the identical fight — the player just cannot see why they
             // survived the bolt.
             if (_bulwark != null)
             {
@@ -585,18 +689,16 @@ namespace Soulvail.Game.Composition
                 builder.RegisterComponent(_skillButton);
             }
 
-            // Optional on the Charge button's terms and for the same reason — it is an *input*
-            // rather than a decoration, so a scene without it is one where a Manual skill has no way
-            // to be cast at all. It stays optional rather than guarded because the undressed Run
-            // scene is the fastest iteration loop in the project, and because nothing in
-            // Data/Trees ships an Active until M3-12: every run in the current build has four empty
-            // slots, so this object's absence and its presence look identical on screen.
-            //
-            // Registered here rather than in RunInstaller for every other component's reason: it is
-            // a live object in this scene, and the container injects it and destroys nothing.
-            if (_skillBar != null)
+            // Scene component: inject the run reads and the buffered command adapter.
+            if (_skillArc != null)
             {
-                builder.RegisterComponent(_skillBar);
+                builder.RegisterComponent(_skillArc);
+            }
+
+            // MK-05's status row: reads the run, optional like the arc.
+            if (_statusRow != null)
+            {
+                builder.RegisterComponent(_statusRow);
             }
 
             // Types, not instances, so the scope disposes them — the adapter owns a generated
@@ -619,6 +721,29 @@ namespace Soulvail.Game.Composition
 
             // The gate parameter is gone: where the door is became a question about whichever arena
             // is standing, so the builder takes the pool above and asks it every frame (M2-11a).
+            builder.Register(resolver =>
+            {
+                // ArenaPool must teleport the player before PetViews handles StageArrived.
+                ArenaPool arenas = resolver.Resolve<ArenaPool>();
+                ContentCatalog catalog = resolver.Resolve<ContentCatalog>();
+                ContentId characterId = RunCharacter.Choose(resolver.Resolve<PendingRun>(), catalog,
+                    resolver.Resolve<ClassSelectRoster>());
+                CharacterLook look = resolver.Resolve<CharacterLookBook>().For(characterId);
+                PetView prefab = look.Pet;
+                DomainEventHub hub = resolver.Resolve<DomainEventHub>();
+                if (prefab != null && _rescueRingPrefab != null &&
+                    catalog.TryGetCharacter(characterId, out CharacterSpec character) && character.Pet is PetSpec pet)
+                {
+                    RescueRingView ring = Instantiate(_rescueRingPrefab, _decalRoot, false);
+                    ring.Construct(hub, pet.RescueRadius);
+                    ring.gameObject.SetActive(true);
+                }
+
+                IRunSession session = resolver.Resolve<IRunSession>();
+                return new PetViews(resolver, prefab, transform, hub,
+                    resolver.Resolve<PlayerView>(), arenas, _camera, id => session.State?.PetHealthFraction(id),
+                    look.Boar);
+            }, Lifetime.Scoped);
             builder.Register<SnapshotBuilder>(Lifetime.Scoped);
 
             // By name, like the enemy prefab below: WithParameter<Camera> would be the same kind of
@@ -663,6 +788,50 @@ namespace Soulvail.Game.Composition
                 .WithParameter("parent", _minionParent)
                 .WithParameter("prewarm", MinionSystem.MaxConcurrent);
 
+            if (_shadePrefab != null)
+            {
+                builder.RegisterEntryPoint<ShadeViews>(Lifetime.Scoped)
+                    .WithParameter("prefab", _shadePrefab)
+                    .WithParameter("parent", _minionParent)
+                    .WithParameter("player", _playerView)
+                    .WithParameter("burstPrefab", _shadeBurstPrefab)
+                    .WithParameter("burstParent", _decalRoot);
+            }
+
+            if (_axePrefab != null)
+            {
+                builder.RegisterEntryPoint<AxeViews>(Lifetime.Scoped)
+                    .WithParameter("prefab", _axePrefab)
+                    .WithParameter("parent", _projectileParent)
+                    .WithParameter("readFlight", resolver =>
+                    {
+                        IRunSession session = resolver.Resolve<IRunSession>();
+                        return (AxeViews.ReadFlight)(() => session.State is { } state ? state.InFlightAxes : default);
+                    });
+            }
+
+            if (_markGlyphPrefab != null)
+            {
+                builder.RegisterEntryPoint<MarkGlyphViews>(Lifetime.Scoped)
+                    .WithParameter("prefab", _markGlyphPrefab)
+                    .WithParameter("parent", _decalRoot)
+                    .WithParameter("viewer", _camera.transform)
+                    .WithParameter("findEnemy", resolver =>
+                    {
+                        EnemyViews enemies = resolver.Resolve<EnemyViews>();
+                        return (Func<int, EnemyView>)(id => enemies.TryGet(id, out EnemyView enemy) ? enemy : null);
+                    })
+                    .WithParameter("prewarm", PrewarmCount());
+            }
+
+            if (_crossfireLineMaterial != null)
+            {
+                builder.RegisterEntryPoint<CrossfireView>(Lifetime.Scoped)
+                    .WithParameter("material", _crossfireLineMaterial)
+                    .WithParameter("parent", _decalRoot)
+                    .WithParameter("capacity", BootInstaller.ProjectileCapacity);
+            }
+
             // The corpses (M5-05b). The army's registration exactly, for its reasons — two of its
             // arguments are references to this scene, and the static installer is deliberately the
             // half a headless test can build.
@@ -690,10 +859,18 @@ namespace Soulvail.Game.Composition
             // conditional on the arena being dressed, unlike PrewarmCount below: thirty-two small
             // bodies with no controller and no collider cost a fraction of one enemy, and a run
             // that starts firing is exactly the moment a hitch cannot be afforded.
+            //
+            // The class look book has no WithParameter, EnemyViews' look book's bargain: it resolves
+            // by type from BootScope, and it is what picks a class's own shot (RS-02c). Each class's
+            // shot and each impact is prewarmed to ClassShotPrewarm (RS-06b), and so is each
+            // archetype's, from the enemy look book resolved the same way (JG-02). The camera goes by name
+            // for TapToFocusAdapter's reason, and is what an arrow's impact faces.
             builder.Register<ProjectileViews>(Lifetime.Scoped)
                 .WithParameter("prefab", _projectilePrefab)
                 .WithParameter("parent", _projectileParent)
-                .WithParameter("prewarm", BootInstaller.ProjectileCapacity);
+                .WithParameter("prewarm", BootInstaller.ProjectileCapacity)
+                .WithParameter("classPrewarm", ClassShotPrewarm)
+                .WithParameter("viewer", _camera.transform);
 
             // Sized to the snapshot's capacity rather than to the quota above: the cache is keyed
             // by enemy id and evicts only what stopped asking, so a table smaller than the arena
@@ -720,6 +897,58 @@ namespace Soulvail.Game.Composition
                     $"'{ArenaView.CoverLayerName}' layer on its Cover Layer field — a Spitter " +
                     "raycasts that mask before it winds up, so an empty one means cover blocks " +
                     "nothing (GD §7.2).");
+            }
+
+            if (_swapStreakPrefab == null)
+            {
+                throw new MissingReferenceException(
+                    $"{nameof(RunScope)} requires {nameof(_swapStreakPrefab)}. Assign the SwapStreak prefab.");
+            }
+
+            builder.RegisterEntryPoint<SwapStreakView>(Lifetime.Scoped)
+                .WithParameter("prefab", _swapStreakPrefab)
+                .WithParameter("parent", _decalRoot);
+
+            if (_roarRingPrefab == null)
+            {
+                throw new MissingReferenceException(
+                    $"{nameof(RunScope)} requires {nameof(_roarRingPrefab)}. Assign the RoarRing prefab.");
+            }
+
+            builder.RegisterEntryPoint<RoarRingView>(Lifetime.Scoped)
+                .WithParameter("prefab", _roarRingPrefab)
+                .WithParameter("parent", _decalRoot);
+
+            if (_hawkPrefab != null)
+            {
+                builder.RegisterBuildCallback(resolver =>
+                {
+                    var session = resolver.Resolve<RunSession>();
+                    HawkView hawk = Instantiate(_hawkPrefab, transform, false);
+                    hawk.Bind(resolver.Resolve<DomainEventHub>(), () => session.HawkPosition.ToUnity(), _camera);
+                });
+            }
+
+            if (_howlPulsePrefab == null)
+            {
+                throw new MissingReferenceException(
+                    $"{nameof(RunScope)} requires {nameof(_howlPulsePrefab)}. Assign the HowlPulse prefab.");
+            }
+
+            builder.RegisterEntryPoint<HowlPulseView>(Lifetime.Scoped)
+                .WithParameter("prefab", _howlPulsePrefab)
+                .WithParameter("parent", _decalRoot);
+
+            if (_petGlobPrefab != null)
+            {
+                builder.RegisterEntryPoint<PetGlobView>(Lifetime.Scoped)
+                    .WithParameter("prefab", _petGlobPrefab)
+                    .WithParameter("parent", _projectileParent)
+                    .WithParameter("readFlight", resolver =>
+                    {
+                        IRunSession session = resolver.Resolve<IRunSession>();
+                        return (PetGlobView.ReadFlight)(() => session.State is { } state ? state.InFlightGlobs : default);
+                    });
             }
 
             // The cover raycasts (M2-11b). Sized to the snapshot's capacity for NavPathSense's
@@ -958,13 +1187,142 @@ namespace Soulvail.Game.Composition
                 .WithParameter("parent", _decalRoot)
                 .WithParameter("shockwavePrewarm", ShockwaveSystem.Capacity)
                 .WithParameter("fissurePrewarm", FissureSystem.Capacity)
-                .WithParameter("beatPrewarm", 1);
+                .WithParameter("beatPrewarm", 1)
+                .WithParameter("tonguePrefab", _tonguePrefab)
+                .WithParameter("slamDustPrefab", _slamDustPrefab)
+                .WithParameter("shake", _cameraShake)
+                .WithParameter("sprayConePrefab", _sprayConePrefab)
+                .WithParameter("seedPodPrefab", _seedPodPrefab)
+                .WithParameter("sprayBurstPrefab", _sprayBurstPrefab);
 
             // Scoped rather than the default Singleton. Inside a child scope the two behave
             // identically — a singleton registered here still resolves and disposes scope-locally
             // — so the only thing the label can do is tell the truth about the lifetime, and this
             // object's lifetime is one run.
-            builder.RegisterEntryPoint<RunTicker>(Lifetime.Scoped);
+            builder.Register<CoverViews>(Lifetime.Scoped)
+                .WithParameter("parent", _decalRoot);
+
+            // Thorn walls (JG-20e): prewarmed to ThornSystem.Capacity under their own inactive
+            // root, parented under the decal root rather than the arena for DecoyViews' reason.
+            if (_thornWallPrefab != null)
+            {
+                builder.Register<ThornWallViews>(Lifetime.Scoped)
+                    .WithParameter("wallPrefab", _thornWallPrefab)
+                    .WithParameter("parent", _decalRoot);
+            }
+
+            builder.Register<OpenGroundSense>(Lifetime.Scoped)
+                .WithParameter("cover", _coverLayer);
+
+            builder.Register<BindProbeAdapter>(Lifetime.Scoped)
+                .WithParameter("cover", _coverLayer);
+
+            builder.Register<LaneProbeAdapter>(Lifetime.Scoped)
+                .WithParameter("cover", _coverLayer);
+
+            builder.Register<ShardbackProbeAdapter>(Lifetime.Scoped)
+                .WithParameter("cover", _coverLayer);
+
+            // Put cover on the ticker's constructor chain without growing its public signature:
+            // BossViews is already required there, and both listeners must precede Start.
+            builder.RegisterEntryPoint<RunTicker>(Lifetime.Scoped)
+                .WithParameter("bindingChains", resolver =>
+                {
+                    if (_bindingChainPrefab == null)
+                    {
+                        // Older headless composition fixtures do not dress cosmetic prefabs.
+                        // The shipped Run scene assigns this alongside its other VFX.
+                        return null;
+                    }
+                    var root = new GameObject("Binding chains (pooled)");
+                    root.SetActive(false);
+                    root.transform.SetParent(_decalRoot, false);
+                    BindingChainView chains = Instantiate(_bindingChainPrefab, root.transform, false);
+                    chains.Construct(resolver.Resolve<DomainEventHub>(), resolver.Resolve<EnemyViews>());
+                    root.SetActive(true);
+                    return chains;
+                })
+                .WithParameter("chainLinks", resolver =>
+                {
+                    if (_chainLinkMaterial == null)
+                    {
+                        // Headless composition fixtures dress no cosmetics; the Run scene does.
+                        return null;
+                    }
+
+                    // The one template, built under an inactive root and cloned by the views.
+                    var root = new GameObject("Chain link template");
+                    root.SetActive(false);
+                    root.transform.SetParent(_decalRoot, false);
+                    LineRenderer template = root.AddComponent<LineRenderer>();
+                    template.sharedMaterial = _chainLinkMaterial;
+                    template.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    template.receiveShadows = false;
+                    return new ChainLinkViews(
+                        resolver.Resolve<DomainEventHub>(), template, _decalRoot, ChainLinkCapacity);
+                })
+                .WithParameter("bossViews", resolver =>
+                {
+                    resolver.Resolve<CoverViews>();
+                    if (_thornWallPrefab != null)
+                    {
+                        resolver.Resolve<ThornWallViews>();
+                    }
+
+                    return resolver.Resolve<BossViews>();
+                });
+        }
+
+        /// <summary>
+        /// Raises the body the run's class names under the player, and injects it (RS-02b rule 4).
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// <b>The class is <see cref="RunCharacter.Choose"/>'s</b>, the call <c>RunTicker.Start</c>
+        /// makes a moment later, so the body worn and the class started are one answer (rule 3). A
+        /// class whose look names no body wears <see cref="_defaultBody"/>.
+        /// </para>
+        /// <para>
+        /// <b>At identity under the <see cref="PlayerView"/>: its position and rotation, not its
+        /// scale.</b> A body's scale is the model's own — 0.66 for KayKit's Rig_Medium at the
+        /// capsule's height — and rides on the prefab's root, which is where the Knight carried it
+        /// when it was built into <c>Player.prefab</c>. Named after its prefab rather than left as a
+        /// clone, so the hierarchy says which body stands there.
+        /// </para>
+        /// <para>
+        /// <b>Injected with <c>InjectGameObject</c></b>, which is what reaches the animator view's
+        /// <c>Construct</c>: a body is not a registration, so nothing else in the container would.
+        /// </para>
+        /// </remarks>
+        private void RaiseBody(IObjectResolver container)
+        {
+            ContentId characterId = RunCharacter.Choose(
+                container.Resolve<PendingRun>(),
+                container.Resolve<ContentCatalog>(),
+                container.Resolve<ClassSelectRoster>());
+
+            GameObject prefab = container.Resolve<CharacterLookBook>().For(characterId).Body;
+
+            // Unity's ==: a body prefab deleted from the project is a live reference only the
+            // engine's operator calls null.
+            if (prefab == null)
+            {
+                prefab = _defaultBody;
+            }
+
+            GameObject body = Instantiate(prefab, _playerView.transform, false);
+
+            body.name = prefab.name;
+            body.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+
+            container.InjectGameObject(body);
+
+            var pathLook = body.GetComponent<PathLookView>();
+            if (pathLook != null)
+            {
+                pathLook.Construct(container.Resolve<DomainEventHub>(), container.Resolve<IRunSession>(),
+                    container.Resolve<ProjectileViews>(), container.Resolve<PetViews>());
+            }
         }
 
         /// <summary>

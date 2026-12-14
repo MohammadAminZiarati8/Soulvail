@@ -89,6 +89,51 @@ public sealed class SpawnDirectorTests
         _arena = Points(8);
     }
 
+    [Test]
+    public void Director_CentralBoss_SpawnsNearestTheMiddle()
+    {
+        SpawnDirector director = CentralBossDirector(out EnemySystem enemies, out Vector3 middle);
+        director.Tick(0f, middle + new Vector3(14f, 0f, 0f), Stream(0f));
+        Assert.That(enemies.Registry.AliveCount, Is.EqualTo(1));
+        Assert.That(enemies.Registry.Alive[0].Position, Is.EqualTo(middle));
+    }
+
+    [Test]
+    public void Director_CentralBoss_WaitsForThePlayerToStepOff()
+    {
+        SpawnDirector director = CentralBossDirector(out EnemySystem enemies, out Vector3 middle);
+        director.Tick(0f, middle + new Vector3(2f, 0f, 0f), Stream(0f));
+        Assert.That(enemies.Registry.AliveCount, Is.Zero);
+        Assert.That(director.BossEnemyId, Is.Zero);
+        Assert.That(_events.Of<WaveStarted>(), Is.Empty);
+        director.Tick(1f, middle + new Vector3(7f, 0f, 0f), Stream(0f));
+        Assert.That(enemies.Registry.AliveCount, Is.EqualTo(1));
+        Assert.That(enemies.Registry.Alive[0].Position, Is.EqualTo(middle));
+    }
+
+    private SpawnDirector CentralBossDirector(out EnemySystem enemies, out Vector3 middle)
+    {
+        var bossId = new ContentId("boss.central");
+        var boss = new BossSpec(bossId, new ContentId(HuskId),
+            new[] { new BossPhaseSpec(1f) }, 1f, spawnsCentral: true);
+        _catalog = new ContentCatalog(new[] { Oathbound() },
+            new[] { Archetype(HuskId, HuskCost, 8f) }, bosses: new[] { boss });
+        ModeSpec mode = Mode(120f, 1, DeviceCap, (HuskId, 1));
+        enemies = Enemies(mode);
+        // An offset room: its mean is near (20, 0, 30), not the world origin or first point.
+        middle = new Vector3(20.5f, 0f, 30f);
+        var points = new[]
+        {
+            new Vector3(10f, 0f, 20f), new Vector3(30f, 0f, 20f),
+            new Vector3(10f, 0f, 40f), new Vector3(30f, 0f, 40f),
+            new Vector3(10f, 0f, 30f), new Vector3(30f, 0f, 30f),
+            new Vector3(24f, 0f, 30f), middle,
+        };
+        SpawnDirector director = Director(enemies, points);
+        director.Begin(Composed(mode, 5), points, 0f, bossId);
+        return director;
+    }
+
     // ---- Waves (rules 1, 2, 4, 5, 6) -----------------------------------------------------------
 
     [Test]
@@ -633,6 +678,138 @@ public sealed class SpawnDirectorTests
         });
     }
 
+    // ---- What is still to come (UI-01c rules 1, 3, 5) --------------------------------------------
+
+    [Test]
+    public void Unspawned_IsTheWholePlanAtBegin()
+    {
+        ModeSpec mode = Mode(budget: 120f, waves: 3, concurrency: DeviceCap, (HuskId, 1));
+        EnemySystem enemies = Enemies(mode);
+        SpawnDirector director = Director(enemies, Points(8));
+        WavePlan plan = Composed(mode, 1);
+
+        Assert.That(plan.WaveCount, Is.EqualTo(3), "the fixture's premise: a stage of three waves.");
+
+        director.Begin(plan, _arena, 0f);
+
+        // Wave 1 has started and holds its whole queue; waves 2 and 3 are the plan's. Nothing stands.
+        Assert.That(director.Unspawned, Is.EqualTo(Total(plan)));
+        Assert.That(director.Unspawned, Is.GreaterThan(plan.BodyCount(1)), "the later waves were left out.");
+    }
+
+    [Test]
+    public void Unspawned_FallsAsBodiesStand()
+    {
+        ModeSpec mode = Mode(budget: 120f, waves: 3, concurrency: DeviceCap, (HuskId, 1));
+        EnemySystem enemies = Enemies(mode);
+        SpawnDirector director = Director(enemies, Points(8));
+        WavePlan plan = Composed(mode, 1);
+        int total = Total(plan);
+
+        director.Begin(plan, _arena, 0f);
+
+        // Tick by tick through the first bodies standing, several rings in the air at once: at every
+        // tick a body is either to come or living, never both and never neither.
+        float now = 0f;
+
+        for (int i = 0; i < 200 && enemies.LivingCount() < 4; i++)
+        {
+            director.Tick(now, Vector3.Zero, Stream());
+
+            Assert.That(director.Unspawned + enemies.LivingCount(), Is.EqualTo(total), $"at {now:F2} s");
+
+            now += 0.1f;
+        }
+
+        Assert.That(enemies.LivingCount(), Is.GreaterThanOrEqualTo(4), "the fixture failed to stand bodies up.");
+        Assert.That(director.Unspawned, Is.EqualTo(total - enemies.LivingCount()));
+    }
+
+    [Test]
+    public void Unspawned_ATelegraphedBodyIsStillToCome()
+    {
+        ModeSpec mode = Mode(budget: 32f, waves: 1, concurrency: DeviceCap, (HuskId, 1));
+        EnemySystem enemies = Enemies(mode);
+        SpawnDirector director = Director(enemies, Points(8));
+        WavePlan plan = Composed(mode, 1);
+
+        director.Begin(plan, _arena, 0f);
+        director.Tick(0f, Vector3.Zero, Stream());
+
+        Assert.That(director.PendingCount, Is.GreaterThan(0), "the fixture's premise: a ring is up.");
+        Assert.That(enemies.LivingCount(), Is.Zero);
+        Assert.That(director.Unspawned, Is.EqualTo(Total(plan)), "a telegraphed body is not standing yet.");
+    }
+
+    [Test]
+    public void Unspawned_ANewWaveMovesNothing()
+    {
+        // Wave_OverlapsAtQuarterRemaining's stage: 96 over two waves, and wave 1 is eight Husks.
+        ModeSpec mode = Mode(budget: 96f, waves: 2, concurrency: DeviceCap, (HuskId, 1));
+        EnemySystem enemies = Enemies(mode);
+        SpawnDirector director = Director(enemies, Points(8));
+        WavePlan plan = Composed(mode, 1);
+
+        director.Begin(plan, _arena, 0f);
+
+        float now = TickThrough(director, enemies, 8);
+
+        Kill(enemies, SpawnedIds(), 6, now);
+
+        int before = director.Unspawned;
+
+        Assert.That(before, Is.EqualTo(plan.BodyCount(2)), "wave 1 has stood whole, and wave 2 is the plan's.");
+
+        director.Tick(now, Vector3.Zero, Stream());
+
+        Assert.That(director.Wave, Is.EqualTo(2), "the fixture's premise: wave 2 started on this tick.");
+        Assert.That(director.Unspawned, Is.EqualTo(before), "starting a wave moved its bodies from the plan to the queue and counted them again.");
+    }
+
+    [Test]
+    public void Unspawned_IsZeroOnceEveryBodyStands()
+    {
+        ModeSpec mode = Mode(budget: 8f, waves: 1, concurrency: DeviceCap, (HuskId, 1));
+        EnemySystem enemies = Enemies(mode);
+        SpawnDirector director = Director(enemies, Points(8));
+
+        director.Begin(Composed(mode, 1), _arena, 0f);
+
+        TickThrough(director, enemies, 2);
+
+        Assert.That(director.Unspawned, Is.Zero);
+    }
+
+    [Test]
+    public void Unspawned_IsZeroBeforeBeginAndAfterClear()
+    {
+        ModeSpec mode = Mode(budget: 32f, waves: 1, concurrency: DeviceCap, (HuskId, 1));
+        EnemySystem enemies = Enemies(mode);
+        SpawnDirector director = Director(enemies, Points(8));
+
+        Assert.That(director.Unspawned, Is.Zero, "a director with no plan has nothing to come.");
+
+        director.Begin(Composed(mode, 1), _arena, 0f);
+
+        Assert.That(director.Unspawned, Is.GreaterThan(0));
+
+        director.Clear();
+
+        Assert.That(director.Unspawned, Is.Zero, "a cleared stage still reported bodies to come.");
+    }
+
+    [Test]
+    public void Unspawned_AllocatesNothing()
+    {
+        ModeSpec mode = Mode(budget: 120f, waves: 3, concurrency: DeviceCap, (HuskId, 1));
+        EnemySystem enemies = Enemies(mode);
+        SpawnDirector director = Director(enemies, Points(8));
+
+        director.Begin(Composed(mode, 1), _arena, 0f);
+
+        AllocationAssert.None(() => _ = director.Unspawned, 100_000);
+    }
+
     // ---- Clear (rule 16) -----------------------------------------------------------------------
 
     [Test]
@@ -964,6 +1141,19 @@ public sealed class SpawnDirectorTests
         }
 
         return timeline;
+    }
+
+    /// <summary>Every body the plan holds, over every wave.</summary>
+    private static int Total(WavePlan plan)
+    {
+        int total = 0;
+
+        for (int w = 1; w <= plan.WaveCount; w++)
+        {
+            total += plan.BodyCount(w);
+        }
+
+        return total;
     }
 
     /// <summary>The archetypes telegraphed so far, in order.</summary>

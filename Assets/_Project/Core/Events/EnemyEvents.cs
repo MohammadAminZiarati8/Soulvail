@@ -130,12 +130,16 @@ public readonly struct EnemyDamaged
     /// <summary>This hit took it to zero. An <see cref="EnemyDied"/> follows immediately.</summary>
     public readonly bool Killed;
 
-    public EnemyDamaged(int id, float amount, float hpFraction, bool killed)
+    /// <summary>The hit was turned away by invulnerability, including a Bulwark's front shield.</summary>
+    public readonly bool Blocked;
+
+    public EnemyDamaged(int id, float amount, float hpFraction, bool killed, bool blocked = false)
     {
         Id = id;
         Amount = amount;
         HpFraction = hpFraction;
         Killed = killed;
+        Blocked = blocked;
     }
 }
 
@@ -172,10 +176,37 @@ public readonly struct EnemyTelegraph
     /// <summary>How long the windup lasts, in seconds — the archetype's <c>WindupTime</c>. 0.4 for the Husk.</summary>
     public readonly float Duration;
 
-    public EnemyTelegraph(int id, float duration)
+    /// <summary>
+    /// Which of the enemy's moves this windup is, so a body with more than one clip plays the
+    /// right one. 0 is "its only attack" and is what every archetype but a boss sends; the
+    /// Croaker sends 1 for Slam, 2 for Lash and 3 for Croak (JG-04b).
+    /// </summary>
+    public readonly int Move;
+
+    /// <summary>Ground-strip dimensions in metres, when the attack locks a strip.</summary>
+    public readonly float StripLength;
+    public readonly float StripHalfWidth;
+
+    public EnemyTelegraph(int id, float duration, int move = 0, float stripLength = 0f, float stripHalfWidth = 0f)
     {
         Id = id;
         Duration = duration;
+        Move = move;
+        StripLength = stripLength;
+        StripHalfWidth = stripHalfWidth;
+    }
+}
+
+/// <summary>
+/// A bombardier's quarry left its rear cone during the windup.
+/// </summary>
+public readonly struct EnemyAimDropped
+{
+    public readonly int Id;
+
+    public EnemyAimDropped(int id)
+    {
+        Id = id;
     }
 }
 
@@ -267,4 +298,174 @@ public readonly struct EnemyExploded
         Radius = radius;
         HitPlayer = hitPlayer;
     }
+}
+
+/// <summary>
+/// A leaper has crouched and fixed where it will land. Published once, on the crouch's first tick,
+/// by <c>ChaserBehaviour</c> for an archetype with a <c>LeapSpec</c> (JG-21a).
+/// </summary>
+/// <remarks>
+/// Everything the ring and the arc need, so the view never looks the spec up: where it leaves from,
+/// where it lands, how wide the bite is, and the two durations. The target never moves after this —
+/// the dodge is leaving the ring — so there is no update and no "leap ended".
+/// </remarks>
+public readonly struct EnemyLeapAimed
+{
+    /// <summary>Which enemy is leaping.</summary>
+    public readonly int Id;
+
+    /// <summary>Where it leaves from, in world metres.</summary>
+    public readonly Vector3 From;
+
+    /// <summary>Where it will land: the player's position as the crouch began.</summary>
+    public readonly Vector3 Target;
+
+    /// <summary>Metres (XZ) of the ring it bites on landing.</summary>
+    public readonly float Radius;
+
+    /// <summary>Seconds of crouch before it leaves the ground.</summary>
+    public readonly float CrouchSeconds;
+
+    /// <summary>Seconds the flight takes.</summary>
+    public readonly float AirSeconds;
+
+    public EnemyLeapAimed(int id, Vector3 from, Vector3 target, float radius, float crouchSeconds, float airSeconds)
+    {
+        Id = id;
+        From = from;
+        Target = target;
+        Radius = radius;
+        CrouchSeconds = crouchSeconds;
+        AirSeconds = airSeconds;
+    }
+}
+
+/// <summary>
+/// A chain blast has lit a bomber: it goes off <see cref="Seconds"/> later (JG-21d). Published once
+/// per lit agent by <c>EnemySystem</c>, after the <c>EnemyExploded</c> that lit it.
+/// </summary>
+/// <remarks>Both ends ride the event so the view can draw the link line without a lookup.</remarks>
+public readonly struct EnemyChainLit
+{
+    /// <summary>Which enemy is now lit.</summary>
+    public readonly int Id;
+
+    /// <summary>Which enemy's blast lit it.</summary>
+    public readonly int ByEnemyId;
+
+    /// <summary>Where the lighting blast went off, in world metres.</summary>
+    public readonly Vector3 From;
+
+    /// <summary>Where the lit enemy stood when it was lit.</summary>
+    public readonly Vector3 To;
+
+    /// <summary>Seconds until it goes off.</summary>
+    public readonly float Seconds;
+
+    public EnemyChainLit(int id, int byEnemyId, Vector3 from, Vector3 to, float seconds)
+    {
+        Id = id;
+        ByEnemyId = byEnemyId;
+        From = from;
+        To = to;
+        Seconds = seconds;
+    }
+}
+
+/// <summary>
+/// A stalker went hidden or showed itself (JG-22a). Never published for a death: dying clears it
+/// silently, and the view drops the shimmer on <see cref="EnemyDied"/>.
+/// </summary>
+public readonly struct EnemyHiddenChanged
+{
+    public readonly int Id;
+
+    public readonly bool Hidden;
+
+    public EnemyHiddenChanged(int id, bool hidden)
+    {
+        Id = id;
+        Hidden = hidden;
+    }
+}
+
+/// <summary>A brood corpse starts swelling for the given duration.</summary>
+public readonly struct EnemyBroodSwelling
+{
+    public readonly int Id;
+    public readonly float Duration;
+
+    public EnemyBroodSwelling(int id, float duration)
+    {
+        Id = id;
+        Duration = duration;
+    }
+}
+
+/// <summary>A brood corpse bursts just before its children spawn.</summary>
+public readonly struct EnemyBroodBurst
+{
+    public readonly int Id;
+    public readonly Vector3 Position;
+
+    public EnemyBroodBurst(int id, Vector3 position)
+    {
+        Id = id;
+        Position = position;
+    }
+}
+
+/// <summary>A sidewinder missed its quarry and will take this long to recover after the dash.</summary>
+public readonly struct EnemyStrikeMissed
+{
+    public readonly int Id;
+    public readonly float Seconds;
+
+    public EnemyStrikeMissed(int id, float seconds)
+    {
+        Id = id;
+        Seconds = seconds;
+    }
+}
+
+/// <summary>The visible phases of a chaser's shell defence.</summary>
+public enum ShinePhase
+{
+    None,
+    Glint,
+    Shine,
+    Open,
+}
+
+/// <summary>A chaser entered a shell phase for the given duration, or left the cycle.</summary>
+public readonly struct EnemyShineChanged
+{
+    public EnemyShineChanged(int id, ShinePhase phase, float seconds)
+    {
+        Id = id;
+        Phase = phase;
+        Seconds = seconds;
+    }
+
+    public int Id { get; }
+    public ShinePhase Phase { get; }
+    public float Seconds { get; }
+}
+
+
+/// <summary>A reflected bolt left the shell for the recorded landing.</summary>
+public readonly struct EnemyReflected
+{
+    public EnemyReflected(int id, Vector3 from, Vector3 landing, float seconds)
+    {
+        Id = id;
+        From = from;
+        Landing = landing;
+        Seconds = seconds;
+    }
+
+    public int Id { get; }
+    public Vector3 From { get; }
+    public Vector3 Landing { get; }
+    public float Seconds { get; }
 }

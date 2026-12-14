@@ -58,7 +58,7 @@ public sealed class TelegraphRingsTests
     /// </summary>
     private const string TelegraphMaterialPath = "Assets/_Project/Materials/M_TelegraphRing.mat";
 
-    /// <summary>Where the six live, walked by <see cref="Telegraph_SixPrefabsShareOneMaterial"/>.</summary>
+    /// <summary>Where the family lives, walked by <see cref="Telegraph_FamilySharesOneMaterial"/>.</summary>
     private const string VfxPrefabFolder = "Assets/_Project/Prefabs/Vfx";
 
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -663,10 +663,16 @@ public sealed class TelegraphRingsTests
     /// is why row 3 was placed on a task whose reviewer is already judging translucency. The
     /// corpse M5-05b also ships is deliberately <em>not</em> in this list: <c>VFX_Decoy.prefab</c>
     /// sits in the same folder and carries <c>M_DecoyCyan.mat</c>, so a body that is not a telegraph
-    /// does not inherit the telegraph's tuning.
+    /// does not inherit the telegraph's tuning. <c>VFX_SprayCone</c> left the family at JG-13g: its
+    /// layered fan is drawn in vertex colour, which wants <c>M_SprayCone</c>'s particle shader.
+    /// <c>FX_PodRipen</c> joined at JG-20g: a pod's ripening ring fills toward its burst, which is
+    /// a spawn telegraph's promise exactly, so it reads in the same ring.
+    /// <c>FX_Gravemaw_Ring</c> and <c>FX_Gravemaw_Crack</c> joined at JG-25f: an eruption's warning
+    /// and a crack a Frog crawls out of are the same promise.
+    /// <c>FX_Tornado</c> joined at SS-13c so its active hazard uses the same ground warning.
     /// </remarks>
     [Test]
-    public void Telegraph_SixPrefabsShareOneMaterial()
+    public void Telegraph_FamilySharesOneMaterial()
     {
         string materialGuid = AssetDatabase.AssetPathToGUID(TelegraphMaterialPath);
 
@@ -676,6 +682,9 @@ public sealed class TelegraphRingsTests
         {
             "VFX_TelegraphRing", "VFX_Shockwave", "VFX_Fissure",
             "VFX_BossBeat", "VFX_Bulwark", "VFX_ConsecrateZone",
+            "FX_PodRipen", "FX_PodRipen",
+            "FX_Gravemaw_Ring", "FX_Gravemaw_Ring", "FX_Gravemaw_Crack", "FX_Gravemaw_Crack",
+            "FX_Tornado",
         };
 
         var found = new List<string>();

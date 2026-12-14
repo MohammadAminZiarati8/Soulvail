@@ -66,9 +66,10 @@ public sealed class ModifyStatTests
     public void Stats_ResolveEveryMember()
     {
         // **Against an Emberwright since M6-08** (rule 8): it is the one class with a Kindling and a
-        // Blink, so it is the one run that answers all sixteen but ContactDamage. The Oathbound's
-        // four refusals are Stats_HasIsFalseForAClassWithoutTheObject's.
-        PlayerCombat combat = Ember();
+        // Blink, and here it carries RS-03b's volley as well, so it is the one run that answers all
+        // twenty but ContactDamage. The Oathbound's four refusals are
+        // Stats_HasIsFalseForAClassWithoutTheObject's; the volley's three are asserted at the end.
+        PlayerCombat combat = Ember(withVolley: true);
         PlayerMotor motor = Motor();
         LevelTracker progression = Progression();
 
@@ -77,17 +78,18 @@ public sealed class ModifyStatTests
 
         foreach (PlayerStat member in Enum.GetValues(typeof(PlayerStat)))
         {
-            // The one member the player does not have, and the only named exception this row
-            // carries (M4-01a rule 1). PlayerStat became the address space *every* combatant is
-            // addressed in, so it holds one number no PlayerStats can answer — and the refusal is
-            // asserted here rather than waved past, because "not in the switch" and "deliberately
-            // not the player's" must not look the same from this row.
-            if (member == PlayerStat.ContactDamage)
+            // These addresses are reserved for other combatants.
+            if (member is PlayerStat.ContactDamage
+                or PlayerStat.PetHeelRegen or PlayerStat.PetReturnAt or PlayerStat.PetRescueSeconds
+                or PlayerStat.PetBiteStunEvery or PlayerStat.PetBiteStunSeconds or PlayerStat.SwapRoarSlow
+                or PlayerStat.PackHounds or PlayerStat.PackShare
+                or PlayerStat.PackTactics or PlayerStat.PackTacticsSlow or PlayerStat.PetDamageTaken
+                or PlayerStat.BoarCount or PlayerStat.SpitDamage or PlayerStat.SpitSlow)
             {
                 Assert.That(
                     () => stats.Resolve(member),
                     Throws.TypeOf<ArgumentOutOfRangeException>(),
-                    "A player has no contact damage. Only CombatantStats answers this address.");
+                    "This address belongs to another combatant.");
 
                 Assert.That(stats.Has(member), Is.False, "Has must agree with the refusal.");
 
@@ -120,6 +122,65 @@ public sealed class ModifyStatTests
                 PlayerStat.KindlingMaxStacks => combat.Kindling.MaxStacks,
                 PlayerStat.PoolDamage => combat.Charge.PoolDamagePerPulse,
                 PlayerStat.PoolDuration => combat.Charge.PoolDuration,
+
+                // RS-03a's, which every class has.
+                PlayerStat.FireWhileMoving => combat.FireWhileMoving,
+                PlayerStat.MovingFireRate => combat.MovingFireRate,
+                PlayerStat.HitSpeedBurst => combat.HitAndRun.HitSpeedBurst,
+                PlayerStat.MomentumPerMetre => combat.HitAndRun.MomentumPerMetre,
+
+                // RS-03b's three, on the volley.
+                PlayerStat.VolleyEvery => combat.Volley.Every,
+                PlayerStat.VolleyArrows => combat.Volley.Arrows,
+                PlayerStat.VolleyDamage => combat.Volley.Damage,
+                PlayerStat.SteadyAimPerStack => combat.SteadyAim.PerStack,
+                PlayerStat.SteadyAimStopCrit => combat.SteadyAim.StopCrit,
+                PlayerStat.SteadyAimGuard => combat.SteadyAim.Guard,
+                PlayerStat.EagleEyeFarBonus => combat.EagleEye.FarBonus,
+                PlayerStat.SteadyAimMaxStacks => combat.SteadyAim.MaxStacks,
+                PlayerStat.RainDamage => stats.RainDamage,
+                PlayerStat.RainRadius => stats.RainRadius,
+                PlayerStat.RainSlow => stats.RainSlow,
+                PlayerStat.BindStun => stats.BindStun,
+                PlayerStat.SnareRoot => stats.SnareRoot,
+                PlayerStat.SnareDamage => stats.SnareDamage,
+                PlayerStat.KillshotExecute => stats.KillshotExecute,
+                PlayerStat.KillshotDamage => stats.KillshotDamage,
+                PlayerStat.RicochetHits => stats.RicochetHits,
+                PlayerStat.RicochetDamage => stats.RicochetDamage,
+                PlayerStat.MovementSkillCharges => combat.Charge.BonusCharges,
+                PlayerStat.RollGuardSeconds => combat.Charge.RollGuardSeconds,
+                PlayerStat.SwapBarrier => combat.Charge.Barrier,
+                PlayerStat.SwapBarrierShove => combat.Charge.BarrierShove,
+                PlayerStat.WhirlwindArrows => stats.WhirlwindArrows,
+                PlayerStat.WhirlwindRings => stats.WhirlwindRings,
+                PlayerStat.MirrorImageShades => stats.MirrorImageShades,
+                PlayerStat.MirrorImageSeconds => stats.MirrorImageSeconds,
+                PlayerStat.EchoEvery => combat.EchoEvery,
+                PlayerStat.EchoDamage => combat.EchoDamage,
+                PlayerStat.DecoySeconds => combat.DecoySeconds,
+                PlayerStat.DecoyInterval => combat.DecoyInterval,
+                PlayerStat.FadeBurst => combat.FadeBurst,
+                PlayerStat.FadeBurstSlow => combat.FadeBurstSlow,
+                PlayerStat.CrossfireShades => stats.CrossfireShades,
+                PlayerStat.CrossfireDamage => stats.CrossfireDamage,
+                PlayerStat.HallShades => stats.HallShades,
+                PlayerStat.HallSeconds => stats.HallSeconds,
+                PlayerStat.HallDamage => stats.HallDamage,
+                PlayerStat.AxeCarry => stats.AxeCarry,
+                PlayerStat.AxeReturnDamage => stats.AxeReturnDamage,
+                PlayerStat.AxeReturnSlow => stats.AxeReturnSlow,
+                PlayerStat.HowlHeal => stats.HowlHeal,
+                PlayerStat.HowlSeconds => stats.HowlSeconds,
+                PlayerStat.HawkSeconds => stats.HawkSeconds,
+                PlayerStat.HawkDiveInterval => stats.HawkDiveInterval,
+                PlayerStat.StampedeBoars => stats.StampedeBoars,
+                PlayerStat.StampedeDamage => stats.StampedeDamage,
+                PlayerStat.StampedeHalfWidth => stats.StampedeHalfWidth,
+                PlayerStat.FrenzySeconds => stats.FrenzySeconds,
+                PlayerStat.FrenzyBonus => stats.FrenzyBonus,
+                PlayerStat.StormRunSeconds => stats.StormRunSeconds,
+                PlayerStat.StormRunDamage => stats.StormRunDamage,
                 _ => null,
             };
 
@@ -147,7 +208,16 @@ public sealed class ModifyStatTests
             answered++;
         }
 
-        Assert.That(answered, Is.EqualTo(15), "Sixteen members, one named exception.");
+        Assert.That(answered, Is.EqualTo(70), "Eighty-five members, fifteen of them reserved for other combatants.");
+
+        // RS-03b rule 8: a class without a volley has none of the three, and says so both ways.
+        var plain = new PlayerStats(Ember(), motor, progression);
+
+        foreach (PlayerStat member in new[] { PlayerStat.VolleyEvery, PlayerStat.VolleyArrows, PlayerStat.VolleyDamage })
+        {
+            Assert.That(plain.Has(member), Is.False, $"a class without a volley has no {member}.");
+            Assert.That(() => plain.Resolve(member), Throws.TypeOf<ArgumentOutOfRangeException>(), member.ToString());
+        }
     }
 
     // ---- M6-08 rule 8: four addresses a run may not have -----------------------------------------
@@ -495,8 +565,9 @@ public sealed class ModifyStatTests
     /// <summary>
     /// The Emberwright's shape for M6-08's rows: a Blink with M6-07b's pool and, unless told
     /// otherwise, M6-07a's Kindling. The numbers are the shipped ones; nothing here is about them.
+    /// A volley only when asked, for the one row that has to reach every address (RS-03b).
     /// </summary>
-    private PlayerCombat Ember(bool withKindling = true) =>
+    private PlayerCombat Ember(bool withKindling = true, bool withVolley = false) =>
         new PlayerCombat(
             new CharacterSpec(
                 new ContentId("character.emberwright"),
@@ -510,7 +581,8 @@ public sealed class ModifyStatTests
                 new MovementSkillSpec(MovementSkillKind.Blink, 10f, 0.05f, 2f, 0.15f, 0f, 0f, 0.05f, 0f, 3f, 3f, 4f),
                 null,
                 HitIFrames,
-                kindling: withKindling ? new KindlingSpec(0.02f, 30) : null),
+                kindling: withKindling ? new KindlingSpec(0.02f, 30) : null,
+                volley: withVolley ? new VolleySpec(3, 30f, 1.5f) : null),
             _events,
             _intents,
             EnemyCapacity);

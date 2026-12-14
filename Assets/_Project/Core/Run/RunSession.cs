@@ -51,6 +51,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
     private readonly int _enemyCapacity;
     private readonly int _deviceEnemyCap;
     private readonly int _projectileCapacity;
+    private CampaignXpProfile _campaignXp;
 
     /// <summary>
     /// Where <c>EnemySystem.DrainDeaths</c> writes each tick's dead, for Rise to read.
@@ -110,6 +111,12 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
     /// thirteenth).
     /// </remarks>
     private TimedEffects _timed;
+    private KillshotHandler _killshot;
+    private WhirlwindHandler _whirlwind;
+    private ShadeSystem _shades;
+    private HawkSystem _hawk;
+
+    private TrapSystem _traps;
 
     /// <summary>
     /// This run's simulated seconds, for the one handler that needs them. See
@@ -132,6 +139,24 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
     private ShockwaveSystem _shockwaves;
 
     private FissureSystem _fissures;
+
+    private LaneSystem _lanes;
+
+    /// <summary>Thorn walls (JG-20a); nobody opens one until Thornheart (JG-20b).</summary>
+    private ThornSystem _thorns;
+    private BindResolver _binds;
+
+    /// <summary>
+    /// What each boss fights with, by its id (JG-04c): <c>boss.warden</c> the Warden's slams,
+    /// <c>boss.croaker</c> Old Croaker's hops.
+    /// </summary>
+    /// <remarks>
+    /// <b>A map rather than a <c>switch</c> on a <see cref="ContentId"/></b>, because a switch would
+    /// be content identity in code (AR §6), and a map is something <see cref="RequireAuthored"/> can
+    /// ask before the run is announced. Built once for the session: each entry reads the hazards and
+    /// the generator off this object when a boss stands up, so it always gets the live run's.
+    /// </remarks>
+    private readonly Dictionary<ContentId, Func<EnemyAgent, IEnemyBehaviour>> _bossBehaviours;
 
     /// <summary>
     /// A dash was in flight as of the previous tick. The edge <see cref="Tick"/> needs to know when
@@ -254,6 +279,44 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // Once for the session rather than once per run: it is scratch, it holds nothing between
         // ticks, and a run boundary is not a reason to allocate an array of the same size again.
         _deaths = new EnemyDeath[enemyCapacity];
+
+        // The Misc stream and no other, for every boss: a boss drawing from Spawn would make every later
+        // stage of a seeded run depend on how long this fight took (ADR-0011).
+        _bossBehaviours = new Dictionary<ContentId, Func<EnemyAgent, IEnemyBehaviour>>
+        {
+            [new ContentId("boss.duneclaw")] =
+                agent => new DuneclawBehaviour(agent, new DuneclawStats()),
+            [new ContentId("boss.shardback")] =
+                agent => new ShardbackBehaviour(agent, new ShardbackStats()),
+            [new ContentId("boss.hierophant")] =
+                agent => new HierophantBehaviour(agent, new HierophantStats()),
+            [new ContentId("boss.sundial_colossus")] =
+                agent => new ColossusBehaviour(agent, new ColossusStats()),
+            [new ContentId("boss.carrion_matriarch")] =
+                agent => new MatriarchBehaviour(agent, new MatriarchStats(), new ContentId("enemy.vulture")),
+            [new ContentId("boss.buried_king")] =
+                agent => new BuriedKingBehaviour(agent),
+            [new ContentId("boss.warden")] =
+                agent => new WardenBehaviour(agent, _shockwaves, _fissures, _random.Misc),
+            [new ContentId("boss.croaker")] =
+                agent => new CroakerBehaviour(agent, _shockwaves, _fissures, _lanes, _random.Misc),
+            [new ContentId("boss.mother_pitcher")] =
+                agent => new MotherPitcherBehaviour(
+                    agent, State.Projectiles, _random.Misc,
+                    new ContentId("enemy.pitcher_bud"), new ContentId("enemy.frog")),
+            [new ContentId("boss.mossguard_warlord")] =
+                agent => new WarlordBehaviour(
+                    agent, State.Projectiles, _random.Misc, new ContentId("enemy.mossguard")),
+            [new ContentId("boss.thornheart")] =
+                agent => new ThornheartBehaviour(
+                    agent, _thorns, _random.Misc,
+                    new ContentId("enemy.thorn_pod"), new ContentId("enemy.rootling")),
+            [new ContentId("boss.gravemaw")] =
+                agent => new GravemawBehaviour(
+                    agent, new GravemawStats(), _random.Misc, State.Motor, _shockwaves, new ContentId("enemy.frog")),
+            [new ContentId("boss.apex")] =
+                agent => new ApexBehaviour(agent, new ApexStats(), _random.Misc, _lanes),
+        };
     }
 
     /// <inheritdoc />
@@ -261,6 +324,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
 
     /// <inheritdoc />
     public RunState State { get; private set; }
+    public Vector3 HawkPosition => _hawk?.Position ?? default;
 
     /// <inheritdoc />
     /// <exception cref="ArgumentNullException"><paramref name="config"/> is null.</exception>
@@ -463,18 +527,15 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // candidate buffer it preallocates has to be able to hold every enemy the run may spawn.
         // It gets the intent sink because a damage frame is a question for the body, and the
         // question has to leave on the tick that produced it rather than be relayed through here.
-        var combat = new PlayerCombat(character, _events, _intents, _enemyCapacity);
+        var combat = new PlayerCombat(character, _events, _intents, _enemyCapacity, motor.Speed);
 
         // Built before the census below, because the factory it is closed over runs the moment a
         // boss stands up on the director's first tick of a boss stage. One pair per run, like every
         // live object here: a second Start must not inherit the first run's rings.
         _shockwaves = new ShockwaveSystem(_events);
         _fissures = new FissureSystem(_events);
-
-        // One per run, like the two above: a second Start must not inherit the first run's shots or
-        // its ids. It takes no generator, because a shot goes exactly where it was aimed and spread
-        // would be a change to what a seed means (ADR-0011).
-        var projectiles = new ProjectileSystem(_events, _projectileCapacity);
+        _lanes = new LaneSystem(_events);
+        _thorns = new ThornSystem(_events);
 
         // One per run, like the two above: a second Start must not inherit the first run's level.
         // The curve comes off the mode rather than off the character or a constant here, because
@@ -492,6 +553,10 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // (ADR-0009). M3-03's tree below is the first thing in a live run to call Apply — until it
         // existed this was a table that was built, filled and never read.
         var playerStats = new PlayerStats(combat, motor, progression);
+        if (character.Weapon.Kind == WeaponKind.ReturningAxe)
+        {
+            combat.Axes = new AxeSystem(_events, playerStats, character.Weapon);
+        }
         var effects = new EffectRegistry();
 
         // **GD §10's meter, one per run and never null** (M6-04). A second Start must not inherit
@@ -516,7 +581,11 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // and — through the meter — the runner all read; `ClassVeilrotTests.Run_TheBlockReachesAllThree`
         // asserts the three. A Gravecaller's 15 is applied inside this constructor, silently, which is
         // why RunStarted is what the HUD's meter seeds from.
-        var veilrot = new Veilrot(playerStats, combat, combat.Blackboard, _events, ordeals, character.Veilrot);
+        //
+        // **And whether the mode has the meter at all** (RS-05a rule 2): off, it reads zero for the
+        // whole run, and the restore below leaves it there.
+        var veilrot = new Veilrot(
+            playerStats, combat, combat.Blackboard, _events, ordeals, character.Veilrot, mode.HasVeilrot);
 
         // One per run, not one per session: End leaves the finished registry readable and a second
         // Start must not inherit the first run's enemies, ids or free list. It takes the run's
@@ -528,6 +597,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // applies them is a spawn. A run's depth starts at the config's stage — a fresh run reads
         // it from the mode's StartingStage, a resumed one from the save (M2-14b) — and M2-10 moves
         // it at each boundary.
+        _campaignXp = mode.CampaignXp;
         var enemies = new EnemySystem(
             _catalog,
             _events,
@@ -538,25 +608,24 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             // hazards, the generator and the census at the same time** (M4-02). A factory rather
             // than an instance because a behaviour holds the agent it drives and the agent does
             // not exist until SpawnBoss has made one — EnemySystem._bossInner argues that at
-            // length. The Misc stream and no other: a boss drawing from Spawn would make every
-            // later stage of a seeded run depend on how long this fight took (ADR-0011).
+            // length.
             //
-            // **Every boss gets a WardenBehaviour, and V1 has exactly one boss.** That is stated
-            // rather than hidden: the moment GD §9.2's second boss is authored (M7's Choirmother,
-            // whose whole mechanic is rotating shields and a sonic cone) this line becomes a
-            // dispatch, and the honest place for it is here, where the alternative — a
-            // `switch` on a ContentId, or an attack-set enum invented for a single implementer —
-            // would be content identity in code or an abstraction guessed ahead of its second
-            // caller (AR §6). Nothing can reach it today: RunSession.Start refuses a run whose
-            // roster names a boss the catalog does not hold, and the catalog holds one.
-            (agent, _) => new WardenBehaviour(agent, _shockwaves, _fissures, _random.Misc),
+            // **Looked up by the boss's id in _bossBehaviours** (JG-04c). The indexer cannot miss:
+            // RequireAuthored refuses a run whose roster names a boss with no entry, before
+            // anything has been announced.
+            (agent, boss) => _bossBehaviours[boss.Id](agent),
             // **GD §10.2's 25 row, read at every spawn rather than pushed at the crossing**
             // (M6-04 rule 4). Optional on the constructor and never absent here: a run without a
             // meter is a fixture, and every run this class starts has one.
-            veilrot)
+            veilrot,
+            usesCampaignBossXp: _campaignXp is not null)
         {
             Depth = config.StageIndex,
         };
+
+        // Built after the census and stats: binds share projectile lifetime and resolve after hits.
+        _binds = new BindResolver(enemies, playerStats, combat.Blackboard, _events, _intents, _projectileCapacity);
+        var projectiles = new ProjectileSystem(_events, _projectileCapacity, _binds);
 
         // **What a Wight is born with, this run** (M5-06a rules 1 and 4). Built here rather than
         // inside MinionSystem because two things need the same instance: the army, which re-bases
@@ -569,6 +638,10 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             ? null
             : new MinionRecipe(character.Minions);
 
+        PetSystem pets = character.Pet is null ? null
+            : new PetSystem(character.Pet, character.Boar, _events, _intents);
+        pets?.PlaceBeside(Vector3.Zero, motor.Facing, 0f);
+
         // The second block is null for every class but the Gravecaller, and **null is a real answer
         // rather than a missing dependency** (rule 5): a ModifyStat aimed at Minions on a class that
         // raises none is refused by the handler, naming the class, and refused earlier still by the
@@ -576,7 +649,8 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // a target is a field on one.
         effects.Register<ModifyStat>(new ModifyStatHandler(
             playerStats,
-            minionRecipe is null ? null : new MinionRecipeStats(minionRecipe)));
+            minionRecipe is null ? null : new MinionRecipeStats(minionRecipe),
+            pets));
 
         // One per run like everything above, and the clock with them: a second Start must not
         // inherit the first run's held effects, and a clock that carried the last run's seconds
@@ -603,6 +677,10 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // to know whom to catch. Wired for every class, because the pair is what a burn needs and
         // not what a class has — a run without a Blink simply never places one.
         var zones = new ZoneSystem(combat.Health, combat.Blackboard, _events, enemies, combat);
+        _traps = new TrapSystem(enemies, combat, _events);
+        effects.Register<PlaceSnare>(new PlaceSnareHandler(_traps, _clock, playerStats, combat.Blackboard));
+        _killshot = new KillshotHandler(enemies, combat, motor, playerStats, _clock, _events);
+        effects.Register<Killshot>(_killshot);
 
         // The promise TimedEffects was built to keep, called in one task later: a new primitive is one
         // file and one Register line, with nothing in the clock, the registry or Tick changing to
@@ -613,6 +691,19 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // run** (M6-08 rule 5): a burn needs the zones and nothing class-specific, so CH §5.4 can
         // lend the Emberwright's Ash and Arcana to any class. RaiseMinions below is the opposite call.
         effects.Register<SpawnBurnZone>(new SpawnBurnZoneHandler(zones, _clock));
+        effects.Register<RainOfArrows>(new RainOfArrowsHandler(zones, _clock, enemies, playerStats, combat.Blackboard, _events));
+        effects.Register<RicochetShot>(new RicochetShotHandler(projectiles, enemies, playerStats, combat.Blackboard, character, _clock));
+        _whirlwind = new WhirlwindHandler(projectiles, combat, motor, playerStats, character, _clock, _events);
+        effects.Register<Whirlwind>(_whirlwind);
+        var stormRun = new StormRunHandler(combat, playerStats, _timed, _clock, _events);
+        effects.Register<StormRun>(stormRun);
+        combat.AttachStormRun(stormRun);
+        effects.Register<BindingShot>(new BindingShotHandler(projectiles, enemies, playerStats, combat.Blackboard, character, _clock));
+        effects.Register<Pounce>(new PounceHandler(pets, enemies, combat, _clock));
+        effects.Register<Howl>(new HowlHandler(pets, playerStats, _clock));
+        effects.Register<Frenzy>(new FrenzyHandler(pets, playerStats, _clock));
+        _hawk = new HawkSystem(_events, playerStats);
+        effects.Register<CallHawk>(new CallHawkHandler(_hawk, _clock));
 
         // One per run like everything above: a second Start must not inherit the first run's
         // decoys or its ids. It takes no clock and no effect handler, because nothing casts a
@@ -621,6 +712,14 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // and on RunState for the reason the zones are there: something outside core will want to
         // know, and M5-05's view is that something.
         var lures = new LureSystem(_events);
+        _shades = new ShadeSystem(projectiles, lures, playerStats, character, _events);
+        combat.AttachShades(_shades);
+        effects.Register<MirrorImage>(new MirrorImageHandler(_shades, projectiles, enemies, playerStats,
+            combat.Blackboard, character, _clock));
+        effects.Register<Crossfire>(new CrossfireHandler(_shades, projectiles, enemies, playerStats,
+            combat.Blackboard, character, _clock));
+        effects.Register<HallOfMirrors>(new HallOfMirrorsHandler(_shades, projectiles, enemies, playerStats,
+            combat.Blackboard, character, _clock, _events));
 
         // **Only for a class that raises the dead, which is the Gravecaller and nothing else**
         // (M5-04a rule 1, M5-04b rule 10). A run with no MinionSpec holds no system, so an Oathbound
@@ -685,6 +784,26 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // runner gets it; InstantCastCost is 0 for a class that cannot buy one.
         var skills = new SkillRunner(effects, combat.Blackboard, _events, veilrot);
 
+        if (treeRules is not null && combat.Volley is not null)
+        {
+            foreach (SkillSpec candidate in _catalog.Skills)
+            {
+                if (candidate.Kind != SkillKind.Passive || !treeRules.TryLocate(candidate.Id, out _, out _))
+                {
+                    continue;
+                }
+
+                foreach (IEffect effect in candidate.Effects)
+                {
+                    if (effect is ModifyStat modify && modify.Target == StatTarget.Player && modify.Stat == PlayerStat.VolleyEvery)
+                    {
+                        skills.RegisterVolley(candidate.Id, combat.Volley);
+                        break;
+                    }
+                }
+            }
+        }
+
         // The two primitives a PlayerStat cannot express, registered beside ModifyStatHandler and
         // before RunStarted like every one before them (M3-12b rule 10) — so SkillTree's CanApply
         // sweep finds them and a tree authored against either is accepted at the run's opening
@@ -715,6 +834,8 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         SkillTree tree = treeRules is null
             ? null
             : new SkillTree(treeRules, effects, _events);
+
+        tree?.SyncLevel(progression.Level);
 
         // **A tree that would not fit the runner refuses the run** (M3-06 rule 5, and the owner's
         // ruling at M3-06). The alternative was letting SkillRunner.Add throw on the thirteenth,
@@ -757,19 +878,28 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             RequireNoMinionTarget(tree.Rules, character.Id);
         }
 
-        // Beside the tree, and null exactly when the tree is: a class with no tree banks its levels
-        // and never opens a flow (M3-08a rule 5), which is every run in this build until M3-12
-        // authors one. Below the runner because it pushes a chosen Active into it, and below the
-        // registry because Overflow's two modifiers go on through it.
-        //
-        // **What a spare level is worth comes off the mode** (M5-06b rules 8 and 9), like the curve
-        // that decides when one is earned: LevelTracker above reads mode.Xp, and this reads
-        // mode.Overflow. The two used to be a field and a pair of consts, which made one half of
-        // CH §5.2 an Inspector edit and the other half a rebuild. The run's Ordeals ride last, for
-        // Vigil's count (M6-06b rule 5) — optional on the constructor and never absent here.
+        // **And a tree that names a number this class does not have refuses the run too** (RS-03b
+        // rule 7). The same argument one field over: a ModifyStat aimed at the player passes the
+        // sweep above and SkillTree's, and until now only a *borrowed* branch was asked PlayerStats.Has
+        // (SplashFlow). An own node naming VolleyEvery on a class with no volley would throw from
+        // SkillTree.Take after the node was recorded.
+        if (tree is not null)
+        {
+            RequireOwnAddresses(tree.Rules, playerStats, character.Id);
+        }
+
+        // A class without a tree banks levels without creating an offer flow.
+        // The runner and registry already exist for chosen Actives and Pacts.
+        PathFlow path = tree is null ? null : new PathFlow(tree, _catalog, character, _events);
+
+        // **LV-01a's per-level growth, in every run, tree or none.** It attaches itself to the
+        // tracker, which grows it before each LeveledUp; the registry already knows ModifyStat.
+        var growth = new LevelGrowth(mode.LevelGrowth, progression, effects, combat.Health, pets);
+
         LevelUpFlow levelUp = tree is null
             ? null
-            : new LevelUpFlow(tree, progression, skills, effects, _events, mode.Overflow, veilrot, ordeals);
+            : new LevelUpFlow(
+                tree, progression, skills, effects, _events, veilrot, ordeals, mode.HasFreePick, path);
 
         // **CH §5.4's half-tree moment, null in exactly the runs the flow above is null in**
         // (M5-07a-ii rule 1). A separate object rather than a fifth state on `LevelUpFlow`: this one
@@ -827,10 +957,17 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             rise,
             levelUp,
             splash,
+            path,
             essence,
             veilrot,
             shop,
-            ordeals);
+            ordeals,
+            mode.HasSanctum,
+            pets);
+
+        combat.AttachStatus(State.Status);
+        enemies.AttachMotor(motor);
+        stormRun.AttachStatus(State.Status);
 
         // With the state, not with the session: a run that ended mid-dash must not make the first
         // tick of the next one think it has a motor to stop.
@@ -876,8 +1013,14 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             // is left for SkillTree.Restore's existing refusal, which is the one that names it.
             //
             // This is what keeps a single enum-sized fact off the save format altogether, which is
-            // LevelUpFlow.GrantOverflow's bargain exactly — and v4 shipping at M6-01b did not change
+            // the silent restore bargain — and v4 shipping at M6-01b did not change
             // it: the branch is still derived, because the reason was never that a bump was dear.
+            // Paths follow the same derived-save bargain, and must precede the replay too.
+            if (path is not null && path.TryDerive(resumed.TakenNodeIds, out ContentId pathId))
+            {
+                path.Restore(pathId);
+            }
+
             if (splash is not null &&
                 splash.TryDerive(resumed.TakenNodeIds, out ContentId lender, out int lentBranch))
             {
@@ -890,7 +1033,23 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             // M3-01b and here (rule 10). **The Pacts ride the same replay** (M6-05a rule 5): a
             // corrupted node's effects go on in its take-order slot, so a `−25 max HP` Pact is on
             // the stat before Health.Restore's clamp for the reason every other take is.
-            tree?.Restore(resumed.TakenNodeIds, resumed.PactedNodeIds);
+            // Settle the saved level before replaying takes: path ranks use that level's gate.
+            progression.Restore(resumed.Level, resumed.Xp, resumed.PendingLevelUps);
+
+            // Every level above 1 grown again, silently and above Health.Restore for the raising
+            // writers' reason below (LV-01a rule 5). Derived from the level: no save field.
+            growth.Restore(progression.Level);
+            tree?.SyncLevel(progression.Level);
+            if (tree is not null)
+            {
+                int refunded = tree.Restore(resumed.TakenNodeIds, resumed.PactedNodeIds);
+                int budget = Math.Max(0, progression.Level - 1 - tree.TakenIds.Count);
+                int pending = Math.Min(checked(progression.PendingLevelUps + refunded), budget);
+                if (pending != progression.PendingLevelUps)
+                {
+                    progression.Restore(progression.Level, progression.Xp, pending);
+                }
+            }
 
             // **Immediately after the replay and reading its take order** (M3-06 rule 5). Core
             // pushes a skill into the runner; the runner subscribes to nothing, so a resumed run's
@@ -930,43 +1089,23 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             // sits rather than the run's power (SkillRunner.Restore).
             skills.Restore(resumed.ManualSkillIds);
 
-            // **After the tree restore and above Health.Restore, and the second half of that is an
-            // AR §18.1 row rather than a preference** (M3-08a rule 9). Overflow puts a `+2 % MaxHp`
-            // modifier on per level, so fourteen of them move the maximum by 28 % — and the saved
-            // hit points are absolute and are clamped against the live maximum. Replayed *after* the
-            // clamp, a run saved at 170 of 179 comes back at 140: the same loss SkillTree.Restore is
-            // ordered against, from a second writer.
-            //
-            // **Derived, because no field carries it, and v4 deliberately did not add one.** Every
-            // pick a run has earned is spent on a node, spent on Overflow, or unspent — the exact
-            // mirror of M3-03 rule 6, which says the *pending* count is the one that cannot be
-            // derived. Anything that later spends a pick without taking a node owes this identity or
-            // owes a field; M6-02's Banish does not, since it removes a node from the pool rather
-            // than a pick from the player.
-            //
-            // Guarded on the flow rather than computed unconditionally, for the reason the tree's
-            // own restore is `tree?.Restore`: a class with no tree ignores the saved ids entirely,
-            // and asserting an identity over numbers half of which were discarded would refuse a
-            // legal save. It costs nothing to skip — with no tree nothing can spend a pick, so every
-            // level is banked and the identity is 0 either way (rule 5).
+            // Older saves may have spent levels without taking nodes. Accept that gap without
+            // granting anything, but still refuse more taken/pending picks than the level earned.
+            // A class without a tree ignores saved node ids, so retain its existing bypass.
             if (levelUp is not null)
             {
-                int overflow = resumed.Level - 1 - resumed.TakenNodeIds.Count - resumed.PendingLevelUps;
+                int unused = resumed.Level - 1 - resumed.TakenNodeIds.Count - resumed.PendingLevelUps;
 
-                if (overflow < 0)
+                if (unused < 0)
                 {
                     throw new ArgumentException(
                         $"The saved picks do not add up: level {resumed.Level} earns "
                             + $"{resumed.Level - 1} pick(s), of which {resumed.TakenNodeIds.Count} "
                             + $"went on nodes and {resumed.PendingLevelUps} are unspent, leaving "
-                            + $"{overflow} for Overflow. It is arithmetic rather than content, so it "
+                            + $"{unused} unused picks. It is arithmetic rather than content, so it "
                             + "cannot be rescued by clamping.",
                         nameof(config));
                 }
-
-                // Silent, for the reason the whole block is: nothing may publish before RunStarted,
-                // and a resumed run's Overflow was earned in a previous session and is not news.
-                levelUp.GrantOverflow(overflow);
             }
 
             // **Below the tree's restore and above Health.Restore, and that is an AR §18.1 row
@@ -1002,7 +1141,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             // under. **Stated honestly, the order is uniformity rather than arithmetic for this
             // writer alone**: a modifier that only *shrinks* the maximum lands the same on either
             // side, because Health.OnMaxHpChanged pulls Current down with a falling maximum. It is
-            // the *raising* writers above — the tree, Overflow — for which the other side costs hit
+            // the *raising* writers above — the tree, level growth — for which the other side costs hit
             // points on every resume, and a block read as an order is kept as one.
             //
             // Silent, like everything else in this block: no VeilrotChanged, no crossings and no
@@ -1013,11 +1152,6 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             veilrot.Restore(resumed.Economy.Veilrot, resumed.Economy.Claimed);
 
             combat.Health.Restore(resumed.PlayerHp, resumed.PlayerShield);
-
-            // Silent and settling, for the reason the whole block is here: a presenter reading
-            // State.Level from inside RunStarted must already see it, and nothing may publish
-            // before the run it belongs to has been announced (M3-01b rule 7).
-            progression.Restore(resumed.Level, resumed.Xp, resumed.PendingLevelUps);
 
             State.Time = resumed.RunTime;
         }
@@ -1072,11 +1206,18 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         _director = new SpawnDirector(enemies, _events);
 
         // A mode with an empty roster composed nothing above, so there is no stage to pace: the
-        // arena is whatever the spawn plan dressed into it and it stays that way. The director is
+        // run stays in its starting arena. The director is
         // built anyway, one line up, for rule 12's reason — an inert director is a director.
         if (plan is null)
         {
             _flow = null;
+            ContentId arena = mode.ArenaFor(config.StageIndex, seed);
+            if (arena.Value is not null)
+            {
+                _events.Publish(new StageArrived(config.StageIndex, arena));
+            }
+
+            pets?.AnnounceSpawn();
 
             return;
         }
@@ -1102,6 +1243,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // there is a run to dress one for. It does not begin the director — GD §7.1's two seconds
         // of arrival come first, and it is the end of those that hands the plan over (M2-10 rule 2).
         _flow.Begin(config.StageIndex, State.Time);
+        pets?.AnnounceSpawn();
     }
 
     /// <inheritdoc />
@@ -1147,7 +1289,9 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         //
         // The decoys go in with it, because perception is the one site that writes the four fields
         // a decoy redirects and no behaviour is touched (M5-03 rule 2).
-        State.Enemies.Ingest(snapshot, State.Lures);
+        State.Pets?.Ingest(snapshot);
+        State.Enemies.Ingest(snapshot, State.Lures, State.Pets, State.Time);
+        State.Projectiles.TraceCover = snapshot.TraceCover;
 
         // **With the enemies, and that is the half of rule 8 nobody would guess** (M5-04a rule 8,
         // AR §18.1). Perception is one phase: the Wights are bodies that report where they are
@@ -1187,9 +1331,8 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // last tick's turn: combat cannot be given a facing that has not been decided yet. A swing
         // landing mid-turn is therefore aimed up to one frame of rotation behind the pose that gets
         // drawn — see PlayerCombat.Tick's bodyFacing, which is where that trade is argued.
-        // The lures go down with it, and this is the one step that *writes* one: a Shroudstep drops
-        // its corpse on the start edge of the dash, from the position this snapshot reported
-        // (M5-03 rule 6).
+        // Shroudstep and Decoy Roll drop their lures on the start edge of the movement skill,
+        // from the position this snapshot reported.
         // The army goes down with the lures, and this step *reads* it rather than writing it: the
         // blackboard's MinionCount is filled here so a CC §6.4 trigger can compare against it
         // (M5-06a rule 6). Null for every class but the Gravecaller, which reads as zero standing —
@@ -1197,6 +1340,9 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // The zones go down beside the lures, and for the lures' reason: a Blink drops its fire pool
         // on the start edge, from this snapshot's position (M6-07b rule 3). The step writes one, and
         // State.Zones.Tick below is still the only thing that pulses it.
+        State.Skills.PrepareVolley(State.Time);
+        // Age existing statuses before combat can open a fresh roll guard.
+        State.Status.Tick(snapshot.Dt);
         State.Combat.Tick(
             snapshot.Dt,
             State.Time,
@@ -1205,7 +1351,8 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             State.Motor.Facing,
             State.Lures,
             State.Minions,
-            State.Zones);
+            State.Zones,
+            State.Pets);
 
         // **Immediately after the combat step and above the skills block** (M5-01 rule 7, AR §18.1).
         //
@@ -1218,16 +1365,23 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // shot fired here cannot land on the tick it left — the same one-frame grace M2-07a rule 10
         // gives every Spitter's bolt, now given to the player's. Nothing else about the order moved.
         //
-        // Unconditional, and the common path is one nullable read: every run this build ships is the
-        // Oathbound, whose Censer is a cone and offers nothing. TryTakeShot is the only way to look,
-        // so a shot cannot be seen without also being consumed and cannot be fired twice.
-        if (State.Combat.TryTakeShot(out Projectile shot))
+        // Unconditional, and the common path is one failed take: a cone offers nothing. TryTakeShot is
+        // the only way to look, so a shot cannot be seen without also being consumed and cannot be
+        // fired twice.
+        //
+        // **Every queued shot, on this tick** (RS-03b rule 6): a volley is a fan from one damage frame,
+        // taken in aim order, so Fire numbers its arrows consecutively in that order.
+        while (State.Combat.TryTakeShot(out Projectile shot))
         {
             // The return value is deliberately not read. Fire answers NoProjectile when the sky is
             // full and the player believes they fired, which is M2-07a rule 7's reading applied to
             // the one shooter that would otherwise need to know the projectile system's capacity.
             State.Projectiles.Fire(shot, State.Time);
         }
+
+        State.Combat.Axes?.Tick(snapshot.Dt, State.Time, snapshot.PlayerPosition, State.Combat, State.Enemies,
+            snapshot.TraceCover);
+        _shades.Tick(State.Time, State.Enemies, State.Combat);
 
         // **After combat and before the enemy behaviours — which puts it above the projectile step
         // as well, and that is the half worth arguing** (M3-06 rule 7, AR §18.1).
@@ -1246,7 +1400,13 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // mechanic rather than a lag to fix.
         //
         // At most one cast per tick, and the walk stops on it (rule 6).
+        State.Combat.Blackboard.MarkedInPounceReach = State.Pets?.CountMarkedInPounceReach(State.Enemies) ?? 0;
+        State.Combat.Blackboard.MarkedEnemies = _hawk.CountMarkedEnemies(
+            State.PlayerPosition, State.Enemies, State.Combat.Weapon.Range.Value);
+        State.Combat.Blackboard.LowestPetHpFraction = State.Pets?.LowestStandingHpFraction() ?? 1f;
         State.Skills.Tick(snapshot.Dt, State.Time);
+        _killshot.Tick(State.Time);
+        _whirlwind.Tick(State.Time, State.PlayerPosition);
 
         // **Immediately after the runner and above the projectile step, and both halves are the
         // mechanic's** (M3-11a-ii rule 3, AR §18.1). *After the runner*, because it may cast this
@@ -1265,6 +1425,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // because a zone is a place with its own life and a grant is state on the player that
         // something has to take back (rule 9).
         State.Zones.Tick(State.Time);
+        _traps.Tick(State.Time);
 
         // **The two boss hazards, immediately beside the zone step, and the placement is the same
         // argument reached from the other side** (M4-02 rule 5, AR §18.1). All three are ground
@@ -1285,6 +1446,8 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // (ledger row 7).
         _shockwaves.Tick(State.Time, State.PlayerPosition, State.Combat);
         _fissures.Tick(State.Time, State.PlayerPosition, State.Combat);
+        _lanes.Tick(State.Time, State.PlayerPosition, State.Combat);
+        _thorns.Tick(State.Time, State.PlayerPosition, State.Combat);
 
         // After combat, and the order decides who wins a trade. The player's swing this tick is
         // resolved against enemies as they were seen, and the enemy's strike lands against a player
@@ -1306,7 +1469,11 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             _intents,
             _events,
             State.Projectiles,
-            State.Enemies);
+            State.Enemies,
+            _lanes,
+            snapshot.OpenGround,
+            new Vector2(State.Motor.Facing.X, State.Motor.Facing.Z),
+            _thorns, State.Pets);
 
         State.Enemies.Tick(enemies);
 
@@ -1326,6 +1493,9 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // It takes the census to choose from and the player because the kill goes through
         // EnemySystem.ApplyDamage, which resolves a Bloater's blast (M5-04a rule 11).
         State.Minions?.Tick(snapshot.Dt, State.Time, State.Enemies, State.Combat);
+        State.Pets?.Tick(snapshot.Dt, State.Time, State.PlayerPosition, State.Enemies, State.Combat, State.Motor.Facing,
+            snapshot.TraceCover);
+        _hawk.Tick(snapshot.Dt, State.Time, State.PlayerPosition, State.Enemies, State.Combat);
 
         // After the behaviours and before the death check (M2-07a rule 10, AR §18.1).
         //
@@ -1336,9 +1506,17 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // a Husk's strike does — put after the check and the player would keep playing for one
         // frame with no hit points.
         //
-        // Core decides the arrival and calls PlayerCombat.ApplyDamage itself; nothing is asked of
-        // the body (ledger row 7, settled at M2-07a rule 1).
+        // Core decides arrivals and damage. Binds resolve after hits; only an obstacle anchor
+        // asks the body for a fact, to be consumed during the next projectile step.
         State.Projectiles.Tick(State.Time, State.PlayerPosition, State.Combat, State.Enemies);
+
+        foreach (EnemyAgent agent in State.Enemies.Registry.Alive)
+        {
+            if (agent.IsAlive && agent.Behaviour is BossBehaviour { Inner: MatriarchBehaviour matriarch })
+            {
+                matriarch.ResolveRain(enemies, State.PlayerPosition);
+            }
+        }
 
         // **After every pass that can kill an enemy, and above the death check** (M5-04b rule 4,
         // AR §18.1).
@@ -1387,25 +1565,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             // asked for the event's breakdown and again inside For, which is one redundant walk of
             // an authored array on the one frame a run ever ends — paid instead of re-declaring
             // GD §14.1's arithmetic at the call site.
-            ModeSpec mode = _catalog.Mode(State.ModeId);
-
-            // GD §14.1's third term (M6-09a rule 6): the ids rather than a count, because
-            // ShardWriter has to add them to the profile's set. The copy is the run's one
-            // allocation on a death tick, sized to what was actually met — and none at all on the
-            // usual death of a returning player, who meets nothing new.
-            int met = ShardPayout.NewArchetypes(
-                State.StageIndex, mode, _archetypesAlreadyMet, _newArchetypeScratch);
-
-            ContentId[] newArchetypes = met == 0
-                ? Array.Empty<ContentId>()
-                : _newArchetypeScratch.AsSpan(0, met).ToArray();
-
-            _events.Publish(new ShardsAwarded(
-                ShardPayout.For(State.StageIndex, mode, _archetypesAlreadyMet),
-                State.StageIndex,
-                ShardPayout.BossesKilled(State.StageIndex, mode),
-                newArchetypes,
-                State.ModeId));
+            PublishPayout();
 
             End();
             return;
@@ -1429,6 +1589,13 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // anything that is not greater than zero, so there is no branch here for a caller to get
         // wrong.
         State.Progression.Grant(State.Enemies.DrainXp());
+        int bossRewards = State.Enemies.DrainBossRewards();
+        for (int i = 0; i < bossRewards; i++)
+        {
+            State.Progression.GrantBoss(_campaignXp.BossFraction);
+        }
+
+        State.Tree?.SyncLevel(State.Progression.Level);
 
         // The same drain in the other currency (M3-12a rule 5), immediately beside it because the
         // two are banked on the same line of EnemySystem and must be spent on the same tick — a
@@ -1464,6 +1631,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         //
         // Null for a mode with nothing to compose, which is a run with no waves rather than a run
         // with no stage — the depth is still the config's and everything priced against it still is.
+        bool stageArrived = false;
         if (_flow is not null)
         {
             // Read before the flow moves, compared after: the *edge* into Clear is the write point,
@@ -1473,11 +1641,53 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             StagePhase phaseBefore = _flow.Phase;
 
             _flow.Tick(State.Time, snapshot, _random.Spawn);
+            bool stageCleared = phaseBefore != StagePhase.Clear && _flow.Phase == StagePhase.Clear;
+            if (stageCleared || (phaseBefore != StagePhase.Transition && _flow.Phase == StagePhase.Transition))
+            {
+                State.Projectiles.ClearRicochets();
+                State.Combat.Axes?.Clear();
+                _whirlwind.Clear();
+                _shades.Clear();
+                State.Combat.ResetDecoy();
+                State.Combat.EndStormRun();
+                State.Combat.ClearEchoes();
+            }
+
+            if (stageCleared)
+            {
+                _killshot.Clear();
+            }
 
             // Copied rather than owned, because the two numbers answer different questions: the
             // flow's is what the stage machine is running, and this is what the run reports and
             // saves (M2-13). They agree because this is the one line that moves the second one.
+            stageArrived = State.StageIndex != _flow.Stage;
+            if (stageArrived)
+            {
+                _hawk.Clear();
+                State.Projectiles.ClearRicochets();
+                State.Combat.Axes?.Clear();
+                _whirlwind.Clear();
+                _shades.Clear();
+                State.Combat.EndStormRun();
+                State.Combat.ClearEchoes();
+                _traps.Clear();
+                _killshot.Clear();
+
+                // A wall stands for seconds, longer than a boundary's gate (JG-20a rule 6).
+                _thorns.Clear();
+                State.Combat.SteadyAim.OnMoved();
+                State.Combat.HitAndRun.Reset();
+                State.Combat.ResetSecondWind();
+                State.Combat.ResetDecoy();
+                State.Status.Reset();
+            }
+
             State.StageIndex = _flow.Stage;
+            if (stageArrived)
+            {
+                State.Pets?.SpawnBeside(State.PlayerPosition, State.PlayerFacing, State.Time);
+            }
 
             // The same copy for the same reason, one line down (M6-02a rule 4). Written every tick
             // rather than on the edge, because a flow parked in the Sanctum for ten minutes must
@@ -1488,8 +1698,16 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             // ending the run is this class's word and nobody else's (rule 14). Inert for Descent,
             // which is endless — and written anyway, because ModeSpec.FinalStage exists and the
             // alternative is a run walking through a door into a stage its mode does not have.
+            //
+            // **Paid like a death, then said** (UI-11c rules 1 to 3): ShardsAwarded → ModeFinished →
+            // RunEnded, in this tick. No snapshot follows, because the check sits above the
+            // boundary write below — Continue never offers a finished run.
             if (_flow.IsModeComplete)
             {
+                PublishPayout();
+
+                _events.Publish(new ModeFinished(State.ModeId, State.StageIndex));
+
                 End();
 
                 return;
@@ -1512,14 +1730,100 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             // just cleared its final stage is a run that is over, and a snapshot of it would be a
             // resume into a stage the mode does not have. Inert while Descent is endless, and
             // written anyway for M2-10 rule 14's reason.
-            if (phaseBefore != StagePhase.Clear && _flow.Phase == StagePhase.Clear)
+            if (stageCleared)
             {
+                State.Combat.SteadyAim.OnMoved();
+                State.Combat.HitAndRun.Reset();
+                State.Combat.ResetSecondWind();
+                State.Status.Reset();
                 _recorder.Take(State, _flow.Stage + 1);
             }
         }
 
-        TickBody(snapshot);
+        // UI-01c rule 4: what the stage still holds, copied once a tick for StageIndex's reason — the
+        // state does not hold the director, and a HUD polling the number reads it as it polls the
+        // cooldowns. After the flow, so a boundary that has just cleared the arena and the director
+        // reads 0 on the tick it happened rather than a tick later; and outside the flow's block, so a
+        // mode with nothing to compose still counts its living.
+        State.EnemiesLeft = State.Enemies.LivingCount() + _director.Unspawned;
+
+        TickBody(snapshot, stageArrived);
     }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+    public bool DebugSpawnBuriedKing(IReadOnlyList<Vector3> openGround)
+    {
+        if (!IsRunning || openGround is null || State.EnemiesLeft > 0)
+        {
+            return false;
+        }
+
+        EnemySystem enemies = State.Enemies;
+        foreach (EnemyAgent agent in enemies.Registry.Alive)
+        {
+            if (agent.IsAlive)
+            {
+                return false;
+            }
+        }
+
+        if (enemies.Registry.AliveCount == enemies.Registry.Capacity)
+        {
+            return false;
+        }
+
+        Vector3 spawn = default;
+        float best = float.PositiveInfinity;
+        for (int i = 0; i < openGround.Count; i++)
+        {
+            Vector3 delta = openGround[i] - State.PlayerPosition;
+            float distance = new Vector2(delta.X, delta.Z).Length();
+            if (distance >= 4f && MathF.Abs(distance - 7f) < best)
+            {
+                spawn = openGround[i];
+                best = MathF.Abs(distance - 7f);
+            }
+        }
+
+        if (!float.IsFinite(best))
+        {
+            return false;
+        }
+
+        enemies.SpawnBuriedKingPrototype(spawn);
+        return true;
+    }
+
+    /// <summary>Development overlay command; uses the same core rules as future skills.</summary>
+    public bool DebugEnemyStatus(int enemyId, ContentId status)
+    {
+        if (State is null)
+        {
+            return false;
+        }
+        return status.Value switch
+        {
+            EnemyStatuses.StunnedKey => State.Enemies.Stun(enemyId, 3f),
+            EnemyStatuses.RootedKey => State.Enemies.Root(enemyId, 3f),
+            EnemyStatuses.SlowedKey => State.Enemies.Slow(enemyId, 0.5f, 3f),
+            EnemyStatuses.PoisonedKey => DebugPoison(enemyId),
+            _ => false,
+        };
+    }
+
+    /// <summary>Three stacks of 4 dps for 4 s.</summary>
+    private bool DebugPoison(int enemyId)
+    {
+        bool applied = false;
+
+        for (int i = 0; i < 3; i++)
+        {
+            applied = State.Enemies.Poison(enemyId, 4f, 4f);
+        }
+
+        return applied;
+    }
+#endif
 
     /// <inheritdoc />
     /// <remarks>
@@ -1544,6 +1848,33 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         RequireRunning(nameof(ReportConeHits));
 
         State.Combat.ResolveConeHits(enemyIds, State.Time, State.Enemies);
+    }
+
+    public void ReportBindAnchor(int targetId, bool hit, Vector3 point)
+    {
+        RequireRunning(nameof(ReportBindAnchor));
+        _binds.ReportAnchor(targetId, hit, point);
+    }
+
+    public void ReportShardbackStop(in ShardbackStop report)
+    {
+        RequireRunning(nameof(ReportShardbackStop));
+        if (report.IsValid && State.Enemies.Registry.TryGet(report.BossId, out EnemyAgent agent) && agent.IsAlive
+            && agent.Behaviour is BossBehaviour boss && !boss.IsInBeat
+            && boss.Inner is IShardbackProbeListener listener)
+        {
+            listener.OnShardbackStop(report);
+        }
+    }
+
+    public void ReportLaneStop(int enemyId, bool hit, float distance)
+    {
+        RequireRunning(nameof(ReportLaneStop));
+        if (State.Enemies.Registry.TryGet(enemyId, out EnemyAgent agent) && agent.IsAlive
+            && agent.Behaviour is BossBehaviour boss && boss.Inner is ILaneStopListener listener)
+        {
+            listener.OnLaneStop(hit, distance);
+        }
     }
 
     /// <inheritdoc />
@@ -1620,7 +1951,10 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
     {
         RequireRunning(nameof(MovementSkill));
 
-        State.Combat.Charge.Request(State.Time);
+        if (!State.Combat.IsHeld && !State.Motor.IsHeld)
+        {
+            State.Combat.RequestMovementSkill(State.Time, State.Pets);
+        }
     }
 
     /// <inheritdoc />
@@ -1640,6 +1974,12 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
     /// game is paused.
     /// </para>
     /// </remarks>
+    public void CastSkillNow(ContentId skillId)
+    {
+        RequireRunning(nameof(CastSkillNow));
+        State.Skills.CastNow(skillId, State.Time);
+    }
+
     public void CastSkill(int slot)
     {
         RequireRunning(nameof(CastSkill));
@@ -1693,6 +2033,62 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // Null for a class with no tree, which is every run in this build: the level stays banked
         // and nothing draws, pauses or throws (rule 5).
         State.LevelUp?.Open(_random.Offers);
+    }
+
+    /// <inheritdoc />
+    /// <remarks><see cref="IsLevelUpPending"/>'s reasoning — a read, zero outside a run.</remarks>
+    public int SkillPoints => IsRunning ? State.SkillPoints : 0;
+
+    public void ChoosePath(ContentId pathId)
+    {
+        if (!IsRunning || !State.IsPathChoiceOpen)
+        {
+            return;
+        }
+
+        for (int i = 0; i < State.PathCandidates.Count; i++)
+        {
+            if (State.PathCandidates[i] == pathId)
+            {
+                State.Path.Choose(pathId);
+                return;
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Throws rather than no-ops when the class has no tree or the mode draws, for
+    /// <see cref="ChooseOffer"/>'s reason: a view reporting a tap on a node that cannot be bought.
+    /// <c>LevelUpFlow.Take</c> asks the tree before it spends, so a refused node keeps its point.
+    /// </remarks>
+    public void TakeNode(ContentId id)
+    {
+        RequireRunning(nameof(TakeNode));
+
+        if (State.LevelUp is null)
+        {
+            throw new InvalidOperationException(
+                "This run's class has no tree, so there is no node to take. A view sent TakeNode "
+                    + "without a tree to send it for.");
+        }
+
+        State.LevelUp.Take(id);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// <b>No-op outside a run and on a class with no tree</b>, where <see cref="OpenLevelUp"/> throws:
+    /// <c>RunTicker</c> asks this every frame a point is banked and is still an <c>ITickable</c>
+    /// after a run has ended. It draws nothing, so it needs no ordering against the boundary
+    /// snapshot — only that it is not inside a tick, which the frame loop guarantees.
+    /// </remarks>
+    public void SettleFullTree()
+    {
+        if (IsRunning)
+        {
+            State.LevelUp?.Settle();
+        }
     }
 
     /// <inheritdoc />
@@ -1819,6 +2215,11 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         RequireRunning(nameof(Buy));
         RequireShopOpen(nameof(Buy));
 
+        if (State.IsFreePick && RunState.ActsOnOffers(service))
+        {
+            throw FreePickRefusal(service.ToString());
+        }
+
         State.Shop.Buy(service);
     }
 
@@ -1828,13 +2229,33 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         RequireRunning(nameof(Banish));
         RequireShopOpen(nameof(Banish));
 
+        if (State.IsFreePick)
+        {
+            throw FreePickRefusal(nameof(Banish));
+        }
+
         State.Shop.Banish(skillId);
     }
 
     /// <inheritdoc />
-    /// <remarks>A read: zero outside a run and for a class with no shop, whatever the buffer.</remarks>
+    /// <remarks>
+    /// A read: zero outside a run, for a class with no shop, and for a free run, whatever the buffer
+    /// (UI-03a rule 7).
+    /// </remarks>
     public int BanishableInto(Span<ContentId> destination) =>
-        IsRunning && State.Shop is not null ? State.Shop.BanishableInto(destination) : 0;
+        IsRunning && State.Shop is not null && !State.IsFreePick
+            ? State.Shop.BanishableInto(destination)
+            : 0;
+
+    /// <summary>
+    /// What a free run answers a Reroll or a Banish with: both act on offers, and it has none
+    /// (UI-03a rule 7). <c>CanBuy</c> says so first, so reaching here is a screen offering what the
+    /// run refuses.
+    /// </summary>
+    private static InvalidOperationException FreePickRefusal(string service) => new InvalidOperationException(
+        $"{service} acts on the offers a level-up draws, and this mode has a free pick: it banks "
+            + "points and draws nothing. CanBuy answers false for it, so reaching here is a screen "
+            + "offering what the run refuses.");
 
     /// <summary>
     /// Refuses a purchase outside the Sanctum, or in a run with no shop.
@@ -1875,6 +2296,13 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             return;
         }
 
+        _killshot.Clear();
+        _whirlwind.Clear();
+        _shades.Clear();
+        _hawk.Clear();
+        State.Combat.EndStormRun();
+        State.Combat.ClearEchoes();
+        State.Combat.ResetDecoy();
         _events.Publish(new RunEnded(State.Time));
 
         IsRunning = false;
@@ -1893,16 +2321,20 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // And the shots that were still in the air, silently again. A bolt that landed on an ended
         // run would hurt a corpse and publish an impact into a scope that is being torn down.
         State.Projectiles.Clear();
+        State.Combat.Axes?.Clear();
 
         // And whatever a cast was still holding — forgotten rather than taken back, for the same
         // sentence: there is nothing left to take it off, and an expiry announced here would reach a
         // view that is being destroyed (M3-11a-ii rule 8).
         _timed.Clear();
+        State.Combat.HitAndRun.Reset();
+        State.Status.Reset();
 
         // And the ground a cast put down, forgotten in the same silence and for the same sentence.
         // This is the *only* caller — a stage boundary deliberately leaves a zone standing and
         // pulsing, which is the mirror of M2-10's rule that a door heals nobody (M3-11b).
         State.Zones.Clear();
+        _traps.Clear();
 
         // And the corpses a Shroudstep left standing, in the same silence — but *not* for the
         // zone's reason, and the difference is the line (M5-03 rule 9). A zone is the player's own
@@ -1924,6 +2356,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // duration. Rise is what made it reachable, which is why the sweep lands in the task that
         // ships Rise rather than in the one that shipped the body.
         State.Minions?.Clear();
+        State.Pets?.Clear();
 
         // And the ground the boss made dangerous, in the same silence — but **not** for the zone's
         // reason, and the difference is worth the line (M4-02). A zone is the player's own and
@@ -1935,6 +2368,8 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // The day either is authored longer than that, this line gains a sibling in StageFlow.
         _shockwaves.Clear();
         _fissures.Clear();
+        _lanes.Clear();
+        _thorns.Clear();
     }
 
     /// <summary>
@@ -1968,16 +2403,24 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
     /// a tick that emitted nothing would leave the view applying whatever it last read.
     /// </para>
     /// </remarks>
-    private void TickBody(WorldSnapshot snapshot)
+    private void TickBody(WorldSnapshot snapshot, bool stageArrived)
     {
+        if (State.Combat.IsHeld)
+        {
+            State.Motor.Stop();
+            _intents.PlayerMove(new PlayerMoveIntent(State.Motor.Velocity, State.Motor.Facing));
+            return;
+        }
+
         if (State.Combat.Charge.IsActive)
         {
             _wasCharging = true;
             return;
         }
 
-        if (_wasCharging)
+        if (_wasCharging || stageArrived)
         {
+            // StageArrived has already teleported the view. This snapshot still describes the old room.
             _wasCharging = false;
 
             State.Motor.Stop();
@@ -1987,10 +2430,47 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             // The character now looks at what it is aiming at. Null when there is nothing to aim
             // at, which the motor reads as "face the way you are moving" — M0's behaviour, still
             // correct for an empty arena.
-            State.Motor.Tick(snapshot.Dt, snapshot.MoveInput, State.Combat.FaceDirection);
+            Vector2 move = snapshot.MoveInput;
+            if (_flow is not null && _flow.TryEntryInput(snapshot, out Vector2 entryInput))
+            {
+                move = entryInput;
+            }
+
+            State.Motor.Tick(snapshot.Dt, move, State.Combat.FaceDirection);
         }
 
         _intents.PlayerMove(new PlayerMoveIntent(State.Motor.Velocity, State.Motor.Facing));
+    }
+
+    /// <summary>
+    /// GD §14.1's payout for the stage the run is at, published as <see cref="ShardsAwarded"/>. The
+    /// one body behind both ways a run is paid — a death and a finished mode (UI-11c rule 1) — so
+    /// the two cannot disagree about the arithmetic.
+    /// </summary>
+    /// <remarks>
+    /// GD §14.1's third term (M6-09a rule 6): the ids rather than a count, because ShardWriter has
+    /// to add them to the profile's set. The copy is the one allocation on a run-ending tick, sized
+    /// to what was actually met — and none at all for a returning player, who meets nothing new.
+    /// </remarks>
+    private void PublishPayout()
+    {
+        ModeSpec mode = _catalog.Mode(State.ModeId);
+        // Payout counts stages below depth. A completed mode has also left its final stage.
+        int depth = _flow?.IsModeComplete == true ? State.StageIndex + 1 : State.StageIndex;
+
+        int met = ShardPayout.NewArchetypes(
+            depth, mode, _archetypesAlreadyMet, _newArchetypeScratch);
+
+        ContentId[] newArchetypes = met == 0
+            ? Array.Empty<ContentId>()
+            : _newArchetypeScratch.AsSpan(0, met).ToArray();
+
+        _events.Publish(new ShardsAwarded(
+            ShardPayout.For(depth, mode, _archetypesAlreadyMet),
+            depth,
+            ShardPayout.BossesKilled(depth, mode),
+            newArchetypes,
+            State.ModeId));
     }
 
     /// <summary>
@@ -2046,6 +2526,16 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             // boss whose EnemySpecId nobody authored fails one layer deeper and names the enemy
             // rather than the boss.
             RequireArchetype(boss.EnemySpecId, $"'{bossId}'");
+
+            // **And what it fights with** (JG-04c rule 2). A boss the catalog holds and no
+            // behaviour drives would stand on its fifth stage and never attack.
+            if (!_bossBehaviours.ContainsKey(bossId))
+            {
+                throw new KeyNotFoundException(
+                    $"No behaviour for the boss '{bossId}', and '{mode.Id}'s boss roster names it. "
+                        + "Nothing about this run has been announced; add it to RunSession's "
+                        + "_bossBehaviours or correct the id.");
+            }
         }
     }
 
@@ -2127,6 +2617,68 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
                     + "move. The run is refused here rather than at the moment the node is picked, "
                     + "because EffectRegistry.CanApply keys on an effect's type and a target is a "
                     + "field on one. Nothing about this run has been announced.",
+                nameof(characterId));
+        }
+    }
+
+    /// <summary>
+    /// Refuses a tree whose <see cref="ModifyStat"/> aims at a player number this run does not have,
+    /// naming the node and the stat (RS-03b rule 7).
+    /// </summary>
+    /// <remarks>
+    /// <see cref="RequireNoMinionTarget(TreeRules, ContentId)"/>'s walk — every node, take and cast —
+    /// asking <c>SplashFlow</c>'s third question of the class's own tree. Player-aimed only: a
+    /// <see cref="StatTarget.Minions"/> node is the walk above's, and a <see cref="StatTarget.Self"/>
+    /// node is aimed at whoever casts it.
+    /// </remarks>
+    private static void RequireOwnAddresses(TreeRules rules, PlayerStats player, ContentId characterId)
+    {
+        IReadOnlyList<SkillBranchSpec> branches = rules.Tree.Branches;
+
+        for (int b = 0; b < branches.Count; b++)
+        {
+            SkillBranchSpec branch = branches[b];
+
+            for (int t = 1; t <= branch.TierCount; t++)
+            {
+                IReadOnlyList<ContentId> tier = branch.Tier(t);
+
+                for (int n = 0; n < tier.Count; n++)
+                {
+                    SkillSpec spec = rules.Skill(tier[n]);
+
+                    RequireOwnAddresses(spec, spec.Effects, "takes", player, characterId);
+
+                    if (spec.Active is not null)
+                    {
+                        RequireOwnAddresses(spec, spec.Active.OnCast, "casts", player, characterId);
+                    }
+                }
+            }
+        }
+    }
+
+    private static void RequireOwnAddresses(
+        SkillSpec spec,
+        IReadOnlyList<IEffect> effects,
+        string when,
+        PlayerStats player,
+        ContentId characterId)
+    {
+        for (int i = 0; i < effects.Count; i++)
+        {
+            if (effects[i] is not ModifyStat modify
+                || modify.Target != StatTarget.Player
+                || player.Has(modify.Stat))
+            {
+                continue;
+            }
+
+            throw new ArgumentException(
+                $"'{spec.Id}' {when} a ModifyStat aimed at {modify.Stat}, and '{characterId}' has no "
+                    + "such number — its PlayerStats answers Has false. The run is refused here rather "
+                    + "than at the moment the node is picked, where SkillTree.Take would throw after "
+                    + "recording it (RS-03b rule 7). Nothing about this run has been announced.",
                 nameof(characterId));
         }
     }

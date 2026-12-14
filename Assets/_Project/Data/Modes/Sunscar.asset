@@ -1,0 +1,1280 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7143209f9e64794ea13f6c085a95250, type: 3}
+  m_Name: Sunscar
+  m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Authoring.ModeDefinition
+  _id: mode.sunscar
+  _nameKey: mode.sunscar.name
+  _startingStage: 1
+  _isEndless: 0
+  _isCampaign: 1
+  _finalStage: 30
+  _scaling:
+    _budgetBase: 40
+    _budgetLinear: 12
+    _budgetQuadratic: 0.9
+    _waveBase: 2
+    _waveStagesPerStep: 5
+    _waveMin: 2
+    _waveMax: 5
+    _concurrencyBase: 10
+    _concurrencyStagesPerStep: 2
+    _hp:
+      _perStep: 0.06
+      _cap: 4
+      _stageStep: 1
+      _stageOffset: 1
+    _damage:
+      _perStep: 0.035
+      _cap: 3
+      _stageStep: 1
+      _stageOffset: 1
+    _speed:
+      _perStep: 0.02
+      _cap: 1.3
+      _stageStep: 5
+      _stageOffset: 0
+  _levelGrowth:
+    _maxHp: 0.03
+    _damage: 0.02
+  _essence:
+    _perStageBase: 20
+    _perStageDepth: 4
+    _perElite: 15
+    _perBoss: 60
+  _sanctum:
+    _rerollPrice: 25
+    _banishPrice: 40
+    _healPrice: 40
+    _healAmount: 30
+    _cleansePrice: 60
+    _cleanseAmount: 15
+  _roster:
+  - _specId: enemy.scorpion
+    _introducedAtStage: 1
+    _retiredAtStage: 21
+  - _specId: enemy.beetle
+    _introducedAtStage: 2
+    _retiredAtStage: 23
+  - _specId: enemy.brood
+    _introducedAtStage: 4
+    _retiredAtStage: 0
+  - _specId: enemy.viper
+    _introducedAtStage: 6
+    _retiredAtStage: 24
+  - _specId: enemy.jackal
+    _introducedAtStage: 8
+    _retiredAtStage: 0
+  - _specId: enemy.glassback
+    _introducedAtStage: 9
+    _retiredAtStage: 0
+  - _specId: enemy.antlion
+    _introducedAtStage: 11
+    _retiredAtStage: 0
+  - _specId: enemy.jackal-priest
+    _introducedAtStage: 14
+    _retiredAtStage: 0
+  - _specId: enemy.cobra
+    _introducedAtStage: 16
+    _retiredAtStage: 0
+  - _specId: enemy.storm-caller
+    _introducedAtStage: 18
+    _retiredAtStage: 0
+  - _specId: enemy.hooktail-scorpion
+    _introducedAtStage: 21
+    _retiredAtStage: 0
+  - _specId: enemy.vulture
+    _introducedAtStage: 22
+    _retiredAtStage: 0
+  - _specId: enemy.twinshot-bombardier
+    _introducedAtStage: 23
+    _retiredAtStage: 0
+  - _specId: enemy.crosswind-viper
+    _introducedAtStage: 24
+    _retiredAtStage: 0
+  _arenas:
+  - _arenaId: arena.sunscar.dunes
+    _firstStage: 1
+    _lastStage: 0
+  _bossRoster:
+  - _bossId: boss.duneclaw
+    _everyNStages: 0
+    _atStage: 5
+  - _bossId: boss.shardback
+    _everyNStages: 0
+    _atStage: 10
+  - _bossId: boss.hierophant
+    _everyNStages: 0
+    _atStage: 15
+  - _bossId: boss.sundial_colossus
+    _everyNStages: 0
+    _atStage: 20
+  - _bossId: boss.carrion_matriarch
+    _everyNStages: 0
+    _atStage: 25
+  - _bossId: boss.buried_king
+    _everyNStages: 0
+    _atStage: 30
+  _scriptedStages:
+  - _stage: 1
+    _spawns:
+    - _wave: 1
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 2
+      _specId: enemy.scorpion
+      _count: 3
+  - _stage: 2
+    _spawns:
+    - _wave: 1
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 1
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 2
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 2
+      _specId: enemy.beetle
+      _count: 2
+  - _stage: 3
+    _spawns:
+    - _wave: 1
+      _specId: enemy.scorpion
+      _count: 3
+    - _wave: 1
+      _specId: enemy.beetle
+      _count: 2
+    - _wave: 2
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 2
+      _specId: enemy.beetle
+      _count: 2
+  - _stage: 4
+    _spawns:
+    - _wave: 1
+      _specId: enemy.scorpion
+      _count: 3
+    - _wave: 1
+      _specId: enemy.beetle
+      _count: 3
+    - _wave: 2
+      _specId: enemy.beetle
+      _count: 4
+    - _wave: 2
+      _specId: enemy.brood
+      _count: 1
+  - _stage: 6
+    _spawns:
+    - _wave: 1
+      _specId: enemy.scorpion
+      _count: 3
+    - _wave: 1
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 2
+      _specId: enemy.scorpion
+      _count: 1
+    - _wave: 2
+      _specId: enemy.beetle
+      _count: 2
+    - _wave: 2
+      _specId: enemy.viper
+      _count: 1
+    - _wave: 3
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 3
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 3
+      _specId: enemy.viper
+      _count: 1
+  - _stage: 7
+    _spawns:
+    - _wave: 1
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 1
+      _specId: enemy.beetle
+      _count: 2
+    - _wave: 1
+      _specId: enemy.brood
+      _count: 1
+    - _wave: 2
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 2
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 2
+      _specId: enemy.viper
+      _count: 2
+    - _wave: 3
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 3
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 3
+      _specId: enemy.brood
+      _count: 1
+  - _stage: 8
+    _spawns:
+    - _wave: 1
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 1
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 1
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 2
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 2
+      _specId: enemy.beetle
+      _count: 2
+    - _wave: 2
+      _specId: enemy.viper
+      _count: 2
+    - _wave: 3
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 3
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 3
+      _specId: enemy.viper
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal
+      _count: 2
+  - _stage: 9
+    _spawns:
+    - _wave: 1
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 1
+      _specId: enemy.beetle
+      _count: 2
+    - _wave: 1
+      _specId: enemy.viper
+      _count: 1
+    - _wave: 1
+      _specId: enemy.glassback
+      _count: 1
+    - _wave: 2
+      _specId: enemy.scorpion
+      _count: 1
+    - _wave: 2
+      _specId: enemy.beetle
+      _count: 2
+    - _wave: 2
+      _specId: enemy.viper
+      _count: 1
+    - _wave: 2
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 2
+      _specId: enemy.glassback
+      _count: 1
+    - _wave: 3
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 3
+      _specId: enemy.beetle
+      _count: 2
+    - _wave: 3
+      _specId: enemy.viper
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal
+      _count: 2
+  - _stage: 11
+    _spawns:
+    - _wave: 1
+      _specId: enemy.scorpion
+      _count: 3
+    - _wave: 1
+      _specId: enemy.beetle
+      _count: 2
+    - _wave: 1
+      _specId: enemy.antlion
+      _count: 1
+    - _wave: 2
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 2
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 2
+      _specId: enemy.viper
+      _count: 2
+    - _wave: 2
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 3
+      _specId: enemy.scorpion
+      _count: 3
+    - _wave: 3
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 3
+      _specId: enemy.antlion
+      _count: 1
+  - _stage: 12
+    _spawns:
+    - _wave: 1
+      _specId: enemy.scorpion
+      _count: 3
+    - _wave: 1
+      _specId: enemy.beetle
+      _count: 2
+    - _wave: 1
+      _specId: enemy.antlion
+      _count: 1
+    - _wave: 2
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 2
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 2
+      _specId: enemy.viper
+      _count: 2
+    - _wave: 2
+      _specId: enemy.jackal
+      _count: 2
+    - _wave: 3
+      _specId: enemy.scorpion
+      _count: 3
+    - _wave: 3
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 3
+      _specId: enemy.viper
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 3
+      _specId: enemy.antlion
+      _count: 1
+  - _stage: 13
+    _spawns:
+    - _wave: 1
+      _specId: enemy.scorpion
+      _count: 3
+    - _wave: 1
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 1
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 1
+      _specId: enemy.antlion
+      _count: 1
+    - _wave: 2
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 2
+      _specId: enemy.beetle
+      _count: 2
+    - _wave: 2
+      _specId: enemy.viper
+      _count: 2
+    - _wave: 2
+      _specId: enemy.glassback
+      _count: 1
+    - _wave: 3
+      _specId: enemy.scorpion
+      _count: 3
+    - _wave: 3
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 3
+      _specId: enemy.viper
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 3
+      _specId: enemy.glassback
+      _count: 1
+    - _wave: 3
+      _specId: enemy.antlion
+      _count: 1
+  - _stage: 14
+    _spawns:
+    - _wave: 1
+      _specId: enemy.scorpion
+      _count: 3
+    - _wave: 1
+      _specId: enemy.beetle
+      _count: 2
+    - _wave: 1
+      _specId: enemy.viper
+      _count: 1
+    - _wave: 1
+      _specId: enemy.jackal-priest
+      _count: 1
+    - _wave: 2
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 2
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 2
+      _specId: enemy.viper
+      _count: 1
+    - _wave: 2
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 2
+      _specId: enemy.glassback
+      _count: 1
+    - _wave: 2
+      _specId: enemy.antlion
+      _count: 1
+    - _wave: 3
+      _specId: enemy.scorpion
+      _count: 3
+    - _wave: 3
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 3
+      _specId: enemy.viper
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 3
+      _specId: enemy.glassback
+      _count: 1
+    - _wave: 3
+      _specId: enemy.antlion
+      _count: 1
+  - _stage: 16
+    _spawns:
+    - _wave: 1
+      _specId: enemy.scorpion
+      _count: 3
+    - _wave: 1
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 1
+      _specId: enemy.cobra
+      _count: 1
+    - _wave: 2
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 2
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 2
+      _specId: enemy.viper
+      _count: 1
+    - _wave: 2
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 2
+      _specId: enemy.glassback
+      _count: 1
+    - _wave: 3
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 3
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 3
+      _specId: enemy.viper
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal-priest
+      _count: 1
+    - _wave: 3
+      _specId: enemy.cobra
+      _count: 1
+    - _wave: 4
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 4
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 4
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 4
+      _specId: enemy.antlion
+      _count: 1
+  - _stage: 17
+    _spawns:
+    - _wave: 1
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 1
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 1
+      _specId: enemy.viper
+      _count: 1
+    - _wave: 1
+      _specId: enemy.cobra
+      _count: 1
+    - _wave: 2
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 2
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 2
+      _specId: enemy.viper
+      _count: 1
+    - _wave: 2
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 2
+      _specId: enemy.glassback
+      _count: 1
+    - _wave: 2
+      _specId: enemy.antlion
+      _count: 1
+    - _wave: 3
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 3
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal-priest
+      _count: 1
+    - _wave: 3
+      _specId: enemy.cobra
+      _count: 1
+    - _wave: 4
+      _specId: enemy.scorpion
+      _count: 3
+    - _wave: 4
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 4
+      _specId: enemy.glassback
+      _count: 1
+    - _wave: 4
+      _specId: enemy.antlion
+      _count: 1
+  - _stage: 18
+    _spawns:
+    - _wave: 1
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 1
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 1
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 1
+      _specId: enemy.storm-caller
+      _count: 1
+    - _wave: 2
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 2
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 2
+      _specId: enemy.viper
+      _count: 1
+    - _wave: 2
+      _specId: enemy.glassback
+      _count: 1
+    - _wave: 2
+      _specId: enemy.cobra
+      _count: 1
+    - _wave: 3
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 3
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 3
+      _specId: enemy.viper
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal-priest
+      _count: 1
+    - _wave: 3
+      _specId: enemy.cobra
+      _count: 1
+    - _wave: 4
+      _specId: enemy.scorpion
+      _count: 3
+    - _wave: 4
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 4
+      _specId: enemy.antlion
+      _count: 1
+    - _wave: 4
+      _specId: enemy.storm-caller
+      _count: 1
+  - _stage: 19
+    _spawns:
+    - _wave: 1
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 1
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 1
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 1
+      _specId: enemy.antlion
+      _count: 1
+    - _wave: 1
+      _specId: enemy.storm-caller
+      _count: 1
+    - _wave: 2
+      _specId: enemy.scorpion
+      _count: 2
+    - _wave: 2
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 2
+      _specId: enemy.viper
+      _count: 1
+    - _wave: 2
+      _specId: enemy.glassback
+      _count: 1
+    - _wave: 2
+      _specId: enemy.cobra
+      _count: 1
+    - _wave: 3
+      _specId: enemy.scorpion
+      _count: 3
+    - _wave: 3
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 3
+      _specId: enemy.viper
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal-priest
+      _count: 1
+    - _wave: 4
+      _specId: enemy.scorpion
+      _count: 3
+    - _wave: 4
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 4
+      _specId: enemy.glassback
+      _count: 1
+    - _wave: 4
+      _specId: enemy.antlion
+      _count: 1
+    - _wave: 4
+      _specId: enemy.cobra
+      _count: 1
+  - _stage: 21
+    _spawns:
+    - _wave: 1
+      _specId: enemy.hooktail-scorpion
+      _count: 3
+    - _wave: 1
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 1
+      _specId: enemy.viper
+      _count: 1
+    - _wave: 1
+      _specId: enemy.antlion
+      _count: 1
+    - _wave: 2
+      _specId: enemy.hooktail-scorpion
+      _count: 3
+    - _wave: 2
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 2
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 2
+      _specId: enemy.cobra
+      _count: 1
+    - _wave: 2
+      _specId: enemy.storm-caller
+      _count: 1
+    - _wave: 3
+      _specId: enemy.hooktail-scorpion
+      _count: 2
+    - _wave: 3
+      _specId: enemy.beetle
+      _count: 2
+    - _wave: 3
+      _specId: enemy.viper
+      _count: 1
+    - _wave: 3
+      _specId: enemy.glassback
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal-priest
+      _count: 1
+    - _wave: 4
+      _specId: enemy.hooktail-scorpion
+      _count: 3
+    - _wave: 4
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 4
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 4
+      _specId: enemy.cobra
+      _count: 1
+  - _stage: 22
+    _spawns:
+    - _wave: 1
+      _specId: enemy.hooktail-scorpion
+      _count: 3
+    - _wave: 1
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 1
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 1
+      _specId: enemy.vulture
+      _count: 1
+    - _wave: 2
+      _specId: enemy.hooktail-scorpion
+      _count: 3
+    - _wave: 2
+      _specId: enemy.beetle
+      _count: 2
+    - _wave: 2
+      _specId: enemy.viper
+      _count: 1
+    - _wave: 2
+      _specId: enemy.antlion
+      _count: 1
+    - _wave: 2
+      _specId: enemy.cobra
+      _count: 1
+    - _wave: 3
+      _specId: enemy.hooktail-scorpion
+      _count: 2
+    - _wave: 3
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 3
+      _specId: enemy.viper
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 3
+      _specId: enemy.glassback
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal-priest
+      _count: 1
+    - _wave: 4
+      _specId: enemy.hooktail-scorpion
+      _count: 3
+    - _wave: 4
+      _specId: enemy.beetle
+      _count: 1
+    - _wave: 4
+      _specId: enemy.cobra
+      _count: 1
+    - _wave: 4
+      _specId: enemy.storm-caller
+      _count: 1
+    - _wave: 4
+      _specId: enemy.vulture
+      _count: 1
+  - _stage: 23
+    _spawns:
+    - _wave: 1
+      _specId: enemy.hooktail-scorpion
+      _count: 4
+    - _wave: 1
+      _specId: enemy.twinshot-bombardier
+      _count: 1
+    - _wave: 1
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 1
+      _specId: enemy.vulture
+      _count: 1
+    - _wave: 2
+      _specId: enemy.hooktail-scorpion
+      _count: 2
+    - _wave: 2
+      _specId: enemy.twinshot-bombardier
+      _count: 1
+    - _wave: 2
+      _specId: enemy.viper
+      _count: 1
+    - _wave: 2
+      _specId: enemy.glassback
+      _count: 1
+    - _wave: 2
+      _specId: enemy.antlion
+      _count: 1
+    - _wave: 2
+      _specId: enemy.storm-caller
+      _count: 1
+    - _wave: 3
+      _specId: enemy.hooktail-scorpion
+      _count: 2
+    - _wave: 3
+      _specId: enemy.twinshot-bombardier
+      _count: 1
+    - _wave: 3
+      _specId: enemy.viper
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 3
+      _specId: enemy.glassback
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal-priest
+      _count: 1
+    - _wave: 3
+      _specId: enemy.cobra
+      _count: 1
+    - _wave: 4
+      _specId: enemy.hooktail-scorpion
+      _count: 3
+    - _wave: 4
+      _specId: enemy.twinshot-bombardier
+      _count: 2
+    - _wave: 4
+      _specId: enemy.cobra
+      _count: 1
+    - _wave: 4
+      _specId: enemy.storm-caller
+      _count: 1
+    - _wave: 4
+      _specId: enemy.vulture
+      _count: 1
+  - _stage: 24
+    _spawns:
+    - _wave: 1
+      _specId: enemy.hooktail-scorpion
+      _count: 5
+    - _wave: 1
+      _specId: enemy.twinshot-bombardier
+      _count: 1
+    - _wave: 1
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 1
+      _specId: enemy.vulture
+      _count: 1
+    - _wave: 2
+      _specId: enemy.hooktail-scorpion
+      _count: 2
+    - _wave: 2
+      _specId: enemy.twinshot-bombardier
+      _count: 2
+    - _wave: 2
+      _specId: enemy.crosswind-viper
+      _count: 1
+    - _wave: 2
+      _specId: enemy.glassback
+      _count: 1
+    - _wave: 2
+      _specId: enemy.antlion
+      _count: 1
+    - _wave: 2
+      _specId: enemy.storm-caller
+      _count: 1
+    - _wave: 3
+      _specId: enemy.hooktail-scorpion
+      _count: 2
+    - _wave: 3
+      _specId: enemy.twinshot-bombardier
+      _count: 1
+    - _wave: 3
+      _specId: enemy.crosswind-viper
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 3
+      _specId: enemy.glassback
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal-priest
+      _count: 1
+    - _wave: 3
+      _specId: enemy.cobra
+      _count: 1
+    - _wave: 4
+      _specId: enemy.hooktail-scorpion
+      _count: 3
+    - _wave: 4
+      _specId: enemy.twinshot-bombardier
+      _count: 1
+    - _wave: 4
+      _specId: enemy.antlion
+      _count: 1
+    - _wave: 4
+      _specId: enemy.cobra
+      _count: 1
+    - _wave: 4
+      _specId: enemy.storm-caller
+      _count: 1
+    - _wave: 4
+      _specId: enemy.vulture
+      _count: 1
+  - _stage: 26
+    _spawns:
+    - _wave: 1
+      _specId: enemy.hooktail-scorpion
+      _count: 3
+    - _wave: 1
+      _specId: enemy.twinshot-bombardier
+      _count: 1
+    - _wave: 1
+      _specId: enemy.crosswind-viper
+      _count: 1
+    - _wave: 1
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 2
+      _specId: enemy.hooktail-scorpion
+      _count: 3
+    - _wave: 2
+      _specId: enemy.twinshot-bombardier
+      _count: 1
+    - _wave: 2
+      _specId: enemy.glassback
+      _count: 1
+    - _wave: 2
+      _specId: enemy.antlion
+      _count: 1
+    - _wave: 2
+      _specId: enemy.storm-caller
+      _count: 1
+    - _wave: 3
+      _specId: enemy.hooktail-scorpion
+      _count: 2
+    - _wave: 3
+      _specId: enemy.twinshot-bombardier
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal-priest
+      _count: 1
+    - _wave: 3
+      _specId: enemy.vulture
+      _count: 1
+    - _wave: 4
+      _specId: enemy.hooktail-scorpion
+      _count: 2
+    - _wave: 4
+      _specId: enemy.twinshot-bombardier
+      _count: 1
+    - _wave: 4
+      _specId: enemy.crosswind-viper
+      _count: 1
+    - _wave: 4
+      _specId: enemy.glassback
+      _count: 1
+    - _wave: 4
+      _specId: enemy.cobra
+      _count: 1
+    - _wave: 5
+      _specId: enemy.hooktail-scorpion
+      _count: 3
+    - _wave: 5
+      _specId: enemy.twinshot-bombardier
+      _count: 1
+    - _wave: 5
+      _specId: enemy.cobra
+      _count: 1
+    - _wave: 5
+      _specId: enemy.storm-caller
+      _count: 1
+    - _wave: 5
+      _specId: enemy.vulture
+      _count: 1
+  - _stage: 27
+    _spawns:
+    - _wave: 1
+      _specId: enemy.hooktail-scorpion
+      _count: 3
+    - _wave: 1
+      _specId: enemy.twinshot-bombardier
+      _count: 1
+    - _wave: 1
+      _specId: enemy.crosswind-viper
+      _count: 1
+    - _wave: 1
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 2
+      _specId: enemy.hooktail-scorpion
+      _count: 3
+    - _wave: 2
+      _specId: enemy.twinshot-bombardier
+      _count: 1
+    - _wave: 2
+      _specId: enemy.glassback
+      _count: 1
+    - _wave: 2
+      _specId: enemy.antlion
+      _count: 1
+    - _wave: 2
+      _specId: enemy.storm-caller
+      _count: 1
+    - _wave: 3
+      _specId: enemy.hooktail-scorpion
+      _count: 2
+    - _wave: 3
+      _specId: enemy.twinshot-bombardier
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal-priest
+      _count: 1
+    - _wave: 3
+      _specId: enemy.vulture
+      _count: 1
+    - _wave: 4
+      _specId: enemy.hooktail-scorpion
+      _count: 2
+    - _wave: 4
+      _specId: enemy.twinshot-bombardier
+      _count: 1
+    - _wave: 4
+      _specId: enemy.crosswind-viper
+      _count: 1
+    - _wave: 4
+      _specId: enemy.glassback
+      _count: 1
+    - _wave: 4
+      _specId: enemy.antlion
+      _count: 1
+    - _wave: 4
+      _specId: enemy.cobra
+      _count: 1
+    - _wave: 5
+      _specId: enemy.hooktail-scorpion
+      _count: 3
+    - _wave: 5
+      _specId: enemy.twinshot-bombardier
+      _count: 1
+    - _wave: 5
+      _specId: enemy.cobra
+      _count: 1
+    - _wave: 5
+      _specId: enemy.storm-caller
+      _count: 1
+    - _wave: 5
+      _specId: enemy.vulture
+      _count: 1
+  - _stage: 28
+    _spawns:
+    - _wave: 1
+      _specId: enemy.hooktail-scorpion
+      _count: 3
+    - _wave: 1
+      _specId: enemy.twinshot-bombardier
+      _count: 1
+    - _wave: 1
+      _specId: enemy.crosswind-viper
+      _count: 1
+    - _wave: 1
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 2
+      _specId: enemy.hooktail-scorpion
+      _count: 3
+    - _wave: 2
+      _specId: enemy.twinshot-bombardier
+      _count: 1
+    - _wave: 2
+      _specId: enemy.glassback
+      _count: 1
+    - _wave: 2
+      _specId: enemy.antlion
+      _count: 1
+    - _wave: 2
+      _specId: enemy.storm-caller
+      _count: 1
+    - _wave: 3
+      _specId: enemy.hooktail-scorpion
+      _count: 2
+    - _wave: 3
+      _specId: enemy.twinshot-bombardier
+      _count: 1
+    - _wave: 3
+      _specId: enemy.crosswind-viper
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal-priest
+      _count: 1
+    - _wave: 3
+      _specId: enemy.vulture
+      _count: 1
+    - _wave: 4
+      _specId: enemy.hooktail-scorpion
+      _count: 2
+    - _wave: 4
+      _specId: enemy.twinshot-bombardier
+      _count: 1
+    - _wave: 4
+      _specId: enemy.crosswind-viper
+      _count: 1
+    - _wave: 4
+      _specId: enemy.glassback
+      _count: 1
+    - _wave: 4
+      _specId: enemy.antlion
+      _count: 1
+    - _wave: 4
+      _specId: enemy.cobra
+      _count: 1
+    - _wave: 5
+      _specId: enemy.hooktail-scorpion
+      _count: 3
+    - _wave: 5
+      _specId: enemy.twinshot-bombardier
+      _count: 1
+    - _wave: 5
+      _specId: enemy.cobra
+      _count: 1
+    - _wave: 5
+      _specId: enemy.storm-caller
+      _count: 1
+    - _wave: 5
+      _specId: enemy.vulture
+      _count: 1
+  - _stage: 29
+    _spawns:
+    - _wave: 1
+      _specId: enemy.hooktail-scorpion
+      _count: 3
+    - _wave: 1
+      _specId: enemy.twinshot-bombardier
+      _count: 1
+    - _wave: 1
+      _specId: enemy.crosswind-viper
+      _count: 1
+    - _wave: 1
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 2
+      _specId: enemy.hooktail-scorpion
+      _count: 3
+    - _wave: 2
+      _specId: enemy.twinshot-bombardier
+      _count: 1
+    - _wave: 2
+      _specId: enemy.glassback
+      _count: 1
+    - _wave: 2
+      _specId: enemy.antlion
+      _count: 1
+    - _wave: 2
+      _specId: enemy.storm-caller
+      _count: 1
+    - _wave: 3
+      _specId: enemy.hooktail-scorpion
+      _count: 2
+    - _wave: 3
+      _specId: enemy.twinshot-bombardier
+      _count: 1
+    - _wave: 3
+      _specId: enemy.crosswind-viper
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal
+      _count: 1
+    - _wave: 3
+      _specId: enemy.jackal-priest
+      _count: 1
+    - _wave: 3
+      _specId: enemy.vulture
+      _count: 1
+    - _wave: 4
+      _specId: enemy.hooktail-scorpion
+      _count: 3
+    - _wave: 4
+      _specId: enemy.twinshot-bombardier
+      _count: 1
+    - _wave: 4
+      _specId: enemy.crosswind-viper
+      _count: 1
+    - _wave: 4
+      _specId: enemy.glassback
+      _count: 1
+    - _wave: 4
+      _specId: enemy.antlion
+      _count: 1
+    - _wave: 4
+      _specId: enemy.cobra
+      _count: 1
+    - _wave: 5
+      _specId: enemy.hooktail-scorpion
+      _count: 3
+    - _wave: 5
+      _specId: enemy.twinshot-bombardier
+      _count: 1
+    - _wave: 5
+      _specId: enemy.cobra
+      _count: 1
+    - _wave: 5
+      _specId: enemy.storm-caller
+      _count: 1
+    - _wave: 5
+      _specId: enemy.vulture
+      _count: 1
+  _ordeals: []
+  _hasVeilrot: 0
+  _hasSanctum: 0
+  _hasFreePick: 1
+  _unlockedBy: mode.jungle
+  _isListed: 1
+  _picture: {fileID: 0}

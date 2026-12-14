@@ -1,7 +1,9 @@
 using System;
+using Soulvail.Core.Content;
 using Soulvail.Core.Events;
 using Soulvail.Core.Run;
 using Soulvail.Game.Adapters;
+using Soulvail.Game.Presentation;
 using UnityEngine;
 using VContainer;
 
@@ -73,9 +75,12 @@ namespace Soulvail.Game.Views
         [Range(1f, 360f)]
         [SerializeField] private float _swingAngleDeg = 60f;
 
-        [Tooltip("The wedge's colour. Cyan at a quarter alpha — the player's own colour, faint " +
-                 "enough to read the enemies through it.")]
-        [SerializeField] private Color _swingColour = new Color(0.3f, 0.9f, 1f, 0.25f);
+        // The wedge: the player's cyan at a quarter alpha, faint enough to read the enemies through it.
+        // The rgb is not serialized; the alpha is a constant.
+        private const float SwingAlpha = 0.25f;
+
+        /// <summary>The swing wedge: <see cref="Palette.Player"/>'s rgb at <c>0.25</c> alpha.</summary>
+        public Color SwingColour => new Color(Palette.Player.r, Palette.Player.g, Palette.Player.b, SwingAlpha);
 
         /// <summary>
         /// URP's colour property, hashed once. An instance field rather than a static, because
@@ -309,14 +314,20 @@ namespace Soulvail.Game.Views
         }
 
         /// <remarks>
+        /// <para>
         /// The wedge is given the swing's own facing in world space rather than left to inherit the
         /// body's rotation, so what is drawn is the wedge core asked about rather than wherever the
         /// capsule has turned to since. It still rides along with the body for its tenth of a
         /// second, which at walking pace is under 5 cm.
+        /// </para>
+        /// <para>
+        /// <b>Only a cone draws it</b> (RS-06a). A projectile weapon's swing has no wedge for core to
+        /// resolve, so drawing one flashes an 8 m arc on every arrow that sweeps nothing.
+        /// </para>
         /// </remarks>
         private void OnAttacked(PlayerAttacked evt)
         {
-            if (_swingCone == null)
+            if (_swingCone == null || evt.Kind != WeaponKind.Cone)
             {
                 return;
             }
@@ -394,7 +405,7 @@ namespace Soulvail.Game.Views
             var block = new MaterialPropertyBlock();
 
             _swingRenderer.GetPropertyBlock(block);
-            block.SetColor(_baseColorId, _swingColour);
+            block.SetColor(_baseColorId, SwingColour);
             _swingRenderer.SetPropertyBlock(block);
         }
     }

@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using Soulvail.Core.Ai;
 using Soulvail.Core.Content;
+using Soulvail.Core.Effects;
 using Soulvail.Core.Events;
 using Soulvail.Core.Ports;
 
@@ -30,6 +31,9 @@ public enum ShotSide
     /// <summary>Fired by the player, at enemies.</summary>
     AtEnemies,
 }
+
+/// <summary>Attribution of a friendly projectile.</summary>
+public enum ShotOrigin { Ranger, Shade, Echo, Crossfire }
 
 /// <summary>
 /// One shot in flight: a point and a moment, not a body.
@@ -74,6 +78,10 @@ public readonly struct Projectile
     /// Who it may hurt. Defaulted to <see cref="ShotSide.AtPlayer"/>, which is what every shot in
     /// the game meant before M5-01 — see <see cref="Side"/>.
     /// </param>
+    /// <param name="isVolley">
+    /// Whether it is one arrow of a Volley's fan (RS-07b). A picture, never an outcome: see
+    /// <see cref="IsVolley"/>.
+    /// </param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// A position is not finite, <paramref name="speed"/> or <paramref name="radius"/> is not a
     /// finite number greater than zero, <paramref name="damage"/> is not a finite number of at
@@ -87,7 +95,9 @@ public readonly struct Projectile
         float speed,
         float radius,
         float damage,
-        ShotSide side = ShotSide.AtPlayer)
+        ShotSide side = ShotSide.AtPlayer,
+        bool isVolley = false, bool isCrit = false, BindingShot bind = null,
+        ShotOrigin shotOrigin = ShotOrigin.Ranger, float minimumFlight = 0f)
     {
         SpecId = specId;
         SourceId = sourceId;
@@ -97,10 +107,32 @@ public readonly struct Projectile
         Radius = Positive(radius, nameof(radius));
         Damage = NotNegative(damage, nameof(damage));
         Side = Defined(side);
+        IsVolley = isVolley;
+        IsCrit = isCrit;
+        if (bind != null && side != ShotSide.AtEnemies)
+        {
+            throw new ArgumentException("Only a player arrow can carry a bind.", nameof(bind));
+        }
+
+        Bind = bind;
+        ShotOrigin = shotOrigin;
+        MinimumFlight = NotNegative(minimumFlight, nameof(minimumFlight));
     }
 
     /// <summary>Which archetype fired it, e.g. <c>enemy.spitter</c>.</summary>
     public ContentId SpecId { get; }
+
+    internal float MinimumFlight { get; }
+
+    internal float FlightTime
+    {
+        get
+        {
+            float dx = Target.X - Origin.X;
+            float dz = Target.Z - Origin.Z;
+            return MathF.Max(MinimumFlight, MathF.Sqrt((dx * dx) + (dz * dz)) / Speed);
+        }
+    }
 
     /// <summary>
     /// Which enemy fired it, or 0 for nobody.
@@ -115,6 +147,8 @@ public readonly struct Projectile
 
     /// <summary>Where it left from, in world metres.</summary>
     public Vector3 Origin { get; }
+
+    public ShotOrigin ShotOrigin { get; }
 
     /// <summary>The point on the ground it arrives at. Decided once and never tracked (rule 4).</summary>
     public Vector3 Target { get; }
@@ -136,6 +170,19 @@ public readonly struct Projectile
     /// struct answers the question without ever looking anything up.
     /// </remarks>
     public ShotSide Side { get; }
+
+    /// <summary>Whether it is one arrow of a Volley's fan, which a view draws as its own arrow.</summary>
+    /// <remarks>
+    /// <b>Read by nothing in core.</b> The fan's numbers are already on the shot — its damage carries
+    /// the multiplier and its target the spread — so this decides no outcome; it rides to
+    /// <c>ProjectileFired</c> because a view cannot tell a fan's arrow from an ordinary shot by any
+    /// other field (RS-07b rule 1).
+    /// </remarks>
+    public bool IsVolley { get; }
+
+    public bool IsCrit { get; }
+
+    public BindingShot Bind { get; }
 
     /// <remarks>
     /// <c>!(value &gt; 0f)</c> rather than <c>value &lt;= 0f</c>, so NaN is refused too (AR §18.3),
@@ -250,6 +297,14 @@ public readonly struct Projectile
 /// shove.
 /// </para>
 /// <para>
+/// <b>A player's shot is swept, not only landed.</b> Each tick an <see cref="ShotSide.AtEnemies"/>
+/// shot's XZ path since the last tick is tested against every living body, with the body's own
+/// <c>EnemySpec.BodyRadius</c> and its reported velocity, and the first body it touches stops it
+/// there, where its radius then lands as usual — so an arrow that reaches an enemy hits it even if the enemy hopped into its path, and one
+/// that touches nobody lands on the ground and misses. A shot at the player is still only landed,
+/// so it stays dodgeable exactly as before.
+/// </para>
+/// <para>
 /// <b>Nothing here allocates and nothing here draws from <c>IRandom</c>.</b> Two preallocated arrays
 /// sized at construction, neither of which ever grows. A shot's spread, if there is ever one, is a
 /// change to what a seed means (ADR-0011); today the shot goes exactly where it was aimed, which is
@@ -268,7 +323,15 @@ public sealed class ProjectileSystem
     /// <summary>The first id of a run.</summary>
     private const int FirstId = 1;
 
+    /// <summary>A landing that touched no body on the way. Enemy ids are issued from 1.</summary>
+    private const int NoContact = 0;
+    private const int CoverContact = -1;
+    internal const int MaxRicochetHits = 5;
+
+    internal Func<Vector3, Vector3, Vector3?> TraceCover { get; set; }
+
     private readonly IDomainEvents _events;
+    private readonly BindResolver _binds;
 
     /// <summary>
     /// The shots in flight, in the order they were fired, in <c>[0, <see cref="InFlightCount"/>)</c>.
@@ -307,8 +370,11 @@ public sealed class ProjectileSystem
     /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="events"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="capacity"/> is not positive.</exception>
-    public ProjectileSystem(IDomainEvents events, int capacity)
+    public ProjectileSystem(IDomainEvents events, int capacity, BindResolver binds = null,
+        Func<Vector3, Vector3, Vector3?> traceCover = null)
     {
+        _binds = binds;
+        TraceCover = traceCover;
         _events = events ?? throw new ArgumentNullException(nameof(events));
 
         if (capacity <= 0)
@@ -361,7 +427,15 @@ public sealed class ProjectileSystem
     /// <param name="now">Simulated run time, in seconds — <c>RunState.Time</c>, never a wall clock.</param>
     /// <returns>Its id, or <see cref="NoProjectile"/> when the shot was refused.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="now"/> is not finite.</exception>
-    public int Fire(in Projectile shot, float now)
+    public int Fire(in Projectile shot, float now) => Fire(shot, now, default);
+
+    internal int FireRicochet(in Projectile shot, int hits, float now) =>
+        Fire(shot, now, new RicochetChain(hits, RicochetShot.BounceReach));
+
+    internal int FireWhirlwind(in Projectile shot, float now, float farMultiplier) =>
+        Fire(shot, now, default, farMultiplier);
+
+    private int Fire(in Projectile shot, float now, in RicochetChain chain, float? whirlwindFarMultiplier = null)
     {
         RequireFinite(now);
 
@@ -370,14 +444,12 @@ public sealed class ProjectileSystem
             return NoProjectile;
         }
 
-        float dx = shot.Target.X - shot.Origin.X;
-        float dz = shot.Target.Z - shot.Origin.Z;
-        float flightTime = MathF.Sqrt((dx * dx) + (dz * dz)) / shot.Speed;
+        float flightTime = shot.FlightTime;
 
         int id = _nextId;
         _nextId++;
 
-        _shots[_count] = new InFlight(id, now + flightTime, shot);
+        _shots[_count] = new InFlight(id, now, now + flightTime, shot, chain, whirlwindFarMultiplier);
         _count++;
 
         _events.Publish(new ProjectileFired(
@@ -386,7 +458,13 @@ public sealed class ProjectileSystem
             shot.SourceId,
             shot.Origin,
             shot.Target,
-            flightTime));
+            flightTime,
+            shot.IsVolley,
+            shot.Radius,
+            shot.IsCrit,
+            chain.IsActive,
+            chain.Index,
+            shot.ShotOrigin));
 
         return id;
     }
@@ -456,18 +534,30 @@ public sealed class ProjectileSystem
 
         for (int read = 0; read < _count; read++)
         {
+            InFlight flight = _shots[read];
+
+            // Sweeps only read the frame's positions, so bookkeeping still precedes damage.
+            if (flight.Shot.Side == ShotSide.AtEnemies
+                && TryStop(flight, now, enemies, out Vector3 contact, out int contactId))
+            {
+                _landing[landingCount] = flight.LandingAt(contact, contactId);
+                landingCount++;
+
+                continue;
+            }
+
             // Negated, so a shot whose arrival somehow is not a number lands rather than living
             // for ever: the guards above make that unreachable, and this is which way it fails if
             // one is ever removed.
-            if (_shots[read].ArrivesAt > now)
+            if (flight.ArrivesAt > now)
             {
-                _shots[write] = _shots[read];
+                _shots[write] = flight.SweptUntil(now);
                 write++;
 
                 continue;
             }
 
-            _landing[landingCount] = _shots[read];
+            _landing[landingCount] = flight.LandingAt(flight.Shot.Target, NoContact);
             landingCount++;
         }
 
@@ -477,6 +567,9 @@ public sealed class ProjectileSystem
         {
             Land(_landing[i], now, playerPosition, player, enemies);
         }
+
+        // Every hit has dealt damage before binds inspect survivors and resolve pending facts.
+        _binds?.Tick();
 
         // **The count is of <see cref="ShotSide.AtPlayer"/> shots rather than of every shot in the
         // air, and that is M5-01's one addition to this field.**
@@ -504,8 +597,36 @@ public sealed class ProjectileSystem
     /// </remarks>
     public void Clear()
     {
+        _binds?.Clear();
         _count = 0;
         _nextId = FirstId;
+    }
+
+    /// <summary>Ends only ricochets at a stage boundary, retiring their views as misses.</summary>
+    public void ClearRicochets()
+    {
+        int count = _count;
+        int write = 0;
+        int cancelled = 0;
+        for (int read = 0; read < count; read++)
+        {
+            InFlight flight = _shots[read];
+            if (flight.Chain.IsActive)
+            {
+                _landing[cancelled++] = flight;
+            }
+            else
+            {
+                _shots[write++] = flight;
+            }
+        }
+
+        _count = write;
+        for (int i = 0; i < cancelled; i++)
+        {
+            InFlight flight = _landing[i];
+            _events.Publish(new ProjectileImpacted(flight.Id, flight.PositionAt(flight.SweptTo), false));
+        }
     }
 
     /// <summary>
@@ -526,8 +647,9 @@ public sealed class ProjectileSystem
     {
         Projectile shot = flight.Shot;
 
+        int damagedId = NoContact;
         bool hit = shot.Side == ShotSide.AtEnemies
-            ? LandOnEnemies(shot, now, player, enemies)
+            ? LandOnEnemies(flight, now, playerPosition, player, enemies, out damagedId)
             : LandOnPlayer(shot, now, playerPosition, player);
 
         // **One orb is one Kindling stack however many it caught, and a miss is nothing** (M6-07a
@@ -535,14 +657,26 @@ public sealed class ProjectileSystem
         // the only thing that fires an AtEnemies shot is the player's weapon — so this is the
         // projectile half of the door ResolveConeHits is for a swing. After the damage, so the orb
         // that raised the ramp was not itself raised by it.
-        if (hit && shot.Side == ShotSide.AtEnemies)
+        if (hit && shot.Side == ShotSide.AtEnemies && shot.ShotOrigin == ShotOrigin.Ranger)
         {
             player.Kindling?.OnWeaponHitLanded();
         }
 
-        // After the damage, so a listener handling this has already seen the PlayerDamaged — or the
-        // EnemyDamaged and EnemyDied — that the same arrival caused.
-        _events.Publish(new ProjectileImpacted(flight.Id, shot.Target, hit));
+        RicochetChain chain = default;
+        EnemyAgent bounceTarget = null;
+        if (damagedId != NoContact && flight.Chain.HitsLeft > 1 && _count < Capacity)
+        {
+            chain = flight.Chain.AfterHit(damagedId);
+            bounceTarget = PickRicochetTarget(enemies, flight.Impact, chain.Reach, NoContact, chain);
+        }
+
+        // The damage events have already run. Release the arriving view before the next leg rents one.
+        _events.Publish(new ProjectileImpacted(flight.Id, flight.Impact, hit, bounceTarget != null));
+        if (bounceTarget != null)
+        {
+            Fire(new Projectile(shot.SpecId, shot.SourceId, flight.Impact, bounceTarget.Position,
+                shot.Speed, shot.Radius, shot.Damage, ShotSide.AtEnemies, shotOrigin: shot.ShotOrigin), now, chain);
+        }
     }
 
     /// <summary>
@@ -572,8 +706,8 @@ public sealed class ProjectileSystem
     }
 
     /// <summary>
-    /// An <see cref="ShotSide.AtEnemies"/> arrival: every living agent inside the radius takes the
-    /// shot's damage.
+    /// An <see cref="ShotSide.AtEnemies"/> arrival: the body it touched, and every other living
+    /// agent whose body is inside the radius of where it stopped, takes the shot's damage.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -608,16 +742,106 @@ public sealed class ProjectileSystem
     /// agent once.
     /// </para>
     /// </remarks>
-    private static bool LandOnEnemies(
-        in Projectile shot,
+    private bool LandOnEnemies(
+        in InFlight flight,
         float now,
+        Vector3 playerPosition,
         PlayerCombat player,
-        EnemySystem enemies)
+        EnemySystem enemies,
+        out int damagedId)
     {
+        Projectile shot = flight.Shot;
+        Vector3 impact = flight.Impact;
+        Vector3 towardSource = shot.Origin - shot.Target;
+        int contactId = flight.ContactId;
+        damagedId = NoContact;
+        if (contactId == CoverContact)
+        {
+            return false;
+        }
+
+        if (flight.WhirlwindFarMultiplier is float farMultiplier)
+        {
+            // The ray has no target at launch. Use the first body's distance from the ring origin
+            // and the Eagle Eye bonus captured when the arrow left.
+            if (!enemies.Registry.TryGet(contactId, out EnemyAgent target) || !target.IsAlive)
+            {
+                return false;
+            }
+
+            Vector3 delta = target.Position - shot.Origin;
+            float far = EagleEye.FarDistance;
+            float multiplier = ((delta.X * delta.X) + (delta.Z * delta.Z)) > far * far ? farMultiplier : 1f;
+            float damage = PlayerCombat.ShotDamage(shot.Damage * multiplier);
+            if (enemies.ApplyHeroDamage(target.Id, damage, now, player, playerPosition, towardSource).Applied > 0f
+                && shot.ShotOrigin == ShotOrigin.Ranger)
+            {
+                player.HitAndRun.OnHit(now);
+            }
+
+            return true;
+        }
+
         ReadOnlySpan<EnemyAgent> agents = enemies.Registry.Alive;
 
-        float radiusSquared = shot.Radius * shot.Radius;
         bool hit = false;
+
+        if (shot.Bind != null || flight.Chain.IsActive || shot.ShotOrigin == ShotOrigin.Crossfire)
+        {
+            // Binding, ricochet and Crossfire arrows stop on one body.
+            EnemyAgent target = null;
+            float best = float.PositiveInfinity;
+            for (int i = 0; i < agents.Length; i++)
+            {
+                EnemyAgent agent = agents[i];
+                Vector3 delta = agent.Position - impact;
+                float distance = delta.X * delta.X + delta.Z * delta.Z;
+                float reach = shot.Radius + agent.Spec.BodyRadius;
+                if (!agent.IsAlive || flight.Chain.HasHit(agent.Id)
+                    || (agent.Id != contactId && !(distance <= reach * reach)))
+                {
+                    continue;
+                }
+
+                if (agent.Id == contactId)
+                {
+                    target = agent;
+                    break;
+                }
+
+                if ((target == null || distance < best || (distance == best && agent.Id < target.Id))
+                    && (!flight.Chain.IsActive || !TraceCoverBetween(impact, agent.Position).HasValue))
+                {
+                    target = agent;
+                    best = distance;
+                }
+            }
+
+            if (target == null)
+            {
+                return false;
+            }
+
+            if (enemies.ApplyHeroDamage(target.Id, shot.Damage, now, player, playerPosition, towardSource).Applied > 0f)
+            {
+                if (shot.ShotOrigin == ShotOrigin.Ranger)
+                {
+                    player.HitAndRun.OnHit(now);
+                }
+
+                if (flight.Chain.IsActive)
+                {
+                    damagedId = target.Id;
+                }
+            }
+
+            if (shot.Bind != null)
+            {
+                _binds?.Hit(target.Id, shot.Bind);
+            }
+
+            return true;
+        }
 
         for (int i = 0; i < agents.Length; i++)
         {
@@ -632,13 +856,14 @@ public sealed class ProjectileSystem
 
             Vector3 position = agent.Position;
 
-            float dx = position.X - shot.Target.X;
-            float dz = position.Z - shot.Target.Z;
+            float dx = position.X - impact.X;
+            float dz = position.Z - impact.Z;
+            float reach = shot.Radius + agent.Spec.BodyRadius;
 
-            // XZ (AR §18.4) and inclusive, exactly as the player's branch tests it, and spelled as
-            // the negated `<=` so that a distance which somehow is not a number skips the agent
-            // rather than catching it.
-            if (!((dx * dx) + (dz * dz) <= radiusSquared))
+            // The touched body is caught by id rather than re-measured, so float error at its edge
+            // can never turn a contact into a miss. Everyone else: XZ (AR §18.4), inclusive, to the
+            // body's edge, spelled as the negated `<=` so a distance that is not a number skips.
+            if (agent.Id != contactId && !((dx * dx) + (dz * dz) <= reach * reach))
             {
                 continue;
             }
@@ -648,11 +873,179 @@ public sealed class ProjectileSystem
             // The player is who a resulting blast would catch, for the reason PlayerCombat passes
             // `this` to the same door: a bolt that kills a Bloater is a bolt that set one off, and
             // whether that reaches the player is PlayerCombat.ApplyDamage's question rather than
-            // this method's. The result is deliberately not read — see the remarks on Hit.
-            enemies.ApplyDamage(agent.Id, shot.Damage, now, player);
+            // this method's. Only applied damage refreshes Hit and Run.
+            if (enemies.ApplyHeroDamage(agent.Id, shot.Damage, now, player, playerPosition, towardSource).Applied > 0f
+                && shot.ShotOrigin == ShotOrigin.Ranger)
+            {
+                player.HitAndRun.OnHit(now);
+            }
         }
 
         return hit;
+    }
+
+    internal EnemyAgent PickRicochetTarget(EnemySystem enemies, Vector3 origin, float range, int preferredId,
+        bool fromShade = false) =>
+        PickRicochetTarget(enemies, origin, range, preferredId, default, fromShade);
+
+    private EnemyAgent PickRicochetTarget(EnemySystem enemies, Vector3 origin, float range, int preferredId,
+        in RicochetChain chain, bool fromShade = false)
+    {
+        // The blackboard's cover flag is measured from the player. When a trace is available,
+        // an offset shade or ricochet leg can check its own line instead.
+        bool usePlayerCover = (!fromShade && !chain.IsActive) || TraceCover == null;
+        EnemyAgent nearest = null;
+        float best = range * range;
+        ReadOnlySpan<EnemyAgent> agents = enemies.Registry.Alive;
+        for (int i = 0; i < agents.Length; i++)
+        {
+            EnemyAgent agent = agents[i];
+            Vector3 delta = agent.Position - origin;
+            float distance = delta.X * delta.X + delta.Z * delta.Z;
+            bool preferred = agent.Id == preferredId;
+            if (!agent.IsAlive || (fromShade && agent.IsHidden) || chain.HasHit(agent.Id) || !(distance <= range * range)
+                || (usePlayerCover && agent.Blackboard.IsBehindCover)
+                || (!preferred && nearest != null && (distance > best || (distance == best && agent.Id > nearest.Id)))
+                || TraceCoverBetween(origin, agent.Position).HasValue)
+            {
+                continue;
+            }
+
+            if (preferred)
+            {
+                return agent;
+            }
+
+            nearest = agent;
+            best = distance;
+        }
+
+        return nearest;
+    }
+
+    internal bool HasClearShadeShot(Vector3 origin, EnemyAgent target) =>
+        TraceCover == null ? !target.Blackboard.IsBehindCover : !TraceCoverBetween(origin, target.Position).HasValue;
+
+    private Vector3? TraceCoverBetween(Vector3 from, Vector3 to) => TraceCover?.Invoke(from, to);
+
+    private bool TryStop(in InFlight flight, float now, EnemySystem enemies, out Vector3 contact, out int contactId)
+    {
+        bool touchedBody = TryContact(flight, now, enemies, out contact, out contactId);
+        if (flight.Chain.IsActive || flight.WhirlwindFarMultiplier.HasValue)
+        {
+            Vector3 start = flight.PositionAt(flight.SweptTo);
+            Vector3 end = touchedBody ? contact : flight.PositionAt(MathF.Min(now, flight.ArrivesAt));
+            if (TraceCoverBetween(start, end) is Vector3 cover)
+            {
+                contact = cover;
+                contactId = CoverContact;
+                return true;
+            }
+        }
+
+        return touchedBody;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="flight"/> touched a living body on its path from
+    /// <see cref="InFlight.SweptTo"/> to this tick, and if so the first body and the point.
+    /// </summary>
+    /// <remarks>
+    /// Relative motion on XZ: each agent is walked back along its reported velocity to where it
+    /// stood at both ends of the stretch, so a frog hopping across the arrow's line inside one
+    /// frame is still met. The earliest first touch along the stretch wins. No allocation.
+    /// </remarks>
+    private static bool TryContact(
+        in InFlight flight,
+        float now,
+        EnemySystem enemies,
+        out Vector3 contact,
+        out int contactId)
+    {
+        float from = flight.SweptTo;
+        float to = MathF.Min(now, flight.ArrivesAt);
+
+        Vector3 start = flight.PositionAt(from);
+        Vector3 end = flight.PositionAt(to);
+
+        ReadOnlySpan<EnemyAgent> agents = enemies.Registry.Alive;
+
+        float first = float.PositiveInfinity;
+        contactId = NoContact;
+
+        for (int i = 0; i < agents.Length; i++)
+        {
+            EnemyAgent agent = agents[i];
+
+            if (!agent.IsAlive || flight.Chain.HasHit(agent.Id))
+            {
+                continue;
+            }
+
+            Vector3 bodyAtStart = agent.Position - (agent.Velocity * (now - from));
+            Vector3 bodyAtEnd = agent.Position - (agent.Velocity * (now - to));
+            // The body alone: the shot is a line, and its radius is the blast where it stops — a
+            // contact reach that included it would set an orb off on the first body it came near.
+            if (FirstTouch(start - bodyAtStart, end - bodyAtEnd, agent.Spec.BodyRadius, out float along)
+                && (along < first || (flight.Chain.IsActive && along == first && agent.Id < contactId)))
+            {
+                first = along;
+                contactId = agent.Id;
+            }
+        }
+
+        if (contactId == NoContact)
+        {
+            contact = default;
+
+            return false;
+        }
+
+        contact = start + ((end - start) * first);
+
+        return true;
+    }
+
+    /// <summary>
+    /// Where along <paramref name="from"/> → <paramref name="to"/>, in <c>[0, 1]</c>, a point moving
+    /// from one to the other first comes within <paramref name="reach"/> of the origin, on XZ.
+    /// </summary>
+    /// <remarks>
+    /// The smaller root of <c>|from + s·d|² = reach²</c>. Inside already is 0; moving away, or a
+    /// line that never comes close enough, is no touch. Every comparison answers no for NaN.
+    /// </remarks>
+    private static bool FirstTouch(Vector3 from, Vector3 to, float reach, out float along)
+    {
+        along = 0f;
+
+        float dx = to.X - from.X;
+        float dz = to.Z - from.Z;
+
+        float c = (from.X * from.X) + (from.Z * from.Z) - (reach * reach);
+
+        if (c <= 0f)
+        {
+            return true;
+        }
+
+        float a = (dx * dx) + (dz * dz);
+        float halfB = (from.X * dx) + (from.Z * dz);
+
+        if (!(a > 0f) || !(halfB < 0f))
+        {
+            return false;
+        }
+
+        float discriminant = (halfB * halfB) - (a * c);
+
+        if (!(discriminant >= 0f))
+        {
+            return false;
+        }
+
+        along = (-halfB - MathF.Sqrt(discriminant)) / a;
+
+        return along <= 1f;
     }
 
     /// <summary>
@@ -691,15 +1084,123 @@ public sealed class ProjectileSystem
         }
     }
 
-    /// <summary>One shot and the two things the store knows about it that the shot does not.</summary>
+    private struct RicochetChain
+    {
+        private int _first;
+        private int _second;
+        private int _third;
+        private int _fourth;
+        private int _fifth;
+
+        public RicochetChain(int hits, float reach) : this()
+        {
+            HitsLeft = hits;
+            Reach = reach;
+        }
+
+        public int HitsLeft { get; private set; }
+        public float Reach { get; }
+        public int Index { get; private set; }
+        public bool IsActive => HitsLeft > 0;
+
+        public bool HasHit(int id) =>
+            id == _first || id == _second || id == _third || id == _fourth || id == _fifth;
+
+        public readonly RicochetChain AfterHit(int id)
+        {
+            RicochetChain next = this;
+            switch (Index)
+            {
+                case 0:
+                    next._first = id;
+                    break;
+                case 1:
+                    next._second = id;
+                    break;
+                case 2:
+                    next._third = id;
+                    break;
+                case 3:
+                    next._fourth = id;
+                    break;
+                case 4:
+                    next._fifth = id;
+                    break;
+            }
+
+            next.Index++;
+            next.HitsLeft--;
+            return next;
+        }
+    }
+
+    /// <summary>One shot and the things the store knows about it that the shot does not.</summary>
     private readonly struct InFlight
     {
-        public InFlight(int id, float arrivesAt, in Projectile shot)
+        public InFlight(int id, float firedAt, float arrivesAt, in Projectile shot, in RicochetChain chain,
+            float? whirlwindFarMultiplier)
+            : this(id, firedAt, arrivesAt, firedAt, shot, shot.Target, NoContact, chain, whirlwindFarMultiplier)
+        {
+        }
+
+        private InFlight(
+            int id,
+            float firedAt,
+            float arrivesAt,
+            float sweptTo,
+            in Projectile shot,
+            Vector3 impact,
+            int contactId,
+            in RicochetChain chain,
+            float? whirlwindFarMultiplier)
         {
             Id = id;
+            FiredAt = firedAt;
             ArrivesAt = arrivesAt;
+            SweptTo = sweptTo;
             Shot = shot;
+            Impact = impact;
+            ContactId = contactId;
+            Chain = chain;
+            WhirlwindFarMultiplier = whirlwindFarMultiplier;
         }
+
+        /// <summary>When it left, in simulated run seconds.</summary>
+        public float FiredAt { get; }
+
+        /// <summary>How far along its flight contact has already been tested, in run seconds.</summary>
+        public float SweptTo { get; }
+
+        public float? WhirlwindFarMultiplier { get; }
+
+        /// <summary>Where it stops: the edge of the body it touched, or <see cref="Projectile.Target"/>.</summary>
+        public Vector3 Impact { get; }
+
+        /// <summary>The agent it touched on the way, or <see cref="NoContact"/>.</summary>
+        public int ContactId { get; }
+
+        /// <summary>Where the shot is on its straight XZ line at <paramref name="time"/>.</summary>
+        public Vector3 PositionAt(float time)
+        {
+            float flightTime = ArrivesAt - FiredAt;
+
+            if (!(flightTime > 0f))
+            {
+                return Shot.Target;
+            }
+
+            float t = Math.Clamp((time - FiredAt) / flightTime, 0f, 1f);
+
+            return Vector3.Lerp(Shot.Origin, Shot.Target, t);
+        }
+
+        /// <summary>This shot, tested for contact up to <paramref name="time"/>.</summary>
+        public InFlight SweptUntil(float time) =>
+            new(Id, FiredAt, ArrivesAt, time, Shot, Impact, ContactId, Chain, WhirlwindFarMultiplier);
+
+        /// <summary>This shot, stopping at <paramref name="impact"/>.</summary>
+        public InFlight LandingAt(Vector3 impact, int contactId) =>
+            new(Id, FiredAt, ArrivesAt, SweptTo, Shot, impact, contactId, Chain, WhirlwindFarMultiplier);
 
         /// <summary>The run-stable id, issued from 1 and never reused within a run.</summary>
         public int Id { get; }
@@ -711,5 +1212,6 @@ public sealed class ProjectileSystem
         public float ArrivesAt { get; }
 
         public Projectile Shot { get; }
+        public RicochetChain Chain { get; }
     }
 }

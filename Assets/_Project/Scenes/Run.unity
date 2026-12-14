@@ -119,6 +119,17 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
+--- !u!114 &162361400 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4453742909832470133, guid: 7fda45c33a010024d91ee23de33e813a, type: 3}
+  m_PrefabInstance: {fileID: 2052539124}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d459199fbd4647742882f36b642d11ea, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Presentation.StageReadout
 --- !u!1 &324137843
 GameObject:
   m_ObjectHideFlags: 0
@@ -923,6 +934,8 @@ GameObject:
   m_Component:
   - component: {fileID: 929802505}
   - component: {fileID: 929802504}
+  - component: {fileID: 929802506}
+  - component: {fileID: 929802507}
   m_Layer: 0
   m_Name: RunScope
   m_TagString: Untagged
@@ -947,14 +960,18 @@ MonoBehaviour:
   autoRun: 1
   autoInjectGameObjects: []
   _playerView: {fileID: 1102459965}
+  _gateFlash: {fileID: 929802506}
+  _tornadoViews: {fileID: 929802507}
+  _gateGuidePrefab: {fileID: 11400000, guid: c27536424b16458b82a74470b6a70376, type: 3}
+  _defaultBody: {fileID: 7313650281335692003, guid: 8f85ef81fe1efa2469dc734466861726, type: 3}
   _chargeMotion: {fileID: 1102459968}
   _skillButton: {fileID: 2052539125}
-  _skillBar: {fileID: 2052539128}
+  _skillArc: {fileID: 2052539128}
+  _statusRow: {fileID: 1961897854}
   _hudPresenter: {fileID: 2052539126}
   _runEndPresenter: {fileID: 1819475267}
   _xpBar: {fileID: 2052539131}
-  _autoCastRow: {fileID: 2052539130}
-  _overflowToast: {fileID: 2052539129}
+  _stageReadout: {fileID: 162361400}
   _levelUpPresenter: {fileID: 529708800}
   _splashPresenter: {fileID: 547251407}
   _sanctumPresenter: {fileID: 922100196}
@@ -966,11 +983,22 @@ MonoBehaviour:
   _camera: {fileID: 1167978316}
   _reticle: {fileID: 2001746810}
   _focusGlow: {fileID: 1102459967}
-  _playerAnimator: {fileID: 1102459969}
   _bulwark: {fileID: 1333328736}
   _enemyPrefab: {fileID: 7969668158964918823, guid: aa62b3f62c6717b4b8b95bbd08246847, type: 3}
   _enemyParent: {fileID: 2056789031}
   _minionPrefab: {fileID: 6272270846140008837, guid: 68a94f1510c4876499a90a37c348b863, type: 3}
+  _shadePrefab: {fileID: 1084362500258015250, guid: d374c0b3324a3f84dacf4676f80c5fba, type: 3}
+  _shadeBurstPrefab: {fileID: 3794187500603272738, guid: 94f68ce59902f784bab3e900f65bf997, type: 3}
+  _crossfireLineMaterial: {fileID: 2100000, guid: 82e51438d7035bfca3464ff7dc2b2637, type: 2}
+  _swapStreakPrefab: {fileID: 6193817809933593954, guid: 494298d9e4882574e9acb72b70fc040e, type: 3}
+  _roarRingPrefab: {fileID: 4588413256516038720, guid: ec4ec61c08807bf46a2367343bfc7f70, type: 3}
+  _howlPulsePrefab: {fileID: 4588413256516038720, guid: 79aba92814b3b8e438b6e4f6973a4139, type: 3}
+  _petGlobPrefab: {fileID: 6267037587791837781, guid: d77fb6b1161f0524ea898c70bd7f61df, type: 3}
+  _hawkPrefab: {fileID: 2468470314381489920, guid: 9c4c4d1ba07e3614fa6e727752115aac, type: 3}
+  _axePrefab: {fileID: 216999579305513603, guid: 5650f5d006d9be74b9bd7f8d12a4d4f1, type: 3}
+  _rescueRingPrefab: {fileID: 11400000, guid: 4917564711fd4da29bd87e271e0a4747, type: 3}
+  _markGlyphPrefab: {fileID: 4593902581434423630, guid: d1e3a0485f76d7946bb92ca0eafa818f, type: 3}
+  _hallRingPrefab: {fileID: 114001, guid: 1c7b4fd5540a5dd49e74e5aeda44ef5d, type: 3}
   _minionParent: {fileID: 1308062827}
   _decoyPrefab: {fileID: 4371545654905838427, guid: be769f9045463a8488f422c8a2240320, type: 3}
   _projectilePrefab: {fileID: 5055392040755623392, guid: f0748e4cd0d908349af56a4260b5bbb4, type: 3}
@@ -981,6 +1009,8 @@ MonoBehaviour:
   _coverLayer:
     serializedVersion: 2
     m_Bits: 512
+  _bindingChainPrefab: {fileID: 4300016082244171333, guid: b34da863492092e47a136d52f64d7699, type: 3}
+  _chainLinkMaterial: {fileID: 2100000, guid: c8940d4cc28a3a742866e7216c580462, type: 2}
   _dummySpec: {fileID: 11400000, guid: d699454cab5316a46bfc47a5de2aa4a7, type: 2}
   _dummyPositions: []
   _threatArrowPrefab: {fileID: 3318980382163284144, guid: 0981ac6eefc5b634ea7eeda8652c008a, type: 3}
@@ -991,10 +1021,35 @@ MonoBehaviour:
   _shockwavePrefab: {fileID: 2556838479526233908, guid: 201e8ec8bed77a048b0b381672e29353, type: 3}
   _fissurePrefab: {fileID: 8720239946433257962, guid: c5c998fcd9162ee42b84526cab6d0c70, type: 3}
   _bossBeatPrefab: {fileID: 9067622823958853639, guid: 5711fdb9978d8984899daa1a60f97c1a, type: 3}
+  _tonguePrefab: {fileID: 4121612379532422000, guid: 1ed080b482c5ef742beb3e2e111dd258, type: 3}
+  _slamDustPrefab: {fileID: 2373594765693874534, guid: cf6d52cf806aab14eb0d05ecd110cdcb, type: 3}
+  _sprayConePrefab: {fileID: 1019352675881933244, guid: b407c5e17703e994bb5232612cdcd589, type: 3}
+  _sprayBurstPrefab: {fileID: 8712668048788630546, guid: de4cada5bc1b01748a21345f65cf63b0, type: 3}
+  _seedPodPrefab: {fileID: 250933443141460476, guid: 4cd59dc5523fe7c4c85bd810899524ad, type: 3}
+  _thornWallPrefab: {fileID: 7873233084408181980, guid: 5013d46234db0034891c5cd59106106a, type: 3}
+  _cameraShake: {fileID: 1167978319}
   _arenaPrefabs:
   - {fileID: 5018997994959263211, guid: f268a216b371723429a00b60c43d2bda, type: 3}
   - {fileID: 8923084777819981739, guid: 4402cd11c6d37c14da74936cf8499fac, type: 3}
+  - {fileID: 5257434550523879575, guid: ecdb297e0f1f3d548b80afe39fe70da8, type: 3}
+  - {fileID: 6436044429399084354, guid: 20a682d30b04fc249800798e6d3fa02c, type: 3}
+  - {fileID: 6436044429399084354, guid: b51caa840967e3d478f110a3bdcca9eb, type: 3}
+  - {fileID: 7031435199989767276, guid: d4c69484fcb950f4d8e683c145c808f4, type: 3}
+  - {fileID: 8830995032863496288, guid: b3e17fa73a6335b47af78044262f117e, type: 3}
   _arenaRoot: {fileID: 1668478928}
+--- !u!114 &929802506
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 929802503}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba221af63ba24f93868e8097b7c31824, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Views.GateFlashView
+  _outS: 0.45
 --- !u!4 &929802505
 Transform:
   m_ObjectHideFlags: 0
@@ -1010,6 +1065,19 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &929802507
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 929802503}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b24be8f0a79d22a458e0227c01337627, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Views.TornadoViews
+  _funnelPrefab: {fileID: 119255560147423046, guid: 18bdd9d599637ab46a383ebe33e0991d, type: 3}
 --- !u!1001 &1102459964
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1105,17 +1173,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7d5581812873d4648983e7bc36c4385b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Views.ChargeMotion
---- !u!114 &1102459969 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 5810567329881625941, guid: b211b59ccd3f1644b968a1f01861a8c6, type: 3}
-  m_PrefabInstance: {fileID: 1102459964}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d5404705d816f6843b85404a700adf75, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Views.PlayerAnimatorView
 --- !u!1 &1167978313
 GameObject:
   m_ObjectHideFlags: 0
@@ -1129,6 +1186,7 @@ GameObject:
   - component: {fileID: 1167978315}
   - component: {fileID: 1167978314}
   - component: {fileID: 1167978318}
+  - component: {fileID: 1167978319}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -1271,6 +1329,20 @@ MonoBehaviour:
   _yawDeg: 0
   _distance: 16
   _smoothTime: 0.12
+  _shortSideFovDeg: 60
+  _shake: {fileID: 1167978319}
+--- !u!114 &1167978319
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1167978313}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c88e2f05b35c1f48b3b87c31493077a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Views.CameraShake
 --- !u!1 &1308062826
 GameObject:
   m_ObjectHideFlags: 0
@@ -1730,6 +1802,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8989d6333c03c03499a157305bd180e4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Presentation.PausePresenter
+--- !u!114 &1961897854 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 246446419682245804, guid: 7fda45c33a010024d91ee23de33e813a, type: 3}
+  m_PrefabInstance: {fileID: 2052539124}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e0d288a90a4bbcb42b13c35e2a255639, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Presentation.StatusRow
 --- !u!1001 &2001746809
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1826,6 +1909,14 @@ PrefabInstance:
       propertyPath: m_Name
       value: Hud
       objectReference: {fileID: 0}
+    - target: {fileID: 7325317697016450467, guid: 7fda45c33a010024d91ee23de33e813a, type: 3}
+      propertyPath: _swapIcon
+      value: 
+      objectReference: {fileID: 21300000, guid: 186a7659ce2d4a72afb2641e44c954bf, type: 3}
+    - target: {fileID: 8209328574051453634, guid: 7fda45c33a010024d91ee23de33e813a, type: 3}
+      propertyPath: _treeScreen
+      value: 
+      objectReference: {fileID: 840378153}
     - target: {fileID: 9217165868557884485, guid: 7fda45c33a010024d91ee23de33e813a, type: 3}
       propertyPath: m_Pivot.x
       value: 0
@@ -1940,37 +2031,15 @@ RectTransform:
   m_PrefabAsset: {fileID: 0}
 --- !u!114 &2052539128 stripped
 MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 972653125569621109, guid: 7fda45c33a010024d91ee23de33e813a, type: 3}
+  m_CorrespondingSourceObject: {fileID: 6699382446634246857, guid: 7fda45c33a010024d91ee23de33e813a, type: 3}
   m_PrefabInstance: {fileID: 2052539124}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a34d58a9f9da7cd4d96f92e576a4f445, type: 3}
+  m_Script: {fileID: 11500000, guid: da6ec9068ad5fad42825c2732140a2d2, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Presentation.SkillBarPresenter
---- !u!114 &2052539129 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 1181075243384630277, guid: 7fda45c33a010024d91ee23de33e813a, type: 3}
-  m_PrefabInstance: {fileID: 2052539124}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 2ebaed774a6250c4f929a729efed760d, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Presentation.OverflowToast
---- !u!114 &2052539130 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 6973746835791723848, guid: 7fda45c33a010024d91ee23de33e813a, type: 3}
-  m_PrefabInstance: {fileID: 2052539124}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 08573f908c22a6f408d336c9e516b18a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Presentation.AutoCastRow
+  m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Presentation.SkillArc
 --- !u!114 &2052539131 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 8302277930422076769, guid: 7fda45c33a010024d91ee23de33e813a, type: 3}

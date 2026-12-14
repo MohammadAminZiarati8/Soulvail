@@ -17,48 +17,11 @@ namespace Soulvail.Core.Progression;
 // outside, publishing rather than being subscribed to.
 
 /// <summary>
-/// A run's level-up flow: the offer on the table, the pick it is for, and CH §5.2's Overflow for a
-/// pick with nothing left to spend it on.
+/// A run's lazy level-up offers and ordered skill picks. Points stay banked when no node is available.
 /// </summary>
 /// <remarks>
-/// <para>
-/// <b>The draw is lazy, and that is the whole of M3-04's inherited rule.</b> <see cref="Open"/> is
-/// called on the frame <em>after</em> the tick that earned the level, never inside it. The boundary
-/// snapshot is taken on entering <c>Clear</c> — the same tick as a stage's last kill, which is the
-/// kill most likely to level (AR §18.1, M2-14a) — so it captures the <c>Offers</c> stream before
-/// any draw, and a run killed with a pick owed rolls the same three nodes on resume. Drawn in-tick
-/// instead, the capture would record a position the draw had already advanced and killing the app
-/// would be a free reroll. Nothing here reads a clock; <c>RunTicker</c> owns the <em>when</em>.
-/// </para>
-/// <para>
-/// <b><see cref="Open"/> asks the generator, and the answer decides everything —
-/// <c>SkillTree.IsFull</c> is deliberately not the test.</b> M3-04 rule 1 writes nothing and makes
-/// no draw when nothing is available, and <em>"nothing available"</em> is not the same as
-/// <em>"tree full"</em>: a branch whose remaining nodes are Upgrades of an untaken parent can be
-/// blocked while the tree is half empty. The honest condition is what <c>Draw</c> returned.
-/// </para>
-/// <para>
-/// <b>Overflow is silent and instant: no pause, no screen.</b> CH §5.2 makes it a consolation for a
-/// level with nowhere to go, and GD §13.1's pause exists to let someone <em>choose</em>. Pausing a
-/// fight to show a card with one button would tax the player for the game having run out of nodes.
-/// It is announced instead, through <see cref="OverflowGranted"/>, so M3-10's HUD or M3-13 can toast
-/// it — which keeps CH §5.2's <em>"levelling never stops meaning something"</em> visible without
-/// stopping the game.
-/// </para>
-/// <para>
-/// <b>Nothing here is stored on the snapshot, and v4 deliberately did not add a field for it
-/// either</b> (M6-01b).
-/// Every pick a run has earned is spent on a node, spent on Overflow, or unspent, so the Overflow
-/// count is <em>derived</em> on resume — see <see cref="GrantOverflow"/>. The offer is not saved
-/// either: the lazy draw means a resumed run re-draws the identical three from the same stream
-/// position, which is a stronger guarantee than storing them and one that survives a content change.
-/// </para>
-/// <para>
-/// <b>This object is never handed out of <c>RunState</c></b> (AR §18.2, the seventh time).
-/// <see cref="Choose"/> takes a node and <see cref="Open"/> consumes the run's <c>Offers</c> stream;
-/// a public handle would let a view grant the player a skill and spend draws the simulation is
-/// counting on. <c>RunState</c> exposes scalar reads and <see cref="Offer"/> instead.
-/// </para>
+/// Draws happen after the tick that earns a level, preserving the saved Offers stream position.
+/// RunState exposes scalar reads and the offer view rather than the live flow.
 /// </remarks>
 public sealed class LevelUpFlow
 {
@@ -88,13 +51,9 @@ public sealed class LevelUpFlow
     private readonly OfferView _offerView;
 
     /// <summary>
-    /// The two effects, built once and applied repeatedly. They are immutable and identical every
-    /// time — <c>EffectRegistry.Apply</c> adds a fresh <c>Modifier</c> per call whatever instance it
-    /// is handed — so constructing a pair per Overflow level would allocate on a path that has no
-    /// reason to.
+    /// An uninstalled path counts as room when checking whether the run has a full tree.
     /// </summary>
-    private readonly ModifyStat _overflowDamage;
-    private readonly ModifyStat _overflowMaxHp;
+    private readonly PathFlow _path;
 
     private int _count;
 
@@ -108,16 +67,8 @@ public sealed class LevelUpFlow
     /// <param name="progression">Where the picks are banked and spent.</param>
     /// <param name="runner">Told directly about a chosen Active, because core does not subscribe to
     /// its own events (M3-03 rule 7).</param>
-    /// <param name="effects">Where Overflow's two modifiers go on.</param>
+    /// <param name="effects">Where a chosen Pact applies its effects.</param>
     /// <param name="events">Where the three announcements go out.</param>
-    /// <param name="overflow">
-    /// CH §5.2's Overflow for the mode being played — what a spare level is worth
-    /// (<see cref="ModeSpec.Overflow"/>). <b>An argument rather than two <c>const</c>s, and the
-    /// <c>const</c>s are gone rather than kept as defaults</b> (M5-06b rules 8 and 10): a default
-    /// beside an authored value is a second place the number lives, and the next reader would not
-    /// know which one the game used. A zeroed spec is ordinary and means Overflow is worth nothing
-    /// in this mode.
-    /// </param>
     /// <param name="veilrot">
     /// GD §10's meter, which a corrupted take pays into (M6-05b rule 6). Required — every run has
     /// one, and a null would be a run that took Pacts for free (M6-01a rule 5's argument).
@@ -127,10 +78,16 @@ public sealed class LevelUpFlow
     /// is a true statement below the mode's first Ordeal stage rather than a mis-wiring (M6-06b
     /// rule 5, and the stated reason it differs from <paramref name="veilrot"/>'s ruling).
     /// </param>
-    /// <exception cref="ArgumentNullException">Any reference argument but <paramref name="ordeals"/> is null.</exception>
+    /// <param name="isFree">
+    /// Whether a level banks a point to spend on any open node rather than opening a draw of three
+    /// (<see cref="ModeSpec.HasFreePick"/>, UI-03a). Optional, and off omitted: a flow built
+    /// without it is the one every earlier fixture built.
+    /// </param>
+    /// <param name="path">The run's path choice, or null for a class without paths.</param>
+    /// <exception cref="ArgumentNullException">A required reference argument is null.</exception>
     public LevelUpFlow(SkillTree tree, LevelTracker progression, SkillRunner runner,
-                       EffectRegistry effects, IDomainEvents events, OverflowSpec overflow,
-                       Veilrot veilrot, Ordeals ordeals = null)
+                       EffectRegistry effects, IDomainEvents events,
+                       Veilrot veilrot, Ordeals ordeals = null, bool isFree = false, PathFlow path = null)
     {
         _tree = tree ?? throw new ArgumentNullException(nameof(tree));
         _progression = progression ?? throw new ArgumentNullException(nameof(progression));
@@ -140,15 +97,23 @@ public sealed class LevelUpFlow
         _veilrot = veilrot ?? throw new ArgumentNullException(nameof(veilrot));
         _ordeals = ordeals;
 
+        IsFree = isFree;
+        _path = path;
+
         _generator = new OfferGenerator(tree.Rules);
         _offerView = new OfferView(this);
-
-        // Built here rather than per grant for the reason the fields say, and read off the mode
-        // rather than off a constant as of M5-06b: OverflowSpec has already refused a NaN, an
-        // infinity and a negative, so nothing below has an opinion about the two numbers.
-        _overflowDamage = new ModifyStat(PlayerStat.WeaponDamage, ModifierKind.PercentAdd, overflow.Damage);
-        _overflowMaxHp = new ModifyStat(PlayerStat.MaxHp, ModifierKind.PercentAdd, overflow.MaxHp);
     }
+
+    /// <summary>
+    /// Whether this run spends banked points on a node of the player's choosing rather than drawing
+    /// an offer — the mode's <c>HasFreePick</c>. Fixed for the run.
+    /// </summary>
+    public bool IsFree { get; }
+
+    // Future path nodes count as room even before they have been installed. A level gate never
+    // makes a node disappear from the run's capacity.
+    internal bool IsFull => (_path is null || _path.Candidates.Count == 0 ||
+        _path.ChosenId.Value is not null) && _tree.IsFull;
 
     /// <summary>Whether an offer is on the table.</summary>
     public bool HasOffer => _count > 0;
@@ -165,11 +130,6 @@ public sealed class LevelUpFlow
 
     /// <summary>Which offered card is a Pact, or <c>-1</c>. Empty offer answers <c>-1</c>.</summary>
     public int PactIndex => _count > 0 ? _pactIndex : -1;
-
-    /// <summary>
-    /// How many levels this run has spent on CH §5.2's Overflow rather than on a node.
-    /// </summary>
-    public int OverflowLevels { get; private set; }
 
     /// <summary>Rerolls bought in the Sanctum and not yet spent by a draw (M6-02b rule 3).</summary>
     public int RerollCharges { get; private set; }
@@ -202,21 +162,9 @@ public sealed class LevelUpFlow
     }
 
     /// <summary>
-    /// Opens the level-up for the pick that is owed: draws an offer, or spends the pick as Overflow,
-    /// or does nothing when nothing is owed.
+    /// Draws one offer when a point is owed and nodes are available; otherwise keeps points banked.
+    /// Idempotent while an offer is open, so unseen draws cannot advance the saved stream.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>It loops while picks are owed and stops at the first that draws something</b>, because a
-    /// grant can cross several thresholds at once (M3-01a rule 4) and the first two may both be
-    /// Overflow. At most one offer is on the table at a time, and <c>OfferPresented.PicksOwed</c> is
-    /// what CH §5.1's screen shows as <em>"pick 1 of n"</em>.
-    /// </para>
-    /// <para>
-    /// Idempotent while an offer is open: no second event, and — the half that matters — no second
-    /// draw, because a draw the player never sees is a seed divergence (AR §18.3).
-    /// </para>
-    /// </remarks>
     /// <param name="offers">The run's <c>Offers</c> stream, and no other (ADR-0011).</param>
     /// <exception cref="ArgumentNullException"><paramref name="offers"/> is null.</exception>
     public void Open(IRandomStream offers)
@@ -224,6 +172,14 @@ public sealed class LevelUpFlow
         if (offers is null)
         {
             throw new ArgumentNullException(nameof(offers));
+        }
+
+        // A free run never draws: its points wait for Take
+        // (UI-03a rule 2). Guarded here as well as by RunState.IsLevelUpPending, so a stray call
+        // cannot spend a draw the simulation is not counting on.
+        if (IsFree)
+        {
+            return;
         }
 
         // Rule 3, and it is above the loop rather than inside it: an offer already on the table is
@@ -235,14 +191,14 @@ public sealed class LevelUpFlow
 
         int cards = CardsToOffer();
 
-        while (_progression.PendingLevelUps > 0)
+        if (_progression.PendingLevelUps > 0)
         {
             int drawn = _generator.Draw(_tree, offers, cards, _offer, out int pactIndex);
 
             if (drawn > 0)
             {
                 // **M6-02b rule 3: a banked reroll is spent here, and only on a draw that found
-                // something** — an Overflow level below spends no charge, because there was no
+                // something** — a full tree spends no charge, because there is no
                 // offer to reroll. The first three are discarded unseen and the second draw comes
                 // from the same Offers stream, so the only thing the extra draw moves is which
                 // nodes this run is offered later (ADR-0011). The tree has not changed between the
@@ -259,17 +215,20 @@ public sealed class LevelUpFlow
                     drawn = _generator.Draw(_tree, offers, cards, _offer, out pactIndex);
                 }
 
+                // **A run with the meter off is offered no Pact** (RS-05a rule 3). Dropped after
+                // the draw rather than skipped inside it, so the roll still spends its two draws and
+                // a seed deals the same cards with the meter on or off (M6-05b rule 1).
+                if (!_veilrot.IsOn)
+                {
+                    pactIndex = -1;
+                }
+
                 _count = drawn;
                 _pactIndex = pactIndex;
                 _events.Publish(new OfferPresented(drawn, _progression.PendingLevelUps, pactIndex));
 
                 return;
             }
-
-            // Nothing available for this pick. Spend it on CH §5.2 and ask again for the next one —
-            // the tree cannot have opened up in between, but the loop is written against what
-            // `Draw` answers rather than against that assumption (rule 2).
-            GrantOne();
         }
     }
 
@@ -368,63 +327,48 @@ public sealed class LevelUpFlow
     }
 
     /// <summary>
-    /// Puts <paramref name="times"/> Overflow levels on, silently and without spending a pick — the
-    /// resume path.
+    /// Spends one banked point on <paramref name="id"/>, with no draw (UI-03a rule 4).
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// <b>Silent, for the reason the whole restore block is</b> (AR §18.1): nothing may publish
-    /// before <c>RunStarted</c>, and a resumed run's Overflow was earned in a previous session and
-    /// is not news. It spends nothing because the pick was already spent in that session — the
-    /// snapshot's <c>PendingLevelUps</c> is restored separately by <c>LevelTracker.Restore</c>.
-    /// </para>
-    /// <para>
-    /// <b>Its caller derives the count rather than reading it</b>, because no field carries it:
-    /// <c>Overflow = Level − 1 − TakenNodeCount − PendingLevelUps</c>, the exact mirror of M3-03
-    /// rule 6. See <c>RunSession.Start</c>, which also owns the refusal when that does not add up.
-    /// </para>
+    /// <see cref="Choose"/>'s order, minus the offer: <c>SkillTree.Take</c> first, so a node the tree
+    /// refuses throws before the point is spent; then the point; then, for an Active, the runner.
+    /// Never a Pact — a free run offers none, and a corrupted take is a choice on a card.
     /// </remarks>
-    /// <param name="times">How many levels. Zero is ordinary and does nothing.</param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="times"/> is negative.</exception>
-    internal void GrantOverflow(int times)
+    /// <exception cref="InvalidOperationException">
+    /// The run is not free, no point is banked, or the tree refuses <paramref name="id"/>.
+    /// </exception>
+    /// <exception cref="KeyNotFoundException"><paramref name="id"/> is not in this tree.</exception>
+    public void Take(ContentId id)
     {
-        if (times < 0)
+        if (!IsFree)
         {
-            throw new ArgumentOutOfRangeException(nameof(times), times, "Overflow cannot be negative.");
+            throw new InvalidOperationException(
+                "This run draws its level-ups, so there is no point to spend on a node of the "
+                    + "player's choosing. A view sent TakeNode on a mode without a free pick.");
         }
 
-        for (int i = 0; i < times; i++)
+        if (_progression.PendingLevelUps <= 0)
         {
-            ApplyOneOverflow();
+            throw new InvalidOperationException(
+                "No skill point is banked, so there is nothing to spend on a node. A view sent "
+                    + "TakeNode without a point to send it for.");
         }
-    }
 
-    /// <summary>Spends one owed pick on Overflow and announces it.</summary>
-    private void GrantOne()
-    {
-        ApplyOneOverflow();
+        _tree.Take(id);
 
         _progression.SpendLevelUp();
 
-        // Published last, after the modifiers are on and the pick is spent, so a handler reading the
-        // state it is being told about sees the settled one — `NodeTaken`'s rule.
-        _events.Publish(new OverflowGranted(_progression.Level, OverflowLevels));
+        SkillSpec spec = _tree.Rules.Skill(id);
+
+        if (spec.Kind == SkillKind.Active)
+        {
+            _runner.Add(spec);
+        }
     }
 
-    /// <summary>
-    /// The arithmetic both paths share: two <c>PercentAdd</c> modifiers under one source, so ten
-    /// Overflow levels at Descent's authored 2 % are ×1.20 rather than 1.02¹⁰ (GD §13.1's
-    /// <em>"additively within a family"</em>, ADR-0008's order). Raising <c>MaxHp</c> is
-    /// deliberately <b>not</b> a heal (M3-05).
-    /// </summary>
-    private void ApplyOneOverflow()
+    /// <summary>Leaves unspent points banked, including when the tree is full.</summary>
+    public void Settle()
     {
-        OverflowLevels++;
-
-        // `this` is the source for the whole run, so the ten modifiers pool rather than stacking
-        // multiplicatively and a single RemoveAll would take them all back (M3-05 rule 7).
-        _effects.Apply(_overflowDamage, this);
-        _effects.Apply(_overflowMaxHp, this);
     }
 
     /// <summary>

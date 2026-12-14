@@ -101,6 +101,17 @@ public sealed class TableLocalizerTests
 
     // ---- The adapter (rules 1, 6) ----------------------------------------------------------------
 
+    [TestCase("English")]
+    [TestCase("Pseudo")]
+    public void Tables_HaveNoOverflowKey(string locale)
+    {
+        var table = AssetDatabase.LoadAssetAtPath<LocalizationTable>(
+            $"Assets/_Project/Data/Localisation/{locale}.asset");
+
+        Assert.That(table, Is.Not.Null);
+        Assert.That(table.ToDictionary().ContainsKey(new LocKey("ui.overflow.granted")), Is.False);
+    }
+
     [Test]
     public void Get_ReturnsTheRow()
     {
@@ -302,7 +313,7 @@ public sealed class TableLocalizerTests
     public void Localizer_ReadsThePickedTable()
     {
         var localizer = new TableLocalizer(new[] { LoadShippedTable(), LoadPseudoTable() }, "qps-ploc");
-        var key = new LocKey("ui.menu.descend");
+        var key = new LocKey("ui.menu.play");
 
         Assert.That(localizer.Locale, Is.EqualTo("qps-ploc"));
         Assert.That(localizer.Get(key), Is.EqualTo(LoadPseudoTable().ToDictionary()[key]));
@@ -474,7 +485,7 @@ public sealed class TableLocalizerTests
         // The control, so this row cannot pass on a sweep that finds nothing: the class card formats.
         Assert.That(LocalisationSweepTests.Calls(typeof(ClassCard), port), Is.True, "the IL sweep is blind.");
 
-        foreach (Type frameAdjacent in new[] { typeof(HudPresenter), typeof(AutoCastRow) })
+        foreach (Type frameAdjacent in new[] { typeof(HudPresenter) })
         {
             Assert.That(
                 LocalisationSweepTests.Calls(frameAdjacent, port) || LocalisationSweepTests.Calls(frameAdjacent, adapter),
@@ -765,7 +776,7 @@ public sealed class TableLocalizerTests
             Is.SameAs(fromRoot),
             "disposing the run took the localizer with it, so the Menu would have none.");
 
-        Assert.That(fromRoot.Get(new LocKey("ui.menu.descend")), Is.Not.Empty);
+        Assert.That(fromRoot.Get(new LocKey("ui.menu.play")), Is.Not.Empty);
     }
 
     // ---- AR §11.5, which is what this whole task makes assertable (rules 8, 9, 11) ---------------
@@ -816,7 +827,7 @@ public sealed class TableLocalizerTests
 
         Assert.That(runEnd, Is.Not.Empty, "the prefab has no TMP_Text at all, so this row tests nothing.");
 
-        foreach (string authored in new[] { "You died", "Tap to return", "Depth", "Bosses", "Soul Shards" })
+        foreach (string authored in new[] { "You died", "Home", "Depth", "Bosses", "Soul Shards" })
         {
             Assert.That(
                 runEnd,
@@ -847,9 +858,9 @@ public sealed class TableLocalizerTests
 
         foreach (string key in new[]
         {
-            "ui.app.title", "ui.menu.descend", "ui.menu.continue", "ui.death.title", "ui.death.hint",
+            "ui.app.title", "ui.menu.play", "ui.menu.continue", "ui.death.title", "ui.death.hint",
             "ui.runend.depth", "ui.runend.bosses", "ui.runend.shards",
-            "ui.classselect.title", "ui.classselect.back",
+            "ui.classselect.choose", "ui.classselect.unlock",
         })
         {
             Assert.That(shipped.Has(new LocKey(key)), Is.True, $"English.asset has no row for {key}.");
@@ -872,15 +883,12 @@ public sealed class TableLocalizerTests
         {
             typeof(OfferCard),
             typeof(SkillRow),
-            typeof(TreeNodeView),
-            typeof(ManualSkillButton),
             typeof(FirstActiveHint),
-            typeof(OverflowToast),
         })
         {
-            // Ledger row 9's six readers, by name. Each must be able to reach the port at all —
-            // through a draw call for the four pooled cells, through [Inject] for the two
-            // components RunScope owns.
+            // Ledger row 9's readers, by name (TreeNodeButton left at UI-04c: a tile draws no words). Each must be able to reach the port at all —
+            // through a draw call for the pooled cells, through [Inject] for the hint
+            // component RunScope owns.
             Assert.That(
                 MentionsLocalizer(reader),
                 Is.True,
@@ -904,7 +912,7 @@ public sealed class TableLocalizerTests
     {
         foreach (Type cell in new[]
         {
-            typeof(OfferCard), typeof(SkillRow), typeof(TreeNodeView), typeof(ManualSkillButton),
+            typeof(OfferCard), typeof(SkillRow),
         })
         {
             MethodInfo show = cell.GetMethod("Show", BindingFlags.Instance | BindingFlags.Public);
@@ -951,7 +959,6 @@ public sealed class TableLocalizerTests
             ("Soulvail.Tests.Game.Presentation.LevelUpPresenterTests", "Card_DrawsEnglish"),
             ("Soulvail.Tests.Game.Presentation.SkillsPresenterTests", "Card_DrawsEnglish"),
             ("Soulvail.Tests.Game.Presentation.TreeViewPresenterTests", "Tree_DrawsEnglish"),
-            ("Soulvail.Tests.Game.Presentation.SkillBarPresenterTests", "Bar_LabelsAreWords"),
             ("Soulvail.Tests.Game.Presentation.FirstActiveHintTests", "Hint_ShowsOnTheFirstActive"),
         };
 

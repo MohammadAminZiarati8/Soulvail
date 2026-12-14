@@ -1299,9 +1299,8 @@ public sealed class SplashFlowTests
             new StatCurve(0.02f, 1.3f, 5, 0)),
         Scalings.Xp(),
         Array.Empty<RosterEntry>(),
-        new[] { new ContentId("arena.pillars") },
-        null,
-        new OverflowSpec(0.02f, 0.02f));
+        new[] { new ArenaEntry(new ContentId("arena.pillars")) },
+        null);
 
     private static ContentId Primary(char branch, int tier, char slot) =>
         Id($"skill.oathbound.{branch}{tier}{slot}");

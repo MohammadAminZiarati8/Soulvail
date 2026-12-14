@@ -35,6 +35,9 @@ public sealed class WorldSnapshot
     /// <summary>Seconds since the previous tick. Variable, not fixed — see ADR-0003 §4.4.</summary>
     public float Dt;
 
+    /// <summary>Queries the first cover contact on a segment in the current arena.</summary>
+    public Func<Vector3, Vector3, Vector3?> TraceCover;
+
     /// <summary>
     /// The move stick, already deadzoned and shaped by the input layer, so <c>|v| &lt;= 1</c>.
     /// Core reads intent from it and never re-shapes it.
@@ -67,6 +70,8 @@ public sealed class WorldSnapshot
     /// fixture that never intends to leave stage 1 are both legal arenas.
     /// </remarks>
     public bool HasGate;
+    public bool HasEntry;
+    public Vector3 PlayerStart;
 
     /// <summary>
     /// Where the director may put a body in the arena that is standing right now, in world metres.
@@ -94,6 +99,9 @@ public sealed class WorldSnapshot
     /// </para>
     /// </remarks>
     public IReadOnlyList<Vector3> SpawnPoints = NoSpawnPoints;
+
+    /// <summary>Ground reported open by the arena for this tick, in world metres.</summary>
+    public IReadOnlyList<Vector3> OpenGround = NoSpawnPoints;
 
     /// <summary>How many entries of <see cref="Enemies"/> are live: <c>[0, EnemyCount)</c>.</summary>
     public int EnemyCount;
@@ -136,6 +144,10 @@ public sealed class WorldSnapshot
     /// </para>
     /// </remarks>
     public readonly EnemySense[] Minions = new EnemySense[MinionSystem.MaxConcurrent];
+
+    public int PetCount;
+
+    public readonly EnemySense[] Pets = new EnemySense[PetSystem.Capacity];
 
     /// <param name="enemyCapacity">
     /// The device tier's concurrency cap. M0-12 supplies a constant; a tuning field later.
@@ -226,6 +238,17 @@ public sealed class WorldSnapshot
         return ref Minions[slot];
     }
 
+    public ref EnemySense AddPet()
+    {
+        if (PetCount >= Pets.Length)
+        {
+            throw new InvalidOperationException(
+                $"WorldSnapshot is full at {Pets.Length} pets. The builder must respect the capacity.");
+        }
+
+        return ref Pets[PetCount++];
+    }
+
     /// <summary>
     /// Resets the snapshot for a fresh frame: scalars to zero, no enemies.
     /// </summary>
@@ -237,6 +260,7 @@ public sealed class WorldSnapshot
     /// </remarks>
     public void Clear()
     {
+        TraceCover = null;
         Dt = 0f;
         MoveInput = Vector2.Zero;
         PlayerPosition = Vector3.Zero;
@@ -247,11 +271,14 @@ public sealed class WorldSnapshot
         // an arena that no longer has one, and the flow would walk the player through it.
         GatePosition = Vector3.Zero;
         HasGate = false;
+        HasEntry = false;
+        PlayerStart = default;
 
         // Dropped with the gate and for the same reason: an arena's spawn points left standing in a
         // snapshot nobody refilled would be places in a room that has been torn down, and the
         // director would put the next stage's wave in them.
         SpawnPoints = NoSpawnPoints;
+        OpenGround = NoSpawnPoints;
 
         EnemyCount = 0;
 
@@ -259,5 +286,6 @@ public sealed class WorldSnapshot
         // reason: every reader stops at the count, and AddMinion hands out slots to be overwritten
         // rather than appended to.
         MinionCount = 0;
+        PetCount = 0;
     }
 }

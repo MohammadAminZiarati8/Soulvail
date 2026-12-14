@@ -730,6 +730,7 @@ public sealed class SkillTreeValidationTests
         // **The seventh, predicted by M5-06b's As built 6 and arriving the same way** (M6-08 rule
         // 5): Emberfall and Cinder Nova cast a SpawnBurnZone, and the starve walks went red on it.
         registry.Register<SpawnBurnZone>(new Ignoring<SpawnBurnZone>());
+        registry.Register<Pounce>(new Ignoring<Pounce>());
 
         return registry;
     }

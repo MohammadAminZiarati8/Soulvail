@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using Soulvail.Core.Run;
 
 namespace Soulvail.Core.Ports;
@@ -51,6 +52,15 @@ namespace Soulvail.Core.Ports;
 /// </remarks>
 public interface IRunSession
 {
+    /// <summary>Forwards valid facts to a living boss listener outside its phase beat.</summary>
+    void ReportShardbackStop(in ShardbackStop report);
+
+    /// <summary>Answers the live boss's pending lane probe; unknown or dead ids are ignored.</summary>
+    void ReportLaneStop(int enemyId, bool hit, float distance);
+
+    /// <summary>Answers an outstanding bind probe. Resolution happens in the next projectile step.</summary>
+    void ReportBindAnchor(int targetId, bool hit, Vector3 point);
+
     /// <summary>Whether a run is live: <see cref="Start"/> has been called and <see cref="End"/> has not.</summary>
     bool IsRunning { get; }
 

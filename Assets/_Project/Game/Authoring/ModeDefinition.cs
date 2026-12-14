@@ -50,6 +50,9 @@ namespace Soulvail.Game.Authoring
                  "final stage below is ignored when this is on.")]
         [SerializeField] private bool _isEndless = true;
 
+        [Tooltip("Use the shared campaign XP curve and stage rewards.")]
+        [SerializeField] private bool _isCampaign;
+
         [Tooltip("The last stage a finite mode has. Ignored while Is Endless is on.")]
         [SerializeField, Min(1)] private int _finalStage = 1;
 
@@ -62,10 +65,9 @@ namespace Soulvail.Game.Authoring
                  "level differently, or not at all.")]
         [SerializeField] private XpBlock _xp = new XpBlock();
 
-        [Tooltip("CH §5.2's Overflow for this mode: what a level is worth once the tree is full " +
-                 "and there is nothing left to buy. The same sentence as the curve above, " +
-                 "finished — so it lives beside it (GD §4.5).")]
-        [SerializeField] private OverflowBlock _overflow = new OverflowBlock();
+        [Tooltip("LV-01a: what every level gained adds to base max HP and weapon damage, " +
+                 "pooled with every other percentage. Gaining max HP heals the same amount.")]
+        [SerializeField] private LevelGrowthBlock _levelGrowth = new LevelGrowthBlock();
 
         [Tooltip("GD §15's income for this mode: what a stage clear, an Elite and a boss pay in " +
                  "Essence. What a mode pays is the mode's own statement (GD §4.5) — a Boss Rush " +
@@ -81,11 +83,13 @@ namespace Soulvail.Game.Authoring
                  "(GD §8.2). At most one introduction per stage, and each archetype once.")]
         [SerializeField] private RosterRow[] _roster = Array.Empty<RosterRow>();
 
-        [Tooltip("The arenas this mode's stages are fought in (GD §7.2's pool of 8–12 per biome, " +
-                 "two in V1). Which one a stage uses is derived from the run's seed and the " +
-                 "depth — never drawn — so a resumed run lands in the room it left. Empty leaves " +
-                 "every stage in whatever the scene was dressed with.")]
-        [SerializeField] private string[] _arenas = Array.Empty<string>();
+        [Tooltip("The arenas this mode's stages are fought in (GD §7.2's pool of 8–12 per place), " +
+                 "each with the stages it may be used at — a small room for a place's first stages, " +
+                 "a large one after. Which open room a stage uses is derived from the run's seed and " +
+                 "the depth — never drawn — so a resumed run lands in the room it left. Every stage " +
+                 "must have a room open. Empty leaves every stage in whatever the scene was dressed " +
+                 "with.")]
+        [SerializeField] private ArenaRow[] _arenas = Array.Empty<ArenaRow>();
 
         [Tooltip("Which stages this mode holds a boss on, and which boss (GD §9). 'Every N " +
                  "Stages' = 5 means stages 5, 10, 15 and so on. The first row that matches wins, " +
@@ -93,10 +97,49 @@ namespace Soulvail.Game.Authoring
                  "reaches a boss stage.")]
         [SerializeField] private BossRosterRow[] _bossRoster = Array.Empty<BossRosterRow>();
 
+        [Tooltip("Stages whose enemies are written by hand instead of bought from the budget " +
+                 "(JG-01). Each line is a wave, an enemy id and a count; waves run 1, 2, … and " +
+                 "each starts when the one before is nearly dead. Every enemy must be in the " +
+                 "roster above. A stage not listed here is composed from the budget as usual.")]
+        [SerializeField] private ScriptedStageRow[] _scriptedStages = Array.Empty<ScriptedStageRow>();
+
         [Tooltip("When this mode deals GD §13.4's Ordeals, and the pool they are drawn from. " +
                  "A schedule with an empty pool, or a pool with no schedule, is refused on a " +
                  "shipped mode by content validation.")]
         [SerializeField] private OrdealsBlock _ordeals = new OrdealsBlock();
+
+        [Tooltip("Whether a run of this mode has GD §10's Veilrot meter. Off: no Pact is offered, " +
+                 "the meter never fills and is not drawn, the Sanctum sells no Cleanse, and no " +
+                 "Ordeal that multiplies Veilrot is dealt. Switched off in every shipped mode on " +
+                 "2026-09-28 (RS-05a).")]
+        [SerializeField] private bool _hasVeilrot = true;
+
+        [Tooltip("Whether a run of this mode stops in GD §13.3's Sanctum after each stage clear. " +
+                 "Off: the door opens straight after the clear, the HUD draws no Essence, and no " +
+                 "Ordeal that changes Essence is dealt. The run still earns Essence, so switching it " +
+                 "back on works mid-save. Switched off in every shipped mode on 2026-09-28 (RS-05d).")]
+        [SerializeField] private bool _hasSanctum = true;
+
+        [Tooltip("Whether a level banks a skill point to spend on any open node, instead of opening " +
+                 "a draw of three. On: no offer is drawn, no Pact or half-tree splash is offered, and " +
+                 "the Sanctum's Reroll and Banish are refused. Off in every shipped mode until " +
+                 "UI-03d.")]
+        [SerializeField] private bool _hasFreePick = false;
+
+        [Tooltip("The id of the place that must be finished before this one opens. Empty = open " +
+                 "from the start. Must name a finite mode in the catalog (UI-11b).")]
+        [SerializeField] private string _unlockedBy = "";
+
+        [Tooltip("Whether the Places tab shows this mode. Off keeps it in the catalog but out of " +
+                 "sight — a switch, not a removal (UI-11b).")]
+        [SerializeField] private bool _isListed = true;
+
+        [Tooltip("The picture this place's card wears on the Places tab (UI-11h-b). Empty leaves " +
+                 "the card a flat colour. It lives here, not in the catalog: a sprite cannot be core.")]
+        [SerializeField] private Sprite _picture;
+
+        /// <summary>The place's card picture, or null when none is authored.</summary>
+        public Sprite Picture => _picture;
 
         /// <summary>
         /// The authored id text, exactly as it sits in the asset — for grouping and diagnostics
@@ -119,6 +162,7 @@ namespace Soulvail.Game.Authoring
         {
             try
             {
+                CampaignXpProfile campaignXp = _isCampaign ? new CampaignXpProfile() : null;
                 return new ModeSpec(
                     new ContentId(_id),
                     new LocKey(_nameKey),
@@ -126,15 +170,22 @@ namespace Soulvail.Game.Authoring
                     _isEndless,
                     _finalStage,
                     BuildScaling(),
-                    BuildXp(),
+                    campaignXp?.Curve ?? BuildXp(),
                     BuildRoster(),
                     BuildArenas(),
                     BuildBossRoster(),
-                    BuildOverflow(),
                     BuildEssence(),
                     BuildSanctum(),
                     BuildOrdealSchedule(),
-                    BuildOrdeals());
+                    BuildOrdeals(),
+                    _hasVeilrot,
+                    _hasSanctum,
+                    _hasFreePick,
+                    string.IsNullOrEmpty(_unlockedBy) ? default : new ContentId(_unlockedBy),
+                    _isListed,
+                    BuildScriptedStages(),
+                    BuildLevelGrowth(),
+                    campaignXp);
             }
             catch (ArgumentException inner)
             {
@@ -193,35 +244,28 @@ namespace Soulvail.Game.Authoring
         }
 
         /// <summary>
-        /// Turns the authored Overflow block into the <see cref="OverflowSpec"/> core consumes.
+        /// Turns the authored growth block into the <see cref="LevelGrowthSpec"/> core consumes.
+        /// A missing block is refused for <see cref="BuildScaling"/>'s reason; a block saying zero
+        /// is a mode whose levels grow nothing, and legal.
         /// </summary>
-        /// <remarks>
-        /// A missing block is refused rather than defaulted, for <see cref="BuildScaling"/>'s
-        /// reason — and the consequence here is the quietest of the three, which is why it is
-        /// refused rather than shrugged at: a mode with no Overflow block would level a player past
-        /// a full tree and give them nothing, with no error and nothing on screen to say the grant
-        /// had stopped meaning anything. A block that is <em>present</em> and says zero is a
-        /// different statement and is legal (<see cref="OverflowSpec"/>).
-        /// </remarks>
-        private OverflowSpec BuildOverflow()
+        private LevelGrowthSpec BuildLevelGrowth()
         {
-            if (_overflow is null)
+            if (_levelGrowth is null)
             {
                 throw new ArgumentException(
-                    "its overflow block is missing. CH §5.2's Overflow is not optional — a mode "
-                        + "without one pays nothing for a level with nothing left to buy, and says "
-                        + "nothing about it.",
-                    nameof(_overflow));
+                    "its level growth block is missing. LV-01a's growth is not optional — a mode "
+                        + "without one would level a player and give them nothing, silently.",
+                    nameof(_levelGrowth));
             }
 
-            return _overflow.ToSpec();
+            return _levelGrowth.ToSpec();
         }
 
         /// <summary>
         /// Turns the authored income block into the <see cref="EssenceSpec"/> core consumes.
         /// </summary>
         /// <remarks>
-        /// A missing block is refused rather than defaulted, for <see cref="BuildOverflow"/>'s
+        /// A missing block is refused rather than defaulted, for <see cref="BuildScaling"/>'s
         /// reason and with its consequence: a mode with no Essence block would clear stage after
         /// stage and pay nothing, with no error and nothing on screen to say the economy had
         /// stopped meaning anything. A block that is <em>present</em> and says zero is a different
@@ -327,29 +371,29 @@ namespace Soulvail.Game.Authoring
         }
 
         /// <summary>
-        /// Turns the authored arena ids into <see cref="ContentId"/>s, in the order authored.
+        /// Turns the authored arena rows into <see cref="ArenaEntry"/>s, in the order authored.
         /// </summary>
         /// <remarks>
         /// A null or empty array is a legal mode, for <see cref="BuildRoster"/>'s reason: a mode
         /// with no arena roster leaves every stage in whatever the scene was dressed with, which is
-        /// what every M0 and M1 grey box was. <see cref="ContentId"/>'s constructor refuses a
-        /// malformed id and <see cref="ModeSpec"/> refuses a duplicate — neither is repeated here.
+        /// what every M0 and M1 grey box was. <see cref="ArenaEntry"/>'s constructor refuses a bad
+        /// span and <see cref="ModeSpec"/> refuses a duplicate or a gap — neither is repeated here.
         /// </remarks>
-        private IReadOnlyList<ContentId> BuildArenas()
+        private IReadOnlyList<ArenaEntry> BuildArenas()
         {
             if (_arenas is null || _arenas.Length == 0)
             {
-                return Array.Empty<ContentId>();
+                return Array.Empty<ArenaEntry>();
             }
 
-            var ids = new ContentId[_arenas.Length];
+            var entries = new ArenaEntry[_arenas.Length];
 
             for (int i = 0; i < _arenas.Length; i++)
             {
-                ids[i] = new ContentId(_arenas[i]);
+                entries[i] = _arenas[i].ToEntry();
             }
 
-            return ids;
+            return entries;
         }
 
         /// <summary>
@@ -362,6 +406,23 @@ namespace Soulvail.Game.Authoring
         /// authored yet. M4-02 adds Descent's row in the same change that authors the Warden — the
         /// bargain M2-02 rule 10 made for the enemy roster, made again.
         /// </remarks>
+        private IReadOnlyList<ScriptedStage> BuildScriptedStages()
+        {
+            if (_scriptedStages is null || _scriptedStages.Length == 0)
+            {
+                return Array.Empty<ScriptedStage>();
+            }
+
+            var stages = new ScriptedStage[_scriptedStages.Length];
+
+            for (int i = 0; i < _scriptedStages.Length; i++)
+            {
+                stages[i] = _scriptedStages[i].ToStage();
+            }
+
+            return stages;
+        }
+
         private IReadOnlyList<BossRosterEntry> BuildBossRoster()
         {
             if (_bossRoster is null || _bossRoster.Length == 0)
@@ -513,47 +574,32 @@ namespace Soulvail.Game.Authoring
                      "costs more than the last by more than a constant.")]
             [SerializeField, Min(0.01f)] private float _exponent = 1.4f;
 
+            [Tooltip("The highest level; 0 for no cap. The Jungle's is 30 (LV-02a).")]
+            [SerializeField, Min(0)] private int _maxLevel;
+
             /// <summary>Builds the immutable curve, letting it refuse a bad number.</summary>
-            public XpCurve ToCurve() => new XpCurve(_base, _perLevel, _exponent);
+            public XpCurve ToCurve() => new XpCurve(_base, _perLevel, _exponent, _maxLevel);
         }
 
         /// <summary>
-        /// CH §5.2's Overflow as a designer tunes it — what a level is worth when the tree is full.
+        /// LV-01a's per-level growth as a designer tunes it. <b>Initialisers are zero on purpose</b>
+        /// (Traps §7): the Jungle authors 0.03 and 0.02, so
+        /// <c>ModeDefinitionTests.Jungle_CarriesItsLevelGrowth</c> can tell a bound key from a
+        /// dropped one, and a mode that never mentions growth grows nothing.
         /// </summary>
-        /// <remarks>
-        /// <para>
-        /// A <c>[Serializable]</c> class for <see cref="XpBlock"/>'s reason, and it draws as the
-        /// foldout beside it: one says what a level costs, the other what a spare one buys.
-        /// </para>
-        /// <para>
-        /// <b>The initialisers are the two numbers that shipped as <c>const</c>s from M3-08a to
-        /// M5-06b</b>, so a mode created from the Create menu pays for a full tree rather than being
-        /// silently worth nothing — <see cref="ScalingBlock"/>'s bargain, third of three. Traps §7
-        /// applies exactly as it does there: <c>Descent.asset</c> ships the same 0.02 and 0.02, so
-        /// <c>ModeDefinitionTests.Descent_EveryYamlKeyBindsToAField</c> is the row that can tell a
-        /// bound key from a dropped one, and the row that asserts the values cannot.
-        /// </para>
-        /// <para>
-        /// It validates nothing <see cref="OverflowSpec"/> already validates; <c>[Min]</c> clamps
-        /// the Inspector GUI and nothing else (Traps §5), which is why a hand-edited negative still
-        /// meets a door at conversion.
-        /// </para>
-        /// </remarks>
         [Serializable]
-        private sealed class OverflowBlock
+        private sealed class LevelGrowthBlock
         {
-            [Header("Overflow — CH §5.2: a level with nothing left to buy")]
-            [Tooltip("What one Overflow level adds to weapon damage, as a fraction pooled with " +
-                     "every other percentage — 0.02 is +2 %, and ten levels are ×1.20 rather " +
-                     "than 1.02^10 (ADR-0008).")]
-            [SerializeField, Min(0f)] private float _damage = 0.02f;
+            [Header("Level growth — LV-01a: every level gained")]
+            [Tooltip("Fraction of base max HP one level adds, pooled with every other " +
+                     "percentage — 0.03 is +3 %, thirty levels ×1.87 (ADR-0008).")]
+            [SerializeField, Min(0f)] private float _maxHp;
 
-            [Tooltip("What one Overflow level adds to maximum hit points, on the same terms. " +
-                     "Raising the ceiling is deliberately not a heal.")]
-            [SerializeField, Min(0f)] private float _maxHp = 0.02f;
+            [Tooltip("Fraction of base weapon damage one level adds, on the same terms.")]
+            [SerializeField, Min(0f)] private float _damage;
 
             /// <summary>Builds the immutable spec, letting it refuse a bad number.</summary>
-            public OverflowSpec ToSpec() => new OverflowSpec(_damage, _maxHp);
+            public LevelGrowthSpec ToSpec() => new LevelGrowthSpec(_maxHp, _damage);
         }
 
         /// <summary>
@@ -562,7 +608,7 @@ namespace Soulvail.Game.Authoring
         /// </summary>
         /// <remarks>
         /// <para>
-        /// A <c>[Serializable]</c> class for <see cref="OverflowBlock"/>'s reason, and it draws as
+        /// A <c>[Serializable]</c> class for <see cref="LevelGrowthBlock"/>'s reason, and it draws as
         /// the foldout beside it: one says what a level is worth, the other what a stage is.
         /// </para>
         /// <para>
@@ -781,9 +827,42 @@ namespace Soulvail.Game.Authoring
             [Tooltip("The first stage this mode may spawn it at. 1 = from the first stage.")]
             [SerializeField, Min(1)] private int _introducedAtStage;
 
+            [Tooltip("The first stage the budget stops drawing it at. 0 = never. Scripted stages "
+                     + "may still name it.")]
+            [SerializeField, Min(0)] private int _retiredAtStage;
+
             /// <summary>Converts this row, letting <see cref="RosterEntry"/> refuse a bad one.</summary>
             public RosterEntry ToEntry() =>
-                new RosterEntry(new ContentId(_specId), _introducedAtStage);
+                new RosterEntry(new ContentId(_specId), _introducedAtStage, _retiredAtStage);
+        }
+
+        /// <summary>
+        /// One authored arena row: a room id and the stages it may be used at (M7-05d rule 7).
+        /// </summary>
+        /// <remarks>
+        /// <see cref="RosterRow"/>'s shape and its reasons — a serializable struct so the id and its
+        /// span cannot get out of step, the id a <see cref="string"/> because
+        /// <see cref="ContentId"/> validates in a constructor Unity's serialiser never calls.
+        /// <b>A last stage of 0 means the room stays open to the end</b>, so a row added in the
+        /// Inspector is every stage until someone narrows it.
+        /// </remarks>
+        [Serializable]
+        private struct ArenaRow
+        {
+            [SerializeField] private string _arenaId;
+
+            [Tooltip("The first stage this room may be used at. 1 = from the first stage.")]
+            [SerializeField, Min(1)] private int _firstStage;
+
+            [Tooltip("The last stage this room may be used at. 0 = open to the end of the mode.")]
+            [SerializeField, Min(0)] private int _lastStage;
+
+            /// <summary>Converts this row, letting <see cref="ArenaEntry"/> refuse a bad one.</summary>
+            public ArenaEntry ToEntry() =>
+                new ArenaEntry(
+                    new ContentId(_arenaId),
+                    _firstStage,
+                    _lastStage == 0 ? ArenaEntry.NoLastStage : _lastStage);
         }
 
         /// <summary>
@@ -801,11 +880,61 @@ namespace Soulvail.Game.Authoring
             [SerializeField] private string _bossId;
 
             [Tooltip("How often this boss comes round. 5 = stages 5, 10, 15, …")]
-            [SerializeField, Min(1)] private int _everyNStages;
+            [SerializeField, Min(0)] private int _everyNStages;
+
+            [Tooltip("One stage this boss owns. Set the cycle interval to 0 when using a stage.")]
+            [SerializeField, Min(0)] private int _atStage;
 
             /// <summary>Converts this row, letting <see cref="BossRosterEntry"/> refuse a bad one.</summary>
             public BossRosterEntry ToEntry() =>
-                new BossRosterEntry(new ContentId(_bossId), _everyNStages);
+                new BossRosterEntry(new ContentId(_bossId), _everyNStages, _atStage);
+        }
+
+        /// <summary>One authored scripted stage: the stage, and every line of it (JG-01).</summary>
+        /// <remarks>
+        /// <see cref="RosterRow"/>'s shape, holding an array of <see cref="ScriptedSpawnRow"/> so a
+        /// stage's lines sit under its number in the Inspector.
+        /// </remarks>
+        [Serializable]
+        private struct ScriptedStageRow
+        {
+            [Tooltip("The stage these enemies replace. 1 = the first stage.")]
+            [SerializeField, Min(1)] private int _stage;
+
+            [Tooltip("Every line of the stage: which wave, which enemy, how many.")]
+            [SerializeField] private ScriptedSpawnRow[] _spawns;
+
+            /// <summary>Converts this row, letting <see cref="ScriptedStage"/> refuse a bad one.</summary>
+            public ScriptedStage ToStage()
+            {
+                ScriptedSpawnRow[] rows = _spawns ?? Array.Empty<ScriptedSpawnRow>();
+                var spawns = new ScriptedSpawn[rows.Length];
+
+                for (int i = 0; i < rows.Length; i++)
+                {
+                    spawns[i] = rows[i].ToSpawn();
+                }
+
+                return new ScriptedStage(_stage, spawns);
+            }
+        }
+
+        /// <summary>One line of a scripted stage: a wave, an archetype id and a count (JG-01).</summary>
+        /// <remarks><see cref="RosterRow"/>'s shape and its reasons.</remarks>
+        [Serializable]
+        private struct ScriptedSpawnRow
+        {
+            [Tooltip("The wave it arrives in. 1 = the first wave.")]
+            [SerializeField, Min(1)] private int _wave;
+
+            [Tooltip("The enemy's id, e.g. enemy.frog.")]
+            [SerializeField] private string _specId;
+
+            [Tooltip("How many of it.")]
+            [SerializeField, Min(1)] private int _count;
+
+            /// <summary>Converts this row, letting <see cref="ScriptedSpawn"/> refuse a bad one.</summary>
+            public ScriptedSpawn ToSpawn() => new ScriptedSpawn(_wave, new ContentId(_specId), _count);
         }
     }
 }

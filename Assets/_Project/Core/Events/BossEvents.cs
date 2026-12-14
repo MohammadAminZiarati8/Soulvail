@@ -3,6 +3,79 @@ using System.Numerics;
 
 namespace Soulvail.Core.Events;
 
+/// <summary>A lob has planted a pod; Id is the projectile's id.</summary>
+public readonly struct PodPlanted
+{
+    public readonly int Id, BossId;
+    public readonly Vector3 At;
+    public readonly float Seconds;
+
+    public PodPlanted(int id, int bossId, Vector3 at, float seconds)
+    {
+        Id = id;
+        BossId = bossId;
+        At = at;
+        Seconds = seconds;
+    }
+}
+
+/// <summary>A planted pod has finished, even when the enemy registry refused its Frog.</summary>
+public readonly struct PodHatched
+{
+    public readonly int Id;
+
+    public PodHatched(int id)
+    {
+        Id = id;
+    }
+}
+
+/// <summary>A rooted spray warning. Id is the attacking enemy's run-stable id.</summary>
+public readonly struct SprayArmed
+{
+    public readonly int Id;
+    public readonly Vector3 Origin;
+    public readonly Vector2 Direction;
+    public readonly float HalfAngleDeg;
+    public readonly float Range;
+    public readonly float Seconds;
+
+    public SprayArmed(int id, Vector3 origin, Vector2 direction,
+        float halfAngleDeg, float range, float seconds)
+    {
+        Id = id;
+        Origin = origin;
+        Direction = direction;
+        HalfAngleDeg = halfAngleDeg;
+        Range = range;
+        Seconds = seconds;
+    }
+}
+
+/// <summary>The spray resolved; Hit describes geometry and sight, including a blocked bite.</summary>
+public readonly struct SprayFired
+{
+    public readonly int Id;
+    public readonly bool Hit;
+
+    public SprayFired(int id, bool hit)
+    {
+        Id = id;
+        Hit = hit;
+    }
+}
+
+/// <summary>A phase crossing cancelled this enemy's armed spray.</summary>
+public readonly struct SprayCleared
+{
+    public readonly int Id;
+
+    public SprayCleared(int id)
+    {
+        Id = id;
+    }
+}
+
 // A boss fight's domain events. Grouped per module like StageEvents, SpawnEvents and EnemyEvents,
 // for the same reason: an event is three lines, and reading a module's vocabulary in one place is
 // worth more than one type per file. See AR §5, §8 and
@@ -22,6 +95,9 @@ namespace Soulvail.Core.Events;
 // draws the ring integrates its own radius rather than asking core where the ring is this frame.
 // That is what keeps `ShockwaveSystem` and `FissureSystem` off `RunState` entirely, unlike
 // `ZoneSystem`, which a decal reads two scalars from (M3-11c).
+//
+// Three more as of JG-04e — a lane arming, biting and closing — the line counterpart of a crack's,
+// and self-sufficient for the same reason.
 
 /// <summary>
 /// A boss has entered a new phase — GD §9.1 rule 3. Published on the tick the threshold is crossed,
@@ -178,12 +254,20 @@ public readonly struct ShockwaveEmitted
     /// <summary>How far it reaches before it is over. Beyond this is the safe ground.</summary>
     public readonly float MaxRadius;
 
-    public ShockwaveEmitted(int id, Vector3 origin, float speed, float maxRadius)
+    /// <summary>
+    /// The band's width in metres (JG-06c): its front edge, the part that bites, is half of this
+    /// ahead of <c>Speed × age</c>. Zero from a publisher that did not say, which a view draws as
+    /// the edge alone.
+    /// </summary>
+    public readonly float Thickness;
+
+    public ShockwaveEmitted(int id, Vector3 origin, float speed, float maxRadius, float thickness = 0f)
     {
         Id = id;
         Origin = origin;
         Speed = speed;
         MaxRadius = maxRadius;
+        Thickness = thickness;
     }
 }
 
@@ -260,6 +344,85 @@ public readonly struct FissureClosed
     public readonly int Id;
 
     public FissureClosed(int id)
+    {
+        Id = id;
+    }
+}
+
+/// <summary>
+/// A lane has opened and is arming — the line counterpart of <see cref="FissureArmed"/> (JG-04e).
+/// Published on the tick it is placed.
+/// </summary>
+/// <remarks>
+/// Self-sufficient for <see cref="FissureArmed"/>'s reason: the strip a view draws is exactly the
+/// rectangle <c>LaneSystem</c> tests, and the arm rides along so the warning cannot disagree with
+/// the hazard about how long the player has.
+/// </remarks>
+public readonly struct LaneArmed
+{
+    /// <summary>The lane's run-stable id, issued from 1 and never reused within a run.</summary>
+    public readonly int Id;
+
+    /// <summary>Where it starts, in world metres — the attacker's mouth.</summary>
+    public readonly Vector3 Origin;
+
+    /// <summary>Which way it runs: a unit vector on XZ, X then Z.</summary>
+    public readonly Vector2 Direction;
+
+    /// <summary>How far it runs, in metres.</summary>
+    public readonly float Length;
+
+    /// <summary>Half its width, in metres.</summary>
+    public readonly float HalfWidth;
+
+    /// <summary>Seconds before it bites. Never under GD §9.1 rule 1's 0.6.</summary>
+    public readonly float ArmSeconds;
+
+    /// <summary>
+    /// Whether a tongue strikes down it when it fires: Old Croaker's lash, not a Lunger's dash
+    /// (JG-07a rule 12).
+    /// </summary>
+    public readonly bool Tongue;
+
+    public LaneArmed(
+        int id,
+        Vector3 origin,
+        Vector2 direction,
+        float length,
+        float halfWidth,
+        float armSeconds,
+        bool tongue = false)
+    {
+        Id = id;
+        Origin = origin;
+        Direction = direction;
+        Length = length;
+        HalfWidth = halfWidth;
+        ArmSeconds = armSeconds;
+        Tongue = tongue;
+    }
+}
+
+/// <summary>The arm is over: whoever was standing in the lane has just been hurt.</summary>
+/// <remarks>Published whether or not anyone was inside, for <see cref="FissureFired"/>'s reason.</remarks>
+public readonly struct LaneFired
+{
+    /// <summary>Which lane — the id <see cref="LaneArmed"/> named.</summary>
+    public readonly int Id;
+
+    public LaneFired(int id)
+    {
+        Id = id;
+    }
+}
+
+/// <summary>The lane has closed and the ground is ordinary again.</summary>
+public readonly struct LaneClosed
+{
+    /// <summary>Which lane — the id <see cref="LaneArmed"/> named.</summary>
+    public readonly int Id;
+
+    public LaneClosed(int id)
     {
         Id = id;
     }

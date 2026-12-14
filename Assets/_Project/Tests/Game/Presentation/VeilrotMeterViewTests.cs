@@ -71,11 +71,19 @@ public sealed class VeilrotMeterViewTests
     private HudPresenter _presenter;
     private VeilrotMeterView _meter;
 
+    /// <summary>Whether the fixture's mode has the meter. On, but for the RS-05b rows.</summary>
+    private bool _hasVeilrot;
+
+    /// <summary>Whether the fixture's mode has the Sanctum. On, but for the RS-05d rows.</summary>
+    private bool _hasSanctum;
+
     private readonly List<GameObject> _spawned = new List<GameObject>();
 
     [SetUp]
     public void CreateWorld()
     {
+        _hasVeilrot = true;
+        _hasSanctum = true;
         _hub = new DomainEventHub();
         _random = new FixedRandom(11, Alternating(8_192));
         _clock = new FixedClock(Instant);
@@ -391,7 +399,10 @@ public sealed class VeilrotMeterViewTests
         float pxPerDp = StickShaper.PixelsPerDp(Screen.dpi);
 
         Assert.That(at1.height, Is.EqualTo(160f * pxPerDp).Within(1e-2f));
-        Assert.That(at1.inset, Is.EqualTo(68f * pxPerDp).Within(1e-2f));
+
+        // 16 dp in since UI-01d rule 8, at the head of the column under the boss band's row: the
+        // 68 dp place left of the pause icon it held from M6-03b is the stage chip's now.
+        Assert.That(at1.inset, Is.EqualTo(16f * pxPerDp).Within(1e-2f));
     }
 
     [Test]
@@ -548,9 +559,8 @@ public sealed class VeilrotMeterViewTests
         // On top of everything M4-04 left.
         Assert.That(prefab.GetComponentInChildren<BossBarView>(true), Is.Not.Null, "BossBarView is gone.");
         Assert.That(prefab.GetComponentInChildren<XpBarView>(true), Is.Not.Null, "XpBarView is gone.");
-        Assert.That(prefab.GetComponentInChildren<AutoCastRow>(true), Is.Not.Null, "AutoCastRow is gone.");
-        Assert.That(prefab.GetComponentInChildren<OverflowToast>(true), Is.Not.Null, "OverflowToast is gone.");
-        Assert.That(prefab.GetComponentInChildren<SkillBarPresenter>(true), Is.Not.Null, "SkillBarPresenter is gone.");
+        Assert.That(prefab.GetComponentInChildren<SkillArc>(true), Is.Not.Null, "SkillArc is gone.");
+        Assert.That(prefab.GetComponentInChildren<SkillArc>(true), Is.Not.Null, "SkillArc is gone.");
     }
 
     // ---- Guard rows ----------------------------------------------------------------------------
@@ -577,7 +587,7 @@ public sealed class VeilrotMeterViewTests
         _presenter = _hud.GetComponent<HudPresenter>();
         _presenter.Construct(_hub, _session, Passthrough());
 
-        // SkillBarPresenter's bargain: an undressed readout is a silent readout, not a stopped run.
+        // SkillArc's bargain: an undressed readout is a silent readout, not a stopped run.
         foreach (string field in new[] { "_meter", "_essenceText", "_essenceLabel", "_veilrotLabel", "_claimedLabel" })
         {
             SetPrivate(_presenter, field, null);
@@ -592,6 +602,54 @@ public sealed class VeilrotMeterViewTests
                 _hub.Publish(new ClaimingBegan(100f));
             },
             Throws.Nothing);
+    }
+
+    // ---- RS-05b rule 1: a run without the meter does not draw it ------------------------------------
+
+    [Test]
+    public void Hud_HidesTheMeterInARunWithoutIt()
+    {
+        _hasVeilrot = false;
+
+        BuildHud();
+
+        Assert.That(_meter.gameObject.activeSelf, Is.False, "the meter was drawn in a run without it.");
+        Assert.That(Label("_veilrotLabel").gameObject.activeSelf, Is.False, "its caption was drawn.");
+        Assert.That(ClaimedLabel().gameObject.activeSelf, Is.False);
+        Assert.That(EssenceText().gameObject.activeSelf, Is.True, "the Essence counter went with it.");
+    }
+
+    [Test]
+    public void Hud_ShowsTheMeterInARunWithIt()
+    {
+        BuildHud();
+
+        Assert.That(_meter.gameObject.activeSelf, Is.True);
+        Assert.That(Label("_veilrotLabel").gameObject.activeSelf, Is.True);
+        Assert.That(ClaimedLabel().gameObject.activeSelf, Is.False, "the Claiming's word before a Claiming.");
+    }
+
+    // ---- RS-05d rule 3: a run without the Sanctum draws no Essence ----------------------------------
+
+    [Test]
+    public void Hud_HidesTheEssenceCounterInARunWithoutTheSanctum()
+    {
+        _hasSanctum = false;
+
+        BuildHud();
+
+        Assert.That(EssenceText().gameObject.activeSelf, Is.False, "Essence was drawn with nothing to spend it on.");
+        Assert.That(Label("_essenceLabel").gameObject.activeSelf, Is.False, "its word was drawn.");
+        Assert.That(_meter.gameObject.activeSelf, Is.True, "the meter went with it.");
+    }
+
+    [Test]
+    public void Hud_ShowsTheEssenceCounterInARunWithTheSanctum()
+    {
+        BuildHud();
+
+        Assert.That(EssenceText().gameObject.activeSelf, Is.True);
+        Assert.That(Label("_essenceLabel").gameObject.activeSelf, Is.True);
     }
 
     [Test]
@@ -663,7 +721,7 @@ public sealed class VeilrotMeterViewTests
 
     private void CreateRun()
     {
-        var catalog = new ContentCatalog(new[] { Oathbound() }, new[] { Husk() }, new[] { Mode() });
+        var catalog = new ContentCatalog(new[] { Oathbound() }, new[] { Husk() }, new[] { Mode(_hasVeilrot, _hasSanctum) });
 
         _session = new RunSession(
             catalog,
@@ -805,7 +863,7 @@ public sealed class VeilrotMeterViewTests
         aggroRange: 30f,
         behaviour: EnemyBehaviourKind.Static);
 
-    private static ModeSpec Mode()
+    private static ModeSpec Mode(bool hasVeilrot = true, bool hasSanctum = true)
     {
         var scaling = new ScalingSpec(
             new BudgetCurve(20f, 6f, 0.04f),
@@ -824,7 +882,9 @@ public sealed class VeilrotMeterViewTests
             scaling,
             new XpCurve(20f, 12f, 1.4f),
             new[] { new RosterEntry(new ContentId(HuskId), 1) },
-            new[] { new ContentId("arena.pillars") });
+            new[] { new ArenaEntry(new ContentId("arena.pillars")) },
+            hasVeilrot: hasVeilrot,
+            hasSanctum: hasSanctum);
     }
 
     private static float[] Alternating(int count)

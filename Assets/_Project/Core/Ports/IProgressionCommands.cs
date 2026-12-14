@@ -50,6 +50,9 @@ namespace Soulvail.Core.Ports;
 /// </remarks>
 public interface IProgressionCommands
 {
+    /// <summary>Chooses a path for this run; a closed choice or non-candidate is ignored.</summary>
+    void ChoosePath(ContentId pathId);
+
     /// <summary>
     /// Whether a pick is owed with no offer on the table and a tree to spend it on — the one
     /// question that decides whether this frame opens a level-up.
@@ -69,13 +72,12 @@ public interface IProgressionCommands
     /// Whether an offer is currently on the table — what the gate holds the pause against.
     /// </summary>
     /// <remarks>
-    /// <see langword="false"/> when no run is running, and <see langword="false"/> for an Overflow
-    /// level, which is granted silently and never puts anything on a table (M3-08a rule 7).
+    /// False when no run is running or no node is available. Points stay banked without an offer.
     /// </remarks>
     bool HasOffer { get; }
 
     /// <summary>
-    /// Draws the offer for the pick that is owed, or spends it as Overflow (CH §5.2).
+    /// Draws an offer for an owed pick when nodes are available; otherwise keeps it banked.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -113,6 +115,43 @@ public interface IProgressionCommands
     /// had fewer available nodes than that (M3-04 rule 1).
     /// </exception>
     void ChooseOffer(int index);
+
+    /// <summary>
+    /// How many nodes the player may take right now: the banked points of a mode with a free pick,
+    /// and 0 for a mode that draws, a class with no tree, or no run (UI-03a rule 3).
+    /// </summary>
+    /// <remarks>
+    /// A read, polled by the frame loop and by the badge that shows it, so it answers 0 outside a
+    /// run instead of throwing — <see cref="IsLevelUpPending"/>'s reasoning.
+    /// </remarks>
+    int SkillPoints { get; }
+
+    /// <summary>
+    /// Spends one banked point on <paramref name="id"/>, a node the tree has open — no draw, no
+    /// offer (UI-03a rule 4).
+    /// </summary>
+    /// <remarks>
+    /// A <c>ContentId</c> rather than a card position, for <see cref="ChooseSplash"/>'s reason: the
+    /// tree screen is a map of nodes, not three cards repainted in place. Core takes the node, then
+    /// spends the point, then tells the runner about an Active (<see cref="ChooseOffer"/>'s order).
+    /// </remarks>
+    /// <exception cref="System.InvalidOperationException">
+    /// No run is running, the mode has no free pick, no point is banked, or the tree refuses the node
+    /// — locked, already taken or banished. A refused node leaves the point where it was.
+    /// </exception>
+    /// <exception cref="System.Collections.Generic.KeyNotFoundException">
+    /// <paramref name="id"/> is not a node of this run's tree.
+    /// </exception>
+    void TakeNode(ContentId id);
+
+    /// <summary>
+    /// Leaves unspent points banked, including when the tree is full (LV-02c).
+    /// </summary>
+    /// <remarks>
+    /// Called every frame the frame loop sees a banked point in free-pick mode.
+    /// This is a no-op, including when no run is running.
+    /// </remarks>
+    void SettleFullTree();
 
     /// <summary>
     /// Whether CH §5.4's half-tree moment is owed with nothing else on the table — the one question

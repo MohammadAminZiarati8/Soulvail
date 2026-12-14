@@ -54,6 +54,26 @@ public sealed class EnemyDefinitionTests
         _created.Clear();
     }
 
+    [TestCase(0f, false)]
+    [TestCase(8f, true)]
+    public void Definition_ShamanBlock_BuildsASpecOnlyWithAnAura(float aura, bool exists)
+    {
+        EnemyDefinition definition = NewDefinition("Healer");
+        string[] fields = { "_shamanAuraRadius", "_shamanPulseInterval", "_shamanCastSeconds", "_shamanHealFraction",
+            "_shamanHasteFraction", "_shamanHasteSeconds", "_shamanHoldDistance", "_shamanBehindDistance",
+            "_shamanFleeDistance", "_shamanFleeSeconds", "_shamanFleeSpeedMultiplier" };
+        float[] values = { aura, 3, .6f, .1f, .25f, 3.5f, 11, 2.5f, 4, 1.2f, 1.4f };
+        for (int i = 0; i < fields.Length; i++)
+        { SetFloat(definition, fields[i], values[i]); }
+        ShamanSpec spec = definition.ToSpec().Shaman;
+        Assert.That(spec != null, Is.EqualTo(exists));
+        if (!exists)
+        { return; }
+        Assert.That(new[] { spec.AuraRadius, spec.PulseInterval, spec.CastSeconds, spec.HealFraction,
+            spec.HasteFraction, spec.HasteSeconds, spec.HoldDistance, spec.BehindDistance,
+            spec.FleeDistance, spec.FleeSeconds, spec.FleeSpeedMultiplier }, Is.EqualTo(values));
+    }
+
     [Test]
     public void Husk_ToSpec_MatchesGameDesign()
     {
@@ -132,19 +152,20 @@ public sealed class EnemyDefinitionTests
         // M2-04: it initialises to 4 and ships 4, so the row above cannot tell a bound key from a
         // misspelled one.
         //
-        // ForceReserializeAssets drops keys matching no field, so a reserialise that changes the
-        // file is a key that did not bind. Comparing the text either side is the assertion — and it
-        // leaves no diff behind when it passes, which a bare reserialise would not (M1-03).
+        // Reserializing drops unbound keys and can add defaults for newly introduced fields.
+        // Require every authored line to survive, then restore the asset if Unity rewrote it.
+        byte[] original = System.IO.File.ReadAllBytes(HuskPath);
         string before = System.IO.File.ReadAllText(HuskPath);
-
         AssetDatabase.ForceReserializeAssets(new[] { HuskPath });
-
         string after = System.IO.File.ReadAllText(HuskPath);
 
-        Assert.That(after, Is.EqualTo(before),
-            "Reserialising Husk.asset changed it, which means at least one of its YAML keys " +
-            "matches no field on EnemyDefinition and was dropped. Compare the two and fix the " +
-            "name — a dropped key reads as a field quietly holding its C# initialiser.");
+        if (!string.Equals(before, after, StringComparison.Ordinal))
+        {
+            System.IO.File.WriteAllBytes(HuskPath, original);
+        }
+
+        Assert.That(before.Split('\n'), Is.SubsetOf(after.Split('\n')),
+            "Reserialising Husk.asset removed or changed authored YAML. Check that every key binds.");
     }
 
     [Test]
@@ -199,6 +220,165 @@ public sealed class EnemyDefinitionTests
                 $"{path} repeats the id '{spec.Id.Value}'. Two archetypes under one id means the " +
                 "catalog refuses to build at all — ContentCatalog throws on a duplicate.");
         }
+    }
+
+    [Test]
+    public void Definition_LungeBlock_BuildsALungeSpecOnlyWithARange()
+    {
+        // JG-07d rule 1: the range is the switch, as the standoff and the blast radius are. A
+        // Chaser with a lunge block and no range carries no LungeSpec, whatever the other four say.
+        EnemyDefinition lunger = NewDefinition("Lunger");
+        SetFloat(lunger, "_lungeRange", 9f);
+        SetFloat(lunger, "_lungeLength", 12f);
+        SetFloat(lunger, "_lungeSpeed", 24f);
+        SetFloat(lunger, "_lungeHalfWidth", 0.6f);
+        SetFloat(lunger, "_lungeCooldown", 2f);
+
+        LungeSpec lunge = lunger.ToSpec().Lunge;
+
+        Assert.That(lunge, Is.Not.Null);
+        Assert.That((lunge.Range, lunge.Length, lunge.Speed, lunge.HalfWidth, lunge.Cooldown), Is.EqualTo((9f, 12f, 24f, 0.6f, 2f)));
+
+        EnemyDefinition walker = NewDefinition("Walker");
+        SetFloat(walker, "_lungeLength", 12f);
+        SetFloat(walker, "_lungeSpeed", 24f);
+
+        Assert.That(walker.ToSpec().Lunge, Is.Null);
+    }
+
+    [Test]
+    public void Definition_BulwarkBlock_BuildsASpecOnlyWithAnArc()
+    {
+        EnemyDefinition definition = NewDefinition("Shielded");
+        SetFloat(definition, "_shieldHalfArc", 60f);
+        SetFloat(definition, "_shieldTurnRate", 75f);
+        SetFloat(definition, "_shieldWalkCone", 45f);
+
+        BulwarkSpec bulwark = definition.ToSpec().Bulwark;
+
+        Assert.That(bulwark, Is.Not.Null);
+        Assert.That((bulwark.ShieldHalfArcDegrees, bulwark.TurnRateDegrees, bulwark.WalkConeDegrees),
+            Is.EqualTo((60f, 75f, 45f)));
+
+        SetFloat(definition, "_shieldHalfArc", 0f);
+        Assert.That(definition.ToSpec().Bulwark, Is.Null);
+    }
+
+    [Test]
+    public void Definition_LeapBlock_BuildsASpecOnlyWithAMinRange()
+    {
+        // JG-21f: a block is built only when its first field is above 0.
+        EnemyDefinition leaper = NewDefinition("Leaper");
+        string[] fields = { "_leapMinRange", "_leapMaxRange", "_leapCrouchSeconds", "_leapAirSeconds",
+            "_leapRadius", "_leapDamageMultiplier", "_leapCooldown" };
+        float[] values = { 4f, 9f, 0.6f, 0.5f, 1.6f, 1.5f, 4f };
+        for (int i = 0; i < fields.Length; i++)
+        { SetFloat(leaper, fields[i], values[i]); }
+
+        LeapSpec leap = leaper.ToSpec().Leap;
+
+        Assert.That(leap, Is.Not.Null);
+        Assert.That(new[] { leap.MinRange, leap.MaxRange, leap.CrouchSeconds, leap.AirSeconds, leap.Radius,
+            leap.DamageMultiplier, leap.Cooldown }, Is.EqualTo(values));
+
+        SetFloat(leaper, "_leapMinRange", 0f);
+        Assert.That(leaper.ToSpec().Leap, Is.Null);
+    }
+
+    [Test]
+    public void Definition_PackBlock_BuildsASpecOnlyWithAPartnerRadius()
+    {
+        EnemyDefinition hunter = NewDefinition("Hunter");
+        SetFloat(hunter, "_packPartnerRadius", 16f);
+        SetFloat(hunter, "_packFlankAngleDegrees", 90f);
+        SetFloat(hunter, "_packFlankTimeout", 3f);
+
+        PackSpec pack = hunter.ToSpec().Pack;
+
+        Assert.That(pack, Is.Not.Null);
+        Assert.That((pack.PartnerRadius, pack.FlankAngleDegrees, pack.FlankTimeout), Is.EqualTo((16f, 90f, 3f)));
+
+        SetFloat(hunter, "_packPartnerRadius", 0f);
+        Assert.That(hunter.ToSpec().Pack, Is.Null);
+    }
+
+    [Test]
+    public void Definition_StalkerBlock_BuildsOnlyWithADistance()
+    {
+        // JG-22d: the stalker block is built only when its behind distance is above 0.
+        EnemyDefinition stalker = NewDefinition("Lurker");
+        string[] fields = { "_stalkerBehindDistance", "_stalkerCloakDelay", "_stalkerStrikeRange",
+            "_stalkerBehindAngleDegrees", "_stalkerStrikeLength", "_stalkerStrikeSpeed",
+            "_stalkerStrikeHalfWidth", "_stalkerRevealSeconds", "_stalkerStrikeCooldown" };
+        float[] values = { 3f, 0.4f, 4f, 110f, 5f, 18f, 0.6f, 1.5f, 3f };
+        for (int i = 0; i < fields.Length; i++)
+        { SetFloat(stalker, fields[i], values[i]); }
+
+        StalkerSpec spec = stalker.ToSpec().Stalker;
+
+        Assert.That(spec, Is.Not.Null);
+        Assert.That(new[] { spec.BehindDistance, spec.CloakDelay, spec.StrikeRange, spec.BehindAngleDegrees,
+            spec.StrikeLength, spec.StrikeSpeed, spec.StrikeHalfWidth, spec.RevealSeconds,
+            spec.StrikeCooldown }, Is.EqualTo(values));
+
+        SetFloat(stalker, "_stalkerBehindDistance", 0f);
+        Assert.That(stalker.ToSpec().Stalker, Is.Null);
+    }
+
+    [Test]
+    public void Definition_WeaverBlock_BuildsOnlyWithAWall()
+    {
+        // JG-24d rule 1: the weaver block is built only when its wall length is above 0.
+        EnemyDefinition weaver = NewDefinition("Weaver");
+        string[] fields = { "_weaverHoldDistance", "_weaverCastRange", "_weaverCastInterval",
+            "_weaverCastSeconds", "_weaverWallLength", "_weaverWallHalfWidth", "_weaverArmSeconds",
+            "_weaverStandSeconds", "_weaverBeyondDistance" };
+        float[] values = { 10f, 14f, 5f, 0.8f, 5f, 0.4f, 0.9f, 5f, 2.5f };
+        for (int i = 0; i < fields.Length; i++)
+        { SetFloat(weaver, fields[i], values[i]); }
+        SetInt(weaver, "_weaverMaxWalls", 2);
+
+        ThornweaverSpec spec = weaver.ToSpec().Thornweaver;
+
+        Assert.That(spec, Is.Not.Null);
+        Assert.That(new[] { spec.HoldDistance, spec.CastRange, spec.CastInterval, spec.CastSeconds,
+            spec.WallLength, spec.WallHalfWidth, spec.ArmSeconds, spec.StandSeconds, spec.BeyondDistance },
+            Is.EqualTo(values));
+        Assert.That(spec.MaxWalls, Is.EqualTo(2));
+
+        SetFloat(weaver, "_weaverWallLength", 0f);
+        Assert.That(weaver.ToSpec().Thornweaver, Is.Null);
+    }
+
+    [Test]
+    public void Definition_ProjectileCountAndSpread_ReachTheSpec()
+    {
+        EnemyDefinition thrower = NewDefinition("Thrower");
+        SetFloat(thrower, "_projectileStandoffRange", 14f);
+
+        Assert.That(thrower.ToSpec().Projectile.Count, Is.EqualTo(1), "One lob unless authored.");
+
+        SetInt(thrower, "_projectileCount", 3);
+        SetFloat(thrower, "_projectileSpread", 3f);
+        ProjectileSpec projectile = thrower.ToSpec().Projectile;
+
+        Assert.That((projectile.Count, projectile.Spread), Is.EqualTo((3, 3f)));
+    }
+
+    [Test]
+    public void Definition_ChainRadius_ReachesTheExplosion()
+    {
+        EnemyDefinition bomber = NewDefinition("Bomber");
+        SetFloat(bomber, "_explosionRadius", 2.5f);
+
+        Assert.That(bomber.ToSpec().Explosion.ChainRadius, Is.Zero, "Lights nothing unless authored.");
+
+        SetFloat(bomber, "_chainRadius", 4f);
+        Assert.That(bomber.ToSpec().Explosion.ChainRadius, Is.EqualTo(4f));
+
+        // The blast radius is still the switch: a chain with no blast builds no explosion.
+        SetFloat(bomber, "_explosionRadius", 0f);
+        Assert.That(bomber.ToSpec().Explosion, Is.Null);
     }
 
     [Test]

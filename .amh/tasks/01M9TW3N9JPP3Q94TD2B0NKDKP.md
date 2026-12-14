@@ -90,3 +90,22 @@ Add category `LongArcFlight` to both changed fixtures. Test all five learned sta
 
 ## Hints
 `AxeSystem.Remove` shifts its parallel arrays. Any additional per-slot data must move with the axe. `AxeSystem.Tick` currently treats every non-outbound pass as a return, so branch explicitly for hover. `Game/Views/AxeViews.cs` subscribes to throw, turn and catch. Preserve these payload contracts. Use the existing trace delegate and the `AxeCoverTests` wall helper. Check t1's mapped Editor invocation or the equivalent filtered TestRunnerApi execution in an open Editor and verify fresh results.
+
+## Report — attempt 1 (2026-12-14T21:28:55.914Z)
+
+- Outcome: done — verified
+- Sessions: `01a2766a-5005-79d1-b2d7-867930a3a073` · cost $4.1853 (list price)
+- Reported status: done
+- Summary: Implemented Long Arc’s learned range and independent per-axe hover. Pulses use the actual turn point, including cover interception, while preserving ordinary hit caps and return-only Cleaving Return effects. Added AxePass.Hover and AxeHoverEnded without breaking existing event consumers. All 19 focused tests passed across LongArcTests and AxeCoverTests, covering all five rank states, interception, timing, cleanup and allocations. All 163 broader regression tests passed, including AxeViewsTests. Formatting passed.
+- Changed files: `Assets/_Project/Core/Combat/AxeSystem.cs`, `Assets/_Project/Core/Events/AxeEvents.cs`, `Assets/_Project/Tests/Core/Combat/LongArcTests.cs`, `Assets/_Project/Tests/Core/Combat/LongArcTests.cs.meta`, `Assets/_Project/Tests/Core/Combat/AxeCoverTests.cs`
+- Commands run: `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Core/Combat/AxeSystem.cs Assets/_Project/Core/Events/AxeEvents.cs Assets/_Project/Tests/Core/Combat/LongArcTests.cs Assets/_Project/Tests/Core/Combat/AxeCoverTests.cs`, `Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory LongArcFlight -testResults Logs/t10-editmode.xml -logFile Logs/t10-unity.log`, `& "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.exe" -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory LongArcFlight -testResults Logs/t10-editmode.xml -logFile Logs/t10-unity.log | Out-Host`, `dotnet run --file Tools/UnityChecks.cs -- EditMode LongArcTests AxeCoverTests AxeSystemTests AxePairTests AxeHitResolverTests CleavingReturnTests MarkTests AxeViewsTests TargeterTests TargetScorerTests`, `git diff --check -- Assets`
+- Tests: 163 passed, 0 failed, 0 skipped
+- Commit message: feat(combat): implement Long Arc turning-point hover and pulses
+- Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory LongArcFlight -testResults Logs/t10-editmode.xml -logFile Logs/t10-unity.log — default PATH resolves the Unity management CLI, which rejects -batchmode. The pinned Unity 6000.3.23f1 Editor passed all 19 focused tests.
+- Verification round 0: passed
+  - ✓ dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Core/Combat/AxeSystem.cs Assets/_Project/Core/Events/AxeEvents.cs Assets/_Project/Tests/Core/Combat/LongArcTests.cs Assets/_Project/Tests/Core/Combat/AxeCoverTests.cs (exit 0, 8.2 s)
+  - ≈ Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory LongArcFlight -testResults Logs/t10-editmode.xml -logFile Logs/t10-unity.log (failed before the change too, 0.7 s)
+- Switched the lane's worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 to task/01m9tw3n9jpp3q94td2b0nkdkp.
+- Context pack: ~9638 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md); convention files inlined: 0, by path: 18.
+- `Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory LongArcFlight -testResults Logs/t10-editmode.xml -logFile Logs/t10-unity.log` failed on the work before this task's change too (`3890dbd0f5fb`): not this task's failure.
+- Commit `579cdc8cf4a2` on `phase/02-returning-axes-and-tree`: feat(combat): implement Long Arc turning-point hover and pulses.

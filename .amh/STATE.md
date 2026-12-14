@@ -1,9 +1,9 @@
 # Project state — Soulvail
 
-Written by Auto Meta Harness at 2026-12-14T21:28:27.051Z on every state change; do not edit.
+Written by Auto Meta Harness at 2026-12-14T21:42:20.519Z on every state change; do not edit.
 
-- Status: running · 0% accepted, 17.7% built (0 accepted and 29 built of 164 weight)
-- Tasks: 9 done, 1 verifying, 39 pending
+- Status: running · 0% accepted, 20.1% built (0 accepted and 33 built of 164 weight)
+- Tasks: 10 done, 1 verifying, 38 pending
 - Current phase: 1 · Establish the playable campaign and Editor baseline (0%)
 - Active phases: 2 · Improve returning throws and ranked skill inspection
 
@@ -25,15 +25,15 @@ Written by Auto Meta Harness at 2026-12-14T21:28:27.051Z on every state change; 
 
 ## Active lanes
 
-- Lane 0 (merging): Implement Long Arc's range and turning-point hover (`01M9TW3N9JPP3Q94TD2B0NKDKP`) · session `starting` · since 2026-12-14T21:28:26.967Z · touches `Assets/_Project/Core/Combat/AxeSystem.cs`, `Assets/_Project/Core/Events/AxeEvents.cs`, `Assets/_Project/Tests/Core/Combat/LongArcTests.cs`, `Assets/_Project/Tests/Core/Combat/LongArcTests.cs.meta`, `Assets/_Project/Tests/Core/Combat/AxeCoverTests.cs`
+- Lane 0 (merging): Implement Splitter's qualifying heavy pairs (`01M9TW3N9JPP3Q94TD2B0NKDKQ`) · session `starting` · since 2026-12-14T21:42:20.448Z · touches `Assets/_Project/Core/Combat/AxeSystem.cs`, `Assets/_Project/Core/Combat/Splitter.cs`, `Assets/_Project/Core/Combat/Splitter.cs.meta`, `Assets/_Project/Core/Events/AxeEvents.cs`, `Assets/_Project/Tests/Core/Combat/SplitterTests.cs`, `Assets/_Project/Tests/Core/Combat/SplitterTests.cs.meta`
 
 ## Last done
 
+- Implement Long Arc's range and turning-point hover (2026-12-14T21:28:55.355Z)
 - Resolve the merge conflict of task/01m9tw3n9jpp3q94td2b0nkdkn into phase/02-returning-axes-and-tree (2026-12-14T21:16:23.333Z)
 - Centralize qualifying axe hits and kill attribution (2026-12-14T21:09:10.240Z)
 - Define reusable Axe Master rank modifiers (2026-12-14T21:02:11.807Z)
 - Use live axe reach and actual target distance (2026-12-14T20:46:53.810Z)
-- Connect Boot and Test Start to the selected campaign (2026-12-14T20:43:47.119Z)
 
 ## Next up
 
@@ -49,4 +49,4 @@ Written by Auto Meta Harness at 2026-12-14T21:28:27.051Z on every state change; 
 
 ## Budget
 
-ChatGPT 113.2M tokens this week, 5h 94% · week 58%
+ChatGPT 117.9M tokens this week, 5h 94% · week 58%

@@ -1,11 +1,11 @@
 # Progress — Soulvail
 
-Written by Auto Meta Harness after every task (2026-12-14T21:16:31.706Z); do not edit. The Auto Meta Harness database is the source of truth.
+Written by Auto Meta Harness after every task (2026-12-14T21:29:05.147Z); do not edit. The Auto Meta Harness database is the source of truth.
 
 ## Current phase
 
 Phase 1 · Establish the playable campaign and Editor baseline — Keep both existing entry routes playable from main and establish the local verification baseline for Axe Master.
-Overall 0% accepted, 17.7% built (0 accepted and 29 built of 164 weight); tasks: 9 done, 40 pending.
+Overall 0% accepted, 20.1% built (0 accepted and 33 built of 164 weight); tasks: 10 done, 39 pending.
 
 1. Establish the playable campaign and Editor baseline — 0% (in progress)
 2. Improve returning throws and ranked skill inspection — 0% (in progress)
@@ -15,6 +15,7 @@ Overall 0% accepted, 17.7% built (0 accepted and 29 built of 164 weight); tasks:
 
 ## Recently completed
 
+- Implement Long Arc's range and turning-point hover (`mobile`, 2026-12-14): Implemented Long Arc’s learned range and independent per-axe hover. Pulses use the actual turn point, including cover interception, while preserving ordinary hit caps and return-only Cleaving Return effects. Added AxePa…
 - Resolve the merge conflict of task/01m9tw3n9jpp3q94td2b0nkdkn into phase/02-ret… (`fix`, 2026-12-14): Resolved the VS Code settings conflict by removing the lane-specific solution filename while preserving all shared settings and both branches’ gameplay changes. No conflict markers or unmerged paths remain. Formatting p…
 - Centralize qualifying axe hits and kill attribution (`mobile`, 2026-12-14): Centralized axe damage, Mark refresh, Cleaving Return and confirmed kill attribution in a run-owned AxeHitResolver. All qualifying damage uses EnemySystem.ApplyHeroDamage, with no additional XP, death queue or reward wr…
 - Define reusable Axe Master rank modifiers (`mobile`, 2026-12-14): Retained and independently verified all ten Axe Master rank modifiers. All 85 original stat ordinals remain unchanged. The new stats have zero defaults, live-instance resolution, reversible rank effects and additive rep…
@@ -28,7 +29,7 @@ Overall 0% accepted, 17.7% built (0 accepted and 29 built of 164 weight); tasks:
 ## Next tasks
 
 - Complete Beastmaster's existing hero and place selection flow (`mobile`)
-- Implement Long Arc's range and turning-point hover (`mobile`)
+- Implement Splitter's qualifying heavy pairs (`mobile`)
 - Implement Battle Rhythm's refreshable kill stacks (`mobile`)
 - Fit path previews and ranked rows into the paused tree (`mobile`)
 - Add eligible-enemy counts for Axe Master automatic casts (`mobile`)
@@ -60,6 +61,7 @@ No task has said yet how to start the product for the user to look at: the first
 - Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory AxeLiveTargeting -testResults Logs/t8-editmode.xml -logFile Logs/t8-unity.log — default PATH resolves the Un… (found by "Use live axe reach and actual target distance")
 - Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory AxeDamageResolution -testResults Logs/t9-editmode.xml -logFile Logs/t9-unity.log — default PATH resolves the… (found by "Centralize qualifying axe hits and kill attribution")
 - Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory AxeDamageResolution -testResults Logs/t9-editmode.xml -logFile Logs/t9-unity.log — default PATH resolves the… (found by "Resolve the merge conflict of task/01m9tw3n9jpp3q94td2b0nkd…")
+- Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory LongArcFlight -testResults Logs/t10-editmode.xml -logFile Logs/t10-unity.log — default PATH resolves the Uni… (found by "Implement Long Arc's range and turning-point hover")
 - Unity regenerates the lane-specific solution setting during batch tests. The generated override was removed again after verification. (from "Resolve the merge conflict of task/01m9tw3n9jpp3q94td2b0nkd…")
 - Unity logged an unrelated Burst assembly-reference error for Unity.AI.Sound during startup. Both EditMode runs completed successfully. (from "Centralize qualifying axe hits and kill attribution")
 - The pre-existing lane-specific .vscode/settings.json change was left untouched. (from "Centralize qualifying axe hits and kill attribution")

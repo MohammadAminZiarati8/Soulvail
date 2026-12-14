@@ -1,10 +1,13 @@
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using Soulvail.Core.Content;
+using Soulvail.Core.Ports;
 using Soulvail.Core.Run;
 using Soulvail.Game.Presentation;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Soulvail.Tests.Game.Presentation;
 
@@ -125,6 +128,144 @@ public sealed partial class TreeScreenTests
             OpenOnDevice(pixels, dpi, compact: false, out px);
             AssertNothingOverlaps(pixels, px);
         }
+    }
+
+    [TestCase("Ranger", "Pseudo", 568, 320, 2f, -1)]
+    [TestCase("Ranger", "English", 886, 320, 3f, -1)]
+    [TestCase("Ranger", "Pseudo", 768, 432, 2.5f, 1)]
+    [TestCase("Beastmaster", "Pseudo", 640, 320, 2f, -1)]
+    [TestCase("Beastmaster", "English", 912, 540, 1.5f, 1)]
+    public void RankedLandscape_CutoutsAndScrollKeepEveryTargetReachable(
+        string hero, string language, int width, int height, float px, int side)
+    {
+        OpenRanked(hero, 11, 10, language);
+        RectTransform safe = Safe();
+        safe.anchorMin = safe.anchorMax = safe.pivot = new Vector2(0.5f, 0.5f);
+        safe.sizeDelta = new Vector2(width, height) * px;
+        safe.anchoredPosition = new Vector2(side * 16f * px, 0f);
+        _screen.UsePixelsPerDp(px);
+        var cards = Field<PathCardsView>(_screen, "_pathCards");
+        var block = Field<TreeBlockView>(_screen, "_block");
+        var detail = Field<TreeDetailCard>(_screen, "_card");
+        var close = Field<Button>(_screen, "_close");
+        var choose = Field<Button>(cards, "_choose");
+        Canvas.ForceUpdateCanvases();
+
+        Assert.That(_screen.IsCompact, Is.True);
+        Assert.That(Contains(WorldRect(safe), WorldRect(close)), Is.True);
+        Assert.That(Contains(WorldRect(block), WorldRect(choose)), Is.True);
+        Assert.That(Contains(WorldRect(safe), WorldRect(detail)), Is.True);
+        AssertDisjoint(new List<(string, Rect)>
+        {
+            ("Close", WorldRect(close)), ("Ribbon", WorldRect(Piece("_ribbon"))),
+            ("Points", WorldRect(Piece("_pill"))), ("Block", WorldRect(block)), ("Detail", WorldRect(detail))
+        }, safe.sizeDelta);
+
+        AssertThumb(close, px);
+        AssertThumb(choose, px);
+        Assert.That(WorldRect(choose).Overlaps(WorldRect(cards.Card(0).GetComponentInParent<ScrollRect>())), Is.False);
+        for (int i = 0; i < 3; i++)
+        {
+            Button button = cards.Card(i);
+            AssertReachable(button, block, px);
+            if (!button.interactable)
+                continue;
+            Assert.That(button.transform.Find("SkillStrip").GetComponentsInChildren<Image>().Length, Is.EqualTo(6));
+            button.onClick.Invoke();
+            Assert.That(button.GetComponent<Outline>().enabled, Is.True);
+            Assert.That(Shown().Length, Is.EqualTo(9));
+            foreach (TMP_Text label in button.GetComponentsInChildren<TMP_Text>())
+            {
+                label.ForceMeshUpdate();
+                Assert.That(label.isTextTruncated, Is.False, label.text);
+                Assert.That(Contains(WorldRect(button), WorldRect(label)), Is.True, label.text);
+            }
+        }
+
+        Assert.That(block.RowCount, Is.EqualTo(5));
+        Assert.That(WorldRect(cards).Overlaps(WorldRect(Shown()[0].GetComponentInParent<ScrollRect>())), Is.False);
+        AssertReachable(cards.Card(_session.State.PathCandidates.Count - 1), block, px);
+        AssertRankedRows(block, px);
+        AssertReachable(Shown()[3], block, px);
+        Tap(Shown()[3]);
+        Assert.That(detail.LearnInteractable, Is.False);
+        cards.Confirm();
+        Assert.That(cards.gameObject.activeSelf, Is.False);
+        PathSpec path = _catalog.Path(_session.State.PathId);
+        var loc = Field<ILocalizer>(_screen, "_localizer");
+        Assert.That(Field<TMP_Text>(block, "_pathName").text, Is.EqualTo(loc.Get(path.NameKey)));
+        Assert.That(Field<TMP_Text>(block, "_pathDescription").text, Is.EqualTo(loc.Get(path.DescriptionKey)));
+        AssertRankedRows(block, px);
+        AssertReachable(Shown()[3], block, px);
+        Take(Shown()[3]);
+        Assert.That(Shown()[3].FilledPips, Is.EqualTo(1));
+        foreach (string field in new[] { "_title", "_level", "_learnLabel" })
+        {
+            var text = Field<TMP_Text>(detail, field);
+            text.ForceMeshUpdate();
+            Assert.That(text.isTextTruncated, Is.False, text.text);
+        }
+        Assert.That(Contains(WorldRect(detail), WorldRect(Field<Button>(detail, "_learn"))), Is.True);
+    }
+
+    [Test]
+    public void RankedLandscape_ShallowSafeArea_ScrollsCardsAndRowsInsidePanel()
+    {
+        OpenRanked("Beastmaster", 10, 9, "Pseudo");
+        var safe = Safe();
+        safe.anchorMin = safe.anchorMax = safe.pivot = new Vector2(0.5f, 0.5f);
+        safe.sizeDelta = new Vector2(1064f, 588f);
+        _screen.UsePixelsPerDp(2f);
+        var cards = Field<PathCardsView>(_screen, "_pathCards");
+        var block = Field<TreeBlockView>(_screen, "_block");
+        cards.Card(0).onClick.Invoke();
+        Canvas.ForceUpdateCanvases();
+        Assert.That(Field<TMP_Text[]>(cards, "_gates")[0].text, Does.Contain("11"));
+        Assert.That(cards.ChooseEnabled, Is.False);
+        for (int i = 0; i < 3; i++)
+            AssertReachable(cards.Card(i), block, 2f);
+        AssertReachable(Field<Button>(cards, "_choose"), block, 2f);
+        foreach (TreeNodeButton cell in Shown())
+            AssertReachable(cell, block, 2f);
+    }
+
+    private void AssertRankedRows(TreeBlockView block, float px)
+    {
+        TreeNodeButton[] cells = Shown();
+        Assert.That(cells.Length, Is.EqualTo(9));
+        AssertDisjoint(cells.Select(cell => (cell.Node.Value, WorldRect(cell))).ToList(), Safe().sizeDelta);
+        Assert.That(cells.Take(3).Select(c => Centre(c).x), Is.Ordered);
+        Assert.That(cells.Select(c => Centre(c).y), Is.Ordered);
+        Rect viewport = WorldRect(cells[0].GetComponentInParent<ScrollRect>());
+        foreach (TreeNodeButton cell in cells.Take(5))
+            Assert.That(Contains(viewport, WorldRect(cell)), Is.True, cell.Node.Value);
+        foreach (TreeNodeButton cell in cells)
+            AssertReachable(cell, block, px);
+    }
+
+    private static void AssertReachable(Component target, TreeBlockView block, float px)
+    {
+        var scroll = target.GetComponentsInParent<ScrollRect>().Last();
+        Rect viewport = WorldRect(scroll.viewport);
+        Assert.That(scroll.movementType, Is.EqualTo(ScrollRect.MovementType.Clamped));
+        Assert.That(scroll.GetComponent<RectMask2D>().enabled, Is.True);
+        Assert.That(Contains(WorldRect(block), viewport), Is.True);
+        float overflow = WorldRect(scroll.content).height - viewport.height;
+        if (overflow > 0.5f)
+        {
+            Assert.That(scroll.enabled, Is.True);
+            float fromTop = WorldRect(scroll.content).yMax - WorldRect(target).center.y;
+            scroll.verticalNormalizedPosition = Mathf.Clamp01(1f - (fromTop - viewport.height / 2f) / overflow);
+            Canvas.ForceUpdateCanvases();
+        }
+        Assert.That(Contains(viewport, WorldRect(target)), Is.True, target.name);
+        AssertThumb(target, px);
+    }
+
+    private static void AssertThumb(Component target, float px)
+    {
+        Rect rect = WorldRect(target);
+        Assert.That(Mathf.Min(rect.width, rect.height) / px, Is.GreaterThanOrEqualTo(ThumbDp - 0.01f), target.name);
     }
 
     private void AssertBlockCentred(Vector2 pixels, float px)

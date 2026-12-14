@@ -1,11 +1,11 @@
 # Progress — Soulvail
 
-Written by Auto Meta Harness after every task (2026-12-14T21:54:21.967Z); do not edit. The Auto Meta Harness database is the source of truth.
+Written by Auto Meta Harness after every task (2026-12-14T21:58:13.743Z); do not edit. The Auto Meta Harness database is the source of truth.
 
 ## Current phase
 
 Phase 1 · Establish the playable campaign and Editor baseline — Keep both existing entry routes playable from main and establish the local verification baseline for Axe Master.
-Overall 0% accepted, 25% built (0 accepted and 41 built of 164 weight); tasks: 12 done, 37 pending.
+Overall 0% accepted, 25.5% built (0 accepted and 42 built of 165 weight); tasks: 13 done, 37 pending.
 
 1. Establish the playable campaign and Editor baseline — 0% (in progress)
 2. Improve returning throws and ranked skill inspection — 0% (in progress)
@@ -15,6 +15,7 @@ Overall 0% accepted, 25% built (0 accepted and 41 built of 164 weight); tasks: 1
 
 ## Recently completed
 
+- Resolve the merge conflict of phase/01-scaffold into phase/02-returning-axes-an… (`fix`, 2026-12-14): Resolved the VS Code settings conflict by preserving both branches’ shared settings and removing the lane-specific solution filename. All gameplay, localization and Test Start changes remain intact. No conflict markers …
 - Implement Battle Rhythm's refreshable kill stacks (`mobile`, 2026-12-14): Implemented Battle Rhythm with confirmed axe kills, 3/4/5-stack caps, and a shared three-second refreshable timer. One additive FireRate modifier and one matching buff entry are maintained. Expiry and silent reset prese…
 - Implement Splitter's qualifying heavy pairs (`mobile`, 2026-12-14): Implemented Splitter’s three heavy-pair cadences. Both axes retain their launch multiplier through outbound hits, Long Arc hover, return and slot compaction. Upgrades preserve earned progress and trigger at most one hea…
 - Implement Long Arc's range and turning-point hover (`mobile`, 2026-12-14): Implemented Long Arc’s learned range and independent per-axe hover. Pulses use the actual turn point, including cover interception, while preserving ordinary hit caps and return-only Cleaving Return effects. Added AxePa…
@@ -24,7 +25,6 @@ Overall 0% accepted, 25% built (0 accepted and 41 built of 164 weight); tasks: 1
 - Use live axe reach and actual target distance (`mobile`, 2026-12-14): Verified the inherited implementation with Unity 6000.3.23f1. All 89 focused tests passed across AxePairTests, TargeterTests and TargetScorerTests, alongside 330 broader regression tests and formatting checks. Confirmed…
 - Connect Boot and Test Start to the selected campaign (`desktop`, 2026-12-14): Test Start now follows Menu’s eligible campaign and hero, preserves explicit place overrides, clamps stages, and prevents duplicate starts. Both campaigns deliver level 30 with 29 unspent points and no purchased nodes a…
 - Create six distinguishable Axe Master skill icons (`design`, 2026-12-14): Six original transparent 256×256 icons and their metadata are ready. Unity 6000.3.23f1 verified one usable Sprite per PNG, stable references after forced reimport, and Android ASTC 4×4 settings. All six remain distingui…
-- Author the English and pseudo-localized Axe Master vocabulary (`data`, 2026-12-14): Added 66 matching English and pseudo-localized entries covering all six Axe Master skills and 20 ranks, with accurate cumulative effects, roster descriptions, purchase states, trigger comparisons and temporary statuses.…
 
 ## Next tasks
 

@@ -80,9 +80,8 @@ namespace Soulvail.Game.Presentation
     /// underneath the cards on a stopped game, which is the family this project keeps refusing.
     /// </para>
     /// <para>
-    /// <b>No scroll and no zoom</b> (UI-03c rule 9). Three columns of at most eight tiers is a fixed
-    /// grid that fits a 9:20 safe area; cells shrink to fit their column, so the honest failure mode
-    /// is <em>small</em> rather than <em>clipped</em>, and how small is a device question.
+    /// Ranked trees use clamped scrolling inside the panel. The ordinary branch grid still fits
+    /// its columns without scrolling. Both leave the header and the detail card fixed.
     /// </para>
     /// <para>
     /// <b>Close is a button, and Android Back closes too</b> (UI-03c rule 5). Back arrives as the
@@ -198,6 +197,9 @@ namespace Soulvail.Game.Presentation
         [Tooltip("The card under the block: the selected node and its Learn button (UI-04d).")]
         [SerializeField] private TreeDetailCard _card;
 
+        [SerializeField] private TMP_Text _rankTitle;
+        [SerializeField] private TMP_Text _rankLabel;
+        [SerializeField] private TMP_Text _rankLearnLabel;
         [SerializeField] private PathCardsView _pathCards;
         [SerializeField] private CharacterDefinition _pathCharacter;
         private ContentId _previewPath;
@@ -535,6 +537,7 @@ namespace Soulvail.Game.Presentation
             }
 
             _onClosed = onClosed;
+            _previewPath = default;
             _selected = default;
 
             Draw(state);
@@ -561,7 +564,9 @@ namespace Soulvail.Game.Presentation
 
             HideScreen();
 
+            _previewPath = default;
             _selected = default;
+            _pathCards?.ResetPreview();
 
             // Only the star's own pause: a door's Menu or LevelUp is that door's to give back.
             if (_pause != null && _pause.Holder == PauseReason.Tree)
@@ -599,7 +604,8 @@ namespace Soulvail.Game.Presentation
             WritePoints(points);
 
             // Before Arrange, which reads the block's size.
-            PlaceChrome();
+            bool ranked = tree != null && _catalog.Character(state.CharacterId).PathOpensAtLevel > 0;
+            PlaceChrome(ranked);
 
             if (_emptyLabel != null)
             {
@@ -625,7 +631,7 @@ namespace Soulvail.Game.Presentation
                 return;
             }
 
-            if (_catalog.Character(state.CharacterId).PathOpensAtLevel > 0)
+            if (ranked)
             {
                 DrawRanked(state, tree);
                 return;
@@ -823,9 +829,10 @@ namespace Soulvail.Game.Presentation
             }
             bool choosing = state.PathId == default;
             ContentId pathId = choosing ? _previewPath : state.PathId;
-            if (pathId != default)
+            PathSpec path = pathId == default ? null : _catalog.Path(pathId);
+            if (path != null)
             {
-                foreach (PathSkillSpec skill in _catalog.Path(pathId).Skills)
+                foreach (PathSkillSpec skill in path.Skills)
                 {
                     _skills.Add(skill.Ranks);
                     _skillLevels.Add(skill.UnlockLevel);
@@ -837,37 +844,23 @@ namespace Soulvail.Game.Presentation
                 cell.Bind(OnCellTapped);
                 _cells.Add(cell);
             }
-            var visible = new List<TreeNodeButton>();
-            for (int i = 0; i < _cells.Count; i++)
-            {
-                if (i < _skills.Count)
-                    visible.Add(_cells[i]);
-                else
-                    _cells[i].Hide();
-            }
+            for (int i = _skills.Count; i < _cells.Count; i++)
+                _cells[i].Hide();
+
             float px = PixelsPerDp();
             CharacterSpec character = _catalog.Character(state.CharacterId);
             ContentId volley = _looks.For(character.Id).VolleyNode;
             if (volley == default && _pathCharacter != null && _pathCharacter.Id == character.Id.Value)
                 volley = _pathCharacter.ToLook().VolleyNode;
-            if (_pathCards != null)
+            _pathCards.gameObject.SetActive(choosing);
+            if (choosing)
             {
-                _pathCards.gameObject.SetActive(choosing);
-                if (choosing)
-                {
-                    var cards = (RectTransform)_pathCards.transform;
-                    cards.anchorMin = new Vector2(0f, 1f);
-                    cards.anchorMax = Vector2.one;
-                    cards.pivot = new Vector2(0.5f, 1f);
-                    cards.sizeDelta = new Vector2(-16f * px, 194f * px);
-                    cards.anchoredPosition = new Vector2(0f, -8f * px);
-                    _pathCards.Show(character, _catalog, _icons, _block.Placeholder, _localizer, state.Level,
-                        state.IsPathChoiceOpen, _previewPath, px, PreviewPath, ChoosePreview);
-                }
+                _pathCards.Show(character, _catalog, _icons, _block.Placeholder, _localizer, state.Level,
+                    state.IsPathChoiceOpen, _previewPath, px, PreviewPath, ChoosePreview);
             }
-            _block.ArrangeSkills(visible, _skillLevels, choosing ? 204f * px : 0f, px,
-                _localizer, character.NameKey);
-            _pathCards?.transform.SetAsLastSibling();
+
+            _block.ArrangeSkills(_cells, _skillLevels, px, _localizer, character.NameKey, _branchLabels,
+                choosing ? _pathCards : null, choosing ? null : path, !IsOpen || _selected == default);
             for (int i = 0; i < _skills.Count; i++)
             {
                 SkillBranchSpec skill = _skills[i];
@@ -886,8 +879,7 @@ namespace Soulvail.Game.Presentation
                 _card.Layout(px, _compact);
                 _card.Show(_catalog.Skill(next), IconOf(first.Id), status, taken, skill.TierCount,
                     state.SkillPoints > 0 && !preview, _localizer, state.IsFreePick, ranked: true, skillName: first.NameKey);
-                if (!_compact)
-                    _card.LayoutRanked(px);
+                FitRankLabels(px);
             }
             if (_selected == default)
             {
@@ -897,12 +889,27 @@ namespace Soulvail.Game.Presentation
             }
         }
 
+        // Share the compact strip's top line between the ribbon and translated rank.
+        // On narrow phones the standard ribbon would leave too little room for the count.
+        private void FitRankLabels(float px)
+        {
+            var ribbon = (RectTransform)_rankTitle.transform.parent;
+            RectTransform rank = _rankLabel.rectTransform;
+            float needed = _rankLabel.GetPreferredValues(_rankLabel.text).x + 4f * px;
+            float shift = Mathf.Clamp(needed - rank.rect.width, 0f, 60f * px);
+            ribbon.sizeDelta -= new Vector2(shift, 0f);
+            rank.offsetMin -= new Vector2(shift, 0f);
+            _rankTitle.rectTransform.offsetMin = new Vector2(16f * px, 0f);
+            _rankTitle.rectTransform.offsetMax = new Vector2(-16f * px, 0f);
+            _rankLearnLabel.fontSize = 14f * px;
+        }
+
         private void PreviewPath(int index)
         {
             if (!IsOpen || _session.State.PathId != default)
                 return;
             IReadOnlyList<ContentId> paths = _catalog.Character(_session.State.CharacterId).PathIds;
-            if (index >= paths.Count)
+            if (index < 0 || index >= paths.Count || !_catalog.TryGetPath(paths[index], out _))
                 return;
             _previewPath = paths[index];
             _selected = default;
@@ -912,7 +919,7 @@ namespace Soulvail.Game.Presentation
         private void ChoosePreview()
         {
             RunState state = _session?.State;
-            if (!IsOpen || state == null || !state.IsPathChoiceOpen || _previewPath == default)
+            if (!IsOpen || state == null || state.PathId != default || !state.IsPathChoiceOpen || _previewPath == default)
                 return;
             bool candidate = false;
             foreach (ContentId id in state.PathCandidates)
@@ -920,7 +927,11 @@ namespace Soulvail.Game.Presentation
                     candidate = true;
             if (!candidate)
                 return;
-            _progression.ChoosePath(_previewPath);
+            ContentId choice = _previewPath;
+            _previewPath = default;
+            _selected = default;
+            _pathCards.ResetPreview();
+            _progression.ChoosePath(choice);
             Draw(state);
         }
 
@@ -1031,7 +1042,7 @@ namespace Soulvail.Game.Presentation
         /// fit. Placed here so the whole screen is one unit.
         /// The columns hang from the header's bottom edge, so a cell can never run under it.
         /// </remarks>
-        private void PlaceChrome()
+        private void PlaceChrome(bool ranked)
         {
             float px = PixelsPerDp();
             Rect safeRect = _frame != null && _frame.parent is RectTransform safeArea ? safeArea.rect : default;
@@ -1042,11 +1053,11 @@ namespace Soulvail.Game.Presentation
             float margin = (_portrait ? PortraitSideDp : HeaderMarginDp) * px;
             float header = HeaderHeightDp * px;
 
-            float top = FrameTopMarginDp * px;
+            float top = (ranked ? 30f : FrameTopMarginDp) * px;
             float gap = PieceGapDp * px;
             float closeSize = CloseSizeDp * px;
-            float pillWidth = PillWidthDp * px;
-            float ribbonWidth = RibbonWidthDp * px;
+            float pillWidth = (ranked ? 96f : PillWidthDp) * px;
+            float ribbonWidth = (ranked ? Mathf.Clamp(safeRect.width / px - 174f, 160f, 208f) : RibbonWidthDp) * px;
             float ribbonHeight = RibbonHeightDp * px;
 
             // UI-04b rule 1: the frame fills the safe area less its margins.
@@ -1147,18 +1158,18 @@ namespace Soulvail.Game.Presentation
             // it (UI-04c rule 10); everything inside it is the block's to place.
             if (_block != null && _block.transform is RectTransform grid)
             {
-                float inset = margin + (ContentInsetDp * px);
+                float inset = margin + ((ranked ? CompactBottomDp : ContentInsetDp) * px);
                 float safeHeight = safeRect.height;
 
                 // A safe area too short for the block over the full card gets the compact one
                 // (UI-07d); an unmeasured one keeps the full card.
-                _compact = float.IsFinite(safeHeight) && safeHeight > 0f && safeHeight / px < CompactBelowDp;
+                _compact = ranked || float.IsFinite(safeHeight) && safeHeight > 0f && safeHeight / px < CompactBelowDp;
                 _block.Compact = _compact;
 
-                float bottom = _compact ? margin + (CompactBottomDp * px) : inset;
+                float bottom = _compact ? margin + ((ranked ? 12f : CompactBottomDp) * px) : inset;
                 float cardHeight = (_compact ? TreeDetailCard.CompactHeightDp : TreeDetailCard.HeightDp) * px;
                 float above = _compact
-                    ? bottom + cardHeight + (CompactGapDp * px)
+                    ? bottom + cardHeight + ((ranked ? PieceGapDp : CompactGapDp) * px)
                     : inset + (CardSpaceDp * px);
                 float below = _compact
                     ? top + (ribbonHeight / 2f) + (CompactTopGapDp * px)
@@ -1177,6 +1188,8 @@ namespace Soulvail.Game.Presentation
                 grid.anchorMax = Vector2.one;
                 grid.offsetMin = new Vector2(inset, above);
                 grid.offsetMax = new Vector2(-inset, -below);
+                if (ranked && grid.rect.height < 0f)
+                    grid.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 0f);
             }
         }
 

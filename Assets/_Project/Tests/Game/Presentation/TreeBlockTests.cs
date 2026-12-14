@@ -1,13 +1,24 @@
+using System;
 using System.Linq;
 using NUnit.Framework;
+using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
+using Soulvail.Core.Ports;
+using Soulvail.Core.Run;
+using Soulvail.Core.Save;
+using Soulvail.Core.Stage;
+using Soulvail.Game.Adapters;
 using Soulvail.Game.Authoring;
 using Soulvail.Game.Controls;
 using Soulvail.Game.Presentation;
+using Soulvail.Game.Composition;
+using Soulvail.Tests.Core.Fakes;
+using Soulvail.Tests.Game.Authoring;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
+using VContainer;
 
 namespace Soulvail.Tests.Game.Presentation;
 
@@ -296,6 +307,130 @@ public sealed partial class TreeScreenTests
                 Assert.That(skill.Icon.name, Is.EqualTo(icon), $"{family}{tier}.");
             }
         }
+    }
+
+    [Test]
+    public void RankedPreview_BelowGate_CannotLearnOrCommit_AndCloseClearsIt()
+    {
+        OpenRanked("Beastmaster", 10, 9);
+        var cards = Field<PathCardsView>(_screen, "_pathCards");
+        Assert.That(cards.CardText(0), Is.EqualTo("Packleader"));
+        Assert.That(cards.Card(2).interactable, Is.False);
+        Assert.That(cards.CardText(2), Is.EqualTo("Coming soon"));
+        cards.Card(0).onClick.Invoke();
+        Assert.That(Shown().Skip(3).Count(), Is.EqualTo(6));
+        Assert.That(Shown().Skip(3).All(c => c.State == NodeState.Locked && !c.IsTakeable), Is.True);
+        Assert.That(Shown()[3].LockText, Is.EqualTo("Lv 11"));
+        Take(Shown()[3]);
+        Assert.That(cards.ChooseEnabled, Is.False);
+        Field<Button>(cards, "_choose").onClick.Invoke();
+        Assert.That(_session.State.PathId, Is.EqualTo(default(ContentId)));
+        Assert.That(_session.State.SkillPoints, Is.EqualTo(9));
+        Assert.That(_session.State.TakenNodeIds, Is.Empty);
+
+        TapClose();
+        Assert.That(Field<ContentId>(_screen, "_previewPath"), Is.EqualTo(default(ContentId)));
+        _screen.Open();
+        Assert.That(_screen.Selected, Is.EqualTo(default(ContentId)));
+        Assert.That(Shown().Length, Is.EqualTo(3));
+        Assert.That(_pause.Holder, Is.EqualTo(PauseReason.Tree));
+    }
+
+    [Test]
+    public void RankedPreview_ChangingCandidateClearsInspection_FreeChoiceIsFinal()
+    {
+        OpenRanked("Ranger", 11, 0);
+        var cards = Field<PathCardsView>(_screen, "_pathCards");
+        foreach (int i in new[] { 0, 1, 2 })
+        {
+            cards.Card(i).onClick.Invoke();
+            Assert.That(_screen.Selected, Is.EqualTo(default(ContentId)));
+            Assert.That(Field<TreeDetailCard>(_screen, "_card").IsHint, Is.True);
+            Assert.That(Shown()[3].Node, Is.EqualTo(_catalog.Path(_session.State.PathCandidates[i]).Skills[0].Ranks.Tier(1)[0]));
+            Tap(Shown()[3]);
+        }
+
+        TreeNodeButton[] preview = Shown();
+        Assert.That(cards.ChooseEnabled, Is.True);
+        cards.Confirm();
+        Assert.That(Shown(), Is.EqualTo(preview));
+        Assert.That(cards.ChooseEnabled, Is.False);
+        Assert.That(_session.State.SkillPoints, Is.Zero);
+        Assert.That(_session.State.TakenNodeIds, Is.Empty);
+        cards.Card(0).onClick.Invoke();
+        cards.Confirm();
+        TapClose();
+        _screen.Open();
+        Assert.That(cards.gameObject.activeSelf, Is.False);
+        Assert.That(_session.State.PathId, Is.EqualTo(new ContentId("path.ranger.echo-archer")));
+        Assert.That(Shown(), Is.EqualTo(preview));
+    }
+
+    [Test]
+    public void RankedPreview_StaleConfirmationCannotReplaceLiveChoice()
+    {
+        OpenRanked("Ranger", 11, 10);
+        var cards = Field<PathCardsView>(_screen, "_pathCards");
+        cards.Card(0).onClick.Invoke();
+        Assert.That(cards.ChooseEnabled, Is.True);
+        ContentId choice = _session.State.PathCandidates[1];
+        _session.ChoosePath(choice);
+        cards.Confirm();
+        Assert.That(_session.State.PathId, Is.EqualTo(choice));
+        Assert.That(_session.State.SkillPoints, Is.EqualTo(10));
+        TapClose();
+        _screen.Open();
+        Assert.That(cards.gameObject.activeSelf, Is.False);
+        Assert.That(Shown()[3].Node, Is.EqualTo(_catalog.Path(choice).Skills[0].Ranks.Tier(1)[0]));
+    }
+
+    [Test]
+    public void RankedBase_AllNinePurchasesRemainAvailableAfterChoice()
+    {
+        OpenRanked("Beastmaster", 11, 10);
+        var cards = Field<PathCardsView>(_screen, "_pathCards");
+        cards.Card(0).onClick.Invoke();
+        cards.Confirm();
+        Assert.That(_session.State.SkillPoints, Is.EqualTo(10));
+        Assert.That(Shown().Skip(3).Sum(c => c.RankCount), Is.EqualTo(20));
+        Assert.That(Shown().Skip(3).All(c => c.FilledPips == 0), Is.True);
+        for (int i = 0; i < _tree.Branches.Count; i++)
+        {
+            TreeNodeButton cell = Shown()[i];
+            Assert.That(cell.Node, Is.EqualTo(_tree.Branches[i].Tier(1)[0]));
+            for (int rank = 1; rank <= 3; rank++)
+            {
+                Take(cell);
+                Assert.That(cell.FilledPips, Is.EqualTo(rank));
+                Assert.That(_session.State.TakenNodeIds, Does.Contain(_tree.Branches[i].Tier(rank)[0]));
+            }
+        }
+        Assert.That(_session.State.SkillPoints, Is.EqualTo(1));
+    }
+
+    private void OpenRanked(string hero, int level, int points, string language = "English")
+    {
+        using var boot = PackleaderPathTests.Boot();
+        _catalog = boot.Resolve<ContentCatalog>();
+        var id = new ContentId(PackleaderPathTests.Load<CharacterDefinition>($"Data/Characters/{hero}.asset").Id);
+        Assert.That(_catalog.TryGetTreeFor(id, out _tree), Is.True);
+        var mode = new ContentId("mode.jungle");
+        var random = new SeededRandom(7);
+        _session = new RunSession(_catalog, random, _hub, new RecordingIntents(),
+            new RunRecorder(random, new FixedClock(Instant), _hub), Capacity, DeviceCap, ProjectileCapacity);
+        var snapshot = new RunSnapshot(RunSnapshot.CurrentVersion, mode, id, random.Seed, 1,
+            new RandomState(101, 102, 103, 104, 105), 90f, 0f, 120f, Instant, level, 0f, points,
+            Array.Empty<ContentId>(), new ContentId[SkillRunner.MaxManualSlots], default,
+            Array.Empty<ContentId>(), Array.Empty<ContentId>(), Array.Empty<ContentId>());
+        _session.Start(new RunConfig(mode, id, random.Seed, 1, SpawnPlan.Empty, snapshot));
+        var english = AssetDatabase.LoadAssetAtPath<LocalizationTable>(EnglishPath);
+        var pseudo = PackleaderPathTests.Load<LocalizationTable>("Data/Localisation/Pseudo.asset");
+        var loc = new TableLocalizer(new[] { english, pseudo }, language == "Pseudo" ? pseudo.Locale : english.Locale);
+        _screen = Spawn(TreePath).GetComponent<TreeViewPresenter>();
+        _screen.Construct(_session, _session, _pause, _catalog, loc,
+            boot.Resolve<SkillIconBook>(), boot.Resolve<CharacterLookBook>());
+        _screen.UsePixelsPerDp(1f);
+        _screen.Open();
     }
 
     private static string TileName(TreeNodeButton cell) => Field<Image>(cell, "_tile").sprite.name;

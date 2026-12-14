@@ -96,68 +96,193 @@ namespace Soulvail.Game.Presentation
         /// <summary>Icon_Placeholder, for a skill with no icon of its own (UI-04c rule 3).</summary>
         public Sprite Placeholder => _placeholder;
 
+        // Each pane clips graphics and pointer hits to the panel. The indicator is decorative:
+        // the whole viewport, including the space between buttons, accepts a vertical drag.
+        internal sealed class RankedPane
+        {
+            private readonly ScrollRect _scroll;
+            private readonly RectTransform _indicator;
+            public RectTransform Content => _scroll.content;
+
+            public RankedPane(Transform parent, string name)
+            {
+                var view = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
+                view.transform.SetParent(parent, false);
+                view.GetComponent<Image>().color = Color.clear;
+                _scroll = view.GetComponent<ScrollRect>();
+                _scroll.viewport = (RectTransform)view.transform;
+                _scroll.horizontal = false;
+                _scroll.movementType = ScrollRect.MovementType.Clamped;
+                _scroll.content = (RectTransform)new GameObject("Content", typeof(RectTransform)).transform;
+                Content.SetParent(view.transform, false);
+
+                var bar = new GameObject("ScrollPosition", typeof(RectTransform), typeof(Image));
+                bar.transform.SetParent(view.transform, false);
+                bar.GetComponent<Image>().color = Palette.Ink;
+                bar.GetComponent<Image>().raycastTarget = false;
+                _indicator = (RectTransform)bar.transform;
+                _scroll.onValueChanged.AddListener(value => PositionIndicator(value.y));
+            }
+
+            public void Layout(Rect area, float height, float px, bool reset, bool fromBottom)
+            {
+                Place(_scroll.viewport, area.x, area.y, area.width, area.height);
+                float overflow = Mathf.Max(0f, height - area.height);
+                float offset = reset ? (fromBottom ? overflow : 0f) : Mathf.Clamp(Content.anchoredPosition.y, 0f, overflow);
+                Place(Content, 0f, -offset, area.width, Mathf.Max(height, area.height));
+                _scroll.StopMovement();
+                _scroll.scrollSensitivity = 32f * px;
+                _scroll.enabled = overflow > 0f;
+                _indicator.gameObject.SetActive(overflow > 0f);
+                if (overflow > 0f)
+                {
+                    _indicator.sizeDelta = new Vector2(3f * px, area.height * area.height / height);
+                    PositionIndicator(1f - offset / overflow);
+                }
+            }
+
+            private void PositionIndicator(float position)
+            {
+                _indicator.anchorMin = _indicator.anchorMax = _indicator.pivot = new Vector2(1f, position);
+                _indicator.anchoredPosition = Vector2.zero;
+            }
+        }
+
+        // All ranked rectangles use distances from the parent's top left.
+        internal static void Place(RectTransform rect, float left, float top, float width, float height)
+        {
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
+            rect.anchoredPosition = new Vector2(left, -top);
+            rect.sizeDelta = new Vector2(Mathf.Max(0f, width), Mathf.Max(0f, height));
+        }
+
+        private RankedPane _ranked;
+        private TMP_Text _pathName;
+        private TMP_Text _pathDescription;
+        private readonly List<int> _levels = new List<int>();
+
         /// <summary>One row per unlock level, with the class's skills below the path.</summary>
         public void ArrangeSkills(IReadOnlyList<TreeNodeButton> cells, IReadOnlyList<int> levels,
-            float topSpace, float px, ILocalizer localizer, LocKey className)
+            float px, ILocalizer localizer, LocKey className, TMP_Text[] branches,
+            PathCardsView cards, PathSpec chosen, bool reset)
         {
-            var rect = (RectTransform)transform;
-            var rows = new List<int> { 1 };
-            for (int i = 0; i < levels.Count; i++)
-                if (!rows.Contains(levels[i]))
-                    rows.Add(levels[i]);
-            rows.Sort();
-            _rowCount = rows.Count;
-            foreach (Link link in _links)
-                link.Image.gameObject.SetActive(false);
-            if (_plate != null)
-                _plate.gameObject.SetActive(false);
-            if (_panel != null)
+            if (_ranked == null)
             {
+                _ranked = new RankedPane(transform, "RankedRows");
+                _pathName = Instantiate(_rowTemplate, transform);
+                _pathDescription = Instantiate(_rowTemplate, transform);
+                _plate.gameObject.SetActive(false);
                 _panel.anchorMin = Vector2.zero;
                 _panel.anchorMax = Vector2.one;
-                _panel.offsetMin = Vector2.zero;
-                _panel.offsetMax = Vector2.zero;
-                SetBorder(_panel, PanelBorderPx, 12f * px);
+                _panel.offsetMin = _panel.offsetMax = Vector2.zero;
             }
-            float pitch = Mathf.Min(82f * px, (rect.rect.height - topSpace - 12f * px) / rows.Count);
-            float labelWidth = 46f * px;
-            float tile = Mathf.Min(60f * px, pitch - 8f * px, (rect.rect.width - labelWidth - 24f * px) / 3f);
-            while (_rows.Count < rows.Count && _rowTemplate != null)
-                _rows.Add(Instantiate(_rowTemplate, transform));
+            SetBorder(_panel, PanelBorderPx, 12f * px);
+            _levels.Clear();
+            for (int i = 0; i < levels.Count; i++)
+                if (!_levels.Contains(levels[i]))
+                    _levels.Add(levels[i]);
+            _levels.Sort();
+            _rowCount = _levels.Count;
+
+            Rect panel = ((RectTransform)transform).rect;
+            float pad = 6f * px;
+            float width = Mathf.Max(0f, panel.width - 2f * pad);
+            float height = Mathf.Max(0f, panel.height - 2f * pad);
+            // Use one surface on narrow canvases. Once confirmed, move the heading above
+            // the tree if the entire build can fit below it without scrolling.
+            float caption = 18f * px;
+            float minPitch = 56f * px;
+            bool stackedHeading = chosen != null && height >= _rowCount * minPitch + caption + 54f * px;
+            bool split = !stackedHeading && width >= 480f * px && height >= 112f * px;
+            float left = split ? Mathf.Min(width * 0.55f, width - 244f * px) : width - pad;
+            float divider = split ? left + pad : 0f;
+            float header = 0f;
+            Transform parent = split ? transform : _ranked.Content;
+            _pathName.gameObject.SetActive(chosen != null);
+            _pathDescription.gameObject.SetActive(chosen != null);
+            if (cards != null)
+            {
+                cards.transform.SetParent(parent, false);
+                header = cards.Layout(split ? pad : 0f, left, height, px, split, reset);
+            }
+            else if (chosen != null)
+            {
+                header = Heading(parent, split ? pad : 0f, left, split ? height : 0f, px, localizer, chosen);
+            }
+
+            float top = split ? 0f : header + pad;
+            var area = new Rect(pad + divider, pad, width - divider, height);
+            float pitch = Mathf.Clamp((height - top - caption) / _rowCount, minPitch, 72f * px);
+            float rowsHeight = pitch * _rowCount + caption;
+            _ranked.Layout(area, top + rowsHeight, px, reset, split);
+            float bottom = Mathf.Max(top + rowsHeight, (height + top + rowsHeight) / 2f);
+            float labelWidth = Mathf.Clamp(area.width - 172f * px, 56f * px, 100f * px);
+            float columns = Mathf.Min(270f * px, area.width - labelWidth - pad);
+            float start = Mathf.Max(0f, (area.width - columns - pad) / 2f - labelWidth);
+            float tile = Mathf.Clamp(columns / 3f - pad, 48f * px, pitch - 8f * px);
+
+            while (_rows.Count < _rowCount)
+                _rows.Add(Instantiate(_rowTemplate, _ranked.Content));
             for (int r = 0; r < _rows.Count; r++)
             {
                 TMP_Text label = _rows[r];
-                label.gameObject.SetActive(r < rows.Count);
-                if (r >= rows.Count)
+                label.gameObject.SetActive(r < _rowCount);
+                if (r >= _rowCount)
                     continue;
-                RectTransform lr = label.rectTransform;
-                lr.anchorMin = lr.anchorMax = new Vector2(0f, 0f);
-                lr.pivot = new Vector2(0f, 0.5f);
-                lr.sizeDelta = new Vector2(labelWidth, pitch);
-                lr.anchoredPosition = new Vector2(8f * px, (r + 0.5f) * pitch + 6f * px);
-                label.text = r == 0 ? localizer.Get(className) : localizer.Format(new LocKey("ui.tree.unlocks-at"), rows[r]);
-                label.fontSize = 12f * px;
+                float y = bottom - caption - (r + 0.5f) * pitch;
+                Place(label.rectTransform, start, y - pitch / 2f, labelWidth, pitch);
+                label.text = r == 0 ? localizer.Get(className) : localizer.Format(new LocKey("ui.tree.unlocks-at"), _levels[r]);
+                label.fontSize = RowTextDp * px;
                 label.alignment = TextAlignmentOptions.Center;
                 label.textWrappingMode = TextWrappingModes.Normal;
+
                 int count = 0;
                 for (int i = 0; i < levels.Count; i++)
-                    if (levels[i] == rows[r])
+                    if (levels[i] == _levels[r])
                         count++;
+                float spacing = Mathf.Min(columns / count, tile + 24f * px);
                 int column = 0;
-                for (int i = 0; i < cells.Count; i++)
+                for (int i = 0; i < levels.Count; i++)
                 {
-                    if (levels[i] != rows[r])
+                    if (levels[i] != _levels[r])
                         continue;
+                    float x = start + labelWidth + columns / 2f + (column++ - (count - 1) / 2f) * spacing;
                     var cell = (RectTransform)cells[i].transform;
-                    cell.SetParent(transform, false);
-                    cell.anchorMin = cell.anchorMax = new Vector2(0.5f, 0f);
-                    cell.pivot = new Vector2(0.5f, 0.5f);
-                    cell.sizeDelta = new Vector2(tile, tile);
-                    cell.anchoredPosition = new Vector2(labelWidth / 2f + (column++ - (count - 1) / 2f) * (tile + 8f * px),
-                        (r + 0.5f) * pitch + 6f * px);
-                    cells[i].Size(tile, 11f * px);
+                    cell.SetParent(_ranked.Content, false);
+                    Place(cell, x - tile / 2f, y - tile / 2f, tile, tile);
+                    cells[i].Size(tile, NumeralDp * px);
+                    if (r == 0)
+                    {
+                        TMP_Text branch = branches[i];
+                        branch.transform.SetParent(_ranked.Content, false);
+                        branch.gameObject.SetActive(true);
+                        branch.alignment = TextAlignmentOptions.Center;
+                        branch.fontSize = RowTextDp * px;
+                        Place(branch.rectTransform, x - spacing / 2f, bottom - caption, spacing, caption);
+                    }
                 }
             }
+        }
+
+        private float Heading(Transform parent, float inset, float width, float height, float px,
+            ILocalizer loc, PathSpec path)
+        {
+            _pathName.transform.SetParent(parent, false);
+            _pathDescription.transform.SetParent(parent, false);
+            _pathName.text = loc.Get(path.NameKey);
+            _pathName.fontSize = 20f * px;
+            _pathName.color = Palette.PlayerGhost;
+            _pathName.alignment = TextAlignmentOptions.Center;
+            _pathDescription.text = loc.Get(path.DescriptionKey);
+            _pathDescription.fontSize = 14f * px;
+            _pathDescription.alignment = TextAlignmentOptions.Center;
+            _pathDescription.textWrappingMode = TextWrappingModes.Normal;
+            float body = _pathDescription.GetPreferredValues(_pathDescription.text, width, Mathf.Infinity).y + px;
+            float title = 30f * px;
+            float y = inset + Mathf.Max(0f, (height - title - body) / 2f);
+            Place(_pathName.rectTransform, inset, y, width, title);
+            Place(_pathDescription.rectTransform, inset, y + title, width, body);
+            return title + body;
         }
 
         /// <summary>How many "LV n" labels are showing.</summary>

@@ -1038,6 +1038,9 @@ MonoBehaviour:
   _cellTemplate: {fileID: 7383040514034832149}
   _block: {fileID: 950341340779483733}
   _card: {fileID: 5007287695882082501}
+  _rankTitle: {fileID: 2695982199243350676}
+  _rankLabel: {fileID: 3270966274459354294}
+  _rankLearnLabel: {fileID: 324510582072689788}
   _pathCards: {fileID: 7632127309829324154}
   _pathCharacter: {fileID: 11400000, guid: 99cf9a2515092c846bee505b3dbaaeeb, type: 2}
   _pointsLabel: {fileID: 3531754787844597760}

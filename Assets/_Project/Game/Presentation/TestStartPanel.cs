@@ -33,7 +33,7 @@ namespace Soulvail.Game.Presentation
     /// </remarks>
     public sealed class TestStartPanel : MonoBehaviour
     {
-        /// <summary>The portrait height the panel is laid out at; it scales with the screen.</summary>
+        /// <summary>The reference height the panel is laid out at; it scales with the screen.</summary>
         private const float ReferenceHeight = 914f;
 
         [Tooltip("Untick to hide the test start. It never shows in a release build either way.")]
@@ -48,6 +48,7 @@ namespace Soulvail.Game.Presentation
         private MenuPresenter _menu;
         private TestStart _start;
         private int _modeIndex;
+        private bool _placeOverridden;
         private bool _starting;
 
         /// <summary>Whether the panel draws: the switch is on and this is a development build.</summary>
@@ -66,7 +67,7 @@ namespace Soulvail.Game.Presentation
 
         private void OnGUI()
         {
-            if (!IsShown || _start is null || _catalog.Modes.Count == 0)
+            if (!SyncSelection())
             {
                 return;
             }
@@ -74,7 +75,11 @@ namespace Soulvail.Game.Presentation
             float scale = Screen.height / ReferenceHeight;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
 
-            GUILayout.BeginArea(new Rect(8f, 8f, 270f, 105f), GUI.skin.box);
+            // The menu title sits behind the place and stage labels in landscape.
+            var area = new Rect(8f, 8f, 270f, 105f);
+            GUI.DrawTexture(area, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f,
+                new Color(0.08f, 0.1f, 0.13f, 0.94f), 0f, 4f);
+            GUILayout.BeginArea(area, GUI.skin.box);
             GUILayout.Label("Test start (dev)");
             GUILayout.BeginHorizontal();
 
@@ -92,31 +97,28 @@ namespace Soulvail.Game.Presentation
 
             GUILayout.EndHorizontal();
 
-            ModeSpec mode = _catalog.Modes[_modeIndex];
-            int last = Math.Min(mode.FinalStage, 999);
-            _stage = Math.Clamp(_stage, mode.StartingStage, last);
             GUILayout.BeginHorizontal();
 
             if (GUILayout.Button("-5", GUILayout.Width(36f)))
             {
-                _stage = Math.Max(mode.StartingStage, _stage - 5);
+                StepStage(-5);
             }
 
             if (GUILayout.Button("-", GUILayout.Width(28f)))
             {
-                _stage = Math.Max(mode.StartingStage, _stage - 1);
+                StepStage(-1);
             }
 
             GUILayout.Label("Stage " + _stage, GUILayout.Width(64f));
 
             if (GUILayout.Button("+", GUILayout.Width(28f)))
             {
-                _stage = Math.Min(last, _stage + 1);
+                StepStage(1);
             }
 
             if (GUILayout.Button("+5", GUILayout.Width(36f)))
             {
-                _stage = Math.Min(last, _stage + 5);
+                StepStage(5);
             }
 
             GUILayout.EndHorizontal();
@@ -133,10 +135,52 @@ namespace Soulvail.Game.Presentation
             GUI.matrix = Matrix4x4.identity;
         }
 
+        // Injection can precede MenuPresenter.Draw. Follow its resolved picks until a place
+        // arrow is pressed. Editing the stage alone leaves the place linked to Menu.
+        private bool SyncSelection()
+        {
+            if (!IsShown || _start is null || !_catalog.TryGetCharacter(_menu.SelectedCharacter, out _))
+            {
+                return false;
+            }
+
+            if (!_placeOverridden)
+            {
+                int index = 0;
+                while (index < _catalog.Modes.Count && _catalog.Modes[index].Id != _menu.SelectedMode)
+                {
+                    index++;
+                }
+
+                if (index == _catalog.Modes.Count)
+                {
+                    return false;
+                }
+
+                _modeIndex = index;
+            }
+
+            StepStage(0);
+            return true;
+        }
+
         private void CyclePlace(int direction)
         {
+            if (!SyncSelection())
+            {
+                return;
+            }
+
             int count = _catalog.Modes.Count;
             _modeIndex = (_modeIndex + direction + count) % count;
+            _placeOverridden = true;
+            StepStage(0);
+        }
+
+        private void StepStage(int delta)
+        {
+            ModeSpec mode = _catalog.Modes[_modeIndex];
+            _stage = Math.Clamp(_stage + delta, mode.StartingStage, Math.Min(mode.FinalStage, 999));
         }
 
         /// <summary>
@@ -145,7 +189,7 @@ namespace Soulvail.Game.Presentation
         /// <remarks><c>async void</c> for <c>MenuPresenter.Play</c>'s reason: an event handler.</remarks>
         private async void Begin()
         {
-            if (!IsShown || _starting || _start is null || _catalog.Modes.Count == 0)
+            if (_starting || !SyncSelection())
             {
                 return;
             }

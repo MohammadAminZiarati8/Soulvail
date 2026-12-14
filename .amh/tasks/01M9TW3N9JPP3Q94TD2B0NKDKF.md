@@ -97,3 +97,24 @@ The focused authoring fixture proves that both tables provide the path, 20 rank 
 
 ## Hints
 Inspect `Assets/_Project/Data/Paths/Packleader.asset`, `Assets/_Project/Data/Skills/Packleader/Howl.asset`, `Howl2.asset` in the same folder, `Assets/_Project/Core/Content/TriggerText.cs`, `Assets/_Project/Game/Controls/SkillRow.cs`, and `Assets/_Project/Tests/Game/LocalisationSweepTests.cs`. Reuse `Regenerate` and `Pseudolocalise` from the existing sweep where available. Asset references for the later rank tasks do not exist yet, so the focused fixture must validate this vocabulary independently of the future catalog wiring.
+
+## Report — attempt 2 (2026-12-14T20:37:38.706Z)
+
+- Outcome: done — verified
+- Sessions: `01a2763d-b611-7bb2-93d4-30ba448dad31` · cost $1.9871 (list price)
+- Reported status: done
+- Summary: Added 66 matching English and pseudo-localized entries covering all six Axe Master skills and 20 ranks, with accurate cumulative effects, roster descriptions, purchase states, trigger comparisons and temporary statuses. All 31 focused Unity tests and the whitespace check passed. Existing catalog entries remain unchanged. Supplemental keys for downstream use • ui.tree.current, next, unlearned, active, passive, locked, preview, learnable, insufficient-points and cost use the ui.tree. prefix and take no arguments. • ui.skills.auto and ui.skills.manual take no arguments. ui.skills.cooldown takes total seconds as {0:0.0} s. • ui.hud.battle-rhythm uses ×{0:0} {1:0.0} s with stack count first and remaining seconds second. ui.hud.axe-storm takes remaining seconds as {0:0.0} s. • trigger.eligibleEnemiesInAxeRange and trigger.eligibleEnemiesWithin2_5m each have .below and .atLeast variants. SkillRow appends the authored threshold. Hurl uses 3, Whirling Axes uses 2 and Axe Storm uses 1. • ui.classselect.locked.jungleApex takes no arguments. The existing Shard price remains separate. • Reuse ui.tree.path.rank with current rank then maximum rank, ui.tree.unlocks-at with gate level, ui.tree.points with banked points and ui.tree.path.max for MAX. Unity's generator exposed three pre-existing menu padding differences. Their original serialized values were preserved as required. Gameplay and UI wiring remain outside this task.
+- Changed files: `Assets/_Project/Data/Localisation/English.asset`, `Assets/_Project/Data/Localisation/Pseudo.asset`, `Assets/_Project/Tests/Game/Authoring/AxeMasterLocalisationTests.cs`, `Assets/_Project/Tests/Game/Authoring/AxeMasterLocalisationTests.cs.meta`
+- Commands run: `dotnet run --file Tools/UnityChecks.cs -- EditMode AxeMasterLocalisationTests`, `Unity.exe -batchmode -quit -forgetProjectPath -projectPath <lane-root> -executeMethod Soulvail.Tests.Game.LocalisationSweepTests.RegenerateFromMenu -logFile Logs/UnityChecks/ca_soulvail_zrqeqa_l5_regenerate.log`, `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/Game/Authoring/AxeMasterLocalisationTests.cs`, `git diff --check -- Assets`
+- Tests: 31 passed, 0 failed, 0 skipped
+- Commit message: feat(localisation): add Axe Master ranks and control vocabulary
+- Follow-up: Connect the new keys to the planned rank assets, trigger mappings and presentation code so the existing unused-row sweep recognizes their consumers.
+- Follow-up: The existing Pseudo entries ui.menu.continue.stage, ui.home.info and ui.home.roleInfo have padding that differs from the current generator. They were preserved because they are unrelated to Axe Master.
+- Verification round 0: passed
+  - ✓ dotnet run --file Tools/UnityChecks.cs -- EditMode AxeMasterLocalisationTests (exit 0, 35.9 s)
+  - ✓ dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/Game/Authoring/AxeMasterLocalisationTests.cs (exit 0, 2.9 s)
+- Reusing the worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-5 on task/01m9tw3n9jpp3q94td2b0nkdkf.
+- Context pack: ~11968 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions); convention files inlined: 0, by path: 5.
+- Commit `907932a97246` on `phase/01-scaffold`: feat(localisation): add Axe Master ranks and control vocabulary.
+- Changed outside `touches`: .vscode/settings.json.
+- Rules recorded in `.amh/rules.md`: R1, R2.

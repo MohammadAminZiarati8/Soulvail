@@ -14,6 +14,7 @@ using Soulvail.Tests.Core.Support;
 namespace Soulvail.Tests.Core.Effects;
 
 [TestFixture]
+[Category("AxeRankModifiers")]
 public sealed class FrenzyTests
 {
     private const int Capacity = 8;
@@ -178,7 +179,7 @@ public sealed class FrenzyTests
     [Test]
     public void PlayerStat_Ordinals_Unchanged()
     {
-        Assert.That(Enum.GetValues(typeof(PlayerStat)).Length, Is.EqualTo(85), "BT-07a appended three, BT-08 two.");
+        Assert.That(Enum.GetValues(typeof(PlayerStat)).Length, Is.EqualTo(95), "Axe Master appended ten.");
         Assert.That((int)PlayerStat.HowlHeal, Is.EqualTo(68));
         Assert.That((int)PlayerStat.HowlSeconds, Is.EqualTo(69), "Retired, kept.");
         Assert.That((int)PlayerStat.StampedeHalfWidth, Is.EqualTo(77));
@@ -186,6 +187,10 @@ public sealed class FrenzyTests
         Assert.That((int)PlayerStat.FrenzyBonus, Is.EqualTo(79));
         Assert.That((int)PlayerStat.BoarCount, Is.EqualTo(80));
         Assert.That((int)PlayerStat.SpitSlow, Is.EqualTo(82));
+        Assert.That((int)PlayerStat.SwapBarrier, Is.EqualTo(83));
+        Assert.That((int)PlayerStat.SwapBarrierShove, Is.EqualTo(84));
+        Assert.That((int)PlayerStat.LongArcHoverSeconds, Is.EqualTo(85));
+        Assert.That((int)PlayerStat.AxeStormDamageBonus, Is.EqualTo(94));
     }
 
     // ---- Fixtures ---------------------------------------------------------------------------------

@@ -43,6 +43,7 @@ namespace Soulvail.Tests.Game.Authoring;
 /// </para>
 /// </remarks>
 [TestFixture]
+[Category("AxeRankModifiers")]
 public sealed class GravecallerTreeTests
 {
     private const string SkillDir = "Assets/_Project/Data/Skills/Gravecaller";
@@ -869,26 +870,9 @@ public sealed class GravecallerTreeTests
 
     private static SkillTreeSpec LoadTree(string path) => Load<SkillTreeDefinition>(path).ToSpec();
 
-    /// <summary>
-    /// The shipped catalog: <b>all three</b> classes, their trees and all thirty-six nodes, read off
-    /// <c>Data/</c> — M6-08 added the third, because the skill sweep reads every node on disk. All,
-    /// and not the Gravecaller alone — the run rows below are as much about the trees not leaking
-    /// into each other as about any one being right.
-    /// </summary>
     private static ContentCatalog Catalog()
     {
-        var skills = new List<SkillSpec>(45);
-
-        foreach (string path in ContentValidationTests.PathsOf<SkillDefinition>())
-        {
-            var definition = AssetDatabase.LoadAssetAtPath<SkillDefinition>(path);
-
-            Assert.That(definition, Is.Not.Null, $"No SkillDefinition at {path}.");
-
-            skills.Add(definition.ToSpec());
-        }
-
-        Assert.That(skills, Has.Count.EqualTo(134), "Three twelve-node classes, nine each for Ranger and Beastmaster, 60 Ranger path ranks, and twenty Packleader ranks.");
+        IReadOnlyList<SkillSpec> skills = EmberwrightTreeTests.LoadCatalogSkills();
 
         var enemies = new List<EnemySpec>(EnemyPaths.Length);
 

@@ -67,5 +67,5 @@
         "*.sln": "*.csproj",
         "*.slnx": "*.csproj"
     },
-    "dotnet.defaultSolution": "lane-3.slnx"
+    "dotnet.defaultSolution": "lane-2.slnx"
 }

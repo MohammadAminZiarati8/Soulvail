@@ -41,11 +41,13 @@ namespace Soulvail.Tests.Game.Authoring;
 /// </para>
 /// </remarks>
 [TestFixture]
+[Category("AxeRankModifiers")]
 public sealed class EmberwrightTreeTests
 {
     private const string SkillDir = "Assets/_Project/Data/Skills/Emberwright";
     private const string EffectDir = "Assets/_Project/Data/Effects/Emberwright";
     private const string RangerEffectDir = "Assets/_Project/Data/Effects/Ranger/";
+    private const string AxeMasterDir = "Assets/_Project/Data/Skills/AxeMaster/";
 
     private const string TreePath = "Assets/_Project/Data/Trees/Emberwright.asset";
     private const string OathboundTreePath = "Assets/_Project/Data/Trees/Oathbound.asset";
@@ -620,6 +622,7 @@ public sealed class EmberwrightTreeTests
                 || path.StartsWith("Assets/_Project/Data/Skills/Marksman/", StringComparison.Ordinal)
                 || path.StartsWith("Assets/_Project/Data/Skills/Skirmisher/", StringComparison.Ordinal)
                 || path.StartsWith("Assets/_Project/Data/Skills/EchoArcher/", StringComparison.Ordinal)
+                || path.StartsWith(AxeMasterDir, StringComparison.Ordinal)
                 || path.StartsWith("Assets/_Project/Data/Effects/Beastmaster/", StringComparison.Ordinal)
                 || path.StartsWith("Assets/_Project/Data/Effects/Packleader/", StringComparison.Ordinal))
             {
@@ -642,6 +645,37 @@ public sealed class EmberwrightTreeTests
         }
 
         Assert.That(checkedAssets, Is.GreaterThan(10), "the sweep found the other two trees' effects.");
+    }
+
+    [Test]
+    public void LongArc_RangeEffectAddsOneMetrePerSourceToTheLiveWeapon()
+    {
+        var definition = Load<ModifyStatDefinition>(AxeMasterDir + "LongArcRange.asset");
+        var effect = (ModifyStat)definition.ToEffect();
+        Assert.That(effect.Stat, Is.EqualTo(PlayerStat.WeaponRange));
+        Assert.That(effect.Kind, Is.EqualTo(ModifierKind.Flat));
+        Assert.That(effect.Value, Is.EqualTo(1f));
+        Assert.That(effect.Target, Is.EqualTo(StatTarget.Player));
+
+        var events = new RecordingEvents();
+        CharacterSpec hero = Load<CharacterDefinition>("Assets/_Project/Data/Characters/Beastmaster.asset").ToSpec();
+        var combat = new PlayerCombat(hero, events, new RecordingIntents(), Capacity);
+        var motor = new PlayerMotor(hero.Movement, NVector3.UnitZ);
+        var progression = new LevelTracker(Load<ModeDefinition>(DescentPath).ToSpec().Xp, events);
+        var handler = new ModifyStatHandler(new PlayerStats(combat, motor, progression));
+        var first = new object();
+        var third = new object();
+        Stat range = combat.Weapon.Range;
+
+        Assert.That(range.Value, Is.EqualTo(8f));
+        handler.Apply(effect, first);
+        Assert.That(range.Value, Is.EqualTo(9f));
+        handler.Apply(effect, third);
+        Assert.That(range.Value, Is.EqualTo(10f));
+        handler.Remove(effect, first);
+        Assert.That(range.Value, Is.EqualTo(9f));
+        handler.Remove(effect, third);
+        Assert.That(range.Value, Is.EqualTo(8f));
     }
 
     [Test]
@@ -1079,17 +1113,29 @@ public sealed class EmberwrightTreeTests
         return spec;
     }
 
-    /// <summary>The shipped catalog: all three classes, their trees and all thirty-six nodes.</summary>
-    private static ContentCatalog Catalog()
+    // Both tree fixtures pass the entire list to ContentCatalog so duplicate IDs fail across paths.
+    internal static IReadOnlyList<SkillSpec> LoadCatalogSkills()
     {
-        var skills = new List<SkillSpec>(45);
+        IReadOnlyList<string> paths = ContentValidationTests.PathsOf<SkillDefinition>();
+        var skills = new List<SkillSpec>(paths.Count);
+        int legacyCount = 0;
 
-        foreach (string path in ContentValidationTests.PathsOf<SkillDefinition>())
+        foreach (string path in paths)
         {
             skills.Add(Load<SkillDefinition>(path).ToSpec());
+            if (!path.StartsWith(AxeMasterDir, StringComparison.Ordinal))
+            {
+                legacyCount++;
+            }
         }
 
-        Assert.That(skills, Has.Count.EqualTo(134), "Three twelve-node classes, nine each for Ranger and Beastmaster, 60 Ranger path ranks, and twenty Packleader ranks.");
+        Assert.That(legacyCount, Is.EqualTo(134), "54 base skills, 60 Ranger ranks and 20 Packleader ranks.");
+        return skills;
+    }
+
+    private static ContentCatalog Catalog()
+    {
+        IReadOnlyList<SkillSpec> skills = LoadCatalogSkills();
 
         var enemies = new List<EnemySpec>(EnemyPaths.Length);
 

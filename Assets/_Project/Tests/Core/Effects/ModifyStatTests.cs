@@ -30,6 +30,7 @@ namespace Soulvail.Tests.Core.Effects;
 /// </para>
 /// </remarks>
 [TestFixture]
+[Category("AxeRankModifiers")]
 public sealed class ModifyStatTests
 {
     private const string OathboundId = "character.oathbound";
@@ -60,14 +61,34 @@ public sealed class ModifyStatTests
         _intents = new RecordingIntents();
     }
 
+    [TestCase("skill.test.hurl", 10f, -2f, 8f)]
+    [TestCase("skill.test.whirling-axes", 12f, -3f, 9f)]
+    public void AxeMaster_CooldownUpgradeTargetsTheActiveRoot(string id, float cooldown, float delta, float expected)
+    {
+        var runner = new SkillRunner(new EffectRegistry(), Combat().Blackboard, _events);
+        var handler = new ModifySkillCooldownHandler(runner);
+        var root = new ContentId(id);
+        var trigger = new TriggerSpec(new[] { new TriggerClause(TriggerField.EnemiesInAcquireRange, TriggerComparison.AtLeast, 1f) });
+        var payload = new IEffect[] { new ModifyStat(PlayerStat.WeaponDamage, ModifierKind.Flat, 1f) };
+        runner.Add(new SkillSpec(root, new LocKey($"{id}.name"), new LocKey($"{id}.desc"),
+            SkillKind.Active, Array.Empty<IEffect>(), new ActiveSpec(cooldown, trigger, payload)));
+
+        var rank = new object();
+        var effect = new ModifySkillCooldown(root, ModifierKind.Flat, delta);
+        handler.Apply(effect, rank);
+        Assert.That(runner.EffectiveCooldownOf(0), Is.EqualTo(expected));
+        handler.Remove(effect, rank);
+        Assert.That(runner.EffectiveCooldownOf(0), Is.EqualTo(cooldown));
+    }
+
     // ---- Rule 4: the address table ---------------------------------------------------------------
 
     [Test]
     public void Stats_ResolveEveryMember()
     {
         // **Against an Emberwright since M6-08** (rule 8): it is the one class with a Kindling and a
-        // Blink, and here it carries RS-03b's volley as well, so it is the one run that answers all
-        // twenty but ContactDamage. The Oathbound's four refusals are
+        // Blink, and here it carries RS-03b's volley as well, so it answers every player address.
+        // The Oathbound's four refusals are
         // Stats_HasIsFalseForAClassWithoutTheObject's; the volley's three are asserted at the end.
         PlayerCombat combat = Ember(withVolley: true);
         PlayerMotor motor = Motor();
@@ -179,6 +200,16 @@ public sealed class ModifyStatTests
                 PlayerStat.StampedeHalfWidth => stats.StampedeHalfWidth,
                 PlayerStat.FrenzySeconds => stats.FrenzySeconds,
                 PlayerStat.FrenzyBonus => stats.FrenzyBonus,
+                PlayerStat.LongArcHoverSeconds => stats.LongArcHoverSeconds,
+                PlayerStat.LongArcHoverHits => stats.LongArcHoverHits,
+                PlayerStat.HurlDamageBonus => stats.HurlDamageBonus,
+                PlayerStat.HurlRadiusBonus => stats.HurlRadiusBonus,
+                PlayerStat.SplitterEvery => stats.SplitterEvery,
+                PlayerStat.SplitterDamageBonus => stats.SplitterDamageBonus,
+                PlayerStat.BattleRhythmMaxStacks => stats.BattleRhythmMaxStacks,
+                PlayerStat.WhirlingAxesExtraHits => stats.WhirlingAxesExtraHits,
+                PlayerStat.AxeStormExtraSeconds => stats.AxeStormExtraSeconds,
+                PlayerStat.AxeStormDamageBonus => stats.AxeStormDamageBonus,
                 PlayerStat.StormRunSeconds => stats.StormRunSeconds,
                 PlayerStat.StormRunDamage => stats.StormRunDamage,
                 _ => null,
@@ -208,7 +239,7 @@ public sealed class ModifyStatTests
             answered++;
         }
 
-        Assert.That(answered, Is.EqualTo(70), "Eighty-five members, fifteen of them reserved for other combatants.");
+        Assert.That(answered, Is.EqualTo(80), "95 members, fifteen of them reserved for other combatants.");
 
         // RS-03b rule 8: a class without a volley has none of the three, and says so both ways.
         var plain = new PlayerStats(Ember(), motor, progression);

@@ -1,9 +1,9 @@
 # Project state — Soulvail
 
-Written by Auto Meta Harness at 2026-12-14T20:46:22.821Z on every state change; do not edit.
+Written by Auto Meta Harness at 2026-12-14T21:01:41.111Z on every state change; do not edit.
 
-- Status: running · 0% accepted, 9.8% built (0 accepted and 16 built of 163 weight)
-- Tasks: 5 done, 1 verifying, 2 ready, 40 pending
+- Status: running · 0% accepted, 12.3% built (0 accepted and 20 built of 163 weight)
+- Tasks: 6 done, 1 verifying, 1 ready, 40 pending
 - Current phase: 1 · Establish the playable campaign and Editor baseline (0%)
 - Active phases: 2 · Improve returning throws and ranked skill inspection
 
@@ -25,22 +25,22 @@ Written by Auto Meta Harness at 2026-12-14T20:46:22.821Z on every state change; 
 
 ## Active lanes
 
-- Lane 2 (merging): Use live axe reach and actual target distance (`01M9TW3N9JPP3Q94TD2B0NKDKM`) · session `starting` · since 2026-12-14T20:46:22.756Z · touches `Assets/_Project/Core/Combat/PlayerCombat.cs`, `Assets/_Project/Core/Combat/Targeter.cs`, `Assets/_Project/Core/Combat/TargetScorer.cs`, `Assets/_Project/Core/Combat/AxeTargeting.cs`, `Assets/_Project/Core/Combat/AxeTargeting.cs.meta`, `Assets/_Project/Tests/Core/Combat/AxePairTests.cs`, `Assets/_Project/Tests/Core/Combat/TargeterTests.cs`, `Assets/_Project/Tests/Core/Combat/TargetScorerTests.cs`
+- Lane 1 (merging): Define reusable Axe Master rank modifiers (`01M9TW3N9JPP3Q94TD2B0NKDKK`) · session `starting` · since 2026-12-14T21:01:40.943Z · touches `Assets/_Project/Core/Effects/PlayerStat.cs`, `Assets/_Project/Data/Skills/AxeMaster.meta`, `Assets/_Project/Data/Skills/AxeMaster/LongArcRange.asset`, `Assets/_Project/Data/Skills/AxeMaster/LongArcRange.asset.meta`, `Assets/_Project/Tests/Core/Effects/PlayerStatCoverageTests.cs`, `Assets/_Project/Tests/Core/Effects/ModifyStatTests.cs`, `Assets/_Project/Tests/Game/Authoring/EmberwrightTreeTests.cs`, `Assets/_Project/Tests/Game/Authoring/GravecallerTreeTests.cs`, `Assets/_Project/Tests/Core/Effects/StatBlockTests.cs`, `Assets/_Project/Tests/Core/Effects/FrenzyTests.cs`
 
 ## Last done
 
+- Use live axe reach and actual target distance (2026-12-14T20:46:53.810Z)
 - Connect Boot and Test Start to the selected campaign (2026-12-14T20:43:47.119Z)
 - Create six distinguishable Axe Master skill icons (2026-12-14T20:40:33.593Z)
 - Author the English and pseudo-localized Axe Master vocabulary (2026-12-14T20:37:37.915Z)
 - Integrate the campaign frame and correct the Continue stage (2026-12-14T19:35:57.543Z)
-- Map the Unity project and establish the baseline (2026-12-14T19:17:27.599Z)
 
 ## Next up
 
 - Complete Beastmaster's existing hero and place selection flow (`01M9TW3N9JPP3Q94TD2B0NKDKG`)
-- Define reusable Axe Master rank modifiers (`01M9TW3N9JPP3Q94TD2B0NKDKK`)
 - Centralize qualifying axe hits and kill attribution (`01M9TW3N9JPP3Q94TD2B0NKDKN`)
 - Fit path previews and ranked rows into the paused tree (`01M9TW3N9JPP3Q94TD2B0NKDKS`)
+- Add eligible-enemy counts for Axe Master automatic casts (`01M9TW3N9JPP3Q94TD2B0NKDKZ`)
 
 ## Blockers
 
@@ -48,4 +48,4 @@ Written by Auto Meta Harness at 2026-12-14T20:46:22.821Z on every state change; 
 
 ## Budget
 
-ChatGPT 96.4M tokens this week, 5h 94% · week 58%
+ChatGPT 101.7M tokens this week, 5h 94% · week 58%

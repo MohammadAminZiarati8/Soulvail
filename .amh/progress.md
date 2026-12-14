@@ -1,11 +1,11 @@
 # Progress — Soulvail
 
-Written by Auto Meta Harness after every task (2026-12-14T20:44:58.182Z); do not edit. The Auto Meta Harness database is the source of truth.
+Written by Auto Meta Harness after every task (2026-12-14T20:57:28.939Z); do not edit. The Auto Meta Harness database is the source of truth.
 
 ## Current phase
 
 Phase 1 · Establish the playable campaign and Editor baseline — Keep both existing entry routes playable from main and establish the local verification baseline for Axe Master.
-Overall 0% accepted, 9.8% built (0 accepted and 16 built of 163 weight); tasks: 5 done, 1 running, 2 ready, 40 pending.
+Overall 0% accepted, 12.3% built (0 accepted and 20 built of 163 weight); tasks: 6 done, 2 ready, 40 pending.
 
 1. Establish the playable campaign and Editor baseline — 0% (in progress)
 2. Improve returning throws and ranked skill inspection — 0% (in progress)
@@ -15,6 +15,7 @@ Overall 0% accepted, 9.8% built (0 accepted and 16 built of 163 weight); tasks: 
 
 ## Recently completed
 
+- Use live axe reach and actual target distance (`mobile`, 2026-12-14): Verified the inherited implementation with Unity 6000.3.23f1. All 89 focused tests passed across AxePairTests, TargeterTests and TargetScorerTests, alongside 330 broader regression tests and formatting checks. Confirmed…
 - Connect Boot and Test Start to the selected campaign (`desktop`, 2026-12-14): Test Start now follows Menu’s eligible campaign and hero, preserves explicit place overrides, clamps stages, and prevents duplicate starts. Both campaigns deliver level 30 with 29 unspent points and no purchased nodes a…
 - Create six distinguishable Axe Master skill icons (`design`, 2026-12-14): Six original transparent 256×256 icons and their metadata are ready. Unity 6000.3.23f1 verified one usable Sprite per PNG, stable references after forced reimport, and Android ASTC 4×4 settings. All six remain distingui…
 - Author the English and pseudo-localized Axe Master vocabulary (`data`, 2026-12-14): Added 66 matching English and pseudo-localized entries covering all six Axe Master skills and 20 ranks, with accurate cumulative effects, roster descriptions, purchase states, trigger comparisons and temporary statuses.…
@@ -27,6 +28,7 @@ Overall 0% accepted, 9.8% built (0 accepted and 16 built of 163 weight); tasks: 
 - Define reusable Axe Master rank modifiers (`mobile`)
 - Centralize qualifying axe hits and kill attribution (`mobile`)
 - Fit path previews and ranked rows into the paused tree (`mobile`)
+- Add eligible-enemy counts for Axe Master automatic casts (`mobile`)
 
 ## How to run and test
 
@@ -52,6 +54,7 @@ No task has said yet how to start the product for the user to look at: the first
 - Failed before any change: Unity.exe -runTests -testPlatform EditMode exited 2 with 7,354 passed, 21 failed, 1 inconclusive, and 91 skipped. The failing case names are recorded in .amh/progress.md. (found by "Map the Unity project and establish the baseline")
 - Failed before any change: Unity.exe -runTests -testPlatform PlayMode exited 2 with 37 passed and 33 failed across BootSmokeTests, RangerSandboxTests, and RunBodyTests. The failing case names are recorded in .amh/progress.md. (found by "Map the Unity project and establish the baseline")
 - Failed before any change: Unity.exe -buildTarget Android -executeMethod Soulvail.Editor.Build.AndroidBuild.BuildDevelopmentApk exited 1 when IL2CPP ran out of disk space writing analytics.json. No APK was produced. (found by "Map the Unity project and establish the baseline")
+- Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory AxeLiveTargeting -testResults Logs/t8-editmode.xml -logFile Logs/t8-unity.log — default PATH resolves the Un… (found by "Use live axe reach and actual target distance")
 - Connect the new keys to the planned rank assets, trigger mappings and presentation code so the existing unused-row sweep recognizes their consumers. (from "Author the English and pseudo-localized Axe Master vocabula…")
 - The existing Pseudo entries ui.menu.continue.stage, ui.home.info and ui.home.roleInfo have padding that differs from the current generator. They were preserved because they are unrelated to Axe Maste… (from "Author the English and pseudo-localized Axe Master vocabula…")
 

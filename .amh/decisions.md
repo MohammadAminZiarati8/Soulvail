@@ -223,3 +223,9 @@ Context:
 > The harness resolves Unity to C:\Users\mazia\AppData\Local\Unity\bin\unity.exe, which rejects -batchmode before running tests. None of the ten permitted files controls executable discovery. The pinned Editor passed the original arguments with a process-local PATH adjustment, and the repository launcher independently passed all 17 tests twice.
 
 - changed task `01M9TW3N9JPP3Q94TD2B0NKDM0` "Implement Hurl's independent great axe": specMd, acceptance, evidence
+
+## 2026-12-14T23:05:30.903Z · rule · R6, set by task 01M9TW3N9JPP3Q94TD2B0NKDM1 on ChatGPT (gpt-6.3-astra)
+
+Use AxeSystem.IsWhirling to gate ordinary weapon processing while Whirling Axes owns the pair. Advance WhirlingAxesHandler.Tick(dt) once per simulated step after the player position is refreshed and before new automatic casts. Read WhirlingAxesHandler.State for the active flag, position and elapsed seconds.
+
+Why: Prevents phantom ordinary weapon cycles and keeps spin damage and presentation synchronized with simulated movement.

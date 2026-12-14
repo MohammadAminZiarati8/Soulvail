@@ -98,3 +98,10 @@ Add the NUnit category `AxeRankModifiers` to the six affected fixtures so the fo
 
 ## Hints
 Paths above are relative to `Assets/_Project/` unless explicitly rooted. Read `Game/Authoring/ModifyStatDefinition.cs`, `Core/Effects/ModifyStat.cs`, `Core/Effects/ModifySkillCooldown.cs` and `Core/Combat/Stat.cs`. The Unity asset stores the numeric enum ordinal. Copy the established serialization shape and use the real script GUID. `ContentValidationTests.PathsOf<SkillDefinition>()` scans the entire catalog. Keep a separate exact legacy count and recognize new ranks by their dedicated path, never a loose minimum count. Use t1's mapped Unity Editor executable for `Unity` in an unlocked task worktree. If working through the already-open Editor, use the same category through its TestRunnerApi and verify the fresh result. Avoid the experimental `unity command run_tests` route.
+
+## Report — attempt 1 (2026-12-14T20:27:12.063Z)
+
+- Outcome: interrupted — paused by the budget during the session (limit hit: ChatGPT usage limit reached)
+- Sessions: `01a2763a-c90c-7c90-a37f-4282949f43ea` · cost $0.3869 (list price)
+- Reusing the worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-2 on task/01m9tw3n9jpp3q94td2b0nkdkk.
+- Context pack: ~10168 tokens (trimmed: progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, claude_md); convention files inlined: 0, by path: 18.

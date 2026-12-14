@@ -101,3 +101,17 @@ The technology decision is revised (round 3); changed: Repository and developmen
 در این نشست به سورس قابل‌ویرایش موتور Auto Meta Harness و محیط اجرای تست آن دسترسی ندارم. دسترسی این نشست به مخزن Soulvail فقط خواندنی است. بنابراین علت خطای `invalid_output` را در موتور تأیید نکرده‌ام، اصلاحی انجام نشده و تستی اجرا نشده است.
 
 هیچ تغییری در سورس بازی، مستندات، نیازمندی‌ها، تصمیم فناوری یا پرامپت‌های Soulvail انجام نشده و این گزارش وارد برنامهٔ توسعهٔ بازی نمی‌شود.
+
+## Session "ادامهٔ خودکار کار بدون حضور" with ChatGPT — started 2026-12-14T20:31:14.944Z
+
+### The user — 2026-12-14T20:31:14.944Z → reply
+
+> راهی هست ک من همه ی دسترسی ها و مجوزهایی ک نیاز داری رو بهت بدم و خودم بروم؟
+
+### ChatGPT — 2026-12-14T20:31:50.609Z
+
+بله، همین الان می‌تونی بری. Soulvail در حال اجراست و در تب «Overview»، بخش «Needs you»، و تب «Approvals» چیزی منتظر تو نیست.
+
+اگر می‌خوای ChatGPT برای کارهای معمول کمتر منتظر تأییدت بمونه، در «Settings» نوار کناری، از «Permissions» → «What the AI may do» گزینهٔ «Full access» رو برای ChatGPT انتخاب کن، اگر از قبل انتخاب نشده. محدودیت‌های ایمنی همچنان اعمال می‌شن.
+
+اگر کامپیوتر رو روشن می‌ذاری، در «Settings» → «General» می‌تونی «Keep the computer awake while a project's tasks run» و «Wake the computer when a waiting project may continue» رو روشن کنی. اگر اجرا به سقف مصرف برسه، بعد از بازنشانی سقف خودش ادامه می‌ده.

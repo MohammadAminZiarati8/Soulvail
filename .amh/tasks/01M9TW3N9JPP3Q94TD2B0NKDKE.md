@@ -105,3 +105,10 @@ The focused EditMode fixture demonstrates that initialization follows the resolv
 
 ## Hints
 Read `Assets/_Project/Game/Presentation/TestStartPanel.cs`, `Assets/_Project/Game/Presentation/MenuPresenter.cs`, `Assets/_Project/Core/Save/TestStart.cs`, `Assets/_Project/Tests/Core/Save/TestStartTests.cs` and `Assets/_Project/Tests/Game/Presentation/HomeScreenTests.cs`. `_modeIndex` currently defaults to zero. `SelectedMode` and `SelectedCharacter` are assigned in `MenuPresenter.Draw`, so `Construct` alone may be too early. Keep the existing development catalog options and avoid hardcoded campaign indexes. Exercise extracted private selection logic through the project's existing test patterns without exposing a production cheat API.
+
+## Report — attempt 1 (2026-12-14T20:27:15.679Z)
+
+- Outcome: interrupted — paused by the budget during the session (limit hit: ChatGPT usage limit reached)
+- Sessions: `01a2763a-bb5b-7401-85ab-b70901a03ee7` · cost $0.4493 (list price)
+- Reusing the worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 on task/01m9tw3n9jpp3q94td2b0nkdke.
+- Context pack: ~10435 tokens (trimmed: progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, claude_md); convention files inlined: 0, by path: 18.

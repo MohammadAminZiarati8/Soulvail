@@ -87,3 +87,10 @@ Apply NUnit category `AxeDamageResolution` to the two changed fixtures. Verify l
 
 ## Hints
 Read `Assets/_Project/Core/Ai/EnemySystem.cs` around `ApplyHeroDamage`, `ResolveDamage`, `Mark`, `Slow`, `SpawnSummon` and `DrainXp`. `Core/Combat/DamageResult.cs` exposes `Applied`, `Blocked` and `Killed`. See `Core/Ai/PetSystem.cs` for `FindQuarry` and `Tests/Core/Ai/MarkTests.cs`, `Tests/Core/Combat/AxeSystemTests.cs` for existing contracts. Use `SilentEvents` or preallocated test doubles for allocation measurements. Keep the event structs in `Core/Events/AxeEvents.cs` unchanged here so later flight work can extend them separately. Run the mapped Editor executable in an unlocked worktree or use the equivalent filtered TestRunnerApi submission for an open Editor.
+
+## Report — attempt 1 (2026-12-14T20:35:06.551Z)
+
+- Outcome: interrupted — paused by the budget during the session (openai:five_hour at 99% >= 99%)
+- Sessions: `01a2763d-4b25-70a2-8e52-0935f39eace3` · cost $2.1321 (list price)
+- Reusing the worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-4 on task/01m9tw3n9jpp3q94td2b0nkdkn.
+- Context pack: ~10072 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, claude_md); convention files inlined: 0, by path: 18.

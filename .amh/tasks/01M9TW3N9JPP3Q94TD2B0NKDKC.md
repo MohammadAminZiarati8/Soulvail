@@ -85,3 +85,23 @@ The automated commands verify the main reference and the launcher's local Editor
 
 ## Hints
 Read `README.md`, `Docs/Workflow.md` §2–3, `Docs/Traps.md`, `Assets/_Project/Editor/Build/AndroidBuild.cs` and `Assets/_Project/Tests/PlayMode/Support/SaveShelter.cs`. The open Editor can run `TestRunnerApi` through Unity MCP. Never use `unity command run_tests` or open a second Editor against a locked project. Use the harness's unlocked working copy for batch tests. Avoid confusing the Unity beta CLI with the versioned Editor executable. Do not commit generated project files, logs, test XML or APKs.
+
+## Report — attempt 1 (2026-12-14T19:17:28.097Z)
+
+- Outcome: done — verified
+- Sessions: `01a275e2-e155-77e2-b8e5-a510cd293f7a` · cost $1.9140 (list price)
+- Reported status: done
+- Summary: Mapped Soulvail at main revision dc415e77, recorded the pre-change baseline, and updated CLAUDE.md with the approved entry points, technology choices, directives, and precedence. The launcher passed 24 focused EditMode tests and 10 focused PlayMode tests on Windows. Temporary probes verified that it rejects empty, stale, and missing results. The full baseline recorded 21 EditMode failures, one inconclusive EditMode test, and 33 PlayMode failures. The development APK build failed when IL2CPP ran out of disk space. The initial licensing interruption was recovered, and fresh results were captured for both suites. Existing game code, assets, project settings, player saves, and prior build artifacts were preserved.
+- Changed files: `.amh/context/repo-map.md`, `.amh/progress.md`, `CLAUDE.md`, `Tools/UnityChecks.cs`
+- Commands run: `git rev-parse --verify refs/heads/main`, `Unity.exe -batchmode -forgetProjectPath -projectPath <lane> -runTests -testPlatform EditMode -testResults <fresh EditMode.xml> -logFile <EditMode.log>`, `Unity.exe -batchmode -forgetProjectPath -projectPath <lane> -runTests -testPlatform PlayMode -testResults <fresh PlayMode.xml> -logFile <PlayMode.log>`, `Unity.exe -batchmode -forgetProjectPath -projectPath <lane> -quit -buildTarget Android -executeMethod Soulvail.Editor.Build.AndroidBuild.BuildDevelopmentApk -logFile <fresh Android log>`, `dotnet run --file Tools/UnityChecks.cs -- --check`, `dotnet run --file Tools/UnityChecks.cs -- --check PlayMode SaveShelterTests`, `dotnet run --file Tools/UnityChecks.cs -- EditMode AxePairTests Soulvail.Tests.Game.Authoring.PackleaderPathTests`, `dotnet run --file Tools/UnityChecks.cs -- PlayMode SaveShelterTests`, `dotnet format whitespace --folder --verify-no-changes --include Tools/UnityChecks.cs`, `dotnet build <temporary UnityFixtureShim.cs> --output <temporary editor-shim>`, `Exercised the launcher with a temporary Editor stand-in across ten result and argument scenarios`, `git diff --check`
+- Tests: 10 passed, 0 failed, 0 skipped
+- Commit message: chore(onboarding): map Unity project and capture baseline
+- Failed before any change: Unity.exe -runTests -testPlatform EditMode exited 2 with 7,354 passed, 21 failed, 1 inconclusive, and 91 skipped. The failing case names are recorded in .amh/progress.md.
+- Failed before any change: Unity.exe -runTests -testPlatform PlayMode exited 2 with 37 passed and 33 failed across BootSmokeTests, RangerSandboxTests, and RunBodyTests. The failing case names are recorded in .amh/progress.md.
+- Failed before any change: Unity.exe -buildTarget Android -executeMethod Soulvail.Editor.Build.AndroidBuild.BuildDevelopmentApk exited 1 when IL2CPP ran out of disk space writing analytics.json. No APK was produced.
+- Verification round 0: passed
+  - ✓ git rev-parse --verify refs/heads/main (exit 0, 14.3 s)
+  - ✓ dotnet run --file Tools/UnityChecks.cs -- --check (exit 0, 2.8 s)
+- Reusing the worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 on task/01m9tw3n9jpp3q94td2b0nkdkc.
+- Context pack: ~11758 tokens (trimmed: inline_budget, inline_budget, decisions); convention files inlined: 0, by path: 18.
+- Commit `a7a10a0c29af` on `phase/01-scaffold`: chore(onboarding): map Unity project and capture baseline.

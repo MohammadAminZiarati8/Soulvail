@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using Soulvail.Core.Content;
+using Soulvail.Core.Events;
 using Soulvail.Core.Ports;
 using Soulvail.Core.Save;
 using Soulvail.Game.Adapters;
@@ -40,8 +41,6 @@ public sealed class HomeScreenTests
     private static readonly ContentId Ranger = new ContentId("character.ranger");
     private static readonly ContentId Oathbound = new ContentId("character.oathbound");
     private static readonly ContentId Gravecaller = new ContentId("character.gravecaller");
-
-    private static readonly Vector2 Portrait = new Vector2(411f, 914f);
 
     private readonly List<UnityEngine.Object> _made = new List<UnityEngine.Object>();
 
@@ -152,7 +151,7 @@ public sealed class HomeScreenTests
         Enable();
 
         var bar = Field<TabBar>("_tabs");
-        bar.Show(Tab.Play);
+        Assert.That(bar.Current, Is.EqualTo(Tab.Play));
 
         Button[] tabs = Tabs(bar);
         TMP_Text[] labels = Labels(bar);
@@ -163,6 +162,7 @@ public sealed class HomeScreenTests
             bool on = i == (int)Tab.Play;
             Assert.That(SpriteFile(tabs[i]), Is.EqualTo($"TabBar_{names[i]}{(on ? "On" : string.Empty)}.png"));
             Assert.That(labels[i].color, Is.EqualTo(on ? Palette.Player : Palette.Neutral));
+            Assert.That(labels[i].text, Is.EqualTo(names[i]));
             Assert.That(labels[i].text, Does.Not.Contain("ACTIVE"));
             Assert.That(tabs[i].GetComponentsInChildren<TMP_Text>(true).Length, Is.EqualTo(1));
         }
@@ -218,12 +218,13 @@ public sealed class HomeScreenTests
     [Test]
     public void PlayTab_DragStage_RotatesCharacterPreview()
     {
-        Enable();
+        var look = AssetDatabase.LoadAssetAtPath<CharacterDefinition>(RangerPath).ToLook();
+        Enable(looks: new CharacterLookBook(new Dictionary<ContentId, CharacterLook> { [Ranger] = look }));
+        Layout(new Vector2(914, 411));
+        InvokeMenu("LateUpdate");
 
         CharacterPreview preview = FindPreview();
-        var look = new CharacterLook(new GameObject("DummyBody"));
-        _made.Add(look.Body);
-        preview.Show(look);
+        Assert.That(preview.IsShowing, Is.True);
 
         float beforeYaw = preview.Body.transform.localEulerAngles.y;
         var stage = Field<RawImage>("_classPreview");
@@ -299,28 +300,56 @@ public sealed class HomeScreenTests
 
     // ---- Rule 5: Play and Continue ---------------------------------------------------------------
 
-    [Test]
-    public void PlayTab_SavePresent_ShowsBlueContinueAndGreenPlay()
+    [TestCase(1)]
+    [TestCase(11)]
+    [TestCase(30)]
+    public void PlayTab_SavePresent_ShowsBlueContinueAndGreenPlay(int stage)
     {
-        _saved.Set(Snapshot(stageIndex: 11));
+        _saved.Set(Snapshot(stage));
         Enable();
-        Layout(Portrait, true);
 
+        AssertContinueResumes(stage);
+    }
+
+    [Test]
+    public void PlayTab_LaterCheckpoint_ResumesAtArrivalStage()
+    {
+        using var hub = new DomainEventHub();
+        using var writer = new SaveWriter(new InMemorySaveStore(), hub, _saved);
+        hub.Publish(new RunSnapshotTaken(Snapshot(11)));
+        Enable();
+        Field<Button>("_placeCard").onClick.Invoke();
+        InvokeMenu("OnDisable");
+
+        hub.Publish(new RunSnapshotTaken(Snapshot(12)));
+        InvokeMenu("OnEnable");
+
+        Assert.That(Field<TabBar>("_tabs").Current, Is.EqualTo(Tab.Play));
+        Assert.That(Field<GameObject>("_playTab").activeSelf, Is.True);
+        Assert.That(Field<PlaceList>("_places").gameObject.activeSelf, Is.False);
+        AssertContinueResumes(12);
+    }
+
+    private void AssertContinueResumes(int stage)
+    {
         Button cont = Field<Button>("_continue");
         Button play = Field<Button>("_descend");
 
         Assert.That(cont.gameObject.activeSelf, Is.True);
         Assert.That(SpriteFile(cont), Is.EqualTo("Button_Blue.png"));
         Assert.That(SpriteFile(play), Is.EqualTo("Button_Green.png"));
-        Assert.That(InSafe(cont).center.y, Is.GreaterThan(InSafe(play).center.y));
-        Assert.That(Field<TMP_Text>("_continueLabel").text, Is.EqualTo("Continue \xB7 Stage 12"));
+        Assert.That(Field<TMP_Text>("_continueLabel").text, Is.EqualTo($"Continue \xB7 Stage {stage}"));
         Assert.That(Field<TMP_Text>("_descendLabel").text, Is.EqualTo("Play"));
 
         cont.onClick.Invoke();
+        play.onClick.Invoke();
 
         Assert.That(_pending.IsSet, Is.True);
         Assert.That(_pending.Snapshot.HasValue, Is.True);
-        Assert.That(_pending.Snapshot.Value.StageIndex, Is.EqualTo(11));
+        Assert.That(_pending.Snapshot.Value.StageIndex, Is.EqualTo(stage));
+        Assert.That(_pending.Snapshot.Value, Is.EqualTo(_saved.Value));
+        Assert.That(cont.interactable, Is.False);
+        Assert.That(play.interactable, Is.False);
         Assert.That(_loader.Asked, Is.EqualTo(new[] { SceneLoader.Run }));
     }
 
@@ -329,15 +358,92 @@ public sealed class HomeScreenTests
     {
         Enable();
 
+        Assert.That(Field<Button>("_continue").gameObject.activeSelf, Is.False);
+        Assert.That(Field<Button>("_descend").interactable, Is.True);
+        Assert.That(Field<TMP_Text>("_className").text, Is.EqualTo("Ranger"));
         Field<Button>("_descend").onClick.Invoke();
 
         Assert.That(_pending.IsSet, Is.True);
+        Assert.That(_pending.Snapshot, Is.Null);
         Assert.That(_pending.ModeId, Is.EqualTo(Jungle));
         Assert.That(_pending.CharacterId, Is.EqualTo(Ranger));
         Assert.That(_loader.Asked, Is.EqualTo(new[] { SceneLoader.Run }));
         Assert.That(_profiles.Current.SelectedModeId, Is.EqualTo(Jungle));
         Assert.That(_profiles.Current.SelectedCharacterId, Is.EqualTo(Ranger));
         Assert.That(Field<Button>("_descend").interactable, Is.False);
+    }
+
+    [Test]
+    public void Play_WithCheckpoint_StartsFreshWithCurrentPicks()
+    {
+        _saved.Set(Snapshot(11));
+        _roster = new ClassSelectRoster(new[] { Ranger, Oathbound });
+        _profiles.Adopt(PlayerProfile.Default.WithFinished(Jungle).WithSelection(Oathbound, Wastes));
+        Enable();
+
+        Field<Button>("_descend").onClick.Invoke();
+        Field<Button>("_continue").onClick.Invoke();
+
+        Assert.That(_pending.ModeId, Is.EqualTo(Wastes));
+        Assert.That(_pending.CharacterId, Is.EqualTo(Oathbound));
+        Assert.That(_pending.Snapshot, Is.Null);
+        Assert.That(_loader.Asked, Is.EqualTo(new[] { SceneLoader.Run }));
+    }
+
+    [TestCase(914, 411, true)]
+    [TestCase(780, 360, true)]
+    [TestCase(780, 360, false)]
+    public void PlayTab_LandscapeSafeArea_SeparatesHeroAndActions(int width, int height, bool hasSave)
+    {
+        if (hasSave)
+        {
+            _saved.Set(Snapshot(11));
+        }
+
+        Enable();
+        Layout(new Vector2(width, height));
+
+        Rect top = InSafe((RectTransform)Field<MenuTopBar>("_topBar").transform);
+        Rect tabs = InSafe((RectTransform)Field<TabBar>("_tabs").transform);
+        Rect preview = InSafe(Field<RawImage>("_classPreview").rectTransform);
+        Button play = Field<Button>("_descend");
+        Button cont = Field<Button>("_continue");
+        Assert.That(top.yMax, Is.EqualTo(height).Within(0.01f));
+        Assert.That(tabs.yMin, Is.Zero.Within(0.01f));
+        Assert.That(preview.height, Is.GreaterThanOrEqualTo((top.yMin - tabs.yMax) * 0.5f));
+        Assert.That(InSafe(play).center.x, Is.EqualTo(width * 0.5f).Within(0.01f));
+        Assert.That(cont.gameObject.activeInHierarchy, Is.EqualTo(hasSave));
+
+        var controls = new List<Button> { play, Field<Button>("_placeCard"), Field<Button>("_classCard") };
+        if (hasSave)
+        {
+            Assert.That(InSafe(cont).yMin, Is.GreaterThan(InSafe(play).yMax));
+            Assert.That(InSafe(cont).center.x, Is.EqualTo(InSafe(play).center.x).Within(0.01f));
+            controls.Add(cont);
+        }
+
+        var occupied = new List<Rect> { preview, InSafe(Field<TMP_Text>("_className").rectTransform) };
+        foreach (Button button in controls)
+        {
+            Rect rect = InSafe(button);
+            Assert.That(rect.height, Is.GreaterThanOrEqualTo(48f), button.name);
+            Assert.That(rect.width, Is.GreaterThanOrEqualTo(48f), button.name);
+
+            foreach (Rect other in occupied)
+            {
+                Assert.That(rect.Overlaps(other), Is.False, button.name);
+            }
+
+            occupied.Add(rect);
+        }
+
+        foreach (Rect rect in occupied)
+        {
+            Assert.That(rect.xMin, Is.GreaterThanOrEqualTo(0f));
+            Assert.That(rect.xMax, Is.LessThanOrEqualTo(width));
+            Assert.That(rect.yMin, Is.GreaterThanOrEqualTo(tabs.yMax));
+            Assert.That(rect.yMax, Is.LessThanOrEqualTo(top.yMin));
+        }
     }
 
     // ---- Picks resolution ------------------------------------------------------------------------
@@ -377,7 +483,7 @@ public sealed class HomeScreenTests
 
     // ---- Fixture ---------------------------------------------------------------------------------
 
-    private void Enable(PlaceLookBook places = null)
+    private void Enable(PlaceLookBook places = null, CharacterLookBook looks = null)
     {
         _menu.Construct(
             _pending,
@@ -388,13 +494,17 @@ public sealed class HomeScreenTests
             _profiles,
             _roster,
             FindPreview(),
+            looks,
             places: places);
 
-        typeof(MenuPresenter).GetMethod("OnEnable", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(_menu, null);
+        InvokeMenu("OnEnable");
 
         var classSelect = Field<ClassSelectPresenter>("_classSelect");
         classSelect.Construct(_pending, _catalog, _loader, new TableLocalizer(AssetDatabase.LoadAssetAtPath<LocalizationTable>(EnglishPath)), _profiles, _roster);
     }
+
+    private void InvokeMenu(string method) =>
+        typeof(MenuPresenter).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(_menu, null);
 
     private CharacterPreview FindPreview()
     {
@@ -411,7 +521,7 @@ public sealed class HomeScreenTests
         return null;
     }
 
-    private void Layout(Vector2 areaDp, bool hasSave)
+    private void Layout(Vector2 areaDp)
     {
         var canvas = (RectTransform)_menu.transform;
         canvas.anchorMin = canvas.anchorMax = canvas.pivot = Vector2.zero;
@@ -424,8 +534,7 @@ public sealed class HomeScreenTests
         _safe.anchoredPosition = Vector2.zero;
         _safe.sizeDelta = areaDp;
 
-        _menu.Layout(1f, hasSave);
-        LayoutRebuilder.ForceRebuildLayoutImmediate(_safe);
+        _menu.Layout(1f, _saved.IsPresent);
     }
 
     private ContentCatalog Catalog()
@@ -467,7 +576,7 @@ public sealed class HomeScreenTests
         return definition.ToSpec();
     }
 
-    private static RunSnapshot Snapshot(int stageIndex = 9) => new RunSnapshot(
+    private static RunSnapshot Snapshot(int stageIndex) => new RunSnapshot(
         RunSnapshot.CurrentVersion,
         Jungle,
         Ranger,

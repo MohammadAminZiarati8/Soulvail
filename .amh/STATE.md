@@ -1,9 +1,9 @@
 # Project state — Soulvail
 
-Written by Auto Meta Harness at 2026-12-14T19:16:40.787Z on every state change; do not edit.
+Written by Auto Meta Harness at 2026-12-14T19:35:17.885Z on every state change; do not edit.
 
-- Status: running · 0% accepted, 0% built (0 accepted and 0 built of 163 weight)
-- Tasks: 1 verifying, 47 pending
+- Status: running · 0% accepted, 2.5% built (0 accepted and 4 built of 163 weight)
+- Tasks: 1 done, 1 verifying, 46 pending
 - Current phase: 1 · Establish the playable campaign and Editor baseline (0%)
 - Active phases: 1 · Establish the playable campaign and Editor baseline
 
@@ -20,15 +20,19 @@ Written by Auto Meta Harness at 2026-12-14T19:16:40.787Z on every state change; 
 
 ## Active lanes
 
-- Lane 0 (merging): Map the Unity project and establish the baseline (`01M9TW3N9JPP3Q94TD2B0NKDKC`) · session `starting` · since 2026-12-14T19:16:40.744Z · touches `.amh/context/repo-map.md`, `.amh/progress.md`, `CLAUDE.md`, `Tools/UnityChecks.cs`
+- Lane 0 (merging): Integrate the campaign frame and correct the Continue stage (`01M9TW3N9JPP3Q94TD2B0NKDKD`) · session `starting` · since 2026-12-14T19:35:17.840Z · touches `Assets/_Project/Game/Presentation/MenuPresenter.cs`, `Assets/_Project/Tests/Game/Presentation/HomeScreenTests.cs`
 
 ## Last done
 
-- nothing yet
+- Map the Unity project and establish the baseline (2026-12-14T19:17:27.599Z)
 
 ## Next up
 
-- nothing can start now
+- Connect Boot and Test Start to the selected campaign (`01M9TW3N9JPP3Q94TD2B0NKDKE`)
+- Author the English and pseudo-localized Axe Master vocabulary (`01M9TW3N9JPP3Q94TD2B0NKDKF`)
+- Define reusable Axe Master rank modifiers (`01M9TW3N9JPP3Q94TD2B0NKDKK`)
+- Use live axe reach and actual target distance (`01M9TW3N9JPP3Q94TD2B0NKDKM`)
+- Centralize qualifying axe hits and kill attribution (`01M9TW3N9JPP3Q94TD2B0NKDKN`)
 
 ## Blockers
 
@@ -36,4 +40,4 @@ Written by Auto Meta Harness at 2026-12-14T19:16:40.787Z on every state change; 
 
 ## Budget
 
-ChatGPT 54.7M tokens this week, 5h 22% · week 47%
+ChatGPT 61.6M tokens this week, 5h 22% · week 47%

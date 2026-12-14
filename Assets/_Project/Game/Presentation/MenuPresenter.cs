@@ -360,13 +360,20 @@ namespace Soulvail.Game.Presentation
         }
 
         /// <summary>
-        /// Dresses the <c>Play</c>/<c>Continue</c> buttons and forwards <paramref name="px"/> to the
-        /// legacy <c>Heroes</c> grid if present.
+        /// Lays out the Play stage and its actions immediately, and forwards <paramref name="px"/>
+        /// to the legacy <c>Heroes</c> grid if present.
         /// </summary>
         public void Layout(float px, bool hasSave)
         {
             px = px > 0f ? px : 1f;
             DressButtons(hasSave);
+            LayoutLandscapeStage();
+
+            // PlayActions has its own layout group below the non-layout Safe and PlayTab transforms.
+            if (_descend != null && _descend.transform.parent is RectTransform actions)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(actions);
+            }
 
             if (_heroes != null)
             {
@@ -421,8 +428,42 @@ namespace Soulvail.Game.Presentation
             if (_bodyDirty && !open && IsPlayTabActive())
             {
                 _bodyDirty = false;
+                LayoutLandscapeStage();
                 ShowBody();
             }
+        }
+
+        private void LayoutLandscapeStage()
+        {
+            if (_playTab == null || _classPreview == null || _className == null || _classCard == null || _descend == null)
+            {
+                return;
+            }
+
+            Rect safe = ((RectTransform)_playTab.transform.parent).rect;
+            if (safe.width <= safe.height)
+            {
+                return;
+            }
+
+            // The authored vertical stack leaves almost no preview above the buttons in landscape.
+            // Keep PlayActions centered and use the space on either side for the hero and Info.
+            float halfActions = ((RectTransform)_descend.transform.parent).rect.width * 0.5f;
+            RectTransform preview = _classPreview.rectTransform;
+            preview.anchorMax = new Vector2(0.5f, 1f);
+            preview.offsetMin = Vector2.zero;
+            preview.offsetMax = new Vector2(-halfActions, 0f);
+
+            const float gap = 4f;
+            RectTransform heroName = _className.rectTransform;
+            var info = (RectTransform)_classCard.transform;
+            float halfHeight = (heroName.rect.height + gap + info.rect.height) * 0.5f;
+            heroName.anchorMin = new Vector2(0.5f, 0.5f);
+            heroName.anchorMax = new Vector2(1f, 0.5f);
+            heroName.offsetMin = new Vector2(halfActions, halfHeight - heroName.rect.height);
+            heroName.offsetMax = new Vector2(0f, halfHeight);
+            info.anchorMin = info.anchorMax = new Vector2(0.75f, 0.5f);
+            info.anchoredPosition = new Vector2(halfActions * 0.5f, -halfHeight);
         }
 
         private void ShowBody()
@@ -454,7 +495,7 @@ namespace Soulvail.Game.Presentation
             {
                 if (_saved != null && _saved.IsPresent)
                 {
-                    int stage = _saved.Value.StageIndex + 1;
+                    int stage = _saved.Value.StageIndex;
                     _continueLabel.text = _localizer is null
                         ? $"{ContinueStageKey} {stage}"
                         : _localizer.Format(ContinueStageKey, stage);

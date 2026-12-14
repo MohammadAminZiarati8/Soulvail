@@ -1,11 +1,11 @@
 # Progress — Soulvail
 
-Written by Auto Meta Harness after every task (2026-12-14T21:42:56.451Z); do not edit. The Auto Meta Harness database is the source of truth.
+Written by Auto Meta Harness after every task (2026-12-14T21:54:21.967Z); do not edit. The Auto Meta Harness database is the source of truth.
 
 ## Current phase
 
 Phase 1 · Establish the playable campaign and Editor baseline — Keep both existing entry routes playable from main and establish the local verification baseline for Axe Master.
-Overall 0% accepted, 22.6% built (0 accepted and 37 built of 164 weight); tasks: 11 done, 38 pending.
+Overall 0% accepted, 25% built (0 accepted and 41 built of 164 weight); tasks: 12 done, 37 pending.
 
 1. Establish the playable campaign and Editor baseline — 0% (in progress)
 2. Improve returning throws and ranked skill inspection — 0% (in progress)
@@ -15,6 +15,7 @@ Overall 0% accepted, 22.6% built (0 accepted and 37 built of 164 weight); tasks:
 
 ## Recently completed
 
+- Implement Battle Rhythm's refreshable kill stacks (`mobile`, 2026-12-14): Implemented Battle Rhythm with confirmed axe kills, 3/4/5-stack caps, and a shared three-second refreshable timer. One additive FireRate modifier and one matching buff entry are maintained. Expiry and silent reset prese…
 - Implement Splitter's qualifying heavy pairs (`mobile`, 2026-12-14): Implemented Splitter’s three heavy-pair cadences. Both axes retain their launch multiplier through outbound hits, Long Arc hover, return and slot compaction. Upgrades preserve earned progress and trigger at most one hea…
 - Implement Long Arc's range and turning-point hover (`mobile`, 2026-12-14): Implemented Long Arc’s learned range and independent per-axe hover. Pulses use the actual turn point, including cover interception, while preserving ordinary hit caps and return-only Cleaving Return effects. Added AxePa…
 - Resolve the merge conflict of task/01m9tw3n9jpp3q94td2b0nkdkn into phase/02-ret… (`fix`, 2026-12-14): Resolved the VS Code settings conflict by removing the lane-specific solution filename while preserving all shared settings and both branches’ gameplay changes. No conflict markers or unmerged paths remain. Formatting p…
@@ -24,13 +25,12 @@ Overall 0% accepted, 22.6% built (0 accepted and 37 built of 164 weight); tasks:
 - Connect Boot and Test Start to the selected campaign (`desktop`, 2026-12-14): Test Start now follows Menu’s eligible campaign and hero, preserves explicit place overrides, clamps stages, and prevents duplicate starts. Both campaigns deliver level 30 with 29 unspent points and no purchased nodes a…
 - Create six distinguishable Axe Master skill icons (`design`, 2026-12-14): Six original transparent 256×256 icons and their metadata are ready. Unity 6000.3.23f1 verified one usable Sprite per PNG, stable references after forced reimport, and Android ASTC 4×4 settings. All six remain distingui…
 - Author the English and pseudo-localized Axe Master vocabulary (`data`, 2026-12-14): Added 66 matching English and pseudo-localized entries covering all six Axe Master skills and 20 ranks, with accurate cumulative effects, roster descriptions, purchase states, trigger comparisons and temporary statuses.…
-- Integrate the campaign frame and correct the Continue stage (`mobile`, 2026-12-14): Continue now displays and resumes the exact saved stage, including stages 1, 11, 12 and 30. Fresh Play uses the current hero and destination independently of the checkpoint. Verified that returning to Menu opens Play. T…
 
 ## Next tasks
 
 - Complete Beastmaster's existing hero and place selection flow (`mobile`)
-- Implement Battle Rhythm's refreshable kill stacks (`mobile`)
 - Fit path previews and ranked rows into the paused tree (`mobile`)
+- Verify ordinary axes, passive combinations and Hound behavior (`test`)
 - Add eligible-enemy counts for Axe Master automatic casts (`mobile`)
 - Implement Hurl's independent great axe (`mobile`)
 
@@ -63,6 +63,7 @@ No task has said yet how to start the product for the user to look at: the first
 - Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory AxeDamageResolution -testResults Logs/t9-editmode.xml -logFile Logs/t9-unity.log — default PATH resolves the… (found by "Resolve the merge conflict of task/01m9tw3n9jpp3q94td2b0nkd…")
 - Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory LongArcFlight -testResults Logs/t10-editmode.xml -logFile Logs/t10-unity.log — default PATH resolves the Uni… (found by "Implement Long Arc's range and turning-point hover")
 - Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Core.Combat.SplitterTests -testResults Logs/t11-editmode.xml -logFile Logs/t11-unity.log — defa… (found by "Implement Splitter's qualifying heavy pairs")
+- Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Core.Combat.BattleRhythmTests -testResults Logs/t12-editmode.xml -logFile Logs/t12-unity.log — … (found by "Implement Battle Rhythm's refreshable kill stacks")
 - The planned run composition task should pass RunSession’s existing IIntentSink through the AxeSystem constructor’s intents parameter. (from "Implement Splitter's qualifying heavy pairs")
 - The planned rendering task can read Axe.IsHeavy and AxeThrown.IsHeavy. (from "Implement Splitter's qualifying heavy pairs")
 - Unity regenerates the lane-specific solution setting during batch tests. The generated override was removed again after verification. (from "Resolve the merge conflict of task/01m9tw3n9jpp3q94td2b0nkd…")

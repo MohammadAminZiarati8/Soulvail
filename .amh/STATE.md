@@ -1,11 +1,11 @@
 # Project state — Soulvail
 
-Written by Auto Meta Harness at 2026-12-14T21:53:47.355Z on every state change; do not edit.
+Written by Auto Meta Harness at 2026-12-14T21:57:37.504Z on every state change; do not edit.
 
-- Status: running · 0% accepted, 22.6% built (0 accepted and 37 built of 164 weight)
-- Tasks: 11 done, 1 verifying, 37 pending
+- Status: running · 0% accepted, 24.8% built (0 accepted and 41 built of 165 weight)
+- Tasks: 12 done, 1 verifying, 37 pending
 - Current phase: 1 · Establish the playable campaign and Editor baseline (0%)
-- Active phases: 2 · Improve returning throws and ranked skill inspection
+- Active phases: 1 · Establish the playable campaign and Editor baseline
 
 ## Team
 
@@ -25,23 +25,23 @@ Written by Auto Meta Harness at 2026-12-14T21:53:47.355Z on every state change; 
 
 ## Active lanes
 
-- Lane 0 (merging): Implement Battle Rhythm's refreshable kill stacks (`01M9TW3N9JPP3Q94TD2B0NKDKR`) · session `starting` · since 2026-12-14T21:53:47.283Z · touches `Assets/_Project/Core/Combat/BattleRhythm.cs`, `Assets/_Project/Core/Combat/BattleRhythm.cs.meta`, `Assets/_Project/Tests/Core/Combat/BattleRhythmTests.cs`, `Assets/_Project/Tests/Core/Combat/BattleRhythmTests.cs.meta`
+- Lane 0 (merging): Resolve the merge conflict of phase/01-scaffold into phase/02-returning-axes-an… (`01M9V8SX6534PMDQ931TGDR01G`) · session `starting` · since 2026-12-14T21:57:37.442Z · touches `.vscode/settings.json`
 
 ## Last done
 
+- Implement Battle Rhythm's refreshable kill stacks (2026-12-14T21:54:13.130Z)
 - Implement Splitter's qualifying heavy pairs (2026-12-14T21:42:47.352Z)
 - Implement Long Arc's range and turning-point hover (2026-12-14T21:28:55.355Z)
 - Resolve the merge conflict of task/01m9tw3n9jpp3q94td2b0nkdkn into phase/02-returning-axes-and-tree (2026-12-14T21:16:23.333Z)
 - Centralize qualifying axe hits and kill attribution (2026-12-14T21:09:10.240Z)
-- Define reusable Axe Master rank modifiers (2026-12-14T21:02:11.807Z)
 
 ## Next up
 
 - Complete Beastmaster's existing hero and place selection flow (`01M9TW3N9JPP3Q94TD2B0NKDKG`)
-- Fit path previews and ranked rows into the paused tree (`01M9TW3N9JPP3Q94TD2B0NKDKS`)
-- Add eligible-enemy counts for Axe Master automatic casts (`01M9TW3N9JPP3Q94TD2B0NKDKZ`)
+- Verify ordinary axes, passive combinations and Hound behavior (`01M9TW3N9JPP3Q94TD2B0NKDKW`)
 - Implement Hurl's independent great axe (`01M9TW3N9JPP3Q94TD2B0NKDM0`)
 - Implement Whirling Axes and recall the airborne pair (`01M9TW3N9JPP3Q94TD2B0NKDM1`)
+- Implement Axe Storm's independent timed multipliers (`01M9TW3N9JPP3Q94TD2B0NKDM2`)
 
 ## Blockers
 
@@ -49,4 +49,4 @@ Written by Auto Meta Harness at 2026-12-14T21:53:47.355Z on every state change; 
 
 ## Budget
 
-ChatGPT 122.4M tokens this week, 5h 94% · week 58%
+ChatGPT 123.3M tokens this week, 5h 94% · week 58%

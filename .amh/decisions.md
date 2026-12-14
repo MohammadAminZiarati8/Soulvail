@@ -180,3 +180,34 @@ Why: Keeps enemy defenses, Mark refresh, ordinary return modifiers and kill attr
 Use AxeSystem.Recall() when Whirling Axes abandons ordinary flights. Use AxeSystem.Clear() for stage and run cleanup.
 
 Why: Recall preserves earned Splitter cadence progress while lifecycle cleanup resets it.
+
+## 2026-12-14T21:54:13.778Z · rule · R5, set by task 01M9TW3N9JPP3Q94TD2B0NKDKR on ChatGPT (gpt-6.3-astra)
+
+Construct BattleRhythm with the run's PlayerStats and StatusBoard. Pass OnAxeKill to AxeSystem, call Tick(State.Time) before combat after the existing status tick, and call Reset() at stage transitions and run end. Read Stacks and RemainingSeconds for the effect identified by BattleRhythm.StatusKey (status.battle-rhythm).
+
+Why: Keeps kill attribution, modifier expiry and HUD timing synchronized with simulated gameplay time without double-aging statuses or persisting temporary stacks.
+
+## 2026-12-14T21:54:39.038Z · plan_revision · Plan revision — merge_conflict: Author the English and pseudo-localized Axe Master vocabulary
+
+Action: fix. Auto Meta Harness added the fix task itself: merging `phase/01-scaffold` into `phase/02-returning-axes-and-tree` conflicts in 1 file(s).
+
+Context:
+
+> Auto Meta Harness could not merge `phase/01-scaffold` into `phase/02-returning-axes-and-tree`: 1 file(s) conflict:
+>
+> - `.vscode/settings.json`
+>
+> Before the fix task runs, Auto Meta Harness checks out `phase/02-returning-axes-and-tree` and starts this merge again without committing it, so these files contain conflict markers (<<<<<<<, =======, >>>>>>>). The fix task resolves every marker so that both sides keep working (read both versions and the tasks that changed them), runs the tests and reports done; Auto Meta Harness then commits the merge. Its `touches` must cover the conflicting files.
+
+- added task `01M9V8SX6534PMDQ931TGDR01G` "Resolve the merge conflict of phase/01-scaffold into phase/02-returning-axes-and-tree"
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKG` "Complete Beastmaster's existing hero and place selection flow": index
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKH` "Exercise both campaign entry routes in Unity": index
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKS` "Fit path previews and ranked rows into the paused tree": dependsOn
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKZ` "Add eligible-enemy counts for Axe Master automatic casts": dependsOn
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDM4` "Author Long Arc's four ranks": dependsOn
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDM5` "Author Hurl's four ranks": dependsOn
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDM6` "Author Splitter's three ranks": dependsOn
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDM7` "Author Battle Rhythm's three ranks": dependsOn
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDM8` "Author Whirling Axes' three ranks": dependsOn
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDM9` "Author Axe Storm's three ranks": dependsOn
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDMG` "Display Battle Rhythm and Axe Storm on the status row": dependsOn

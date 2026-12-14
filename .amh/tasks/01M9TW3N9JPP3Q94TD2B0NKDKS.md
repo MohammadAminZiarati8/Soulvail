@@ -1,7 +1,7 @@
 ---
 id: 01M9TW3N9JPP3Q94TD2B0NKDKS
 phaseId: 01M9TW3N9JPP3Q94TD2B0NKDKJ
-index: 6
+index: 7
 slug: ranked-tree-layout
 title: Fit path previews and ranked rows into the paused tree
 stage: mobile
@@ -36,6 +36,7 @@ acceptance:
 dependsOn:
   - 01M9TW3N9JPP3Q94TD2B0NKDKD
   - 01M9TW3N9JPP3Q94TD2B0NKDKF
+  - 01M9V8SX6534PMDQ931TGDR01G
 requires: []
 touches:
   - Assets/_Project/Game/Presentation/TreeViewPresenter.cs

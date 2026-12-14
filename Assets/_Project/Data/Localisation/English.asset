@@ -1061,3 +1061,135 @@ MonoBehaviour:
     _text: Carrion Matriarch
   - _key: enemy.buried_king.name
     _text: Buried King
+  - _key: character.beastmaster.attack.name
+    _text: Returning Axes
+  - _key: character.beastmaster.attack.description
+    _text: Stand still to throw both axes. They hit on the way out and back. Each hit leaves a 4 s Mark for your Hound.
+  - _key: character.beastmaster.space.name
+    _text: Wild Swap
+  - _key: character.beastmaster.space.description
+    _text: Swap places with your Hound. If it falls, leap to it and gain 50% rescue progress. Bond Barrier shields you for 15% of max HP.
+  - _key: ui.classselect.locked.jungleApex
+    _text: or beat the Apex in Jungle stage 30
+  - _key: path.axe-master.name
+    _text: Axe Master
+  - _key: path.axe-master.description
+    _text: Throw farther and carve through crowds with spinning axes.
+  - _key: skill.axe-master.long-arc.name
+    _text: Long Arc
+  - _key: skill.axe-master.long-arc.description
+    _text: Your axes and auto-aim reach 9 m.
+  - _key: skill.axe-master.long-arc-2.name
+    _text: Long Arc 2
+  - _key: skill.axe-master.long-arc-2.description
+    _text: Axes and auto-aim reach 9 m. Each axe hovers for 0.3 s where it turns, hitting enemies within 1.5 m once more.
+  - _key: skill.axe-master.long-arc-3.name
+    _text: Long Arc 3
+  - _key: skill.axe-master.long-arc-3.description
+    _text: Axes and auto-aim reach 10 m. Each axe hovers for 0.3 s where it turns, hitting enemies within 1.5 m once more.
+  - _key: skill.axe-master.long-arc-4.name
+    _text: Long Arc 4
+  - _key: skill.axe-master.long-arc-4.description
+    _text: Axes and auto-aim reach 10 m. Each axe hovers for 0.5 s where it turns, hitting enemies within 1.5 m twice more.
+  - _key: skill.axe-master.hurl.name
+    _text: Hurl
+  - _key: skill.axe-master.hurl.description
+    _text: "Send a separate great axe 10 m at the densest group. 1.5 s spin, 4 hits within 2 m, 1 on return. 1\xD7 weapon damage per hit. 10 s cooldown."
+  - _key: skill.axe-master.hurl-2.name
+    _text: Hurl 2
+  - _key: skill.axe-master.hurl-2.description
+    _text: Send a separate great axe 10 m at the densest group. 1.5 s spin, 4 hits within 2 m, 1 on return. +25% damage. 10 s cooldown.
+  - _key: skill.axe-master.hurl-3.name
+    _text: Hurl 3
+  - _key: skill.axe-master.hurl-3.description
+    _text: Send a separate great axe 10 m at the densest group. 1.5 s spin, 4 hits within 2.5 m, 1 on return. +25% damage. 10 s cooldown.
+  - _key: skill.axe-master.hurl-4.name
+    _text: Hurl 4
+  - _key: skill.axe-master.hurl-4.description
+    _text: Send a separate great axe 10 m at the densest group. 1.5 s spin, 4 hits within 2.5 m, 1 on return. +25% damage. 8 s cooldown.
+  - _key: skill.axe-master.splitter.name
+    _text: Splitter
+  - _key: skill.axe-master.splitter.description
+    _text: "Every 5th regular pair is heavy. Both axes deal 2\xD7 damage and knock light enemies back 1 m."
+  - _key: skill.axe-master.splitter-2.name
+    _text: Splitter 2
+  - _key: skill.axe-master.splitter-2.description
+    _text: "Every 4th regular pair is heavy. Both axes deal 2\xD7 damage and knock light enemies back 1 m."
+  - _key: skill.axe-master.splitter-3.name
+    _text: Splitter 3
+  - _key: skill.axe-master.splitter-3.description
+    _text: "Every 3rd regular pair is heavy. Both axes deal 2.5\xD7 damage and knock light enemies back 1 m."
+  - _key: skill.axe-master.battle-rhythm.name
+    _text: Battle Rhythm
+  - _key: skill.axe-master.battle-rhythm.description
+    _text: Each axe kill grants +5% throw rate and refreshes all stacks for 3 s. Up to 3 stacks (+15%).
+  - _key: skill.axe-master.battle-rhythm-2.name
+    _text: Battle Rhythm 2
+  - _key: skill.axe-master.battle-rhythm-2.description
+    _text: Each axe kill grants +5% throw rate and refreshes all stacks for 3 s. Up to 4 stacks (+20%).
+  - _key: skill.axe-master.battle-rhythm-3.name
+    _text: Battle Rhythm 3
+  - _key: skill.axe-master.battle-rhythm-3.description
+    _text: Each axe kill grants +5% throw rate and refreshes all stacks for 3 s. Up to 5 stacks (+25%).
+  - _key: skill.axe-master.whirling-axes.name
+    _text: Whirling Axes
+  - _key: skill.axe-master.whirling-axes.description
+    _text: "Move at full speed during a 1.5 s spin. Regular throws pause. 3 hits at 0.8\xD7 weapon damage within 2 m push light enemies out to 2.5 m. 12 s cooldown."
+  - _key: skill.axe-master.whirling-axes-2.name
+    _text: Whirling Axes 2
+  - _key: skill.axe-master.whirling-axes-2.description
+    _text: "Move at full speed during a 1.5 s spin. Regular throws pause. 4 hits at 0.8\xD7 weapon damage within 2 m push light enemies out to 2.5 m. 12 s cooldown."
+  - _key: skill.axe-master.whirling-axes-3.name
+    _text: Whirling Axes 3
+  - _key: skill.axe-master.whirling-axes-3.description
+    _text: "Move at full speed during a 1.5 s spin. Regular throws pause. 4 hits at 0.8\xD7 weapon damage within 2 m push light enemies out to 2.5 m. 9 s cooldown."
+  - _key: skill.axe-master.axe-storm.name
+    _text: Axe Storm
+  - _key: skill.axe-master.axe-storm.description
+    _text: Double your throw rate and axe flight speed for 6 s. Both axes must still return. 30 s cooldown.
+  - _key: skill.axe-master.axe-storm-2.name
+    _text: Axe Storm 2
+  - _key: skill.axe-master.axe-storm-2.description
+    _text: Double your throw rate and axe flight speed for 8 s. Both axes must still return. 30 s cooldown.
+  - _key: skill.axe-master.axe-storm-3.name
+    _text: Axe Storm 3
+  - _key: skill.axe-master.axe-storm-3.description
+    _text: Double your throw rate and axe flight speed for 8 s. Axes also deal +30% damage. Both axes must still return. 30 s cooldown.
+  - _key: ui.tree.current
+    _text: Current rank
+  - _key: ui.tree.next
+    _text: Next rank
+  - _key: ui.tree.unlearned
+    _text: Unlearned
+  - _key: ui.tree.active
+    _text: Active
+  - _key: ui.tree.passive
+    _text: Passive
+  - _key: ui.tree.locked
+    _text: Locked
+  - _key: ui.tree.preview
+    _text: Choose this path first
+  - _key: ui.tree.learnable
+    _text: Ready to learn
+  - _key: ui.tree.insufficient-points
+    _text: Not enough points
+  - _key: ui.tree.cost
+    _text: 1 point
+  - _key: ui.skills.auto
+    _text: Auto
+  - _key: ui.skills.manual
+    _text: Manual
+  - _key: ui.skills.cooldown
+    _text: "{0:0.0} s"
+  - _key: ui.hud.battle-rhythm
+    _text: "\xD7{0:0}  {1:0.0} s"
+  - _key: ui.hud.axe-storm
+    _text: "{0:0.0} s"
+  - _key: trigger.eligibleEnemiesInAxeRange.below
+    _text: Eligible enemies in axe range below
+  - _key: trigger.eligibleEnemiesInAxeRange.atLeast
+    _text: Eligible enemies in axe range at least
+  - _key: trigger.eligibleEnemiesWithin2_5m.below
+    _text: Eligible enemies within 2.5 m below
+  - _key: trigger.eligibleEnemiesWithin2_5m.atLeast
+    _text: Eligible enemies within 2.5 m at least

@@ -25,3 +25,9 @@ Rules and architecture decisions set during the work. Every later session, on ev
 - Rule: Use AxeSystem.Recall() when Whirling Axes abandons ordinary flights. Use AxeSystem.Clear() for stage and run cleanup.
 - Why: Recall preserves earned Splitter cadence progress while lifecycle cleanup resets it.
 - Set by: task `01M9TW3N9JPP3Q94TD2B0NKDKQ` on ChatGPT (gpt-6.3-astra) at 2026-12-14T21:42:47.850Z
+
+## R5
+
+- Rule: Construct BattleRhythm with the run's PlayerStats and StatusBoard. Pass OnAxeKill to AxeSystem, call Tick(State.Time) before combat after the existing status tick, and call Reset() at stage transitions and run end. Read Stacks and RemainingSeconds for the effect identified by BattleRhythm.StatusKey (status.battle-rhythm).
+- Why: Keeps kill attribution, modifier expiry and HUD timing synchronized with simulated gameplay time without double-aging statuses or persisting temporary stacks.
+- Set by: task `01M9TW3N9JPP3Q94TD2B0NKDKR` on ChatGPT (gpt-6.3-astra) at 2026-12-14T21:54:13.778Z

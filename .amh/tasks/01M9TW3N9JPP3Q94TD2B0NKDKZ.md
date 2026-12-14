@@ -30,6 +30,7 @@ acceptance:
 dependsOn:
   - 01M9TW3N9JPP3Q94TD2B0NKDKF
   - 01M9TW3N9JPP3Q94TD2B0NKDKM
+  - 01M9V8SX6534PMDQ931TGDR01G
 requires: []
 touches:
   - Assets/_Project/Core/Combat/CombatBlackboard.cs

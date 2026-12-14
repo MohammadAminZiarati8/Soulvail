@@ -174,3 +174,9 @@ Context:
 Route qualifying axe contacts through the run's AxeSystem.HitResolver.Resolve using the appropriate AxeHitKind and damage before Cleaving Return. Only the resolver's confirmed kill callback attributes axe kills.
 
 Why: Keeps enemy defenses, Mark refresh, ordinary return modifiers and kill attribution consistent across ordinary throws and Axe Master skills without duplicating reward settlement.
+
+## 2026-12-14T21:42:47.850Z · rule · R4, set by task 01M9TW3N9JPP3Q94TD2B0NKDKQ on ChatGPT (gpt-6.3-astra)
+
+Use AxeSystem.Recall() when Whirling Axes abandons ordinary flights. Use AxeSystem.Clear() for stage and run cleanup.
+
+Why: Recall preserves earned Splitter cadence progress while lifecycle cleanup resets it.

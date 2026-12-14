@@ -432,9 +432,7 @@ public sealed class PlayerCombat
         // typed. A null Shield is a class without an Aegis, which Health skips entirely.
         Health = new Health(new Stat(spec.MaxHp), spec.Shield, spec.HitIFrames);
 
-        // One TargetingSpec, two readers. The scorer filters on AcquireRange and the targeter
-        // applies the same boundary to bypass it for a focused enemy, so two copies of the number
-        // would be two chances for the override to disagree with the scoring it overrides.
+        // The spec supplies cadence for every weapon and weighted scoring for non-axe attacks.
         Targeter = new Targeter(new TargetScorer(spec.Targeting), spec.Targeting);
 
         // The class's basic attack, live. Its two Stats are seeded from the spec and are where
@@ -1556,7 +1554,9 @@ public sealed class PlayerCombat
 
         int count = BuildCandidates(snapshot.PlayerPosition, enemies);
 
-        Targeter.Tick(dt, new ReadOnlySpan<TargetCandidate>(_candidates, 0, count), DpsOneSecond);
+        AxeTargeting? axes = _weaponSpec.Kind == WeaponKind.ReturningAxe
+            ? new AxeTargeting(Weapon.Range.Value) : null;
+        Targeter.Tick(dt, _candidates.AsSpan(0, count), DpsOneSecond, axes);
 
         if (Targeter.ChangedThisTick)
         {
@@ -1580,7 +1580,7 @@ public sealed class PlayerCombat
         TickPoison(dt, now);
         PublishShieldIfDrifted();
 
-        UpdateBlackboard(count, snapshot.PlayerPosition, minions?.Count ?? 0);
+        UpdateBlackboard(count, snapshot.PlayerPosition, minions?.Count ?? 0, axes);
         UpdateFaceDirection(snapshot.PlayerPosition, enemies);
 
         // Rule 4: a class that holds fire faces where it runs while the stick is pushed. The stick,
@@ -2128,12 +2128,7 @@ public sealed class PlayerCombat
                 return;
 
             case WeaponKind.ReturningAxe:
-                if (Axes.TryThrowPair(playerPosition, playerPosition + (FaceDirection ?? bodyFacing),
-                    ShotDamage(Weapon.Damage.Value), now) > 0)
-                {
-                    LastThrowTargetId = Math.Max(0, Targeter.CurrentTargetId);
-                }
-
+                ThrowAxes(playerPosition, enemies, now);
                 return;
 
             default:
@@ -2144,6 +2139,34 @@ public sealed class PlayerCombat
                 throw new InvalidOperationException(
                     $"The weapon's kind is {_weaponSpec.Kind}, which PlayerCombat cannot throw. "
                         + "WeaponSpec is meant to have refused it.");
+        }
+    }
+
+    private void ThrowAxes(Vector3 playerPosition, ReadOnlySpan<EnemyAgent> enemies, float now)
+    {
+        int id = Targeter.CurrentTargetId;
+        if (id < 0 || Targeter.IsCurrentBlocked || Axes is null || Axes.InFlight.Length != 0)
+        {
+            return;
+        }
+
+        // A draw can outlive its target or a range modifier. Recheck at release and give
+        // PairHalfAngle the actual separation, which the unit facing vector has lost.
+        var live = new AxeTargeting(Weapon.Range.Value);
+        foreach (EnemyAgent enemy in enemies)
+        {
+            if (enemy.Id != id)
+            {
+                continue;
+            }
+
+            if (live.CanLaunchAt(playerPosition, enemy)
+                && Axes.TryThrowPair(playerPosition, enemy.Position, ShotDamage(Weapon.Damage.Value), now) > 0)
+            {
+                LastThrowTargetId = id;
+            }
+
+            return;
         }
     }
 
@@ -2623,22 +2646,14 @@ public sealed class PlayerCombat
             EnemyAgent agent = enemies[i];
 
             // Hidden enemies and enemies behind cover cannot be aimed at, by any weapon (BT-02).
-            if (agent.IsHidden || agent.Blackboard.IsBehindCover)
+            if (!AxeTargeting.IsVisible(agent))
             {
                 continue;
             }
 
-            Vector3 position = agent.Position;
-
-            // XZ, like every other distance in this project: the height difference between a
-            // player capsule's centre and an enemy's is a rendering detail, and counting it would
-            // inflate every distance the acquire range is checked against.
-            float dx = position.X - playerPosition.X;
-            float dz = position.Z - playerPosition.Z;
-
             _candidates[count++] = new TargetCandidate(
                 agent.Id,
-                MathF.Sqrt((dx * dx) + (dz * dz)),
+                AxeTargeting.DistanceXZ(playerPosition, agent.Position),
                 agent.Spec.TargetPriority,
                 agent.Spec.IsElite,
                 agent.IsAlive && agent.IsVulnerable,
@@ -2668,7 +2683,8 @@ public sealed class PlayerCombat
     /// in rather than read off a system this class holds, for the reason the position is: this
     /// method writes the blackboard and decides nothing on it.
     /// </param>
-    private void UpdateBlackboard(int count, Vector3 playerPosition, int minionCount)
+    /// <param name="axes">The same live axe reach used by this tick's selection, if applicable.</param>
+    private void UpdateBlackboard(int count, Vector3 playerPosition, int minionCount, AxeTargeting? axes)
     {
         int within6 = 0;
         int within8 = 0;
@@ -2703,7 +2719,7 @@ public sealed class PlayerCombat
                 within8++;
             }
 
-            if (distance <= _targeting.AcquireRange)
+            if (axes?.Contains(distance) ?? distance <= _targeting.AcquireRange)
             {
                 inRange++;
             }

@@ -24,6 +24,7 @@ namespace Soulvail.Tests.Core.Combat;
 /// </para>
 /// </remarks>
 [TestFixture]
+[Category("AxeLiveTargeting")]
 public sealed class TargetScorerTests
 {
     private const float AcquireRange = 12f;
@@ -40,6 +41,53 @@ public sealed class TargetScorerTests
 
     /// <summary>Where the allocation test parks its result, so the calls cannot be elided.</summary>
     private int _sink;
+
+    [Test]
+    public void WardOutsideAxeReach_StillHasPriorityWithinWeightedAcquireRange()
+    {
+        TargetScorer scorer = Oathbound();
+        TargetCandidate[] enemies =
+        {
+            new(1, 1f, 8, true, true, 1f),
+            new(2, AcquireRange, 1, false, true, 100f, isPriorityTarget: true),
+        };
+        Assert.That(scorer.SelectAxeTarget(enemies, new AxeTargeting(10f), out _), Is.EqualTo(1));
+        Assert.That(scorer.SelectBest(enemies, currentId: 1, dpsOneSecond: 10f), Is.EqualTo(2));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Axes_RankByDistanceThenLowestIdWithinTier(bool warding)
+    {
+        TargetScorer scorer = Oathbound();
+        TargetCandidate[] enemies =
+        {
+            new(1, 5f, 8, true, true, 1f, warding),
+            new(7, 4f, 8, true, true, 1f, warding),
+            new(4, 4f, 1, false, true, 100f, warding),
+            new(2, 1f, 8, true, true, 0f, true),
+            new(3, 1f, 8, true, false, 100f, true),
+            new(5, 8.01f, 8, true, true, 100f, true),
+            new(6, float.NaN, 8, true, true, 100f, true),
+        };
+        var axes = new AxeTargeting(8f);
+        Assert.That(scorer.SelectAxeTarget(enemies, axes, out bool blocked), Is.EqualTo(4));
+        Assert.That(blocked, Is.False);
+        Array.Reverse(enemies);
+        Assert.That(scorer.SelectAxeTarget(enemies, axes, out _), Is.EqualTo(4));
+    }
+
+    [TestCase(0f)]
+    [TestCase(-1f)]
+    [TestCase(float.NaN)]
+    [TestCase(float.PositiveInfinity)]
+    [TestCase(float.NegativeInfinity)]
+    public void Axes_InvalidReachCannotAcquireEvenAtOrigin(float range)
+    {
+        var enemies = new[] { new TargetCandidate(1, 0f, 1, false, true, 10f) };
+        Assert.That(Oathbound().SelectAxeTarget(enemies, new AxeTargeting(range), out bool blocked), Is.EqualTo(-1));
+        Assert.That(blocked, Is.False);
+    }
 
     // ---- Rule 1: the formula ----------------------------------------------------------------
 

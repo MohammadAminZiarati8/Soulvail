@@ -174,6 +174,34 @@ public sealed class TargetScorer
         return bestId;
     }
 
+    /// <summary>Ordinary axes prefer a channeling priest, then distance. Blocked targets
+    /// only supply facing feedback when nothing can be attacked.</summary>
+    public int SelectAxeTarget(ReadOnlySpan<TargetCandidate> candidates, AxeTargeting axes, out bool blocked)
+    {
+        int bestId = -1;
+        int bestTier = -1;
+        float bestDistance = float.PositiveInfinity;
+        foreach (ref readonly TargetCandidate c in candidates)
+        {
+            if (!(c.Hp > 0f) || !axes.Contains(c.Distance))
+            {
+                continue;
+            }
+
+            int tier = !c.IsVulnerable ? 0 : c.IsPriorityTarget ? 2 : 1;
+            if (tier > bestTier || (tier == bestTier &&
+                (c.Distance < bestDistance || (c.Distance == bestDistance && c.Id < bestId))))
+            {
+                bestTier = tier;
+                bestDistance = c.Distance;
+                bestId = c.Id;
+            }
+        }
+
+        blocked = bestTier == 0;
+        return bestId;
+    }
+
     /// <summary>
     /// The nearest candidate, vulnerable or not, or −1 when the span is empty.
     /// </summary>

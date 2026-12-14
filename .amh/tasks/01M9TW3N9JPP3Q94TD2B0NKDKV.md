@@ -125,3 +125,18 @@ Reference `Assets/_Project/Art/UI/Icons/Icon_Volley.png`, `Icon_QuickDraw.png`, 
 - Guard denied: Bash — C:\\Users\\mazia\\AppData\\Local\\Auto-Meta-Harness\\accounts\\openai\\01M9QS7TGMZZ5MBBDG1EKQ2VBG\\skills\\.system\\imagegen\\SKILL.md: Auto Meta Harness's data, SSH keys and credential files are not read by tasks
 - Created the worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-6 on task/01m9tw3n9jpp3q94td2b0nkdkv.
 - Context pack: ~11954 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions); convention files inlined: 0, by path: 9.
+
+## Report — attempt 2 (2026-12-14T20:40:34.504Z)
+
+- Outcome: done — verified
+- Sessions: `01a2763e-42c5-7140-8cbd-f6f3597bd07e` · cost $2.0997 (list price)
+- Reported status: done
+- Summary: Six original transparent 256×256 icons and their metadata are ready. Unity 6000.3.23f1 verified one usable Sprite per PNG, stable references after forced reimport, and Android ASTC 4×4 settings. All six remain distinguishable in compact, greyscale, locked, active and passive previews. Rank pips, locks, cooldowns and status overlays remain readable. The recovered artwork was preserved. Verification used an isolated Unity preview, without running the full game or NUnit suites. Only the twelve assigned files are included, with Git LFS tracking preserved. All sprites use fileID 21300000 under Assets/_Project/Art/UI/Icons/. Icon_LongArc.png — be65cc1ca11644b68bf55ae6029e7780 Icon_Hurl.png — 6b1f663cba07478cbac5983d17f9b838 Icon_Splitter.png — 3b888ba7fd3c445ea8948b4b1b2a7b17 Icon_BattleRhythm.png — e655919e043b42bca529c7e0e641a6b5 Icon_WhirlingAxes.png — 18472a9ad24843fba99ef783b51b3d5e Icon_AxeStorm.png — 7864677de3d142e3acf1895c708833e6
+- Changed files: `Assets/_Project/Art/UI/Icons/Icon_LongArc.png`, `Assets/_Project/Art/UI/Icons/Icon_LongArc.png.meta`, `Assets/_Project/Art/UI/Icons/Icon_Hurl.png`, `Assets/_Project/Art/UI/Icons/Icon_Hurl.png.meta`, `Assets/_Project/Art/UI/Icons/Icon_Splitter.png`, `Assets/_Project/Art/UI/Icons/Icon_Splitter.png.meta`, `Assets/_Project/Art/UI/Icons/Icon_BattleRhythm.png`, `Assets/_Project/Art/UI/Icons/Icon_BattleRhythm.png.meta`, `Assets/_Project/Art/UI/Icons/Icon_WhirlingAxes.png`, `Assets/_Project/Art/UI/Icons/Icon_WhirlingAxes.png.meta`, `Assets/_Project/Art/UI/Icons/Icon_AxeStorm.png`, `Assets/_Project/Art/UI/Icons/Icon_AxeStorm.png.meta`
+- Commands run: `git status --short`, `git diff`, `git diff --cached --stat`, `git log --oneline -5`, `git check-attr filter -- Assets/_Project/Art/UI/Icons/Icon_*.png`, `PowerShell PNG transparency, dimensions, margins and GUID uniqueness checks`, `Unity.exe -batchmode -quit -job-worker-count 1 -force-d3d11 -forgetProjectPath -projectPath <isolated lane preview> -logFile <preview>/Review.log -executeMethod SpriteReview.Check`, `PowerShell comparison of source PNG hashes and reimported metadata`, `git diff --check -- Assets`, `git status --porcelain=v2 -z --branch --untracked-files=all --no-renames`
+- Tests: 13 passed, 0 failed, 0 skipped
+- Commit message: feat(art): add six illustrated Axe Master skill icons
+- Verification round 0: passed
+- Reusing the worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-6 on task/01m9tw3n9jpp3q94td2b0nkdkv.
+- Context pack: ~10572 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, claude_md); convention files inlined: 0, by path: 9.
+- Commit `a2d34399b872` on `phase/02-returning-axes-and-tree`: feat(art): add six illustrated Axe Master skill icons.

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Reflection;
 using NUnit.Framework;
 using Soulvail.Core.Ai;
 using Soulvail.Core.Combat;
@@ -18,6 +19,7 @@ namespace Soulvail.Tests.Core.Combat;
 
 /// <summary>BT-01: two axes at once, attack speed sets the cadence, Swift Hands. BT-09a: the pair closes on its target.</summary>
 [TestFixture]
+[Category("AxeLiveTargeting")]
 public sealed class AxePairTests
 {
     private const int EnemyCapacity = 8;
@@ -30,6 +32,379 @@ public sealed class AxePairTests
     private static readonly ContentId EnemyId = new("enemy.husk");
     private static readonly ContentId ModeId = new("mode.descent");
     private static readonly ContentId SwiftHandsId = new("skill.beastmaster.swift-hands");
+
+    [TestCase(7f)]
+    [TestCase(0.5f)]
+    public void Session_SpreadUsesActualDistance_BothOutboundAxesHit(float distance)
+    {
+        var events = new RecordingEvents();
+        Vector3 hand = new(1f, 0f, -2f);
+        Vector3 target = hand + new Vector3(distance, 5f, 0f);
+        RunSession session = Session(events, Character(), hand + Vector3.UnitZ, out WorldSnapshot snapshot);
+        snapshot.PlayerPosition = hand;
+        TickUntil(session, snapshot, () => events.Count<PlayerAttacked>() == 1, 1f);
+        snapshot.Enemies[0].Position = target;
+        TickUntil(session, snapshot, () => events.Count<AxeTurned>() == 2, 1f);
+
+        Assert.That(events.Count<AxeThrown>(), Is.EqualTo(2));
+        foreach (AxeThrown axe in events.Of<AxeThrown>())
+        {
+            Vector3 line = axe.TurnPoint - hand;
+            Assert.That(line.Length(), Is.EqualTo(8f).Within(1e-4f));
+            Assert.That(line.Y, Is.Zero);
+            float angle = MathF.Atan2(MathF.Abs(line.Z), line.X);
+            if (distance == 7f)
+                Assert.That(distance * MathF.Sin(angle), Is.EqualTo(0.25f).Within(1e-4f));
+            else
+                Assert.That(angle, Is.EqualTo(8f * MathF.PI / 180f).Within(1e-4f));
+        }
+
+        Assert.That(events.Count<AxeHit>(), Is.EqualTo(2));
+        foreach (AxeHit hit in events.Of<AxeHit>())
+        {
+            Assert.That(hit.EnemyId, Is.EqualTo(snapshot.Enemies[0].Id));
+            Assert.That(hit.Pass, Is.EqualTo(AxePass.Out));
+            Assert.That(hit.Amount, Is.EqualTo(Damage));
+        }
+    }
+
+    [TestCase(8f)]
+    [TestCase(9f)]
+    [TestCase(10f)]
+    public void LiveRange_InclusiveForSelectionLaunchAndAcquireCount(float reach)
+    {
+        var events = new RecordingEvents();
+        (PlayerCombat player, _, EnemySystem enemies, AxeSystem axes) = Build(events);
+        var snapshot = new WorldSnapshot(EnemyCapacity);
+        player.Weapon.Range.Add(new Modifier(ModifierKind.Flat, reach - Range, this));
+        EnemyAgent beyond = enemies.Registry.Spawn(Husk(), (reach + 0.001f) * Vector3.UnitZ);
+        player.Targeter.Focus(beyond.Id);
+        player.Tick(Dt, 0f, snapshot, enemies.Registry.Alive, Vector3.UnitZ);
+        Assert.That(player.Targeter.CurrentTargetId, Is.EqualTo(-1));
+        Assert.That(player.Weapon.IsSwinging, Is.False);
+        Assert.That(player.Blackboard.EnemiesInAcquireRange, Is.Zero);
+
+        EnemyAgent edge = enemies.Registry.Spawn(Husk(), new Vector3(0f, 20f, reach));
+        player.Tick(Dt, Dt, snapshot, enemies.Registry.Alive, Vector3.UnitZ);
+        player.Tick(Dt, 2f * Dt, snapshot, enemies.Registry.Alive, Vector3.UnitZ);
+        Assert.That(player.Targeter.FocusedTargetId, Is.EqualTo(beyond.Id));
+        Assert.That(player.LastThrowTargetId, Is.EqualTo(edge.Id));
+        Assert.That(player.Blackboard.EnemiesInAcquireRange, Is.EqualTo(1));
+        Assert.That(player.Blackboard.EnemiesWithin6m, Is.Zero);
+        Assert.That(player.Blackboard.EnemiesWithin8m, Is.EqualTo(reach == Range ? 1 : 0));
+        Assert.That(axes.InFlight.Length, Is.EqualTo(2));
+        foreach (Axe axe in axes.InFlight)
+            Assert.That(axe.TurnPoint.Length(), Is.EqualTo(reach).Within(1e-4f));
+    }
+
+    [Test]
+    public void LiveRange_RemovedDuringDraw_RedirectsPairToBaseRangeWhileFocusPersists()
+    {
+        var events = new RecordingEvents();
+        (PlayerCombat player, _, EnemySystem enemies, AxeSystem axes) = Build(events);
+        var snapshot = new WorldSnapshot(EnemyCapacity);
+        EnemyAgent focused = enemies.Registry.Spawn(Husk(), 10f * Vector3.UnitZ);
+        EnemyAgent fallback = enemies.Registry.Spawn(Husk(), Range * Vector3.UnitX);
+        player.Weapon.Range.Add(new Modifier(ModifierKind.Flat, 2f, this));
+        player.Targeter.Focus(focused.Id);
+        player.Tick(Dt, 0f, snapshot, enemies.Registry.Alive, Vector3.UnitZ);
+        Assert.That(player.Targeter.CurrentTargetId, Is.EqualTo(focused.Id));
+        Assert.That(player.Weapon.IsSwinging, Is.True);
+
+        player.Weapon.Range.RemoveAll(this);
+        player.Tick(Dt, Dt, snapshot, enemies.Registry.Alive, Vector3.UnitZ);
+        Assert.That(player.Targeter.FocusedTargetId, Is.EqualTo(focused.Id));
+        Assert.That(player.LastThrowTargetId, Is.EqualTo(fallback.Id));
+        Assert.That(player.Blackboard.EnemiesInAcquireRange, Is.EqualTo(1));
+        Assert.That(axes.InFlight.Length, Is.EqualTo(2));
+        foreach (Axe axe in axes.InFlight)
+        {
+            Assert.That(axe.TurnPoint.Length(), Is.EqualTo(Range).Within(1e-4f));
+            Assert.That(Vector3.Distance(axe.TurnPoint, fallback.Position), Is.LessThan(0.26f));
+        }
+    }
+
+    [TestCase("missing")]
+    [TestCase("covered")]
+    [TestCase("blocked")]
+    [TestCase("moving")]
+    [TestCase("removed")]
+    [TestCase("zero")]
+    [TestCase("negative")]
+    [TestCase("overflow")]
+    public void Draw_InvalidAtRelease_NoThrowOrChangeToLastTarget(string cause)
+    {
+        var events = new RecordingEvents();
+        (PlayerCombat player, _, EnemySystem enemies, AxeSystem axes) = Build(events);
+        var snapshot = new WorldSnapshot(EnemyCapacity);
+        EnemyAgent first = enemies.Registry.Spawn(Husk(), Vector3.UnitX);
+        player.Tick(Dt, 0f, snapshot, enemies.Registry.Alive, Vector3.UnitZ);
+        player.Tick(Dt, Dt, snapshot, enemies.Registry.Alive, Vector3.UnitZ);
+        int previous = player.LastThrowTargetId;
+        Assert.That(previous, Is.EqualTo(first.Id));
+        Assert.That(previous, Is.Positive);
+        axes.Clear();
+        enemies.Registry.Despawn(first.Id);
+        player.Weapon.Range.Add(new Modifier(ModifierKind.Flat, 2f, this));
+        EnemyAgent next = enemies.Registry.Spawn(Husk(), 9f * Vector3.UnitZ);
+        player.Targeter.Focus(next.Id);
+        player.Tick(Dt, 2f, snapshot, enemies.Registry.Alive, Vector3.UnitZ);
+        Assert.That(events.Count<PlayerAttacked>(), Is.EqualTo(2));
+        switch (cause)
+        {
+            case "blocked":
+                typeof(EnemyAgent).GetProperty(nameof(EnemyAgent.IsVulnerable)).SetValue(next, false);
+                break;
+            case "missing":
+                enemies.Registry.Despawn(next.Id);
+                break;
+            case "covered":
+                next.Blackboard.IsBehindCover = true;
+                break;
+            case "moving":
+                snapshot.MoveInput = Vector2.UnitX;
+                break;
+            case "removed":
+                player.Weapon.Range.RemoveAll(this);
+                break;
+            case "zero":
+                player.Weapon.Range.Base = -2f;
+                break;
+            case "negative":
+                player.Weapon.Range.Base = -3f;
+                break;
+            case "overflow":
+                player.Weapon.Range.Add(new Modifier(ModifierKind.PercentAdd, float.MaxValue, this));
+                break;
+        }
+
+        player.Tick(Dt, 2f + Dt, snapshot, enemies.Registry.Alive, Vector3.UnitZ);
+        Assert.That(axes.InFlight.Length, Is.Zero);
+        Assert.That(player.LastThrowTargetId, Is.EqualTo(previous));
+        if (cause == "blocked")
+        {
+            Assert.That(player.Blackboard.CurrentTargetId, Is.EqualTo(next.Id));
+            Assert.That(player.Blackboard.IsTargetBlocked, Is.True);
+        }
+
+        if (cause == "removed")
+        {
+            Assert.That(player.Targeter.FocusedTargetId, Is.EqualTo(next.Id));
+            Assert.That(player.Targeter.CurrentTargetId, Is.EqualTo(-1));
+            Assert.That(player.Blackboard.EnemiesInAcquireRange, Is.Zero);
+        }
+    }
+
+    [Test]
+    public void LiveSelectionAndThrow_AllocateNothingAfterWarmup()
+    {
+        (PlayerCombat player, _, EnemySystem enemies, AxeSystem axes) = Build(new SilentEvents());
+        var snapshot = new WorldSnapshot(EnemyCapacity);
+        enemies.Registry.Spawn(Husk(100000f), 7f * Vector3.UnitZ);
+        float now = 0f;
+        AllocationAssert.None(() =>
+        {
+            for (int i = 0; i < 150; i++)
+            {
+                now += Dt;
+                player.Tick(Dt, now, snapshot, enemies.Registry.Alive, Vector3.UnitZ);
+                axes.Tick(Dt, now, Vector3.Zero, player, enemies, null);
+            }
+        }, iterations: 50);
+        Assert.That(player.LastThrowTargetId, Is.Positive);
+    }
+
+    [TestCase("active")]
+    [TestCase("broken")]
+    [TestCase("dead")]
+    [TestCase("hidden")]
+    [TestCase("covered")]
+    [TestCase("untargetable")]
+    [TestCase("outside")]
+    public void Hierophant_FocusOverridesLiveWard_OnlyEligiblePriestKeepsPriority(string state)
+    {
+        var events = new RecordingEvents();
+        (PlayerCombat player, _, _, _) = Build(events);
+        EnemySystem enemies = OpenWard(player, events);
+        EnemyAgent boss = enemies.Registry.Alive[0];
+        EnemyAgent priest = enemies.Registry.Alive[1];
+        EnemyAgent slinger = enemies.Registry.Alive[2];
+        var snapshot = new WorldSnapshot(EnemyCapacity);
+        snapshot.AddEnemy() = new EnemySense { Id = boss.Id, Position = Vector3.UnitX };
+        snapshot.AddEnemy() = new EnemySense { Id = priest.Id, Position = 5f * Vector3.UnitZ };
+        snapshot.AddEnemy() = new EnemySense { Id = slinger.Id, Position = -7f * Vector3.UnitX };
+        enemies.Ingest(snapshot);
+        Assert.That(enemies.ApplyDamage(boss.Id, 10f, 6f, player).Applied, Is.EqualTo(5f));
+
+        snapshot.MoveInput = Vector2.UnitX;
+        player.FocusAt(slinger.Position, enemies.Registry.Alive);
+        player.Tick(Dt, 6f, snapshot, enemies.Registry.Alive, Vector3.UnitZ);
+        Assert.That(player.Targeter.CurrentTargetId, Is.EqualTo(slinger.Id));
+        player.ClearFocus();
+        snapshot.MoveInput = Vector2.Zero;
+        player.Tick(Dt, 6.01f, snapshot, enemies.Registry.Alive, Vector3.UnitZ);
+        Assert.That(player.Targeter.CurrentTargetId, Is.EqualTo(priest.Id));
+        Assert.That(player.Weapon.IsSwinging, Is.True);
+
+        switch (state)
+        {
+            case "broken":
+                enemies.ApplyDamage(priest.Id, 1f, 6.02f, player);
+                Assert.That(events.Of<HierophantWard>()[^1].Active, Is.False);
+                Assert.That(enemies.ApplyDamage(boss.Id, 10f, 6.02f, player).Applied, Is.EqualTo(10f));
+                break;
+            case "dead":
+                enemies.Execute(priest.Id, 6.02f, player);
+                break;
+            case "hidden":
+                typeof(EnemyAgent).GetProperty(nameof(EnemyAgent.IsHidden)).SetValue(priest, true);
+                break;
+            case "covered":
+                priest.Blackboard.IsBehindCover = true;
+                break;
+            case "untargetable":
+                typeof(EnemyAgent).GetProperty(nameof(EnemyAgent.IsVulnerable)).SetValue(priest, false);
+                break;
+            case "outside":
+                snapshot.Enemies[1].Position = 8.001f * Vector3.UnitZ;
+                enemies.Ingest(snapshot);
+                break;
+        }
+
+        // A broken ward changes rank at the next selection. A lost target invalidates immediately.
+        float dt = state == "broken" ? 0.1f : Dt;
+        player.Tick(dt, 6.01f + dt, snapshot, enemies.Registry.Alive, Vector3.UnitZ);
+        int expected = state == "active" ? priest.Id : boss.Id;
+        Assert.That(player.Targeter.CurrentTargetId, Is.EqualTo(expected));
+        Assert.That(player.LastThrowTargetId, Is.EqualTo(expected));
+        Assert.That(events.Count<AxeThrown>(), Is.EqualTo(2));
+    }
+
+    private static EnemySystem OpenWard(PlayerCombat player, RecordingEvents events)
+    {
+        EnemySpec Body(string id) => new(new ContentId(id), new LocKey(id + ".name"),
+            2000f, 2f, 3, 10, 20f, false, 12f, 3.2f, 1f, 0.8f, 40f, EnemyBehaviourKind.Static);
+        EnemySpec body = Body("enemy.hierophant");
+        var boss = new BossSpec(new ContentId("boss.hierophant"), body.Id,
+            new[] { new BossPhaseSpec(1f), new BossPhaseSpec(0.66f) }, 1.5f);
+        var catalog = new ContentCatalog(new[] { Character() },
+            new[] { body, Body("enemy.jackal-priest"), Body("enemy.jackal") }, bosses: new[] { boss });
+        var enemies = new EnemySystem(catalog, events, new FixedRandom(0.5f), new DepthScaling(Scalings.Design()),
+            EnemyCapacity, (agent, _) => new HierophantBehaviour(agent, new HierophantStats()));
+        EnemyAgent owner = enemies.SpawnBoss(boss.Id, Vector3.Zero);
+        var behaviour = (HierophantBehaviour)((BossBehaviour)owner.Behaviour).Inner;
+        var intents = new RecordingIntents();
+        var projectiles = new ProjectileSystem(events, EnemyCapacity);
+        float now = 0f;
+        void Step(float dt)
+        {
+            now += dt;
+            behaviour.Tick(new EnemyTickContext(dt, now, player, intents, events, projectiles, enemies));
+        }
+
+        owner.Blackboard.PlayerPosition = 20f * Vector3.UnitZ;
+        Step(0f);
+        Step(1.3f);
+        owner.Blackboard.PlayerPosition = 2f * Vector3.UnitZ;
+        Step(1.5f);
+        Step(1f);
+        Step(1.25f);
+        Assert.That(events.Single<HierophantWard>().Active, Is.True);
+        return enemies;
+    }
+
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    [TestCase(false, false)]
+    public void Glassback_ShineAllowsAimAndLaunch_BlocksBothHitsAndLimitsBolts(bool shiningAtDraw, bool focus)
+    {
+        var events = new RecordingEvents();
+        (PlayerCombat player, _, _, AxeSystem axes) = Build(events);
+        var shine = new ShineSpec(0.5f, 2f, 1f, 4f, 12f, 2f, 6f, 14f, 0.8f, 0.3f, 0.4f);
+        var spec = new EnemySpec(new ContentId("enemy.glassback"), new LocKey("enemy.glassback.name"),
+            200f, 2.2f, 1, 4, 18f, false, 8f, 1.5f, 0.6f, 0.8f, 30f, EnemyBehaviourKind.Chaser, shine: shine);
+        var catalog = new ContentCatalog(new[] { Character() }, new[] { spec, Husk() });
+        var enemies = new EnemySystem(catalog, events, new FixedRandom(), new DepthScaling(Scalings.Design()), EnemyCapacity);
+        EnemyAgent beetle = enemies.Spawn(spec.Id, 2f * Vector3.UnitZ);
+        var chaser = (ChaserBehaviour)beetle.Behaviour;
+        var projectiles = new ProjectileSystem(events, EnemyCapacity);
+        var intents = new RecordingIntents();
+        const float frame = 1f / 32f;
+        var snapshot = new WorldSnapshot(EnemyCapacity) { Dt = frame, MoveInput = Vector2.UnitX };
+        float now = 0f;
+        void Step()
+        {
+            now += frame;
+            enemies.Ingest(snapshot, now: now);
+            intents.Clear();
+            enemies.Tick(new EnemyTickContext(frame, now, player, intents, events, projectiles, enemies));
+        }
+
+        void Aim() => player.Tick(frame, now, snapshot, enemies.Registry.Alive, Vector3.UnitZ);
+
+        // Being targeted triggers the glint. Keep moving so the first draw can be timed
+        // on either side of the transition to shine.
+        Aim();
+        for (int i = 0; i < 32 && chaser.State != ChaserState.Glint; i++)
+            Step();
+        Assert.That(chaser.State, Is.EqualTo(ChaserState.Glint));
+        for (int i = 0; i < 15; i++)
+            Step();
+
+        if (shiningAtDraw)
+        {
+            Step();
+            Assert.That(chaser.State, Is.EqualTo(ChaserState.Shine));
+            beetle.Blackboard.IsBehindCover = true;
+            Aim();
+            Assert.That(player.Targeter.CurrentTargetId, Is.EqualTo(-1));
+            beetle.Blackboard.IsBehindCover = false;
+            snapshot.PlayerPosition = -6.01f * Vector3.UnitZ;
+            Aim();
+            Assert.That(player.Targeter.CurrentTargetId, Is.EqualTo(-1));
+            snapshot.PlayerPosition = Vector3.Zero;
+
+            if (focus)
+            {
+                enemies.Spawn(EnemyId, -1.5f * Vector3.UnitZ);
+                Aim();
+                Assert.That(player.Targeter.CurrentTargetId, Is.Not.EqualTo(beetle.Id), "Shine gives no priority.");
+                player.FocusAt(beetle.Position, enemies.Registry.Alive);
+            }
+        }
+
+        snapshot.MoveInput = Vector2.Zero;
+        Aim();
+        Assert.That(player.Targeter.CurrentTargetId, Is.EqualTo(beetle.Id));
+        Assert.That(player.Targeter.HasFocus, Is.EqualTo(focus));
+        Assert.That(player.Targeter.IsCurrentBlocked, Is.False);
+        Assert.That(player.Weapon.IsSwinging, Is.True);
+        Assert.That(axes.InFlight.Length, Is.Zero);
+        Step();
+        Assert.That(chaser.State, Is.EqualTo(ChaserState.Shine));
+        Aim();
+        Assert.That(player.LastThrowTargetId, Is.EqualTo(beetle.Id));
+        Assert.That(axes.InFlight.Length, Is.EqualTo(2));
+        float hp = beetle.Health.Current;
+        axes.Tick(0.125f, now, Vector3.Zero, player, enemies, null);
+        Assert.That(events.Count<AxeHit>(), Is.EqualTo(2));
+        foreach (AxeHit hit in events.Of<AxeHit>())
+            Assert.That(hit.Amount, Is.Zero);
+        Step();
+        Assert.That(events.Count<EnemyReflected>(), Is.EqualTo(1));
+        Assert.That(events.Count<ProjectileFired>(), Is.EqualTo(1));
+        for (int i = 0; i < 12; i++)
+            Step();
+        enemies.ApplyHeroDamage(beetle.Id, Damage, now, player); // 0.375 seconds since the bolt
+        Step();
+        Assert.That(events.Count<EnemyReflected>(), Is.EqualTo(1));
+        enemies.ApplyHeroDamage(beetle.Id, Damage, now, player); // 0.40625 seconds
+        Step();
+        Assert.That(chaser.State, Is.EqualTo(ChaserState.Shine));
+        Assert.That(events.Count<EnemyReflected>(), Is.EqualTo(2));
+        Assert.That(events.Count<ProjectileFired>(), Is.EqualTo(2));
+        Assert.That(beetle.Health.Current, Is.EqualTo(hp));
+    }
 
     [Test]
     public void Carry_ModifierPastTwo_StaysTwo()
@@ -159,10 +534,10 @@ public sealed class AxePairTests
     [Test]
     public void OneAxeHome_NoSwing()
     {
-        // A long throw, and the hand reported 6 m to the side once the pair has left, so the axe on
-        // that side is caught well before the other: a window with exactly one axe home.
+        // Aim close for the full 8° spread, then move the hand 6 m sideways. The axes still
+        // travel the full 20 m, leaving a measurable window with exactly one axe home.
         var events = new RecordingEvents();
-        RunSession session = Session(events, Character(range: 20f), new Vector3(0f, 0f, 8f), out WorldSnapshot snapshot);
+        RunSession session = Session(events, Character(range: 20f), Vector3.UnitZ, out WorldSnapshot snapshot);
         TickUntil(session, snapshot, () => events.Count<AxeThrown>() == 2, 1f);
         snapshot.PlayerPosition = new Vector3(6f, 0f, 0f);
 
@@ -351,13 +726,16 @@ public sealed class AxePairTests
         var motor = new PlayerMotor(character.Movement, Vector3.UnitZ);
         var stats = new PlayerStats(player, motor, new LevelTracker(Scalings.Xp(), events));
         var enemies = new EnemySystem(Catalog(), events, new FixedRandom(), new DepthScaling(Scalings.Design()), EnemyCapacity);
-        return (player, stats, enemies, new AxeSystem(events, stats, character.Weapon));
+        var axes = new AxeSystem(events, stats, character.Weapon);
+        // Mirror RunSession's internal wiring without exposing the live system to game views.
+        typeof(PlayerCombat).GetProperty("Axes", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(player, axes);
+        return (player, stats, enemies, axes);
     }
 
     /// <summary>The shipped Beastmaster's weapon numbers (Beastmaster.asset).</summary>
     private static CharacterSpec Character(float range = Range) => new(
         CharacterId, new LocKey("character.beastmaster.name"), new LocKey("character.beastmaster.description"),
-        100f, new MovementSpec(5f, 0.06f, 0.08f, 720f), new TargetingSpec(12f, 3f, 2f, 1f, 1.5f, 0.1f),
+        100f, new MovementSpec(5f, 0.06f, 0.08f, 720f), new TargetingSpec(Range, 3f, 2f, 1f, 1.5f, 0.1f),
         new WeaponSpec(WeaponKind.ReturningAxe, Damage, Rate, range, 360f, 0f,
             shotRadius: 0.5f, firesWhileMoving: false, axeSpeed: Speed, axeCarry: 2, axeHitsPerPass: 3),
         new FocusSpec(0.4f, 1f, 1f),

@@ -12,12 +12,15 @@ using Soulvail.Core.Save;
 using Soulvail.Core.Stage;
 using Soulvail.Game.Adapters;
 using Soulvail.Game.Authoring;
+using Soulvail.Game.Composition;
 using Soulvail.Game.Presentation;
 using Soulvail.Tests.Core.Fakes;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using VContainer;
+using Campaign = Soulvail.Tests.Game.Authoring.PackleaderPathTests;
 using Object = UnityEngine.Object;
 
 namespace Soulvail.Tests.Game.Presentation;
@@ -30,7 +33,7 @@ namespace Soulvail.Tests.Game.Presentation;
 /// <para>
 /// <b>Over a real <c>RunSession</c>, a real <c>DomainEventHub</c> and a real <c>ProfileStore</c></b>
 /// — <c>LevelUpPresenterTests</c>' shape, one screen on. Every <c>NodeTaken</c> and
-/// <c>LevelUpClosed</c> a row reacts to was published by core out of a real <c>ChooseOffer</c>,
+/// <c>LevelUpClosed</c> a row reacts to comes from a real <c>ChooseOffer</c> or <c>TakeNode</c>,
 /// because the one thing rule 6 is about is what the <em>run</em> thinks it owns, and a fixture that
 /// published its own events would be asserting against its own arithmetic.
 /// </para>
@@ -97,6 +100,7 @@ public sealed class FirstActiveHintTests : InputTestFixture
     private FixedClock _clock;
     private ContentCatalog _catalog;
     private RunSession _session;
+    private RunPause _pause;
 
     private InMemorySaveStore _store;
     private ProfileStore _profiles;
@@ -122,6 +126,7 @@ public sealed class FirstActiveHintTests : InputTestFixture
         _spy = new RecordingEvents();
         _random = new FixedRandom(7, Alternating(8_192));
         _clock = new FixedClock(Instant);
+        _pause = new RunPause();
 
         _store = new InMemorySaveStore();
         _profiles = new ProfileStore(_store);
@@ -141,6 +146,7 @@ public sealed class FirstActiveHintTests : InputTestFixture
     [TearDown]
     public void DestroyWorld()
     {
+        _pause?.Dispose();
         // Before InputTestFixture's own teardown, which NUnit runs after this one — the adapter has
         // to be destroyed while the test input state it was built against still exists.
         _input?.Dispose();
@@ -188,8 +194,7 @@ public sealed class FirstActiveHintTests : InputTestFixture
     [Test]
     public void Hint_WaitsForTheScreenToClose()
     {
-        // Two picks, so the first ChooseOffer publishes NodeTaken and redraws rather than closing —
-        // which is the only way to stand *between* the two events this class listens to.
+        // Two picks leave the first Active behind an open offer for a frame.
         StartRun(pending: 2);
         BuildHint();
 
@@ -197,6 +202,7 @@ public sealed class FirstActiveHintTests : InputTestFixture
 
         Assert.That(_spy.Count<NodeTaken>(), Is.EqualTo(1), "the fixture's premise.");
         Assert.That(_spy.Count<LevelUpClosed>(), Is.Zero, "the fixture's premise: a pick is still owed.");
+        Tick(0.01f);
 
         // Rule 7: M3-08b's canvas is full-screen and modal, so a callout raised here would either be
         // invisible underneath it or compete with the three cards for GD §13.1's two seconds.
@@ -280,6 +286,184 @@ public sealed class FirstActiveHintTests : InputTestFixture
         Assert.That(_hint.IsShown, Is.False);
     }
 
+    [Test]
+    public void Hint_ClosedOfferWaitsForTheTickerToReleasePause()
+    {
+        StartRun(pending: 1);
+        BuildHint();
+        _pause.Pause(PauseReason.LevelUp);
+        Take(SkillKind.Active);
+        Assert.That(_spy.Count<LevelUpClosed>(), Is.EqualTo(1));
+        AssertWaiting();
+
+        _pause.Resume(PauseReason.LevelUp);
+        Tick(0.01f);
+        Assert.That(_hint.IsShown, Is.True);
+        Tick(4f);
+        Tick(0.01f);
+        Assert.That(_hint.IsShown, Is.False);
+        Assert.That(_store.ProfileWriteCount, Is.EqualTo(1));
+    }
+
+    // ---- Free picks ------------------------------------------------------------------------------
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void HurlBeforePounce_WaitsForCombatAfterTreeClose(bool fromPause)
+    {
+        using var boot = Campaign.Boot();
+        _catalog = boot.Resolve<ContentCatalog>();
+        _localizer = boot.Resolve<ILocalizer>();
+        _session = Campaign.StartRun(_catalog, _hub,
+            Campaign.Load<CharacterDefinition>("Data/Characters/Beastmaster.asset"), level: 11);
+        _session.ChoosePath(new ContentId("path.axe-master"));
+        BuildHint();
+
+        var tree = Object.Instantiate(Campaign.Load<GameObject>("Prefabs/UI/TreeView.prefab"))
+            .GetComponent<TreeViewPresenter>();
+        _spawned.Add(tree.gameObject);
+        tree.Construct(_session, _session, _pause, _catalog, _localizer,
+            boot.Resolve<SkillIconBook>(), boot.Resolve<CharacterLookBook>());
+        tree.UsePixelsPerDp(1f);
+        var menu = Object.Instantiate(Campaign.Load<GameObject>("Prefabs/UI/Pause.prefab"))
+            .GetComponent<PausePresenter>();
+        _spawned.Add(menu.gameObject);
+        menu.Construct(_session, _pause, _hub, new SceneLoader(), _localizer);
+        SetPrivate(menu, "_treeScreen", tree);
+
+        if (fromPause)
+        {
+            menu.Open();
+            menu.OpenTree();
+        }
+        else
+        {
+            tree.Open();
+        }
+
+        Assert.That(_pause.Holder, Is.EqualTo(PauseReason.Tree));
+        _session.TakeNode(new ContentId("skill.axe-master.hurl"));
+        Assert.That(_session.State.OwnedActiveCount, Is.EqualTo(1));
+        AssertWaiting();
+        tree.Close();
+        if (fromPause)
+        {
+            Assert.That(_pause.Holder, Is.EqualTo(PauseReason.Menu));
+            AssertWaiting();
+            menu.Close();
+        }
+
+        Assert.That(_pause.IsPaused, Is.False);
+        Press(_mouse.leftButton);
+        Tick(0.01f);
+        Assert.That(_hint.IsShown, Is.True);
+        Assert.That(Text(), Is.EqualTo(HintSentence));
+        CanvasGroup root = Field<CanvasGroup>(_hint, "_root");
+        Assert.That(root.blocksRaycasts, Is.False);
+        Assert.That(root.interactable, Is.False);
+        Assert.That(_store.ProfileWriteCount, Is.EqualTo(1));
+        Assert.That(_store.LoadProfile().GetAwaiter().GetResult().Value.SeenFirstActiveHint, Is.True);
+
+        Release(_mouse.leftButton);
+        Press(_mouse.leftButton);
+        Tick(0.01f);
+        Assert.That(_hint.IsShown, Is.False);
+        tree.Open();
+        _session.TakeNode(new ContentId("skill.axe-master.hurl-2"));
+        tree.Close();
+        Tick(0.01f);
+        Assert.That(_hint.IsShown, Is.False);
+        Assert.That(_store.ProfileWriteCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void FreePicks_KeepFirstActiveArmedAcrossLaterPicksWithoutAnOffer()
+    {
+        StartRun(pending: 3, free: true);
+        BuildHint();
+        _pause.Pause(PauseReason.Tree);
+        _session.TakeNode(new ContentId(ActiveOne));
+        _session.TakeNode(new ContentId(PassiveOne));
+        _session.TakeNode(new ContentId(ActiveTwo));
+        Assert.That(_spy.Count<NodeTaken>(), Is.EqualTo(3));
+        Assert.That(_spy.Count<LevelUpClosed>(), Is.Zero);
+        AssertWaiting();
+
+        _pause.Resume(PauseReason.Tree);
+        Tick(0.01f);
+        Assert.That(_hint.IsShown, Is.True);
+        Assert.That(_store.ProfileWriteCount, Is.EqualTo(1));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void FreePicks_RespectHistoryBeforeAndDuringVisit(bool seenDuringVisit)
+    {
+        if (!seenDuringVisit)
+        {
+            _profiles.Adopt(_profiles.Current.WithSeenFirstActiveHint(true));
+        }
+
+        StartRun(pending: 1, free: true);
+        BuildHint();
+        _pause.Pause(PauseReason.Tree);
+        _session.TakeNode(new ContentId(ActiveOne));
+        if (seenDuringVisit)
+        {
+            _profiles.Adopt(_profiles.Current.WithSeenFirstActiveHint(true));
+        }
+
+        _pause.Resume(PauseReason.Tree);
+        Tick(0.01f);
+        Assert.That(_hint.IsShown, Is.False);
+        Assert.That(_store.ProfileWriteCount, Is.Zero);
+    }
+
+    [Test]
+    public void FreePicks_ContinueWithOwnedActiveDoesNotArmOnAnotherPurchase()
+    {
+        StartRun(pending: 1, taken: new[] { ActiveOne }, free: true);
+        BuildHint();
+        AssertWaiting();
+        _pause.Pause(PauseReason.Tree);
+        _session.TakeNode(new ContentId(ActiveTwo));
+        _pause.Resume(PauseReason.Tree);
+        Assert.That(_session.State.OwnedActiveCount, Is.EqualTo(2));
+        AssertWaiting();
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void FreePicks_InterruptedVisitRetiresWithoutSaving(bool endSession)
+    {
+        StartRun(pending: 1, free: true);
+        BuildHint();
+        _pause.Pause(PauseReason.Tree);
+        _session.TakeNode(new ContentId(ActiveOne));
+        if (endSession)
+        {
+            _session.End();
+        }
+        else
+        {
+            Destroy();
+        }
+
+        _pause.Resume(PauseReason.Tree);
+        AssertWaiting();
+        Assert.That(_hub.SubscriberCount<NodeTaken>(), Is.Zero);
+        Assert.That(_hub.SubscriberCount<LevelUpClosed>(), Is.Zero);
+        Assert.That(_hub.SubscriberCount<RunEnded>(), Is.Zero);
+    }
+
+    private void AssertWaiting()
+    {
+        Tick(0.01f);
+        Assert.That(_hint.IsShown, Is.False);
+        Assert.That(_profiles.Current.SeenFirstActiveHint, Is.False);
+        Assert.That(_store.ProfileWriteCount, Is.Zero);
+    }
+
     // ---- The flag (rules 10, 11) -----------------------------------------------------------------
 
     [Test]
@@ -359,6 +543,7 @@ public sealed class FirstActiveHintTests : InputTestFixture
         // not once across runs. A bool on this component would pass every row above and fail here.
         Assert.That(_session.State.OwnedActiveCount, Is.EqualTo(1), "the fixture's premise.");
         Assert.That(_hint.IsShown, Is.False);
+        Assert.That(_store.ProfileWriteCount, Is.EqualTo(1));
     }
 
     // ---- Dismissal (rule 9) -----------------------------------------------------------------------
@@ -469,6 +654,7 @@ public sealed class FirstActiveHintTests : InputTestFixture
 
         Assert.That(_hub.SubscriberCount<NodeTaken>(), Is.EqualTo(1));
         Assert.That(_hub.SubscriberCount<LevelUpClosed>(), Is.EqualTo(1));
+        Assert.That(_hub.SubscriberCount<RunEnded>(), Is.EqualTo(1));
 
         Destroy();
 
@@ -476,6 +662,7 @@ public sealed class FirstActiveHintTests : InputTestFixture
         // not stay in a subscriber list and be handed an event for a component Unity has killed.
         Assert.That(_hub.SubscriberCount<NodeTaken>(), Is.Zero);
         Assert.That(_hub.SubscriberCount<LevelUpClosed>(), Is.Zero);
+        Assert.That(_hub.SubscriberCount<RunEnded>(), Is.Zero);
     }
 
     [Test]
@@ -490,6 +677,7 @@ public sealed class FirstActiveHintTests : InputTestFixture
         // callout would spend its flag once per injection.
         Assert.That(_hub.SubscriberCount<NodeTaken>(), Is.EqualTo(1));
         Assert.That(_hub.SubscriberCount<LevelUpClosed>(), Is.EqualTo(1));
+        Assert.That(_hub.SubscriberCount<RunEnded>(), Is.EqualTo(1));
     }
 
     // ---- The asset (Traps §5) ----------------------------------------------------------------------
@@ -542,14 +730,14 @@ public sealed class FirstActiveHintTests : InputTestFixture
     /// accounts for every pick the run has earned (M3-08a rule 9) — one per node, plus the ones
     /// still owed — so the identity's guard is satisfied by arithmetic rather than by a large number.
     /// </remarks>
-    private void StartRun(int pending, string[] taken = null)
+    private void StartRun(int pending, string[] taken = null, bool free = false)
     {
         taken ??= Array.Empty<string>();
 
         _catalog = new ContentCatalog(
             new[] { Oathbound() },
             new[] { Husk() },
-            new[] { Mode() },
+            new[] { Mode(free) },
             new[]
             {
                 Node(ActiveOne, SkillKind.Active),
@@ -632,7 +820,7 @@ public sealed class FirstActiveHintTests : InputTestFixture
 
         // What RunScope's RegisterComponent does. Start never runs in EditMode, so nothing else on
         // this object has fired and the prefab's authored alpha 0 is what leaves the callout down.
-        _hint.Construct(_hub, _session, _profiles, _input, _localizer ?? Passthrough());
+        _hint.Construct(_hub, _session, _profiles, _input, _localizer ?? Passthrough(), _pause);
     }
 
     /// <summary>
@@ -827,7 +1015,7 @@ public sealed class FirstActiveHintTests : InputTestFixture
         aggroRange: 30f,
         behaviour: EnemyBehaviourKind.Static);
 
-    private static ModeSpec Mode()
+    private static ModeSpec Mode(bool free)
     {
         var scaling = new ScalingSpec(
             new BudgetCurve(20f, 6f, 0.04f),
@@ -846,7 +1034,7 @@ public sealed class FirstActiveHintTests : InputTestFixture
             scaling,
             new XpCurve(20f, 12f, 1.4f),
             new[] { new RosterEntry(new ContentId(HuskId), 1) },
-            new[] { new ArenaEntry(new ContentId(ArenaId)) });
+            new[] { new ArenaEntry(new ContentId(ArenaId)) }, hasFreePick: free);
     }
 
     private static float[] Alternating(int count)

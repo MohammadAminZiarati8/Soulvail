@@ -1,20 +1,21 @@
 # Progress — Soulvail
 
-Written by Auto Meta Harness after every task (2026-12-15T13:31:07.463Z); do not edit. The Auto Meta Harness database is the source of truth.
+Written by Auto Meta Harness after every task (2026-12-15T13:39:46.501Z); do not edit. The Auto Meta Harness database is the source of truth.
 
 ## Current phase
 
 Every phase is finished.
-Overall 13.5% accepted, 100% built (23 accepted and 171 built of 171 weight); tasks: 53 done.
+Overall 39.5% accepted, 100% built (68 accepted and 172 built of 172 weight); tasks: 54 done.
 
 1. Establish the playable campaign and Editor baseline — 100% (done)
-2. Improve returning throws and ranked skill inspection — 0% (in progress)
-3. Make all six Axe Master skills playable — 0% (pr open)
+2. Improve returning throws and ranked skill inspection — 100% (done)
+3. Make all six Axe Master skills playable — 0% (in progress)
 4. Complete combat controls and visual feedback — 0% (pr open)
 5. Verify continuation, balance and campaign completion — 0% (pr open)
 
 ## Recently completed
 
+- Verify Axe Master combat checks with the pinned Unity Editor (`fix`, 2026-12-15): Unity Editor 6000.3.23f1 passed all 38 AxeMasterCombat tests in fresh Logs/AxeMasterCombat.xml, including 26 AxeMasterCombatTests, 10 AxeMasterDefenceTests and 2 SkillRunnerTests. Zero failures, skips or inconclusive re…
 - Verify ranked-tree checks with the pinned Unity Editor (`fix`, 2026-12-15): Unity Editor 6000.3.23f1 passed all 79 TreeScreenTests, including all 10 ranked-tree cases, with zero failures, inconclusive results or skips. Both formatting checks passed. Fresh results are in Logs/UnityChecks/61a3887…
 - Fix the failed checks of phase/01-scaffold (`fix`, 2026-12-15): All four acceptance checks passed, with 8 EditMode and 18 PlayMode tests passing. The original locked-selection failure did not reproduce in either PlayMode run, so its underlying cause remains unconfirmed. Updated Unit…
 - Fix the failed checks of phase/01-scaffold (`fix`, 2026-12-15): All four acceptance checks passed on commit 8b65bb7f. Unity reported 8 EditMode passes and 18 PlayMode passes. The previously failing LockedHeroAndPlace_DoNotChangeTheCampaignPicks test passed in two complete PlayMode r…
@@ -24,7 +25,6 @@ Overall 13.5% accepted, 100% built (23 accepted and 171 built of 171 weight); ta
 - Profile repeated maximum-rank casts and transitions (`test`, 2026-12-15): Preserved both fixtures and their Unity metadata, including the 10 m Long Arc assertion. The pinned Unity 6000.3.23f1 commands produced fresh results for all three cases. One EditMode case and both PlayMode cases passed…
 - Exercise the complete checkpoint journey in PlayMode (`test`, 2026-12-15): Retained the checkpoint fixture and driver. The exact Unity 6000.3.23f1 command exited 0 after retrying with normal Windows access for licensing. All four scenarios passed in 58 seconds. Jungle and Sunscar both advanced…
 - Verify repeated restores and existing roster compatibility (`test`, 2026-12-15): Unity 6000.3.23f1 passed all 16 AxeMasterCompatibility cases across the save, roster, and reward fixtures. A separate run passed all 150 related EditMode tests. Both runs had zero failures or skips. The onboarding full …
-- Verify pooled axe visuals and overlapping encounter cues (`test`, 2026-12-15): Unity 6000.3.23f1 passed 7 EditMode and 4 PlayMode cases with zero failures or skips. The fixtures verified Axe Master’s cyan edges, Long Arc hover, Splitter’s heavy pair, Hurl’s separate body, Whirling Axes recall, and…
 
 ## Next tasks
 

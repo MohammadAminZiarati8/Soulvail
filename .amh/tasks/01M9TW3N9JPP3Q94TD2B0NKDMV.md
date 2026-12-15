@@ -112,3 +112,19 @@ Under `Assets/_Project/`, consult `Game/Presentation/TestStartPanel.cs`, `Game/P
   - ✗ Unity -batchmode -projectPath . -runTests -testPlatform PlayMode -testFilter AxeMasterCheckpointTests -testResults Logs/AxeMasterCheckpointTests.xml -logFile Logs/AxeMasterCheckpointTests.log (exit 2, 1.2 s)
 - Switched the lane's worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 to task/01m9tw3n9jpp3q94td2b0nkdmv.
 - Context pack: ~9894 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md); convention files inlined: 0, by path: 18.
+
+## Report — attempt 1 (2026-12-15T08:25:01.864Z)
+
+- Outcome: done — verified
+- Sessions: `01a278c8-878f-7db0-9708-84e55cda1f2d` · cost $0.4573 (list price)
+- Reported status: done
+- Summary: Retained the checkpoint fixture and driver. The exact Unity 6000.3.23f1 command exited 0 after retrying with normal Windows access for licensing. All four scenarios passed in 58 seconds. Jungle and Sunscar both advanced from stage 25 to 26 through the campaign gate, and two Continues per campaign restored all 29 purchases, ranked effects, cyan axes, the Hound and casting choices with no temporary combat state. Victory and defeat each awarded shards once, removed Continue and allowed a fresh run after Home. SaveShelter restored both owner saves byte-for-byte and removed its temporary folder. The previous attempt also verified restoration after a failed case. The Editor log contained existing animator warnings and showed no unexpected gameplay exceptions, broken scene references or stale scope callbacks.
+- Changed files: `Assets/_Project/Tests/PlayMode/AxeMasterCheckpointTests.cs`, `Assets/_Project/Tests/PlayMode/AxeMasterCheckpointTests.cs.meta`, `Assets/_Project/Tests/PlayMode/Support/AxeMasterCampaignDriver.cs`, `Assets/_Project/Tests/PlayMode/Support/AxeMasterCampaignDriver.cs.meta`
+- Commands run: `& "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform PlayMode -testFilter AxeMasterCheckpointTests -testResults Logs/AxeMasterCheckpointTests.xml -logFile Logs/AxeMasterCheckpointTests.log`, `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/PlayMode/AxeMasterCheckpointTests.cs Assets/_Project/Tests/PlayMode/Support/AxeMasterCampaignDriver.cs`, `git diff --exit-code HEAD -- ProjectSettings`, `git diff --check -- Assets/_Project/Tests/PlayMode`
+- Tests: 4 passed, 0 failed, 0 skipped
+- Commit message: test(playmode): cover Axe Master checkpoint journeys
+- Verification round 0: passed
+  - ✓ & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform PlayMode -testFilter AxeMasterCheckpointTests -testResults Logs/AxeMasterCheckpointTests.xml -logFile Logs/AxeMasterCheckpointTests.log (exit 0, 75.5 s)
+- Reusing the worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 on task/01m9tw3n9jpp3q94td2b0nkdmv.
+- Context pack: ~11298 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md); convention files inlined: 0, by path: 18.
+- Commit `00a35780f4e2` on `phase/05-checkpoint-and-gameplay-review`: test(playmode): cover Axe Master checkpoint journeys.

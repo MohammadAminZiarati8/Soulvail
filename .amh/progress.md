@@ -1,11 +1,11 @@
 # Progress — Soulvail
 
-Written by Auto Meta Harness after every task (2026-12-15T08:18:42.698Z); do not edit. The Auto Meta Harness database is the source of truth.
+Written by Auto Meta Harness after every task (2026-12-15T09:01:50.683Z); do not edit. The Auto Meta Harness database is the source of truth.
 
 ## Current phase
 
 Phase 2 · Improve returning throws and ranked skill inspection — Make Beastmaster's returning attacks accurate at their real target distance and prepare the existing paused tree for readable specialization comparisons.
-Overall 0% accepted, 90.9% built (0 accepted and 150 built of 165 weight); tasks: 45 done, 1 ready, 4 pending.
+Overall 0% accepted, 93.3% built (0 accepted and 154 built of 165 weight); tasks: 46 done, 1 ready, 3 pending.
 
 1. Establish the playable campaign and Editor baseline — 0% (in progress)
 2. Improve returning throws and ranked skill inspection — 0% (in progress)
@@ -15,6 +15,7 @@ Overall 0% accepted, 90.9% built (0 accepted and 150 built of 165 weight); tasks
 
 ## Recently completed
 
+- Exercise the complete checkpoint journey in PlayMode (`test`, 2026-12-15): Retained the checkpoint fixture and driver. The exact Unity 6000.3.23f1 command exited 0 after retrying with normal Windows access for licensing. All four scenarios passed in 58 seconds. Jungle and Sunscar both advanced…
 - Verify repeated restores and existing roster compatibility (`test`, 2026-12-15): Unity 6000.3.23f1 passed all 16 AxeMasterCompatibility cases across the save, roster, and reward fixtures. A separate run passed all 150 related EditMode tests. Both runs had zero failures or skips. The onboarding full …
 - Verify pooled axe visuals and overlapping encounter cues (`test`, 2026-12-15): Unity 6000.3.23f1 passed 7 EditMode and 4 PlayMode cases with zero failures or skips. The fixtures verified Axe Master’s cyan edges, Long Arc hover, Splitter’s heavy pair, Hurl’s separate body, Whirling Axes recall, and…
 - Verify the arc, Skills, hint and pause together (`test`, 2026-12-15): Added the missing --restore-time-manager option to UnityChecks.cs. It refuses pre-existing edits, restores only Unity’s documented rewrite after Editor exit, preserves failed results, and leaves default invocations unch…
@@ -24,12 +25,10 @@ Overall 0% accepted, 90.9% built (0 accepted and 150 built of 165 weight); tasks
 - Exercise both campaign entry routes in Unity (`test`, 2026-12-15): Verified ordinary Play and accelerated Test Start with Beastmaster in the real Jungle and Sunscar scenes. Ordinary Play began at stage 1. Both stage-25 starts reached level 30 with 29 unspent points, no purchased nodes,…
 - Settle completed attempts and reset the next build (`mobile`, 2026-12-15): Victory and defeat now retire Continue exactly once, clearing memory before serialized disk cleanup. Quit preserves the checkpoint. Editor tests verified one payout, Home navigation, campaign unlocks, and fresh Play rea…
 - Show the one-time Skills hint after free-pick learning (`mobile`, 2026-12-15): Implemented the one-time Skills hint for free-pick learning. Hurl learned before Pounce shows the hint after closing the star's tree, while the Pause route waits for Resume. The hint saves once on display, dismisses by …
-- Calibrate Axe Master against ordinary throws and Packleader (`mobile`, 2026-12-15): Preserved the completed balance fixture and verified all 33 tests with Unity 6000.3.23f1. Measurements matched the previous run exactly. Seed 12, level 30, equal 29-point specialization builds. Total damage includes ani…
 
 ## Next tasks
 
 - Verify ranked tree inspection and landscape sizing (`test`)
-- Exercise the complete checkpoint journey in PlayMode (`test`)
 - Profile repeated maximum-rank casts and transitions (`test`)
 
 ## How to run and test

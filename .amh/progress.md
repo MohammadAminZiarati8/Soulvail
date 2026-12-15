@@ -1,11 +1,11 @@
 # Progress — Soulvail
 
-Written by Auto Meta Harness after every task (2026-12-15T07:08:24.682Z); do not edit. The Auto Meta Harness database is the source of truth.
+Written by Auto Meta Harness after every task (2026-12-15T07:20:05.317Z); do not edit. The Auto Meta Harness database is the source of truth.
 
 ## Current phase
 
 Phase 2 · Improve returning throws and ranked skill inspection — Make Beastmaster's returning attacks accurate at their real target distance and prepare the existing paused tree for readable specialization comparisons.
-Overall 0% accepted, 83.6% built (0 accepted and 138 built of 165 weight); tasks: 42 done, 1 ready, 7 pending.
+Overall 0% accepted, 86.1% built (0 accepted and 142 built of 165 weight); tasks: 43 done, 7 pending.
 
 1. Establish the playable campaign and Editor baseline — 0% (in progress)
 2. Improve returning throws and ranked skill inspection — 0% (in progress)
@@ -15,6 +15,7 @@ Overall 0% accepted, 83.6% built (0 accepted and 138 built of 165 weight); tasks
 
 ## Recently completed
 
+- Verify the arc, Skills, hint and pause together (`test`, 2026-12-15): Added the missing --restore-time-manager option to UnityChecks.cs. It refuses pre-existing edits, restores only Unity’s documented rewrite after Editor exit, preserves failed results, and leaves default invocations unch…
 - Exercise all combat combinations through SkillRunner (`test`, 2026-12-15): Added deterministic SkillRunner coverage using the shipped Beastmaster and all 20 Axe Master ranks. Fresh Unity 6000.3.23f1 results show 38 passing category cases with zero failures or skips across both game fixtures an…
 - Verify every rank and specialization boundary (`test`, 2026-12-15): All 48 AxeMasterProgression EditMode tests passed across the four requested test files. Fresh XML confirms all 20 rank purchases and their refusal cases, level 10 previews, free level 11 confirmation, and independent ga…
 - Verify ordinary axes, passive combinations and Hound behavior (`test`, 2026-12-15): All 80 Unity EditMode tests passed across the six AxePassiveCompatibility fixtures in both test assemblies, including 22 new cases. The tests use simulated time, independent per-axe hit counts, and recorded events and i…
@@ -24,15 +25,14 @@ Overall 0% accepted, 83.6% built (0 accepted and 138 built of 165 weight); tasks
 - Calibrate Axe Master against ordinary throws and Packleader (`mobile`, 2026-12-15): Preserved the completed balance fixture and verified all 33 tests with Unity 6000.3.23f1. Measurements matched the previous run exactly. Seed 12, level 30, equal 29-point specialization builds. Total damage includes ani…
 - Complete stage passage and ranked Continue restoration (`mobile`, 2026-12-15): Verified stage passage and ranked Continue with all eight intended EditMode cases passing twice. The latest results were generated at 04:43:28 UTC with no unexpected gameplay or Console errors. Ranked Continue restored …
 - Complete Axe Master controls in Pause and Skills (`mobile`, 2026-12-15): Completed Pause and Skills controls for Axe Master. The full build lists exactly Pounce, Hurl, Whirling Axes and Axe Storm with authored icons, effective cooldowns, localized triggers and independent switches. English a…
-- Display Battle Rhythm and Axe Storm on the status row (`mobile`, 2026-12-15): Added Battle Rhythm and Axe Storm to the pooled status row. Phone-scale Unity renders confirmed that Rhythm’s stack count and countdown remain distinct alongside Storm and poison. Refreshing Rhythm at every stack cap re…
 
 ## Next tasks
 
 - Verify ranked tree inspection and landscape sizing (`test`)
-- Verify the arc, Skills, hint and pause together (`test`)
 - Verify pooled axe visuals and overlapping encounter cues (`test`)
 - Verify repeated restores and existing roster compatibility (`test`)
 - Exercise the complete checkpoint journey in PlayMode (`test`)
+- Profile repeated maximum-rank casts and transitions (`test`)
 
 ## How to run and test
 

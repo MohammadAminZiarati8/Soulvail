@@ -216,3 +216,32 @@ Preserve the leading PowerShell call operator & on both commands. Both explicit 
 - Blocker: The harness reruns Unity before staging, which recreates the documented TimeManager.asset rewrite. The pre-commit hook rejects that staged ProjectSettings change. Restoring it before handoff cannot prevent the rewrite during harness verification.
 - Reusing the worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 on task/01m9tw3n9jpp3q94td2b0nkdmn.
 - Context pack: ~13926 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md), over budget; convention files inlined: 0, by path: 18.
+
+## Report — attempt 1 (2026-12-15T07:20:02.526Z)
+
+- Outcome: done — verified after fix round 1
+- Sessions: `01a27888-496f-7902-94ce-b1e22dfa9578`, `01a2788c-3374-71f3-baa7-5890df393f5c` · cost $4.7431 (list price)
+- Reported status: done
+- Summary: Added the missing --restore-time-manager option to UnityChecks.cs. It refuses pre-existing edits, restores only Unity’s documented rewrite after Editor exit, preserves failed results, and leaves default invocations unchanged. Verified the failure path with a deliberately unavailable fixture. All six acceptance commands passed. Fresh NUnit XML confirms 13 EditMode passes and one PlayMode pass, with zero failures, skips, or unexpected Console errors. All 20 ranks, casting during movement, immediate arc and Skills agreement, gesture cancellation, and one-time hint dismissal by tap and timeout passed. Hidden hints preserved their flag. Pause froze gameplay through Skills and View Tree, and Resume continued without duplicate combat events. Teardown disposed both scopes, restored profile.json byte-for-byte, preserved the absence of run.json, and removed the save shelter. Both Unity invocations left ProjectSettings clean. All five intended files passed whitespace checks, and hooks remain enabled. Manual visual review was not performed.
+- Changed files: `Tools/UnityChecks.cs`, `Assets/_Project/Tests/Game/Presentation/AxeMasterControlTests.cs`, `Assets/_Project/Tests/Game/Presentation/AxeMasterControlTests.cs.meta`, `Assets/_Project/Tests/PlayMode/AxeMasterPauseTests.cs`, `Assets/_Project/Tests/PlayMode/AxeMasterPauseTests.cs.meta`
+- Commands run: `dotnet run --file Tools/UnityChecks.cs -- EditMode Soulvail.Tests.Game.Presentation.AxeMasterControlTests`, `dotnet run --file Tools/UnityChecks.cs -- --check`, `dotnet run --file Tools/UnityChecks.cs -- --restore-time-manager EditMode Soulvail.Tests.Game.Presentation.AxeMasterControlTests (pre-existing edit refusal verified)`, `git checkout-index --force -- ProjectSettings/TimeManager.asset`, `dotnet run --file Tools/UnityChecks.cs -- --restore-time-manager EditMode Soulvail.Tests.PlayMode.AxeMasterPauseTests (expected failure)`, `dotnet run --file Tools/UnityChecks.cs -- --restore-time-manager EditMode Soulvail.Tests.Game.Presentation.AxeMasterControlTests Soulvail.Tests.PlayMode.AxeMasterPauseTests (expected failure with successful restoration)`, `dotnet run --file Tools/UnityChecks.cs -- --restore-time-manager EditMode Soulvail.Tests.Game.Presentation.AxeMasterControlTests`, `git diff --exit-code HEAD -- ProjectSettings`, `dotnet run --file Tools/UnityChecks.cs -- --restore-time-manager PlayMode Soulvail.Tests.PlayMode.AxeMasterPauseTests`, `git diff --exit-code HEAD -- ProjectSettings`, `dotnet format whitespace --folder --verify-no-changes --include Tools/UnityChecks.cs Assets/_Project/Tests/Game/Presentation/AxeMasterControlTests.cs Assets/_Project/Tests/PlayMode/AxeMasterPauseTests.cs`, `git diff --check HEAD -- Tools/UnityChecks.cs Assets/_Project/Tests/Game/Presentation/AxeMasterControlTests.cs Assets/_Project/Tests/PlayMode/AxeMasterPauseTests.cs`, `git diff --no-index --check -- NUL <fixture path> (each of the four new files)`
+- Tests: 14 passed, 0 failed, 0 skipped
+- Commit message: test: verify Axe Master controls and restore Unity time settings
+- Verification round 0: failed
+  - ✗ dotnet run --file Tools/UnityChecks.cs -- --restore-time-manager EditMode Soulvail.Tests.Game.Presentation.AxeMasterControlTests (exit 1, 2.2 s)
+  - – git diff --exit-code HEAD -- ProjectSettings (skipped, 0.0 s)
+  - – dotnet run --file Tools/UnityChecks.cs -- --restore-time-manager PlayMode Soulvail.Tests.PlayMode.AxeMasterPauseTests (skipped, 0.0 s)
+  - – git diff --exit-code HEAD -- ProjectSettings (skipped, 0.0 s)
+  - – dotnet format whitespace --folder --verify-no-changes --include Tools/UnityChecks.cs Assets/_Project/Tests/Game/Presentation/AxeMasterControlTests.cs Assets/_Project/Tests/PlayMode/AxeMasterPauseTests.cs (skipped, 0.0 s)
+  - – git diff --check HEAD -- Tools/UnityChecks.cs Assets/_Project/Tests/Game/Presentation/AxeMasterControlTests.cs Assets/_Project/Tests/PlayMode/AxeMasterPauseTests.cs (skipped, 0.0 s)
+- Verification round 1: passed
+  - ✓ dotnet run --file Tools/UnityChecks.cs -- --restore-time-manager EditMode Soulvail.Tests.Game.Presentation.AxeMasterControlTests (exit 0, 26.4 s)
+  - ✓ git diff --exit-code HEAD -- ProjectSettings (exit 0, 0.3 s)
+  - ✓ dotnet run --file Tools/UnityChecks.cs -- --restore-time-manager PlayMode Soulvail.Tests.PlayMode.AxeMasterPauseTests (exit 0, 33.5 s)
+  - ✓ git diff --exit-code HEAD -- ProjectSettings (exit 0, 0.3 s)
+  - ✓ dotnet format whitespace --folder --verify-no-changes --include Tools/UnityChecks.cs Assets/_Project/Tests/Game/Presentation/AxeMasterControlTests.cs Assets/_Project/Tests/PlayMode/AxeMasterPauseTests.cs (exit 0, 1.8 s)
+  - ✓ git diff --check HEAD -- Tools/UnityChecks.cs Assets/_Project/Tests/Game/Presentation/AxeMasterControlTests.cs Assets/_Project/Tests/PlayMode/AxeMasterPauseTests.cs (exit 0, 0.3 s)
+- Guard warned: Edit — Tools/UnityChecks.cs is outside the task's touches (Assets/_Project/Tests/Game/Presentation/AxeMasterControlTests.cs, Assets/_Project/Tests/Game/Presentation/AxeMasterControlTests.cs.meta, Assets/_Project/Tests/PlayMode/AxeMasterPauseTests.cs, Assets/_Project/Tests/PlayMode/AxeMasterPauseTests.cs.meta)
+- Reusing the worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 on task/01m9tw3n9jpp3q94td2b0nkdmn.
+- Context pack: ~14874 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md), over budget; convention files inlined: 0, by path: 18.
+- Commit `8fcca06072c8` on `phase/04-battle-controls-and-feedback`: test: verify Axe Master controls and restore Unity time settings.

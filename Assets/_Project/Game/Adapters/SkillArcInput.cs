@@ -1,6 +1,10 @@
 using System;
+using System.Collections.Generic;
+using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
 using Soulvail.Core.Ports;
+using Soulvail.Core.Run;
+using Soulvail.Game.Composition;
 
 namespace Soulvail.Game.Adapters;
 
@@ -12,45 +16,72 @@ public sealed class SkillArcInput
     private readonly IRunSession _session;
     private readonly IVibrator _vibrator;
     private readonly HapticsSettings _haptics;
-    private ContentId _pending;
-    private bool _toggle;
+    private readonly RunPause _pause;
+    private readonly Queue<(ContentId Id, bool Toggle)> _pending = new(2 * SkillRunner.MaxManualSlots);
+    private RunState _pendingRun;
+
+    internal bool CanInteract => _pause?.IsPaused != true && (_session is null || _session.IsRunning);
+    internal RunState CurrentRun => _session?.State;
 
     public SkillArcInput(IPlayerCommands commands, IRunSession session = null,
-        IVibrator vibrator = null, HapticsSettings haptics = null)
+        IVibrator vibrator = null, HapticsSettings haptics = null, RunPause pause = null)
     {
         _commands = commands ?? throw new ArgumentNullException(nameof(commands));
         _session = session;
         _vibrator = vibrator;
         _haptics = haptics;
+        _pause = pause;
     }
 
     public void Tap(ContentId id) => Record(id, false);
     public void Toggle(ContentId id) => Record(id, true);
 
+    internal void Clear()
+    {
+        _pending.Clear();
+        _pendingRun = null;
+    }
+
     private void Record(ContentId id, bool toggle)
     {
-        _pending = id;
-        _toggle = toggle;
+        if (_pendingRun != CurrentRun || !CanInteract)
+        {
+            Clear();
+        }
+
+        if (CanInteract && id != default)
+        {
+            _pendingRun = CurrentRun;
+            _pending.Enqueue((id, toggle));
+        }
     }
 
     public void Poll()
     {
-        ContentId id = _pending;
-        bool toggle = _toggle;
-        _pending = default;
-        if (id == default)
+        while (_pending.Count != 0)
         {
-            return;
-        }
+            if (!CanInteract || _pendingRun != CurrentRun)
+            {
+                Clear();
+                return;
+            }
 
-        if (!toggle)
-        {
-            _commands.CastSkillNow(id);
-            return;
+            var (id, toggle) = _pending.Dequeue();
+            if (toggle)
+            {
+                ToggleMode(id);
+            }
+            else
+            {
+                _commands.CastSkillNow(id);
+            }
         }
+    }
 
-        var state = _session?.State;
-        if (state is null || !_session.IsRunning)
+    private void ToggleMode(ContentId id)
+    {
+        var state = CurrentRun;
+        if (state is null)
         {
             return;
         }
@@ -64,7 +95,7 @@ public sealed class SkillArcInput
 
             bool auto = !state.IsAutoCast(id);
             // Refuse silently at the six-circle capacity.
-            if (!auto && state.ManualSlotCount >= Soulvail.Core.Combat.SkillRunner.MaxManualSlots)
+            if (!auto && state.ManualSlotCount >= SkillRunner.MaxManualSlots)
             {
                 return;
             }

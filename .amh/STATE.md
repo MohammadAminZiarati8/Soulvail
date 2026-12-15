@@ -1,11 +1,11 @@
 # Project state — Soulvail
 
-Written by Auto Meta Harness at 2026-12-15T01:59:35.443Z on every state change; do not edit.
+Written by Auto Meta Harness at 2026-12-15T02:52:46.718Z on every state change; do not edit.
 
-- Status: running · 0% accepted, 53.3% built (0 accepted and 88 built of 165 weight)
-- Tasks: 28 done, 1 verifying, 21 pending
+- Status: running · 0% accepted, 55.8% built (0 accepted and 92 built of 165 weight)
+- Tasks: 29 done, 1 verifying, 20 pending
 - Current phase: 1 · Establish the playable campaign and Editor baseline (0%)
-- Active phases: 3 · Make all six Axe Master skills playable
+- Active phases: 4 · Complete combat controls and visual feedback
 - Departures from a rule: 2 in 2 task(s) (each task file's report names them)
 
 ## Team
@@ -15,7 +15,7 @@ Written by Auto Meta Harness at 2026-12-15T01:59:35.443Z on every state change; 
 - ChatGPT 7: available
 - ChatGPT 8: available
 - ChatGPT 9: available
-- ChatGPT 10: available
+- ChatGPT 10: away — budget (ChatGPT 10): openai:five_hour at 99% >= 99%; paused until 2026-12-15T04:48:18.000Z
 - ChatGPT 11: available
 - ChatGPT 12: available
 
@@ -26,23 +26,23 @@ Written by Auto Meta Harness at 2026-12-15T01:59:35.443Z on every state change; 
 
 ## Active lanes
 
-- Lane 0 (merging): Enable Axe Master in Beastmaster's second path slot (`01M9TW3N9JPP3Q94TD2B0NKDMB`) · session `starting` · since 2026-12-15T01:59:35.388Z · touches `Assets/_Project/Data/Paths/AxeMaster.asset`, `Assets/_Project/Data/Paths/AxeMaster.asset.meta`, `Assets/_Project/Data/Characters/Beastmaster.asset`, `Assets/_Project/Tests/Game/Authoring/PackleaderPathTests.cs`, `Assets/_Project/Tests/Game/Authoring/AxeMasterPathTests.cs`, `Assets/_Project/Tests/Game/Authoring/AxeMasterPathTests.cs.meta`, `Assets/_Project/Tests/Game/Authoring/EmberwrightTreeTests.cs`, `Assets/_Project/Tests/Game/Authoring/GravecallerTreeTests.cs`, `Assets/_Project/Data/Skills/AxeMaster.meta`
+- Lane 0 (merging): Integrate the full build into the battle skill arc (`01M9TW3N9JPP3Q94TD2B0NKDMF`) · session `starting` · since 2026-12-15T02:52:46.651Z · touches `Assets/_Project/Game/Presentation/SkillArc.cs`, `Assets/_Project/Game/Presentation/SkillArcButton.cs`, `Assets/_Project/Game/Presentation/HudLayout.cs`, `Assets/_Project/Game/Adapters/SkillArcInput.cs`, `Assets/_Project/Tests/Game/Presentation/SkillArcTests.cs`, `Assets/_Project/Tests/Game/Presentation/HudLayoutTests.cs`
 
 ## Last done
 
+- Enable Axe Master in Beastmaster's second path slot (2026-12-15T01:59:58.674Z)
 - Author Axe Storm's three ranks (2026-12-15T01:41:01.302Z)
 - Author Whirling Axes' three ranks (2026-12-15T01:30:53.910Z)
 - Author Battle Rhythm's three ranks (2026-12-15T01:23:11.362Z)
 - Author Splitter's three ranks (2026-12-15T01:14:13.563Z)
-- Author Hurl's four ranks (2026-12-15T01:03:58.986Z)
 
 ## Next up
 
 - Exercise both campaign entry routes in Unity (`01M9TW3N9JPP3Q94TD2B0NKDKH`)
 - Verify ordinary axes, passive combinations and Hound behavior (`01M9TW3N9JPP3Q94TD2B0NKDKW`)
 - Verify ranked tree inspection and landscape sizing (`01M9TW3N9JPP3Q94TD2B0NKDKX`)
-- Display Battle Rhythm and Axe Storm on the status row (`01M9TW3N9JPP3Q94TD2B0NKDMG`)
-- Show the one-time Skills hint after free-pick learning (`01M9TW3N9JPP3Q94TD2B0NKDMJ`)
+- Verify every rank and specialization boundary (`01M9TW3N9JPP3Q94TD2B0NKDMC`)
+- Exercise all combat combinations through SkillRunner (`01M9TW3N9JPP3Q94TD2B0NKDMD`)
 
 ## Blockers
 
@@ -50,4 +50,4 @@ Written by Auto Meta Harness at 2026-12-15T01:59:35.443Z on every state change; 
 
 ## Budget
 
-ChatGPT 239.6M tokens this week, 5h 36% · week 64%
+ChatGPT 267.5M tokens this week, 5h 88% · week 72%

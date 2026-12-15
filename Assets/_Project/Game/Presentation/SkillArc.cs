@@ -18,6 +18,7 @@ namespace Soulvail.Game.Presentation
         [SerializeField] private bool _leftHanded;
         private readonly List<SkillArcButton> _actives = new List<SkillArcButton>();
         private readonly List<SkillArcButton> _passives = new List<SkillArcButton>();
+        private readonly List<SkillArcButton> _pool = new();
         private readonly Dictionary<ContentId, string> _levels = new Dictionary<ContentId, string>();
         private IRunSession _session;
         private ContentCatalog _catalog;
@@ -25,9 +26,17 @@ namespace Soulvail.Game.Presentation
         private CharacterLookBook _looks;
         private SkillArcInput _input;
         private ILocalizer _localizer;
-        private ContentId _character;
+        private RunState _run;
         private ContentId _path;
         private ContentId _volley;
+        private Canvas _canvas;
+        private RectTransform _area;
+        private RectTransform _stick;
+        private Vector2 _size;
+        private float _unitsPerDp;
+        private bool _mirrored;
+        private int _takenCount;
+        private int _level;
 
         public IReadOnlyList<SkillArcButton> Actives => _actives;
         public IReadOnlyList<SkillArcButton> Passives => _passives;
@@ -42,55 +51,103 @@ namespace Soulvail.Game.Presentation
             _looks = looks;
             _input = input;
             _localizer = localizer;
+            _area = (RectTransform)transform;
+            _canvas = GetComponentInParent<Canvas>();
+            _stick = _canvas?.GetComponentInChildren<FloatingStick>(true)?.transform as RectTransform;
+            _run = null;
             Refresh();
         }
 
+        // SkillButton also places itself in Start. Reconcile its initial position on the first frame.
+        private void Start() => _unitsPerDp = 0f;
         private void Update() => Refresh();
+        private void OnDisable() => CancelGestures();
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused)
+                CancelGestures();
+        }
+
+        private void CancelGestures()
+        {
+            _input?.Clear();
+            foreach (var button in _actives)
+                button.CancelPress();
+        }
 
         public void Refresh()
         {
             RunState state = _session?.State;
-            if (state is null || _template == null)
+            if (state is null || _template == null || !_session.IsRunning || !isActiveAndEnabled)
             {
+                CancelGestures();
                 return;
             }
 
-            if (_character != state.CharacterId || _path != state.PathId)
+            if (!_input.CanInteract)
+                CancelGestures();
+
+            if (_run != state || _path != state.PathId)
             {
                 Rebuild(state);
             }
 
-            float px = PixelsPerDp();
+            float scale = _canvas != null && _canvas.scaleFactor > 0f ? _canvas.scaleFactor : 1f;
+            float units = StickShaper.PixelsPerDp(Screen.dpi) / scale;
+            Vector2 size = _area.rect.size;
+            if (size != _size || units != _unitsPerDp || _mirrored != _leftHanded)
+                Layout(size, units);
+
             for (int i = 0; i < _actives.Count; i++)
             {
-                Place(_actives[i].transform as RectTransform,
-                    HudLayout.ArcCentreDp(i, _actives.Count), HudLayout.ArcSizeDp, px);
                 Draw(_actives[i], state);
                 _actives[i].StepHold(Time.unscaledTime);
             }
 
-            for (int i = 0; i < _passives.Count; i++)
+            if (_takenCount != state.TakenNodeCount || _level != state.Level)
             {
-                Place(_passives[i].transform as RectTransform, HudLayout.PassiveCentreDp(i), HudLayout.PassiveSizeDp, px);
-                Draw(_passives[i], state);
-            }
-
-            if (_roll != null)
-            {
-                Place(_roll, new Vector2(-HudLayout.RollRightDp, HudLayout.RollBottomDp), 72f, px);
+                _takenCount = state.TakenNodeCount;
+                _level = state.Level;
+                foreach (var button in _passives)
+                    Draw(button, state);
             }
         }
 
         private void Rebuild(RunState state)
         {
-            Clear(_actives);
-            Clear(_passives);
-            _levels.Clear();
-            _character = state.CharacterId;
+            _unitsPerDp = 0f;
+            _takenCount = -1;
+            if (_run != state)
+            {
+                CancelGestures();
+                _run = state;
+                BindBase(state);
+            }
+
+            // A path is chosen once per run. Append its roots without replacing base buttons.
             _path = state.PathId;
+            if (_path != default && _catalog.TryGetPath(_path, out PathSpec path))
+            {
+                foreach (PathSkillSpec skill in path.Skills)
+                    AddRoot(_catalog.Skill(skill.Ranks.Tier(1)[0]), skill.UnlockLevel);
+            }
+        }
+
+        private void BindBase(RunState state)
+        {
+            foreach (var button in _pool)
+                button.gameObject.SetActive(false);
+            _actives.Clear();
+            _passives.Clear();
+            _levels.Clear();
             _volley = _looks.For(state.CharacterId).VolleyNode;
             if (_catalog.TryGetTreeFor(state.CharacterId, out SkillTreeSpec tree))
             {
+                // Reserve the inactive path templates at run start, before a mid-wave choice.
+                while (_pool.Count < tree.NodeCount + PathSpec.MaxSkills)
+                    _pool.Add(Instantiate(_template, transform));
+
                 // Volley is authored as a shot-driven passive, but occupies the first active circle.
                 if (_volley != default)
                 {
@@ -108,14 +165,6 @@ namespace Soulvail.Game.Presentation
                     }
                 }
             }
-
-            if (_path != default && _catalog.TryGetPath(_path, out PathSpec path))
-            {
-                foreach (PathSkillSpec skill in path.Skills)
-                {
-                    AddRoot(_catalog.Skill(skill.Ranks.Tier(1)[0]), skill.UnlockLevel);
-                }
-            }
         }
 
         private void AddRoot(SkillSpec spec, int level)
@@ -128,12 +177,12 @@ namespace Soulvail.Game.Presentation
 
         private void Add(SkillSpec spec, int level, bool active)
         {
-            if (active && _actives.Count == HudLayout.MaxArcSkills)
+            if (_levels.ContainsKey(spec.Id) || (active && _actives.Count == HudLayout.MaxArcSkills))
             {
                 return;
             }
 
-            SkillArcButton button = Instantiate(_template, transform);
+            SkillArcButton button = _pool[_levels.Count];
             button.name = spec.Id.Value;
             button.Bind(spec.Id, _input, active, _icons.For(spec.Id), _icons.TintFor(spec.Id));
             button.gameObject.SetActive(true);
@@ -146,7 +195,11 @@ namespace Soulvail.Game.Presentation
             bool taken = false;
             for (int i = 0; i < state.TakenNodeIds.Count; i++)
             {
-                taken |= state.TakenNodeIds[i] == button.Id;
+                if (state.TakenNodeIds[i] == button.Id)
+                {
+                    taken = true;
+                    break;
+                }
             }
 
             int index = -1;
@@ -166,41 +219,44 @@ namespace Soulvail.Game.Presentation
             bool auto = taken && (volley || index >= 0) && state.IsAutoCast(button.Id);
             button.Draw(taken, state.UnlockLevelOf(button.Id), state.Level, fraction, seconds,
                 ready, auto, _levels[button.Id], _icons.TintFor(button.Id),
-                volley ? state.VolleyShotsTowardNext : 0, volley ? state.VolleyEvery : 0);
+                volley ? state.VolleyShotsTowardNext : 0, volley ? state.VolleyEvery : 0, state.Time);
         }
 
-        private void Place(RectTransform rect, Vector2 positionDp, float sizeDp, float px)
+        private void Layout(Vector2 size, float units)
         {
-            Vector2 anchor = new Vector2(_leftHanded ? 0f : 1f, 0f);
-            rect.anchorMin = anchor;
-            rect.anchorMax = anchor;
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = Vector2.one * (sizeDp * px);
-            rect.anchoredPosition = new Vector2(_leftHanded ? -positionDp.x : positionDp.x, positionDp.y) * px;
-        }
+            _size = size;
+            _unitsPerDp = units;
+            _mirrored = _leftHanded;
+            var corner = new HudLayout.SkillCorner(size / units, _actives.Count);
+            for (int i = 0; i < _actives.Count; i++)
+                PlaceCircle(_actives[i].Rect, corner.ArcCentreDp(i), corner.ActiveSize);
+            for (int i = 0; i < _passives.Count; i++)
+                PlaceCircle(_passives[i].Rect, corner.PassiveCentreDp(i), corner.PassiveSize);
 
-        private float PixelsPerDp()
-        {
-            var canvas = GetComponentInParent<Canvas>();
-            return StickShaper.PixelsPerDp(Screen.dpi) / (canvas != null && canvas.scaleFactor > 0f ? canvas.scaleFactor : 1f);
-        }
-
-        private void Clear(List<SkillArcButton> buttons)
-        {
-            foreach (SkillArcButton button in buttons)
+            if (_roll != null)
             {
-                button.gameObject.SetActive(false);
-                if (Application.isPlaying)
-                {
-                    Destroy(button.gameObject);
-                }
-                else
-                {
-                    DestroyImmediate(button.gameObject);
-                }
+                Place(_roll, corner.Roll);
+                _roll.sizeDelta = Vector2.one * (corner.RollSize * units);
             }
+            if (_stick != null && size.x > size.y)
+            {
+                _stick.anchorMin = new Vector2(_mirrored ? 1f - HudLayout.StickWidthFraction : 0f, 0f);
+                _stick.anchorMax = new Vector2(_mirrored ? 1f : HudLayout.StickWidthFraction, 1f);
+            }
+        }
 
-            buttons.Clear();
+        private void PlaceCircle(RectTransform rect, Vector2 positionDp, float sizeDp)
+        {
+            Place(rect, positionDp);
+            // Scale the entire authored circle, including the backing, sweep and TMP children.
+            rect.localScale = Vector3.one * (sizeDp * _unitsPerDp / rect.sizeDelta.x);
+        }
+
+        private void Place(RectTransform rect, Vector2 positionDp)
+        {
+            rect.anchorMin = rect.anchorMax = new Vector2(_mirrored ? 0f : 1f, 0f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = new Vector2(_mirrored ? -positionDp.x : positionDp.x, positionDp.y) * _unitsPerDp;
         }
     }
 }

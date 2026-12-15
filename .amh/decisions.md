@@ -267,3 +267,15 @@ Context:
 > The harness executes the acceptance command as PowerShell source. The quoted executable requires the & call operator. The task contract prohibits editing the harness plan directly.
 
 - changed task `01M9TW3N9JPP3Q94TD2B0NKDMA` "Apply Axe Master's cyan identity to held and returning axes": specMd, acceptance, evidence
+
+## 2026-12-15T02:30:48.019Z · plan_revision · Plan revision — failed: Integrate the full build into the battle skill arc
+
+Action: revise. Bare Unity resolves to the standalone CLI, which rejects -batchmode. The pinned Unity Editor command with the PowerShell call operator passed all 55 tagged tests, so only the executable selection needs correction. The formatting command, implementation scope and dependencies remain unchanged.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the first acceptance command with exactly: & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testCategory AxeMasterArc -testResults Library/t33-editmode.xml -logFile Library/t33-editor.log. Preserve the leading PowerShell call operator &. This command exited 0 with 55 passing tests. The original command also passed with the pinned Editor first on the process-local PATH. Keep the formatting command unchanged.
+> Implemented the full Beastmaster skill arc with four actives, eleven passive roots, independent Wild Swap, queued gestures and cooldown feedback. Fixed an additional overlap at 240 dp safe height. Fresh NUnit XML confirms 55 passing tagged tests across both fixtures, including the 29-point build, hold boundaries, cancellation and ready taps that preserve movement and focus exclusions. Mirrored landscape layouts passed clearance and touch-target checks. All 153 broader EditMode tests, 21 PlayMode tests and formatting checks passed. Pounce retains its existing authored rune placeholder. Only the harness's Unity executable selection remains blocked.
+> Bare Unity resolves to the standalone Unity CLI, which rejects -batchmode before running tests. The pinned Editor passed all checks. The harness must update its acceptance command because its plan is read-only to this session.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDMF` "Integrate the full build into the battle skill arc": specMd, acceptance

@@ -7,8 +7,7 @@ using UnityEngine.UI;
 namespace Soulvail.Game.Presentation;
 
 /// <summary>
-/// The top band's shared arithmetic, in dp (UI-01b): the numbers six components agree on, and the two
-/// widths that depend on how wide the safe area turns out to be.
+/// Shared safe-area arithmetic in dp for the top band and the skill corner.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -21,17 +20,10 @@ namespace Soulvail.Game.Presentation;
 /// <c>BossBarView.TopDp</c> defaulting to <c>XpBarView.HeightDp</c> did for two of them since M4-04.
 /// </para>
 /// <para>
-/// <b>Static, and pure.</b> Constants and three functions of their arguments — <c>StickShaper</c>'s
+/// <b>Static, and pure.</b> Constants and functions of their arguments — <c>StickShaper</c>'s
 /// shape, which AR §7's ban on static <em>mutable</em> state does not reach. Nothing here reads the
 /// screen: a caller measures its safe area and passes the width in, which is what lets
 /// <c>HudLayoutTests</c> lay the band out at 20:9 and at 9:20 in one Editor.
-/// </para>
-/// <para>
-/// <b>Landscape today, portrait next</b> (the owner's ruling of 2026-09-29). Every number is
-/// anchored to the safe area's top edge, and the one piece whose width cannot be fixed — the health
-/// bar, which shares a row with the star on the left and the pause button and the stage chip on the
-/// right — takes what the row leaves. At 914 dp that is its full 240; at 9:20's 411 it is 201, which
-/// is why the owner's mockup, drawn in portrait, shows it at 213.
 /// </para>
 /// </remarks>
 public static class HudLayout
@@ -41,21 +33,99 @@ public static class HudLayout
     public const float RollBottomDp = 120f;
     public const float ArcSizeDp = 52f;
     public const float ArcGapDp = 8f;
-    public const float ArcRadiusDp = 76f;
     public const float PassiveSizeDp = 28f;
+    public const float StickWidthFraction = 0.45f;
 
-    /// <summary>Quarter ellipse stretched vertically to keep six circles clear of the stick.</summary>
-    public static Vector2 ArcCentreDp(int index, int count)
+    /// <summary>Offsets from the safe bottom-right, before mirroring. The stick owns the other 45%.</summary>
+    public readonly struct SkillCorner
     {
-        float vertical = count <= 1 ? 1f : 1f - ((float)index / (count - 1));
-        float height = Mathf.Max(ArcRadiusDp, (count - 1) * (ArcSizeDp + ArcGapDp));
-        return new Vector2(-RollRightDp - ArcRadiusDp * Mathf.Sqrt(1f - vertical * vertical),
-            RollBottomDp + height * vertical);
+        private const float MinTouch = 48f;
+        private readonly bool _compact;
+        private readonly bool _tall;
+        private readonly float _width;
+        private readonly float _top;
+        private readonly float _pitch;
+        private readonly float _passivePitch;
+        private readonly float _edgeGap;
+        private readonly int _count;
+
+        public Vector2 Roll { get; }
+        public float RollSize { get; }
+        public float ActiveSize { get; }
+        public float PassiveSize { get; }
+
+        public SkillCorner(Vector2 safeDp, int count)
+        {
+            _count = count;
+            _width = safeDp.x * (1f - StickWidthFraction);
+            float height = safeDp.y - BossTopDp - BossBarView.HeightDp - GapDp;
+            _tall = safeDp.y > safeDp.x && height >= RollBottomDp + (count - 1) * (ArcSizeDp + ArcGapDp) + ArcSizeDp / 2f;
+            // On short phones wrap the second bottom row up the outside edge, freeing
+            // space to lower the movement button without shrinking the active hit boxes.
+            // With two circles on the return side, reserve room for both beside Wild Swap.
+            bool narrow = !_tall && count >= 5 && _width < 252f;
+            _compact = height < 210f || narrow;
+            // At 432 dp safe width, four 48 dp targets and two 20 dp passives leave
+            // just over 5 dp for margins and gaps in the top row.
+            _edgeGap = narrow && count == MaxArcSkills ? 1f : GapDp;
+            // Five passive rows with four gaps and two 6 dp insets. At six actives the
+            // top row also needs room for four touch targets beside two passive columns.
+            float passiveRoom = (height - 28f) / 5f;
+            if (count == MaxArcSkills)
+                passiveRoom = Mathf.Min(passiveRoom, (_width - 4f * MinTouch - 24f) / 2f);
+            PassiveSize = _compact ? Mathf.Clamp(passiveRoom, 20f, 24f) : PassiveSizeDp;
+            // Once the icons reach their minimum, tighten the gaps between the five rows.
+            _passivePitch = Mathf.Min(PassiveSize + _edgeGap, (height - 6f - PassiveSize) / 4f);
+            RollSize = _compact ? Mathf.Clamp(height - 90f, MinTouch, narrow ? 56f : 72f) : 72f;
+            // The compact bottom row ends beside Wild Swap, so it can drop below the row's
+            // top edge when the safe height barely fits two 48 dp targets.
+            float rollTop = Mathf.Min(PassiveSize + 10f + RollSize, height - MinTouch - GapDp);
+            Roll = _compact
+                ? new Vector2(narrow ? -100f : -104f, rollTop - RollSize / 2f)
+                : new Vector2(-RollRightDp, Mathf.Min(RollBottomDp, height - 98f));
+            ActiveSize = _compact || (!_tall && _width < 290f) ? MinTouch : ArcSizeDp;
+            _top = Mathf.Min(height - ActiveSize / 2f, Roll.y + 104f);
+            _pitch = ActiveSize + ArcGapDp;
+        }
+
+        public Vector2 ArcCentreDp(int index)
+        {
+            // Keep the original tall arc where a narrow viewport actually has room for it.
+            if (_tall && _count > 1)
+            {
+                float t = 1f - (float)index / (_count - 1);
+                return Roll + new Vector2(-76f * Mathf.Sqrt(1f - t * t), Mathf.Max(76f, (_count - 1) * _pitch) * t);
+            }
+
+            if (_count <= 2)
+                return index == 0 ? new Vector2(Roll.x, Mathf.Min(_top, Roll.y + 76f)) : Roll + Vector2.left * 76f;
+
+            // A shallow curve over the movement button turns down at its far end. The
+            // fifth and sixth slots use the return side instead of extending into the boss.
+            int columns = _count == MaxArcSkills ? 4 : 3;
+            float end = Mathf.Min(_width - ActiveSize / 2f - _edgeGap, 112f + (columns - 1) * _pitch);
+            float sideClearance = _compact ? 2f * PassiveSize + 3f * _edgeGap : PassiveSize + 14f;
+            float start = Mathf.Clamp(end - (columns - 1) * (ActiveSize + GapDp), sideClearance + ActiveSize / 2f, -Roll.x);
+            float bend = Mathf.Max(0f, _top - Roll.y - 44f);
+            if (index >= columns)
+                return new Vector2(-end + (index - columns) * _pitch, _top - bend - _pitch);
+
+            float progress = (float)index / (columns - 1);
+            return new Vector2(-Mathf.Lerp(start, end, progress), _top - bend * progress * progress);
+        }
+
+        public Vector2 PassiveCentreDp(int index)
+        {
+            int columns = _compact ? 3 : 4;
+            int bottom = _compact ? columns : 2 * columns;
+            int side = _compact ? 2 : 1;
+            int column = index < bottom ? index % columns : (index - bottom) % side;
+            int row = index < bottom ? index / columns : bottom / columns + (index - bottom) / side;
+            float inset = PassiveSize / 2f + (_compact ? 1.5f * _edgeGap : 8f);
+            return new Vector2(-inset - column * _passivePitch, inset + row * _passivePitch);
+        }
     }
 
-    public static Vector2 PassiveCentreDp(int index) =>
-        index < 6 ? new Vector2(-24f - (index % 3) * 32f, 24f + (index / 3) * 32f)
-            : new Vector2(-24f, 88f + (index - 6) * 32f);
     /// <summary>From the safe area's left and right edges to the first piece, in dp.</summary>
     public const float MarginDp = 12f;
 

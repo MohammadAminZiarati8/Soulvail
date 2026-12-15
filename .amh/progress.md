@@ -1,11 +1,11 @@
 # Progress — Soulvail
 
-Written by Auto Meta Harness after every task (2026-12-15T07:43:02.375Z); do not edit. The Auto Meta Harness database is the source of truth.
+Written by Auto Meta Harness after every task (2026-12-15T08:18:42.698Z); do not edit. The Auto Meta Harness database is the source of truth.
 
 ## Current phase
 
 Phase 2 · Improve returning throws and ranked skill inspection — Make Beastmaster's returning attacks accurate at their real target distance and prepare the existing paused tree for readable specialization comparisons.
-Overall 0% accepted, 88.5% built (0 accepted and 146 built of 165 weight); tasks: 44 done, 6 pending.
+Overall 0% accepted, 90.9% built (0 accepted and 150 built of 165 weight); tasks: 45 done, 1 ready, 4 pending.
 
 1. Establish the playable campaign and Editor baseline — 0% (in progress)
 2. Improve returning throws and ranked skill inspection — 0% (in progress)
@@ -15,6 +15,7 @@ Overall 0% accepted, 88.5% built (0 accepted and 146 built of 165 weight); tasks
 
 ## Recently completed
 
+- Verify repeated restores and existing roster compatibility (`test`, 2026-12-15): Unity 6000.3.23f1 passed all 16 AxeMasterCompatibility cases across the save, roster, and reward fixtures. A separate run passed all 150 related EditMode tests. Both runs had zero failures or skips. The onboarding full …
 - Verify pooled axe visuals and overlapping encounter cues (`test`, 2026-12-15): Unity 6000.3.23f1 passed 7 EditMode and 4 PlayMode cases with zero failures or skips. The fixtures verified Axe Master’s cyan edges, Long Arc hover, Splitter’s heavy pair, Hurl’s separate body, Whirling Axes recall, and…
 - Verify the arc, Skills, hint and pause together (`test`, 2026-12-15): Added the missing --restore-time-manager option to UnityChecks.cs. It refuses pre-existing edits, restores only Unity’s documented rewrite after Editor exit, preserves failed results, and leaves default invocations unch…
 - Exercise all combat combinations through SkillRunner (`test`, 2026-12-15): Added deterministic SkillRunner coverage using the shipped Beastmaster and all 20 Axe Master ranks. Fresh Unity 6000.3.23f1 results show 38 passing category cases with zero failures or skips across both game fixtures an…
@@ -24,12 +25,10 @@ Overall 0% accepted, 88.5% built (0 accepted and 146 built of 165 weight); tasks
 - Settle completed attempts and reset the next build (`mobile`, 2026-12-15): Victory and defeat now retire Continue exactly once, clearing memory before serialized disk cleanup. Quit preserves the checkpoint. Editor tests verified one payout, Home navigation, campaign unlocks, and fresh Play rea…
 - Show the one-time Skills hint after free-pick learning (`mobile`, 2026-12-15): Implemented the one-time Skills hint for free-pick learning. Hurl learned before Pounce shows the hint after closing the star's tree, while the Pause route waits for Resume. The hint saves once on display, dismisses by …
 - Calibrate Axe Master against ordinary throws and Packleader (`mobile`, 2026-12-15): Preserved the completed balance fixture and verified all 33 tests with Unity 6000.3.23f1. Measurements matched the previous run exactly. Seed 12, level 30, equal 29-point specialization builds. Total damage includes ani…
-- Complete stage passage and ranked Continue restoration (`mobile`, 2026-12-15): Verified stage passage and ranked Continue with all eight intended EditMode cases passing twice. The latest results were generated at 04:43:28 UTC with no unexpected gameplay or Console errors. Ranked Continue restored …
 
 ## Next tasks
 
 - Verify ranked tree inspection and landscape sizing (`test`)
-- Verify repeated restores and existing roster compatibility (`test`)
 - Exercise the complete checkpoint journey in PlayMode (`test`)
 - Profile repeated maximum-rank casts and transitions (`test`)
 
@@ -79,7 +78,7 @@ No task has said yet how to start the product for the user to look at: the first
 - Failed before any change: Unity -batchmode -projectPath . -runTests -testPlatform EditMode -testCategory AxeMasterCatalog -testResults Logs/AxeMasterCatalog.xml — The default Unity CLI rejected -batchmode before any edits. Wi… (found by "Enable Axe Master in Beastmaster's second path slot")
 - Failed before any change: Unity -batchmode -projectPath . -runTests -testPlatform EditMode -testCategory AxeMasterProgression -testResults Logs/AxeMasterProgression.xml rejected -batchmode on the default PATH because Unity re… (found by "Verify every rank and specialization boundary")
 - Failed before any change: The pinned Editor with -testFilter "LocalisationSweepTests.Pseudo_IsTheGeneratorsOutput;LocalisationSweepTests.Sweep_EveryAuthoredAssetKeyIsAlreadyCovered" reproduced three stale Pseudo rows and six … (found by "Verify every rank and specialization boundary")
-- … and 28 more
+- … and 29 more
 
 ## Waiting for an environment
 

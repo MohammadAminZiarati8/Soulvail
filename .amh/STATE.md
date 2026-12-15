@@ -1,9 +1,9 @@
 # Project state — Soulvail
 
-Written by Auto Meta Harness at 2026-12-15T07:58:47.822Z on every state change; do not edit.
+Written by Auto Meta Harness at 2026-12-15T08:24:47.419Z on every state change; do not edit.
 
-- Status: running · 0% accepted, 88.5% built (0 accepted and 146 built of 165 weight)
-- Tasks: 44 done, 1 verifying, 5 pending
+- Status: running · 0% accepted, 90.9% built (0 accepted and 150 built of 165 weight)
+- Tasks: 45 done, 1 verifying, 4 pending
 - Current phase: 2 · Improve returning throws and ranked skill inspection (0%)
 - Active phases: 5 · Verify continuation, balance and campaign completion
 - Departures from a rule: 2 in 2 task(s) (each task file's report names them)
@@ -21,28 +21,27 @@ Written by Auto Meta Harness at 2026-12-15T07:58:47.822Z on every state change; 
 
 ## Looks
 
-- Phase 3: Make all six Axe Master skills playable (round 1): no look could be made (no_preview); it is tried again
 - Phase 4: Complete combat controls and visual feedback (round 1): no look could be made (no_preview); it is tried again
 - Phase 1: Establish the playable campaign and Editor baseline (round 1): no look could be made (no_preview); it is tried again
+- Phase 3: Make all six Axe Master skills playable (round 1): no look could be made (no_preview); it is tried again
 - The way in and frame of “Unity Editor playtest” (round 1): no look could be made (no_preview); it is tried again
 - The way in and frame of “Soulvail campaign game” (round 1): no look could be made (no_preview); it is tried again
 
 ## Active lanes
 
-- Lane 0 (merging): Verify repeated restores and existing roster compatibility (`01M9TW3N9JPP3Q94TD2B0NKDMT`) · session `starting` · since 2026-12-15T07:58:47.763Z · touches `Assets/_Project/Tests/Game/Adapters/AxeMasterSaveCompatibilityTests.cs`, `Assets/_Project/Tests/Game/Adapters/AxeMasterSaveCompatibilityTests.cs.meta`, `Assets/_Project/Tests/Game/Content/AxeMasterRosterTests.cs`, `Assets/_Project/Tests/Game/Content/AxeMasterRosterTests.cs.meta`, `Assets/_Project/Tests/Game/Content/AxeMasterRewardTests.cs`, `Assets/_Project/Tests/Game/Content/AxeMasterRewardTests.cs.meta`
+- Lane 0 (merging): Exercise the complete checkpoint journey in PlayMode (`01M9TW3N9JPP3Q94TD2B0NKDMV`) · session `starting` · since 2026-12-15T08:24:47.355Z · touches `Assets/_Project/Tests/PlayMode/AxeMasterCheckpointTests.cs`, `Assets/_Project/Tests/PlayMode/AxeMasterCheckpointTests.cs.meta`, `Assets/_Project/Tests/PlayMode/Support/AxeMasterCampaignDriver.cs`, `Assets/_Project/Tests/PlayMode/Support/AxeMasterCampaignDriver.cs.meta`
 
 ## Last done
 
+- Verify repeated restores and existing roster compatibility (2026-12-15T07:59:03.161Z)
 - Verify pooled axe visuals and overlapping encounter cues (2026-12-15T07:42:58.927Z)
 - Verify the arc, Skills, hint and pause together (2026-12-15T07:20:01.838Z)
 - Exercise all combat combinations through SkillRunner (2026-12-15T06:26:59.642Z)
 - Verify every rank and specialization boundary (2026-12-15T06:13:48.670Z)
-- Verify ordinary axes, passive combinations and Hound behavior (2026-12-15T06:00:20.751Z)
 
 ## Next up
 
 - Verify ranked tree inspection and landscape sizing (`01M9TW3N9JPP3Q94TD2B0NKDKX`)
-- Exercise the complete checkpoint journey in PlayMode (`01M9TW3N9JPP3Q94TD2B0NKDMV`)
 - Profile repeated maximum-rank casts and transitions (`01M9TW3N9JPP3Q94TD2B0NKDMX`)
 
 ## Blockers
@@ -51,4 +50,4 @@ Written by Auto Meta Harness at 2026-12-15T07:58:47.822Z on every state change; 
 
 ## Budget
 
-ChatGPT 460.2M tokens this week, 5h 82% · week 85%
+ChatGPT 482.6M tokens this week, 5h 82% · week 85%

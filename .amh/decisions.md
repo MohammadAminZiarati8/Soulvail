@@ -376,3 +376,15 @@ Context:
 > fix its problem as you recommend
 
 - changed task `01M9TW3N9JPP3Q94TD2B0NKDMN` "Verify the arc, Skills, hint and pause together": specMd, acceptance, touches, filesHint
+
+## 2026-12-15T08:18:42.043Z · plan_revision · Plan revision — failed: Exercise the complete checkpoint journey in PlayMode
+
+Action: revise. Bare Unity resolves to the management CLI, which rejects -batchmode. Pinning the acceptance command to Unity Editor 6000.3.23f1 preserves the completed fixture and all four acceptance checks that passed twice in the previous session.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the acceptance command with exactly: & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform PlayMode -testFilter AxeMasterCheckpointTests -testResults Logs/AxeMasterCheckpointTests.xml -logFile Logs/AxeMasterCheckpointTests.log. Preserve the leading PowerShell call operator & and the 570-second timeout. Retain the completed fixture and all acceptance checks. The pinned invocation passed all four cases, and a second run using the pinned Editor first on the process PATH confirmed the same result.
+> All four PlayMode scenarios passed twice with Unity Editor 6000.3.23f1, including the exact acceptance command with the Editor first on the process PATH. Jungle and Sunscar both advanced from stage 25 to 26 and continued twice with the complete ranked tree, cyan axes, Hound and casting choices intact. Temporary combat state cleared correctly. Victory and defeat each awarded shards once, removed Continue and allowed clean replay after Home. SaveShelter restored both owner files byte-for-byte, including after failed cases. The harness requires an acceptance-command correction because bare Unity resolves to the standalone management CLI.
+> The read-only acceptance command resolves Unity to C:\Users\mazia\AppData\Local\Unity\bin\unity.exe, which rejects -batchmode before loading the project. Both pinned Editor runs exited 0 with four passing tests.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDMV` "Exercise the complete checkpoint journey in PlayMode": specMd, acceptance

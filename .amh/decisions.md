@@ -241,3 +241,29 @@ Why: Keeps the speed modifier, status and expiry synchronized through combat and
 Apply AxeStormHandler.DamageMultiplierAt(now) exactly once per qualifying axe contact. Keep launch damage unchanged and derive flight speed solely from AxeSystem.PaceFactor. AxeStormDefinition supplies six base seconds, with flat upgrades of 2 AxeStormExtraSeconds and 0.30 AxeStormDamageBonus.
 
 Why: Preserves hit-time damage across activation and expiry while preventing double application of speed or damage.
+
+## 2026-12-15T00:08:50.777Z · plan_revision · Plan revision — failed: Apply Axe Master's cyan identity to held and returning axes
+
+Action: revise. The harness resolves bare Unity to CLI 1.3.0, which rejects -batchmode. Calling the pinned Unity Editor directly preserves the implementation, scope and formatting check while using the executable that produced 18 passing tests in the previous session.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the bare Unity executable in the acceptance command with the installed pinned Editor executable. Use "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -testCategory AxeMasterLook -testResults Logs/AxeMasterLook.xml. This executable was verified with exit code 0 and fresh XML containing 18 passing tests. Keep the formatting command unchanged.
+> Implementation is complete. The harness resolves Unity to CLI 1.3.0, which rejects -batchmode. With the pinned Unity Editor first on the process PATH, the exact acceptance command passed all 18 tests in fresh XML, including 8 AxeViewsTests and 10 PathLookViewTests. Formatting passed. Play Mode renders at 1280×720 confirmed cyan edges, short spin trails, stationary spinning hover and heavier pairs. Repeated catches, look changes and stage resets restored the original visuals without increasing the eight-view pool. Plain Beastmaster, Packleader, Ranger and Hound compatibility checks passed. Combat and audio code remain unchanged. No additional product edits were needed in this fix round.
+> The harness acceptance command selects the incompatible Unity CLI. Changing its executable requires an acceptance-plan correction outside the permitted product files.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDMA` "Apply Axe Master's cyan identity to held and returning axes": specMd, acceptance
+
+## 2026-12-15T00:19:13.690Z · plan_revision · Plan revision — failed: Apply Axe Master's cyan identity to held and returning axes
+
+Action: revise. The first attempt selected Unity CLI 1.3.0, and the second failed because PowerShell could not invoke the quoted Editor path without the call operator. The corrected command uses the pinned Unity Editor with `&` and previously passed all 18 tests, so the implementation scope and formatting command remain unchanged.
+
+Context:
+
+> Auto Meta Harness re-planned this task before and it failed again: read the reports of its earlier runs in its task file and change what made them fail, not only what the last run reported.
+>
+> The task's own specification or acceptance is wrong for the project, as its session found: Prefix the quoted Unity executable with the PowerShell call operator. Use exactly: & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -testCategory AxeMasterLook -testResults Logs/AxeMasterLook.xml. This command exited 0 and produced 18 passing tests. Keep the formatting command unchanged.
+> Confirmed the acceptance failure is a PowerShell parsing error. Adding the call operator & before the quoted Unity executable passed all 18 tests in fresh XML at 00:15:03 UTC, including 8 AxeViewsTests and 10 PathLookViewTests. Formatting passed. Previous 1280×720 Play Mode captures confirm cyan blade edges, short spin trails, stationary spinning hover and heavier Splitter pairs. Repeated catches, look changes and stage resets restore original materials, scales and trails without expanding the eight-view pool or modifying source assets. Plain Beastmaster, Packleader, Ranger and the original Hound retain their appearances. Combat and audio cues remain intact. No additional product edits were necessary.
+> The harness executes the acceptance command as PowerShell source. The quoted executable requires the & call operator. The task contract prohibits editing the harness plan directly.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDMA` "Apply Axe Master's cyan identity to held and returning axes": specMd, acceptance, evidence

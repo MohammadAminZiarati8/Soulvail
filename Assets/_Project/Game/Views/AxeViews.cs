@@ -2,6 +2,7 @@ using System;
 using Soulvail.Core.Combat;
 using Soulvail.Core.Events;
 using Soulvail.Game.Adapters;
+using Soulvail.Game.Authoring;
 using UnityEngine;
 using VContainer.Unity;
 using Object = UnityEngine.Object;
@@ -17,6 +18,7 @@ public sealed class AxeViews : ILateTickable, IDisposable
     private readonly AxeView[] _views = new AxeView[AxeSystem.Capacity];
     private readonly ReadFlight _readFlight;
     private readonly IDisposable[] _subscriptions;
+    private PathLook _look;
 
     public AxeViews(DomainEventHub hub, AxeView prefab, Transform parent, ReadFlight readFlight)
     {
@@ -28,6 +30,7 @@ public sealed class AxeViews : ILateTickable, IDisposable
         {
             AxeView view = Object.Instantiate(prefab, _root.transform);
             view.gameObject.SetActive(false);
+            view.Prepare();
             _views[i] = view;
         }
 
@@ -37,12 +40,25 @@ public sealed class AxeViews : ILateTickable, IDisposable
             hub.Subscribe<AxeThrown>(OnThrown),
             hub.Subscribe<AxeTurned>(evt => Find(evt.Id)?.Turn()),
             hub.Subscribe<AxeCaught>(evt => Find(evt.Id)?.Hide()),
+            hub.Subscribe<StageCleared>(_ => Clear()),
             hub.Subscribe<StageTransitionStarted>(_ => Clear()),
             hub.Subscribe<StageArrived>(_ => Clear()),
         };
     }
 
     public void LateTick() => Draw(Time.deltaTime);
+
+    public void Apply(PathLook look)
+    {
+        _look = look;
+        foreach (AxeView view in _views)
+        {
+            if (view != null && view.Id != 0)
+            {
+                view.Apply(look);
+            }
+        }
+    }
 
     public void Draw(float dt)
     {
@@ -59,7 +75,7 @@ public sealed class AxeViews : ILateTickable, IDisposable
             {
                 if (axe.Id == view.Id)
                 {
-                    view.Draw(axe.Position.ToUnity(), dt);
+                    view.Draw(axe.Position.ToUnity(), dt, axe.Pass == AxePass.Hover);
                     found = true;
                     break;
                 }
@@ -73,7 +89,7 @@ public sealed class AxeViews : ILateTickable, IDisposable
         }
     }
 
-    private void OnThrown(AxeThrown evt) => Find(0)?.Show(evt.Id, evt.From.ToUnity());
+    private void OnThrown(AxeThrown evt) => Find(0)?.Show(evt.Id, evt.From.ToUnity(), evt.IsHeavy, _look);
 
     private AxeView Find(int id)
     {
@@ -92,7 +108,7 @@ public sealed class AxeViews : ILateTickable, IDisposable
     {
         foreach (AxeView view in _views)
         {
-            if (view.Id != 0)
+            if (view != null && view.Id != 0)
             {
                 view.Hide();
             }
@@ -108,6 +124,8 @@ public sealed class AxeViews : ILateTickable, IDisposable
 
         if (_root != null)
         {
+            Clear();
+            _look = null;
             if (Application.isPlaying)
             {
                 Object.Destroy(_root);

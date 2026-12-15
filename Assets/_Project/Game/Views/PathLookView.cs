@@ -22,6 +22,7 @@ namespace Soulvail.Game.Views
         private IRunSession _session;
         private ProjectileViews _projectiles;
         private PetViews _pets;
+        private AxeViews _axes;
         private float _shimmer;
 
         public PathLook Look { get; private set; }
@@ -29,12 +30,13 @@ namespace Soulvail.Game.Views
 
         // RunScope constructs this after raising and injecting the body, before RunTicker.Start.
         public void Construct(DomainEventHub hub, IRunSession session, ProjectileViews projectiles,
-            PetViews pets = null)
+            PetViews pets = null, AxeViews axes = null)
         {
             Dispose();
             _session = session;
             _projectiles = projectiles;
             _pets = pets;
+            _axes = axes;
             if (_pets != null)
             {
                 _pets.Spawned += DressPet;
@@ -64,6 +66,7 @@ namespace Soulvail.Game.Views
         {
             Restore();
             Look = look;
+            _axes?.Apply(look);
             if (_projectiles != null)
             {
                 _projectiles.PlayerPathLook = look;
@@ -73,7 +76,23 @@ namespace Soulvail.Game.Views
                 return;
             }
 
-            Swap(GetComponentsInChildren<Renderer>(true), look.Materials, look);
+            Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
+            Swap(renderers, look.Materials, look);
+            if (look.HasAxeEdge)
+            {
+                // Include either hand while the animator has hidden its prop for a flight.
+                foreach (Renderer renderer in renderers)
+                {
+                    if (renderer.name == "axe_1handed" && renderer.TryGetComponent(out MeshFilter filter))
+                    {
+                        Original original = Remember(renderer);
+                        original.Filter = filter;
+                        original.Mesh = filter.sharedMesh;
+                        filter.sharedMesh = look.AxeMesh;
+                        renderer.sharedMaterials = new[] { original.Materials[0], look.AxeEdge };
+                    }
+                }
+            }
             if (_pets != null)
             {
                 foreach (PetView pet in _pets.Active)
@@ -235,6 +254,10 @@ namespace Soulvail.Game.Views
                     original.Renderer.SetPropertyBlock(slot.Block, slot.Slot);
                 }
                 original.Renderer.sharedMaterials = original.Materials;
+                if (original.Filter != null)
+                {
+                    original.Filter.sharedMesh = original.Mesh;
+                }
                 var skin = original.Renderer as SkinnedMeshRenderer;
                 if (skin != null)
                 {
@@ -273,9 +296,12 @@ namespace Soulvail.Game.Views
                 _pets = null;
             }
             Restore();
+            _axes?.Apply(null);
+            _axes = null;
             if (_projectiles != null)
             {
                 _projectiles.PlayerPathLook = null;
+                _projectiles = null;
             }
         }
 
@@ -287,6 +313,7 @@ namespace Soulvail.Game.Views
             public Renderer Renderer;
             public Material[] Materials;
             public Mesh Mesh;
+            public MeshFilter Filter;
             public readonly MaterialPropertyBlock Block = new();
             public readonly MaterialPropertyBlock Shimmer = new();
             public readonly List<(int Slot, MaterialPropertyBlock Block)> SlotBlocks = new();

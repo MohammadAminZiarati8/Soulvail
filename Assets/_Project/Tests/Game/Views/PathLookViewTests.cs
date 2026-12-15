@@ -10,6 +10,7 @@ using Soulvail.Core.Save;
 using Soulvail.Game.Adapters;
 using Soulvail.Game.Authoring;
 using Soulvail.Game.Composition;
+using Soulvail.Game.Presentation;
 using Soulvail.Game.Views;
 using Soulvail.Tests.Core.Fakes;
 using UnityEditor;
@@ -22,6 +23,7 @@ using V3 = System.Numerics.Vector3;
 namespace Soulvail.Tests.Game.Views;
 
 [TestFixture]
+[Category("AxeMasterLook")]
 public sealed class PathLookViewTests
 {
     private const string Root = "Assets/_Project/";
@@ -45,6 +47,112 @@ public sealed class PathLookViewTests
     {
         Object.DestroyImmediate(_body);
         _hub.Dispose();
+    }
+
+    [Test]
+    public void AxeMaster_OnlyMovesBladeFacesToCyanSlot()
+    {
+        var source = Load<AxeView>("Prefabs/Projectiles/Axe.prefab");
+        Mesh plain = source.GetComponentInChildren<MeshFilter>(true).sharedMesh;
+        var look = Load<PathLook>("Data/Paths/AxeMasterLook.asset");
+        Assert.That((Color32)look.AxeEdge.GetColor("_BaseColor"), Is.EqualTo((Color32)Palette.Player));
+        Assert.That(plain.subMeshCount, Is.EqualTo(1));
+        Assert.That(look.AxeMesh.subMeshCount, Is.EqualTo(2));
+        Assert.That(look.AxeMesh.vertices, Is.EqualTo(plain.vertices));
+        Assert.That(look.AxeMesh.uv, Is.EqualTo(plain.uv));
+        Assert.That(look.AxeMesh.triangles, Is.EquivalentTo(plain.triangles));
+        Assert.That(look.AxeMesh.GetSubMesh(1).bounds.min.x, Is.GreaterThan(0.25f), "Only the outer bevel.");
+        Assert.That(look.Materials, Is.Empty);
+        Assert.That(look.PetMaterials, Is.Empty);
+        Assert.That(Look.HasAxeEdge, Is.False);
+        Assert.That(Look.AxeSpinTrail, Is.Null);
+    }
+
+    [Test]
+    public void AxeMaster_StylesBothHandsAndLiveFlight_ThenRestoresOtherLooks()
+    {
+        _view.Dispose();
+        Object.DestroyImmediate(_body);
+        var prefab = Load<GameObject>("Prefabs/Characters/Beastmaster.prefab");
+        _body = Object.Instantiate(prefab);
+        _view = _body.GetComponent<PathLookView>();
+        var animator = _body.GetComponent<BeastmasterAnimatorView>();
+        animator.Construct(_hub);
+        var root = new GameObject("Run pools");
+        try
+        {
+            using IObjectResolver resolver = new ContainerBuilder().Build();
+            using var pets = new PetViews(resolver, Load<PetView>("Prefabs/Pets/Hound.prefab"), root.transform, _hub);
+            using var axes = new AxeViews(_hub, Load<AxeView>("Prefabs/Projectiles/Axe.prefab"), root.transform, () => default);
+            _view.Construct(_hub, null, null, pets, axes);
+            _hub.Publish(new PetSpawned(1, V3.Zero));
+            var hound = root.GetComponentInChildren<SkinnedMeshRenderer>();
+            Mesh houndMesh = hound.sharedMesh;
+            Material houndCoat = hound.sharedMaterial;
+            var hands = Array.FindAll(_body.GetComponentsInChildren<MeshFilter>(true), f => f.name == "axe_1handed");
+            Assert.That(hands, Has.Length.EqualTo(2));
+            Mesh plain = hands[0].sharedMesh;
+            var handRenderer = hands[0].GetComponent<MeshRenderer>();
+            Material grip = handRenderer.sharedMaterial;
+            var block = new MaterialPropertyBlock();
+            block.SetFloat("_Smoothness", 0.3f);
+            handRenderer.SetPropertyBlock(block);
+            _hub.Publish(new AxeThrown(1, V3.Zero, V3.UnitX));
+            Assert.That(Array.FindAll(hands, f => f.gameObject.activeSelf), Has.Length.EqualTo(1));
+            var flight = root.GetComponentInChildren<AxeView>().GetComponentInChildren<MeshFilter>();
+            Material flyingGrip = flight.GetComponent<MeshRenderer>().sharedMaterial;
+            var look = Load<PathLook>("Data/Paths/AxeMasterLook.asset");
+            for (int i = 0; i < 2; i++)
+            {
+                _view.Apply(look, true);
+                _view.Step(PathLookView.ShimmerDuration);
+                foreach (MeshFilter hand in hands)
+                {
+                    Assert.That(hand.sharedMesh, Is.SameAs(look.AxeMesh));
+                    Assert.That(hand.GetComponent<MeshRenderer>().sharedMaterials, Is.EqualTo(new[] { grip, look.AxeEdge }));
+                }
+                Assert.That(flight.sharedMesh, Is.SameAs(look.AxeMesh));
+                Assert.That(flight.GetComponent<MeshRenderer>().sharedMaterials, Is.EqualTo(new[] { flyingGrip, look.AxeEdge }));
+                Assert.That(hound.sharedMesh, Is.SameAs(houndMesh));
+                Assert.That(hound.sharedMaterial, Is.SameAs(houndCoat));
+                if (i == 0)
+                {
+                    _hub.Publish(new PathChosen(new ContentId("path.packleader")));
+                    Assert.That(hound.sharedMaterial, Is.Not.SameAs(houndCoat));
+                }
+                else
+                {
+                    _view.Apply(null, false);
+                    Assert.That(hound.sharedMaterial, Is.SameAs(houndCoat));
+                }
+                Assert.That(flight.sharedMesh, Is.SameAs(plain));
+                Assert.That(flight.GetComponent<MeshRenderer>().sharedMaterials, Is.EqualTo(new[] { flyingGrip }));
+                Assert.That(flight.GetComponentInParent<AxeView>().GetComponent<TrailRenderer>().emitting, Is.True);
+                foreach (MeshFilter hand in hands)
+                {
+                    Assert.That(hand.sharedMesh, Is.SameAs(plain));
+                    Assert.That(hand.GetComponent<MeshRenderer>().sharedMaterials, Is.EqualTo(new[] { grip }));
+                }
+            }
+            _hub.Publish(new AxeCaught(1));
+            Assert.That(Array.TrueForAll(hands, f => f.gameObject.activeSelf), Is.True);
+            _view.Apply(look, true);
+            _view.Dispose();
+            handRenderer.GetPropertyBlock(block);
+            Assert.That(block.GetFloat("_Smoothness"), Is.EqualTo(0.3f));
+            Assert.That(block.HasColor("_BaseColor"), Is.False);
+            Assert.That(_hub.SubscriberCount<PathChosen>(), Is.Zero);
+            Assert.That(hands[0].sharedMesh, Is.SameAs(plain));
+            Assert.That(hound.sharedMaterial, Is.SameAs(houndCoat));
+            _hub.Publish(new AxeThrown(2, V3.Zero, V3.UnitX));
+            Assert.That(flight.sharedMesh, Is.SameAs(plain));
+            Assert.That(root.GetComponentsInChildren<AxeView>(true), Has.Length.EqualTo(AxeSystem.Capacity));
+            Assert.That(plain.subMeshCount, Is.EqualTo(1));
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
     }
 
     [Test]

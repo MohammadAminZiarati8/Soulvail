@@ -1,11 +1,11 @@
 # Progress — Soulvail
 
-Written by Auto Meta Harness after every task (2026-12-15T00:44:11.495Z); do not edit. The Auto Meta Harness database is the source of truth.
+Written by Auto Meta Harness after every task (2026-12-15T00:53:45.291Z); do not edit. The Auto Meta Harness database is the source of truth.
 
 ## Current phase
 
 Phase 1 · Establish the playable campaign and Editor baseline — Keep both existing entry routes playable from main and establish the local verification baseline for Axe Master.
-Overall 0% accepted, 46.1% built (0 accepted and 76 built of 165 weight); tasks: 22 done, 28 pending.
+Overall 0% accepted, 47.3% built (0 accepted and 78 built of 165 weight); tasks: 23 done, 27 pending.
 
 1. Establish the playable campaign and Editor baseline — 0% (in progress)
 2. Improve returning throws and ranked skill inspection — 0% (in progress)
@@ -15,6 +15,7 @@ Overall 0% accepted, 46.1% built (0 accepted and 76 built of 165 weight); tasks:
 
 ## Recently completed
 
+- Author Long Arc's four ranks (`data`, 2026-12-15): Authored all four Long Arc ranks with stable IDs, immediate parent references, the existing icon and localized text. Unity confirmed that all assets and effects survive reimport without missing scripts, duplicate GUIDs …
 - Complete Beastmaster's existing hero and place selection flow (`mobile`, 2026-12-15): Completed Beastmaster’s Heroes and Places flow. The detail card resolves Returning Axes, Wild Swap, the Jungle Apex condition and the 5,000-Shard alternative in English and Pseudo. Both unlock routes work, duplicate pur…
 - Apply Axe Master's cyan identity to held and returning axes (`mobile`, 2026-12-15): Retained the completed Axe Master visuals. Fresh Unity results at 00:24:57 UTC confirm all 8 AxeViewsTests and 10 PathLookViewTests passed, with zero failures or skips. Scoped formatting passed. Recorded 1280×720 Play M…
 - Compose Axe Master combat in the run lifecycle (`mobile`, 2026-12-14): Integrated Axe Master combat into RunSession with shared kill attribution, Storm damage, automatic casting, cooldowns, stage cleanup and checkpoint restoration. The focused fixture uses real handlers and a constructed c…
@@ -24,15 +25,14 @@ Overall 0% accepted, 46.1% built (0 accepted and 76 built of 165 weight); tasks:
 - Implement Hurl's independent great axe (`mobile`, 2026-12-14): Preserved and verified Hurl’s independent great axe implementation. Density counts eligible enemies within each eligible candidate’s current spin radius, resolving ties by eligible focus, existing axe priority, proximit…
 - Add eligible-enemy counts for Axe Master automatic casts (`mobile`, 2026-12-14): Added independent eligible-enemy counts for live axe reach and the inclusive 2.5 m radius. Both support Below and AtLeast comparisons while preserving existing trigger behavior and serialized ordinals. Fresh EditMode XM…
 - Fit path previews and ranked rows into the paused tree (`mobile`, 2026-12-14): Implemented responsive ranked previews, bounded scrolling, localized confirmed headings, distinct rank pips and a compact detail strip. Fresh Unity EditMode results passed all 100 tests, including 59 TreeScreenTests and…
-- Resolve the merge conflict of phase/01-scaffold into phase/02-returning-axes-an… (`fix`, 2026-12-14): Resolved the VS Code settings conflict by preserving both branches’ shared settings and removing the lane-specific solution filename. All gameplay, localization and Test Start changes remain intact. No conflict markers …
 
 ## Next tasks
 
 - Exercise both campaign entry routes in Unity (`test`)
 - Verify ordinary axes, passive combinations and Hound behavior (`test`)
 - Verify ranked tree inspection and landscape sizing (`test`)
-- Author Long Arc's four ranks (`data`)
 - Author Hurl's four ranks (`data`)
+- Author Splitter's three ranks (`data`)
 
 ## How to run and test
 
@@ -70,6 +70,7 @@ No task has said yet how to start the product for the user to look at: the first
 - Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Core.Effects.WhirlingAxesTests -testResults Temp/t20-editmode.xml -logFile - — default PATH res… (found by "Implement Whirling Axes and recall the airborne pair")
 - Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Core.Effects.AxeStormTests -testResults Temp/t21-editmode.xml -logFile - — default PATH resolve… (found by "Implement Axe Storm's independent timed multipliers")
 - Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Core.Run.AxeMasterLifecycleTests -testResults Temp/t22-editmode.xml -logFile - — default PATH r… (found by "Compose Axe Master combat in the run lifecycle")
+- Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Game.Authoring.LongArcAuthoringTests -testResults Temp/t23-editmode.xml -logFile - — default PA… (found by "Author Long Arc's four ranks")
 - The shared resolver in Assets/_Project/Core/Combat/AxeHitResolver.cs required a two-line change outside the listed paths to apply Storm exactly once across all axe contacts. (from "Compose Axe Master combat in the run lifecycle")
 - Visual gameplay review awaits the later catalog installation and rendering tasks. Expanded test XML is retained under Logs/UnityChecks/93588073d3fb4cc7979d2ea7b4e65bd6 and Logs/UnityChecks/1a823fff47… (from "Compose Axe Master combat in the run lifecycle")
 - t22 must wire DamageMultiplierAt(now) into qualifying axe contacts through the shared resolver. The current resolver has no multiplier hook, so the isolated tests supply the factor at its input bound… (from "Implement Axe Storm's independent timed multipliers")
@@ -79,8 +80,7 @@ No task has said yet how to start the product for the user to look at: the first
 - Run registration, cooldown and trigger assets, and pooled rendering remain assigned to t22, t24 and t37 respectively. (from "Implement Hurl's independent great axe")
 - The planned run composition task should pass RunSession’s existing IIntentSink through the AxeSystem constructor’s intents parameter. (from "Implement Splitter's qualifying heavy pairs")
 - The planned rendering task can read Axe.IsHeavy and AxeThrown.IsHeavy. (from "Implement Splitter's qualifying heavy pairs")
-- Unity regenerates the lane-specific solution setting during batch tests. The generated override was removed again after verification. (from "Resolve the merge conflict of task/01m9tw3n9jpp3q94td2b0nkd…")
-- … and 5 more
+- … and 6 more
 
 ## Waiting for an environment
 

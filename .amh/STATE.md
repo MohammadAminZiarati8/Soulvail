@@ -1,9 +1,9 @@
 # Project state — Soulvail
 
-Written by Auto Meta Harness at 2026-12-15T00:53:01.153Z on every state change; do not edit.
+Written by Auto Meta Harness at 2026-12-15T01:03:29.183Z on every state change; do not edit.
 
-- Status: running · 0% accepted, 46.1% built (0 accepted and 76 built of 165 weight)
-- Tasks: 22 done, 1 verifying, 27 pending
+- Status: running · 0% accepted, 47.3% built (0 accepted and 78 built of 165 weight)
+- Tasks: 23 done, 1 verifying, 26 pending
 - Current phase: 1 · Establish the playable campaign and Editor baseline (0%)
 - Active phases: 3 · Make all six Axe Master skills playable
 - Departures from a rule: 2 in 2 task(s) (each task file's report names them)
@@ -26,23 +26,23 @@ Written by Auto Meta Harness at 2026-12-15T00:53:01.153Z on every state change; 
 
 ## Active lanes
 
-- Lane 0 (merging): Author Long Arc's four ranks (`01M9TW3N9JPP3Q94TD2B0NKDM4`) · session `starting` · since 2026-12-15T00:53:01.088Z · touches `Assets/_Project/Data/Skills/AxeMaster/LongArc.asset`, `Assets/_Project/Data/Skills/AxeMaster/LongArc.asset.meta`, `Assets/_Project/Data/Skills/AxeMaster/LongArc2.asset`, `Assets/_Project/Data/Skills/AxeMaster/LongArc2.asset.meta`, `Assets/_Project/Data/Skills/AxeMaster/LongArc3.asset`, `Assets/_Project/Data/Skills/AxeMaster/LongArc3.asset.meta`, `Assets/_Project/Data/Skills/AxeMaster/LongArc4.asset`, `Assets/_Project/Data/Skills/AxeMaster/LongArc4.asset.meta`, `Assets/_Project/Tests/Game/Authoring/LongArcAuthoringTests.cs`, `Assets/_Project/Tests/Game/Authoring/LongArcAuthoringTests.cs.meta`
+- Lane 0 (merging): Author Hurl's four ranks (`01M9TW3N9JPP3Q94TD2B0NKDM5`) · session `starting` · since 2026-12-15T01:03:29.128Z · touches `Assets/_Project/Data/Skills/AxeMaster/Hurl.asset`, `Assets/_Project/Data/Skills/AxeMaster/Hurl.asset.meta`, `Assets/_Project/Data/Skills/AxeMaster/Hurl2.asset`, `Assets/_Project/Data/Skills/AxeMaster/Hurl2.asset.meta`, `Assets/_Project/Data/Skills/AxeMaster/Hurl3.asset`, `Assets/_Project/Data/Skills/AxeMaster/Hurl3.asset.meta`, `Assets/_Project/Data/Skills/AxeMaster/Hurl4.asset`, `Assets/_Project/Data/Skills/AxeMaster/Hurl4.asset.meta`, `Assets/_Project/Tests/Game/Authoring/HurlAuthoringTests.cs`, `Assets/_Project/Tests/Game/Authoring/HurlAuthoringTests.cs.meta`
 
 ## Last done
 
+- Author Long Arc's four ranks (2026-12-15T00:53:32.773Z)
 - Complete Beastmaster's existing hero and place selection flow (2026-12-15T00:44:00.633Z)
 - Apply Axe Master's cyan identity to held and returning axes (2026-12-15T00:26:11.956Z)
 - Compose Axe Master combat in the run lifecycle (2026-12-14T23:47:30.508Z)
 - Show current and next effects in the rank detail card (2026-12-14T23:28:13.101Z)
-- Implement Axe Storm's independent timed multipliers (2026-12-14T23:14:40.315Z)
 
 ## Next up
 
 - Exercise both campaign entry routes in Unity (`01M9TW3N9JPP3Q94TD2B0NKDKH`)
 - Verify ordinary axes, passive combinations and Hound behavior (`01M9TW3N9JPP3Q94TD2B0NKDKW`)
 - Verify ranked tree inspection and landscape sizing (`01M9TW3N9JPP3Q94TD2B0NKDKX`)
-- Author Hurl's four ranks (`01M9TW3N9JPP3Q94TD2B0NKDM5`)
 - Author Splitter's three ranks (`01M9TW3N9JPP3Q94TD2B0NKDM6`)
+- Author Battle Rhythm's three ranks (`01M9TW3N9JPP3Q94TD2B0NKDM7`)
 
 ## Blockers
 
@@ -50,4 +50,4 @@ Written by Auto Meta Harness at 2026-12-15T00:53:01.153Z on every state change; 
 
 ## Budget
 
-ChatGPT 212.5M tokens this week, 5h 36% · week 64%
+ChatGPT 215.3M tokens this week, 5h 36% · week 64%

@@ -376,3 +376,169 @@ Context:
 > fix its problem as you recommend
 
 - changed task `01M9TW3N9JPP3Q94TD2B0NKDMN` "Verify the arc, Skills, hint and pause together": specMd, acceptance, touches, filesHint
+
+## 2026-12-15T08:18:42.043Z · plan_revision · Plan revision — failed: Exercise the complete checkpoint journey in PlayMode
+
+Action: revise. Bare Unity resolves to the management CLI, which rejects -batchmode. Pinning the acceptance command to Unity Editor 6000.3.23f1 preserves the completed fixture and all four acceptance checks that passed twice in the previous session.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the acceptance command with exactly: & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform PlayMode -testFilter AxeMasterCheckpointTests -testResults Logs/AxeMasterCheckpointTests.xml -logFile Logs/AxeMasterCheckpointTests.log. Preserve the leading PowerShell call operator & and the 570-second timeout. Retain the completed fixture and all acceptance checks. The pinned invocation passed all four cases, and a second run using the pinned Editor first on the process PATH confirmed the same result.
+> All four PlayMode scenarios passed twice with Unity Editor 6000.3.23f1, including the exact acceptance command with the Editor first on the process PATH. Jungle and Sunscar both advanced from stage 25 to 26 and continued twice with the complete ranked tree, cyan axes, Hound and casting choices intact. Temporary combat state cleared correctly. Victory and defeat each awarded shards once, removed Continue and allowed clean replay after Home. SaveShelter restored both owner files byte-for-byte, including after failed cases. The harness requires an acceptance-command correction because bare Unity resolves to the standalone management CLI.
+> The read-only acceptance command resolves Unity to C:\Users\mazia\AppData\Local\Unity\bin\unity.exe, which rejects -batchmode before loading the project. Both pinned Editor runs exited 0 with four passing tests.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDMV` "Exercise the complete checkpoint journey in PlayMode": specMd, acceptance
+
+## 2026-12-15T09:01:49.997Z · plan_revision · Plan revision — failed: Profile repeated maximum-rank casts and transitions
+
+Action: revise. Bare Unity resolves to the management CLI, which rejects -batchmode. Both corrected commands passed locally with the pinned Unity Editor, so the revision preserves the completed fixtures, acceptance checks, dependencies and resources while correcting executable selection.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the two acceptance commands with exactly:
+> & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter AxeMasterAllocationTests -testResults Logs/AxeMasterAllocationTests.xml -logFile Logs/AxeMasterAllocationTests.log
+> & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform PlayMode -testFilter AxeMasterPoolStressTests -testResults Logs/AxeMasterPoolStressTests.xml -logFile Logs/AxeMasterPoolStressTests.log
+> Preserve each leading PowerShell call operator &, the respective 240-second and 330-second timeouts, all existing acceptance checks, all four completed fixture files, and the unity:playmode, unity:saves and unity:profiler resources. Both corrected commands passed locally. This is the same executable-selection correction already verified for task 01M9TW3N9JPP3Q94TD2B0NKDMV.
+> All three tests passed with Unity Editor 6000.3.23f1. The harness requires an acceptance-command correction because bare Unity launches the management CLI, which rejects -batchmode before loading the project.
+>
+> Corrected the Core fixture to verify Long Arc’s full 10 m reach. AllocationAssert.None recorded zero allocations across 3,069 measured ticks. Each sample produced 628 paired-axe hits, 60 Hurl hits, 52 hover completions, five casts, six kills and five Rhythm refreshes.
+>
+> Eight fresh Unity Profiler captures were collected and inspected. Packleader covered 539 frames in 9.04 seconds and Axe Master covered 538 frames in 9.05 seconds. Both recorded 16.68 ms p95 main-thread time. Median times were 16.66 and 16.65 ms respectively. Maximum times were 80.54 and 114.01 ms, falling to 16.78 and 26.54 ms outside capture boundaries. Transition p95 remained between 16.67 and 16.71 ms. Whole-frame managed allocation p95 was 294,398 and 308,594 bytes respectively, including Editor and test overhead. Across 16 overlapping combat updates, VContainer update consumed 5.89 and 4.26 ms total, late update consumed 0.66 ms each, and StatusRow consumed 0.03 and 0.26 ms. These measurements apply to the Editor.
+>
+> Across three rooms, both builds reused eight ordinary views, one Hurl view, 17 flight trails, two spin trails and eight status cells. Peak activity included two ordinary axes, an independent Hurl, two emitting spin trails, two status cells, two temporary rate modifiers and one timer. Movement and HUD countdowns remained responsive. Expiry and interruption returned active counts and temporary contributions to zero. Both hands recovered, no delayed hits occurred, and disposal destroyed the pooled objects. SaveShelter restored both owner files byte-for-byte. The Console showed existing AnimatorController warnings and no unexpected gameplay errors. Formatting, whitespace and ProjectSettings checks passed.
+> The read-only acceptance commands resolve Unity to C:\Users\mazia\AppData\Local\Unity\bin\unity.exe, the management CLI. It rejects -batchmode before discovering either fixture. Both pinned Editor invocations exited 0 with fresh results. Correcting executable selection requires a harness plan revision outside the four permitted fixture paths.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDMX` "Profile repeated maximum-rank casts and transitions": specMd, acceptance
+
+## 2026-12-15T09:59:06.219Z · plan_revision · Plan revision — failed: Review normal progression and the full build in Unity Editor
+
+Action: revise. Both fixtures passed with the pinned Unity Editor, while bare Unity selected the management CLI and failed before discovery. Revising the existing task preserves its review evidence and scope, corrects both commands, and prioritizes verification of the interrupted session’s save restoration.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace bare Unity in both acceptance commands with & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com". Keep the existing arguments, output paths and timeouts.
+> Recorded the Unity Editor review in Docs/plan/AxeMasterReview.md. With Unity 6000.3.23f1, all 27 progression tests and all 4 checkpoint tests passed. The separate Game view sessions reached level 11 through ordinary Jungle play, inspected all 20 ranks in both stage-25 builds, and observed both bosses, casting controls, Storm pause timing, defeat rewards and Home. The compact Pseudo pass also verified the locked level-10 preview, free level-11 choice with zero base purchases, and Hurl and Long Arc purchases. The report distinguishes live observations from automated Continue, victory, balance and performance evidence. Both original save hashes matched after the checkpoint fixture and the first gameplay session. The interruption left restoration after the final Pseudo pass unverified.
+> The supplied acceptance commands select the management CLI. Both commands passed with the pinned Editor executable.
+> The session interruption prevented final verification of the last gameplay pass and its save restoration.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDMY` "Review normal progression and the full build in Unity Editor": specMd, acceptance
+
+## 2026-12-15T12:56:49.675Z · plan_revision · Plan revision — ci_failure: Exercise both campaign entry routes in Unity
+
+Action: fix. Auto Meta Harness added the fix task itself: 1 command(s) of the checks of https://github.com/MohammadAminZiarati8/Soulvail/pull/208 failed on this computer.
+
+Context:
+
+> Auto Meta Harness ran the checks of pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/208 (branch `phase/01-scaffold`) on this computer at commit `8b65bb7f1f6d`: the acceptance commands of the phase's tasks. These failed:
+>
+> - `dotnet run --file Tools/UnityChecks.cs -- PlayMode BootSmokeTests BeastmasterEntryTests SaveShelterTests` (in `C:\Programing\Projects\Soulvail\Soulvail-wt\checks`): exit code 1, expected 0
+>
+> ```text
+> Project requires Unity 6000.3.23f1. Editor: C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.exe
+> Editor log: C:\Programing\Projects\Soulvail\Soulvail-wt\checks\Logs\UnityChecks\cc90a07ab521416c957281c2efe7b2a1\editor.log
+> NUnit XML: C:\Programing\Projects\Soulvail\Soulvail-wt\checks\Logs\UnityChecks\cc90a07ab521416c957281c2efe7b2a1\results.xml
+> Unity Editor exited with code 2.
+> NUnit: 17 passed, 1 failed, 0 inconclusive, 0 skipped.
+> Failed: Soulvail.Tests.PlayMode.BeastmasterEntryTests.LockedHeroAndPlace_DoNotChangeTheCampaignPicks
+> ```
+> - `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/PlayMode/BootSmokeTests.cs Assets/_Project/Tests/PlayMode/BeastmasterEntryTests.cs Assets/_Project/Tests/Game/Content/CampaignProgressionTests.cs`: not run (an earlier command failed)
+> - `git rev-parse --verify refs/heads/main`: not run (an earlier command failed)
+>
+> The fix task runs the failed commands, fixes the cause on the phase branch and runs them again; Auto Meta Harness checks the branch on this computer again after it.
+
+- added task `01M9WWDV4JBYKXQC5B3X6NBER1` "Fix the failed checks of phase/01-scaffold"
+
+## 2026-12-15T13:02:48.368Z · plan_revision · Plan revision — ci_failure: Fix the failed checks of phase/01-scaffold
+
+Action: fix. Auto Meta Harness added the fix task itself: 1 command(s) of the checks of https://github.com/MohammadAminZiarati8/Soulvail/pull/208 failed on this computer.
+
+Context:
+
+> Auto Meta Harness ran the checks of pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/208 (branch `phase/01-scaffold`) on this computer at commit `8b65bb7f1f6d`: the acceptance commands of the phase's tasks. These failed:
+>
+> - `dotnet run --file Tools/UnityChecks.cs -- PlayMode BootSmokeTests BeastmasterEntryTests SaveShelterTests` (in `C:\Programing\Projects\Soulvail\Soulvail-wt\checks`): exit code 1, expected 0
+>
+> ```text
+> Project requires Unity 6000.3.23f1. Editor: C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.exe
+> Editor log: C:\Programing\Projects\Soulvail\Soulvail-wt\checks\Logs\UnityChecks\cc90a07ab521416c957281c2efe7b2a1\editor.log
+> NUnit XML: C:\Programing\Projects\Soulvail\Soulvail-wt\checks\Logs\UnityChecks\cc90a07ab521416c957281c2efe7b2a1\results.xml
+> Unity Editor exited with code 2.
+> NUnit: 17 passed, 1 failed, 0 inconclusive, 0 skipped.
+> Failed: Soulvail.Tests.PlayMode.BeastmasterEntryTests.LockedHeroAndPlace_DoNotChangeTheCampaignPicks
+> ```
+> - `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/PlayMode/BootSmokeTests.cs Assets/_Project/Tests/PlayMode/BeastmasterEntryTests.cs Assets/_Project/Tests/Game/Content/CampaignProgressionTests.cs`: not run (an earlier command failed)
+> - `git rev-parse --verify refs/heads/main`: not run (an earlier command failed)
+>
+> The fix task runs the failed commands, fixes the cause on the phase branch and runs them again; Auto Meta Harness checks the branch on this computer again after it.
+
+- added task `01M9WWRSEDS0Z7HRBJQH2Z65J6` "Fix the failed checks of phase/01-scaffold"
+
+## 2026-12-15T13:10:16.738Z · plan_revision · Plan revision — ci_failure: Verify ranked tree inspection and landscape sizing
+
+Action: fix. Auto Meta Harness added the fix task itself: 1 command(s) of the checks of https://github.com/MohammadAminZiarati8/Soulvail/pull/212 failed on this computer.
+
+Context:
+
+> Auto Meta Harness ran the checks of pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/212 (branch `phase/02-returning-axes-and-tree`) on this computer at commit `c267a0a59adf`: the acceptance commands of the phase's tasks. These failed:
+>
+> - `Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.TreeScreenTests -testResults Logs/t17-ranked-tree.xml` (in `C:\Programing\Projects\Soulvail\Soulvail-wt\checks`): exit code 2, expected 0
+>
+> ```text
+> error: unknown option '-batchmode'
+> Agent skill: unity skill show prints a task-oriented guide to this CLI's commands and flags.
+> ```
+> - `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/Game/Presentation/RankedTreeLayoutTests.cs Assets/_Project/Tests/Game/Presentation/TreeScreenTests.cs Assets/_Project/Tests/Game/Presentation/TreeFrameTests.cs`: not run (an earlier command failed)
+>
+> The fix task runs the failed commands, fixes the cause on the phase branch and runs them again; Auto Meta Harness checks the branch on this computer again after it.
+
+- added task `01M9WX6FA3EKP17JN5C0CK8TYH` "Fix the failed checks of phase/02-returning-axes-and-tree"
+
+## 2026-12-15T13:18:36.824Z · plan_revision · Plan revision — failed: Fix the failed checks of phase/02-returning-axes-and-tree
+
+Action: revise. Bare Unity resolves to the management CLI, which rejects -batchmode. The existing UnityChecks launcher passed the same 79 tests using the pinned Editor, so revising this fix task’s acceptance preserves coverage without source changes. The completed verification task retains its original definition under the single-task restriction.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the first acceptance command in the ranked-tree verification task 01M9TW3N9JPP3Q94TD2B0NKDKX and its fix task with `dotnet run --file Tools/UnityChecks.cs -- EditMode Soulvail.Tests.Game.Presentation.TreeScreenTests`. Keep the 510-second timeout, expected exit code 0 and formatting command unchanged. This existing launcher selects the pinned Editor and validates fresh NUnit results. Its 79 executed test names matched the original command exactly.
+> Reproduced the failure. Bare Unity resolves to the management CLI, which rejects -batchmode. The pinned Editor and the repository’s UnityChecks launcher both passed all 79 tests, including the 10 new ranked-tree cases. Formatting passed. No source changes were necessary. The harness must revise its acceptance command.
+> The harness-owned acceptance command selects the Unity management CLI. Repository edits cannot change executable resolution for the harness’s independent process.
+
+- changed task `01M9WX6FA3EKP17JN5C0CK8TYH` "Verify ranked-tree checks with the pinned Unity Editor": title, specMd, acceptance, touches, parallelSafe, serialReason, estimate
+
+## 2026-12-15T13:26:07.340Z · plan_revision · Plan changed to follow a rule a task contradicted
+
+The pinned Editor launcher already resolves the obsolete Unity CLI failure. Independent harness verification recreates the TimeManager.asset rewrite after session cleanup, causing the pre-commit hook to reject staged settings. Acceptance cannot invoke git restore. A focused file-based C# helper can preserve the original bytes before Unity runs and restore the documented generated rewrite afterward without accessing Git history, changing the existing launcher or relying on later-phase functionality.
+
+- changed task `01M9WX6FA3EKP17JN5C0CK8TYH` "Verify ranked-tree checks with the pinned Unity Editor": specMd, acceptance, touches, estimate, filesHint
+
+## 2026-12-15T13:32:54.603Z · plan_revision · Plan revision — ci_failure: Exercise all combat combinations through SkillRunner
+
+Action: fix. Auto Meta Harness added the fix task itself: 1 command(s) of the checks of https://github.com/MohammadAminZiarati8/Soulvail/pull/209 failed on this computer.
+
+Context:
+
+> Auto Meta Harness ran the checks of pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/209 (branch `phase/03-playable-axe-master`) on this computer at commit `d599fa6d91f9`: the acceptance commands of the phase's tasks. These failed:
+>
+> - `Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory AxeMasterCombat -testResults Logs/AxeMasterCombat.xml` (in `C:\Programing\Projects\Soulvail\Soulvail-wt\checks`): exit code 2, expected 0
+>
+> ```text
+> error: unknown option '-batchmode'
+> Agent skill: unity skill show prints a task-oriented guide to this CLI's commands and flags.
+> ```
+> - `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/Game/Content/AxeMasterCombatTests.cs Assets/_Project/Tests/Game/Content/AxeMasterDefenceTests.cs Assets/_Project/Tests/Core/Combat/SkillRunnerTests.cs`: not run (an earlier command failed)
+>
+> The fix task runs the failed commands, fixes the cause on the phase branch and runs them again; Auto Meta Harness checks the branch on this computer again after it.
+
+- added task `01M9WYFXBE6VGRNVBEJG4FKENX` "Fix the failed checks of phase/03-playable-axe-master"
+
+## 2026-12-15T13:37:30.638Z · plan_revision · Plan revision — failed: Fix the failed checks of phase/03-playable-axe-master
+
+Action: revise. Bare Unity resolves to the management CLI, which rejects -batchmode. Pinning the verified Editor executable and wrapping verification with the existing settings cleanup helper fixes independent harness runs while preserving all 38 combat tests and the original formatting check.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the first acceptance command of this fix task with exactly: & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory AxeMasterCombat -testResults Logs/AxeMasterCombat.xml -logFile Logs/AxeMasterCombat-editor.log. Preserve the leading PowerShell call operator &, the 510-second timeout, expected exit code 0 and unchanged formatting check. Use the existing `dotnet run --file Tools/UnityTimeManagerCleanup.cs -- capture` before Unity and `dotnet run --file Tools/UnityTimeManagerCleanup.cs -- restore` after verification to preserve project settings during independent harness runs. The corrected invocation passed all 38 category cases across the three fixtures.
+> Reproduced the failure. Bare Unity launches the management CLI, which rejects -batchmode. The pinned Unity Editor 6000.3.23f1 passed all 38 combat tests twice, with zero failures, skips or inconclusive results. Formatting passed and the original project settings were verified. No repository changes were necessary. The harness must revise its acceptance command.
+> The harness-owned acceptance command selects the Unity management CLI. Process-local executable selection succeeds but cannot persist into independent harness verification.
+
+- changed task `01M9WYFXBE6VGRNVBEJG4FKENX` "Verify Axe Master combat checks with the pinned Unity Editor": title, specMd, acceptance, dependsOn, touches, parallelSafe, serialReason, estimate

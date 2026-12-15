@@ -15,7 +15,7 @@ using Soulvail.Tests.Core.Support;
 
 namespace Soulvail.Tests.Core.Combat;
 
-[TestFixture]
+[TestFixture, Category("AxePassiveCompatibility")]
 public sealed class WildSwapTests
 {
     private const int Capacity = 8;
@@ -135,6 +135,48 @@ public sealed class WildSwapTests
         Assert.That(_pets.Pets[0].Position, Is.EqualTo(PetFrom));
         Assert.That(_intents.PetLeaps, Is.Empty);
         Assert.That(_events.Single<RescueProgressed>().Fraction, Is.EqualTo(0.5f));
+    }
+
+    [Test]
+    public void StandingThenFallenSwap_WithAxePassives_RescuesTheSameHound()
+    {
+        var stats = new PlayerStats(_combat, new PlayerMotor(_character.Movement, Vector3.UnitZ),
+            new LevelTracker(Scalings.Xp(), _events));
+        var handler = new ModifyStatHandler(stats, pets: _pets);
+        LongArcTests.Learn(stats, 4);
+        handler.Apply(new ModifyStat(PlayerStat.SplitterEvery, ModifierKind.Flat, 3f), this);
+        handler.Apply(new ModifyStat(PlayerStat.BattleRhythmMaxStacks, ModifierKind.Flat, 5f), this);
+        handler.Apply(new ModifyStat(PlayerStat.MovementSkillCooldown, ModifierKind.Flat, -1f), this);
+        int id = PetId;
+
+        Press();
+        Assert.That(Destination(_intents.Charges[0]), Is.EqualTo(PetFrom));
+        Assert.That(_intents.PetLeaps[0].To, Is.EqualTo(PlayerFrom));
+        _pets.Tick(Duration, Frame + Duration, PetFrom, _enemies, _combat);
+        ReportPet(id, PlayerFrom);
+        _pets.Ingest(_snapshot);
+        _snapshot.PlayerPosition = PetFrom;
+        Assert.That(_pets.ApplyDamage(id, 70f, 1f, 1).Killed, Is.True);
+
+        _intents.Clear();
+        const float secondSwap = 5.02f;
+        _combat.Charge.Request(secondSwap);
+        Step(secondSwap);
+        Assert.That(_intents.Charges, Has.Count.EqualTo(1));
+        Assert.That(_intents.PetLeaps, Is.Empty);
+        ChargeIntent jumpToBody = _intents.Charges[0];
+        var direction = new Vector3(jumpToBody.DirectionXZ.X, 0f, jumpToBody.DirectionXZ.Y);
+        Assert.That(Vector3.Distance(PetFrom + direction * jumpToBody.Distance, PlayerFrom), Is.LessThan(0.0001f));
+        Assert.That(_events.Count<Swapped>(), Is.EqualTo(1));
+        Assert.That(_events.Single<RescueProgressed>().PetId, Is.EqualTo(id));
+        Assert.That(_pets.Pets[0].RescueProgress, Is.EqualTo(0.5f));
+
+        _pets.Tick(0.75f, secondSwap + 0.75f, PlayerFrom, _enemies, _combat);
+        Assert.That(_pets.Pets[0].State, Is.EqualTo(PetState.Fallen));
+        _pets.Tick(0.25f, secondSwap + 1f, PlayerFrom, _enemies, _combat);
+        Assert.That(_events.Single<PetRose>().PetId, Is.EqualTo(id));
+        Assert.That(_pets.Pets[0].Health.Current, Is.EqualTo(35f));
+        Assert.That(_pets.Pets.Length, Is.EqualTo(1));
     }
 
     [Test]

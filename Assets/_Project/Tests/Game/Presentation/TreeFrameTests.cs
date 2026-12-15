@@ -190,17 +190,20 @@ public sealed partial class TreeScreenTests
     /// <summary>The safe area pinned to <paramref name="dp"/>, as <c>Layout_FitsPortrait</c> pins it, and the screen opened.</summary>
     private void OpenAt(Vector2 dp)
     {
-        RectTransform safe = Safe();
         float px = StickShaper.PixelsPerDp(Screen.dpi);
+        PinSafeArea(dp * px, Vector2.zero);
+        _screen.Open();
+        Canvas.ForceUpdateCanvases();
+    }
 
+    private void PinSafeArea(Vector2 size, Vector2 offset)
+    {
+        RectTransform safe = Safe();
         safe.anchorMin = new Vector2(0.5f, 0.5f);
         safe.anchorMax = new Vector2(0.5f, 0.5f);
         safe.pivot = new Vector2(0.5f, 0.5f);
-        safe.sizeDelta = dp * px;
-        safe.anchoredPosition = Vector2.zero;
-
-        _screen.Open();
-        Canvas.ForceUpdateCanvases();
+        safe.sizeDelta = size;
+        safe.anchoredPosition = offset;
     }
 
     private RectTransform Piece(string field) => Field<RectTransform>(_screen, field);

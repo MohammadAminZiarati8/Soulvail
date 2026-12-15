@@ -1,12 +1,12 @@
 # Project state — Soulvail
 
-Written by Auto Meta Harness at 2026-12-15T07:42:44.231Z on every state change; do not edit.
+Written by Auto Meta Harness at 2026-12-15T13:41:06.004Z on every state change; do not edit.
 
-- Status: running · 0% accepted, 86.1% built (0 accepted and 142 built of 165 weight)
-- Tasks: 43 done, 1 verifying, 6 pending
-- Current phase: 2 · Improve returning throws and ranked skill inspection (0%)
-- Active phases: 4 · Complete combat controls and visual feedback
-- Departures from a rule: 2 in 2 task(s) (each task file's report names them)
+- Status: running · 68% accepted, 100% built (117 accepted and 172 built of 172 weight)
+- Tasks: 54 done
+- Current phase: every phase is finished
+- Active phases: none
+- Departures from a rule: 3 in 3 task(s), 1 from a rule stated as a must (each task file's report names them)
 
 ## Team
 
@@ -15,40 +15,36 @@ Written by Auto Meta Harness at 2026-12-15T07:42:44.231Z on every state change; 
 - ChatGPT 7: available
 - ChatGPT 8: available
 - ChatGPT 9: available
-- ChatGPT 10: away — budget (ChatGPT 10): limit hit: ChatGPT usage limit reached; paused until 2026-12-15T10:02:22.000Z
+- ChatGPT 10: available
 - ChatGPT 11: available
 - ChatGPT 12: available
 
 ## Looks
 
-- Phase 1: Establish the playable campaign and Editor baseline (round 1): no look could be made (no_preview); it is tried again
-- Phase 3: Make all six Axe Master skills playable (round 1): no look could be made (no_preview); it is tried again
 - The way in and frame of “Unity Editor playtest” (round 1): no look could be made (no_preview); it is tried again
 - The way in and frame of “Soulvail campaign game” (round 1): no look could be made (no_preview); it is tried again
 
 ## Active lanes
 
-- Lane 0 (merging): Verify pooled axe visuals and overlapping encounter cues (`01M9TW3N9JPP3Q94TD2B0NKDMP`) · session `starting` · since 2026-12-15T07:42:44.176Z · touches `Assets/_Project/Tests/Game/Views/AxeMasterLookTests.cs`, `Assets/_Project/Tests/Game/Views/AxeMasterLookTests.cs.meta`, `Assets/_Project/Tests/PlayMode/AxeMasterVisualTests.cs`, `Assets/_Project/Tests/PlayMode/AxeMasterVisualTests.cs.meta`, `Assets/_Project/Tests/PlayMode/PoolingLifecycleTests.cs`
+- none
 
 ## Last done
 
-- Verify the arc, Skills, hint and pause together (2026-12-15T07:20:01.838Z)
-- Exercise all combat combinations through SkillRunner (2026-12-15T06:26:59.642Z)
-- Verify every rank and specialization boundary (2026-12-15T06:13:48.670Z)
-- Verify ordinary axes, passive combinations and Hound behavior (2026-12-15T06:00:20.751Z)
-- Exercise both campaign entry routes in Unity (2026-12-15T05:48:03.369Z)
+- Verify Axe Master combat checks with the pinned Unity Editor (2026-12-15T13:39:45.869Z)
+- Verify ranked-tree checks with the pinned Unity Editor (2026-12-15T13:31:06.318Z)
+- Fix the failed checks of phase/01-scaffold (2026-12-15T13:08:38.459Z)
+- Fix the failed checks of phase/01-scaffold (2026-12-15T13:02:38.395Z)
+- Document the local Axe Master review route (2026-12-15T10:23:03.398Z)
 
 ## Next up
 
-- Verify ranked tree inspection and landscape sizing (`01M9TW3N9JPP3Q94TD2B0NKDKX`)
-- Verify repeated restores and existing roster compatibility (`01M9TW3N9JPP3Q94TD2B0NKDMT`)
-- Exercise the complete checkpoint journey in PlayMode (`01M9TW3N9JPP3Q94TD2B0NKDMV`)
-- Profile repeated maximum-rank casts and transitions (`01M9TW3N9JPP3Q94TD2B0NKDMX`)
+- nothing can start now
 
 ## Blockers
 
-- none
+- pull_request: Phase 4 (Complete combat controls and visual feedback): pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/210 merges by itself once its checks pass on this computer (GitHub's checks are turned off in Settings); nobody needs to merge it by hand
+- pull_request: Phase 5 (Verify continuation, balance and campaign completion): pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/211 waits until phase 4 (Complete combat controls and visual feedback) is merged: pull requests merge in phase order; Auto Meta Harness merges it then; nobody needs to merge it by hand
 
 ## Budget
 
-ChatGPT 452.5M tokens this week, 5h 82% · week 85%
+ChatGPT 594.3M tokens this week, 5h 9% · week 86%

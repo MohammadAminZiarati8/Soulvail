@@ -141,3 +141,22 @@ Use dependency fixtures for their evidence. `BeastmasterEntryTests` covers entry
 - Merged phase/04-battle-controls-and-feedback into task/01m9tw3n9jpp3q94td2b0nkdmy for dependency 01M9TW3N9JPP3Q94TD2B0NKDMN.
 - Context pack: ~10041 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md); convention files inlined: 0, by path: 18.
 - The TaskReport was missing or invalid: the session returned no TaskReport (reached the maximum number of turns (150)).
+
+## Report — attempt 1 (2026-12-15T10:20:40.181Z)
+
+- Outcome: done — verified
+- Sessions: `01a27924-8cb8-7ac0-8089-2435a37338e1` · cost $2.2635 (list price)
+- Reported status: done
+- Summary: Completed the Axe Master Editor review record. It covers ordinary level-11 progression, the compact Pseudo walkthrough, and all 20 ranks in both stage-25 builds. Fresh Unity 6000.3.23f1 results show 27 progression passes and four checkpoint passes. The live review observed Sunscar’s stage-26 gate, Quit and Continue, simulated rotation in both landscape directions, and victory rewards and replay after an assisted Apex clear. The report distinguishes assisted clears from ordinary combat and records the intermittent Test Start stall, inconclusive pointer probes, and remaining gaps in audible playback, physical Android behavior and continuous combat readability. Both original save files matched the recovered SHA-256 hashes after the fixtures and gameplay sessions. The Editor is stopped and no save shelter remains.
+- Changed files: `Docs/plan/AxeMasterReview.md`
+- Commands run: `& "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter AxeMasterProgressionTests -testResults Logs/AxeMasterReviewProgression.xml -logFile Logs/AxeMasterReviewProgression.log`, `& "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform PlayMode -testFilter AxeMasterCheckpointTests -testResults Logs/AxeMasterReviewCheckpoint.xml -logFile Logs/AxeMasterReviewCheckpoint.log`, `Unity Pipeline and local Unity relay for Play Mode, SaveShelter recovery, Game view, and Device Simulator`, `Get-FileHash for profile.json and run.json before and after the protected runs`, `git diff --check`, `git diff --no-index --check -- /dev/null Docs/plan/AxeMasterReview.md`
+- Tests: 31 passed, 0 failed, 0 skipped
+- Commit message: docs: complete Axe Master Unity Editor review
+- Follow-up: Investigate the intermittent Sunscar Test Start stall after returning Home and verify the two missed pointer targets.
+- Follow-up: Verify an unassisted final-stage victory, audible cues, continuous overlap readability, and physical Android touch and rotation.
+- Verification round 0: passed
+  - ✓ & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter AxeMasterProgressionTests -testResults Logs/AxeMasterReviewProgression.xml -logFile Logs/AxeMasterReviewProgression.log (exit 0, 20.8 s)
+  - ✓ & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform PlayMode -testFilter AxeMasterCheckpointTests -testResults Logs/AxeMasterReviewCheckpoint.xml -logFile Logs/AxeMasterReviewCheckpoint.log (exit 0, 75.0 s)
+- Reusing the worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 on task/01m9tw3n9jpp3q94td2b0nkdmy.
+- Context pack: ~11583 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md); convention files inlined: 0, by path: 18.
+- Commit `59b58e8f0a06` on `phase/05-checkpoint-and-gameplay-review`: docs: complete Axe Master Unity Editor review.

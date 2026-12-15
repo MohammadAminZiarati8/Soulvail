@@ -1,11 +1,11 @@
 # Project state — Soulvail
 
-Written by Auto Meta Harness at 2026-12-15T13:09:59.486Z on every state change; do not edit.
+Written by Auto Meta Harness at 2026-12-15T13:30:54.991Z on every state change; do not edit.
 
-- Status: running · 13.6% accepted, 100% built (23 accepted and 169 built of 169 weight)
-- Tasks: 52 done
-- Current phase: every phase is finished
-- Active phases: none
+- Status: running · 13.5% accepted, 98.8% built (23 accepted and 169 built of 171 weight)
+- Tasks: 52 done, 1 verifying
+- Current phase: 2 · Improve returning throws and ranked skill inspection (0%)
+- Active phases: 2 · Improve returning throws and ranked skill inspection
 - Departures from a rule: 3 in 3 task(s), 1 from a rule stated as a must (each task file's report names them)
 
 ## Team
@@ -26,7 +26,7 @@ Written by Auto Meta Harness at 2026-12-15T13:09:59.486Z on every state change; 
 
 ## Active lanes
 
-- none
+- Lane 0 (merging): Verify ranked-tree checks with the pinned Unity Editor (`01M9WX6FA3EKP17JN5C0CK8TYH`) · session `starting` · since 2026-12-15T13:30:54.964Z · touches `Tools/UnityTimeManagerCleanup.cs`, `Logs/UnityChecks`
 
 ## Last done
 
@@ -42,11 +42,10 @@ Written by Auto Meta Harness at 2026-12-15T13:09:59.486Z on every state change; 
 
 ## Blockers
 
-- pull_request: Phase 2 (Improve returning throws and ranked skill inspection): pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/212 merges by itself once its checks pass on this computer (GitHub's checks are turned off in Settings); nobody needs to merge it by hand
 - pull_request: Phase 3 (Make all six Axe Master skills playable): pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/209 waits until phase 2 (Improve returning throws and ranked skill inspection) is merged: pull requests merge in phase order; Auto Meta Harness merges it then; nobody needs to merge it by hand
 - pull_request: Phase 4 (Complete combat controls and visual feedback): pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/210 waits until phase 2 (Improve returning throws and ranked skill inspection) is merged: pull requests merge in phase order; Auto Meta Harness merges it then; nobody needs to merge it by hand
 - pull_request: Phase 5 (Verify continuation, balance and campaign completion): pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/211 waits until phase 2 (Improve returning throws and ranked skill inspection) is merged: pull requests merge in phase order; Auto Meta Harness merges it then; nobody needs to merge it by hand
 
 ## Budget
 
-ChatGPT 585.4M tokens this week, 5h 9% · week 86%
+ChatGPT 591.7M tokens this week, 5h 9% · week 86%

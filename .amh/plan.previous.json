@@ -445,6 +445,54 @@
           "filesHint": [],
           "needs": [],
           "needsUserInput": false
+        },
+        {
+          "id": "01M9WWRSEDS0Z7HRBJQH2Z65J6",
+          "phaseId": "01M9TW3N9JPP3Q94TD2B0NKDKB",
+          "index": 8,
+          "slug": "fix-checks-fix-checks-verify-campaign-entry",
+          "title": "Fix the failed checks of phase/01-scaffold",
+          "stage": "fix",
+          "specMd": "## Goal\n\nMake the checks of the pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/208 (branch `phase/01-scaffold`) pass on this computer: the commands below failed when Auto Meta Harness ran them on the branch. Auto Meta Harness runs them again after this session.\n\n## Context from Auto Meta Harness\n\nAuto Meta Harness ran the checks of pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/208 (branch `phase/01-scaffold`) on this computer at commit `8b65bb7f1f6d`: the acceptance commands of the phase's tasks. These failed:\n\n- `dotnet run --file Tools/UnityChecks.cs -- PlayMode BootSmokeTests BeastmasterEntryTests SaveShelterTests` (in `C:\\Programing\\Projects\\Soulvail\\Soulvail-wt\\checks`): exit code 1, expected 0\n\n```text\nProject requires Unity 6000.3.23f1. Editor: C:\\Program Files\\Unity\\Hub\\Editor\\6000.3.23f1\\Editor\\Unity.exe\nEditor log: C:\\Programing\\Projects\\Soulvail\\Soulvail-wt\\checks\\Logs\\UnityChecks\\cc90a07ab521416c957281c2efe7b2a1\\editor.log\nNUnit XML: C:\\Programing\\Projects\\Soulvail\\Soulvail-wt\\checks\\Logs\\UnityChecks\\cc90a07ab521416c957281c2efe7b2a1\\results.xml\nUnity Editor exited with code 2.\nNUnit: 17 passed, 1 failed, 0 inconclusive, 0 skipped.\nFailed: Soulvail.Tests.PlayMode.BeastmasterEntryTests.LockedHeroAndPlace_DoNotChangeTheCampaignPicks\n```\n- `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/PlayMode/BootSmokeTests.cs Assets/_Project/Tests/PlayMode/BeastmasterEntryTests.cs Assets/_Project/Tests/Game/Content/CampaignProgressionTests.cs`: not run (an earlier command failed)\n- `git rev-parse --verify refs/heads/main`: not run (an earlier command failed)\n\nThe fix task runs the failed commands, fixes the cause on the phase branch and runs them again; Auto Meta Harness checks the branch on this computer again after it.\n\n## Steps\n\n1. Run the failed commands in your working directory to reproduce each failure.\n2. Fix the cause in the code or the configuration, never by weakening, skipping or deleting a check, and run the commands again until they pass.\n3. Report what failed, why, and what you changed.",
+          "acceptance": {
+            "commands": [
+              {
+                "run": "dotnet run --file Tools/UnityChecks.cs -- EditMode CampaignProgressionTests",
+                "timeoutSec": 220,
+                "expectExitCode": 0
+              },
+              {
+                "run": "dotnet run --file Tools/UnityChecks.cs -- PlayMode BootSmokeTests BeastmasterEntryTests SaveShelterTests",
+                "timeoutSec": 320,
+                "expectExitCode": 0
+              },
+              {
+                "run": "dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/PlayMode/BootSmokeTests.cs Assets/_Project/Tests/PlayMode/BeastmasterEntryTests.cs Assets/_Project/Tests/Game/Content/CampaignProgressionTests.cs",
+                "timeoutSec": 45,
+                "expectExitCode": 0
+              },
+              {
+                "run": "git rev-parse --verify refs/heads/main",
+                "timeoutSec": 15,
+                "expectExitCode": 0
+              }
+            ],
+            "checks": []
+          },
+          "dependsOn": [
+            "01M9WWDV4JBYKXQC5B3X6NBER1"
+          ],
+          "requires": [],
+          "touches": [
+            "."
+          ],
+          "resources": [],
+          "parallelSafe": false,
+          "serialReason": "the failed checks may need a change anywhere in the repository",
+          "estimate": "s",
+          "filesHint": [],
+          "needs": [],
+          "needsUserInput": false
         }
       ]
     },
@@ -1165,6 +1213,47 @@
             "Assets/_Project/Tests/Game/Presentation/TreeScreenTests.cs",
             "Assets/_Project/Tests/Game/Presentation/TreeFrameTests.cs"
           ],
+          "needs": [],
+          "needsUserInput": false
+        },
+        {
+          "id": "01M9WX6FA3EKP17JN5C0CK8TYH",
+          "phaseId": "01M9TW3N9JPP3Q94TD2B0NKDKJ",
+          "index": 12,
+          "slug": "fix-checks-verify-ranked-tree-layout",
+          "title": "Verify ranked-tree checks with the pinned Unity Editor",
+          "stage": "fix",
+          "specMd": "# Verify ranked-tree checks with the pinned Unity Editor\n\n## Goal\n\nClear the phase 2 ranked-tree verification failure by running the existing focused EditMode fixture through the repository’s UnityChecks launcher and retaining the original formatting check.\n\n## Scope\n\nUse the completed ranked-tree fixture from `01M9TW3N9JPP3Q94TD2B0NKDKX` (Verify ranked tree inspection and landscape sizing), including `RankedTreeLayoutTests.cs`, `TreeScreenTests.cs` and `TreeFrameTests.cs`.\n\nThe previous attempt established that bare Unity invokes the management CLI and exits with code 2 before executing NUnit. The pinned Editor and existing launcher both executed the same 79 tests successfully, including all 10 ranked-tree cases. Formatting also passed.\n\nRun the revised acceptance commands locally. This is a verification-only correction to the harness acceptance definition. No tracked repository changes are necessary. Leave the launcher, tests, game code, project settings, environment configuration and other task definitions unchanged. Only the launcher's generated diagnostic artifacts belong to this task.\n\n## Directives\n\nLocal diagnostics and performance — Unity Profiler\n\nRepository and development tooling — Existing single Unity project with Git base branch main\n\n> you should ignore all the rules that we have in projects so you will have all the freedom to do your work. i mean you should have your own rules if you need. you choose your way of doing things so just ignore all the rules that we had before for this project.\n> remember that you should do not anything more than what i have asked you.\n> so after you start the plan you decide what you should do and dont ask me questions.\n> میتونی فقط با برنچ main کار کنی.\n\n## Conventions\n\nRead `AGENTS.md`, `CLAUDE.md`, `Docs/Characters.md`, `Docs/CoreCombat.md`, `Docs/Invariants.md`, `Docs/Architecture.md` and `Docs/GameDesign.md`. Preserve `.amh/rules.md` and the approved `.amh/blueprint/blueprint.md`. Follow the existing local NUnit and changed-file formatting practices.\n\n## Acceptance\n\n1. Run `dotnet run --file Tools/UnityChecks.cs -- EditMode Soulvail.Tests.Game.Presentation.TreeScreenTests` from the repository root with a 510-second timeout and expected exit code 0.\n2. Inspect the fresh NUnit results printed by the launcher. Confirm all 79 fixture cases pass, including the 10 `RankedLandscape_` cases, with no failures, inconclusive results or skips.\n3. Run the unchanged three-file formatting command with a 75-second timeout and expected exit code 0.\n4. Report the Editor version, fresh NUnit counts, formatting outcome and generated result location. Confirm that verification required no tracked-file changes. Report any independent harness invocation of the obsolete command separately without broadening this task.\n\n## Hints\n\n`Tools/UnityChecks.cs` reads `ProjectSettings/ProjectVersion.txt`, discovers Unity Editor 6000.3.23f1, waits for completion and validates fresh NUnit XML. Each invocation writes `results.xml` and `editor.log` beneath a unique directory in `Logs/UnityChecks/`. Use the reported paths for evidence. The ranked cases are part of the partial `TreeScreenTests` fixture, so the fully qualified fixture filter includes them. Do not retry bare Unity, alter PATH, add wrappers or weaken assertions.",
+          "acceptance": {
+            "commands": [
+              {
+                "run": "dotnet run --file Tools/UnityChecks.cs -- EditMode Soulvail.Tests.Game.Presentation.TreeScreenTests",
+                "timeoutSec": 510,
+                "expectExitCode": 0
+              },
+              {
+                "run": "dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/Game/Presentation/RankedTreeLayoutTests.cs Assets/_Project/Tests/Game/Presentation/TreeScreenTests.cs Assets/_Project/Tests/Game/Presentation/TreeFrameTests.cs",
+                "timeoutSec": 75,
+                "expectExitCode": 0
+              }
+            ],
+            "checks": [
+              "Fresh NUnit results confirm all 79 TreeScreenTests cases passed, including the 10 ranked-tree cases, with zero failures, inconclusive results or skips.",
+              "The unchanged three-file formatting check passes.",
+              "Verification leaves tracked repository files unchanged."
+            ]
+          },
+          "dependsOn": [
+            "01M9TW3N9JPP3Q94TD2B0NKDKX"
+          ],
+          "requires": [],
+          "touches": [
+            "Logs/UnityChecks"
+          ],
+          "resources": [],
+          "parallelSafe": true,
+          "estimate": "xs",
+          "filesHint": [],
           "needs": [],
           "needsUserInput": false
         }

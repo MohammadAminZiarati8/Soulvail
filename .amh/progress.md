@@ -1,14 +1,14 @@
 # Progress — Soulvail
 
-Written by Auto Meta Harness after every task (2026-12-15T13:08:39.557Z); do not edit. The Auto Meta Harness database is the source of truth.
+Written by Auto Meta Harness after every task (2026-12-15T13:26:07.991Z); do not edit. The Auto Meta Harness database is the source of truth.
 
 ## Current phase
 
-Every phase is finished.
-Overall 0% accepted, 100% built (0 accepted and 169 built of 169 weight); tasks: 52 done.
+Phase 2 · Improve returning throws and ranked skill inspection — Make Beastmaster's returning attacks accurate at their real target distance and prepare the existing paused tree for readable specialization comparisons.
+Overall 13.5% accepted, 98.8% built (23 accepted and 169 built of 171 weight); tasks: 52 done, 1 ready.
 
-1. Establish the playable campaign and Editor baseline — 0% (in progress)
-2. Improve returning throws and ranked skill inspection — 0% (pr open)
+1. Establish the playable campaign and Editor baseline — 100% (done)
+2. Improve returning throws and ranked skill inspection — 0% (in progress)
 3. Make all six Axe Master skills playable — 0% (pr open)
 4. Complete combat controls and visual feedback — 0% (pr open)
 5. Verify continuation, balance and campaign completion — 0% (pr open)
@@ -28,7 +28,7 @@ Overall 0% accepted, 100% built (0 accepted and 169 built of 169 weight); tasks:
 
 ## Next tasks
 
-- nothing can start now
+- Verify ranked-tree checks with the pinned Unity Editor (`fix`)
 
 ## How to run and test
 

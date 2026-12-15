@@ -29,6 +29,7 @@ dependsOn:
   - 01M9TW3N9JPP3Q94TD2B0NKDKV
   - 01M9TW3N9JPP3Q94TD2B0NKDKZ
   - 01M9TW3N9JPP3Q94TD2B0NKDM1
+  - 01M9V8SX6534PMDQ931TGDR01G
 requires: []
 touches:
   - Assets/_Project/Data/Skills/AxeMaster/WhirlingAxes.asset

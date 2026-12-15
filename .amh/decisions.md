@@ -118,3 +118,152 @@ Why: Keeps eligible-target comparisons distinct from existing trigger conditions
 Pass stack count then remaining seconds to ui.hud.battle-rhythm, remaining seconds to ui.hud.axe-storm, and total cooldown seconds to ui.skills.cooldown.
 
 Why: Keeps HUD timers and Skills cooldowns consistent across English and Pseudo.
+
+## 2026-12-14T20:44:57.521Z · plan_revision · Plan revision — failed: Define reusable Axe Master rank modifiers
+
+Action: revise. The original acceptance command resolves to the separate Unity CLI, which rejects -batchmode and exits 2. Pinning the Unity Editor executable preserves the existing arguments, timeout and scope while using the invocation that already passed all 134 tests across six fixtures.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the bare Unity executable in the acceptance command with "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.exe" and retain all existing arguments and timeout. Alternatively, prepend that Editor directory to the verification process PATH. The current command selects the separate Unity CLI and exits 2. The corrected invocation produced fresh NUnit results with 134 passes across all six fixtures.
+> Implemented all ten zero-base Axe Master modifiers while preserving the original 85 stat ordinals. Whitespace verification passed. With the pinned Unity Editor first on the process PATH, all 134 tests across the six intended fixtures passed with zero compiler warnings. LongArcRange converted to WeaponRange, Flat, +1, Player. Legacy catalog checks retain exactly 134 definitions and reject missing or duplicate skills while allowing future Axe Master ranks. No hero, path slot or save version changed. Harness verification remains blocked by its executable selection.
+> The harness resolves Unity to C:\Users\mazia\AppData\Local\Unity\bin\unity.exe, which rejects -batchmode before running any tests. The pinned Editor passes the same arguments. No permitted task file controls the harness executable lookup.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKK` "Define reusable Axe Master rank modifiers": specMd, acceptance
+
+## 2026-12-14T20:57:28.346Z · plan_revision · Plan revision — failed: Define reusable Axe Master rank modifiers
+
+Action: revise. Both verification failures came from launching Unity. The existing Tools/UnityChecks.cs launcher resolves the pinned Editor, waits for completion and validates fresh NUnit results without shell syntax, preserving the six-fixture scope and 540-second timeout.
+
+Context:
+
+> Auto Meta Harness re-planned this task before and it failed again: read the reports of its earlier runs in its task file and change what made them fail, not only what the last run reported.
+>
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the Unity acceptance command with the tested PowerShell invocation `& "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.exe" -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory AxeRankModifiers -testResults Logs/t7-editmode.xml -logFile Logs/t7-unity.log | Out-Host`. Preserve the 540-second timeout. The leading call operator is required to execute the quoted path in PowerShell, and the pipeline waits for the Editor to finish. This invocation exited 0 with 134 fresh passing tests.
+> All ten rank modifiers are implemented, preserving the original 85 stat ordinals. Formatting passed. The corrected PowerShell invocation produced fresh NUnit results with 134 passes across all six fixtures and zero compiler warnings. LongArcRange resolves to WeaponRange, Flat, +1, Player. Legacy catalog checks reject missing or duplicate skills while allowing future Axe Master ranks. No hero, path slot or save version changed. Harness verification remains blocked by invalid PowerShell command syntax.
+> The harness executes the quoted Unity executable path as a PowerShell string expression. PowerShell rejects -batchmode before Unity starts. The acceptance command is controlled by the harness and cannot be corrected within the ten permitted files.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKK` "Define reusable Axe Master rank modifiers": specMd, acceptance
+
+## 2026-12-14T21:09:10.226Z · plan_revision · Plan revision — merge_conflict: Centralize qualifying axe hits and kill attribution
+
+Action: fix. Auto Meta Harness added the fix task itself: merging `task/01m9tw3n9jpp3q94td2b0nkdkn` into `phase/02-returning-axes-and-tree` conflicts in 1 file(s).
+
+Context:
+
+> Auto Meta Harness could not merge `task/01m9tw3n9jpp3q94td2b0nkdkn` into `phase/02-returning-axes-and-tree`: 1 file(s) conflict:
+>
+> - `.vscode/settings.json`
+>
+> Before the fix task runs, Auto Meta Harness checks out `phase/02-returning-axes-and-tree` and starts this merge again without committing it, so these files contain conflict markers (<<<<<<<, =======, >>>>>>>). The fix task resolves every marker so that both sides keep working (read both versions and the tasks that changed them), runs the tests and reports done; Auto Meta Harness then commits the merge. Its `touches` must cover the conflicting files.
+
+- added task `01M9V66MBC3Y6X4S25ARRV69Q7` "Resolve the merge conflict of task/01m9tw3n9jpp3q94td2b0nkdkn into phase/02-returning-axes-and-tree"
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKP` "Implement Long Arc's range and turning-point hover": index, dependsOn
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKQ` "Implement Splitter's qualifying heavy pairs": index
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKR` "Implement Battle Rhythm's refreshable kill stacks": index, dependsOn
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKS` "Fit path previews and ranked rows into the paused tree": index
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKT` "Show current and next effects in the rank detail card": index
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKV` "Create six distinguishable Axe Master skill icons": index
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKW` "Verify ordinary axes, passive combinations and Hound behavior": index
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKX` "Verify ranked tree inspection and landscape sizing": index
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDM0` "Implement Hurl's independent great axe": dependsOn
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDM2` "Implement Axe Storm's independent timed multipliers": dependsOn
+
+## 2026-12-14T21:09:10.709Z · rule · R3, set by task 01M9TW3N9JPP3Q94TD2B0NKDKN on ChatGPT (gpt-6.3-astra)
+
+Route qualifying axe contacts through the run's AxeSystem.HitResolver.Resolve using the appropriate AxeHitKind and damage before Cleaving Return. Only the resolver's confirmed kill callback attributes axe kills.
+
+Why: Keeps enemy defenses, Mark refresh, ordinary return modifiers and kill attribution consistent across ordinary throws and Axe Master skills without duplicating reward settlement.
+
+## 2026-12-14T21:42:47.850Z · rule · R4, set by task 01M9TW3N9JPP3Q94TD2B0NKDKQ on ChatGPT (gpt-6.3-astra)
+
+Use AxeSystem.Recall() when Whirling Axes abandons ordinary flights. Use AxeSystem.Clear() for stage and run cleanup.
+
+Why: Recall preserves earned Splitter cadence progress while lifecycle cleanup resets it.
+
+## 2026-12-14T21:54:13.778Z · rule · R5, set by task 01M9TW3N9JPP3Q94TD2B0NKDKR on ChatGPT (gpt-6.3-astra)
+
+Construct BattleRhythm with the run's PlayerStats and StatusBoard. Pass OnAxeKill to AxeSystem, call Tick(State.Time) before combat after the existing status tick, and call Reset() at stage transitions and run end. Read Stacks and RemainingSeconds for the effect identified by BattleRhythm.StatusKey (status.battle-rhythm).
+
+Why: Keeps kill attribution, modifier expiry and HUD timing synchronized with simulated gameplay time without double-aging statuses or persisting temporary stacks.
+
+## 2026-12-14T21:54:39.038Z · plan_revision · Plan revision — merge_conflict: Author the English and pseudo-localized Axe Master vocabulary
+
+Action: fix. Auto Meta Harness added the fix task itself: merging `phase/01-scaffold` into `phase/02-returning-axes-and-tree` conflicts in 1 file(s).
+
+Context:
+
+> Auto Meta Harness could not merge `phase/01-scaffold` into `phase/02-returning-axes-and-tree`: 1 file(s) conflict:
+>
+> - `.vscode/settings.json`
+>
+> Before the fix task runs, Auto Meta Harness checks out `phase/02-returning-axes-and-tree` and starts this merge again without committing it, so these files contain conflict markers (<<<<<<<, =======, >>>>>>>). The fix task resolves every marker so that both sides keep working (read both versions and the tasks that changed them), runs the tests and reports done; Auto Meta Harness then commits the merge. Its `touches` must cover the conflicting files.
+
+- added task `01M9V8SX6534PMDQ931TGDR01G` "Resolve the merge conflict of phase/01-scaffold into phase/02-returning-axes-and-tree"
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKG` "Complete Beastmaster's existing hero and place selection flow": index
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKH` "Exercise both campaign entry routes in Unity": index
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKS` "Fit path previews and ranked rows into the paused tree": dependsOn
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDKZ` "Add eligible-enemy counts for Axe Master automatic casts": dependsOn
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDM4` "Author Long Arc's four ranks": dependsOn
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDM5` "Author Hurl's four ranks": dependsOn
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDM6` "Author Splitter's three ranks": dependsOn
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDM7` "Author Battle Rhythm's three ranks": dependsOn
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDM8` "Author Whirling Axes' three ranks": dependsOn
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDM9` "Author Axe Storm's three ranks": dependsOn
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDMG` "Display Battle Rhythm and Axe Storm on the status row": dependsOn
+
+## 2026-12-14T22:46:32.436Z · plan_revision · Plan revision — failed: Implement Hurl's independent great axe
+
+Action: revise. The implementation passed all 17 Hurl tests, but the original acceptance command resolves Unity to the separate CLI. The repository launcher selects the pinned Editor and preserves fresh test results and logs, so only the verification instructions need correction.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the first acceptance command with `dotnet run --file Tools/UnityChecks.cs -- EditMode Soulvail.Tests.Core.Combat.HurlTests`, retaining the 530-second timeout. Check its fresh XML and Editor log under Logs/UnityChecks instead of Temp, which Unity removes on normal exit. The existing launcher resolves the pinned Unity 6000.3.23f1 Editor, waits for completion and validates fixture execution. The latest verified results are in Logs/UnityChecks/2864a504b6ea4f6b947931a6cc683e64/results.xml. Leave the formatting command unchanged.
+> Hurl is implemented and verified. Both the pinned Unity Editor and the repository’s UnityChecks launcher passed all 17 EditMode tests with no new compilation or analyzer errors. Formatting passed. Fresh XML confirms all 17 Hurl tests executed. Flight readings are immutable, and Hurl does not mutate ordinary carry, Splitter counters or Hound targeting. Density uses eligible enemies within each candidate’s current spin radius, resolving ties by eligible focus, existing axe priority, proximity and enemy ID. The remaining blocker is the harness acceptance command, which resolves Unity to the separate CLI.
+> The harness resolves Unity to C:\Users\mazia\AppData\Local\Unity\bin\unity.exe, which rejects -batchmode before running tests. None of the ten permitted files controls executable discovery. The pinned Editor passed the original arguments with a process-local PATH adjustment, and the repository launcher independently passed all 17 tests twice.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDM0` "Implement Hurl's independent great axe": specMd, acceptance, evidence
+
+## 2026-12-14T23:05:30.903Z · rule · R6, set by task 01M9TW3N9JPP3Q94TD2B0NKDM1 on ChatGPT (gpt-6.3-astra)
+
+Use AxeSystem.IsWhirling to gate ordinary weapon processing while Whirling Axes owns the pair. Advance WhirlingAxesHandler.Tick(dt) once per simulated step after the player position is refreshed and before new automatic casts. Read WhirlingAxesHandler.State for the active flag, position and elapsed seconds.
+
+Why: Prevents phantom ordinary weapon cycles and keeps spin damage and presentation synchronized with simulated movement.
+
+## 2026-12-14T23:14:40.800Z · rule · R7, set by task 01M9TW3N9JPP3Q94TD2B0NKDM2 on ChatGPT (gpt-6.3-astra)
+
+Attach AxeStormHandler to the run's StatusBoard before casting. Call ExpireBeforeCombat() after advancing the simulated clock and Clear() before discarding timers. Read State and AxeStormHandler.StatusKey (status.axe-storm) for presentation.
+
+Why: Keeps the speed modifier, status and expiry synchronized through combat and interruption.
+
+## 2026-12-14T23:14:40.800Z · rule · R8, set by task 01M9TW3N9JPP3Q94TD2B0NKDM2 on ChatGPT (gpt-6.3-astra)
+
+Apply AxeStormHandler.DamageMultiplierAt(now) exactly once per qualifying axe contact. Keep launch damage unchanged and derive flight speed solely from AxeSystem.PaceFactor. AxeStormDefinition supplies six base seconds, with flat upgrades of 2 AxeStormExtraSeconds and 0.30 AxeStormDamageBonus.
+
+Why: Preserves hit-time damage across activation and expiry while preventing double application of speed or damage.
+
+## 2026-12-15T00:08:50.777Z · plan_revision · Plan revision — failed: Apply Axe Master's cyan identity to held and returning axes
+
+Action: revise. The harness resolves bare Unity to CLI 1.3.0, which rejects -batchmode. Calling the pinned Unity Editor directly preserves the implementation, scope and formatting check while using the executable that produced 18 passing tests in the previous session.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the bare Unity executable in the acceptance command with the installed pinned Editor executable. Use "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -testCategory AxeMasterLook -testResults Logs/AxeMasterLook.xml. This executable was verified with exit code 0 and fresh XML containing 18 passing tests. Keep the formatting command unchanged.
+> Implementation is complete. The harness resolves Unity to CLI 1.3.0, which rejects -batchmode. With the pinned Unity Editor first on the process PATH, the exact acceptance command passed all 18 tests in fresh XML, including 8 AxeViewsTests and 10 PathLookViewTests. Formatting passed. Play Mode renders at 1280×720 confirmed cyan edges, short spin trails, stationary spinning hover and heavier pairs. Repeated catches, look changes and stage resets restored the original visuals without increasing the eight-view pool. Plain Beastmaster, Packleader, Ranger and Hound compatibility checks passed. Combat and audio code remain unchanged. No additional product edits were needed in this fix round.
+> The harness acceptance command selects the incompatible Unity CLI. Changing its executable requires an acceptance-plan correction outside the permitted product files.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDMA` "Apply Axe Master's cyan identity to held and returning axes": specMd, acceptance
+
+## 2026-12-15T00:19:13.690Z · plan_revision · Plan revision — failed: Apply Axe Master's cyan identity to held and returning axes
+
+Action: revise. The first attempt selected Unity CLI 1.3.0, and the second failed because PowerShell could not invoke the quoted Editor path without the call operator. The corrected command uses the pinned Unity Editor with `&` and previously passed all 18 tests, so the implementation scope and formatting command remain unchanged.
+
+Context:
+
+> Auto Meta Harness re-planned this task before and it failed again: read the reports of its earlier runs in its task file and change what made them fail, not only what the last run reported.
+>
+> The task's own specification or acceptance is wrong for the project, as its session found: Prefix the quoted Unity executable with the PowerShell call operator. Use exactly: & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -testCategory AxeMasterLook -testResults Logs/AxeMasterLook.xml. This command exited 0 and produced 18 passing tests. Keep the formatting command unchanged.
+> Confirmed the acceptance failure is a PowerShell parsing error. Adding the call operator & before the quoted Unity executable passed all 18 tests in fresh XML at 00:15:03 UTC, including 8 AxeViewsTests and 10 PathLookViewTests. Formatting passed. Previous 1280×720 Play Mode captures confirm cyan blade edges, short spin trails, stationary spinning hover and heavier Splitter pairs. Repeated catches, look changes and stage resets restore original materials, scales and trails without expanding the eight-view pool or modifying source assets. Plain Beastmaster, Packleader, Ranger and the original Hound retain their appearances. Combat and audio cues remain intact. No additional product edits were necessary.
+> The harness executes the acceptance command as PowerShell source. The quoted executable requires the & call operator. The task contract prohibits editing the harness plan directly.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDMA` "Apply Axe Master's cyan identity to held and returning axes": specMd, acceptance, evidence

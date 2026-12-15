@@ -90,3 +90,25 @@ The focused Splitter fixture must demonstrate two complete cycles at every rank,
 
 ## Hints
 `Core/Run/EnemyKnockbackIntent.cs` carries an id, a normalized `Vector2` and a distance. `Core/Content/EnemySpec.cs` rejects light elites and bosses. `Core/Ai/EnemySystem.cs` checks for a living target in `IsLight`. Use `Tests/Core/Fakes/RecordingIntents.cs` and the existing pair/cover fixtures as references. Do not commit generated project files. Use t1's mapped Editor executable in an unlocked worktree or the equivalent filtered TestRunnerApi request and check for a fresh nonempty result.
+
+## Report — attempt 1 (2026-12-14T21:42:47.855Z)
+
+- Outcome: done — verified
+- Sessions: `01a27677-f6a9-7581-91ca-382b32160877` · cost $3.2942 (list price)
+- Reported status: done
+- Summary: Implemented Splitter’s three heavy-pair cadences. Both axes retain their launch multiplier through outbound hits, Long Arc hover, return and slot compaction. Upgrades preserve earned progress and trigger at most one heavy pair on the next successful launch. Only landed heavy hits on surviving light enemies request 1 m knockback. Bosses, elites and blocked contacts receive none. Added run-local intent binding, read-only heavy flight state and compatible throw events. All 16 focused tests and all 185 broader regression tests passed, including allocation checks. Formatting passed.
+- Changed files: `Assets/_Project/Core/Combat/AxeSystem.cs`, `Assets/_Project/Core/Combat/Splitter.cs`, `Assets/_Project/Core/Combat/Splitter.cs.meta`, `Assets/_Project/Core/Events/AxeEvents.cs`, `Assets/_Project/Tests/Core/Combat/SplitterTests.cs`, `Assets/_Project/Tests/Core/Combat/SplitterTests.cs.meta`
+- Commands run: `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Core/Combat/AxeSystem.cs Assets/_Project/Core/Combat/Splitter.cs Assets/_Project/Core/Events/AxeEvents.cs Assets/_Project/Tests/Core/Combat/SplitterTests.cs`, `Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Core.Combat.SplitterTests -testResults Logs/t11-editmode.xml -logFile Logs/t11-unity.log`, `& 'C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.exe' -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Core.Combat.SplitterTests -testResults Logs/t11-editmode.xml -logFile Logs/t11-unity.log | Out-Host`, `dotnet run --file Tools/UnityChecks.cs -- EditMode SplitterTests LongArcTests AxeCoverTests AxeSystemTests AxePairTests AxeHitResolverTests CleavingReturnTests MarkTests AxeViewsTests BeastmasterBodyTests TargeterTests TargetScorerTests`, `git diff --check -- Assets`
+- Tests: 185 passed, 0 failed, 0 skipped
+- Commit message: feat(combat): empower qualifying axe pairs with Splitter
+- Follow-up: The planned run composition task should pass RunSession’s existing IIntentSink through the AxeSystem constructor’s intents parameter.
+- Follow-up: The planned rendering task can read Axe.IsHeavy and AxeThrown.IsHeavy.
+- Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Core.Combat.SplitterTests -testResults Logs/t11-editmode.xml -logFile Logs/t11-unity.log — default PATH resolves the Unity management CLI, which rejects -batchmode. The pinned Unity 6000.3.23f1 Editor passed all 16 focused tests.
+- Verification round 0: passed
+  - ✓ dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Core/Combat/AxeSystem.cs Assets/_Project/Core/Combat/Splitter.cs Assets/_Project/Core/Events/AxeEvents.cs Assets/_Project/Tests/Core/Combat/SplitterTests.cs (exit 0, 8.1 s)
+  - ≈ Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Core.Combat.SplitterTests -testResults Logs/t11-editmode.xml -logFile Logs/t11-unity.log (failed before the change too, 0.3 s)
+- Switched the lane's worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 to task/01m9tw3n9jpp3q94td2b0nkdkq.
+- Context pack: ~9698 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md); convention files inlined: 0, by path: 18.
+- `Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Core.Combat.SplitterTests -testResults Logs/t11-editmode.xml -logFile Logs/t11-unity.log` failed on the work before this task's change too (`579cdc8cf4a2`): not this task's failure.
+- Commit `7c96a956532f` on `phase/02-returning-axes-and-tree`: feat(combat): empower qualifying axe pairs with Splitter.
+- Rules recorded in `.amh/rules.md`: R4.

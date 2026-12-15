@@ -94,3 +94,28 @@ Read `Assets/_Project/Core/Ai/EnemySystem.cs` around `ApplyHeroDamage`, `Resolve
 - Sessions: `01a2763d-4b25-70a2-8e52-0935f39eace3` · cost $2.1321 (list price)
 - Reusing the worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-4 on task/01m9tw3n9jpp3q94td2b0nkdkn.
 - Context pack: ~10072 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, claude_md); convention files inlined: 0, by path: 18.
+
+## Report — attempt 2 (2026-12-14T21:09:10.714Z)
+
+- Outcome: done — verified; task/01m9tw3n9jpp3q94td2b0nkdkn conflicts with phase/02-returning-axes-and-tree in .vscode/settings.json: fix task 01M9V66MBC3Y6X4S25ARRV69Q7 merges it into phase/02-returning-axes-and-tree
+- Sessions: `01a2765e-b049-75b3-be6e-ece0261e8052` · cost $2.2286 (list price)
+- Reported status: done
+- Summary: Centralized axe damage, Mark refresh, Cleaving Return and confirmed kill attribution in a run-owned AxeHitResolver. All qualifying damage uses EnemySystem.ApplyHeroDamage, with no additional XP, death queue or reward writer. The optional kill callback requires no DomainEventHub subscription. Both changed fixtures passed all 18 focused tests, including zero steady-state allocations. The broader regression run passed all 249 tests with no new failures. Formatting passed. Unity required the pinned Editor because the default CLI rejects batch mode.
+- Changed files: `Assets/_Project/Core/Combat/AxeSystem.cs`, `Assets/_Project/Core/Combat/AxeHitResolver.cs`, `Assets/_Project/Core/Combat/AxeHitResolver.cs.meta`, `Assets/_Project/Tests/Core/Combat/AxeHitResolverTests.cs`, `Assets/_Project/Tests/Core/Combat/AxeHitResolverTests.cs.meta`, `Assets/_Project/Tests/Core/Combat/CleavingReturnTests.cs`
+- Commands run: `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Core/Combat/AxeSystem.cs Assets/_Project/Core/Combat/AxeHitResolver.cs Assets/_Project/Tests/Core/Combat/AxeHitResolverTests.cs Assets/_Project/Tests/Core/Combat/CleavingReturnTests.cs`, `Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory AxeDamageResolution -testResults Logs/t9-editmode.xml -logFile Logs/t9-unity.log`, `Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory AxeDamageResolution -testResults Logs/t9-editmode.xml -logFile Logs/t9-unity.log (Unity 6000.3.23f1 Editor first on process PATH)`, `dotnet run --file Tools/UnityChecks.cs -- EditMode AxeSystemTests AxePairTests AxeCoverTests MarkTests PetSystemTests PetArenaHuntTests WildSwapTests BondBarrierTests GlassbackReflectTests GlassbackShineTests BulwarkBehaviourTests BossPhasesTests StalkerBehaviourTests EnemySystemTests AxeHitResolverTests CleavingReturnTests`, `git diff --check -- Assets`
+- Tests: 249 passed, 0 failed, 0 skipped
+- Commit message: refactor(combat): centralize axe damage and kill attribution
+- Follow-up: Unity logged an unrelated Burst assembly-reference error for Unity.AI.Sound during startup. Both EditMode runs completed successfully.
+- Follow-up: The pre-existing lane-specific .vscode/settings.json change was left untouched.
+- Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory AxeDamageResolution -testResults Logs/t9-editmode.xml -logFile Logs/t9-unity.log — default PATH resolves the separate Unity management CLI, which rejects -batchmode before loading the project. The pinned Editor passed all 18 tests.
+- Verification round 0: passed
+  - ✓ dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Core/Combat/AxeSystem.cs Assets/_Project/Core/Combat/AxeHitResolver.cs Assets/_Project/Tests/Core/Combat/AxeHitResolverTests.cs Assets/_Project/Tests/Core/Combat/CleavingReturnTests.cs (exit 0, 5.8 s)
+  - ≈ Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory AxeDamageResolution -testResults Logs/t9-editmode.xml -logFile Logs/t9-unity.log (failed before the change too, 0.2 s)
+- Reusing the worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-4 on task/01m9tw3n9jpp3q94td2b0nkdkn.
+- Handed over from ChatGPT 8 to ChatGPT 7 at 2026-12-14T21:02:33.636Z: budget (ChatGPT 8): openai:five_hour at 99% >= 99%; paused until 2026-12-14T22:58:45.000Z.
+- A fresh session: the session belongs to ChatGPT 8; the task continues on ChatGPT 7.
+- Context pack: ~10067 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md); convention files inlined: 0, by path: 18.
+- `Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory AxeDamageResolution -testResults Logs/t9-editmode.xml -logFile Logs/t9-unity.log` failed on the work before this task's change too (`7fe9bb802f8e`): not this task's failure.
+- Changed outside `touches`: .vscode/settings.json.
+- Kept the branch task/01m9tw3n9jpp3q94td2b0nkdkn.
+- Rules recorded in `.amh/rules.md`: R3.

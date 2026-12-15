@@ -1,7 +1,7 @@
 ---
 id: 01M9TW3N9JPP3Q94TD2B0NKDKR
 phaseId: 01M9TW3N9JPP3Q94TD2B0NKDKJ
-index: 5
+index: 6
 slug: battle-rhythm-stacks
 title: Implement Battle Rhythm's refreshable kill stacks
 stage: mobile
@@ -28,6 +28,7 @@ acceptance:
 dependsOn:
   - 01M9TW3N9JPP3Q94TD2B0NKDKK
   - 01M9TW3N9JPP3Q94TD2B0NKDKN
+  - 01M9V66MBC3Y6X4S25ARRV69Q7
 requires: []
 touches:
   - Assets/_Project/Core/Combat/BattleRhythm.cs
@@ -84,3 +85,23 @@ Use the focused EditMode fixture to verify all caps, isolated and simultaneous k
 
 ## Hints
 Read `Assets/_Project/Core/Combat/HitAndRun.cs`, `SteadyAim.cs`, `Stat.cs`, `StatusBoard.cs` and `StatusEntry.cs` for ownership and refresh patterns. `Stat.RemoveAll(source)` compares source identity. The parameterless removal clears other effects and is inappropriate here. `Core/Run/RunSession.cs` ages the status board before combat. Keep a single gameplay deadline, and let the existing board age itself. Use `Tests/Core/Fakes` and `Tests/Core/Support/AllocationAssert.cs`. Resolve `Unity` through t1's local Editor mapping in an unlocked worktree or use the equivalent filtered TestRunnerApi request in the open Editor.
+
+## Report — attempt 1 (2026-12-14T21:54:13.786Z)
+
+- Outcome: done — verified
+- Sessions: `01a27683-3bd6-76f2-ac54-2471dbaf2e5d` · cost $2.9810 (list price)
+- Reported status: done
+- Summary: Implemented Battle Rhythm with confirmed axe kills, 3/4/5-stack caps, and a shared three-second refreshable timer. One additive FireRate modifier and one matching buff entry are maintained. Expiry and silent reset preserve Swift Hands, independent multipliers, and unrelated statuses. All 20 focused tests and all 140 related EditMode tests passed, including allocation checks. Formatting passed. The component is ready for run composition without save-schema changes.
+- Changed files: `Assets/_Project/Core/Combat/BattleRhythm.cs`, `Assets/_Project/Core/Combat/BattleRhythm.cs.meta`, `Assets/_Project/Tests/Core/Combat/BattleRhythmTests.cs`, `Assets/_Project/Tests/Core/Combat/BattleRhythmTests.cs.meta`
+- Commands run: `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Core/Combat/BattleRhythm.cs Assets/_Project/Tests/Core/Combat/BattleRhythmTests.cs`, `Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Core.Combat.BattleRhythmTests -testResults Logs/t12-editmode.xml -logFile Logs/t12-unity.log`, `& 'C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.exe' -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Core.Combat.BattleRhythmTests -testResults Logs/t12-editmode.xml -logFile Logs/t12-unity.log`, `dotnet run --file Tools/UnityChecks.cs -- EditMode BattleRhythmTests AxeHitResolverTests AxePairTests PlayerStatCoverageTests StatTests StatusBoardTests PetSystemTests PounceTests`, `git diff --check -- Assets`
+- Tests: 140 passed, 0 failed, 0 skipped
+- Commit message: feat(combat): add refreshable Battle Rhythm axe kill stacks
+- Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Core.Combat.BattleRhythmTests -testResults Logs/t12-editmode.xml -logFile Logs/t12-unity.log — default PATH resolves the Unity management CLI, which rejects -batchmode. The pinned Unity 6000.3.23f1 Editor passed all 20 focused tests.
+- Verification round 0: passed
+  - ✓ dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Core/Combat/BattleRhythm.cs Assets/_Project/Tests/Core/Combat/BattleRhythmTests.cs (exit 0, 9.3 s)
+  - ≈ Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Core.Combat.BattleRhythmTests -testResults Logs/t12-editmode.xml -logFile Logs/t12-unity.log (failed before the change too, 0.2 s)
+- Switched the lane's worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 to task/01m9tw3n9jpp3q94td2b0nkdkr.
+- Context pack: ~9852 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md); convention files inlined: 0, by path: 18.
+- `Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Core.Combat.BattleRhythmTests -testResults Logs/t12-editmode.xml -logFile Logs/t12-unity.log` failed on the work before this task's change too (`7c96a956532f`): not this task's failure.
+- Commit `df387cb02306` on `phase/02-returning-axes-and-tree`: feat(combat): add refreshable Battle Rhythm axe kill stacks.
+- Rules recorded in `.amh/rules.md`: R5.

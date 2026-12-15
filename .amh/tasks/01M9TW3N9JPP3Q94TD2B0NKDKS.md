@@ -1,7 +1,7 @@
 ---
 id: 01M9TW3N9JPP3Q94TD2B0NKDKS
 phaseId: 01M9TW3N9JPP3Q94TD2B0NKDKJ
-index: 6
+index: 7
 slug: ranked-tree-layout
 title: Fit path previews and ranked rows into the paused tree
 stage: mobile
@@ -36,6 +36,7 @@ acceptance:
 dependsOn:
   - 01M9TW3N9JPP3Q94TD2B0NKDKD
   - 01M9TW3N9JPP3Q94TD2B0NKDKF
+  - 01M9V8SX6534PMDQ931TGDR01G
 requires: []
 touches:
   - Assets/_Project/Game/Presentation/TreeViewPresenter.cs
@@ -128,3 +129,28 @@ Run the focused presentation tree EditMode fixtures and the changed-file format 
 ## Hints
 
 Read `Assets/_Project/Core/Progression/PathFlow.cs`, `Assets/_Project/Data/Paths/Packleader.asset` and `Assets/_Project/Tests/Game/Presentation/TreeViewPresenterTests.cs`. `DrawRanked` currently reserves 204 dp while choosing, `ArrangeSkills` divides the remainder by row count and `PathCardsView.Show` gives Choose only 34 dp. Resolve those together. Preserve `OpenHoldingPause`, `Open(Action)`, the close callback and Back handling. Use `TreeViewPresenter.UsePixelsPerDp` and actual transformed rectangles in tests. Follow `.amh/context/repo-map.md` for invoking the installed Unity Editor executable in the task worktree. The command uses the Editor's Test Runner, never `unity command run_tests`.
+
+## Report — attempt 1 (2026-12-14T22:20:12.814Z)
+
+- Outcome: done — verified after fix round 1
+- Sessions: `01a27690-ab01-79d0-9401-0f38e5d04e49`, `01a276a2-8174-7930-bbb4-30f7fa77c563` · cost $9.0485 (list price)
+- Reported status: done
+- Summary: Implemented responsive ranked previews, bounded scrolling, localized confirmed headings, distinct rank pips and a compact detail strip. Fresh Unity EditMode results passed all 100 tests, including 59 TreeScreenTests and 41 TreeViewPresenterTests. The format gate passed. Verified level 10 restrictions, free and irreversible level 11 confirmation, all nine base purchases, Ranger’s three candidates and ordinary non-ranked behavior. Reviewed English and Pseudo renders at short and taller landscape sizes with simulated cutouts on either side, including headings, six icons, gates, pips, base rows and the lower strip. Choose, Close and inspection targets meet the 48 dp minimum. The reported failure was caused by the default PATH resolving Unity’s management CLI. The same acceptance arguments passed with the pinned Editor first on the process-local PATH.
+- Changed files: `Assets/_Project/Game/Presentation/TreeViewPresenter.cs`, `Assets/_Project/Game/Presentation/PathCardsView.cs`, `Assets/_Project/Game/Presentation/TreeBlockView.cs`, `Assets/_Project/Game/Presentation/TreeNodeButton.cs`, `Assets/_Project/Prefabs/UI/TreeView.prefab`, `Assets/_Project/Tests/Game/Presentation/TreeLayoutTests.cs`, `Assets/_Project/Tests/Game/Presentation/TreeBlockTests.cs`
+- Commands run: `Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.Tree -testResults Logs/t13-tree-layout.xml`, `Get-Command Unity -All`, `where.exe Unity`, `C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.Tree -testResults Logs/t13-tree-layout.xml`, `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Game/Presentation/TreeViewPresenter.cs Assets/_Project/Game/Presentation/PathCardsView.cs Assets/_Project/Game/Presentation/TreeBlockView.cs Assets/_Project/Game/Presentation/TreeNodeButton.cs Assets/_Project/Tests/Game/Presentation/TreeLayoutTests.cs Assets/_Project/Tests/Game/Presentation/TreeBlockTests.cs`, `git diff --check -- Assets`
+- Tests: 100 passed, 0 failed, 0 skipped
+- Commit message: feat(tree): fit ranked previews and skill rows to landscape screens
+- Failed before any change: Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.Tree -testResults Logs/t13-tree-layout.xml — default PATH resolves the Unity management CLI, which rejects -batchmode before loading the project. The pinned Unity 6000.3.23f1 Editor passed all 100 focused tests.
+- Verification round 0: failed
+  - ✗ Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.Tree -testResults Logs/t13-tree-layout.xml (exit 2, 7.4 s)
+  - – dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Game/Presentation/TreeViewPresenter.cs Assets/_Project/Game/Presentation/PathCardsView.cs Assets/_Project/Game/Presentation/TreeBlockView.cs Assets/_Project/Game/Presentation/TreeNodeButton.cs Assets/_Project/Tests/Game/Presentation/TreeLayoutTests.cs Assets/_Project/Tests/Game/Presentation/TreeBlockTests.cs (skipped, 0.0 s)
+- Verification round 1: passed
+  - ≈ Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.Tree -testResults Logs/t13-tree-layout.xml (failed before the change too, 7.3 s)
+  - ✓ dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Game/Presentation/TreeViewPresenter.cs Assets/_Project/Game/Presentation/PathCardsView.cs Assets/_Project/Game/Presentation/TreeBlockView.cs Assets/_Project/Game/Presentation/TreeNodeButton.cs Assets/_Project/Tests/Game/Presentation/TreeLayoutTests.cs Assets/_Project/Tests/Game/Presentation/TreeBlockTests.cs (exit 0, 1.4 s)
+- Guard warned: Edit — ProjectSettings/TimeManager.asset is outside the task's touches (Assets/_Project/Game/Presentation/TreeViewPresenter.cs, Assets/_Project/Game/Presentation/PathCardsView.cs, Assets/_Project/Game/Presentation/TreeBlockView.cs, Assets/_Project/Game/Presentation/TreeNodeButton.cs, Assets/_Project/Prefabs/UI/TreeView.prefab, Assets/_Project/Tests/Game/Presentation/TreeLayoutTests.cs, Assets/_Project/Tests/Game/Presentation/TreeBlockTests.cs)
+- Guard warned: Edit — ProjectSettings/TimeManager.asset is outside the task's touches (Assets/_Project/Game/Presentation/TreeViewPresenter.cs, Assets/_Project/Game/Presentation/PathCardsView.cs, Assets/_Project/Game/Presentation/TreeBlockView.cs, Assets/_Project/Game/Presentation/TreeNodeButton.cs, Assets/_Project/Prefabs/UI/TreeView.prefab, Assets/_Project/Tests/Game/Presentation/TreeLayoutTests.cs, Assets/_Project/Tests/Game/Presentation/TreeBlockTests.cs)
+- Switched the lane's worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 to task/01m9tw3n9jpp3q94td2b0nkdks.
+- Brought task/01m9tw3n9jpp3q94td2b0nkdks up to origin/phase/02-returning-axes-and-tree; it had no commit of its own beyond it.
+- Context pack: ~10738 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md); convention files inlined: 0, by path: 18.
+- `Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.Tree -testResults Logs/t13-tree-layout.xml` failed on the work before this task's change too (`c08d43e9a842`): not this task's failure.
+- Commit `2b3b774d7cc2` on `phase/02-returning-axes-and-tree`: feat(tree): fit ranked previews and skill rows to landscape screens.

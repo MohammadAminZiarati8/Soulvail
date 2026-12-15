@@ -121,3 +121,23 @@ Run the focused tree EditMode fixtures and changed-file formatting. Verify rank 
 ## Hints
 
 Today `DrawRanked` passes a single next-or-last `SkillSpec` to `TreeDetailCard.Show`, and `NextSelectedNode` finds the next tier. Extend these reads coherently. `NodeTaken` is published before point spending completes. Never refresh the balance from that event. A disabled Button's `onClick.Invoke()` can still be called by tests. Use `TreeViewPresenterTests.RankedRun`, `Data/Paths/Packleader.asset` and the native prefab bindings. `TreeDetailCardTests.cs` belongs to the partial `TreeScreenTests` fixture. Use `.amh/context/repo-map.md` for the installed Unity Editor executable and isolated local Test Runner invocation.
+
+## Report — attempt 1 (2026-12-14T23:28:13.614Z)
+
+- Outcome: done — verified
+- Sessions: `01a276d6-dd90-71f1-8495-9e67f9b55862` · cost $4.7742 (list price)
+- Reported status: done
+- Summary: Implemented localized current and next rank comparisons, guarded purchases, and scrollable descriptions with a fixed 48 dp Learn button. All 114 focused Unity EditMode tests passed, including English and Pseudo comparisons, Howl upgrades, Pounce, restored ranks, purchase guards, and pause return routes. Formatting passed. Layout was verified through Unity prefab and text measurements, without a manual gameplay review.
+- Changed files: `Assets/_Project/Game/Presentation/TreeDetailCard.cs`, `Assets/_Project/Game/Presentation/TreeViewPresenter.cs`, `Assets/_Project/Prefabs/UI/TreeView.prefab`, `Assets/_Project/Tests/Game/Presentation/TreeDetailCardTests.cs`, `Assets/_Project/Tests/Game/Presentation/TreeViewPresenterTests.cs`
+- Commands run: `Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.Tree -testResults Logs/t14-rank-card.xml`, `C:/Program Files/Unity/Hub/Editor/6000.3.23f1/Editor/Unity.com -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.Tree -testResults Logs/t14-rank-card.xml -logFile Logs/t14-rank-card-editor.log`, `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Game/Presentation/TreeDetailCard.cs Assets/_Project/Game/Presentation/TreeViewPresenter.cs Assets/_Project/Tests/Game/Presentation/TreeDetailCardTests.cs Assets/_Project/Tests/Game/Presentation/TreeViewPresenterTests.cs`, `git diff --check -- Assets`
+- Tests: 114 passed, 0 failed, 0 skipped
+- Commit message: feat(tree): compare current and next ranks and guard purchases
+- Failed before any change: Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.Tree -testResults Logs/t14-rank-card.xml — the default PATH resolves the Unity management CLI, which rejects -batchmode. The pinned Unity 6000.3.23f1 Editor passed all 114 focused tests.
+- Verification round 0: passed
+  - ≈ Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.Tree -testResults Logs/t14-rank-card.xml (failed before the change too, 9.6 s)
+  - ✓ dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Game/Presentation/TreeDetailCard.cs Assets/_Project/Game/Presentation/TreeViewPresenter.cs Assets/_Project/Tests/Game/Presentation/TreeDetailCardTests.cs Assets/_Project/Tests/Game/Presentation/TreeViewPresenterTests.cs (exit 0, 1.6 s)
+- Guard warned: Edit — ProjectSettings/TimeManager.asset is outside the task's touches (Assets/_Project/Game/Presentation/TreeDetailCard.cs, Assets/_Project/Game/Presentation/TreeViewPresenter.cs, Assets/_Project/Prefabs/UI/TreeView.prefab, Assets/_Project/Tests/Game/Presentation/TreeDetailCardTests.cs, Assets/_Project/Tests/Game/Presentation/TreeViewPresenterTests.cs)
+- Switched the lane's worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 to task/01m9tw3n9jpp3q94td2b0nkdkt.
+- Context pack: ~10650 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md); convention files inlined: 0, by path: 18.
+- `Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.Tree -testResults Logs/t14-rank-card.xml` failed on the work before this task's change too (`2b3b774d7cc2`): not this task's failure.
+- Commit `000b33b0203e` on `phase/02-returning-axes-and-tree`: feat(tree): compare current and next ranks and guard purchases.

@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b0b38c48bc8f4d54787009501aa08b5d, type: 3}
+  m_Name: AxeMaster
+  m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Authoring.PathDefinition
+  _id: path.axe-master
+  _nameKey: path.axe-master.name
+  _descriptionKey: path.axe-master.description
+  _skills:
+  - _ranks:
+    - {fileID: 11400000, guid: ba2c748cf0414e4a91237ff47e4752ad, type: 2}
+    - {fileID: 11400000, guid: 71dcf1cb9f934ddfb2e633eedf588be4, type: 2}
+    - {fileID: 11400000, guid: c8e0479be7c6421699f8ea5a38b4b4f6, type: 2}
+    - {fileID: 11400000, guid: 4f973b2068bb4f3db3a8bb26018108fa, type: 2}
+    _unlockLevel: 11
+  - _ranks:
+    - {fileID: 11400000, guid: 93d91cb02f074407b20b94890cccb54a, type: 2}
+    - {fileID: 11400000, guid: fa376f791d5e4c5d8ecd105815af8fc6, type: 2}
+    - {fileID: 11400000, guid: 28aa14680e464602b25c37adfc468221, type: 2}
+    - {fileID: 11400000, guid: 1875e0106e63477abe249e5ac1cb9b4d, type: 2}
+    _unlockLevel: 11
+  - _ranks:
+    - {fileID: 11400000, guid: bfd924e40cd94f109edc117acb808498, type: 2}
+    - {fileID: 11400000, guid: 9e54739c5766444382ade1bda04de633, type: 2}
+    - {fileID: 11400000, guid: 0ff075aee97b4ee789a9152d85cb1e23, type: 2}
+    _unlockLevel: 14
+  - _ranks:
+    - {fileID: 11400000, guid: f1006e8f50bb4c25bb35841dcda2991d, type: 2}
+    - {fileID: 11400000, guid: 43e52d133b734f7eae018ebafd2dcfcb, type: 2}
+    - {fileID: 11400000, guid: 0369c16a34054cdf824f7904bfde1237, type: 2}
+    _unlockLevel: 14
+  - _ranks:
+    - {fileID: 11400000, guid: 30ae58879f154eafaacc3913af75b4b7, type: 2}
+    - {fileID: 11400000, guid: 6f83c9ac18d34697ab8fb649d633fc64, type: 2}
+    - {fileID: 11400000, guid: 143fccdb17744eb3aa1725e5116719d7, type: 2}
+    _unlockLevel: 17
+  - _ranks:
+    - {fileID: 11400000, guid: b69b015814b345d886e93e7513d5ac5d, type: 2}
+    - {fileID: 11400000, guid: f765c4aac3724409b0428b912dcdf34e, type: 2}
+    - {fileID: 11400000, guid: 369b8da527eb4ff1b8cc568f58158924, type: 2}
+    _unlockLevel: 20
+  _look: {fileID: 11400000, guid: ecd3a56978cc818428c5af34f0438cc2, type: 2}

@@ -1,9 +1,9 @@
 # Project state — Soulvail
 
-Written by Auto Meta Harness at 2026-12-15T01:40:37.394Z on every state change; do not edit.
+Written by Auto Meta Harness at 2026-12-15T01:59:35.443Z on every state change; do not edit.
 
-- Status: running · 0% accepted, 52.1% built (0 accepted and 86 built of 165 weight)
-- Tasks: 27 done, 1 verifying, 22 pending
+- Status: running · 0% accepted, 53.3% built (0 accepted and 88 built of 165 weight)
+- Tasks: 28 done, 1 verifying, 21 pending
 - Current phase: 1 · Establish the playable campaign and Editor baseline (0%)
 - Active phases: 3 · Make all six Axe Master skills playable
 - Departures from a rule: 2 in 2 task(s) (each task file's report names them)
@@ -26,15 +26,15 @@ Written by Auto Meta Harness at 2026-12-15T01:40:37.394Z on every state change; 
 
 ## Active lanes
 
-- Lane 0 (merging): Author Axe Storm's three ranks (`01M9TW3N9JPP3Q94TD2B0NKDM9`) · session `starting` · since 2026-12-15T01:40:37.338Z · touches `Assets/_Project/Data/Skills/AxeMaster/AxeStorm.asset`, `Assets/_Project/Data/Skills/AxeMaster/AxeStorm.asset.meta`, `Assets/_Project/Data/Skills/AxeMaster/AxeStorm2.asset`, `Assets/_Project/Data/Skills/AxeMaster/AxeStorm2.asset.meta`, `Assets/_Project/Data/Skills/AxeMaster/AxeStorm3.asset`, `Assets/_Project/Data/Skills/AxeMaster/AxeStorm3.asset.meta`, `Assets/_Project/Tests/Game/Authoring/AxeStormAuthoringTests.cs`, `Assets/_Project/Tests/Game/Authoring/AxeStormAuthoringTests.cs.meta`
+- Lane 0 (merging): Enable Axe Master in Beastmaster's second path slot (`01M9TW3N9JPP3Q94TD2B0NKDMB`) · session `starting` · since 2026-12-15T01:59:35.388Z · touches `Assets/_Project/Data/Paths/AxeMaster.asset`, `Assets/_Project/Data/Paths/AxeMaster.asset.meta`, `Assets/_Project/Data/Characters/Beastmaster.asset`, `Assets/_Project/Tests/Game/Authoring/PackleaderPathTests.cs`, `Assets/_Project/Tests/Game/Authoring/AxeMasterPathTests.cs`, `Assets/_Project/Tests/Game/Authoring/AxeMasterPathTests.cs.meta`, `Assets/_Project/Tests/Game/Authoring/EmberwrightTreeTests.cs`, `Assets/_Project/Tests/Game/Authoring/GravecallerTreeTests.cs`, `Assets/_Project/Data/Skills/AxeMaster.meta`
 
 ## Last done
 
+- Author Axe Storm's three ranks (2026-12-15T01:41:01.302Z)
 - Author Whirling Axes' three ranks (2026-12-15T01:30:53.910Z)
 - Author Battle Rhythm's three ranks (2026-12-15T01:23:11.362Z)
 - Author Splitter's three ranks (2026-12-15T01:14:13.563Z)
 - Author Hurl's four ranks (2026-12-15T01:03:58.986Z)
-- Author Long Arc's four ranks (2026-12-15T00:53:32.773Z)
 
 ## Next up
 
@@ -50,4 +50,4 @@ Written by Auto Meta Harness at 2026-12-15T01:40:37.394Z on every state change; 
 
 ## Budget
 
-ChatGPT 227.4M tokens this week, 5h 36% · week 64%
+ChatGPT 239.6M tokens this week, 5h 36% · week 64%

@@ -686,6 +686,7 @@ public sealed class GravecallerTreeTests
     // ---- The boot catalog, and two runs -----------------------------------------------------------
 
     [Test]
+    [Category("AxeMasterCatalog")]
     public void Boot_RegistersTheSecondTreeAndTwelveSkills()
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(BootScopePath);

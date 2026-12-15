@@ -830,6 +830,7 @@ public sealed class EmberwrightTreeTests
     }
 
     [Test]
+    [Category("AxeMasterCatalog")]
     public void Boot_RegistersTheThirdTreeAndTwelveSkills()
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(BootScopePath);
@@ -1118,18 +1119,13 @@ public sealed class EmberwrightTreeTests
     {
         IReadOnlyList<string> paths = ContentValidationTests.PathsOf<SkillDefinition>();
         var skills = new List<SkillSpec>(paths.Count);
-        int legacyCount = 0;
 
         foreach (string path in paths)
         {
             skills.Add(Load<SkillDefinition>(path).ToSpec());
-            if (!path.StartsWith(AxeMasterDir, StringComparison.Ordinal))
-            {
-                legacyCount++;
-            }
         }
 
-        Assert.That(legacyCount, Is.EqualTo(134), "54 base skills, 60 Ranger ranks and 20 Packleader ranks.");
+        Assert.That(skills.Count, Is.EqualTo(154), "54 base skills, 60 Ranger ranks, 20 Packleader ranks and 20 Axe Master ranks.");
         return skills;
     }
 

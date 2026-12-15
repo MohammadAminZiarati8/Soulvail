@@ -180,9 +180,9 @@ Triggers: Mirror Image and Crossfire — at least 1 enemy in range · Hall of Mi
 
 **The battle HUD** (owner, 2026-10-31; GD §5.2): the roll button sits in from the bottom-right corner; every owned active is a circle in an arc above and left of it — cooldown sweep, cyan ready glow, an "A" badge while auto-cast is on, a padlock and level while locked. Tap casts now; long-press toggles auto-cast. Passives are small untappable icons in the corner below and right of the roll. **Buffs and debuffs** — on the player beside the HP bar, with a timer or stack count; stun, root and slow also as an icon over an enemy's bar.
 
-### 3.6 Beastmaster — *axe-thrower and hound* (the second character; designed, not built)
+### 3.6 Beastmaster — *axe-thrower and hound* (playable second character)
 
-*Owner, 2026-11-07. Melee is on hold: the Oathbound playtest showed melee needs a stagger/poise system, and he stays in class select as a test with his 3 m, 120° Censer. The second character is ranged. **Each campaign place rewards a character themed on it**; the Beastmaster is the Jungle's. Unlock: beat the Apex (Jungle stage 30), or buy him in the store. The price is set when the store is built, and no power is ever for sale.*
+*Owner, 2026-11-07. Melee is on hold: the Oathbound playtest showed melee needs a stagger/poise system, and he stays in class select as a test with his 3 m, 120° Censer. The second character is ranged. **Each campaign place rewards a character themed on it**; the Beastmaster is the Jungle's. Unlock: beat the Apex (Jungle stage 30), or buy him in the store. The current price is 5,000 Soul Shards, and no power is ever for sale.*
 
 | | |
 |---|---|
@@ -192,7 +192,7 @@ Triggers: Mirror Image and Crossfire — at least 1 enemy in range · Hall of Mi
 | **Pet** | **The Hound** (§3.6.2), a real animal with real stats. It can fall, and it can be rescued |
 | **Movement** | **Wild Swap** on Space: he and the hound leap past each other and trade places (§3.6.3), 6 s cooldown, its own animation |
 | **Active** | **Pounce**, earned from the tree; the hound's leap, cast from his arc like any active |
-| **Tree** | 3 branches × 3 nodes, free-pick (§5.1), like the Ranger's; three paths from Lv 11 (§3.7) |
+| **Tree** | 3 branches × 3 nodes, free-pick (§5.1), like the Ranger's; two available paths from Lv 11; the third slot is disabled (§3.7) |
 
 **Sized against the Ranger.** Against one enemy standing on the axe's line both passes land, so a throw does 2 axes × 2 passes × 6 = 24 every 1.2 s ≈ **20 dps**. The hound adds **7 dps**: **27** in all, against the Ranger's 13 × 2.2 = **28.6** standing. A Frog (36 HP) takes 2 throws. The axes hit up to three enemies a pass and the bites hit one, so a crowd adds only on the axe's line. The Oathbound's lesson is that area damage meeting the Jungle's crowds is what breaks the curve, and nothing in the base kit is an area. **The hound is about a quarter of his damage**: it helps and never carries, and losing it costs a quarter, not half.
 
@@ -274,7 +274,7 @@ The Ranger's rules (§3.5) word for word: one path from Lv 11, locked for the ru
 
 Triggers: Howl — an animal under 50% HP · Hawk — at least 1 marked enemy · Frenzy — at least 1 in range, cooldown 30 s. Bites stay single-target, so even three hounds add nothing to a crowd that one hound would not: the pack grows the hound's share, not the area. Look: cyan war-paint stripes on him and on every hound.
 
-**Axe Master — the axe.** No new animal; the Hound stays as base.
+**Axe Master — the axe.** No new animal; the Hound stays as base. This playable path has six skills and 4/4/3/3/3/3 ranks, gated at levels 11, 14, 17 and 20. The level-10 preview is locked; the level-11 choice is free and exclusive for the run, independent of base purchases. A saved purchased rank identifies the path on Continue; ranks and manual modes return, temporary attacks and buffs do not. The third slot remains disabled; Apex Bond below is a future design.
 
 | Lv | Skill | Kind | Ranks | Effect |
 |---|---|---|---|---|
@@ -300,7 +300,7 @@ Triggers: Hurl — at least 3 enemies in range · Whirling Axes — at least 2 w
 
 Triggers: Maul — the Hound is biting a marked enemy · Challenge — at least 2 enemies within 3 m of you · Apex Form — at least 3 enemies within 8 m of the Hound, or a boss in range, cooldown 30 s. Look: the Hound's bone plates grow and glow cyan, and the Apex's broken fang hangs on its collar. It is a hound grown huge, never a panther and never lime.
 
-#### 3.7.1 What the code already has (checked 2026-11-07)
+#### 3.7.1 Historical implementation notes (checked 2026-11-07)
 
 - **Minions.** `MinionSystem` (Core/Ai) holds Gravecaller's Wights: a fixed 8-slot array (`MaxConcurrent = 8`) and a live `Cap` stat. Each Wight walks at the nearest enemy and hits it, retargets every 0.5 s and expires on a clock. Its kills go through `EnemySystem.ApplyDamage(..., player)`, so **they pay XP as the player's**. The Hound's do the same. Boss adds still pay 0 (they are `SpawnSummon`s), whoever kills them. The player's targeter and the stage-complete check cannot see a Wight. `MinionSystem.ApplyDamage` exists but **nothing calls it**, by ruling ("enemies do not fight back"). The Hound needs a hunt/heel/fall/rescue state machine, no clock, a leash and a mark priority. That is a `PetSystem` of its own built on the same patterns, not a stretched `MinionSystem`, whose remarks rule against one class serving two shapes. `MinionStats` addresses MaxHp/MoveSpeed/ContactDamage, and its remarks name the missing piece: no `StatTarget` reaches "my pet", which Sharp Claws and Thick Hide need.
 - **Enemies have no target id.** `LureSystem` only redirects where an enemy *walks*; `EnemyBlackboard` carries no `TargetId`, and lured enemies still face the real player (the Mossguard fix). **An enemy attack landing on the Hound is the largest new piece of this design**, and it gets its own task.

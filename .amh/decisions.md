@@ -338,3 +338,74 @@ Context:
 Clear Continue exactly once per run on PlayerDied or ModeFinished, updating SavedRun before the serialized disk clear. RunEnded or Quit alone preserves the checkpoint.
 
 Why: Ordinary scene teardown also publishes RunEnded. Clearing on that event would prevent players from resuming unfinished campaigns.
+
+## 2026-12-15T06:50:17.298Z · plan_revision · Plan revision — failed: Verify the arc, Skills, hint and pause together
+
+Action: revise. Bare Unity resolves to the management CLI, which rejects -batchmode. Both replacement commands invoke the pinned Unity Editor directly with PowerShell’s & operator and previously passed all 14 automated tests, so the existing scope, timeouts, formatting check and shared PlayMode resource remain unchanged.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the first acceptance command with exactly: & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.AxeMasterControlTests -testResults Library/t39-editmode.xml -logFile Library/t39-editmode.log
+> Replace the second acceptance command with exactly: & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform PlayMode -assemblyNames Soulvail.Tests.PlayMode -testFilter Soulvail.Tests.PlayMode.AxeMasterPauseTests -testResults Library/t39-playmode.xml -logFile Library/t39-playmode.log
+> Preserve the leading PowerShell call operator & on both commands. Both explicit commands exited 0 with fresh passing XML. The original commands also passed with the pinned Editor first on the process-local PATH. Keep existing timeouts, formatting, scope, shared PlayMode resource and acceptance checks.
+> All 14 automated tests passed twice with Unity Editor 6000.3.23f1. Fresh XML reports contain 13 EditMode passes and one PlayMode pass, with zero failures, skips or unexpected Console errors. Formatting passed. The complete 29-point build worked while moving, arc and Skills settings agreed immediately, and canceled gestures did not leak through Pause. Skills and View Tree froze the measured combat state until Resume. Teardown restored profile.json byte-for-byte and preserved the prior absence of run.json. No manual visual review was performed. Harness verification requires the corrected Editor commands below.
+> Bare Unity resolves to C:\Users\mazia\AppData\Local\Unity\bin\unity.exe, the management CLI. It rejects -batchmode before loading the project. The harness owns the acceptance commands and must revise both Unity invocations.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDMN` "Verify the arc, Skills, hint and pause together": specMd, acceptance
+
+## 2026-12-15T07:08:23.800Z · plan_revision · Plan revision — failed: Verify the arc, Skills, hint and pause together
+
+Action: revise. Both fixtures passed all 14 tests. The shorter specification preserves the pinned Unity commands and replaces the rejected restore command with a single-file checkout from the Git index, followed by the ProjectSettings cleanliness check before staging.
+
+Context:
+
+> Auto Meta Harness re-planned this task before and it failed again: read the reports of its earlier runs in its task file and change what made them fail, not only what the last run reported.
+>
+> The task's own specification or acceptance is wrong for the project, as its session found: Keep both pinned Unity commands, their leading PowerShell call operators, the focused format check, and the unity:playmode resource. Append `git restore --worktree -- ProjectSettings/TimeManager.asset` followed by `git diff --exit-code HEAD -- ProjectSettings` after the format check and before staging. Both commands were verified after the exact acceptance sequence. With this cleanup in harness verification, the commit can contain only the four fixture files.
+> Retained both Axe Master fixtures and their Unity metadata. Fresh Unity 6000.3.23f1 reports show 13 EditMode passes and 1 PlayMode pass, with no failures, skips, or unexpected Console errors. The focused format and Git whitespace checks passed. The tests verified all 20 ranks, casting while moving, immediate agreement between the arc and Skills, and one-time hint dismissal. Pause canceled held gestures and froze cooldowns, axe motion, status timers, and combat events through Skills and View Tree until Resume. Teardown disposed both scopes, restored profile.json byte-for-byte, preserved the prior absence of run.json, and removed SaveShelter. Manual visual review was not performed. EditMode alone reproduced Unity’s TimeManager rewrite. The post-test restore succeeded and ProjectSettings is clean.
+> The harness reruns Unity before staging, which recreates the documented TimeManager.asset rewrite. The pre-commit hook rejects that staged ProjectSettings change. Restoring it before handoff cannot prevent the rewrite during harness verification.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDMN` "Verify the arc, Skills, hint and pause together": specMd, acceptance
+
+## 2026-12-15T07:11:27.796Z · plan_revision · Plan revision — user_edit: Verify the arc, Skills, hint and pause together
+
+Action: revise. The existing fixtures passed all 14 tests. Adding opt-in TimeManager cleanup to the repository’s Unity runner makes each harness verification restore the documented Editor rewrite before staging, while preserving the pre-commit hook and focused test coverage.
+
+Context:
+
+> fix its problem as you recommend
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDMN` "Verify the arc, Skills, hint and pause together": specMd, acceptance, touches, filesHint
+
+## 2026-12-15T08:18:42.043Z · plan_revision · Plan revision — failed: Exercise the complete checkpoint journey in PlayMode
+
+Action: revise. Bare Unity resolves to the management CLI, which rejects -batchmode. Pinning the acceptance command to Unity Editor 6000.3.23f1 preserves the completed fixture and all four acceptance checks that passed twice in the previous session.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the acceptance command with exactly: & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform PlayMode -testFilter AxeMasterCheckpointTests -testResults Logs/AxeMasterCheckpointTests.xml -logFile Logs/AxeMasterCheckpointTests.log. Preserve the leading PowerShell call operator & and the 570-second timeout. Retain the completed fixture and all acceptance checks. The pinned invocation passed all four cases, and a second run using the pinned Editor first on the process PATH confirmed the same result.
+> All four PlayMode scenarios passed twice with Unity Editor 6000.3.23f1, including the exact acceptance command with the Editor first on the process PATH. Jungle and Sunscar both advanced from stage 25 to 26 and continued twice with the complete ranked tree, cyan axes, Hound and casting choices intact. Temporary combat state cleared correctly. Victory and defeat each awarded shards once, removed Continue and allowed clean replay after Home. SaveShelter restored both owner files byte-for-byte, including after failed cases. The harness requires an acceptance-command correction because bare Unity resolves to the standalone management CLI.
+> The read-only acceptance command resolves Unity to C:\Users\mazia\AppData\Local\Unity\bin\unity.exe, which rejects -batchmode before loading the project. Both pinned Editor runs exited 0 with four passing tests.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDMV` "Exercise the complete checkpoint journey in PlayMode": specMd, acceptance
+
+## 2026-12-15T09:01:49.997Z · plan_revision · Plan revision — failed: Profile repeated maximum-rank casts and transitions
+
+Action: revise. Bare Unity resolves to the management CLI, which rejects -batchmode. Both corrected commands passed locally with the pinned Unity Editor, so the revision preserves the completed fixtures, acceptance checks, dependencies and resources while correcting executable selection.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the two acceptance commands with exactly:
+> & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter AxeMasterAllocationTests -testResults Logs/AxeMasterAllocationTests.xml -logFile Logs/AxeMasterAllocationTests.log
+> & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform PlayMode -testFilter AxeMasterPoolStressTests -testResults Logs/AxeMasterPoolStressTests.xml -logFile Logs/AxeMasterPoolStressTests.log
+> Preserve each leading PowerShell call operator &, the respective 240-second and 330-second timeouts, all existing acceptance checks, all four completed fixture files, and the unity:playmode, unity:saves and unity:profiler resources. Both corrected commands passed locally. This is the same executable-selection correction already verified for task 01M9TW3N9JPP3Q94TD2B0NKDMV.
+> All three tests passed with Unity Editor 6000.3.23f1. The harness requires an acceptance-command correction because bare Unity launches the management CLI, which rejects -batchmode before loading the project.
+>
+> Corrected the Core fixture to verify Long Arc’s full 10 m reach. AllocationAssert.None recorded zero allocations across 3,069 measured ticks. Each sample produced 628 paired-axe hits, 60 Hurl hits, 52 hover completions, five casts, six kills and five Rhythm refreshes.
+>
+> Eight fresh Unity Profiler captures were collected and inspected. Packleader covered 539 frames in 9.04 seconds and Axe Master covered 538 frames in 9.05 seconds. Both recorded 16.68 ms p95 main-thread time. Median times were 16.66 and 16.65 ms respectively. Maximum times were 80.54 and 114.01 ms, falling to 16.78 and 26.54 ms outside capture boundaries. Transition p95 remained between 16.67 and 16.71 ms. Whole-frame managed allocation p95 was 294,398 and 308,594 bytes respectively, including Editor and test overhead. Across 16 overlapping combat updates, VContainer update consumed 5.89 and 4.26 ms total, late update consumed 0.66 ms each, and StatusRow consumed 0.03 and 0.26 ms. These measurements apply to the Editor.
+>
+> Across three rooms, both builds reused eight ordinary views, one Hurl view, 17 flight trails, two spin trails and eight status cells. Peak activity included two ordinary axes, an independent Hurl, two emitting spin trails, two status cells, two temporary rate modifiers and one timer. Movement and HUD countdowns remained responsive. Expiry and interruption returned active counts and temporary contributions to zero. Both hands recovered, no delayed hits occurred, and disposal destroyed the pooled objects. SaveShelter restored both owner files byte-for-byte. The Console showed existing AnimatorController warnings and no unexpected gameplay errors. Formatting, whitespace and ProjectSettings checks passed.
+> The read-only acceptance commands resolve Unity to C:\Users\mazia\AppData\Local\Unity\bin\unity.exe, the management CLI. It rejects -batchmode before discovering either fixture. Both pinned Editor invocations exited 0 with fresh results. Correcting executable selection requires a harness plan revision outside the four permitted fixture paths.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDMX` "Profile repeated maximum-rank casts and transitions": specMd, acceptance

@@ -87,3 +87,23 @@ Extend and run `FirstActiveHintTests`, preserving the existing offer, saved-hist
 
 ## Hints
 Read `Assets/_Project/Core/Progression/LevelUpFlow.cs`, `Game/Composition/RunPause.cs`, `Game/Presentation/PausePresenter.cs`, and t13's `TreeViewPresenter.OpenHoldingPause` and `Close`. `RunInstaller` already registers the pause service and `RunScope` injects the hint. Preserve existing direct fixture construction when adding the dependency. In `FirstActiveHintTests`, adapt the real session and `InMemorySaveStore` fixture to a free-pick mode, with an active as its first learned node. Use `Tick` to exercise the post-close visibility check without relying on Editor wall time. Use the mapped local Editor executable and verify fresh XML.
+
+## Report — attempt 1 (2026-12-15T05:21:10.667Z)
+
+- Outcome: done — verified
+- Sessions: `01a2781c-b9d7-7180-bf5c-5bdd2adefb88` · cost $3.4288 (list price)
+- Reported status: done
+- Summary: Implemented the one-time Skills hint for free-pick learning. Hurl learned before Pounce shows the hint after closing the star's tree, while the Pause route waits for Resume. The hint saves once on display, dismisses by tap or timeout without blocking controls, and stays dismissed across upgrades, Continue and fresh runs on the same profile. Fresh NUnit results confirmed all 26 offer-driven and free-pick tests passed. Formatting passed. The pinned Unity Editor required an authorized retry outside the sandbox for licensing. Existing harness changes were untouched.
+- Changed files: `Assets/_Project/Game/Presentation/FirstActiveHint.cs`, `Assets/_Project/Tests/Game/Presentation/FirstActiveHintTests.cs`
+- Commands run: `Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.FirstActiveHintTests -testResults Library/t36-editmode.xml -logFile Library/t36-editor.log`, `"C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.exe" -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.FirstActiveHintTests -testResults Library/t36-editmode.xml -logFile Library/t36-editor.log`, `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Game/Presentation/FirstActiveHint.cs Assets/_Project/Tests/Game/Presentation/FirstActiveHintTests.cs`, `git diff --check -- Assets`
+- Tests: 26 passed, 0 failed, 0 skipped
+- Commit message: fix(ui): show first active hint when free-pick combat resumes
+- Failed before any change: Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.FirstActiveHintTests -testResults Library/t36-editmode.xml -logFile Library/t36-editor.log — PATH resolves the standalone Unity CLI, which rejects -batchmode. The pinned Editor passed all 26 tests.
+- Verification round 0: passed
+  - ≈ Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.FirstActiveHintTests -testResults Library/t36-editmode.xml -logFile Library/t36-editor.log (failed before the change too, 4.5 s)
+  - ✓ dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Game/Presentation/FirstActiveHint.cs Assets/_Project/Tests/Game/Presentation/FirstActiveHintTests.cs (exit 0, 1.4 s)
+- Guard warned: Edit — ProjectSettings/TimeManager.asset is outside the task's touches (Assets/_Project/Game/Presentation/FirstActiveHint.cs, Assets/_Project/Tests/Game/Presentation/FirstActiveHintTests.cs)
+- Switched the lane's worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 to task/01m9tw3n9jpp3q94td2b0nkdmj.
+- Context pack: ~10110 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md); convention files inlined: 0, by path: 18.
+- `Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.FirstActiveHintTests -testResults Library/t36-editmode.xml -logFile Library/t36-editor.log` failed on the work before this task's change too (`51e87deadcbf`): not this task's failure.
+- Commit `169458c3d21f` on `phase/04-battle-controls-and-feedback`: fix(ui): show first active hint when free-pick combat resumes.

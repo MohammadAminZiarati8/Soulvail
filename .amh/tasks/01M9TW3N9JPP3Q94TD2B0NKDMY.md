@@ -7,27 +7,35 @@ title: Review normal progression and the full build in Unity Editor
 stage: test
 acceptance:
   commands:
-    - run: Unity -batchmode -projectPath . -runTests -testPlatform EditMode
-        -testFilter AxeMasterProgressionTests -testResults
+    - run: '& "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com"
+        -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter
+        AxeMasterProgressionTests -testResults
         Logs/AxeMasterReviewProgression.xml -logFile
-        Logs/AxeMasterReviewProgression.log
+        Logs/AxeMasterReviewProgression.log'
       timeoutSec: 210
       expectExitCode: 0
-    - run: Unity -batchmode -projectPath . -runTests -testPlatform PlayMode
-        -testFilter AxeMasterCheckpointTests -testResults
-        Logs/AxeMasterReviewCheckpoint.xml -logFile
-        Logs/AxeMasterReviewCheckpoint.log
+    - run: '& "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com"
+        -batchmode -projectPath . -runTests -testPlatform PlayMode -testFilter
+        AxeMasterCheckpointTests -testResults Logs/AxeMasterReviewCheckpoint.xml
+        -logFile Logs/AxeMasterReviewCheckpoint.log'
       timeoutSec: 380
       expectExitCode: 0
   checks:
-    - Docs/plan/AxeMasterReview.md records the ordinary level-11 route and both
-      stage-25 builds, including actual gameplay observations and evidence for
-      the twenty ranks.
+    - Both pinned Editor commands discover their intended fixtures and produce
+      fresh passing XML results. Record actual counts and investigate
+      discrepancies from the earlier 27 progression and four checkpoint passes.
+    - Docs/plan/AxeMasterReview.md records ordinary level-11 progression, the
+      compact Pseudo observations and both stage-25 builds, including actual
+      gameplay observations and evidence for all twenty ranks.
     - The walkthrough covers six skills, combat readability, controls, safe
-      areas, localization, pause, bosses, stage-26 Continue, rewards and replay.
-    - The report separates baseline failures, new regressions and unexecuted
-      checks, includes measured balance and performance evidence, and confirms
-      save restoration.
+      areas, localization, pause, bosses, stage-26 Continue, rewards and replay,
+      identifying direct observations and any remaining gaps.
+    - The report separates baseline failures, new regressions, automated
+      evidence and unexecuted checks, includes measured balance and performance
+      evidence, and documents the intermittent Test Start finding.
+    - The interrupted Pseudo session and subsequent review sessions have
+      verified save restoration, with original file hashes or recorded absence
+      accounted for and no outstanding review shelter.
 dependsOn:
   - 01M9TW3N9JPP3Q94TD2B0NKDKH
   - 01M9TW3N9JPP3Q94TD2B0NKDKW
@@ -58,24 +66,31 @@ evidence: []
 # Review normal progression and the full build in Unity Editor
 
 ## Goal
-Complete the local gameplay review of the integrated specialization and leave reproducible evidence in `Docs/plan/AxeMasterReview.md`. Verify FR-1 through FR-24 using the focused regression results and direct Unity Editor gameplay.
+Complete the local gameplay review of FR-1 through FR-24 in `Docs/plan/AxeMasterReview.md`. Retain verified observations from the previous attempt and finish outstanding checks.
 
 ## Scope
-Use the existing Unity Editor playtest (`unity_review`) and Soulvail campaign game (`android_game`) surfaces. Follow the approved `editor_normal_review`, `owner_campaign_review`, `editor_full_build`, `checkpoint_return` and `finish_and_replay` paths. This task produces a review record only. Do not change runtime code, assets, test expectations, packages or project settings.
+Follow the approved `editor_normal_review`, `owner_campaign_review`, `editor_full_build`, `checkpoint_return` and `finish_and_replay` paths on the existing `unity_review` and `android_game` surfaces. The review record is the sole deliverable. Do not change runtime code, assets, tests, packages or settings, or add repository helper scripts.
 
-### Gather the focused evidence
-Read each dependency's TaskReport and affected fixtures. Record the tested revision, Unity version, test modes, filtered totals and failing or inconclusive names. Separate issues already listed by onboarding in `.amh/progress.md` from new failures. Rerun the milestone progression and PlayMode checkpoint fixtures as compact confirmation against the assembled code. Use evidence from the other focused runs for their specific claims.
+### Recover and protect saves first
+Before any Play Mode session or checkpoint fixture, ensure the interrupted session has stopped. Inspect the previous evidence and `profile.json`, `run.json` and `PlayModeShelter` under `Application.persistentDataPath`. Use existing `SaveShelter.Cleanup()` recovery for an outstanding shelter, respecting saved files and `.absent` markers. Compare restored files against original pre-review hashes where available. Never adopt an unverified test profile as the original or overwrite ambiguous saves. Record missing evidence or unresolved mismatches.
+
+Protect each new gameplay session with the existing save shelter and restore it on exit, including failure. Never nest shelters. The checkpoint fixture owns its own shelter. Verify original file presence and hashes after each session and the final fixture. Reserve time for cleanup and the TaskReport.
+
+### Consolidate evidence
+Read the retained review, previous attempt report and focused dependency evidence. Record revision, Editor version, test modes, totals and failing or inconclusive names. Separate onboarding issues in `.amh/progress.md` from new findings. The earlier attempt reported 27 progression and four checkpoint passes with the pinned Editor. Run both corrected acceptance commands and inspect fresh XML and logs. Reuse substantiated observations on unchanged code. Repeat missing, inconclusive or invalidated checks.
 
 ### Review ordinary play
-Protect the original saves with the existing save shelter before entering the review session and restore them after the session, including on failure. Use an isolated eligible profile. Open `Assets/_Project/Scenes/Boot.unity` and press Play. Inspect the ordinary Heroes and Places routes, select Beastmaster, and use Play. Check the original Hound, stationary paired throws, tap focus, pointer movement, WASD, Space and Wild Swap. Accumulate XP through ordinary gameplay. Inspect the level-10 grey preview and close without commitment. At level 11 compare the cards and choose Axe Master for free with the base tree incomplete. Learn Long Arc and Hurl using earned points. Check the first-active hint when eligible, Auto, tap, hold, Pause → Skills and View Tree return behavior. Compare throws against near and distant targets and around cover. Confirm the cyan identity and absence of extra animals.
+From `Assets/_Project/Scenes/Boot.unity`, use Play with an isolated eligible profile. Cover Heroes, Places, Beastmaster, the Hound, paired throws, pointer movement, focus, WASD, Space and Wild Swap. Verify ordinary XP progression, locked level-10 preview, free level-11 choice with an incomplete base tree, and earned-point Long Arc and Hurl purchases. Incorporate the compact Pseudo session's verified preview, free choice with zero base purchases, purchases and supported pointer observations. Check the first-active hint when eligible, Auto, tap, hold, Pause, Skills, View Tree return behavior, near and distant throws, cover, cyan appearance and absence of extra animals.
 
 ### Review the complete build
-Repeat Test start (dev) at stage 25 for Jungle and Sunscar. Verify level 30, 29 unspent points, free choice, nine base purchases and all twenty ordered ranks. Check the four learned actives, passive icons, current and next values, trigger text and final point balance. Exercise Long Arc, Hurl, Splitter, Battle Rhythm, Whirling Axes and Axe Storm, including overlaps with Pounce, Swift Hands, Mark and moving returns. Check the distinction between heavy pairs, hovering, great axe, moving spin and accelerated throws, plus readable Hound health, boss warnings and status timers. Observe Jungle's Gravemaw and Sunscar's Carrion Matriarch through defensive and damage windows.
+Cover Test start (dev) at stage 25 for Jungle and Sunscar. Verify level 30, 29 unspent points, free choice, nine base purchases, all twenty ordered ranks and final balance. Inspect four learned actives, passive icons, current and next values and trigger text. Exercise Long Arc, Hurl, Splitter, Battle Rhythm, Whirling Axes and Axe Storm, including overlaps with Pounce, Swift Hands, Mark and moving returns. Check heavy pairs, hovering, great axe, moving spin, accelerated throws, Hound health, status timers, boss warnings and both bosses' defensive and damage windows.
 
-Change individual casting modes, pause during an effect and verify timing resumes correctly. Clear stage 25, cross the gate, inspect stage 26, Quit and Continue. Confirm the permanent build, appearance and saved modes, with no interrupted attack carried over. Compare the subsequent crowd encounter with an equivalently funded Packleader using the balance evidence. Exercise representative defeat, victory, Home and fresh replay behavior. Inspect both landscape orientations and short Game view sizes, English and Pseudo layouts, pointer accessibility and existing audio cues.
+Prioritize outstanding direct observations of the stage-25 gate, stage-26 arrival, Quit and Continue, victory, landscape rotation, audio and continuous readability during overlapping effects. Check casting modes, pause timing, retained permanent build and appearance, cleared interrupted attacks, defeat, rewards, Home and fresh replay. Compare subsequent crowd combat with equivalently funded Packleader using existing balance evidence. Inspect both landscape orientations, short Game view sizes, English and Pseudo layouts, safe areas and pointer accessibility. Distinguish Editor simulation from physical device observations.
+
+If Test Start stalls after a scene transition, capture the sequence and Console evidence and retry from fresh Boot. Document reproducibility and impact without repairing unrelated files. Bound retries to preserve cleanup and reporting time.
 
 ### Record the outcome
-Write a short table of scenario, setup, expected behavior, observed result and evidence. Include meaningful balance and profiler observations, the ordinary and accelerated route, save restoration and any reproduction steps for remaining defects. Mark unexecuted or blocked observations explicitly. Cite the applicable focused tests for cases covered automatically. Do not represent an automated scenario alone as an observed gameplay result or assign checks back to the owner.
+Maintain a concise scenario table with setup, expected behavior, observed result and evidence. Include measured balance and profiler observations, save restoration and defect reproduction steps. Distinguish previous and new gameplay observations, automated coverage, baseline issues, regressions and unexecuted checks. Cite focused fixtures. Never represent automated Continue or victory as direct gameplay observations or assign checks to the owner.
 
 ## Directives
 Use Unity 6.3 (6000.3.23f1), Unity Editor 6000.3.23f1 Play Mode, Unity Game view, Soulvail TestStartPanel, Soulvail.Core in pure C# 10, VContainer 1.19.0, Unity ScriptableObject, Unity Universal Render Pipeline 17.3.0, Unity Physics 3D, Unity Input System 1.20.0, Unity UI (uGUI) 2.0.0, Unity Audio, Soulvail TableLocalizer, Soulvail LocalJsonSaveStore, NUnit through Unity Test Framework 1.6.0 and Unity Profiler. Retain the Existing single Unity project with Git base branch main.
@@ -91,10 +106,38 @@ Use Unity 6.3 (6000.3.23f1), Unity Editor 6000.3.23f1 Play Mode, Unity Game view
 > This project does not use GitHub Actions (the user's choice: the account's Actions minutes are few): never add a file under `.github/workflows/`, never plan or rely on a hosted CI service, and run every check on this computer through the project's own scripts.
 
 ## Conventions
-Follow `AGENTS.md`, `CLAUDE.md`, `Docs/Characters.md` §§3.5–3.7, `Docs/CoreCombat.md`, `Docs/Invariants.md` §§18.1–18.5, `Docs/Architecture.md` §§10 and 15, and `Docs/GameDesign.md` §§5, 7, 9, 11 and 16. The approved main-only and landscape choices govern. Use the existing local Editor verification route. Preserve the instruction “Never claim a pass you did not see.”
+Follow `AGENTS.md`, `CLAUDE.md`, `Docs/Characters.md` §§3.5–3.7, `Docs/CoreCombat.md`, `Docs/Invariants.md` §§18.1–18.5, `Docs/Architecture.md` §§10 and 15, and `Docs/GameDesign.md` §§5, 7, 9, 11 and 16. Apply `.amh/rules.md` R1–R9, approved landscape and main-base decisions, and `.amh/blueprint/blueprint.md`. Never claim a pass you did not see.
 
 ## Acceptance
-The filtered acceptance commands confirm the current catalog progression and both checkpoint journeys. The review record must distinguish observed gameplay, automated evidence, known baseline issues and unresolved regressions. Check that all expected fixtures actually ran, the Console has no unexplained new errors, and the original local saves are restored. Report any gaps honestly.
+Run both pinned Editor commands on the unlocked task copy. Confirm fresh XML, fixture discovery, totals and Console findings. Cover both gameplay routes, distinguish evidence sources, identify unresolved observations and verify final save restoration. Report any inability to establish restoration. Keep the report as the only repository change.
 
 ## Hints
-Under `Assets/_Project/Tests/`, use t6's `PlayMode/BeastmasterEntryTests.cs`, t16's `Core/Combat/AxePassiveCombinationTests.cs`, t17's `Game/Presentation/RankedTreeLayoutTests.cs`, t31's `Game/Authoring/AxeMasterProgressionTests.cs`, t32's `Game/Content/AxeMasterCombatTests.cs` and `AxeMasterDefenceTests.cs`, t39's `PlayMode/AxeMasterPauseTests.cs`, t40's `PlayMode/AxeMasterVisualTests.cs`, t43's `Game/Adapters/AxeMasterSaveCompatibilityTests.cs` and roster/reward cases, t44's `PlayMode/AxeMasterCheckpointTests.cs` and `Support/AxeMasterCampaignDriver.cs`, and t46's `Core/Combat/AxeMasterAllocationTests.cs` and `PlayMode/AxeMasterPoolStressTests.cs`. Use `PlayMode/Support/SaveShelter.cs` around the separate gameplay session, never nesting two shelters. Resolve the pinned Editor from `.amh/context/repo-map.md`. Run batch commands on the unlocked task copy or identical filters through the already-open matching Editor's TestRunnerApi. Use local Editor tooling for the gameplay observations.
+Use dependency fixtures for their evidence. `BeastmasterEntryTests` covers entry, `AxePassiveCombinationTests` returning combat, `RankedTreeLayoutTests` sizing, `AxeMasterProgressionTests` gates and ranks, `AxeMasterCombatTests` and `AxeMasterDefenceTests` combinations, `AxeMasterPauseTests` controls, `AxeMasterVisualTests` visual lifecycle, `AxeMasterSaveCompatibilityTests` and roster/reward cases compatibility, `AxeMasterCheckpointTests` and `AxeMasterCampaignDriver` continuation and terminal journeys, and `AxeMasterAllocationTests` and `AxeMasterPoolStressTests` performance. Consult `Assets/_Project/Tests/PlayMode/Support/SaveShelter.cs` for recovery. Use existing local Editor tooling. PATH selects the management CLI, so invoke pinned `Unity.com` exactly as specified.
+
+
+## Report — attempt 1 (2026-12-15T09:55:26.076Z)
+
+- Outcome: blocked — its plan needs a change: Replace bare Unity in both acceptance commands with & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com". Keep the existing arguments, output paths and timeouts.
+- Sessions: `01a2790b-a51b-7b30-86b1-62fcda389364` · cost $6.3544 (list price)
+- Reported status: failed
+- Summary: Recorded the Unity Editor review in Docs/plan/AxeMasterReview.md. With Unity 6000.3.23f1, all 27 progression tests and all 4 checkpoint tests passed. The separate Game view sessions reached level 11 through ordinary Jungle play, inspected all 20 ranks in both stage-25 builds, and observed both bosses, casting controls, Storm pause timing, defeat rewards and Home. The compact Pseudo pass also verified the locked level-10 preview, free level-11 choice with zero base purchases, and Hurl and Long Arc purchases. The report distinguishes live observations from automated Continue, victory, balance and performance evidence. Both original save hashes matched after the checkpoint fixture and the first gameplay session. The interruption left restoration after the final Pseudo pass unverified.
+- Changed files: `Docs/plan/AxeMasterReview.md`
+- Commands run: `Pinned Unity 6000.3.23f1 Unity.com -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter AxeMasterProgressionTests -testResults Logs/AxeMasterReviewProgression.xml -logFile Logs/AxeMasterReviewProgression.log`, `Pinned Unity 6000.3.23f1 Unity.com -batchmode -projectPath . -runTests -testPlatform PlayMode -testFilter AxeMasterCheckpointTests -testResults Logs/AxeMasterReviewCheckpoint.xml -logFile Logs/AxeMasterReviewCheckpoint.log`, `Ran both acceptance commands with bare Unity to confirm default PATH resolution`, `Used Unity Pipeline and the local Unity relay for Boot, Play Mode, Game view captures and Console inspection`, `git diff --check`
+- Tests: 31 passed, 0 failed, 0 skipped
+- Commit message: docs: record Axe Master Unity Editor review
+- Follow-up: Verify final Pseudo-session save restoration and record its level-10, level-11 and pointer observations in the review file.
+- Follow-up: Investigate the intermittent Test Start stall after a scene transition. The Run scene loaded without initialized gameplay on the first Sunscar attempt, and a fresh Boot retry worked.
+- Follow-up: Complete direct gameplay checks for the stage-26 gate and Continue, victory, device rotation, audio and continuous readability during overlapping effects.
+- Blocker: The supplied acceptance commands select the management CLI. Both commands passed with the pinned Editor executable.
+- Blocker: The session interruption prevented final verification of the last gameplay pass and its save restoration.
+- Failed before any change: Both bare Unity -batchmode acceptance commands exited 2 before fixture discovery because PATH resolves to the Unity management CLI.
+- Guard warned: Write — Logs/axe-review-relay.cjs is outside the task's touches (Docs/plan/AxeMasterReview.md)
+- Guard warned: Write — Logs/axe-review-session.ps1 is outside the task's touches (Docs/plan/AxeMasterReview.md)
+- Guard warned: Edit — Logs/axe-review-session.ps1 is outside the task's touches (Docs/plan/AxeMasterReview.md)
+- Switched the lane's worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 to task/01m9tw3n9jpp3q94td2b0nkdmy.
+- Merged phase/01-scaffold into task/01m9tw3n9jpp3q94td2b0nkdmy for dependency 01M9TW3N9JPP3Q94TD2B0NKDKH.
+- Merged phase/02-returning-axes-and-tree into task/01m9tw3n9jpp3q94td2b0nkdmy for dependency 01M9TW3N9JPP3Q94TD2B0NKDKW.
+- Merged phase/03-playable-axe-master into task/01m9tw3n9jpp3q94td2b0nkdmy for dependency 01M9TW3N9JPP3Q94TD2B0NKDMC.
+- Merged phase/04-battle-controls-and-feedback into task/01m9tw3n9jpp3q94td2b0nkdmy for dependency 01M9TW3N9JPP3Q94TD2B0NKDMN.
+- Context pack: ~10041 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md); convention files inlined: 0, by path: 18.
+- The TaskReport was missing or invalid: the session returned no TaskReport (reached the maximum number of turns (150)).

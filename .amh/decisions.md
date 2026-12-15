@@ -409,3 +409,16 @@ Context:
 > The read-only acceptance commands resolve Unity to C:\Users\mazia\AppData\Local\Unity\bin\unity.exe, the management CLI. It rejects -batchmode before discovering either fixture. Both pinned Editor invocations exited 0 with fresh results. Correcting executable selection requires a harness plan revision outside the four permitted fixture paths.
 
 - changed task `01M9TW3N9JPP3Q94TD2B0NKDMX` "Profile repeated maximum-rank casts and transitions": specMd, acceptance
+
+## 2026-12-15T09:59:06.219Z · plan_revision · Plan revision — failed: Review normal progression and the full build in Unity Editor
+
+Action: revise. Both fixtures passed with the pinned Unity Editor, while bare Unity selected the management CLI and failed before discovery. Revising the existing task preserves its review evidence and scope, corrects both commands, and prioritizes verification of the interrupted session’s save restoration.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace bare Unity in both acceptance commands with & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com". Keep the existing arguments, output paths and timeouts.
+> Recorded the Unity Editor review in Docs/plan/AxeMasterReview.md. With Unity 6000.3.23f1, all 27 progression tests and all 4 checkpoint tests passed. The separate Game view sessions reached level 11 through ordinary Jungle play, inspected all 20 ranks in both stage-25 builds, and observed both bosses, casting controls, Storm pause timing, defeat rewards and Home. The compact Pseudo pass also verified the locked level-10 preview, free level-11 choice with zero base purchases, and Hurl and Long Arc purchases. The report distinguishes live observations from automated Continue, victory, balance and performance evidence. Both original save hashes matched after the checkpoint fixture and the first gameplay session. The interruption left restoration after the final Pseudo pass unverified.
+> The supplied acceptance commands select the management CLI. Both commands passed with the pinned Editor executable.
+> The session interruption prevented final verification of the last gameplay pass and its save restoration.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDMY` "Review normal progression and the full build in Unity Editor": specMd, acceptance

@@ -1,9 +1,13 @@
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using Soulvail.Core.Ai;
 using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
 using Soulvail.Core.Effects;
+using Soulvail.Core.Events;
 using Soulvail.Core.Progression;
+using Soulvail.Game.Adapters;
 using Soulvail.Game.Authoring;
 using Soulvail.Game.Composition;
 using Soulvail.Tests.Core.Fakes;
@@ -12,6 +16,7 @@ using UnityEngine;
 
 namespace Soulvail.Tests.Game.Authoring;
 
+[TestFixture, Category("AxePassiveCompatibility")]
 public sealed class BeastmasterTreeTests
 {
     private const string Root = "Assets/_Project/";
@@ -155,6 +160,76 @@ public sealed class BeastmasterTreeTests
                 Assert.That(value, Is.Not.Empty, $"{locale}: {key}");
             }
         }
+    }
+
+    [Test]
+    public void AuthoredBranches_ComposeAllNineNodesWithAxePassives()
+    {
+        SkillTreeSpec spec = Load<SkillTreeDefinition>("Data/Trees/Beastmaster.asset").ToSpec();
+        CharacterSpec beastmaster = Load<CharacterDefinition>("Data/Characters/Beastmaster.asset").ToSpec();
+        SkillSpec[] nodes = Branches.SelectMany(branch => branch).Select(file => Node(file).ToSpec()).ToArray();
+        var catalog = new ContentCatalog(new[] { beastmaster }, skills: nodes, trees: new[] { spec });
+        using var hub = new DomainEventHub();
+        var picked = new List<ContentId>();
+        using var subscription = hub.Subscribe<NodeTaken>(node => picked.Add(node.SkillId));
+        var intents = new RecordingIntents();
+        var combat = new PlayerCombat(beastmaster, hub, intents, 8);
+        var pets = new PetSystem(beastmaster.Pet, hub, intents);
+        pets.SpawnBeside(System.Numerics.Vector3.Zero, 0f);
+        var stats = new PlayerStats(combat, new PlayerMotor(beastmaster.Movement, System.Numerics.Vector3.UnitZ),
+            new LevelTracker(new XpCurve(20f, 12f, 1.4f), hub));
+        var handler = new ModifyStatHandler(stats, pets: pets);
+        var effects = new EffectRegistry();
+        effects.Register<ModifyStat>(handler);
+        ModeSpec jungle = Load<ModeDefinition>("Data/Modes/Jungle.asset").ToSpec();
+        var enemies = new EnemySystem(catalog, hub, new FixedRandom(), new DepthScaling(jungle.Scaling), 8);
+        effects.Register<Pounce>(new PounceHandler(pets, enemies, combat, new SimulatedClock()));
+        var tree = new SkillTree(new TreeRules(spec, catalog), effects, hub);
+        var runner = new SkillRunner(effects, combat.Blackboard, hub);
+
+        foreach (SkillBranchSpec branch in spec.Branches)
+        {
+            Assert.That(tree.IsAvailable(branch.Tier(3).Single()), Is.False);
+            for (int tier = 1; tier <= branch.TierCount; tier++)
+            {
+                SkillSpec node = nodes.Single(candidate => candidate.Id == branch.Tier(tier).Single());
+                Assert.That(tree.IsAvailable(node.Id), Is.True, node.Id.Value);
+                tree.Take(node.Id);
+                if (node.Kind == SkillKind.Active)
+                {
+                    runner.Add(node);
+                }
+            }
+        }
+
+        handler.Apply(new ModifyStat(PlayerStat.WeaponRange, ModifierKind.Flat, 2f), this);
+        handler.Apply(new ModifyStat(PlayerStat.LongArcHoverSeconds, ModifierKind.Flat, 0.5f), this);
+        handler.Apply(new ModifyStat(PlayerStat.LongArcHoverHits, ModifierKind.Flat, 2f), this);
+        handler.Apply(new ModifyStat(PlayerStat.SplitterEvery, ModifierKind.Flat, 3f), this);
+        handler.Apply(new ModifyStat(PlayerStat.SplitterDamageBonus, ModifierKind.Flat, 1.5f), this);
+        handler.Apply(new ModifyStat(PlayerStat.BattleRhythmMaxStacks, ModifierKind.Flat, 5f), this);
+        var rhythm = new BattleRhythm(stats, new StatusBoard());
+        var axes = new AxeSystem(hub, stats, beastmaster.Weapon, rhythm.OnAxeKill, intents);
+        Assert.That(axes.TryThrowPair(System.Numerics.Vector3.Zero, System.Numerics.Vector3.UnitX,
+            combat.Weapon.Damage.Value, 0f), Is.EqualTo(2));
+
+        Assert.That(picked, Is.EqualTo(nodes.Select(node => node.Id)));
+        Assert.That(tree.TakenCount, Is.EqualTo(9));
+        Assert.That(runner.IsAuto(Node("Pounce").ToSpec().Id), Is.True);
+        Assert.That(axes.InFlight[0].TurnPoint.Length(), Is.EqualTo(10f).Within(0.0001f));
+        Assert.That(axes.InFlight[0].Damage, Is.EqualTo(beastmaster.Weapon.Damage * 1.12f).Within(0.0001f));
+        Assert.That(axes.PaceFactor, Is.EqualTo(1.2f).Within(0.0001f));
+        Assert.That(stats.AxeReturnDamage.Value, Is.EqualTo(1.5f));
+        Assert.That(stats.AxeReturnSlow.Value, Is.EqualTo(0.25f));
+        Assert.That(pets.Pets.Length, Is.EqualTo(1));
+        PetAgent hound = pets.Pets[0];
+        Assert.That(hound.ContactDamage.Value, Is.EqualTo(8.05f).Within(0.0001f));
+        Assert.That(hound.MaxHp.Value, Is.EqualTo(77f).Within(0.0001f));
+        Assert.That(hound.HeelRegen.Value, Is.EqualTo(0.12f).Within(0.0001f));
+        Assert.That(hound.ReturnAt.Value, Is.EqualTo(0.6f).Within(0.0001f));
+        Assert.That(pets.LeadStats.Resolve(PlayerStat.PetBiteStunEvery).Value, Is.EqualTo(3f));
+        Assert.That(combat.Charge.Cooldown.Value, Is.EqualTo(5f));
+        Assert.That(combat.Charge.Barrier.Value, Is.EqualTo(0.25f));
     }
 
     private static void Modifiers(string file, params (PlayerStat, ModifierKind, float, StatTarget)[] expected)

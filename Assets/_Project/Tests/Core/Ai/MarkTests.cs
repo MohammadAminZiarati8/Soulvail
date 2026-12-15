@@ -9,12 +9,13 @@ using Soulvail.Core.Events;
 using Soulvail.Core.Ports;
 using Soulvail.Core.Progression;
 using Soulvail.Core.Run;
+using Soulvail.Tests.Core.Combat;
 using Soulvail.Tests.Core.Fakes;
 using Soulvail.Tests.Core.Support;
 
 namespace Soulvail.Tests.Core.Ai;
 
-[TestFixture]
+[TestFixture, Category("AxePassiveCompatibility")]
 public sealed class MarkTests
 {
     private const int Capacity = 8;
@@ -157,6 +158,75 @@ public sealed class MarkTests
         Assert.That(_events.Count<AxeHit>(), Is.EqualTo(2));
         Assert.That(_events.Count<EnemyStatusChanged>(), Is.Zero);
         Assert.That(_enemies.IsMarked(enemy.Id), Is.False);
+    }
+
+    [Test]
+    public void OrdinaryAndHoverMark_EnablesBiteAndPounce_WithoutCreditingTheirKillsToRhythm()
+    {
+        LongArcTests.Learn(_stats, 2);
+        _stats.BattleRhythmMaxStacks.Add(new Modifier(ModifierKind.Flat, 3f, this));
+        var status = new StatusBoard();
+        var rhythm = new BattleRhythm(_stats, status);
+        var axes = new AxeSystem(_events, _stats, Weapon(WeaponKind.ReturningAxe, MarkSeconds), rhythm.OnAxeKill);
+        EnemyAgent axeVictim = _enemies.Spawn(BodyId, 2f * Vector3.UnitX);
+        EnemyAgent pounceVictim = Spawn();
+        EnemyAgent biteVictim = _enemies.Spawn(BodyId, 8.75f * Vector3.UnitX);
+        _enemies.ApplyDamage(axeVictim.Id, 90f, _now, _player);
+        Assert.That(axes.TryThrow(Vector3.Zero, Vector3.UnitX, 10f, _now), Is.True);
+
+        Tick(9f / 8f);
+        axes.Tick(9f / 8f, _now, Vector3.Zero, _player, _enemies, null);
+        Assert.That(_events.Single<EnemyDied>().Id, Is.EqualTo(axeVictim.Id));
+        Assert.That(rhythm.Stacks, Is.EqualTo(1));
+        Assert.That(_enemies.Remaining(biteVictim.Id, _enemies.Statuses.Marked.Id), Is.EqualTo(4f));
+        Tick(0.299f);
+        status.Tick(0.299f);
+        rhythm.Tick(_now);
+        axes.Tick(0.299f, _now, Vector3.Zero, _player, _enemies, null);
+        Assert.That(_enemies.Remaining(biteVictim.Id, _enemies.Statuses.Marked.Id), Is.LessThan(4f));
+        Tick(0.001f);
+        status.Tick(0.001f);
+        rhythm.Tick(_now);
+        axes.Tick(0.001f, _now, Vector3.Zero, _player, _enemies, null);
+        Assert.That(_events.Of<AxeHit>()[^1].Pass, Is.EqualTo(AxePass.Hover));
+        Assert.That(_enemies.Remaining(biteVictim.Id, _enemies.Statuses.Marked.Id), Is.EqualTo(4f));
+
+        var pets = new PetSystem(new PetSpec(new ContentId("pet.hound"), 70f, 4f, 7f, 1f, 1.4f, 1.5f),
+            _events, _intents);
+        pets.SpawnBeside(Vector3.Zero, _now);
+        var snapshot = new WorldSnapshot(Capacity);
+        snapshot.AddPet() = new EnemySense { Id = pets.Pets[0].Id, Position = biteVictim.Position };
+        pets.Ingest(snapshot);
+        _enemies.ApplyDamage(biteVictim.Id, 74f, _now, _player);
+        pets.Tick(0.01f, _now, Vector3.Zero, _enemies, _player);
+        Assert.That(_events.Single<PetBit>().EnemyId, Is.EqualTo(biteVictim.Id));
+        Assert.That(biteVictim.IsAlive, Is.False);
+
+        snapshot.Pets[0].Position = Vector3.Zero;
+        pets.Ingest(snapshot);
+        _enemies.ApplyDamage(pounceVictim.Id, 78f, _now, _player);
+        Assert.That(_enemies.IsMarked(pounceVictim.Id), Is.True);
+        var clock = new SimulatedClock { Now = _now };
+        var effects = new EffectRegistry();
+        effects.Register<Pounce>(new PounceHandler(pets, _enemies, _player, clock));
+        var runner = new SkillRunner(effects, _player.Blackboard, _events);
+        runner.Add(new SkillSpec(new ContentId("skill.test.pounce"), new LocKey("skill.test.name"),
+            new LocKey("skill.test.description"), SkillKind.Active, Array.Empty<IEffect>(), new ActiveSpec(8f,
+                new TriggerSpec(new[] { new TriggerClause(TriggerField.MarkedInPounceReach, TriggerComparison.AtLeast, 1f) }),
+                new IEffect[] { new Pounce(3f, 6f, 2f, 0.8f, 0.35f) })));
+        Assert.That(runner.Cast(0, _now, auto: false), Is.True);
+        Assert.That(_events.Single<PetPounced>().EnemyId, Is.EqualTo(pounceVictim.Id));
+        Tick(0.36f);
+        status.Tick(0.36f);
+        rhythm.Tick(_now);
+        pets.Tick(0.36f, _now, Vector3.Zero, _enemies, _player);
+        Assert.That(pounceVictim.IsAlive, Is.False);
+        Assert.That(_events.Of<PetBit>()[^1].EnemyId, Is.EqualTo(pounceVictim.Id));
+        var deaths = new EnemyDeath[Capacity];
+        Assert.That(_enemies.DrainDeaths(deaths), Is.EqualTo(3));
+        Assert.That(_enemies.DrainXp(), Is.EqualTo(36f));
+        Assert.That(rhythm.Stacks, Is.EqualTo(1));
+        Assert.That(rhythm.RemainingSeconds, Is.EqualTo(2.34f).Within(0.0001f));
     }
 
     [Test]

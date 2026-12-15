@@ -31,8 +31,8 @@ public sealed class CampaignProgressionTests
     {
         ModeSpec jungle = Mode("Jungle");
         ModeSpec sunscar = Mode("Sunscar");
-        Boundary[] jungleEntries = Play(Catalog(jungle), jungle, 25);
-        Boundary[] sunscarEntries = Play(Catalog(sunscar), sunscar, 25);
+        Boundary[] jungleEntries = Play(Catalog(jungle), jungle, Ranger, 25);
+        Boundary[] sunscarEntries = Play(Catalog(sunscar), sunscar, Ranger, 25);
 
         for (int stage = 1; stage <= 25; stage++)
         {
@@ -60,7 +60,7 @@ public sealed class CampaignProgressionTests
     public void Campaigns_EveryRegularStagePaysItsExactBaseBudget(string place)
     {
         ModeSpec mode = Mode(place);
-        Boundary[] entries = Play(Catalog(mode), mode, 30);
+        Boundary[] entries = Play(Catalog(mode), mode, Ranger, 30);
         for (int stage = 1; stage < 30; stage++)
         {
             if (!mode.TryGetBossFor(stage, out _))
@@ -71,26 +71,38 @@ public sealed class CampaignProgressionTests
         }
     }
 
-    [TestCase("Jungle")]
-    [TestCase("Sunscar")]
-    public void TestStart_MatchesNormalArrivalInBothCampaigns(string place)
+    [TestCase("Jungle", "character.ranger")]
+    [TestCase("Sunscar", "character.ranger")]
+    [TestCase("Jungle", "character.beastmaster")]
+    [TestCase("Sunscar", "character.beastmaster")]
+    public void TestStart_MatchesNormalArrivalInBothCampaigns(string place, string characterId)
     {
         ModeSpec mode = Mode(place);
+        var hero = new ContentId(characterId);
         ContentCatalog catalog = Catalog(mode);
-        Boundary[] entries = Play(catalog, mode, 30);
+        Boundary[] entries = Play(catalog, mode, hero, mode.FinalStage);
         var testStart = new TestStart(catalog);
 
-        for (int stage = 1; stage <= 30; stage++)
+        Assert.That(entries[mode.StartingStage].Level, Is.EqualTo(1));
+        Assert.That(entries[mode.StartingStage].Points, Is.Zero);
+        Assert.That(entries[25].Level, Is.EqualTo(30));
+        Assert.That(entries[25].Points, Is.EqualTo(29));
+
+        for (int stage = mode.StartingStage; stage <= mode.FinalStage; stage++)
         {
             var random = new SeededRandom(Seed);
-            RunSnapshot snapshot = testStart.At(mode.Id, Ranger, Seed, random.Capture(), stage);
+            RunSnapshot snapshot = testStart.At(mode.Id, hero, Seed, random.Capture(), stage);
             Boundary expected = entries[stage];
+            Assert.That(snapshot.CharacterId, Is.EqualTo(hero));
+            Assert.That(snapshot.ModeId, Is.EqualTo(mode.Id));
+            Assert.That(snapshot.StageIndex, Is.EqualTo(stage));
+            Assert.That(snapshot.TakenNodeIds, Is.Empty);
             Assert.That(snapshot.Level, Is.EqualTo(expected.Level), $"Stage {stage} snapshot level");
             Assert.That(snapshot.Xp, Is.EqualTo(expected.Xp).Within(XpTolerance), $"Stage {stage} snapshot XP");
             Assert.That(snapshot.PendingLevelUps, Is.EqualTo(expected.Points), $"Stage {stage} snapshot points");
 
             var events = new RecordingEvents();
-            RunSession restored = Start(catalog, mode, events, random, stage, snapshot);
+            RunSession restored = Start(catalog, mode, hero, events, random, stage, snapshot);
             try
             {
                 AssertProgress(Read(restored.State), expected, $"Restored {place} stage {stage}");
@@ -125,15 +137,15 @@ public sealed class CampaignProgressionTests
         Assert.That(descent.Xp.ToReach(2), Is.EqualTo(20f + 12f * MathF.Pow(2f, 1.4f)).Within(XpTolerance));
     }
 
-    private static Boundary[] Play(ContentCatalog catalog, ModeSpec mode, int lastEntry)
+    private static Boundary[] Play(ContentCatalog catalog, ModeSpec mode, ContentId hero, int lastEntry)
     {
         var events = new RecordingEvents();
-        RunSession session = Start(catalog, mode, events, new SeededRandom(Seed), 1, null);
+        RunSession session = Start(catalog, mode, hero, events, new SeededRandom(Seed), mode.StartingStage, null);
         const BindingFlags Internal = BindingFlags.Instance | BindingFlags.NonPublic;
         var enemies = (EnemySystem)typeof(RunState).GetProperty("Enemies", Internal).GetValue(session.State);
         var combat = (PlayerCombat)typeof(RunState).GetProperty("Combat", Internal).GetValue(session.State);
         var entries = new Boundary[lastEntry + 1];
-        entries[1] = Read(session.State);
+        entries[mode.StartingStage] = Read(session.State);
         var world = new WorldSnapshot(Capacity)
         {
             Dt = 0.1f,
@@ -144,7 +156,7 @@ public sealed class CampaignProgressionTests
 
         try
         {
-            for (int stage = 1; stage < lastEntry; stage++)
+            for (int stage = mode.StartingStage; stage < lastEntry; stage++)
             {
                 events.Clear();
                 world.PlayerPosition = Vector3.Zero;
@@ -202,12 +214,12 @@ public sealed class CampaignProgressionTests
         Assert.That(actual.Unspent, Is.EqualTo(expected.Unspent), context);
     }
 
-    private static RunSession Start(ContentCatalog catalog, ModeSpec mode, RecordingEvents events,
+    private static RunSession Start(ContentCatalog catalog, ModeSpec mode, ContentId hero, RecordingEvents events,
         SeededRandom random, int stage, RunSnapshot? restore)
     {
         var recorder = new RunRecorder(random, new FixedClock(DateTimeOffset.UnixEpoch), events);
         var session = new RunSession(catalog, random, events, new RecordingIntents(), recorder, Capacity, 28, 64);
-        session.Start(new RunConfig(mode.Id, Ranger, Seed, stage, SpawnPlan.Empty, restore));
+        session.Start(new RunConfig(mode.Id, hero, Seed, stage, SpawnPlan.Empty, restore));
         return session;
     }
 
@@ -219,7 +231,8 @@ public sealed class CampaignProgressionTests
         var prefab = AssetDatabase.LoadAssetAtPath<UnityEngine.GameObject>(Root + "Prefabs/Composition/BootScope.prefab");
         var boot = new SerializedObject(prefab.GetComponent<BootScope>());
         CharacterSpec ranger = AssetDatabase.LoadAssetAtPath<CharacterDefinition>(Root + "Data/Characters/Ranger.asset").ToSpec();
-        return new ContentCatalog(new[] { ranger },
+        CharacterSpec beastmaster = AssetDatabase.LoadAssetAtPath<CharacterDefinition>(Root + "Data/Characters/Beastmaster.asset").ToSpec();
+        return new ContentCatalog(new[] { ranger, beastmaster },
             Definitions<EnemyDefinition>(boot, "_enemies").Select(enemy => enemy.ToSpec()).ToArray(),
             new[] { mode },
             bosses: Definitions<BossDefinition>(boot, "_bosses").Select(boss => boss.ToSpec()).ToArray());

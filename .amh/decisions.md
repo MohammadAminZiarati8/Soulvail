@@ -409,3 +409,66 @@ Context:
 > The read-only acceptance commands resolve Unity to C:\Users\mazia\AppData\Local\Unity\bin\unity.exe, the management CLI. It rejects -batchmode before discovering either fixture. Both pinned Editor invocations exited 0 with fresh results. Correcting executable selection requires a harness plan revision outside the four permitted fixture paths.
 
 - changed task `01M9TW3N9JPP3Q94TD2B0NKDMX` "Profile repeated maximum-rank casts and transitions": specMd, acceptance
+
+## 2026-12-15T09:59:06.219Z · plan_revision · Plan revision — failed: Review normal progression and the full build in Unity Editor
+
+Action: revise. Both fixtures passed with the pinned Unity Editor, while bare Unity selected the management CLI and failed before discovery. Revising the existing task preserves its review evidence and scope, corrects both commands, and prioritizes verification of the interrupted session’s save restoration.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace bare Unity in both acceptance commands with & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com". Keep the existing arguments, output paths and timeouts.
+> Recorded the Unity Editor review in Docs/plan/AxeMasterReview.md. With Unity 6000.3.23f1, all 27 progression tests and all 4 checkpoint tests passed. The separate Game view sessions reached level 11 through ordinary Jungle play, inspected all 20 ranks in both stage-25 builds, and observed both bosses, casting controls, Storm pause timing, defeat rewards and Home. The compact Pseudo pass also verified the locked level-10 preview, free level-11 choice with zero base purchases, and Hurl and Long Arc purchases. The report distinguishes live observations from automated Continue, victory, balance and performance evidence. Both original save hashes matched after the checkpoint fixture and the first gameplay session. The interruption left restoration after the final Pseudo pass unverified.
+> The supplied acceptance commands select the management CLI. Both commands passed with the pinned Editor executable.
+> The session interruption prevented final verification of the last gameplay pass and its save restoration.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDMY` "Review normal progression and the full build in Unity Editor": specMd, acceptance
+
+## 2026-12-15T12:56:49.675Z · plan_revision · Plan revision — ci_failure: Exercise both campaign entry routes in Unity
+
+Action: fix. Auto Meta Harness added the fix task itself: 1 command(s) of the checks of https://github.com/MohammadAminZiarati8/Soulvail/pull/208 failed on this computer.
+
+Context:
+
+> Auto Meta Harness ran the checks of pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/208 (branch `phase/01-scaffold`) on this computer at commit `8b65bb7f1f6d`: the acceptance commands of the phase's tasks. These failed:
+>
+> - `dotnet run --file Tools/UnityChecks.cs -- PlayMode BootSmokeTests BeastmasterEntryTests SaveShelterTests` (in `C:\Programing\Projects\Soulvail\Soulvail-wt\checks`): exit code 1, expected 0
+>
+> ```text
+> Project requires Unity 6000.3.23f1. Editor: C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.exe
+> Editor log: C:\Programing\Projects\Soulvail\Soulvail-wt\checks\Logs\UnityChecks\cc90a07ab521416c957281c2efe7b2a1\editor.log
+> NUnit XML: C:\Programing\Projects\Soulvail\Soulvail-wt\checks\Logs\UnityChecks\cc90a07ab521416c957281c2efe7b2a1\results.xml
+> Unity Editor exited with code 2.
+> NUnit: 17 passed, 1 failed, 0 inconclusive, 0 skipped.
+> Failed: Soulvail.Tests.PlayMode.BeastmasterEntryTests.LockedHeroAndPlace_DoNotChangeTheCampaignPicks
+> ```
+> - `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/PlayMode/BootSmokeTests.cs Assets/_Project/Tests/PlayMode/BeastmasterEntryTests.cs Assets/_Project/Tests/Game/Content/CampaignProgressionTests.cs`: not run (an earlier command failed)
+> - `git rev-parse --verify refs/heads/main`: not run (an earlier command failed)
+>
+> The fix task runs the failed commands, fixes the cause on the phase branch and runs them again; Auto Meta Harness checks the branch on this computer again after it.
+
+- added task `01M9WWDV4JBYKXQC5B3X6NBER1` "Fix the failed checks of phase/01-scaffold"
+
+## 2026-12-15T13:02:48.368Z · plan_revision · Plan revision — ci_failure: Fix the failed checks of phase/01-scaffold
+
+Action: fix. Auto Meta Harness added the fix task itself: 1 command(s) of the checks of https://github.com/MohammadAminZiarati8/Soulvail/pull/208 failed on this computer.
+
+Context:
+
+> Auto Meta Harness ran the checks of pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/208 (branch `phase/01-scaffold`) on this computer at commit `8b65bb7f1f6d`: the acceptance commands of the phase's tasks. These failed:
+>
+> - `dotnet run --file Tools/UnityChecks.cs -- PlayMode BootSmokeTests BeastmasterEntryTests SaveShelterTests` (in `C:\Programing\Projects\Soulvail\Soulvail-wt\checks`): exit code 1, expected 0
+>
+> ```text
+> Project requires Unity 6000.3.23f1. Editor: C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.exe
+> Editor log: C:\Programing\Projects\Soulvail\Soulvail-wt\checks\Logs\UnityChecks\cc90a07ab521416c957281c2efe7b2a1\editor.log
+> NUnit XML: C:\Programing\Projects\Soulvail\Soulvail-wt\checks\Logs\UnityChecks\cc90a07ab521416c957281c2efe7b2a1\results.xml
+> Unity Editor exited with code 2.
+> NUnit: 17 passed, 1 failed, 0 inconclusive, 0 skipped.
+> Failed: Soulvail.Tests.PlayMode.BeastmasterEntryTests.LockedHeroAndPlace_DoNotChangeTheCampaignPicks
+> ```
+> - `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/PlayMode/BootSmokeTests.cs Assets/_Project/Tests/PlayMode/BeastmasterEntryTests.cs Assets/_Project/Tests/Game/Content/CampaignProgressionTests.cs`: not run (an earlier command failed)
+> - `git rev-parse --verify refs/heads/main`: not run (an earlier command failed)
+>
+> The fix task runs the failed commands, fixes the cause on the phase branch and runs them again; Auto Meta Harness checks the branch on this computer again after it.
+
+- added task `01M9WWRSEDS0Z7HRBJQH2Z65J6` "Fix the failed checks of phase/01-scaffold"

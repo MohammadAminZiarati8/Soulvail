@@ -69,3 +69,19 @@ Check the walkthrough against t47's actual results, the ranked catalog and the c
 
 ## Hints
 Read `Docs/plan/AxeMasterReview.md` produced by t47 and `.amh/context/repo-map.md`. Verify the instructions against `ProjectSettings/ProjectVersion.txt`, `Assets/_Project/Game/Presentation/TestStartPanel.cs`, `Assets/_Project/Core/Save/TestStart.cs`, `Assets/_Project/Data/Characters/Beastmaster.asset` and `Assets/_Project/Data/Paths/AxeMaster.asset`. Keep README concise and link to the detailed character reference and review evidence. Preserve third-party asset and package license notices and avoid claiming distribution rights or device certification.
+
+## Report — attempt 1 (2026-12-15T10:23:04.358Z)
+
+- Outcome: done — verified
+- Sessions: `01a27938-1499-7302-88a5-42520ff56d69` · cost $0.0870 (list price)
+- Reported status: done
+- Summary: Documented the normal and accelerated Axe Master review routes, casting controls, 29-point build, and stage-26 Continue procedure. Updated the Beastmaster reference with the retained Hound, six skills, twenty ranks and disabled third slot. Relative file links resolve, and the guide distinguishes observed results from automated checks while retaining review limitations. Only the two assigned documentation files were changed; licensing was preserved. Unity tests were not rerun for this documentation-only change.
+- Changed files: `README.md`, `Docs/Characters.md`
+- Commands run: `git status --short`, `git log --oneline -5`, `git diff --check`, `git diff -- README.md Docs/Characters.md`, `Python relative-link existence check`
+- Tests: 0 passed, 0 failed, 0 skipped
+- Commit message: docs: document Axe Master review route
+- Departure: {"source":"AGENTS.md","rule":"**The test loop, every task:**","where":"Documentation-only changes","why":"The Unity test loop was not run for this documentation-only task.","instead":"Checked the walkthrough against the recorded Editor review and authored assets, checked relative file links, and ran git diff --check.","must":true}
+- Verification round 0: passed
+- Switched the lane's worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 to task/01m9tw3n9jpp3q94td2b0nkdmz.
+- Context pack: ~11170 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions); convention files inlined: 0, by path: 3.
+- Commit `7a5dcdd776c3` on `phase/05-checkpoint-and-gameplay-review`: docs: document Axe Master review route.

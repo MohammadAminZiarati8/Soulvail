@@ -31,11 +31,14 @@ public sealed class PlaceListTests
     private const string ScenePath = "Assets/_Project/Scenes/Menu.unity";
     private const string EnglishPath = "Assets/_Project/Data/Localisation/English.asset";
     private const string JunglePath = "Assets/_Project/Data/Modes/Jungle.asset";
+    private const string SunscarPath = "Assets/_Project/Data/Modes/Sunscar.asset";
     private const string RangerPath = "Assets/_Project/Data/Characters/Ranger.asset";
+    private const string BeastmasterPath = "Assets/_Project/Data/Characters/Beastmaster.asset";
     private const string JungleArt = "Assets/_Project/Art/UI/Home/PlaceCard_Jungle.png";
     private const string SoonArt = "Assets/_Project/Art/UI/Home/PlaceCard_Soon.png";
 
     private static readonly ContentId Ranger = new ContentId("character.ranger");
+    private static readonly ContentId Beastmaster = new ContentId("character.beastmaster");
     private static readonly ContentId Jungle = new ContentId("mode.jungle");
     private static readonly ContentId Sunscar = new ContentId("mode.sunscar");
     private static readonly ContentId Unlisted = new ContentId("mode.unlisted");
@@ -209,11 +212,68 @@ public sealed class PlaceListTests
         Assert.That(tapped, Is.EqualTo(Sunscar));
         Assert.That(_profiles.Current.SelectedModeId, Is.EqualTo(Sunscar));
         Assert.That(_menu.SelectedMode, Is.EqualTo(Sunscar));
-        Assert.That(Field<TMP_Text>("_placeName").text, Is.EqualTo("Sunscar"));
+        Assert.That(Field<TMP_Text>("_placeName").text, Is.EqualTo("The Sunscar"));
         Assert.That(List().gameObject.activeSelf, Is.False);
         Assert.That(Field<TabBar>("_tabs").Current, Is.EqualTo(Tab.Play));
         Assert.That(_pending.IsSet, Is.False);
         Assert.That(_loader.Asked, Is.Empty);
+    }
+
+    [TestCase("")]
+    [TestCase(LocalisationSweepTests.PseudoLocale)]
+    public void CampaignCards_JungleClearOpensSunscarAndBothPicksKeepBeastmaster(string locale)
+    {
+        var english = AssetDatabase.LoadAssetAtPath<LocalizationTable>(EnglishPath);
+        var pseudo = AssetDatabase.LoadAssetAtPath<LocalizationTable>(LocalisationSweepTests.PseudoPath);
+        _words = new TableLocalizer(new[] { english, pseudo }, locale);
+        _catalog = Catalog(withSecond: true, withUnlisted: false);
+        _profiles.Adopt(PlayerProfile.Default.WithUnlocked(new[] { Beastmaster })
+            .WithBestStage(Jungle, 30).WithSelection(Beastmaster, Sunscar));
+        Enable(new PlaceLookBook(new Dictionary<ContentId, Sprite>
+        {
+            [Jungle] = AssetDatabase.LoadAssetAtPath<ModeDefinition>(JunglePath).Picture,
+            [Sunscar] = AssetDatabase.LoadAssetAtPath<ModeDefinition>(SunscarPath).Picture,
+        }));
+        OpenPlaces();
+
+        Assert.That(_menu.SelectedMode, Is.EqualTo(Jungle), "A stale selection cannot bypass the completion gate.");
+        Assert.That(List().Cards.Count, Is.EqualTo(3));
+        PlaceCardView jungle = List().Cards[0];
+        PlaceCardView sunscar = List().Cards[1];
+        PlaceCardView soon = List().Cards[2];
+        Assert.That(jungle.Id, Is.EqualTo(Jungle));
+        Assert.That(jungle.Border.color, Is.EqualTo(Palette.Player));
+        Assert.That(jungle.StatusLabel.text, Is.EqualTo(_words.Format(new LocKey("ui.places.best"), 30, 30)));
+        Assert.That(sunscar.Id, Is.EqualTo(Sunscar));
+        Assert.That(sunscar.State, Is.EqualTo(PlaceCardState.Locked));
+        Assert.That(sunscar.Border.gameObject.activeSelf, Is.False);
+        Assert.That(sunscar.StatusLabel.text, Is.EqualTo(_words.Format(new LocKey("ui.places.locked"),
+            _words.Get(_catalog.Mode(Jungle).NameKey))));
+        Assert.That(soon.TitleLabel.text, Is.EqualTo(_words.Get(new LocKey("ui.places.soon")).ToUpperInvariant()));
+        sunscar.Button.onClick.Invoke();
+        soon.Button.onClick.Invoke();
+        Assert.That(Field<TabBar>("_tabs").Current, Is.EqualTo(Tab.Places));
+        Assert.That(_menu.SelectedMode, Is.EqualTo(Jungle));
+
+        jungle.Button.onClick.Invoke();
+        Assert.That(_profiles.Current.SelectedCharacterId, Is.EqualTo(Beastmaster));
+        Assert.That(_profiles.Current.SelectedModeId, Is.EqualTo(Jungle));
+        _profiles.Adopt(_profiles.Current.WithFinished(Jungle).WithBestStage(Sunscar, 12));
+        OpenPlaces();
+        Assert.That(jungle.StatusLabel.text, Is.EqualTo(_words.Get(new LocKey("ui.places.finished"))));
+        Assert.That(sunscar.State, Is.EqualTo(PlaceCardState.Open));
+        Assert.That(sunscar.StatusLabel.text, Is.EqualTo(_words.Format(new LocKey("ui.places.best"), 12, 30)));
+        sunscar.Button.onClick.Invoke();
+        Assert.That(Field<TabBar>("_tabs").Current, Is.EqualTo(Tab.Play));
+        Assert.That(_menu.SelectedMode, Is.EqualTo(Sunscar));
+        Assert.That(_menu.SelectedCharacter, Is.EqualTo(Beastmaster));
+        Assert.That(_profiles.Current.SelectedCharacterId, Is.EqualTo(Beastmaster));
+        Assert.That(_profiles.Current.SelectedModeId, Is.EqualTo(Sunscar));
+        OpenPlaces();
+        Assert.That(jungle.Border.gameObject.activeSelf, Is.False);
+        Assert.That(sunscar.Border.gameObject.activeSelf, Is.True);
+        Assert.That(sunscar.Border.color, Is.EqualTo(Palette.Player));
+        Assert.That(sunscar.PickedBadge.activeSelf, Is.True);
     }
 
     [Test]
@@ -348,11 +408,12 @@ public sealed class PlaceListTests
 
     private void Enable(PlaceLookBook pictures = null)
     {
-        _menu.Construct(_pending, new SavedRun(), _loader, _words, _catalog, _profiles, new ClassSelectRoster(new[] { Ranger }), places: pictures);
+        var roster = new ClassSelectRoster(new[] { Ranger, Beastmaster });
+        _menu.Construct(_pending, new SavedRun(), _loader, _words, _catalog, _profiles, roster, places: pictures);
 
         typeof(MenuPresenter).GetMethod("OnEnable", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(_menu, null);
 
-        Field<ClassSelectPresenter>("_classSelect").Construct(_pending, _catalog, _loader, _words, _profiles, new ClassSelectRoster(new[] { Ranger }));
+        Field<ClassSelectPresenter>("_classSelect").Construct(_pending, _catalog, _loader, _words, _profiles, roster);
     }
 
     private void OpenPlaces() => Field<Button>("_placeCard").onClick.Invoke();
@@ -360,6 +421,7 @@ public sealed class PlaceListTests
     private static ContentCatalog Catalog(bool withSecond, bool withUnlisted)
     {
         var ranger = AssetDatabase.LoadAssetAtPath<CharacterDefinition>(RangerPath);
+        var beastmaster = AssetDatabase.LoadAssetAtPath<CharacterDefinition>(BeastmasterPath);
         var jungle = AssetDatabase.LoadAssetAtPath<ModeDefinition>(JunglePath).ToSpec();
         var enemies = new List<EnemySpec>();
 
@@ -372,7 +434,7 @@ public sealed class PlaceListTests
 
         if (withSecond)
         {
-            modes.Add(MakeMode(Sunscar, "mode.sunscar.name", unlockedBy: Jungle, isListed: true));
+            modes.Add(AssetDatabase.LoadAssetAtPath<ModeDefinition>(SunscarPath).ToSpec());
         }
 
         if (withUnlisted)
@@ -380,7 +442,7 @@ public sealed class PlaceListTests
             modes.Add(MakeMode(Unlisted, "mode.descent.name", unlockedBy: default, isListed: false));
         }
 
-        return new ContentCatalog(new[] { ranger.ToSpec() }, enemies, modes);
+        return new ContentCatalog(new[] { ranger.ToSpec(), beastmaster.ToSpec() }, enemies, modes);
     }
 
     private static ModeSpec MakeMode(ContentId id, string nameKey, ContentId unlockedBy, bool isListed) => new ModeSpec(

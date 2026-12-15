@@ -37,6 +37,8 @@ namespace Soulvail.Game.Presentation
         private static readonly LocKey SpaceHeadingKey = new LocKey("ui.hero.space");
         private static readonly LocKey DeedStageKey = new LocKey("ui.classselect.locked.deed");
         private static readonly LocKey DeedBossKey = new LocKey("ui.classselect.locked.deedBoss");
+        private static readonly LocKey JungleApexKey = new LocKey("ui.classselect.locked.jungleApex");
+        private static readonly ContentId Apex = new ContentId("boss.apex");
 
         [SerializeField] private HeroStripView _strip;
         [SerializeField] private RawImage _stagePreview;
@@ -102,7 +104,44 @@ namespace Soulvail.Game.Presentation
             }
 
             _inspected = Contains(shown, initialCharacter) ? initialCharacter : shown[0].Id;
+            LayoutLandscape();
             Redraw();
+        }
+
+        private void LayoutLandscape()
+        {
+            if (_strip == null || _stagePreview == null || _detailCard == null)
+            {
+                return;
+            }
+
+            // Stacking all three at full width leaves no height for the hero on a phone.
+            // Keep the strip above the stage and the authored lower card alongside them.
+            const float split = 0.42f;
+            const float bottom = 16f;
+            var strip = (RectTransform)_strip.transform;
+            strip.anchorMax = new Vector2(split, 1f);
+
+            var card = (RectTransform)_detailCard.transform;
+            card.anchorMin = new Vector2(split, 0f);
+            card.anchoredPosition = Vector2.up * (bottom + card.rect.height * 0.5f);
+            Button action = _detailCard.GetComponentInChildren<Button>(true);
+            if (action != null && action.transform is RectTransform button && button.rect.height < 48f)
+            {
+                button.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 48f);
+            }
+
+            float stageBottom = bottom;
+            if (_rotateHint != null && _rotateHint.transform is RectTransform hint)
+            {
+                hint.anchoredPosition = Vector2.down * (hint.rect.height * 0.5f);
+                stageBottom += hint.rect.height;
+            }
+
+            RectTransform stage = _stagePreview.rectTransform;
+            stage.anchorMax = strip.anchorMax;
+            stage.offsetMin = new Vector2(strip.offsetMin.x, stageBottom);
+            stage.offsetMax = new Vector2(strip.offsetMax.x, strip.offsetMin.y);
         }
 
         /// <summary>Hides the Heroes tab.</summary>
@@ -217,7 +256,7 @@ namespace Soulvail.Game.Presentation
 
             if (owned)
             {
-                if (_inspected == profile.SelectedCharacterId)
+                if (_inspected == MenuPresenter.PickedCharacter(_catalog, _roster, profile))
                 {
                     return;
                 }
@@ -236,6 +275,13 @@ namespace Soulvail.Game.Presentation
             }
 
             _unlocking = true;
+            if (profile.SelectedCharacterId == _inspected)
+            {
+                // Repair a stale locked pick before buying it, so Unlock cannot also select it.
+                _profile.Pick(MenuPresenter.PickedCharacter(_catalog, _roster, profile),
+                    MenuPresenter.PickedMode(_catalog, profile));
+            }
+
             _profile.Unlock(_inspected, _catalog);
             Redraw();
             Unlocked?.Invoke();
@@ -244,7 +290,7 @@ namespace Soulvail.Game.Presentation
         private void Redraw()
         {
             PlayerProfile profile = _profile.Current;
-            ContentId pickedId = profile.SelectedCharacterId;
+            ContentId pickedId = MenuPresenter.PickedCharacter(_catalog, _roster, profile);
             IReadOnlyList<CharacterSpec> shown = ShownCharacters();
 
             if (_strip != null)
@@ -267,7 +313,7 @@ namespace Soulvail.Game.Presentation
                         portrait,
                         look.Portrait != null,
                         owned,
-                        spec.Id == pickedId,
+                        owned && spec.Id == pickedId,
                         price);
                 }
 
@@ -406,6 +452,11 @@ namespace Soulvail.Game.Presentation
             if (unlock.DeedStage > 0)
             {
                 return _localizer is null ? DeedStageKey.ToString() : _localizer.Format(DeedStageKey, unlock.DeedStage);
+            }
+
+            if (unlock.DeedBossId == Apex)
+            {
+                return Localize(JungleApexKey);
             }
 
             if (unlock.DeedBossId.Value is not null

@@ -1,12 +1,12 @@
 # Project state — Soulvail
 
-Written by Auto Meta Harness at 2026-12-15T09:31:45.857Z on every state change; do not edit.
+Written by Auto Meta Harness at 2026-12-15T13:09:59.486Z on every state change; do not edit.
 
-- Status: running · 0% accepted, 95.8% built (0 accepted and 158 built of 165 weight)
-- Tasks: 47 done, 1 verifying, 2 pending
-- Current phase: 2 · Improve returning throws and ranked skill inspection (0%)
-- Active phases: 2 · Improve returning throws and ranked skill inspection
-- Departures from a rule: 2 in 2 task(s) (each task file's report names them)
+- Status: running · 13.6% accepted, 100% built (23 accepted and 169 built of 169 weight)
+- Tasks: 52 done
+- Current phase: every phase is finished
+- Active phases: none
+- Departures from a rule: 3 in 3 task(s), 1 from a rule stated as a must (each task file's report names them)
 
 ## Team
 
@@ -15,29 +15,26 @@ Written by Auto Meta Harness at 2026-12-15T09:31:45.857Z on every state change; 
 - ChatGPT 7: available
 - ChatGPT 8: available
 - ChatGPT 9: available
-- ChatGPT 10: away — budget (ChatGPT 10): limit hit: ChatGPT usage limit reached; paused until 2026-12-15T10:02:22.000Z
+- ChatGPT 10: available
 - ChatGPT 11: available
 - ChatGPT 12: available
 
 ## Looks
 
-- Phase 1: Establish the playable campaign and Editor baseline (round 1): no look could be made (no_preview); it is tried again
-- Phase 3: Make all six Axe Master skills playable (round 1): no look could be made (no_preview); it is tried again
-- Phase 4: Complete combat controls and visual feedback (round 1): no look could be made (no_preview); it is tried again
 - The way in and frame of “Unity Editor playtest” (round 1): no look could be made (no_preview); it is tried again
 - The way in and frame of “Soulvail campaign game” (round 1): no look could be made (no_preview); it is tried again
 
 ## Active lanes
 
-- Lane 0 (merging): Verify ranked tree inspection and landscape sizing (`01M9TW3N9JPP3Q94TD2B0NKDKX`) · session `starting` · since 2026-12-15T09:31:45.808Z · touches `Assets/_Project/Tests/Game/Presentation/RankedTreeLayoutTests.cs`, `Assets/_Project/Tests/Game/Presentation/RankedTreeLayoutTests.cs.meta`, `Assets/_Project/Tests/Game/Presentation/TreeScreenTests.cs`, `Assets/_Project/Tests/Game/Presentation/TreeFrameTests.cs`
+- none
 
 ## Last done
 
-- Profile repeated maximum-rank casts and transitions (2026-12-15T09:16:52.421Z)
-- Exercise the complete checkpoint journey in PlayMode (2026-12-15T08:25:01.339Z)
-- Verify repeated restores and existing roster compatibility (2026-12-15T07:59:03.161Z)
-- Verify pooled axe visuals and overlapping encounter cues (2026-12-15T07:42:58.927Z)
-- Verify the arc, Skills, hint and pause together (2026-12-15T07:20:01.838Z)
+- Fix the failed checks of phase/01-scaffold (2026-12-15T13:08:38.459Z)
+- Fix the failed checks of phase/01-scaffold (2026-12-15T13:02:38.395Z)
+- Document the local Axe Master review route (2026-12-15T10:23:03.398Z)
+- Review normal progression and the full build in Unity Editor (2026-12-15T10:20:39.621Z)
+- Verify ranked tree inspection and landscape sizing (2026-12-15T09:31:58.081Z)
 
 ## Next up
 
@@ -45,8 +42,11 @@ Written by Auto Meta Harness at 2026-12-15T09:31:45.857Z on every state change; 
 
 ## Blockers
 
-- none
+- pull_request: Phase 2 (Improve returning throws and ranked skill inspection): pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/212 merges by itself once its checks pass on this computer (GitHub's checks are turned off in Settings); nobody needs to merge it by hand
+- pull_request: Phase 3 (Make all six Axe Master skills playable): pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/209 waits until phase 2 (Improve returning throws and ranked skill inspection) is merged: pull requests merge in phase order; Auto Meta Harness merges it then; nobody needs to merge it by hand
+- pull_request: Phase 4 (Complete combat controls and visual feedback): pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/210 waits until phase 2 (Improve returning throws and ranked skill inspection) is merged: pull requests merge in phase order; Auto Meta Harness merges it then; nobody needs to merge it by hand
+- pull_request: Phase 5 (Verify continuation, balance and campaign completion): pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/211 waits until phase 2 (Improve returning throws and ranked skill inspection) is merged: pull requests merge in phase order; Auto Meta Harness merges it then; nobody needs to merge it by hand
 
 ## Budget
 
-ChatGPT 541.9M tokens this week, 5h 8% · week 86%
+ChatGPT 585.4M tokens this week, 5h 9% · week 86%

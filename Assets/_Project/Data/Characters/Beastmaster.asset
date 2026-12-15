@@ -110,9 +110,9 @@ MonoBehaviour:
   _boarPrefab: {fileID: 4272007423656460433, guid: de21702b64503ac4da2a6a74e147fe77, type: 3}
   _volleyNode: {fileID: 0}
   _emblem: {fileID: 0}
-  _spaceIcon: {fileID: 0}
-  _spaceNameKey: 
-  _spaceDescriptionKey: 
+  _spaceIcon: {fileID: 21300000, guid: 186a7659ce2d4a72afb2641e44c954bf, type: 3}
+  _spaceNameKey: character.beastmaster.space.name
+  _spaceDescriptionKey: character.beastmaster.space.description
   _portrait: {fileID: 21300000, guid: 57ccd1e75a8ea6e46b79365f81651948, type: 3}
-  _attackNameKey: 
-  _attackDescriptionKey: 
+  _attackNameKey: character.beastmaster.attack.name
+  _attackDescriptionKey: character.beastmaster.attack.description

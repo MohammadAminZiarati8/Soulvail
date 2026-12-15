@@ -262,6 +262,7 @@ namespace Soulvail.Game.Presentation
         private RectTransform[] _glyphs;
 
         /// <summary>The safe area's corners, reused by every layout.</summary>
+        private RectTransform _safeArea;
         private readonly Vector3[] _corners = new Vector3[4];
 
         /// <summary>True while this screen holds the pause — M3-09b and M3-09c's gate.</summary>
@@ -459,6 +460,13 @@ namespace Soulvail.Game.Presentation
         {
             RefreshIcon();
             RefreshPanel();
+
+            // The scrim covers the full screen. Its sibling safe area can move when
+            // the phone flips even if the canvas dimensions stay the same.
+            if (IsOpen && _safeArea != null && _safeArea.hasChanged)
+            {
+                LayOutColumn();
+            }
         }
 
         /// <summary>Raises the Menu pause and shows the panel. The icon's own handler.</summary>
@@ -562,12 +570,13 @@ namespace Soulvail.Game.Presentation
         /// </remarks>
         public void OpenSkills()
         {
-            if (!IsOpen || _quitting || _skillsScreen == null || _skillsScreen.IsOpen)
+            if (!IsOpen || _quitting || _skillsScreen == null || _skillsScreen.IsOpen ||
+                (_treeScreen != null && _treeScreen.IsOpen))
             {
                 return;
             }
 
-            _skillsScreen.Open();
+            _skillsScreen.Open(RefreshPanel);
 
             // Now rather than on the next Update, so the panel underneath cannot take a second tap
             // in the same EventSystem pass that opened the screen — the double-tap Quit already
@@ -605,7 +614,8 @@ namespace Soulvail.Game.Presentation
         /// </remarks>
         public void OpenTree()
         {
-            if (!IsOpen || _quitting || _treeScreen == null || _treeScreen.IsOpen)
+            if (!IsOpen || _quitting || _treeScreen == null || _treeScreen.IsOpen ||
+                (_skillsScreen != null && _skillsScreen.IsOpen))
             {
                 return;
             }
@@ -884,6 +894,11 @@ namespace Soulvail.Game.Presentation
 
         private void SetPanelInteractable(bool value)
         {
+            if (_panel != null && _panel.interactable != value)
+            {
+                _panel.interactable = value;
+            }
+
             if (_resume != null)
             {
                 _resume.interactable = value;
@@ -992,8 +1007,15 @@ namespace Soulvail.Game.Presentation
             // The frame's sides come out of the same safe width, so the stone stays inside it on a
             // 360 dp phone too (UI-09b rule 7); from 400 dp up the column is UI-08e's 320 dp.
             float width = Mathf.Min(safe.width - (2f * (ColumnSideDp + FrameSideDp) * px), ColumnMaxWidthDp * px);
-            float height = ButtonHeightDp * px;
-            float gap = ButtonGapDp * px;
+
+            // At 240 dp, reserve 192 dp for four targets, 6 dp for their gaps and
+            // 42 dp for the ribbon and stone edges. Expand to the full design at 356 dp.
+            float room = Mathf.InverseLerp(240f, 356f, safe.height / px);
+            float height = Mathf.Lerp(48f, ButtonHeightDp, room) * px;
+            float gap = Mathf.Lerp(2f, ButtonGapDp, room) * px;
+            float frameTop = Mathf.Lerp(18f, FrameTopDp, room) * px;
+            float frameBottom = Mathf.Lerp(8f, FrameBottomDp, room) * px;
+            float ribbon = Mathf.Lerp(32f, RibbonHeightDp, room) * px;
             int shown = 0;
 
             for (int i = 0; i < _column.Length; i++)
@@ -1006,6 +1028,7 @@ namespace Soulvail.Game.Presentation
 
             // From the panel's centre, which is where a centre-anchored button's position counts from.
             Vector2 centre = safe.center - panel.rect.center;
+            centre.y -= (frameTop + ribbon / 2f - frameBottom) / 2f;
             float span = (shown * height) + (Mathf.Max(shown - 1, 0) * gap);
             float y = centre.y + (span / 2f) - (height / 2f);
 
@@ -1040,19 +1063,14 @@ namespace Soulvail.Game.Presentation
             float top = centre.y + (span / 2f);
             float bottom = centre.y - (span / 2f);
 
-            LayOutFrame(centre.x, width, top, bottom, px);
+            LayOutFrame(centre.x, width, top + frameTop, bottom - frameBottom, ribbon, px);
         }
 
         /// <summary>
-        /// The stone round the shown buttons and the ribbon on its top edge (UI-09b rules 1, 2): the
-        /// frame <see cref="FrameSideDp"/> wider a side, <see cref="FrameTopDp"/> above the first
-        /// button and <see cref="FrameBottomDp"/> below the last.
+        /// The stone around the shown buttons, with the ribbon centred on its top edge.
         /// </summary>
-        private void LayOutFrame(float x, float width, float top, float bottom, float px)
+        private void LayOutFrame(float x, float width, float frameTop, float frameBottom, float ribbon, float px)
         {
-            float frameTop = top + (FrameTopDp * px);
-            float frameBottom = bottom - (FrameBottomDp * px);
-
             if (_frame != null)
             {
                 RectTransform rect = _frame.rectTransform;
@@ -1066,7 +1084,7 @@ namespace Soulvail.Game.Presentation
             {
                 RectTransform rect = _ribbon.rectTransform;
 
-                Centre(rect, new Vector2(width + (RibbonExtraDp * px), RibbonHeightDp * px), new Vector2(x, frameTop));
+                Centre(rect, new Vector2(width + (RibbonExtraDp * px), ribbon), new Vector2(x, frameTop));
                 _ribbon.type = Image.Type.Sliced;
                 HudLayout.FitSlices(_ribbon);
             }
@@ -1074,7 +1092,7 @@ namespace Soulvail.Game.Presentation
             if (_titleLabel != null)
             {
                 _titleLabel.enableAutoSizing = false;
-                _titleLabel.fontSize = TitleTextDp * px;
+                _titleLabel.fontSize = Mathf.Min(TitleTextDp * px, ribbon * 0.6f);
                 _titleLabel.color = Palette.HudText;
                 _titleLabel.alignment = TextAlignmentOptions.Center;
                 _titleLabel.textWrappingMode = TextWrappingModes.NoWrap;
@@ -1124,14 +1142,18 @@ namespace Soulvail.Game.Presentation
         /// <summary>The safe area's rect in <paramref name="space"/>'s local units, or its own rect without one.</summary>
         private Rect SafeRectIn(RectTransform space)
         {
-            var fitter = GetComponentInChildren<SafeAreaFitter>(true);
+            if (_safeArea == null)
+            {
+                _safeArea = GetComponentInChildren<SafeAreaFitter>(true)?.transform as RectTransform;
+            }
 
-            if (fitter == null || fitter.transform is not RectTransform safe)
+            if (_safeArea == null)
             {
                 return space.rect;
             }
 
-            safe.GetWorldCorners(_corners);
+            _safeArea.hasChanged = false;
+            _safeArea.GetWorldCorners(_corners);
 
             Vector3 min = space.InverseTransformPoint(_corners[0]);
             Vector3 max = space.InverseTransformPoint(_corners[2]);

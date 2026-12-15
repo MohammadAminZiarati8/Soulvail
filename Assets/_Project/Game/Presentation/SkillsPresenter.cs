@@ -5,6 +5,7 @@ using Soulvail.Core.Events;
 using Soulvail.Core.Ports;
 using Soulvail.Core.Run;
 using Soulvail.Game.Adapters;
+using Soulvail.Game.Authoring;
 using Soulvail.Game.Controls;
 using TMPro;
 using UnityEngine;
@@ -100,7 +101,7 @@ namespace Soulvail.Game.Presentation
         /// <summary>Dismisses CC §6.2's question without sending anything (rule 9).</summary>
         private static readonly LocKey CancelKey = new LocKey("ui.skills.cancel");
 
-        /// <summary>CC §6.2's question itself, over the four current occupants.</summary>
+        /// <summary>CC §6.2's question itself, over the six current occupants.</summary>
         private static readonly LocKey SlotsFullKey = new LocKey("ui.skills.slotsFull");
 
         [Tooltip("The row every list entry is cloned from, and never shown itself. Twelve clones " +
@@ -122,8 +123,9 @@ namespace Soulvail.Game.Presentation
         [Tooltip("CC §6.2's \"Manual slots full — which skill goes back to auto?\". Modal within " +
                  "this screen and holding no pause of its own (rule 10).")]
         [SerializeField] private GameObject _prompt;
+        [SerializeField] private ScrollRect _promptScroll;
 
-        [Tooltip("The four current occupants, in thumb order. Flipping one back to Auto is how " +
+        [Tooltip("The six current occupants, in thumb order. Flipping one back to Auto is how " +
                  "the player answers the question.")]
         [SerializeField] private SkillRow[] _promptRows = new SkillRow[SkillRunner.MaxManualSlots];
 
@@ -135,7 +137,7 @@ namespace Soulvail.Game.Presentation
                  "inactive, which is deliberate: see the note in Start (M3-14c).")]
         [SerializeField] private TMP_Text _promptCancelLabel;
 
-        [Tooltip("CC §6.2's question itself: \"All four slots are full. Which goes back to Auto?\" " +
+        [Tooltip("CC §6.2's question itself: \"All six slots are full. Which goes back to Auto?\" " +
                  "Written from ui.skills.slotsFull in Start, under the inactive prompt.")]
         [SerializeField] private TMP_Text _slotsFullLabel;
 
@@ -148,6 +150,8 @@ namespace Soulvail.Game.Presentation
         private IRunSession _session;
         private IPlayerCommands _commands;
         private ContentCatalog _catalog;
+        private SkillIconBook _icons;
+        private Action _onClosed;
 
         /// <summary>What a node is called. Handed to each pooled cell on its Show (M3-14a rule 11).</summary>
         private ILocalizer _localizer;
@@ -167,7 +171,7 @@ namespace Soulvail.Game.Presentation
 
         /// <summary>
         /// The skill waiting on the prompt's answer — the one the player asked to make Manual when
-        /// all four slots were full.
+        /// all six slots were full.
         /// </summary>
         private ContentId _requested;
 
@@ -190,16 +194,19 @@ namespace Soulvail.Game.Presentation
         /// on <c>SkillRow.Show</c>, because a row is a pooled clone nothing injects individually
         /// (M3-14a rule 11).
         /// </param>
+        /// <param name="icons">Root sprites and tints from Boot.</param>
         [Inject]
         public void Construct(
             IRunSession session,
             IPlayerCommands commands,
             DomainEventHub hub,
             ContentCatalog catalog,
-            ILocalizer localizer)
+            ILocalizer localizer,
+            SkillIconBook icons = null)
         {
             _session = session ?? throw new ArgumentNullException(nameof(session));
             _commands = commands ?? throw new ArgumentNullException(nameof(commands));
+            _icons = icons;
             _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
             _localizer = localizer ?? throw new ArgumentNullException(nameof(localizer));
 
@@ -246,8 +253,8 @@ namespace Soulvail.Game.Presentation
                 throw new MissingReferenceException(
                     $"{nameof(SkillsPresenter)} has no prompt or no prompt rows assigned. CC §6.2's " +
                     "\"which skill goes back to auto?\" is mandatory rather than optional — core " +
-                    "refuses the fifth manual skill with a throw (M3-07a rule 2), so without this " +
-                    "the fifth switch is an unhandled exception inside a UI callback.");
+                    "refuses the seventh manual skill with a throw (M3-07a rule 2), so without this " +
+                    "the seventh switch is an unhandled exception inside a UI callback.");
             }
 
             if (_session is null)
@@ -291,6 +298,9 @@ namespace Soulvail.Game.Presentation
         {
             _switchedSubscription?.Dispose();
             _switchedSubscription = null;
+            _onClosed = null;
+            ClearRows(_promptRows);
+            ClearRows(_rows);
 
             Unwire(_close, Close);
             Unwire(_promptCancel, Cancel);
@@ -306,13 +316,21 @@ namespace Soulvail.Game.Presentation
         /// game would be a legible thing to want (M3-10 may), and refusing it here would be this
         /// file deciding that for a task that has not been written.
         /// </remarks>
-        public void Open()
+        public void Open() => Open(null);
+
+        internal void Open(Action onClosed)
         {
             if (_session is null || _session.State is null)
             {
                 // A screen in a scene where no run has begun, which is a workflow rather than a
                 // fault — HudPresenter's argument, reached by pressing Play with the Run scene open.
                 return;
+            }
+
+            if (!IsOpen)
+            {
+                _onClosed = onClosed;
+                ResetScroll(_scroll);
             }
 
             Draw();
@@ -332,6 +350,27 @@ namespace Soulvail.Game.Presentation
         {
             HidePrompt();
             HideScreen();
+            ClearRows(_rows);
+
+            Action closed = _onClosed;
+            _onClosed = null;
+            closed?.Invoke();
+        }
+
+        private static void ClearRows(SkillRow[] rows)
+        {
+            if (rows is null)
+            {
+                return;
+            }
+
+            foreach (SkillRow row in rows)
+            {
+                if (row != null && row.IsShown)
+                {
+                    row.Hide();
+                }
+            }
         }
 
         /// <summary>
@@ -340,9 +379,9 @@ namespace Soulvail.Game.Presentation
         /// <remarks>
         /// <para>
         /// <b>The full-slots question is asked here and it is the whole of M3-07a rule 2's other
-        /// half</b> (rule 9). <c>SkillRunner.SetAutoCast</c> refuses a fifth manual skill with an
+        /// half</b> (rule 9). <c>SkillRunner.SetAutoCast</c> refuses a seventh manual skill with an
         /// <c>InvalidOperationException</c>, so the count is read <em>before</em> the command and
-        /// the prompt is shown <em>instead of</em> sending it. Core never sees a fifth request, its
+        /// the prompt is shown <em>instead of</em> sending it. Core never sees a seventh request, its
         /// throw stays unreachable in a live build, and it stays loud for the caller that forgets to
         /// ask — the bargain <c>SpendLevelUp</c> and <c>ChooseOffer</c> already make.
         /// </para>
@@ -356,7 +395,7 @@ namespace Soulvail.Game.Presentation
         {
             RunState state = _session?.State;
 
-            if (state is null || IsPromptUp)
+            if (state is null || !IsOpen || IsPromptUp)
             {
                 return;
             }
@@ -424,28 +463,34 @@ namespace Soulvail.Game.Presentation
             HidePrompt();
 
             // The redraw is what restores the switch. It is painted from core, which never heard
-            // about the tap, so the fifth skill comes back Auto with no slot — and SkillRow's own
-            // paint latch is what stops that assignment sending the command this method refused.
+            // about the tap, so the seventh skill comes back Auto with no slot.
             Draw();
         }
 
         /// <summary>
-        /// Something moved: repaint the list from core (rule 5).
+        /// Update just the affected switch, preserving the scroll position.
         /// </summary>
         /// <remarks>
         /// Guarded on the screen being up rather than drawing unconditionally, because the event is
-        /// published by every <c>SetAutoCast</c> in the run — M3-10's four buttons will send them
+        /// published by every <c>SetAutoCast</c> in the run — M3-10's six buttons will send them
         /// too — and repainting twelve hidden rows for a screen nobody is looking at is work rule 4
         /// exists to refuse.
         /// </remarks>
         private void OnAutoCastChanged(SkillAutoCastChanged evt)
         {
-            if (!IsOpen)
+            if (!IsOpen || _rows is null)
             {
                 return;
             }
 
-            Draw();
+            foreach (SkillRow row in _rows)
+            {
+                if (row != null && row.SkillId == evt.SkillId)
+                {
+                    row.SetMode(evt.IsAuto, evt.Slot, _localizer);
+                    break;
+                }
+            }
         }
 
         /// <summary>
@@ -489,10 +534,11 @@ namespace Soulvail.Game.Presentation
                     state.IsAutoCast(id),
                     SlotOf(state, id),
                     _localizer,
-                    OnRowSwitched);
+                    OnRowSwitched,
+                    _icons);
             }
 
-            Layout(drawn);
+            Layout();
 
             if (_emptyLabel != null)
             {
@@ -508,7 +554,7 @@ namespace Soulvail.Game.Presentation
         }
 
         /// <summary>
-        /// CC §6.2's question, over the four current occupants.
+        /// CC §6.2's question, over the six current occupants.
         /// </summary>
         /// <remarks>
         /// <b>Modal within the screen and holding no pause of its own</b> (rule 10): the list's
@@ -558,6 +604,8 @@ namespace Soulvail.Game.Presentation
             }
 
             _prompt.SetActive(true);
+            ResetScroll(_promptScroll);
+            Layout();
 
             SetListInteractable(false);
         }
@@ -566,16 +614,7 @@ namespace Soulvail.Game.Presentation
         {
             _requested = default;
 
-            if (_promptRows is not null)
-            {
-                for (int i = 0; i < _promptRows.Length; i++)
-                {
-                    if (_promptRows[i] != null)
-                    {
-                        _promptRows[i].Hide();
-                    }
-                }
-            }
+            ClearRows(_promptRows);
 
             if (_prompt != null)
             {
@@ -585,9 +624,6 @@ namespace Soulvail.Game.Presentation
             SetListInteractable(true);
         }
 
-        /// <summary>
-        /// Builds the pool on first open — <c>MaxActives</c> rows under the scroll's content.
-        /// </summary>
         /// <summary>
         /// Draws <paramref name="key"/> onto <paramref name="label"/>, if both are there (M3-14c).
         /// </summary>
@@ -613,6 +649,7 @@ namespace Soulvail.Game.Presentation
             label.text = _localizer is null ? key.ToString() : _localizer.Get(key);
         }
 
+        /// <summary>Build the pool on first open under the scroll content.</summary>
         private void EnsureRows()
         {
             if (_rows is not null)
@@ -645,67 +682,115 @@ namespace Soulvail.Game.Presentation
             }
         }
 
-        /// <summary>
-        /// Stacks <paramref name="count"/> rows down the content rect in dp and sizes it to them
-        /// (rule 7).
-        /// </summary>
-        /// <remarks>
-        /// <para>
-        /// Here rather than in the prefab for <c>HudPresenter.Place</c>'s two reasons: a
-        /// Scale-With-Screen-Size canvas measures in reference pixels, so a 56 dp row authored as 56
-        /// of those is a different physical height on every phone; and twelve rects that have to
-        /// agree about where each other are is twelve chances to overlap if each does its own
-        /// arithmetic.
-        /// </para>
-        /// <para>
-        /// <b>A non-finite or non-positive dp field leaves the prefab's authored layout alone</b>
-        /// rather than writing it through — <c>LevelUpPresenter.Place</c>'s and
-        /// <c>PausePresenter.Place</c>'s paragraph, and the same failure: a NaN reaching
-        /// <c>sizeDelta</c> is a <c>RectTransform</c> that never renders again, which here is a list
-        /// of skills that exists and cannot be seen.
-        /// </para>
-        /// </remarks>
-        private void Layout(int count)
+        private void OnRectTransformDimensionsChange()
+        {
+            if (IsOpen)
+            {
+                Layout();
+            }
+        }
+
+        private static void ResetScroll(ScrollRect scroll)
+        {
+            if (scroll != null && scroll.content != null)
+            {
+                scroll.StopMovement();
+                scroll.content.anchoredPosition = Vector2.zero;
+            }
+        }
+
+        private void Layout()
         {
             if (_rows is null || !IsUsableHeight(_rowHeightDp))
             {
                 return;
             }
 
-            float rowPx = _rowHeightDp * PixelsPerDp();
+            float px = PixelsPerDp();
+            LayoutList(_scroll, _rows, _close, _closeLabel, px);
 
-            for (int i = 0; i < _rows.Length; i++)
+            if (_emptyLabel != null)
             {
-                if (_rows[i] == null || _rows[i].transform is not RectTransform rect)
+                RectTransform empty = _emptyLabel.rectTransform;
+                empty.anchorMin = Vector2.zero;
+                empty.anchorMax = Vector2.one;
+                empty.offsetMin = new Vector2(12f, 8f) * px;
+                empty.offsetMax = new Vector2(-12f, -64f) * px;
+                _emptyLabel.fontSize = 18f * px;
+            }
+
+            if (IsPromptUp)
+            {
+                LayoutList(_promptScroll, _promptRows, _promptCancel, _promptCancelLabel, px);
+            }
+        }
+
+        // Both lists live inside their own safe area. Only the rows scroll.
+        private void LayoutList(ScrollRect scroll, SkillRow[] rows, Button exit, TMP_Text label, float px)
+        {
+            if (scroll == null || scroll.content == null)
+            {
+                return;
+            }
+
+            var list = (RectTransform)scroll.transform;
+            float safeWidth = ((RectTransform)list.parent).rect.width;
+            float inset = Mathf.Max(12f * px, (safeWidth - 680f * px) / 2f);
+            list.offsetMin = new Vector2(inset, 8f * px);
+            list.offsetMax = new Vector2(-inset, -64f * px);
+
+            if (exit != null)
+            {
+                var rect = (RectTransform)exit.transform;
+                rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
+                rect.sizeDelta = new Vector2(112f, 48f) * px;
+                rect.anchoredPosition = new Vector2(-inset, -8f * px);
+                HudLayout.FitSlices(exit.targetGraphic as Image);
+            }
+
+            if (label != null)
+            {
+                label.fontSize = 17f * px;
+                label.color = Palette.HudText;
+            }
+
+            if (scroll == _promptScroll && _slotsFullLabel != null)
+            {
+                var question = _slotsFullLabel.rectTransform;
+                question.anchorMin = Vector2.up;
+                question.anchorMax = Vector2.one;
+                question.offsetMin = new Vector2(inset, -60f * px);
+                question.offsetMax = new Vector2(-inset - 120f * px, -4f * px);
+                _slotsFullLabel.fontSize = 15f * px;
+            }
+
+            float offset = 0f;
+            float width = scroll.content.rect.width;
+            foreach (SkillRow row in rows)
+            {
+                if (row == null || !row.IsShown)
                 {
                     continue;
                 }
 
-                // Anchored across the top of the content and hung downwards, so the list grows
-                // down from row 0 whatever the content's width turns out to be.
-                rect.anchorMin = new Vector2(0f, 1f);
-                rect.anchorMax = new Vector2(1f, 1f);
+                float height = row.Layout(width, _rowHeightDp * px, px);
+                var rect = (RectTransform)row.transform;
+                rect.anchorMin = Vector2.up;
+                rect.anchorMax = Vector2.one;
                 rect.pivot = new Vector2(0.5f, 1f);
-                rect.sizeDelta = new Vector2(0f, rowPx);
-                rect.anchoredPosition = new Vector2(0f, -i * rowPx);
+                rect.sizeDelta = new Vector2(0f, height);
+                rect.anchoredPosition = new Vector2(0f, -offset);
+                offset += height;
             }
 
-            if (_scroll != null && _scroll.content != null)
-            {
-                // The whole list's height, which is what makes the twelfth row reachable and the
-                // sixth visible at all: a content rect left at the viewport's height would clip
-                // every row past it with nothing to scroll (rule 7).
-                Vector2 size = _scroll.content.sizeDelta;
-
-                _scroll.content.sizeDelta = new Vector2(size.x, count * rowPx);
-            }
+            scroll.content.sizeDelta = new Vector2(0f, offset);
         }
 
-        /// <summary>Which of CC §6.2's four slots holds <paramref name="id"/>, or −1 for none.</summary>
+        /// <summary>Which of CC §6.2's six slots holds <paramref name="id"/>, or −1 for none.</summary>
         /// <remarks>
-        /// A scan of four rather than a read off the runner, because <c>RunState</c> exposes the
+        /// A scan of six rather than a read off the runner, because <c>RunState</c> exposes the
         /// slot table by position and never by skill — which is the right way round for M3-10's
-        /// buttons and one loop of four for this screen (AR §18.2).
+        /// buttons and one loop of six for this screen (AR §18.2).
         /// </remarks>
         private static int SlotOf(RunState state, ContentId id)
         {

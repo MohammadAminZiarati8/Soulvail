@@ -119,7 +119,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
     private TrapSystem _traps;
 
     /// <summary>
-    /// This run's simulated seconds, for the one handler that needs them. See
+    /// This run's simulated seconds, shared by handlers that need them. See
     /// <see cref="SimulatedClock"/> for why it exists at all rather than being a parameter.
     /// </summary>
     private SimulatedClock _clock;
@@ -553,10 +553,6 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // (ADR-0009). M3-03's tree below is the first thing in a live run to call Apply — until it
         // existed this was a table that was built, filled and never read.
         var playerStats = new PlayerStats(combat, motor, progression);
-        if (character.Weapon.Kind == WeaponKind.ReturningAxe)
-        {
-            combat.Axes = new AxeSystem(_events, playerStats, character.Weapon);
-        }
         var effects = new EffectRegistry();
 
         // **GD §10's meter, one per run and never null** (M6-04). A second Start must not inherit
@@ -660,6 +656,15 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // (M3-11a-ii, correction 2).
         _clock = new SimulatedClock();
         _timed = new TimedEffects(effects);
+        var status = new StatusBoard();
+        if (character.Weapon.Kind == WeaponKind.ReturningAxe)
+        {
+            combat.AxeMaster = new AxeMasterCombat(character, combat, playerStats, enemies, effects,
+                _clock, _timed, status, _events, _intents)
+            {
+                InPassage = plan is not null,
+            };
+        }
 
         effects.Register<GrantShield>(
             new GrantShieldHandler(combat.Health, _timed, _clock, _events));
@@ -962,6 +967,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             veilrot,
             shop,
             ordeals,
+            status,
             mode.HasSanctum,
             pets);
 
@@ -1153,7 +1159,9 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
 
             combat.Health.Restore(resumed.PlayerHp, resumed.PlayerShield);
 
+            // Commands can cast before the first snapshot advances time.
             State.Time = resumed.RunTime;
+            _clock.Now = State.Time;
         }
 
         // Published before IsRunning flips, so a handler that reads the session from inside this
@@ -1343,6 +1351,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         State.Skills.PrepareVolley(State.Time);
         // Age existing statuses before combat can open a fresh roll guard.
         State.Status.Tick(snapshot.Dt);
+        State.Combat.AxeMaster?.BeginStep();
         State.Combat.Tick(
             snapshot.Dt,
             State.Time,
@@ -1379,8 +1388,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             State.Projectiles.Fire(shot, State.Time);
         }
 
-        State.Combat.Axes?.Tick(snapshot.Dt, State.Time, snapshot.PlayerPosition, State.Combat, State.Enemies,
-            snapshot.TraceCover);
+        State.Combat.AxeMaster?.Tick(snapshot);
         _shades.Tick(State.Time, State.Enemies, State.Combat);
 
         // **After combat and before the enemy behaviours — which puts it above the projectile step
@@ -1400,6 +1408,11 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // mechanic rather than a lag to fix.
         //
         // At most one cast per tick, and the walk stops on it (rule 6).
+        if (State.Combat.AxeMaster is not null && State.OwnedActiveCount > 0)
+        {
+            State.Combat.RefreshAxeEligibility(State.Enemies.Registry.Alive);
+        }
+
         State.Combat.Blackboard.MarkedInPounceReach = State.Pets?.CountMarkedInPounceReach(State.Enemies) ?? 0;
         State.Combat.Blackboard.MarkedEnemies = _hawk.CountMarkedEnemies(
             State.PlayerPosition, State.Enemies, State.Combat.Weapon.Range.Value);
@@ -1641,11 +1654,16 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             StagePhase phaseBefore = _flow.Phase;
 
             _flow.Tick(State.Time, snapshot, _random.Spawn);
+            if (State.Combat.AxeMaster is AxeMasterCombat axes)
+            {
+                axes.InPassage = _flow.Phase != StagePhase.Waves;
+            }
+
             bool stageCleared = phaseBefore != StagePhase.Clear && _flow.Phase == StagePhase.Clear;
             if (stageCleared || (phaseBefore != StagePhase.Transition && _flow.Phase == StagePhase.Transition))
             {
                 State.Projectiles.ClearRicochets();
-                State.Combat.Axes?.Clear();
+                State.Combat.AxeMaster?.Clear();
                 _whirlwind.Clear();
                 _shades.Clear();
                 State.Combat.ResetDecoy();
@@ -1666,7 +1684,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             {
                 _hawk.Clear();
                 State.Projectiles.ClearRicochets();
-                State.Combat.Axes?.Clear();
+                State.Combat.AxeMaster?.Clear();
                 _whirlwind.Clear();
                 _shades.Clear();
                 State.Combat.EndStormRun();
@@ -2300,6 +2318,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         _whirlwind.Clear();
         _shades.Clear();
         _hawk.Clear();
+        State.Combat.AxeMaster?.Clear();
         State.Combat.EndStormRun();
         State.Combat.ClearEchoes();
         State.Combat.ResetDecoy();
@@ -2321,7 +2340,6 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // And the shots that were still in the air, silently again. A bolt that landed on an ended
         // run would hurt a corpse and publish an impact into a scope that is being torn down.
         State.Projectiles.Clear();
-        State.Combat.Axes?.Clear();
 
         // And whatever a cast was still holding — forgotten rather than taken back, for the same
         // sentence: there is nothing left to take it off, and an expiry announced here would reach a

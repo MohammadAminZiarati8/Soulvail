@@ -88,7 +88,7 @@ public sealed class AxeSystem
     private readonly int[] _hitCounts = new int[Capacity];
     private int _count;
     private int _nextId;
-    private int _carryLimit;
+    private WhirlingAxesHandler _whirl;
 
     public AxeSystem(IDomainEvents events, PlayerStats stats, WeaponSpec weapon, Action<float> onAxeKill = null,
         IIntentSink intents = null)
@@ -113,11 +113,13 @@ public sealed class AxeSystem
         }
 
         Clear();
-        _carry.Changed += OnCarryChanged;
     }
 
     public AxeHitResolver HitResolver { get; }
-    public int InHand { get; private set; }
+    public bool IsWhirling => _whirl != null;
+
+    /// <summary>Axes available for ordinary throws. The spin reserves the entire carry.</summary>
+    public int InHand => IsWhirling ? 0 : Math.Max(0, CarryLimit(_carry.Value) - _count);
     public ReadOnlySpan<Axe> InFlight => _axes.AsSpan(0, _count);
 
     /// <summary>
@@ -155,7 +157,7 @@ public sealed class AxeSystem
     /// <returns>How many axes left the hand.</returns>
     public int TryThrowPair(Vector3 hand, Vector3 toward, float damage, float now)
     {
-        if (_count != 0 || InHand != _carryLimit || InHand == 0)
+        if (_count != 0 || InHand == 0)
         {
             return 0;
         }
@@ -163,7 +165,7 @@ public sealed class AxeSystem
         Vector3 offset = toward - hand;
         offset.Y = 0f;
         Vector3 aim = Flat(offset);
-        if (_carryLimit == 1)
+        if (InHand == 1)
         {
             Launch(hand, aim, damage);
             return 1;
@@ -211,7 +213,6 @@ public sealed class AxeSystem
                 if (Vector3.DistanceSquared(end, hand) <= CatchRadius * CatchRadius)
                 {
                     Remove(i);
-                    InHand = Math.Min(_carryLimit, InHand + 1);
                     _events.Publish(new AxeCaught(axe.Id));
                     continue;
                 }
@@ -225,6 +226,7 @@ public sealed class AxeSystem
 
     public void Clear()
     {
+        _whirl?.Clear();
         Recall();
         _splitter.Clear();
     }
@@ -233,9 +235,22 @@ public sealed class AxeSystem
     public void Recall()
     {
         _count = 0;
-        _carryLimit = CarryLimit(_carry.Value);
-        InHand = _carryLimit;
     }
+
+    internal void ReserveForWhirl(WhirlingAxesHandler owner)
+    {
+        _whirl = owner;
+        int recalled = _count;
+        Recall();
+        // Recall drops the live span. The reserved hands prevent reusing its slots while
+        // we retire only the IDs that still had a view, without running a catch sweep.
+        for (int i = 0; i < recalled; i++)
+        {
+            _events.Publish(new AxeCaught(_axes[i].Id));
+        }
+    }
+
+    internal void ReleaseWhirl() => _whirl = null;
 
     private static Vector3 MoveTowards(Vector3 from, Vector3 goal, float step)
     {
@@ -378,13 +393,6 @@ public sealed class AxeSystem
         _hitIds[_count] = freed;
     }
 
-    private void OnCarryChanged(Stat stat)
-    {
-        int carry = CarryLimit(stat.Value);
-        InHand = Math.Max(0, InHand + carry - _carryLimit);
-        _carryLimit = carry;
-    }
-
     private void Launch(Vector3 hand, Vector3 direction, float damage, bool isHeavy = false, float multiplier = 1f)
     {
         Vector3 turnPoint = hand + (direction * MathF.Max(0f, _range.Value));
@@ -393,7 +401,6 @@ public sealed class AxeSystem
         _hovers[_count] = new HoverState(_hoverSeconds.Value, _hoverHits.Value);
         _hitCounts[_count] = 0;
         _count++;
-        InHand--;
         _events.Publish(new AxeThrown(id, hand, turnPoint, isHeavy));
     }
 

@@ -14,6 +14,11 @@ namespace Soulvail.Game.Authoring
         [SerializeField] private Prop[] _props = Array.Empty<Prop>();
         [SerializeField] private Color _bowTint = Color.clear;
         [SerializeField] private Color _arrowTrailTint = Color.clear;
+        [Tooltip("One-handed axe with the original atlas in slot zero and the blade bevel in slot one.")]
+        [SerializeField] private Mesh _axeMesh;
+        [SerializeField] private Material _axeEdge;
+        [SerializeField] private Material _axeSpinTrail;
+        [SerializeField, Range(0f, 0.15f)] private float _axeSpinSeconds;
 
         public IReadOnlyList<MaterialSwap> Materials => _materials;
         public IReadOnlyList<MaterialSwap> PetMaterials => _petMaterials;
@@ -21,6 +26,11 @@ namespace Soulvail.Game.Authoring
         /// <summary>Alpha zero leaves the bow alone; tinted material slots opt in below.</summary>
         public Color BowTint => _bowTint;
         public Color ArrowTrailTint => _arrowTrailTint;
+        public Mesh AxeMesh => _axeMesh;
+        public Material AxeEdge => _axeEdge;
+        public Material AxeSpinTrail => _axeSpinTrail;
+        public float AxeSpinSeconds => _axeSpinSeconds;
+        public bool HasAxeEdge => _axeMesh != null && _axeEdge != null;
 
         [Serializable]
         public sealed class MaterialSwap

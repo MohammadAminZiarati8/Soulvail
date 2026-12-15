@@ -88,6 +88,9 @@ public sealed class PlayerCombat
     /// </summary>
     private const float WeaponRadius = 8f;
 
+    // Whirling Axes can trigger before enemies enter its 2 m hit radius (CH §3.7).
+    private const float WhirlingAxesTriggerRadius = 2.5f;
+
     /// <summary>
     /// How far the shield fraction must drift from the last reported value before another
     /// <see cref="PlayerShieldChanged"/> is worth publishing. See that event's remarks: at CC §7's
@@ -180,6 +183,7 @@ public sealed class PlayerCombat
     /// </remarks>
     private readonly WeaponSpec _weaponSpec;
     internal AxeSystem Axes { get; set; }
+    internal AxeMasterCombat AxeMaster { get; set; }
     internal int BaseAxeCarry => _weaponSpec.AxeCarry;
 
     /// <summary>
@@ -2074,6 +2078,12 @@ public sealed class PlayerCombat
         ReadOnlySpan<EnemyAgent> enemies,
         float rateMultiplier)
     {
+        if (Axes?.IsWhirling == true || AxeMaster?.InPassage == true)
+        {
+            CancelAxeDraw();
+            return;
+        }
+
         // RS-03a rule 3: a draw the player moved out of is dropped before it can loose anything.
         // Only a draw — see _swingLanded for why a swing whose shot has left keeps its cadence.
         if (IsHoldingFire && Weapon.IsSwinging && !_swingLanded)
@@ -2139,6 +2149,23 @@ public sealed class PlayerCombat
                 throw new InvalidOperationException(
                     $"The weapon's kind is {_weaponSpec.Kind}, which PlayerCombat cannot throw. "
                         + "WeaponSpec is meant to have refused it.");
+        }
+    }
+
+    internal void ClearAxes()
+    {
+        // Enemy ids are reused in the next arena. The Hound must not inherit a throw target.
+        LastThrowTargetId = 0;
+        CancelAxeDraw();
+        Axes.Clear();
+    }
+
+    // Abandon an unreleased draw. An already launched pair keeps its original next-swing deadline.
+    private void CancelAxeDraw()
+    {
+        if (Weapon.IsSwinging && !_swingLanded)
+        {
+            Weapon.Reset();
         }
     }
 
@@ -2689,6 +2716,8 @@ public sealed class PlayerCombat
         int within6 = 0;
         int within8 = 0;
         int inRange = 0;
+        Blackboard.EligibleEnemiesInAxeRange = 0;
+        Blackboard.EligibleEnemiesWithin2_5m = 0;
         float nearest = float.PositiveInfinity;
 
         for (int i = 0; i < count; i++)
@@ -2706,9 +2735,7 @@ public sealed class PlayerCombat
             float distance = candidate.Distance;
             nearest = MathF.Min(nearest, distance);
 
-            // Three independent tests rather than nested bands, because the three radii are
-            // authored separately and the widest is a per-class number: nesting them would encode
-            // an ordering that a class with an 8 m acquire range would break.
+            // Each radius is independent of the others, including the live axe reach.
             if (distance <= CloseRadius)
             {
                 within6++;
@@ -2719,9 +2746,17 @@ public sealed class PlayerCombat
                 within8++;
             }
 
-            if (axes?.Contains(distance) ?? distance <= _targeting.AcquireRange)
+            bool inAcquireRange = axes?.Contains(distance) ?? distance <= _targeting.AcquireRange;
+            if (inAcquireRange)
             {
                 inRange++;
+            }
+
+            // BuildCandidates already checked visibility and cover. Only the new counts
+            // require a vulnerable target, so protected enemies still count as living threats.
+            if (candidate.IsVulnerable)
+            {
+                CountEligible(distance, axes.HasValue && inAcquireRange);
             }
         }
 
@@ -2732,7 +2767,7 @@ public sealed class PlayerCombat
         Blackboard.EnemiesInAcquireRange = inRange;
         Blackboard.NearestEnemyDistance = nearest;
 
-        // The fourth count, and the only one that is not about enemies (M5-06a rule 6). Written in
+        // The minion count (M5-06a rule 6). Written in
         // this block rather than by the army itself — the way ProjectileSystem writes
         // IncomingProjectiles — because the army ticks *below* this step: a system that wrote its
         // own count would leave a class with no army writing nothing at all, and the field would
@@ -2754,6 +2789,35 @@ public sealed class PlayerCombat
         Blackboard.PlayerPosition = playerPosition;
 
         // Veilrot and IncomingProjectiles are deliberately untouched — see CombatBlackboard.
+    }
+
+    // Target selection has already run. Earlier hits can kill or protect candidates before Auto.
+    internal void RefreshAxeEligibility(ReadOnlySpan<EnemyAgent> enemies)
+    {
+        Blackboard.EligibleEnemiesInAxeRange = 0;
+        Blackboard.EligibleEnemiesWithin2_5m = 0;
+        var reach = new AxeTargeting(Weapon.Range.Value);
+        foreach (EnemyAgent enemy in enemies)
+        {
+            if (enemy.IsAlive && enemy.IsVulnerable && AxeTargeting.IsVisible(enemy))
+            {
+                float distance = AxeTargeting.DistanceXZ(Blackboard.PlayerPosition, enemy.Position);
+                CountEligible(distance, reach.Contains(distance));
+            }
+        }
+    }
+
+    private void CountEligible(float distance, bool inAxeRange)
+    {
+        if (inAxeRange)
+        {
+            Blackboard.EligibleEnemiesInAxeRange++;
+        }
+
+        if (distance <= WhirlingAxesTriggerRadius)
+        {
+            Blackboard.EligibleEnemiesWithin2_5m++;
+        }
     }
 
     /// <summary>Rule 3: a unit XZ direction to the current target, or null.</summary>

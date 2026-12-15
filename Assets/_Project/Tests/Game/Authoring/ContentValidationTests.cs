@@ -106,7 +106,7 @@ public sealed class ContentValidationTests
     /// </remarks>
     private static readonly TriggerField[] Written =
     {
-        // PlayerCombat.UpdateBlackboard — seven of the ten, in one block, every tick.
+        // PlayerCombat.UpdateBlackboard writes these every tick.
         TriggerField.HpFraction,
         TriggerField.ShieldFraction,
         TriggerField.EnemiesWithin6m,
@@ -117,6 +117,10 @@ public sealed class ContentValidationTests
 
         // MK-09a: PlayerCombat.UpdateBlackboard's living-enemy XZ census, each tick.
         TriggerField.NearestEnemyDistance,
+
+        // PlayerCombat.UpdateBlackboard counts vulnerable targets in the same XZ census.
+        TriggerField.EligibleEnemiesInAxeRange,
+        TriggerField.EligibleEnemiesWithin2_5m,
 
         // RunSession writes the lead pet's Pounce census before SkillRunner ticks.
         TriggerField.MarkedInPounceReach,
@@ -834,9 +838,10 @@ public sealed class ContentValidationTests
     }
 
     [Test]
+    [Category("AxeMasterTriggers")]
     public void EveryTriggerKey_ResolvesInEnglish()
     {
-        // Twenty-eight after PL-04a: fourteen TriggerFields × two comparisons. A trigger line with no row reads as a key on
+        // A trigger line with no row reads as a key on
         // the Skills list, which is a screen the player uses constantly — and TriggerText's own
         // Trigger_EveryPairHasAKey proves the *table* is complete, not that the words exist.
         TableLocalizer localizer = English();
@@ -859,9 +864,31 @@ public sealed class ContentValidationTests
             }
         }
 
-        Assert.That(pairs, Is.EqualTo(28), "Fourteen TriggerFields × two comparisons.");
+        Assert.That(pairs, Is.EqualTo(32), "Sixteen TriggerFields × two comparisons.");
 
         AssertNoProblems(problems, "Trigger keys resolvable");
+    }
+
+    [Category("AxeMasterTriggers")]
+    [TestCase(TriggerField.EligibleEnemiesInAxeRange, "Eligible enemies in axe range")]
+    [TestCase(TriggerField.EligibleEnemiesWithin2_5m, "Eligible enemies within 2.5 m")]
+    public void AxeTriggerLabels_LeaveTheThresholdToSkillRowInBothLocales(TriggerField field, string subject)
+    {
+        var english = AssetDatabase.LoadAssetAtPath<LocalizationTable>(EnglishPath);
+        var pseudo = AssetDatabase.LoadAssetAtPath<LocalizationTable>(LocalisationSweepTests.PseudoPath);
+        var localizer = new TableLocalizer(new[] { english, pseudo }, string.Empty);
+        Check(TriggerComparison.Below, subject + " below");
+        Check(TriggerComparison.AtLeast, subject + " at least");
+
+        void Check(TriggerComparison comparison, string expected)
+        {
+            LocKey key = TriggerText.KeyFor(field, comparison);
+            localizer.SetLocale(string.Empty);
+            Assert.That(localizer.Get(key), Is.EqualTo(expected), key.Key);
+            localizer.SetLocale(LocalisationSweepTests.PseudoLocale);
+            Assert.That(localizer.Has(key), Is.True, key.Key);
+            Assert.That(localizer.Get(key), Is.EqualTo(LocalisationSweepTests.Pseudolocalise(expected)), key.Key);
+        }
     }
 
     /// <summary>
@@ -894,6 +921,7 @@ public sealed class ContentValidationTests
     /// </para>
     /// </remarks>
     [Test]
+    [Category("AxeMasterTriggers")]
     public void EveryTriggerField_HasAWriter()
     {
         var problems = new List<string>();
@@ -969,6 +997,7 @@ public sealed class ContentValidationTests
     /// </para>
     /// </remarks>
     [Test]
+    [Category("AxeMasterTriggers")]
     public void Content_VeilrotHasAWriter()
     {
         Assert.That(

@@ -801,6 +801,7 @@ namespace Soulvail.Game.Composition
             if (_axePrefab != null)
             {
                 builder.RegisterEntryPoint<AxeViews>(Lifetime.Scoped)
+                    .AsSelf()
                     .WithParameter("prefab", _axePrefab)
                     .WithParameter("parent", _projectileParent)
                     .WithParameter("readFlight", resolver =>
@@ -1321,7 +1322,8 @@ namespace Soulvail.Game.Composition
             if (pathLook != null)
             {
                 pathLook.Construct(container.Resolve<DomainEventHub>(), container.Resolve<IRunSession>(),
-                    container.Resolve<ProjectileViews>(), container.Resolve<PetViews>());
+                    container.Resolve<ProjectileViews>(), container.Resolve<PetViews>(),
+                    _axePrefab != null ? container.Resolve<AxeViews>() : null);
             }
         }
 

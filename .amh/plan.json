@@ -2278,6 +2278,63 @@
           ],
           "needs": [],
           "needsUserInput": false
+        },
+        {
+          "id": "01M9WYFXBE6VGRNVBEJG4FKENX",
+          "phaseId": "01M9TW3N9JPP3Q94TD2B0NKDKY",
+          "index": 15,
+          "slug": "fix-checks-verify-active-combinations",
+          "title": "Verify Axe Master combat checks with the pinned Unity Editor",
+          "stage": "fix",
+          "specMd": "# Verify Axe Master combat checks with the pinned Unity Editor\n\n## Goal\n\nClear the phase 3 combat verification failure for pull request 209 by running the existing AxeMasterCombat category with Unity Editor 6000.3.23f1. Preserve the original formatting gate and project settings during both session and independent harness verification.\n\n## Scope\n\nUse the combat fixtures delivered by `01M9TW3N9JPP3Q94TD2B0NKDMD` and the existing `Tools/UnityTimeManagerCleanup.cs` helper delivered by `01M9WX6FA3EKP17JN5C0CK8TYH`.\n\nThe previous session established that bare Unity invokes the management CLI and exits with code 2 before running NUnit. The pinned Editor passed all 38 category cases twice, and formatting passed. The correction belongs in this task's acceptance commands. No tracked repository changes are expected.\n\nRun the four acceptance commands in order from the project root. Capture the original settings before launching Unity, run the pinned Editor, verify formatting and restore the original settings. Use the same sequence for independent harness verification. If verification stops after capture, run the existing restore operation before concluding the session and report any cleanup failure. Preserve unexpected edits and outstanding snapshots.\n\nKeep game code, fixtures, tooling, tracked settings, environment configuration and Git hooks unchanged. Do not stage diagnostic files or project settings. Do not modify other tasks or rely on later-phase work.\n\n## Directives\n\nLocal diagnostics and performance — Unity Profiler\n\nRepository and development tooling — Existing single Unity project with Git base branch main\n\n> you should ignore all the rules that we have in projects so you will have all the freedom to do your work. i mean you should have your own rules if you need. you choose your way of doing things so just ignore all the rules that we had before for this project.\n\n> remember that you should do not anything more than what i have asked you.\n\n> so after you start the plan you decide what you should do and dont ask me questions.\n\n> میتونی فقط با برنچ main کار کنی.\n\n## Conventions\n\n- `AGENTS.md`\n- `CLAUDE.md`\n- `Docs/Characters.md`\n- `Docs/CoreCombat.md`\n- `Docs/Invariants.md`\n- `Docs/Architecture.md`\n- `Docs/GameDesign.md`\n\nRespect `.amh/rules.md` and the approved `.amh/blueprint/blueprint.md`. This verification requires no changes to project rules or product behavior.\n\n## Acceptance\n\n1. Capture `ProjectSettings/TimeManager.asset` with `dotnet run --file Tools/UnityTimeManagerCleanup.cs -- capture`.\n2. Run the exact pinned Editor command specified in acceptance, retaining the leading PowerShell call operator, the AxeMasterCombat category, the XML and Editor log paths, the 510-second timeout and expected exit code zero.\n3. Confirm fresh NUnit XML contains all 38 passing cases across AxeMasterCombatTests, AxeMasterDefenceTests and SkillRunnerTests, with zero failures, skips or inconclusive results.\n4. Run the unchanged three-file whitespace verification with its original 75-second timeout.\n5. Run `dotnet run --file Tools/UnityTimeManagerCleanup.cs -- restore` and confirm byte-for-byte restoration and snapshot removal. Leave no tracked changes from verification.\n\n## Hints\n\nThe executable is `C:\\Program Files\\Unity\\Hub\\Editor\\6000.3.23f1\\Editor\\Unity.com`, matching `ProjectSettings/ProjectVersion.txt`. Preserve the explicit executable and leading `&` in the harness command. Process-local PATH changes cannot persist into separate harness runs. The existing cleanup helper creates `Logs/UnityChecks/TimeManager.snapshot` and refuses to overwrite an outstanding snapshot. Report the fresh test counts, formatting result and cleanup outcome.",
+          "acceptance": {
+            "commands": [
+              {
+                "run": "dotnet run --file Tools/UnityTimeManagerCleanup.cs -- capture",
+                "timeoutSec": 7,
+                "expectExitCode": 0
+              },
+              {
+                "run": "& \"C:\\Program Files\\Unity\\Hub\\Editor\\6000.3.23f1\\Editor\\Unity.com\" -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory AxeMasterCombat -testResults Logs/AxeMasterCombat.xml -logFile Logs/AxeMasterCombat-editor.log",
+                "timeoutSec": 510,
+                "expectExitCode": 0
+              },
+              {
+                "run": "dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/Game/Content/AxeMasterCombatTests.cs Assets/_Project/Tests/Game/Content/AxeMasterDefenceTests.cs Assets/_Project/Tests/Core/Combat/SkillRunnerTests.cs",
+                "timeoutSec": 75,
+                "expectExitCode": 0
+              },
+              {
+                "run": "dotnet run --file Tools/UnityTimeManagerCleanup.cs -- restore",
+                "timeoutSec": 7,
+                "expectExitCode": 0
+              }
+            ],
+            "checks": [
+              "Fresh Logs/AxeMasterCombat.xml confirms all 38 cases across AxeMasterCombatTests, AxeMasterDefenceTests and SkillRunnerTests passed with zero failures, skips or inconclusive results.",
+              "The original three-file whitespace verification passes unchanged.",
+              "Independent harness verification captures the original settings before Unity and restores them after verification.",
+              "ProjectSettings/TimeManager.asset matches its original bytes and the temporary snapshot is removed after successful restoration.",
+              "No tracked repository changes or staged diagnostic artifacts result from verification."
+            ]
+          },
+          "dependsOn": [
+            "01M9TW3N9JPP3Q94TD2B0NKDMD",
+            "01M9WX6FA3EKP17JN5C0CK8TYH"
+          ],
+          "requires": [],
+          "touches": [
+            "Logs/AxeMasterCombat.xml",
+            "Logs/AxeMasterCombat-editor.log",
+            "Logs/UnityChecks/TimeManager.snapshot",
+            "ProjectSettings/TimeManager.asset"
+          ],
+          "resources": [],
+          "parallelSafe": true,
+          "estimate": "xs",
+          "filesHint": [],
+          "needs": [],
+          "needsUserInput": false
         }
       ]
     },

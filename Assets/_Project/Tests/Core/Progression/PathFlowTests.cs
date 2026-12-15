@@ -107,6 +107,7 @@ public sealed class PathFlowTests
     }
 
     [Test]
+    [Category("AxeMasterProgression")]
     public void Choose_Twice_Refused()
     {
         PathFlow flow = Flow(out SkillTree tree);
@@ -120,6 +121,7 @@ public sealed class PathFlowTests
     }
 
     [Test]
+    [Category("AxeMasterProgression")]
     public void Resume_DerivesThePath()
     {
         var taken = new List<ContentId>(BaseNodes()) { FirstRank, SecondRank };
@@ -135,6 +137,7 @@ public sealed class PathFlowTests
     }
 
     [Test]
+    [Category("AxeMasterProgression")]
     public void Resume_ChosenButUnpicked_AsksAgain()
     {
         Start(11, BaseNodes());
@@ -183,6 +186,7 @@ public sealed class PathFlowTests
 
     [TestCase(true)]
     [TestCase(false)]
+    [Category("AxeMasterProgression")]
     public void Points_GatedNodesLeft_Banks(bool free)
     {
         var taken = new List<ContentId>(BaseNodes()) { FirstRank, SecondRank };
@@ -215,6 +219,26 @@ public sealed class PathFlowTests
         flow.Restore(found);
         Assert.That(flow.ChosenId, Is.EqualTo(Marksman));
         Assert.That(_events.Count<PathChosen>(), Is.Zero);
+    }
+
+    [Test]
+    [Category("AxeMasterProgression")]
+    public void Restore_ForeignPathCannotReplaceAnInstalledPathOrChangeItsRanks()
+    {
+        PathFlow flow = Flow(out SkillTree tree);
+        Sync(tree, 11);
+        flow.Choose(Marksman);
+        tree.Take(FirstRank);
+        int count = tree.Rules.Count;
+
+        Assert.Throws<ArgumentException>(() => flow.Restore(MissingPath));
+        Assert.That(flow.ChosenId, Is.EqualTo(Marksman));
+        Assert.That(tree.Rules.Count, Is.EqualTo(count));
+        Assert.That(tree.TakenCount, Is.EqualTo(1));
+        Assert.That(tree.IsAvailable(FirstRank), Is.False);
+        Assert.That(tree.IsAvailable(SecondRank), Is.True);
+        Assert.That(_events.Count<PathChosen>(), Is.EqualTo(1));
+        Assert.That(_events.Count<NodeTaken>(), Is.EqualTo(1));
     }
 
     private void Settle(bool free)

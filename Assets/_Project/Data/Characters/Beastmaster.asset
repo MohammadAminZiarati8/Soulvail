@@ -16,7 +16,7 @@ MonoBehaviour:
   _nameKey: character.beastmaster.name
   _paths:
   - {fileID: 11400000, guid: 2cd4365f553c6004eb49c43f859816d1, type: 2}
-  - {fileID: 0}
+  - {fileID: 11400000, guid: 9118afbdf28f4a93a3bfe9249ad942b4, type: 2}
   - {fileID: 0}
   _pathOpensAtLevel: 11
   _descriptionKey: character.beastmaster.description

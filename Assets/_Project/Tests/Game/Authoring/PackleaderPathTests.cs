@@ -30,6 +30,7 @@ public sealed class PackleaderPathTests
     private static readonly ContentId PackHounds = new("skill.packleader.pack-hounds");
 
     [Test]
+    [Category("AxeMasterCatalog")]
     public void Beastmaster_FirstPathIsPackleader_OpensAt11()
     {
         CharacterDefinition beastmaster = Load<CharacterDefinition>("Data/Characters/Beastmaster.asset");
@@ -52,11 +53,10 @@ public sealed class PackleaderPathTests
             Assert.That(cards.gameObject.activeInHierarchy, Is.True);
             Assert.That(cards.CardText(0), Is.EqualTo("Packleader"));
             Assert.That(cards.Card(0).interactable, Is.True);
-            for (int i = 1; i < 3; i++)
-            {
-                Assert.That(cards.CardText(i), Is.EqualTo("Coming soon"));
-                Assert.That(cards.Card(i).interactable, Is.False);
-            }
+            Assert.That(cards.CardText(1), Is.EqualTo("Axe Master"));
+            Assert.That(cards.Card(1).interactable, Is.True);
+            Assert.That(cards.CardText(2), Is.EqualTo("Coming soon"));
+            Assert.That(cards.Card(2).interactable, Is.False);
 
             cards.Card(0).onClick.Invoke();
             Assert.That(cards.ChooseEnabled, Is.True);
@@ -230,23 +230,24 @@ public sealed class PackleaderPathTests
             .Select(i => (T)array.GetArrayElementAtIndex(i).objectReferenceValue).ToArray();
     }
 
-    internal static RunSession StartRun(ContentCatalog catalog, DomainEventHub hub, CharacterDefinition character, int level)
+    internal static RunSession StartRun(ContentCatalog catalog, DomainEventHub hub, CharacterDefinition character,
+        int level, string modeId = "mode.jungle", int? points = null)
     {
-        var mode = new ContentId("mode.jungle");
+        var mode = new ContentId(modeId);
         var id = new ContentId(character.Id);
         var random = new SeededRandom(7);
         var instant = DateTimeOffset.FromUnixTimeSeconds(1_700_000_000L);
         var session = new RunSession(catalog, random, hub, new RecordingIntents(),
             new RunRecorder(random, new FixedClock(instant), hub), 64, 28, 8);
         var snapshot = new RunSnapshot(RunSnapshot.CurrentVersion, mode, id, random.Seed, 1,
-            new RandomState(101, 102, 103, 104, 105), 90f, 0f, 120f, instant, level, 0f, level - 1,
+            new RandomState(101, 102, 103, 104, 105), 90f, 0f, 120f, instant, level, 0f, points ?? (level - 1),
             Array.Empty<ContentId>(), new ContentId[SkillRunner.MaxManualSlots], default,
             Array.Empty<ContentId>(), Array.Empty<ContentId>(), Array.Empty<ContentId>());
         session.Start(new RunConfig(mode, id, random.Seed, 1, SpawnPlan.Empty, snapshot));
         return session;
     }
 
-    private static GameObject OpenTree(IObjectResolver boot, RunSession session, RunPause pause)
+    internal static GameObject OpenTree(IObjectResolver boot, RunSession session, RunPause pause)
     {
         GameObject screen = Object.Instantiate(Load<GameObject>("Prefabs/UI/TreeView.prefab"));
         var presenter = screen.GetComponent<TreeViewPresenter>();

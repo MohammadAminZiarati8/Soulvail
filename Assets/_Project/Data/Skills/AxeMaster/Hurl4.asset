@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 11f96711bcbe82a42abe9278aaa8aad3, type: 3}
+  m_Name: Hurl4
+  m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Authoring.SkillDefinition
+  _id: skill.axe-master.hurl-4
+  _nameKey: skill.axe-master.hurl-4.name
+  _descriptionKey: skill.axe-master.hurl-4.description
+  _kind: 2
+  _effects:
+  - {fileID: 11400031}
+  _cooldown: 8
+  _trigger: []
+  _onCast: []
+  _parent: {fileID: 11400000, guid: 28aa14680e464602b25c37adfc468221, type: 2}
+  _icon: {fileID: 21300000, guid: 6b1f663cba07478cbac5983d17f9b838, type: 3}
+  _hasPact: 0
+  _pactEffects: []
+  _pactVeilrot: 15
+  _pactDescriptionKey: skill.new.pact.description
+--- !u!114 &11400031
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86a427447e44e884fb3fa2cb124bde09, type: 3}
+  m_Name: Hurl4Cooldown
+  m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Authoring.ModifySkillCooldownDefinition
+  _skillId: skill.axe-master.hurl
+  _kind: 2
+  _value: -0.2

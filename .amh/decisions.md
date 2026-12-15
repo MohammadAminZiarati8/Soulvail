@@ -510,3 +510,35 @@ Context:
 The pinned Editor launcher already resolves the obsolete Unity CLI failure. Independent harness verification recreates the TimeManager.asset rewrite after session cleanup, causing the pre-commit hook to reject staged settings. Acceptance cannot invoke git restore. A focused file-based C# helper can preserve the original bytes before Unity runs and restore the documented generated rewrite afterward without accessing Git history, changing the existing launcher or relying on later-phase functionality.
 
 - changed task `01M9WX6FA3EKP17JN5C0CK8TYH` "Verify ranked-tree checks with the pinned Unity Editor": specMd, acceptance, touches, estimate, filesHint
+
+## 2026-12-15T13:32:54.603Z · plan_revision · Plan revision — ci_failure: Exercise all combat combinations through SkillRunner
+
+Action: fix. Auto Meta Harness added the fix task itself: 1 command(s) of the checks of https://github.com/MohammadAminZiarati8/Soulvail/pull/209 failed on this computer.
+
+Context:
+
+> Auto Meta Harness ran the checks of pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/209 (branch `phase/03-playable-axe-master`) on this computer at commit `d599fa6d91f9`: the acceptance commands of the phase's tasks. These failed:
+>
+> - `Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory AxeMasterCombat -testResults Logs/AxeMasterCombat.xml` (in `C:\Programing\Projects\Soulvail\Soulvail-wt\checks`): exit code 2, expected 0
+>
+> ```text
+> error: unknown option '-batchmode'
+> Agent skill: unity skill show prints a task-oriented guide to this CLI's commands and flags.
+> ```
+> - `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/Game/Content/AxeMasterCombatTests.cs Assets/_Project/Tests/Game/Content/AxeMasterDefenceTests.cs Assets/_Project/Tests/Core/Combat/SkillRunnerTests.cs`: not run (an earlier command failed)
+>
+> The fix task runs the failed commands, fixes the cause on the phase branch and runs them again; Auto Meta Harness checks the branch on this computer again after it.
+
+- added task `01M9WYFXBE6VGRNVBEJG4FKENX` "Fix the failed checks of phase/03-playable-axe-master"
+
+## 2026-12-15T13:37:30.638Z · plan_revision · Plan revision — failed: Fix the failed checks of phase/03-playable-axe-master
+
+Action: revise. Bare Unity resolves to the management CLI, which rejects -batchmode. Pinning the verified Editor executable and wrapping verification with the existing settings cleanup helper fixes independent harness runs while preserving all 38 combat tests and the original formatting check.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the first acceptance command of this fix task with exactly: & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory AxeMasterCombat -testResults Logs/AxeMasterCombat.xml -logFile Logs/AxeMasterCombat-editor.log. Preserve the leading PowerShell call operator &, the 510-second timeout, expected exit code 0 and unchanged formatting check. Use the existing `dotnet run --file Tools/UnityTimeManagerCleanup.cs -- capture` before Unity and `dotnet run --file Tools/UnityTimeManagerCleanup.cs -- restore` after verification to preserve project settings during independent harness runs. The corrected invocation passed all 38 category cases across the three fixtures.
+> Reproduced the failure. Bare Unity launches the management CLI, which rejects -batchmode. The pinned Unity Editor 6000.3.23f1 passed all 38 combat tests twice, with zero failures, skips or inconclusive results. Formatting passed and the original project settings were verified. No repository changes were necessary. The harness must revise its acceptance command.
+> The harness-owned acceptance command selects the Unity management CLI. Process-local executable selection succeeds but cannot persist into independent harness verification.
+
+- changed task `01M9WYFXBE6VGRNVBEJG4FKENX` "Verify Axe Master combat checks with the pinned Unity Editor": title, specMd, acceptance, dependsOn, touches, parallelSafe, serialReason, estimate

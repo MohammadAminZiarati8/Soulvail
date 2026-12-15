@@ -542,3 +542,36 @@ Context:
 > The harness-owned acceptance command selects the Unity management CLI. Process-local executable selection succeeds but cannot persist into independent harness verification.
 
 - changed task `01M9WYFXBE6VGRNVBEJG4FKENX` "Verify Axe Master combat checks with the pinned Unity Editor": title, specMd, acceptance, dependsOn, touches, parallelSafe, serialReason, estimate
+
+## 2026-12-15T13:41:21.012Z · plan_revision · Plan revision — ci_failure: Verify pooled axe visuals and overlapping encounter cues
+
+Action: fix. Auto Meta Harness added the fix task itself: 1 command(s) of the checks of https://github.com/MohammadAminZiarati8/Soulvail/pull/210 failed on this computer.
+
+Context:
+
+> Auto Meta Harness ran the checks of pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/210 (branch `phase/04-battle-controls-and-feedback`) on this computer at commit `2e080a261c25`: the acceptance commands of the phase's tasks. These failed:
+>
+> - `Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Views.AxeMasterLookTests -testResults Library/t40-editmode.xml -logFile Library/t40-editmode.log` (in `C:\Programing\Projects\Soulvail\Soulvail-wt\checks`): exit code 2, expected 0
+>
+> ```text
+> error: unknown option '-batchmode'
+> Agent skill: unity skill show prints a task-oriented guide to this CLI's commands and flags.
+> ```
+> - `Unity -batchmode -projectPath . -runTests -testPlatform PlayMode -assemblyNames Soulvail.Tests.PlayMode -testCategory AxeMasterVisualLifecycle -testResults Library/t40-playmode.xml -logFile Library/t40-playmode.log`: not run (an earlier command failed)
+> - `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/Game/Views/AxeMasterLookTests.cs Assets/_Project/Tests/PlayMode/AxeMasterVisualTests.cs Assets/_Project/Tests/PlayMode/PoolingLifecycleTests.cs`: not run (an earlier command failed)
+>
+> The fix task runs the failed commands, fixes the cause on the phase branch and runs them again; Auto Meta Harness checks the branch on this computer again after it.
+
+- added task `01M9WYZBWH2GA1WAQW7B7ED14W` "Fix the failed checks of phase/04-battle-controls-and-feedback"
+
+## 2026-12-15T13:46:36.722Z · plan_revision · Plan revision — failed: Fix the failed checks of phase/04-battle-controls-and-feedback
+
+Action: revise. Bare Unity resolves to the management CLI, which rejects -batchmode. Pinning the verified Editor executable in the harness acceptance commands preserves all 11 passing tests, graphics support and formatting checks while protecting project settings and shared saves.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the leading Unity in both acceptance commands with & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" including the PowerShell call operator. Preserve every existing argument, graphics support, the 255-second EditMode and 285-second PlayMode limits, expected exit codes and unchanged formatting check. Run dotnet run --file Tools/UnityTimeManagerCleanup.cs -- capture before both Editor checks and dotnet run --file Tools/UnityTimeManagerCleanup.cs -- restore after verification. Both corrected Editor commands passed locally with fresh XML covering all 11 cases. Use the existing PlayMode resource to protect shared saves.
+> Reproduced both failures. Bare Unity resolves to the management CLI, which rejects -batchmode. The pinned Unity Editor 6000.3.23f1 passed all 7 EditMode and 4 PlayMode tests with zero failures, skips or inconclusive results. Formatting passed. Both save files retained their original hashes, and TimeManager.asset was restored byte-for-byte. No repository changes were necessary. The harness must revise its acceptance commands.
+> The harness-owned acceptance commands select the Unity management CLI. Correcting executable selection within this session cannot persist into independent harness verification.
+
+- changed task `01M9WYZBWH2GA1WAQW7B7ED14W` "Verify Axe Master visuals with the pinned Unity Editor": title, specMd, acceptance, dependsOn, touches, resources, parallelSafe, serialReason, estimate, evidence

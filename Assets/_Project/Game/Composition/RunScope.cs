@@ -808,6 +808,11 @@ namespace Soulvail.Game.Composition
                     {
                         IRunSession session = resolver.Resolve<IRunSession>();
                         return (AxeViews.ReadFlight)(() => session.State is { } state ? state.InFlightAxes : default);
+                    })
+                    .WithParameter("readHurl", resolver =>
+                    {
+                        IRunSession session = resolver.Resolve<IRunSession>();
+                        return (Func<HurlFlight>)(() => session.IsRunning ? session.State?.HurlFlight ?? default : default);
                     });
             }
 

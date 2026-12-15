@@ -3,6 +3,8 @@ using System.Globalization;
 using System.Text;
 using Soulvail.Core.Content;
 using Soulvail.Core.Ports;
+using Soulvail.Game.Authoring;
+using Soulvail.Game.Presentation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -59,10 +61,13 @@ namespace Soulvail.Game.Controls
         /// <c>HudPresenter</c>'s reason: TMP treats an unformatted placeholder as "up to nine
         /// decimal places", so 3.2 would render as <c>3.2000000</c> on a bad day.
         /// </summary>
+        private static readonly LocKey CooldownKey = new("ui.skills.cooldown");
+        private static readonly LocKey AutoKey = new("ui.skills.auto");
+        private static readonly LocKey ManualKey = new("ui.skills.manual");
         private const string CooldownFormat = "{0:0.0} s";
 
         /// <summary>
-        /// Which of CC §6.2's four thumb positions this skill sits in — <em>"S1"</em>, <em>"S3"</em>.
+        /// Which of CC §6.2's six thumb positions this skill sits in — <em>"S1"</em>, <em>"S3"</em>.
         /// </summary>
         /// <remarks>
         /// A position rather than a rank (rule 11): the number is the slot's index plus one, and a
@@ -73,6 +78,8 @@ namespace Soulvail.Game.Controls
 
         [Tooltip("The skill's name, resolved through ILocalizer — see the class remarks.")]
         [SerializeField] private TMP_Text _name;
+        [SerializeField] private Image _icon;
+        [SerializeField] private TMP_Text _mode;
 
         [Tooltip("The wait in seconds after CH §4.1's 40 % floor. Seconds rather than a radial " +
                  "fill because the tick is gated while this screen is up, so a fill would be a " +
@@ -84,10 +91,10 @@ namespace Soulvail.Game.Controls
         [SerializeField] private TMP_Text _trigger;
 
         [Tooltip("CC §6.1's two states. On is Auto — the default for every owned active — and off " +
-                 "is Manual, which takes one of the four thumb slots.")]
+                 "is Manual, which takes one of the six thumb slots.")]
         [SerializeField] private Toggle _autoManual;
 
-        [Tooltip("\"S1\"–\"S4\" while the skill is Manual, and blank while it is Auto.")]
+        [Tooltip("\"S1\"–\"S6\" while the skill is Manual, and blank while it is Auto.")]
         [SerializeField] private TMP_Text _slot;
 
         /// <summary>Which skill this row is currently drawing. Reported on a tap.</summary>
@@ -102,18 +109,6 @@ namespace Soulvail.Game.Controls
         /// nobody.
         /// </remarks>
         private Action<ContentId, bool> _onSwitched;
-
-        /// <summary>
-        /// True while the toggle is being written by <see cref="Show"/> rather than by a thumb.
-        /// </summary>
-        /// <remarks>
-        /// <b>The whole of why a redraw does not send a command.</b> <see cref="Toggle.isOn"/>
-        /// raises <c>onValueChanged</c> when it is assigned, so painting a row from
-        /// <c>SkillAutoCastChanged</c> would call straight back into the presenter and send the
-        /// command again — and the cancel path, which puts the switch back where it was, would send
-        /// the very command it exists to refuse.
-        /// </remarks>
-        private bool _painting;
 
         /// <summary>Whether the row is currently drawn. <c>Prefab_IsDressed</c>'s reachable read.</summary>
         public bool IsShown => gameObject.activeSelf;
@@ -132,7 +127,7 @@ namespace Soulvail.Game.Controls
         /// </param>
         /// <param name="isAuto">Whether it currently fires itself (CC §6.1).</param>
         /// <param name="slot">
-        /// Which of the four thumb positions it holds, from 0 — and any negative number for none,
+        /// Which of the six thumb positions it holds, from 0 — and any negative number for none,
         /// which is what <c>SkillAutoCastChanged.Slot</c> already says with −1.
         /// </param>
         /// <param name="localizer">
@@ -140,8 +135,9 @@ namespace Soulvail.Game.Controls
         /// </param>
         /// <param name="onSwitched">
         /// Called with the skill's id and the state the player asked for. Never called by this
-        /// method itself — see <see cref="_painting"/>.
+        /// method itself.
         /// </param>
+        /// <param name="icons">The same root sprites and tints used by the battle arc.</param>
         /// <exception cref="ArgumentNullException">
         /// <paramref name="spec"/>, <paramref name="localizer"/> or <paramref name="onSwitched"/> is
         /// null.
@@ -158,7 +154,8 @@ namespace Soulvail.Game.Controls
             bool isAuto,
             int slot,
             ILocalizer localizer,
-            Action<ContentId, bool> onSwitched)
+            Action<ContentId, bool> onSwitched,
+            SkillIconBook icons = null)
         {
             if (spec is null)
             {
@@ -203,33 +200,41 @@ namespace Soulvail.Game.Controls
                 _name.text = localizer.Get(spec.NameKey);
             }
 
-            WriteCooldown(cooldownSeconds);
-            WriteTrigger(spec.Active.Trigger, localizer);
-            WriteSlot(isAuto, slot);
-
-            // Painted rather than tapped: the assignment below raises onValueChanged, and without
-            // the latch a redraw would send the command it is redrawing from.
-            _painting = true;
-
-            try
+            if (_icon != null)
             {
-                if (_autoManual != null)
-                {
-                    // Re-armed every draw and cleared first, OfferCard's reason: a pooled row would
-                    // otherwise carry every previous draw's listener and report one tap n times.
-                    _autoManual.onValueChanged.RemoveListener(Raise);
-                    _autoManual.onValueChanged.AddListener(Raise);
-
-                    _autoManual.isOn = isAuto;
-                    _autoManual.interactable = true;
-                }
+                _icon.sprite = icons?.For(spec.Id);
+                _icon.color = icons?.TintFor(spec.Id) ?? Color.white;
+                _icon.enabled = _icon.sprite != null;
             }
-            finally
+
+            WriteCooldown(cooldownSeconds, localizer);
+            WriteTrigger(spec.Active.Trigger, localizer);
+            SetMode(isAuto, slot, localizer);
+
+            if (_autoManual != null)
             {
-                _painting = false;
+                _autoManual.onValueChanged.RemoveListener(Raise);
+                _autoManual.onValueChanged.AddListener(Raise);
+                _autoManual.interactable = true;
             }
 
             gameObject.SetActive(true);
+        }
+
+        internal void SetMode(bool isAuto, int slot, ILocalizer localizer)
+        {
+            WriteSlot(isAuto, slot);
+
+            if (_mode != null)
+            {
+                _mode.text = localizer.Get(isAuto ? AutoKey : ManualKey);
+                _mode.color = isAuto ? Palette.PlayerGhost : Palette.HudText;
+            }
+
+            if (_autoManual != null)
+            {
+                _autoManual.SetIsOnWithoutNotify(isAuto);
+            }
         }
 
         /// <summary>
@@ -242,6 +247,12 @@ namespace Soulvail.Game.Controls
             // that has stopped listening.
             _onSwitched = null;
             _skillId = default;
+
+            if (_icon != null)
+            {
+                _icon.sprite = null;
+                _icon.enabled = false;
+            }
 
             if (_autoManual != null)
             {
@@ -268,7 +279,69 @@ namespace Soulvail.Game.Controls
             }
         }
 
-        private void WriteCooldown(float seconds)
+        // Reserve the switch and icon before measuring. A longer translation grows the
+        // scroll content vertically, without taking space from either touch target.
+        internal float Layout(float width, float minimumHeight, float px)
+        {
+            float left = (_icon != null && _icon.enabled ? 56f : 10f) * px;
+            float switchWidth = (_mode != null ? 108f : 60f) * px;
+            float right = width - switchWidth - 16f * px;
+            float textWidth = Mathf.Max(1f, right - left);
+
+            _name.fontSize = 18f * px;
+            _name.color = Palette.HudText;
+            _cooldown.fontSize = 15f * px;
+            _cooldown.color = Palette.HudText;
+            _trigger.fontSize = 14f * px;
+            _trigger.color = Palette.HudCaption;
+            _name.textWrappingMode = _trigger.textWrappingMode = TextWrappingModes.Normal;
+            _cooldown.textWrappingMode = TextWrappingModes.NoWrap;
+            _name.alignment = _trigger.alignment = TextAlignmentOptions.Left;
+            _cooldown.alignment = TextAlignmentOptions.Right;
+
+            float secondsWidth = _cooldown.preferredWidth + 2f * px;
+            float nameWidth = Mathf.Max(1f, textWidth - secondsWidth - 8f * px);
+            float titleHeight = Mathf.Max(22f * px, _name.GetPreferredValues(nameWidth, Mathf.Infinity).y);
+            float triggerHeight = _trigger.GetPreferredValues(textWidth, Mathf.Infinity).y;
+            float height = Mathf.Max(56f * px, minimumHeight, titleHeight + triggerHeight + 12f * px);
+            float top = (height - titleHeight - triggerHeight) / 2f;
+
+            Place(_name.rectTransform, left, top, nameWidth, titleHeight);
+            Place(_cooldown.rectTransform, right - secondsWidth, top, secondsWidth, titleHeight);
+            Place(_trigger.rectTransform, left, top + titleHeight, textWidth, triggerHeight);
+
+            if (_icon != null)
+            {
+                Place(_icon.rectTransform, 8f * px, height / 2f - 20f * px, 40f * px, 40f * px);
+            }
+
+            float x = width - switchWidth - 6f * px;
+            float y = height / 2f - 24f * px;
+            Place((RectTransform)_autoManual.transform, x, y, switchWidth, 48f * px);
+            HudLayout.FitSlices(_autoManual.targetGraphic as Image);
+
+            if (_mode != null)
+            {
+                _mode.fontSize = 15f * px;
+                _mode.alignment = TextAlignmentOptions.Center;
+                Place(_mode.rectTransform, 0f, 4f * px, switchWidth, 23f * px);
+                Place(_autoManual.graphic.rectTransform, switchWidth / 2f - 14f * px, 32f * px, 28f * px, 4f * px);
+            }
+
+            _slot.fontSize = 13f * px;
+            _slot.alignment = TextAlignmentOptions.Center;
+            Place(_slot.rectTransform, x, y + (_mode != null ? 26f : 14f) * px, switchWidth, 18f * px);
+            return height;
+        }
+
+        private static void Place(RectTransform rect, float x, float y, float width, float height)
+        {
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
+            rect.anchoredPosition = new Vector2(x, -y);
+            rect.sizeDelta = new Vector2(width, height);
+        }
+
+        private void WriteCooldown(float seconds, ILocalizer localizer)
         {
             if (_cooldown == null)
             {
@@ -286,7 +359,15 @@ namespace Soulvail.Game.Controls
                 return;
             }
 
-            _cooldown.SetText(CooldownFormat, seconds);
+            string formatted = localizer.Format(CooldownKey, seconds);
+            if (formatted == CooldownKey.ToString())
+            {
+                // Incomplete tables should still show the number.
+                _cooldown.SetText(CooldownFormat, seconds);
+                return;
+            }
+
+            _cooldown.text = formatted;
         }
 
         /// <summary>
@@ -394,11 +475,6 @@ namespace Soulvail.Game.Controls
         /// </remarks>
         private void Raise(bool isAuto)
         {
-            if (_painting)
-            {
-                return;
-            }
-
             _onSwitched?.Invoke(_skillId, isAuto);
         }
     }

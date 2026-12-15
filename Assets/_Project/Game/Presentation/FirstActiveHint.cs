@@ -5,6 +5,7 @@ using Soulvail.Core.Ports;
 using Soulvail.Core.Run;
 using Soulvail.Core.Save;
 using Soulvail.Game.Adapters;
+using Soulvail.Game.Composition;
 using TMPro;
 using UnityEngine;
 using VContainer;
@@ -28,11 +29,9 @@ namespace Soulvail.Game.Presentation
     /// loud so that a later reader does not "simplify" it back.
     /// </para>
     /// <para>
-    /// <b>It arms on <c>NodeTaken</c> and shows on <c>LevelUpClosed</c></b> (rule 7). M3-08b's
-    /// canvas is full-screen and modal with the tick gated, so a callout underneath it would be
-    /// invisible and one above it would compete with the three cards for the two seconds GD §13.1
-    /// budgets. The frame the level-up closes is the frame the game starts again, and the first
-    /// moment the pause icon this points at is on screen and reachable.
+    /// <c>NodeTaken</c> arms the hint. Offers publish <c>LevelUpClosed</c> after the final pick.
+    /// Free picks have no close event, so the hint also checks for a return to play each frame.
+    /// This lets the tree hand the pause back to the menu before we decide whether Pause is usable.
     /// </para>
     /// <para>
     /// <b>It asks the run how many Actives are owned rather than counting them itself</b> (rule 6).
@@ -105,14 +104,16 @@ namespace Soulvail.Game.Presentation
         [SerializeField] private float _secondsShown = DefaultSecondsShown;
 
         private IRunSession _session;
+        private RunPause _pause;
         private ProfileStore _profiles;
         private InputAdapter _input;
         private ILocalizer _localizer;
 
         private IDisposable _takenSubscription;
         private IDisposable _closedSubscription;
+        private IDisposable _endedSubscription;
 
-        /// <summary>A first Active has been taken and the level-up screen has not closed yet.</summary>
+        /// <summary>A first Active has been taken and the hint is waiting for combat.</summary>
         private bool _armed;
 
         /// <summary>Unscaled seconds since the callout went up.</summary>
@@ -135,9 +136,7 @@ namespace Soulvail.Game.Presentation
 
         /// <param name="hub">The run's event hub. Subscribed for this component's life.</param>
         /// <param name="session">
-        /// The run, for the one read that decides whether this is a <em>first</em> Active —
-        /// <c>RunState.OwnedActiveCount</c>. Not <c>IPlayerCommands</c>: a hint asks the game for
-        /// nothing.
+        /// The run owns the active count and reports whether play can resume.
         /// </param>
         /// <param name="profiles">
         /// The live profile, resolved by type from <c>BootScope</c> — <c>EnemyViews</c>' bargain
@@ -154,7 +153,8 @@ namespace Soulvail.Game.Presentation
         /// scope up, like <paramref name="profiles"/> — a table outlives a run for the reason a
         /// profile does (M3-14a rule 4).
         /// </param>
-        /// <exception cref="ArgumentNullException">Any dependency is null.</exception>
+        /// <param name="pause">The run's modal gate. Direct offer-only callers may omit it.</param>
+        /// <exception cref="ArgumentNullException">A required dependency is null.</exception>
         /// <remarks>
         /// Subscribed here rather than in <c>OnEnable</c> — <c>HudPresenter</c>'s reason:
         /// <c>RunScope</c> builds its container from its own <c>Awake</c> and Unity orders no two of
@@ -166,9 +166,12 @@ namespace Soulvail.Game.Presentation
             IRunSession session,
             ProfileStore profiles,
             InputAdapter input,
-            ILocalizer localizer)
+            ILocalizer localizer,
+            RunPause pause = null)
         {
+            Retire();
             _session = session ?? throw new ArgumentNullException(nameof(session));
+            _pause = pause;
             _profiles = profiles ?? throw new ArgumentNullException(nameof(profiles));
             _input = input ?? throw new ArgumentNullException(nameof(input));
             _localizer = localizer ?? throw new ArgumentNullException(nameof(localizer));
@@ -178,13 +181,9 @@ namespace Soulvail.Game.Presentation
                 throw new ArgumentNullException(nameof(hub));
             }
 
-            // Disposed before they are replaced, so a component injected twice — which VContainer
-            // does not do and a test does — holds one subscription each rather than two.
-            _takenSubscription?.Dispose();
             _takenSubscription = hub.Subscribe<NodeTaken>(OnNodeTaken);
-
-            _closedSubscription?.Dispose();
             _closedSubscription = hub.Subscribe<LevelUpClosed>(OnLevelUpClosed);
+            _endedSubscription = hub.Subscribe<RunEnded>(_ => Retire());
         }
 
         /// <exception cref="MissingReferenceException">The root or the label is not dressed.</exception>
@@ -222,13 +221,23 @@ namespace Soulvail.Game.Presentation
         /// scene reload, an arena opened without a run — would otherwise stay in a subscriber list
         /// and be handed an event for a component Unity has killed.
         /// </remarks>
-        private void OnDestroy()
+        private void OnDestroy() => Retire();
+
+        private void Retire()
         {
+            _armed = false;
+            Hide();
             _takenSubscription?.Dispose();
             _takenSubscription = null;
-
             _closedSubscription?.Dispose();
             _closedSubscription = null;
+            _endedSubscription?.Dispose();
+            _endedSubscription = null;
+            _session = null;
+            _pause = null;
+            _profiles = null;
+            _input = null;
+            _localizer = null;
         }
 
         private void Update()
@@ -237,7 +246,7 @@ namespace Soulvail.Game.Presentation
         }
 
         /// <summary>
-        /// One frame of the callout being up: the dwell, then the tap.
+        /// Check for a return to play, then handle dwell and dismissal.
         /// </summary>
         /// <remarks>
         /// <para>
@@ -255,6 +264,13 @@ namespace Soulvail.Game.Presentation
         /// </remarks>
         private void Tick(float unscaledDt)
         {
+            if (_armed)
+            {
+                TryShow();
+                // This delta elapsed while the callout was still hidden.
+                unscaledDt = 0f;
+            }
+
             if (!IsShown)
             {
                 return;
@@ -318,13 +334,13 @@ namespace Soulvail.Game.Presentation
             // "OwnedActiveCount is 1"; the count here is <b>0</b> for the first Active, and that is
             // not a correction of the rule but of an assumption about ordering.
             // <c>RunState.OwnedActiveCount</c> is the <em>runner</em>'s tally, and
-            // <c>LevelUpFlow.ChooseOffer</c> hands a new Active to the runner <em>after</em>
-            // <c>SkillTree.Take</c> has published this event — so what a handler reads is the count
+            // Both offers and free picks register a new Active with the runner after
+            // SkillTree.Take has published this event — so what a handler reads is the count
             // before this node. "The run owned no Actives until now" is what <em>first</em> means,
             // and it is also the reading that behaves when a player takes two Actives out of one
             // level-up, where a check at the close would see 2 and say nothing.
             // <c>Hint_SeesTheCountBeforeTheRunnerHasIt</c> is what fails if that order ever moves.
-            if (state is null || state.OwnedActiveCount != 0)
+            if (state is null || !_session.IsRunning || state.OwnedActiveCount != 0)
             {
                 return;
             }
@@ -337,45 +353,30 @@ namespace Soulvail.Game.Presentation
             _armed = true;
         }
 
-        /// <summary>
-        /// The level-up screen has closed and the run is ticking again: show the callout (rule 7).
-        /// </summary>
-        private void OnLevelUpClosed(LevelUpClosed evt)
+        private void OnLevelUpClosed(LevelUpClosed evt) => TryShow();
+
+        private void TryShow()
         {
-            if (!_armed)
+            if (!_armed || !isActiveAndEnabled || !_session.IsRunning || _pause is { IsPaused: true })
+            {
+                return;
+            }
+
+            RunState state = _session.State;
+            if (state.HasOffer || state.IsSplashOpen || state.IsSanctumOpen ||
+                state.IsLevelUpPending || state.IsSplashPending || (state.IsFreePick && _pause is null))
             {
                 return;
             }
 
             _armed = false;
-
-            Show();
-        }
-
-        /// <remarks>
-        /// <b>The flag is spent first and the callout goes up second</b> (rule 10). The order is the
-        /// difference between "shown" meaning what the player saw and meaning what survived the
-        /// frame: a write that happened after the alpha could be lost to a kill in between, and the
-        /// hint would come back for someone who has already read it.
-        /// </remarks>
-        private void Show()
-        {
-            // Re-checked rather than trusted from the arming frame, because a level-up is a frame
-            // the game is stopped for and any number of them can sit between the two events.
-            if (_root == null || _profiles is null || _profiles.Current.SeenFirstActiveHint)
+            if (_root == null || _text == null || _profiles.Current.SeenFirstActiveHint)
             {
                 return;
             }
 
+            _text.text = _localizer.Get(HintKey);
             _profiles.Save(_profiles.Current.WithSeenFirstActiveHint(true));
-
-            if (_text != null)
-            {
-                // English, as of M3-14a. Guarded rather than assumed because Show is reachable from
-                // a fixture that never injected — and a callout that threw here would take the frame
-                // the level-up closed on with it, which is worse than a callout reading its key.
-                _text.text = _localizer is null ? HintKey.ToString() : _localizer.Get(HintKey);
-            }
 
             _elapsed = 0f;
             _ticksShown = 0;

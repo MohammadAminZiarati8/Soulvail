@@ -2,12 +2,18 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
+using Soulvail.Core.Content;
+using Soulvail.Core.Ports;
+using Soulvail.Game.Adapters;
+using Soulvail.Game.Authoring;
 using Soulvail.Game.Controls;
 using Soulvail.Game.Presentation;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
+using VContainer;
 using Object = UnityEngine.Object;
+using static Soulvail.Tests.Game.Authoring.PackleaderPathTests;
 
 namespace Soulvail.Tests.Game.Presentation;
 
@@ -83,6 +89,118 @@ public sealed class HudLayoutTests
         _spawned.Clear();
         _hud = null;
         _pause = null;
+    }
+
+    [TestCase(960, 411, 42, 4, 1f)]
+    [TestCase(960, 411, 4, 42, 1.75f)]
+    [TestCase(640, 320, 8, 36, 0.75f)]
+    [TestCase(640, 320, 36, 8, 2f)]
+    [TestCase(568, 280, 0, 40, 1.25f)]
+    [TestCase(520, 260, 40, 0, 1.5f)]
+    [TestCase(480, 252, 6, 18, 1f)]
+    [TestCase(480, 240, 32, 16, 1.5f)]
+    [Category("AxeMasterArc")]
+    public void FullArc_SafeInBothHandsAfterCutoutsAndCanvasScaling(int width, int height, int left, int right, float scale)
+    {
+        using var boot = Boot();
+        using var hub = new DomainEventHub();
+        var catalog = boot.Resolve<ContentCatalog>();
+        var session = StartRun(catalog, hub, Load<CharacterDefinition>("Data/Characters/Beastmaster.asset"), 30);
+        session.ChoosePath(new ContentId("path.axe-master"));
+        Build(Landscape);
+        var arc = _hud.GetComponentInChildren<SkillArc>(true);
+        arc.Construct(session, catalog, boot.Resolve<SkillIconBook>(), boot.Resolve<CharacterLookBook>(),
+            new SkillArcInput(session, session), boot.Resolve<ILocalizer>());
+        var safe = Safe(_hud);
+        _hud.GetComponent<Canvas>().scaleFactor = scale;
+        float units = PixelsPerDp() / scale;
+        var size = new Vector2(width - left - right, height);
+        safe.sizeDelta = size * units;
+        safe.anchoredPosition = Vector2.right * ((left - right) * 0.5f * units);
+        Invoke(_hud.GetComponentInChildren<BossBarView>(true), "Place");
+        Assert.That(arc.Actives.Count, Is.EqualTo(4));
+        Assert.That(arc.Passives.Count, Is.EqualTo(11));
+        var normal = new Dictionary<string, Rect>();
+        foreach (bool mirror in new[] { false, true })
+        {
+            SetField(arc, "_leftHanded", mirror);
+            arc.Refresh();
+            Invoke(_hud.GetComponentInChildren<FloatingStick>(true), "Awake");
+            Canvas.ForceUpdateCanvases();
+            var zone = Dp(safe, "Region", units);
+            var stick = Dp(safe, "Region/Base", units);
+            var boss = Dp(safe, "BossBar", units);
+            var roll = Dp(safe, "SkillButton", units);
+            Assert.That(zone.width, Is.EqualTo(size.x * 0.45f).Within(Slack));
+            Assert.That(roll.width, Is.GreaterThanOrEqualTo(48f - Slack));
+            var pieces = new Dictionary<string, Rect> { ["Wild Swap"] = roll };
+            foreach (var button in arc.Actives.Concat(arc.Passives))
+            {
+                var rect = Dp(safe, (RectTransform)button.transform, units);
+                var icon = Dp(safe, (RectTransform)button.transform.Find("Icon"), units);
+                bool active = arc.Actives.Contains(button);
+                Assert.That(rect.width, Is.GreaterThanOrEqualTo((active ? 48f : 20f) - Slack));
+                Assert.That(icon.width, Is.InRange((active ? 32f : 15f) - Slack, rect.width));
+                Assert.That(icon.center.x, Is.EqualTo(rect.center.x).Within(Slack));
+                Assert.That(icon.center.y, Is.EqualTo(rect.center.y).Within(Slack));
+                pieces.Add(button.Id.Value, rect);
+            }
+
+            foreach (var (name, rect) in pieces)
+            {
+                Assert.That(rect.xMin, Is.GreaterThanOrEqualTo(0f), name);
+                Assert.That(rect.xMax, Is.LessThanOrEqualTo(size.x), name);
+                Assert.That(rect.yMax, Is.LessThanOrEqualTo(size.y), name);
+                Assert.That(rect.yMin, Is.GreaterThanOrEqualTo(boss.yMax - Slack), name);
+                Assert.That(Overlaps(rect, zone) || Overlaps(rect, stick), Is.False, name);
+                foreach (var other in pieces.Where(p => p.Key != name))
+                    Assert.That(Overlaps(rect, other.Value), Is.False, $"{name} {rect} vs {other.Key} {other.Value}");
+                if (!mirror)
+                    normal.Add(name, rect);
+                else
+                {
+                    Assert.That(rect.center.x, Is.EqualTo(size.x - normal[name].center.x).Within(Slack), name);
+                    Assert.That(rect.center.y, Is.EqualTo(normal[name].center.y).Within(Slack), name);
+                }
+            }
+        }
+    }
+
+    [TestCase(914, 411)]
+    [TestCase(600, 320)]
+    [TestCase(480, 280)]
+    [TestCase(456, 252)]
+    [TestCase(456, 240)]
+    [TestCase(456, 340)]
+    [TestCase(432, 240)]
+    [TestCase(432, 280)]
+    [TestCase(432, 340)]
+    [Category("AxeMasterArc")]
+    public void Landscape_OneThroughSixCirclesReserveTheMovementButton(int width, int height)
+    {
+        for (int count = 1; count <= HudLayout.MaxArcSkills; count++)
+        {
+            var corner = new HudLayout.SkillCorner(new Vector2(width, height), count);
+            Assert.That(corner.ActiveSize, Is.GreaterThanOrEqualTo(48f));
+            Assert.That(corner.RollSize, Is.GreaterThanOrEqualTo(48f));
+            Assert.That(corner.PassiveSize, Is.GreaterThanOrEqualTo(20f));
+            var rects = new List<Rect> { Square(corner.Roll, corner.RollSize) };
+            for (int i = 0; i < count; i++)
+                rects.Add(Square(corner.ArcCentreDp(i), corner.ActiveSize));
+            for (int i = 0; i < 11; i++)
+                rects.Add(Square(corner.PassiveCentreDp(i), corner.PassiveSize));
+            for (int i = 0; i < rects.Count; i++)
+            {
+                var r = rects[i];
+                Assert.That(r.xMin, Is.GreaterThanOrEqualTo(-width * 0.55f));
+                Assert.That(r.xMax, Is.LessThanOrEqualTo(0f));
+                Assert.That(r.yMin, Is.GreaterThanOrEqualTo(0f));
+                Assert.That(r.yMax, Is.LessThanOrEqualTo(height - HudLayout.BossTopDp - BossBarView.HeightDp));
+                for (int j = 0; j < i; j++)
+                    Assert.That(Overlaps(r, rects[j]), Is.False, $"{count} circles, {i} {r} vs {j} {rects[j]}");
+            }
+        }
+        static Rect Square(Vector2 centre, float side) => new(centre - Vector2.one * (side / 2f), Vector2.one * side);
     }
 
     // ---- The width rules (rules 4, 11) -----------------------------------------------------------

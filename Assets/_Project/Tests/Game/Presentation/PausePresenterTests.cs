@@ -24,6 +24,8 @@ using TMPro;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
+using VContainer;
+using Campaign = Soulvail.Tests.Game.Authoring.PackleaderPathTests;
 using Object = UnityEngine.Object;
 using Vector3 = System.Numerics.Vector3;
 
@@ -187,6 +189,144 @@ public sealed class PausePresenterTests
     }
 
     // ---- Both halves of the pause, in this file (rules 2, 3) -----------------------------------
+
+    [TestCase(-1)]
+    [TestCase(1)]
+    [Category("AxeMasterSkills")]
+    public void AxeMaster_ChildrenHoldOnePauseAndResumeTheSameSpin(int side)
+    {
+        using var boot = Campaign.Boot();
+        _catalog = boot.Resolve<ContentCatalog>();
+        _session = Campaign.StartRun(_catalog, _hub, Campaign.Load<CharacterDefinition>("Data/Characters/Beastmaster.asset"), 30);
+        _session.ChoosePath(new ContentId("path.axe-master"));
+        var whirl = new ContentId("skill.axe-master.whirling-axes");
+        var storm = new ContentId("skill.axe-master.axe-storm");
+        _session.TakeNode(storm);
+        _session.TakeNode(whirl);
+        var arrival = World(StageFlow.ArrivalTime);
+        arrival.SpawnPoints = new[] { new Vector3(12f, 0f, 0f), new Vector3(-12f, 0f, 0f), new Vector3(0f, 0f, 12f) };
+        _session.Tick(arrival);
+        _session.CastSkillNow(whirl);
+        _session.CastSkillNow(storm);
+        _session.Tick(World(1.05f));
+
+        var state = _session.State;
+        float frozen = state.Time;
+        float spin = state.WhirlingAxes.ElapsedSeconds;
+        float deadline = state.AxeStorm.Until;
+        float cooldown = state.SkillCooldownFraction(1);
+        Assert.That(state.WhirlingAxes.IsActive && state.AxeStorm.Active, Is.True);
+        Assert.That(cooldown, Is.InRange(0.9f, 0.999f));
+
+        ILocalizer text = boot.Resolve<ILocalizer>();
+        BuildScreen(text);
+        var hud = Object.Instantiate(Campaign.Load<GameObject>("Prefabs/UI/Hud.prefab"));
+        _spawned.Add(hud);
+        var arc = hud.GetComponentInChildren<SkillArc>(true);
+        arc.Construct(_session, _catalog, boot.Resolve<SkillIconBook>(), boot.Resolve<CharacterLookBook>(),
+            new SkillArcInput(_session, _session, pause: _pause), text);
+        var arcWhirl = arc.Actives.Single(b => b.Id == whirl);
+        Assert.That(arcWhirl.AutoBadge, Is.True);
+
+        var skills = Object.Instantiate(Campaign.Load<GameObject>("Prefabs/UI/Skills.prefab")).GetComponent<SkillsPresenter>();
+        _spawned.Add(skills.gameObject);
+        skills.Construct(_session, _session, _hub, _catalog, text, boot.Resolve<SkillIconBook>());
+        var tree = Object.Instantiate(Campaign.Load<GameObject>("Prefabs/UI/TreeView.prefab")).GetComponent<TreeViewPresenter>();
+        _spawned.Add(tree.gameObject);
+        tree.Construct(_session, _session, _pause, _catalog, text, boot.Resolve<SkillIconBook>(), boot.Resolve<CharacterLookBook>());
+        tree.UsePixelsPerDp(1f);
+        SetPrivate(_presenter, "_skillsScreen", skills);
+        SetPrivate(_presenter, "_treeScreen", tree);
+        var safe = (RectTransform)_screen.GetComponentInChildren<SafeAreaFitter>(true).transform;
+        safe.anchorMin = safe.anchorMax = new Vector2(0.5f, 0.5f);
+        safe.sizeDelta = new Vector2(440f, 240f);
+        safe.anchoredPosition = new Vector2(side * 20f, 0f);
+        _presenter.UsePixelsPerDp(1f);
+        RunStart();
+        TapIcon();
+        Assert.That(Label("_viewTreeLabel").text, Is.EqualTo("View Tree (27)"));
+        safe.anchoredPosition = -safe.anchoredPosition;
+        PassAFrame();
+        foreach (var piece in new[] { "_ribbon", "_frame" })
+        {
+            var corners = new UnityEngine.Vector3[4];
+            Field<Image>(_presenter, piece).rectTransform.GetWorldCorners(corners);
+            Assert.That((corners[0].x + corners[2].x) / 2f, Is.EqualTo(safe.position.x).Within(0.1f));
+            foreach (var point in corners)
+            {
+                var local = safe.InverseTransformPoint(point);
+                Assert.That(Mathf.Abs(local.y), Is.LessThanOrEqualTo(120.01f));
+                Assert.That(Mathf.Abs(local.x), Is.LessThanOrEqualTo(220.01f));
+            }
+        }
+
+        for (int visit = 0; visit < 2; visit++)
+        {
+            Field<Button>(_presenter, "_skills").onClick.Invoke();
+            _presenter.OpenTree();
+            Assert.That(tree.IsOpen, Is.False);
+            Assert.That(_pause.Holder, Is.EqualTo(PauseReason.Menu));
+            Assert.That(skills.IsOpen, Is.True);
+            AssertPanelButtons(false);
+            var row = skills.GetComponentsInChildren<SkillRow>().Single(r => r.SkillId == whirl);
+            Assert.That(Field<TMP_Text>(row, "_cooldown").text, Is.EqualTo("12.0 s"));
+            var toggle = row.GetComponentInChildren<Toggle>();
+            Assert.That(toggle.isOn, Is.EqualTo(visit == 0));
+            toggle.isOn = false;
+            arc.Refresh();
+            Assert.That(arcWhirl.AutoBadge, Is.False);
+            Assert.That(arcWhirl.Seconds, Is.EqualTo("11"));
+            Assert.That(arc.Actives.Single(b => b.Id == storm).AutoBadge, Is.True);
+            TickLikeTheTicker();
+            Field<Button>(skills, "_close").onClick.Invoke();
+            AssertPanelButtons(true);
+            Assert.That(_pause.Holder, Is.EqualTo(PauseReason.Menu));
+        }
+
+        Field<Button>(_presenter, "_viewTree").onClick.Invoke();
+        _presenter.OpenSkills();
+        Assert.That(skills.IsOpen, Is.False);
+        Assert.That(tree.IsOpen, Is.True);
+        AssertPanelButtons(false);
+        Assert.That(_pause.Holder, Is.EqualTo(PauseReason.Tree));
+        _session.TakeNode(new ContentId("skill.axe-master.hurl"));
+        TickLikeTheTicker();
+        Field<Button>(tree, "_close").onClick.Invoke();
+        Assert.That(_pause.Holder, Is.EqualTo(PauseReason.Menu));
+        AssertPanelButtons(true);
+        Assert.That(Label("_viewTreeLabel").text, Is.EqualTo("View Tree (26)"));
+        TickLikeTheTicker();
+        TapResume();
+        Assert.That(_pause.IsPaused, Is.False);
+        Assert.That(state.Time, Is.EqualTo(frozen));
+        Assert.That(state.SkillCooldownFraction(1), Is.EqualTo(cooldown));
+        Assert.That(state.WhirlingAxes.ElapsedSeconds, Is.EqualTo(spin));
+        Assert.That(state.AxeStorm.Until, Is.EqualTo(deadline));
+        Assert.That(state.IsAutoCast(whirl), Is.False);
+        Assert.That(state.IsAutoCast(storm), Is.True);
+
+        TickLikeTheTicker();
+        Assert.That(state.Time, Is.GreaterThan(frozen));
+        Assert.That(state.SkillCooldownFraction(1), Is.LessThan(cooldown));
+        Assert.That(state.WhirlingAxes.ElapsedSeconds, Is.GreaterThan(spin));
+
+        // The level star uses the tree's independent door and returns to the arena.
+        tree.Open();
+        Assert.That(_pause.Holder, Is.EqualTo(PauseReason.Tree));
+        tree.Close();
+        Assert.That(_pause.IsPaused || _presenter.IsOpen, Is.False);
+    }
+
+    private void AssertPanelButtons(bool enabled)
+    {
+        Assert.That(Panel().interactable, Is.EqualTo(enabled));
+        foreach (string field in new[] { "_resume", "_skills", "_viewTree", "_quit" })
+        {
+            Button button = Field<Button>(_presenter, field);
+            Assert.That(button.interactable, Is.EqualTo(enabled), field);
+            Assert.That(((RectTransform)button.transform).rect.height, Is.GreaterThanOrEqualTo(48f));
+        }
+    }
 
     [Test]
     public void Icon_OpensAndHoldsTheMenuPause()

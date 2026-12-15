@@ -23,6 +23,8 @@ using TMPro;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
+using VContainer;
+using Campaign = Soulvail.Tests.Game.Authoring.PackleaderPathTests;
 using Object = UnityEngine.Object;
 using Vector3 = System.Numerics.Vector3;
 
@@ -174,6 +176,217 @@ public sealed class SkillsPresenterTests
     }
 
     // ---- The list (rules 4, 6, 7) ----------------------------------------------------------------
+
+    private ILocalizer BuildAxeScreen(IObjectResolver boot, string language)
+    {
+        _catalog = boot.Resolve<ContentCatalog>();
+        _session = Campaign.StartRun(_catalog, _hub, Campaign.Load<CharacterDefinition>("Data/Characters/Beastmaster.asset"), 30);
+        _session.ChoosePath(new ContentId("path.axe-master"));
+        _commands = new RecordingCommands(_session);
+        var english = Campaign.Load<LocalizationTable>("Data/Localisation/English.asset");
+        var table = Campaign.Load<LocalizationTable>($"Data/Localisation/{language}.asset");
+        var localizer = table == english ? new TableLocalizer(english) : new TableLocalizer(new[] { english, table }, table.Locale);
+        BuildScreen(localizer, boot.Resolve<SkillIconBook>());
+        Invoke(_presenter, "Start");
+        return localizer;
+    }
+
+    [TestCase("English")]
+    [TestCase("Pseudo")]
+    [Category("AxeMasterSkills")]
+    public void AxeMaster_EmptyThenUpgradedActivesReuseTheirRootRows(string language)
+    {
+        using var boot = Campaign.Boot();
+        ILocalizer text = BuildAxeScreen(boot, language);
+        var path = _catalog.Path(new ContentId("path.axe-master"));
+        _session.TakeNode(path.Skills[0].Ranks.Tier(1).Single());
+        _presenter.Open();
+        Assert.That(Shown(), Is.Empty);
+        Assert.That(_emptyLabelOf(_presenter).gameObject.activeSelf, Is.True);
+        Assert.That(_emptyLabelOf(_presenter).text, Is.EqualTo(text.Get(new LocKey("ui.skills.empty"))));
+        TapClose();
+
+        var roots = new[] { path.Skills[4].Ranks, path.Skills[1].Ranks };
+        foreach (var ranks in roots)
+            _session.TakeNode(ranks.Tier(1).Single());
+
+        _presenter.Open();
+        var rows = Shown();
+        Assert.That(rows.Select(r => r.SkillId), Is.EqualTo(roots.Select(r => r.Tier(1).Single())));
+        Assert.That(_emptyLabelOf(_presenter).gameObject.activeSelf, Is.False);
+        var cooldown = new LocKey("ui.skills.cooldown");
+        Assert.That(Text(rows[0], "_cooldown"), Is.EqualTo(text.Format(cooldown, 12f)));
+        Assert.That(Text(rows[1], "_cooldown"), Is.EqualTo(text.Format(cooldown, 10f)));
+        Flip(rows[1], false);
+        TapClose();
+        Assert.That(rows.All(r => !r.IsShown && r.SkillId == default && Field<Image>(r, "_icon").sprite == null), Is.True);
+        Flip(rows[1], true);
+        Assert.That(_commands.AutoCasts.Count, Is.EqualTo(1));
+
+        foreach (var ranks in roots)
+        {
+            for (int rank = 2; rank <= ranks.TierCount; rank++)
+                _session.TakeNode(ranks.Tier(rank).Single());
+        }
+
+        _presenter.Open();
+        Assert.That(Shown(), Is.EqualTo(rows));
+        Assert.That(Text(rows[0], "_cooldown"), Is.EqualTo(text.Format(cooldown, 9f)));
+        Assert.That(Text(rows[1], "_cooldown"), Is.EqualTo(text.Format(cooldown, 8f)));
+        Assert.That(Toggle(rows[1]).isOn, Is.False);
+    }
+
+    [TestCase("English", -1)]
+    [TestCase("English", 1)]
+    [TestCase("Pseudo", -1)]
+    [TestCase("Pseudo", 1)]
+    [Category("AxeMasterSkills")]
+    public void AxeMaster_FullBuildScrollsWithIndependentModes(string language, int side)
+    {
+        using var boot = Campaign.Boot();
+        ILocalizer text = BuildAxeScreen(boot, language);
+        var icons = boot.Resolve<SkillIconBook>();
+        foreach (var skill in _catalog.Path(new ContentId("path.axe-master")).Skills.Reverse())
+        {
+            for (int rank = 1; rank <= skill.Ranks.TierCount; rank++)
+                _session.TakeNode(skill.Ranks.Tier(rank).Single());
+        }
+
+        foreach (string slug in new[] { "heavy-edge", "swift-hands", "cleaving-return", "sharp-claws", "feral-bite",
+                     "pounce", "thick-hide", "lick-wounds", "quick-swap" })
+            _session.TakeNode(new ContentId("skill.beastmaster." + slug));
+
+        Assert.That(_session.SkillPoints, Is.Zero);
+        float scale = side == 1 ? 0.5f : 1f;
+        _screen.GetComponent<Canvas>().scaleFactor = scale;
+        float px = PixelsPerDp() / scale;
+        var scroll = ScrollOf(_presenter);
+        var safe = (RectTransform)scroll.transform.parent;
+        safe.anchorMin = safe.anchorMax = new Vector2(0.5f, 0.5f);
+        safe.sizeDelta = new Vector2(440f, 240f) * px;
+        safe.anchoredPosition = new Vector2(side * 20f, 0f) * px;
+
+        _presenter.Open();
+        TapClose();
+        _presenter.Open();
+        var rows = Shown();
+        Assert.That(rows.Select(r => r.SkillId.Value), Is.EqualTo(new[]
+        {
+            "skill.axe-master.axe-storm", "skill.axe-master.whirling-axes", "skill.axe-master.hurl", "skill.beastmaster.pounce",
+        }));
+
+        string[] fields = { "eligibleEnemiesInAxeRange", "eligibleEnemiesWithin2_5m", "eligibleEnemiesInAxeRange", "markedInPounceReach" };
+        int[] counts = { 1, 2, 3, 1 };
+        float[] seconds = { 30f, 9f, 8f, 8f };
+        Assert.That(rows.Select(r => Field<Image>(r, "_icon").sprite).Distinct().Count(), Is.EqualTo(4));
+        for (int i = 0; i < rows.Length; i++)
+        {
+            SkillRow row = rows[i];
+            var icon = Field<Image>(row, "_icon");
+            Assert.That(icon.enabled, Is.True);
+            Assert.That(icon.sprite, Is.SameAs(icons.For(row.SkillId)));
+            Assert.That(icon.color, Is.EqualTo(icons.TintFor(row.SkillId)));
+            Assert.That(Text(row, "_name"), Is.EqualTo(text.Get(_catalog.Skill(row.SkillId).NameKey)));
+            Assert.That(Text(row, "_cooldown"), Is.EqualTo(text.Format(new LocKey("ui.skills.cooldown"), seconds[i])));
+            string condition = text.Get(new LocKey($"trigger.{fields[i]}.atLeast"));
+            Assert.That(condition, Does.Not.StartWith("trigger."));
+            Assert.That(Text(row, "_trigger"), Is.EqualTo($"{condition} {counts[i]}"));
+            Assert.That(Text(row, "_mode"), Is.EqualTo(text.Get(new LocKey("ui.skills.auto"))));
+            Flip(row, false);
+            Assert.That(_commands.AutoCasts.Count, Is.EqualTo(i + 1));
+            Assert.That(_commands.AutoCasts[i], Is.EqualTo((row.SkillId, false)));
+            Assert.That(Text(row, "_mode"), Is.EqualTo(text.Get(new LocKey("ui.skills.manual"))));
+            Assert.That(Text(row, "_slot"), Is.EqualTo($"S{i + 1}"));
+            Assert.That(rows.Select(r => Toggle(r).isOn), Is.EqualTo(rows.Select((_, j) => j > i)));
+            AssertRowFits(row, px);
+        }
+
+        Assert.That(_commands.OtherCalls, Is.Zero);
+        Assert.That(_presenter.IsPromptUp, Is.False);
+        Assert.That(_session.State.ManualSlotCount, Is.EqualTo(4));
+        _session.SetAutoCast(rows[2].SkillId, true);
+        Assert.That(Toggle(rows[2]).isOn, Is.True);
+        Assert.That(Text(rows[2], "_mode"), Is.EqualTo(text.Get(new LocKey("ui.skills.auto"))));
+        Assert.That(_commands.AutoCasts.Count, Is.EqualTo(4));
+
+        var close = Field<Button>(_presenter, "_close");
+        Rect button = BoundsIn(safe, close);
+        Assert.That(button.height / px, Is.GreaterThanOrEqualTo(47.99f));
+        Assert.That(button.yMax, Is.LessThanOrEqualTo(safe.rect.yMax));
+        Assert.That(button.xMax, Is.LessThanOrEqualTo(safe.rect.xMax));
+        Assert.That(button.yMin, Is.GreaterThan(BoundsIn(safe, scroll.viewport).yMax));
+        Assert.That(scroll.content.rect.height, Is.GreaterThan(scroll.viewport.rect.height));
+        scroll.verticalNormalizedPosition = 0f;
+        Assert.That(BoundsIn(scroll.viewport, rows.Last()).yMin, Is.EqualTo(scroll.viewport.rect.yMin).Within(0.1f));
+        Assert.That(BoundsIn(safe, close), Is.EqualTo(button));
+        TapClose();
+        Assert.That(_presenter.IsOpen, Is.False);
+    }
+
+    private static void AssertRowFits(SkillRow row, float px)
+    {
+        var rect = (RectTransform)row.transform;
+        var toggle = BoundsIn(rect, Toggle(row));
+        Assert.That(toggle.width / px, Is.GreaterThanOrEqualTo(47.99f));
+        Assert.That(toggle.height / px, Is.GreaterThanOrEqualTo(47.99f));
+        Assert.That(toggle.xMax, Is.LessThanOrEqualTo(rect.rect.xMax));
+        Assert.That(BoundsIn(rect, Label(row, "_trigger")).xMax, Is.LessThan(toggle.xMin));
+        Assert.That(BoundsIn(rect, Label(row, "_name")).xMax, Is.LessThan(BoundsIn(rect, Label(row, "_cooldown")).xMin));
+        Assert.That(BoundsIn(rect, Label(row, "_trigger")).yMax, Is.LessThanOrEqualTo(BoundsIn(rect, Label(row, "_name")).yMin + 0.01f));
+
+        foreach (TMP_Text label in row.GetComponentsInChildren<TMP_Text>())
+        {
+            label.ForceMeshUpdate();
+            Assert.That(label.isTextOverflowing, Is.False, label.text);
+            Assert.That(label.renderedHeight, Is.LessThanOrEqualTo(label.rectTransform.rect.height + 0.1f), label.text);
+            Assert.That(label.renderedWidth, Is.LessThanOrEqualTo(label.rectTransform.rect.width + 0.1f), label.text);
+        }
+    }
+
+    private static Rect BoundsIn(RectTransform parent, Component child)
+    {
+        var corners = new UnityEngine.Vector3[4];
+        ((RectTransform)child.transform).GetWorldCorners(corners);
+        var min = parent.InverseTransformPoint(corners[0]);
+        var max = parent.InverseTransformPoint(corners[2]);
+        return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+    }
+
+    [Test]
+    [Category("AxeMasterSkills")]
+    public void FullManualSlots_ScrollToSixthChoiceAndReleaseItsSlot()
+    {
+        StartRun(actives: 7, manual: new[] { 0, 1, 2, 3, 4, 5 });
+        BuildScreen(Shipped());
+        Invoke(_presenter, "Start");
+        var scroll = Field<ScrollRect>(_presenter, "_promptScroll");
+        var safe = (RectTransform)scroll.transform.parent;
+        safe.anchorMin = safe.anchorMax = new Vector2(0.5f, 0.5f);
+        safe.sizeDelta = new Vector2(440f, 240f) * PixelsPerDp();
+
+        _presenter.Open();
+        var requested = Shown()[6];
+        Flip(requested, false);
+        var choices = PromptRows();
+        Assert.That(choices.Length, Is.EqualTo(SkillRunner.MaxManualSlots));
+        Assert.That(scroll.content.rect.height, Is.GreaterThan(scroll.viewport.rect.height));
+        for (int i = 1; i < choices.Length; i++)
+        {
+            Assert.That(BoundsIn(scroll.content, choices[i]).yMax,
+                Is.LessThanOrEqualTo(BoundsIn(scroll.content, choices[i - 1]).yMin + 0.01f));
+        }
+
+        scroll.verticalNormalizedPosition = 0f;
+        Assert.That(BoundsIn(scroll.viewport, choices[5]).yMin, Is.EqualTo(scroll.viewport.rect.yMin).Within(0.1f));
+        Assert.That(Field<Button>(_presenter, "_close").interactable, Is.False);
+        Flip(choices[5], true);
+        Assert.That(_presenter.IsPromptUp, Is.False);
+        Assert.That(_session.State.ManualSlotAt(5), Is.EqualTo(requested.SkillId));
+        Assert.That(Text(requested, "_slot"), Is.EqualTo("S6"));
+        Assert.That(Text(requested, "_mode"), Is.EqualTo("Manual"));
+        Assert.That(Text(Shown()[5], "_mode"), Is.EqualTo("Auto"));
+        Assert.That(_commands.AutoCasts.Count, Is.EqualTo(2));
+    }
 
     [Test]
     public void List_ShowsOneRowPerOwnedActive()
@@ -1205,7 +1418,7 @@ public sealed class SkillsPresenterTests
     /// <c>TableLocalizer</c>, which answers every key with itself — so every row written before
     /// M3-14a still asserts exactly what it asserted.
     /// </param>
-    private void BuildScreen(ILocalizer localizer = null)
+    private void BuildScreen(ILocalizer localizer = null, SkillIconBook icons = null)
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
 
@@ -1228,7 +1441,7 @@ public sealed class SkillsPresenterTests
 
         // What RunScope's RegisterComponent does. Start never runs in EditMode, so nothing else on
         // this object has fired.
-        _presenter.Construct(_session, _commands, _hub, _catalog, localizer ?? Passthrough());
+        _presenter.Construct(_session, _commands, _hub, _catalog, localizer ?? Passthrough(), icons);
     }
 
     /// <summary>The real adapter over an empty table: every key resolves to itself.</summary>

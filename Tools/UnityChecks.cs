@@ -2,14 +2,18 @@
 
 using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 
+const string TimeManagerPath = "ProjectSettings/TimeManager.asset";
+
 try
 {
     bool checkOnly = args.FirstOrDefault() == "--check";
-    string[] command = checkOnly ? args[1..] : args;
+    bool restoreTimeManager = args.FirstOrDefault() == "--restore-time-manager";
+    string[] command = checkOnly || restoreTimeManager ? args[1..] : args;
     string[] fixtures = command.Skip(1).ToArray();
     if (!(checkOnly && command.Length == 0) &&
         (command.Length < 2 || command[0] is not ("EditMode" or "PlayMode") ||
@@ -17,7 +21,7 @@ try
          fixtures.Distinct(StringComparer.Ordinal).Count() != fixtures.Length))
     {
         throw new InvalidOperationException(
-            "Usage: dotnet run --file Tools/UnityChecks.cs -- [--check] EditMode|PlayMode Fixture [Fixture ...]\n" +
+            "Usage: dotnet run --file Tools/UnityChecks.cs -- [--check|--restore-time-manager] EditMode|PlayMode Fixture [Fixture ...]\n" +
             "Pass --check alone to verify Editor discovery.");
     }
 
@@ -42,6 +46,7 @@ try
         throw new InvalidOperationException("The project has an Editor lock. Use an unlocked worktree.");
     }
 
+    byte[]? originalTimeManager = restoreTimeManager ? ReadCleanTimeManager() : null;
     string output = Path.Combine(project, "Logs", "UnityChecks", Guid.NewGuid().ToString("N"));
     Directory.CreateDirectory(output);
     string resultPath = Path.Combine(output, "results.xml");
@@ -66,30 +71,89 @@ try
     using var process = Process.Start(start) ?? throw new InvalidOperationException("Unity Editor did not start.");
     process.WaitForExit();
 
-    if (process.ExitCode != 0)
+    try
     {
-        Console.Error.WriteLine($"Unity Editor exited with code {process.ExitCode}.");
-    }
+        if (process.ExitCode != 0)
+        {
+            Console.Error.WriteLine($"Unity Editor exited with code {process.ExitCode}.");
+        }
 
-    if (!File.Exists(logPath))
+        if (!File.Exists(logPath))
+        {
+            throw new InvalidOperationException("Unity Editor produced no log.");
+        }
+
+        if (File.ReadLines(logPath).Any(line => Regex.IsMatch(line,
+            @"\berror CS\d+\b|Scripts have compiler errors|Compilation failed", RegexOptions.IgnoreCase)))
+        {
+            throw new InvalidOperationException("Unity reported a compilation error. See the Editor log.");
+        }
+
+        bool passed = CheckResults(resultPath, launchTime, fixtures);
+        return passed && process.ExitCode == 0 ? 0 : 1;
+    }
+    finally
     {
-        throw new InvalidOperationException("Unity Editor produced no log.");
+        if (originalTimeManager != null)
+        {
+            RestoreTimeManager(originalTimeManager, output);
+        }
     }
-
-    if (File.ReadLines(logPath).Any(line => Regex.IsMatch(line,
-        @"\berror CS\d+\b|Scripts have compiler errors|Compilation failed", RegexOptions.IgnoreCase)))
-    {
-        throw new InvalidOperationException("Unity reported a compilation error. See the Editor log.");
-    }
-
-    bool passed = CheckResults(resultPath, launchTime, fixtures);
-    return passed && process.ExitCode == 0 ? 0 : 1;
 }
 catch (Exception error) when (error is IOException or UnauthorizedAccessException or
     InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception or XmlException)
 {
     Console.Error.WriteLine(error.Message);
     return 1;
+}
+
+static byte[] ReadCleanTimeManager()
+{
+    var status = new ProcessStartInfo("git")
+    {
+        UseShellExecute = false,
+        RedirectStandardOutput = true,
+        ArgumentList = { "status", "--porcelain", "--", TimeManagerPath }
+    };
+    using var git = Process.Start(status) ?? throw new InvalidOperationException("Git did not start.");
+    string changes = git.StandardOutput.ReadToEnd();
+    git.WaitForExit();
+    if (git.ExitCode != 0 || changes.Length != 0)
+    {
+        throw new InvalidOperationException($"Refusing to start Unity. {TimeManagerPath} must be clean in the index and working tree.");
+    }
+
+    return File.ReadAllBytes(TimeManagerPath);
+}
+
+static void RestoreTimeManager(byte[] original, string output)
+{
+    byte[] current = File.ReadAllBytes(TimeManagerPath);
+    if (current.AsSpan().SequenceEqual(original))
+    {
+        return;
+    }
+
+    // Unity 6000.3.23f1 reserializes the 0.02 s timestep as a rational number on exit.
+    // Leave any other edits in place for inspection.
+    const string serialized = """
+          serializedVersion: 2
+          Fixed Timestep:
+            m_Count: 2822399
+            m_Rate:
+              m_Denominator: 1
+              m_Numerator: 141120000
+        """;
+    string expected = Encoding.UTF8.GetString(original).Replace("\n  Fixed Timestep: 0.02\n", $"\n{serialized}\n");
+    if (!current.AsSpan().SequenceEqual(Encoding.UTF8.GetBytes(expected)))
+    {
+        throw new InvalidOperationException($"Unexpected changes to {TimeManagerPath}. The file was left untouched.");
+    }
+
+    string replacement = Path.Combine(output, "TimeManager.asset");
+    File.WriteAllBytes(replacement, original);
+    File.Move(replacement, TimeManagerPath, overwrite: true);
+    Console.WriteLine($"Restored {TimeManagerPath} after Unity exited.");
 }
 
 static string FindEditor(string version)

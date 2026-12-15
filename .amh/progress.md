@@ -1,20 +1,21 @@
 # Progress — Soulvail
 
-Written by Auto Meta Harness after every task (2026-12-15T13:39:46.501Z); do not edit. The Auto Meta Harness database is the source of truth.
+Written by Auto Meta Harness after every task (2026-12-15T13:51:04.075Z); do not edit. The Auto Meta Harness database is the source of truth.
 
 ## Current phase
 
 Every phase is finished.
-Overall 39.5% accepted, 100% built (68 accepted and 172 built of 172 weight); tasks: 54 done.
+Overall 67.6% accepted, 100% built (117 accepted and 173 built of 173 weight); tasks: 55 done.
 
 1. Establish the playable campaign and Editor baseline — 100% (done)
 2. Improve returning throws and ranked skill inspection — 100% (done)
-3. Make all six Axe Master skills playable — 0% (in progress)
-4. Complete combat controls and visual feedback — 0% (pr open)
+3. Make all six Axe Master skills playable — 100% (done)
+4. Complete combat controls and visual feedback — 0% (in progress)
 5. Verify continuation, balance and campaign completion — 0% (pr open)
 
 ## Recently completed
 
+- Verify Axe Master visuals with the pinned Unity Editor (`fix`, 2026-12-15): All five acceptance commands passed with Unity Editor 6000.3.23f1. Fresh NUnit XML confirms 7 EditMode and 4 PlayMode cases passed, with zero failures, skips or inconclusive results. Both runs retained the original test…
 - Verify Axe Master combat checks with the pinned Unity Editor (`fix`, 2026-12-15): Unity Editor 6000.3.23f1 passed all 38 AxeMasterCombat tests in fresh Logs/AxeMasterCombat.xml, including 26 AxeMasterCombatTests, 10 AxeMasterDefenceTests and 2 SkillRunnerTests. Zero failures, skips or inconclusive re…
 - Verify ranked-tree checks with the pinned Unity Editor (`fix`, 2026-12-15): Unity Editor 6000.3.23f1 passed all 79 TreeScreenTests, including all 10 ranked-tree cases, with zero failures, inconclusive results or skips. Both formatting checks passed. Fresh results are in Logs/UnityChecks/61a3887…
 - Fix the failed checks of phase/01-scaffold (`fix`, 2026-12-15): All four acceptance checks passed, with 8 EditMode and 18 PlayMode tests passing. The original locked-selection failure did not reproduce in either PlayMode run, so its underlying cause remains unconfirmed. Updated Unit…
@@ -24,7 +25,6 @@ Overall 39.5% accepted, 100% built (68 accepted and 172 built of 172 weight); ta
 - Verify ranked tree inspection and landscape sizing (`test`, 2026-12-15): All 79 TreeScreenTests passed, including 10 new cases. The pre-edit fixture passed 69 tests with no failures. The new cases cover locked Ranger preview switching at level 10, free and permanent path choice at level 11 w…
 - Profile repeated maximum-rank casts and transitions (`test`, 2026-12-15): Preserved both fixtures and their Unity metadata, including the 10 m Long Arc assertion. The pinned Unity 6000.3.23f1 commands produced fresh results for all three cases. One EditMode case and both PlayMode cases passed…
 - Exercise the complete checkpoint journey in PlayMode (`test`, 2026-12-15): Retained the checkpoint fixture and driver. The exact Unity 6000.3.23f1 command exited 0 after retrying with normal Windows access for licensing. All four scenarios passed in 58 seconds. Jungle and Sunscar both advanced…
-- Verify repeated restores and existing roster compatibility (`test`, 2026-12-15): Unity 6000.3.23f1 passed all 16 AxeMasterCompatibility cases across the save, roster, and reward fixtures. A separate run passed all 150 related EditMode tests. Both runs had zero failures or skips. The onboarding full …
 
 ## Next tasks
 

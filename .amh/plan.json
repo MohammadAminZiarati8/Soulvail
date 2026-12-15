@@ -2878,6 +2878,75 @@
           "needs": [],
           "needsUserInput": false,
           "evidence": []
+        },
+        {
+          "id": "01M9WYZBWH2GA1WAQW7B7ED14W",
+          "phaseId": "01M9TW3N9JPP3Q94TD2B0NKDME",
+          "index": 8,
+          "slug": "fix-checks-verify-axe-visual-lifecycle",
+          "title": "Verify Axe Master visuals with the pinned Unity Editor",
+          "stage": "fix",
+          "specMd": "# Verify Axe Master visuals with the pinned Unity Editor\n\n## Goal\n\nClear the phase 4 visual lifecycle verification failure for pull request 210 by running the existing EditMode and PlayMode checks with Unity Editor 6000.3.23f1. Preserve the original test coverage, graphics support, formatting check, project settings and shared saves during session and independent harness verification.\n\n## Scope\n\nUse the visual and pooling fixtures delivered by `01M9TW3N9JPP3Q94TD2B0NKDMP` and the existing `Tools/UnityTimeManagerCleanup.cs` helper delivered by `01M9WX6FA3EKP17JN5C0CK8TYH`.\n\nThe previous session established that bare Unity invokes the management CLI and exits with code 2 before running NUnit. The pinned Editor passed all seven EditMode and four PlayMode cases. Formatting passed and the original settings and saves were preserved. The correction belongs in this task's harness acceptance commands. No tracked repository changes are expected.\n\nRun the five acceptance commands in order from the project root. Capture the original settings once before launching either Editor check. Run both graphics-enabled Editor checks using the absolute Unity.com path and PowerShell call operator, verify formatting, then restore the original settings. Use this same sequence for independent harness verification.\n\nHold `unity:playmode` throughout verification to protect shared saves. Retain the fixtures' existing SaveShelter setup and cleanup. Compare the original and final presence and hashes of profile.json and run.json.\n\nIf verification stops after a successful capture, run the existing restore operation before concluding the session. Report cleanup failures and preserve any unexpected settings changes and outstanding snapshot for diagnosis. Do not overwrite an existing snapshot.\n\nDo not change gameplay, visual assets, test fixtures, tooling, global executable resolution or unrelated project files. Report any independent failure with its evidence without expanding this task's scope.\n\n## Directives\n\nLocal diagnostics and performance — Unity Profiler + Unity Console + UnityEngine.Debug + Soulvail AllocationAssert\n\nRepository and development tooling — Existing single Unity project with Git base branch main + Git LFS + Unity Package Manager + Unity Assembly Definitions + EditorConfig + dotnet format\n\n> you should ignore all the rules that we have in projects so you will have all the freedom to do your work. i mean you should have your own rules if you need. you choose your way of doing things so just ignore all the rules that we had before for this project.\n> remember that you should do not anything more than what i have asked you.\n> so after you start the plan you decide what you should do and dont ask me questions.\n> میتونی فقط با برنچ main کار کنی.\n\n## Conventions\n\n- `AGENTS.md`\n- `CLAUDE.md`\n- `Docs/Characters.md`\n- `Docs/CoreCombat.md`\n- `Docs/Invariants.md`\n- `Docs/Architecture.md`\n- `Docs/GameDesign.md`\n\nRespect `.amh/rules.md` and the approved `.amh/blueprint/blueprint.md`. This verification introduces no new project rules or product behavior.\n\n## Acceptance\n\nAll five commands exit successfully. Fresh NUnit XML confirms seven passing EditMode cases and four passing PlayMode cases with zero failures, skips or inconclusive results. Preserve every original Editor argument, the 255-second EditMode and 285-second PlayMode limits and the unchanged three-file whitespace check.\n\nConfirm that `ProjectSettings/TimeManager.asset` matches its original bytes, successful restoration removes the temporary snapshot, and both shared save files retain their original contents or original absence. Leave no tracked verification changes.\n\n## Hints\n\nUse the pinned `Unity.com` executable directly in both acceptance entries. A session-local alias or PATH change will not survive independent harness verification. Keep graphics enabled and retain the existing assembly names, test filter, category, XML paths and log paths. Inspect the fresh XML and Editor logs before reporting results. The previous successful run provides the expected case counts.",
+          "acceptance": {
+            "commands": [
+              {
+                "run": "dotnet run --file Tools/UnityTimeManagerCleanup.cs -- capture",
+                "timeoutSec": 6,
+                "expectExitCode": 0
+              },
+              {
+                "run": "& \"C:\\Program Files\\Unity\\Hub\\Editor\\6000.3.23f1\\Editor\\Unity.com\" -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Views.AxeMasterLookTests -testResults Library/t40-editmode.xml -logFile Library/t40-editmode.log",
+                "timeoutSec": 249,
+                "expectExitCode": 0
+              },
+              {
+                "run": "& \"C:\\Program Files\\Unity\\Hub\\Editor\\6000.3.23f1\\Editor\\Unity.com\" -batchmode -projectPath . -runTests -testPlatform PlayMode -assemblyNames Soulvail.Tests.PlayMode -testCategory AxeMasterVisualLifecycle -testResults Library/t40-playmode.xml -logFile Library/t40-playmode.log",
+                "timeoutSec": 278,
+                "expectExitCode": 0
+              },
+              {
+                "run": "dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/Game/Views/AxeMasterLookTests.cs Assets/_Project/Tests/PlayMode/AxeMasterVisualTests.cs Assets/_Project/Tests/PlayMode/PoolingLifecycleTests.cs",
+                "timeoutSec": 58,
+                "expectExitCode": 0
+              },
+              {
+                "run": "dotnet run --file Tools/UnityTimeManagerCleanup.cs -- restore",
+                "timeoutSec": 6,
+                "expectExitCode": 0
+              }
+            ],
+            "checks": [
+              "Fresh Library/t40-editmode.xml confirms all seven AxeMasterLookTests cases passed with zero failures, skips or inconclusive results.",
+              "Fresh Library/t40-playmode.xml confirms all four AxeMasterVisualLifecycle cases passed with zero failures, skips or inconclusive results.",
+              "Both Editor checks retain graphics support and the original test selection.",
+              "The unchanged three-file whitespace verification passes.",
+              "ProjectSettings/TimeManager.asset matches its original bytes and the temporary snapshot is removed after successful restoration.",
+              "The original presence and hashes of profile.json and run.json are preserved.",
+              "Verification leaves no tracked repository changes or staged diagnostic artifacts."
+            ]
+          },
+          "dependsOn": [
+            "01M9TW3N9JPP3Q94TD2B0NKDMP",
+            "01M9WX6FA3EKP17JN5C0CK8TYH"
+          ],
+          "requires": [],
+          "touches": [
+            "Library/t40-editmode.xml",
+            "Library/t40-editmode.log",
+            "Library/t40-playmode.xml",
+            "Library/t40-playmode.log",
+            "Logs/UnityChecks/TimeManager.snapshot",
+            "ProjectSettings/TimeManager.asset"
+          ],
+          "resources": [
+            "unity:playmode"
+          ],
+          "parallelSafe": true,
+          "estimate": "xs",
+          "filesHint": [],
+          "needs": [],
+          "needsUserInput": false,
+          "evidence": []
         }
       ]
     },

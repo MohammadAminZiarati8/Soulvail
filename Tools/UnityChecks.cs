@@ -209,6 +209,19 @@ static bool CheckResults(string path, DateTimeOffset launchTime, string[] fixtur
     foreach (XElement test in cases.Where(test => (string?)test.Attribute("result") is "Failed" or "Inconclusive"))
     {
         Console.Error.WriteLine($"{test.Attribute("result")?.Value}: {test.Attribute("fullname")?.Value}");
+        // The harness captures console output, while the NUnit XML stays in the worktree that ran Unity.
+        XElement? failure = test.Element("failure");
+        string? message = (failure ?? test.Element("reason"))?.Element("message")?.Value.Trim();
+        if (!string.IsNullOrEmpty(message))
+        {
+            Console.Error.WriteLine(message);
+        }
+
+        string? trace = failure?.Element("stack-trace")?.Value.Trim();
+        if (!string.IsNullOrEmpty(trace))
+        {
+            Console.Error.WriteLine(trace);
+        }
     }
 
     bool allFixturesRan = true;

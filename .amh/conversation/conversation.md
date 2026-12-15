@@ -115,3 +115,13 @@ The technology decision is revised (round 3); changed: Repository and developmen
 اگر می‌خوای ChatGPT برای کارهای معمول کمتر منتظر تأییدت بمونه، در «Settings» نوار کناری، از «Permissions» → «What the AI may do» گزینهٔ «Full access» رو برای ChatGPT انتخاب کن، اگر از قبل انتخاب نشده. محدودیت‌های ایمنی همچنان اعمال می‌شن.
 
 اگر کامپیوتر رو روشن می‌ذاری، در «Settings» → «General» می‌تونی «Keep the computer awake while a project's tasks run» و «Wake the computer when a waiting project may continue» رو روشن کنی. اگر اجرا به سقف مصرف برسه، بعد از بازنشانی سقف خودش ادامه می‌ده.
+
+## Session "وضعیت فعلی Soulvail" with ChatGPT — started 2026-12-15T12:48:35.262Z
+
+### The user — 2026-12-15T12:48:35.262Z → reply
+
+> الان وضعیت ب چ صورته؟ کار دیگه هم هست ک باید انجام بشه؟ خصلاصه جواب بده
+
+### ChatGPT — 2026-12-15T12:48:51.612Z
+
+**ساخت ۱۰۰٪، پذیرش ۰٪.** هر ۵۰ وظیفه بسته شده و فعلاً کاری از سمت شما لازم نیست. در «Preview» بررسی‌ها به‌خاطر در دسترس نبودن پیش‌نمایش خودکار دوباره امتحان می‌شن. ادغام فازهای بعدی هم منتظر ادغام فاز ۱ه و خودکار انجام می‌شه.

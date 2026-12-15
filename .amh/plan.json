@@ -397,6 +397,102 @@
           ],
           "needs": [],
           "needsUserInput": false
+        },
+        {
+          "id": "01M9WWDV4JBYKXQC5B3X6NBER1",
+          "phaseId": "01M9TW3N9JPP3Q94TD2B0NKDKB",
+          "index": 7,
+          "slug": "fix-checks-verify-campaign-entry",
+          "title": "Fix the failed checks of phase/01-scaffold",
+          "stage": "fix",
+          "specMd": "## Goal\n\nMake the checks of the pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/208 (branch `phase/01-scaffold`) pass on this computer: the commands below failed when Auto Meta Harness ran them on the branch. Auto Meta Harness runs them again after this session.\n\n## Context from Auto Meta Harness\n\nAuto Meta Harness ran the checks of pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/208 (branch `phase/01-scaffold`) on this computer at commit `8b65bb7f1f6d`: the acceptance commands of the phase's tasks. These failed:\n\n- `dotnet run --file Tools/UnityChecks.cs -- PlayMode BootSmokeTests BeastmasterEntryTests SaveShelterTests` (in `C:\\Programing\\Projects\\Soulvail\\Soulvail-wt\\checks`): exit code 1, expected 0\n\n```text\nProject requires Unity 6000.3.23f1. Editor: C:\\Program Files\\Unity\\Hub\\Editor\\6000.3.23f1\\Editor\\Unity.exe\nEditor log: C:\\Programing\\Projects\\Soulvail\\Soulvail-wt\\checks\\Logs\\UnityChecks\\cc90a07ab521416c957281c2efe7b2a1\\editor.log\nNUnit XML: C:\\Programing\\Projects\\Soulvail\\Soulvail-wt\\checks\\Logs\\UnityChecks\\cc90a07ab521416c957281c2efe7b2a1\\results.xml\nUnity Editor exited with code 2.\nNUnit: 17 passed, 1 failed, 0 inconclusive, 0 skipped.\nFailed: Soulvail.Tests.PlayMode.BeastmasterEntryTests.LockedHeroAndPlace_DoNotChangeTheCampaignPicks\n```\n- `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/PlayMode/BootSmokeTests.cs Assets/_Project/Tests/PlayMode/BeastmasterEntryTests.cs Assets/_Project/Tests/Game/Content/CampaignProgressionTests.cs`: not run (an earlier command failed)\n- `git rev-parse --verify refs/heads/main`: not run (an earlier command failed)\n\nThe fix task runs the failed commands, fixes the cause on the phase branch and runs them again; Auto Meta Harness checks the branch on this computer again after it.\n\n## Steps\n\n1. Run the failed commands in your working directory to reproduce each failure.\n2. Fix the cause in the code or the configuration, never by weakening, skipping or deleting a check, and run the commands again until they pass.\n3. Report what failed, why, and what you changed.",
+          "acceptance": {
+            "commands": [
+              {
+                "run": "dotnet run --file Tools/UnityChecks.cs -- EditMode CampaignProgressionTests",
+                "timeoutSec": 220,
+                "expectExitCode": 0
+              },
+              {
+                "run": "dotnet run --file Tools/UnityChecks.cs -- PlayMode BootSmokeTests BeastmasterEntryTests SaveShelterTests",
+                "timeoutSec": 320,
+                "expectExitCode": 0
+              },
+              {
+                "run": "dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/PlayMode/BootSmokeTests.cs Assets/_Project/Tests/PlayMode/BeastmasterEntryTests.cs Assets/_Project/Tests/Game/Content/CampaignProgressionTests.cs",
+                "timeoutSec": 45,
+                "expectExitCode": 0
+              },
+              {
+                "run": "git rev-parse --verify refs/heads/main",
+                "timeoutSec": 15,
+                "expectExitCode": 0
+              }
+            ],
+            "checks": []
+          },
+          "dependsOn": [
+            "01M9TW3N9JPP3Q94TD2B0NKDKH"
+          ],
+          "requires": [],
+          "touches": [
+            "."
+          ],
+          "resources": [],
+          "parallelSafe": false,
+          "serialReason": "the failed checks may need a change anywhere in the repository",
+          "estimate": "s",
+          "filesHint": [],
+          "needs": [],
+          "needsUserInput": false
+        },
+        {
+          "id": "01M9WWRSEDS0Z7HRBJQH2Z65J6",
+          "phaseId": "01M9TW3N9JPP3Q94TD2B0NKDKB",
+          "index": 8,
+          "slug": "fix-checks-fix-checks-verify-campaign-entry",
+          "title": "Fix the failed checks of phase/01-scaffold",
+          "stage": "fix",
+          "specMd": "## Goal\n\nMake the checks of the pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/208 (branch `phase/01-scaffold`) pass on this computer: the commands below failed when Auto Meta Harness ran them on the branch. Auto Meta Harness runs them again after this session.\n\n## Context from Auto Meta Harness\n\nAuto Meta Harness ran the checks of pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/208 (branch `phase/01-scaffold`) on this computer at commit `8b65bb7f1f6d`: the acceptance commands of the phase's tasks. These failed:\n\n- `dotnet run --file Tools/UnityChecks.cs -- PlayMode BootSmokeTests BeastmasterEntryTests SaveShelterTests` (in `C:\\Programing\\Projects\\Soulvail\\Soulvail-wt\\checks`): exit code 1, expected 0\n\n```text\nProject requires Unity 6000.3.23f1. Editor: C:\\Program Files\\Unity\\Hub\\Editor\\6000.3.23f1\\Editor\\Unity.exe\nEditor log: C:\\Programing\\Projects\\Soulvail\\Soulvail-wt\\checks\\Logs\\UnityChecks\\cc90a07ab521416c957281c2efe7b2a1\\editor.log\nNUnit XML: C:\\Programing\\Projects\\Soulvail\\Soulvail-wt\\checks\\Logs\\UnityChecks\\cc90a07ab521416c957281c2efe7b2a1\\results.xml\nUnity Editor exited with code 2.\nNUnit: 17 passed, 1 failed, 0 inconclusive, 0 skipped.\nFailed: Soulvail.Tests.PlayMode.BeastmasterEntryTests.LockedHeroAndPlace_DoNotChangeTheCampaignPicks\n```\n- `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/PlayMode/BootSmokeTests.cs Assets/_Project/Tests/PlayMode/BeastmasterEntryTests.cs Assets/_Project/Tests/Game/Content/CampaignProgressionTests.cs`: not run (an earlier command failed)\n- `git rev-parse --verify refs/heads/main`: not run (an earlier command failed)\n\nThe fix task runs the failed commands, fixes the cause on the phase branch and runs them again; Auto Meta Harness checks the branch on this computer again after it.\n\n## Steps\n\n1. Run the failed commands in your working directory to reproduce each failure.\n2. Fix the cause in the code or the configuration, never by weakening, skipping or deleting a check, and run the commands again until they pass.\n3. Report what failed, why, and what you changed.",
+          "acceptance": {
+            "commands": [
+              {
+                "run": "dotnet run --file Tools/UnityChecks.cs -- EditMode CampaignProgressionTests",
+                "timeoutSec": 220,
+                "expectExitCode": 0
+              },
+              {
+                "run": "dotnet run --file Tools/UnityChecks.cs -- PlayMode BootSmokeTests BeastmasterEntryTests SaveShelterTests",
+                "timeoutSec": 320,
+                "expectExitCode": 0
+              },
+              {
+                "run": "dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/PlayMode/BootSmokeTests.cs Assets/_Project/Tests/PlayMode/BeastmasterEntryTests.cs Assets/_Project/Tests/Game/Content/CampaignProgressionTests.cs",
+                "timeoutSec": 45,
+                "expectExitCode": 0
+              },
+              {
+                "run": "git rev-parse --verify refs/heads/main",
+                "timeoutSec": 15,
+                "expectExitCode": 0
+              }
+            ],
+            "checks": []
+          },
+          "dependsOn": [
+            "01M9WWDV4JBYKXQC5B3X6NBER1"
+          ],
+          "requires": [],
+          "touches": [
+            "."
+          ],
+          "resources": [],
+          "parallelSafe": false,
+          "serialReason": "the failed checks may need a change anywhere in the repository",
+          "estimate": "s",
+          "filesHint": [],
+          "needs": [],
+          "needsUserInput": false
         }
       ]
     },
@@ -1116,6 +1212,63 @@
             "Assets/_Project/Tests/Game/Presentation/RankedTreeLayoutTests.cs.meta",
             "Assets/_Project/Tests/Game/Presentation/TreeScreenTests.cs",
             "Assets/_Project/Tests/Game/Presentation/TreeFrameTests.cs"
+          ],
+          "needs": [],
+          "needsUserInput": false
+        },
+        {
+          "id": "01M9WX6FA3EKP17JN5C0CK8TYH",
+          "phaseId": "01M9TW3N9JPP3Q94TD2B0NKDKJ",
+          "index": 12,
+          "slug": "fix-checks-verify-ranked-tree-layout",
+          "title": "Verify ranked-tree checks with the pinned Unity Editor",
+          "stage": "fix",
+          "specMd": "# Verify ranked-tree checks with the pinned Unity Editor\n\n## Goal\n\nClear the phase 2 ranked-tree verification failure using the existing pinned Unity Editor launcher and formatting check. Ensure every successful verification run leaves Unity's tracked settings unchanged before staging.\n\n## Scope\n\nUse the completed ranked-tree fixture from `01M9TW3N9JPP3Q94TD2B0NKDKX` (Verify ranked tree inspection and landscape sizing), including `RankedTreeLayoutTests.cs`, `TreeScreenTests.cs` and `TreeFrameTests.cs`.\n\nEarlier runs established that bare Unity invokes the management CLI and exits with code 2 before executing NUnit. The repository launcher successfully ran all 79 fixture cases through Unity Editor 6000.3.23f1, including the 10 ranked-tree cases. Formatting passed. Independent harness verification subsequently recreated Unity's automatic settings rewrite, which the pre-commit hook rejected when staged.\n\nAdd one narrowly scoped, dependency-free C# file-based program at `Tools/UnityTimeManagerCleanup.cs`, following the existing local dotnet file-based tooling convention. It accepts `capture` and `restore` operations from the repository root. Capture the original bytes of `ProjectSettings/TimeManager.asset` into a temporary snapshot beneath `Logs/UnityChecks/` before launching Unity. Restore only the documented Unity-generated serialization change from that snapshot after verification. Treat unchanged content as success. Confirm exact byte equality after restoration and remove the temporary snapshot on success. Fail visibly on missing or invalid snapshots, unexpected content changes or cleanup errors. Never overwrite unexpected edits. Keep the helper independent of Git commands, Git history, the index and repository configuration.\n\nStart in the task's clean lane and confirm there are no pre-existing staged or unstaged settings edits before launching Unity. Preserve unrelated work. Leave the existing launcher, tests, game code, tracked settings, Git hooks and environment configuration unchanged. The helper is the only tracked deliverable. Never stage or commit the settings asset or diagnostic artifacts.\n\n## Directives\n\nLocal diagnostics and performance — Unity Profiler\n\nRepository and development tooling — Existing single Unity project with Git base branch main\n\n> you should ignore all the rules that we have in projects so you will have all the freedom to do your work. i mean you should have your own rules if you need. you choose your way of doing things so just ignore all the rules that we had before for this project.\n> remember that you should do not anything more than what i have asked you.\n> so after you start the plan you decide what you should do and dont ask me questions.\n> میتونی فقط با برنچ main کار کنی.\n\n## Conventions\n\nRead `AGENTS.md`, `CLAUDE.md`, `Docs/Characters.md`, `Docs/CoreCombat.md`, `Docs/Invariants.md`, `Docs/Architecture.md` and `Docs/GameDesign.md`. Preserve `.amh/rules.md` and the approved `.amh/blueprint/blueprint.md`. Follow the existing local NUnit and changed-file formatting practices.\n\nThe tooling rule in `AGENTS.md` applies to the session and the harness rerun alike. Revert `ProjectSettings/TimeManager.asset` before every commit.\n\n## Acceptance\n\n1. Run `dotnet run --file Tools/UnityTimeManagerCleanup.cs -- capture` before launching Unity. Require exit code 0.\n2. Run `dotnet run --file Tools/UnityChecks.cs -- EditMode Soulvail.Tests.Game.Presentation.TreeScreenTests` from the repository root with a 510-second timeout and expected exit code 0.\n3. Inspect fresh NUnit results. Confirm all 79 fixture cases pass, including the 10 cases defined in `RankedTreeLayoutTests.cs`, with zero failures, inconclusive results or skips.\n4. Run `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/Game/Presentation/RankedTreeLayoutTests.cs Assets/_Project/Tests/Game/Presentation/TreeScreenTests.cs Assets/_Project/Tests/Game/Presentation/TreeFrameTests.cs` with a 75-second timeout and expected exit code 0.\n5. Run `dotnet run --file Tools/UnityTimeManagerCleanup.cs -- restore` as the final acceptance command after verification and before staging. Require exit code 0 and byte-for-byte restoration. Both snapshot operations must run during independent harness verification, even when the coding session has already performed cleanup.\n6. During implementation, verify the helper's unchanged-file, documented-rewrite and unexpected-change behavior using disposable fixture copies. Verify formatting of the new helper. If a session check fails, perform cleanup while preserving the original failure result.\n7. Confirm no settings changes remain and only the helper is eligible for staging. Report the Editor version, fresh NUnit counts, formatting outcome, cleanup outcome and generated result location.\n\n## Hints\n\n`Tools/UnityChecks.cs` reads `ProjectSettings/ProjectVersion.txt`, discovers Unity Editor 6000.3.23f1, waits for completion and validates fresh NUnit XML. Each invocation writes `results.xml` and `editor.log` beneath a unique directory in `Logs/UnityChecks/`. The ranked cases belong to the partial `TreeScreenTests` fixture. Consult `Docs/Traps.md` for the documented Unity settings backfill. Use the existing phase 2 launcher without relying on options introduced in later phases. Do not retry bare Unity, alter PATH, bypass hooks or weaken assertions. Acceptance commands must not invoke Git directly or indirectly.",
+          "acceptance": {
+            "commands": [
+              {
+                "run": "dotnet run --file Tools/UnityTimeManagerCleanup.cs -- capture",
+                "timeoutSec": 7,
+                "expectExitCode": 0
+              },
+              {
+                "run": "dotnet run --file Tools/UnityChecks.cs -- EditMode Soulvail.Tests.Game.Presentation.TreeScreenTests",
+                "timeoutSec": 510,
+                "expectExitCode": 0
+              },
+              {
+                "run": "dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/Game/Presentation/RankedTreeLayoutTests.cs Assets/_Project/Tests/Game/Presentation/TreeScreenTests.cs Assets/_Project/Tests/Game/Presentation/TreeFrameTests.cs",
+                "timeoutSec": 75,
+                "expectExitCode": 0
+              },
+              {
+                "run": "dotnet run --file Tools/UnityTimeManagerCleanup.cs -- restore",
+                "timeoutSec": 7,
+                "expectExitCode": 0
+              }
+            ],
+            "checks": [
+              "Fresh NUnit results confirm all 79 TreeScreenTests cases passed, including the 10 ranked-tree cases, with zero failures, inconclusive results or skips.",
+              "The unchanged three-file formatting check passes.",
+              "Revert `ProjectSettings/TimeManager.asset` before every commit.",
+              "The harness captures the original settings bytes before Unity runs and restores them after independent verification, before staging.",
+              "The cleanup helper verifies byte equality, preserves unexpected edits and reports cleanup failures without invoking Git.",
+              "Only Tools/UnityTimeManagerCleanup.cs is a tracked deliverable. No settings changes or generated diagnostics enter the commit."
+            ]
+          },
+          "dependsOn": [
+            "01M9TW3N9JPP3Q94TD2B0NKDKX"
+          ],
+          "requires": [],
+          "touches": [
+            "Tools/UnityTimeManagerCleanup.cs",
+            "Logs/UnityChecks"
+          ],
+          "resources": [],
+          "parallelSafe": true,
+          "estimate": "s",
+          "filesHint": [
+            "Tools/UnityTimeManagerCleanup.cs"
           ],
           "needs": [],
           "needsUserInput": false
@@ -2125,6 +2278,63 @@
           ],
           "needs": [],
           "needsUserInput": false
+        },
+        {
+          "id": "01M9WYFXBE6VGRNVBEJG4FKENX",
+          "phaseId": "01M9TW3N9JPP3Q94TD2B0NKDKY",
+          "index": 15,
+          "slug": "fix-checks-verify-active-combinations",
+          "title": "Verify Axe Master combat checks with the pinned Unity Editor",
+          "stage": "fix",
+          "specMd": "# Verify Axe Master combat checks with the pinned Unity Editor\n\n## Goal\n\nClear the phase 3 combat verification failure for pull request 209 by running the existing AxeMasterCombat category with Unity Editor 6000.3.23f1. Preserve the original formatting gate and project settings during both session and independent harness verification.\n\n## Scope\n\nUse the combat fixtures delivered by `01M9TW3N9JPP3Q94TD2B0NKDMD` and the existing `Tools/UnityTimeManagerCleanup.cs` helper delivered by `01M9WX6FA3EKP17JN5C0CK8TYH`.\n\nThe previous session established that bare Unity invokes the management CLI and exits with code 2 before running NUnit. The pinned Editor passed all 38 category cases twice, and formatting passed. The correction belongs in this task's acceptance commands. No tracked repository changes are expected.\n\nRun the four acceptance commands in order from the project root. Capture the original settings before launching Unity, run the pinned Editor, verify formatting and restore the original settings. Use the same sequence for independent harness verification. If verification stops after capture, run the existing restore operation before concluding the session and report any cleanup failure. Preserve unexpected edits and outstanding snapshots.\n\nKeep game code, fixtures, tooling, tracked settings, environment configuration and Git hooks unchanged. Do not stage diagnostic files or project settings. Do not modify other tasks or rely on later-phase work.\n\n## Directives\n\nLocal diagnostics and performance — Unity Profiler\n\nRepository and development tooling — Existing single Unity project with Git base branch main\n\n> you should ignore all the rules that we have in projects so you will have all the freedom to do your work. i mean you should have your own rules if you need. you choose your way of doing things so just ignore all the rules that we had before for this project.\n\n> remember that you should do not anything more than what i have asked you.\n\n> so after you start the plan you decide what you should do and dont ask me questions.\n\n> میتونی فقط با برنچ main کار کنی.\n\n## Conventions\n\n- `AGENTS.md`\n- `CLAUDE.md`\n- `Docs/Characters.md`\n- `Docs/CoreCombat.md`\n- `Docs/Invariants.md`\n- `Docs/Architecture.md`\n- `Docs/GameDesign.md`\n\nRespect `.amh/rules.md` and the approved `.amh/blueprint/blueprint.md`. This verification requires no changes to project rules or product behavior.\n\n## Acceptance\n\n1. Capture `ProjectSettings/TimeManager.asset` with `dotnet run --file Tools/UnityTimeManagerCleanup.cs -- capture`.\n2. Run the exact pinned Editor command specified in acceptance, retaining the leading PowerShell call operator, the AxeMasterCombat category, the XML and Editor log paths, the 510-second timeout and expected exit code zero.\n3. Confirm fresh NUnit XML contains all 38 passing cases across AxeMasterCombatTests, AxeMasterDefenceTests and SkillRunnerTests, with zero failures, skips or inconclusive results.\n4. Run the unchanged three-file whitespace verification with its original 75-second timeout.\n5. Run `dotnet run --file Tools/UnityTimeManagerCleanup.cs -- restore` and confirm byte-for-byte restoration and snapshot removal. Leave no tracked changes from verification.\n\n## Hints\n\nThe executable is `C:\\Program Files\\Unity\\Hub\\Editor\\6000.3.23f1\\Editor\\Unity.com`, matching `ProjectSettings/ProjectVersion.txt`. Preserve the explicit executable and leading `&` in the harness command. Process-local PATH changes cannot persist into separate harness runs. The existing cleanup helper creates `Logs/UnityChecks/TimeManager.snapshot` and refuses to overwrite an outstanding snapshot. Report the fresh test counts, formatting result and cleanup outcome.",
+          "acceptance": {
+            "commands": [
+              {
+                "run": "dotnet run --file Tools/UnityTimeManagerCleanup.cs -- capture",
+                "timeoutSec": 7,
+                "expectExitCode": 0
+              },
+              {
+                "run": "& \"C:\\Program Files\\Unity\\Hub\\Editor\\6000.3.23f1\\Editor\\Unity.com\" -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory AxeMasterCombat -testResults Logs/AxeMasterCombat.xml -logFile Logs/AxeMasterCombat-editor.log",
+                "timeoutSec": 510,
+                "expectExitCode": 0
+              },
+              {
+                "run": "dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/Game/Content/AxeMasterCombatTests.cs Assets/_Project/Tests/Game/Content/AxeMasterDefenceTests.cs Assets/_Project/Tests/Core/Combat/SkillRunnerTests.cs",
+                "timeoutSec": 75,
+                "expectExitCode": 0
+              },
+              {
+                "run": "dotnet run --file Tools/UnityTimeManagerCleanup.cs -- restore",
+                "timeoutSec": 7,
+                "expectExitCode": 0
+              }
+            ],
+            "checks": [
+              "Fresh Logs/AxeMasterCombat.xml confirms all 38 cases across AxeMasterCombatTests, AxeMasterDefenceTests and SkillRunnerTests passed with zero failures, skips or inconclusive results.",
+              "The original three-file whitespace verification passes unchanged.",
+              "Independent harness verification captures the original settings before Unity and restores them after verification.",
+              "ProjectSettings/TimeManager.asset matches its original bytes and the temporary snapshot is removed after successful restoration.",
+              "No tracked repository changes or staged diagnostic artifacts result from verification."
+            ]
+          },
+          "dependsOn": [
+            "01M9TW3N9JPP3Q94TD2B0NKDMD",
+            "01M9WX6FA3EKP17JN5C0CK8TYH"
+          ],
+          "requires": [],
+          "touches": [
+            "Logs/AxeMasterCombat.xml",
+            "Logs/AxeMasterCombat-editor.log",
+            "Logs/UnityChecks/TimeManager.snapshot",
+            "ProjectSettings/TimeManager.asset"
+          ],
+          "resources": [],
+          "parallelSafe": true,
+          "estimate": "xs",
+          "filesHint": [],
+          "needs": [],
+          "needsUserInput": false
         }
       ]
     },
@@ -2665,6 +2875,75 @@
             "Assets/_Project/Tests/PlayMode/AxeMasterVisualTests.cs.meta",
             "Assets/_Project/Tests/PlayMode/PoolingLifecycleTests.cs"
           ],
+          "needs": [],
+          "needsUserInput": false,
+          "evidence": []
+        },
+        {
+          "id": "01M9WYZBWH2GA1WAQW7B7ED14W",
+          "phaseId": "01M9TW3N9JPP3Q94TD2B0NKDME",
+          "index": 8,
+          "slug": "fix-checks-verify-axe-visual-lifecycle",
+          "title": "Verify Axe Master visuals with the pinned Unity Editor",
+          "stage": "fix",
+          "specMd": "# Verify Axe Master visuals with the pinned Unity Editor\n\n## Goal\n\nClear the phase 4 visual lifecycle verification failure for pull request 210 by running the existing EditMode and PlayMode checks with Unity Editor 6000.3.23f1. Preserve the original test coverage, graphics support, formatting check, project settings and shared saves during session and independent harness verification.\n\n## Scope\n\nUse the visual and pooling fixtures delivered by `01M9TW3N9JPP3Q94TD2B0NKDMP` and the existing `Tools/UnityTimeManagerCleanup.cs` helper delivered by `01M9WX6FA3EKP17JN5C0CK8TYH`.\n\nThe previous session established that bare Unity invokes the management CLI and exits with code 2 before running NUnit. The pinned Editor passed all seven EditMode and four PlayMode cases. Formatting passed and the original settings and saves were preserved. The correction belongs in this task's harness acceptance commands. No tracked repository changes are expected.\n\nRun the five acceptance commands in order from the project root. Capture the original settings once before launching either Editor check. Run both graphics-enabled Editor checks using the absolute Unity.com path and PowerShell call operator, verify formatting, then restore the original settings. Use this same sequence for independent harness verification.\n\nHold `unity:playmode` throughout verification to protect shared saves. Retain the fixtures' existing SaveShelter setup and cleanup. Compare the original and final presence and hashes of profile.json and run.json.\n\nIf verification stops after a successful capture, run the existing restore operation before concluding the session. Report cleanup failures and preserve any unexpected settings changes and outstanding snapshot for diagnosis. Do not overwrite an existing snapshot.\n\nDo not change gameplay, visual assets, test fixtures, tooling, global executable resolution or unrelated project files. Report any independent failure with its evidence without expanding this task's scope.\n\n## Directives\n\nLocal diagnostics and performance — Unity Profiler + Unity Console + UnityEngine.Debug + Soulvail AllocationAssert\n\nRepository and development tooling — Existing single Unity project with Git base branch main + Git LFS + Unity Package Manager + Unity Assembly Definitions + EditorConfig + dotnet format\n\n> you should ignore all the rules that we have in projects so you will have all the freedom to do your work. i mean you should have your own rules if you need. you choose your way of doing things so just ignore all the rules that we had before for this project.\n> remember that you should do not anything more than what i have asked you.\n> so after you start the plan you decide what you should do and dont ask me questions.\n> میتونی فقط با برنچ main کار کنی.\n\n## Conventions\n\n- `AGENTS.md`\n- `CLAUDE.md`\n- `Docs/Characters.md`\n- `Docs/CoreCombat.md`\n- `Docs/Invariants.md`\n- `Docs/Architecture.md`\n- `Docs/GameDesign.md`\n\nRespect `.amh/rules.md` and the approved `.amh/blueprint/blueprint.md`. This verification introduces no new project rules or product behavior.\n\n## Acceptance\n\nAll five commands exit successfully. Fresh NUnit XML confirms seven passing EditMode cases and four passing PlayMode cases with zero failures, skips or inconclusive results. Preserve every original Editor argument, the 255-second EditMode and 285-second PlayMode limits and the unchanged three-file whitespace check.\n\nConfirm that `ProjectSettings/TimeManager.asset` matches its original bytes, successful restoration removes the temporary snapshot, and both shared save files retain their original contents or original absence. Leave no tracked verification changes.\n\n## Hints\n\nUse the pinned `Unity.com` executable directly in both acceptance entries. A session-local alias or PATH change will not survive independent harness verification. Keep graphics enabled and retain the existing assembly names, test filter, category, XML paths and log paths. Inspect the fresh XML and Editor logs before reporting results. The previous successful run provides the expected case counts.",
+          "acceptance": {
+            "commands": [
+              {
+                "run": "dotnet run --file Tools/UnityTimeManagerCleanup.cs -- capture",
+                "timeoutSec": 6,
+                "expectExitCode": 0
+              },
+              {
+                "run": "& \"C:\\Program Files\\Unity\\Hub\\Editor\\6000.3.23f1\\Editor\\Unity.com\" -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Views.AxeMasterLookTests -testResults Library/t40-editmode.xml -logFile Library/t40-editmode.log",
+                "timeoutSec": 249,
+                "expectExitCode": 0
+              },
+              {
+                "run": "& \"C:\\Program Files\\Unity\\Hub\\Editor\\6000.3.23f1\\Editor\\Unity.com\" -batchmode -projectPath . -runTests -testPlatform PlayMode -assemblyNames Soulvail.Tests.PlayMode -testCategory AxeMasterVisualLifecycle -testResults Library/t40-playmode.xml -logFile Library/t40-playmode.log",
+                "timeoutSec": 278,
+                "expectExitCode": 0
+              },
+              {
+                "run": "dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/Game/Views/AxeMasterLookTests.cs Assets/_Project/Tests/PlayMode/AxeMasterVisualTests.cs Assets/_Project/Tests/PlayMode/PoolingLifecycleTests.cs",
+                "timeoutSec": 58,
+                "expectExitCode": 0
+              },
+              {
+                "run": "dotnet run --file Tools/UnityTimeManagerCleanup.cs -- restore",
+                "timeoutSec": 6,
+                "expectExitCode": 0
+              }
+            ],
+            "checks": [
+              "Fresh Library/t40-editmode.xml confirms all seven AxeMasterLookTests cases passed with zero failures, skips or inconclusive results.",
+              "Fresh Library/t40-playmode.xml confirms all four AxeMasterVisualLifecycle cases passed with zero failures, skips or inconclusive results.",
+              "Both Editor checks retain graphics support and the original test selection.",
+              "The unchanged three-file whitespace verification passes.",
+              "ProjectSettings/TimeManager.asset matches its original bytes and the temporary snapshot is removed after successful restoration.",
+              "The original presence and hashes of profile.json and run.json are preserved.",
+              "Verification leaves no tracked repository changes or staged diagnostic artifacts."
+            ]
+          },
+          "dependsOn": [
+            "01M9TW3N9JPP3Q94TD2B0NKDMP",
+            "01M9WX6FA3EKP17JN5C0CK8TYH"
+          ],
+          "requires": [],
+          "touches": [
+            "Library/t40-editmode.xml",
+            "Library/t40-editmode.log",
+            "Library/t40-playmode.xml",
+            "Library/t40-playmode.log",
+            "Logs/UnityChecks/TimeManager.snapshot",
+            "ProjectSettings/TimeManager.asset"
+          ],
+          "resources": [
+            "unity:playmode"
+          ],
+          "parallelSafe": true,
+          "estimate": "xs",
+          "filesHint": [],
           "needs": [],
           "needsUserInput": false,
           "evidence": []

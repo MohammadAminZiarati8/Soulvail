@@ -1,5 +1,6 @@
 using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
+using Soulvail.Core.Effects;
 using Soulvail.Core.Ports;
 using Soulvail.Core.Run;
 using Soulvail.Game.Authoring;
@@ -13,7 +14,7 @@ namespace Soulvail.Game.Presentation
 {
     /// <summary>
     /// The player's statuses under the HP bar (MK-05): a rimmed icon each, a radial sweep when timed,
-    /// a count when stacked. Placeholder HUD; the slots are built once and only ever re-dressed.
+    /// a count on the icon and, for Axe Master, remaining seconds underneath.
     /// </summary>
     public sealed class StatusRow : MonoBehaviour
     {
@@ -31,8 +32,16 @@ namespace Soulvail.Game.Presentation
         private readonly Image[] _iconImages = new Image[StatusBoard.Capacity];
         private readonly Image[] _sweeps = new Image[StatusBoard.Capacity];
         private readonly TMP_Text[] _stacks = new TMP_Text[StatusBoard.Capacity];
+        private readonly TMP_Text[] _timers = new TMP_Text[StatusBoard.Capacity];
+        private readonly ContentId[] _shownIds = new ContentId[StatusBoard.Capacity];
         private readonly int[] _shownStacks = new int[StatusBoard.Capacity];
+        private readonly int[] _shownTenths = new int[StatusBoard.Capacity];
         private readonly ContentId _poisonId = new("status.poisoned");
+        private readonly ContentId _rhythmId = new(BattleRhythm.StatusKey);
+        private readonly ContentId _stormId = new(AxeStormHandler.StatusKey);
+        private string _rhythmCount = "{0}";
+        private string _rhythmTime = "{1:0.0}";
+        private string _stormTime = "{0:0.0}";
         private Sprite _poisonDrop;
         private Texture2D _poisonShading;
         private IRunSession _session;
@@ -42,15 +51,29 @@ namespace Soulvail.Game.Presentation
         private float _lastPx;
 
         [Inject]
-        public void Construct(IRunSession session)
+        public void Construct(IRunSession session, ILocalizer localizer)
         {
+            HideFrom(0);
             _session = session;
+            _loggedRefusal = false;
+
+            // Split the authored row once so changes to the clock don't dirty the stack badge.
+            string rhythm = localizer.Get(new LocKey("ui.hud.battle-rhythm"));
+            int timer = rhythm.IndexOf("{1", System.StringComparison.Ordinal);
+            if (timer > 0)
+            {
+                _rhythmCount = rhythm.Substring(0, timer).TrimEnd();
+                _rhythmTime = rhythm.Substring(timer);
+            }
+            _stormTime = localizer.Get(new LocKey("ui.hud.axe-storm"));
+            EnsureBuilt();
         }
 
         public Image Rim(int i) => _rims[i];
         public Image Icon(int i) => _iconImages[i];
         public Image Sweep(int i) => _sweeps[i];
         public TMP_Text Stacks(int i) => _stacks[i];
+        public TMP_Text Timer(int i) => _timers[i];
         public bool IsShown(int i) => _built && _rims[i].gameObject.activeSelf;
 
         private void Update()
@@ -69,9 +92,11 @@ namespace Soulvail.Game.Presentation
             }
 
             int count = state.StatusCount;
+            if (count > 0)
+                Place();
             for (int i = 0; i < count; i++)
             {
-                Draw(i, state.StatusAt(i));
+                DrawCell(i, state.StatusAt(i));
             }
 
             HideFrom(count);
@@ -82,36 +107,75 @@ namespace Soulvail.Game.Presentation
         {
             EnsureBuilt();
             Place();
-            _rims[index].gameObject.SetActive(true);
+            DrawCell(index, entry);
+        }
+
+        private void DrawCell(int index, in StatusEntry entry)
+        {
+            bool changed = _shownIds[index] != entry.Id;
+            if (changed)
+            {
+                _shownIds[index] = entry.Id;
+                SetIcon(index, entry.Id);
+                _rims[index].gameObject.SetActive(true);
+            }
             _rims[index].color = entry.IsBuff ? BuffRim : DebuffRim;
-
-            Sprite icon = _icons != null ? _icons.For(entry.Id) : null;
-            if (_iconImages[index].sprite != icon)
-            {
-                _iconImages[index].sprite = icon;
-            }
-
-            bool poisoned = entry.Id == _poisonId;
-            if (poisoned && icon != null && _poisonDrop == null)
-            {
-                BuildPoisonDrop(icon);
-            }
-
-            _iconImages[index].overrideSprite = poisoned ? _poisonDrop : null;
-            _iconImages[index].color = poisoned ? PoisonTint : Color.white;
 
             bool timed = entry.IsTimed;
             _sweeps[index].enabled = timed;
             _sweeps[index].fillAmount = timed ? entry.Fraction : 0f;
 
-            int stacks = entry.Stacks > 1 ? entry.Stacks : 0;
-            _stacks[index].enabled = stacks > 0;
-            if (stacks > 0 && _shownStacks[index] != stacks)
+            bool rhythm = entry.Id == _rhythmId;
+            bool storm = entry.Id == _stormId;
+            int stacks = rhythm || (!storm && entry.Stacks > 1) ? entry.Stacks : 0;
+            if (changed || _shownStacks[index] != stacks)
             {
-                _stacks[index].SetText("{0}", stacks);
+                _shownStacks[index] = stacks;
+                SetNumber(_stacks[index], stacks > 0, rhythm ? _rhythmCount : "{0}", stacks);
             }
 
-            _shownStacks[index] = stacks;
+            // Round up so the last fraction of a tenth never reads zero before expiry.
+            int tenths = timed && (rhythm || storm)
+                ? Mathf.CeilToInt(entry.Remaining * 10f) : 0;
+            if (changed || _shownTenths[index] != tenths)
+            {
+                _shownTenths[index] = tenths;
+                if (rhythm)
+                    SetNumber(_timers[index], tenths > 0, _rhythmTime, stacks, tenths / 10f);
+                else
+                    SetNumber(_timers[index], tenths > 0, _stormTime, tenths / 10f);
+            }
+        }
+
+        private static void SetNumber(TMP_Text text, bool visible, string format, float first, float second = 0f)
+        {
+            if (visible)
+            {
+                text.SetText(format, first, second);
+                text.enabled = true;
+            }
+            else
+                ClearNumber(text);
+        }
+
+        private static void ClearNumber(TMP_Text text)
+        {
+            text.enabled = false;
+            text.text = string.Empty;
+        }
+
+        private void SetIcon(int index, ContentId id)
+        {
+            Sprite icon = _icons != null ? _icons.For(id) : null;
+            bool poisoned = id == _poisonId;
+            if (poisoned && icon != null && _poisonDrop == null)
+            {
+                BuildPoisonDrop(icon);
+            }
+
+            _iconImages[index].sprite = icon;
+            _iconImages[index].overrideSprite = poisoned ? _poisonDrop : null;
+            _iconImages[index].color = poisoned ? PoisonTint : Color.white;
         }
 
         private void BuildPoisonDrop(Sprite source)
@@ -173,9 +237,20 @@ namespace Soulvail.Game.Presentation
 
             for (int i = count; i < StatusBoard.Capacity; i++)
             {
-                if (_rims[i].gameObject.activeSelf)
+                if (_shownIds[i] != default)
                 {
                     _rims[i].gameObject.SetActive(false);
+                    _rims[i].color = Color.white;
+                    _iconImages[i].overrideSprite = null;
+                    _iconImages[i].sprite = null;
+                    _iconImages[i].color = Color.white;
+                    _sweeps[i].enabled = false;
+                    _sweeps[i].fillAmount = 0f;
+                    ClearNumber(_stacks[i]);
+                    ClearNumber(_timers[i]);
+                    _shownIds[i] = default;
+                    _shownStacks[i] = 0;
+                    _shownTenths[i] = 0;
                 }
             }
         }
@@ -189,9 +264,12 @@ namespace Soulvail.Game.Presentation
 
             _built = true;
             _canvas = GetComponentInParent<Canvas>();
+            // Share the HUD's outlined Lilita One asset instead of TMP's default font.
+            TMP_Text reference = _canvas != null ? _canvas.GetComponentInChildren<TMP_Text>(true) : null;
             for (int i = 0; i < StatusBoard.Capacity; i++)
             {
                 _rims[i] = NewImage("Status" + i, transform);
+                _rims[i].gameObject.SetActive(false);
                 _iconImages[i] = NewImage("Icon", _rims[i].transform);
                 _iconImages[i].color = Color.white;
                 Inset(_iconImages[i].rectTransform, 0.1f);
@@ -205,19 +283,35 @@ namespace Soulvail.Game.Presentation
                 _sweeps[i].fillClockwise = false;
                 Inset(_sweeps[i].rectTransform, 0.1f);
 
-                var text = new GameObject("Stacks", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
-                text.transform.SetParent(_rims[i].transform, false);
-                text.alignment = TextAlignmentOptions.BottomRight;
-                text.color = Palette.HudText;
-                text.fontStyle = FontStyles.Bold;
-                text.raycastTarget = false;
-                text.enableAutoSizing = false;
-                Inset(text.rectTransform, 0f);
-                _stacks[i] = text;
-                _shownStacks[i] = -1;
+                _sweeps[i].enabled = false;
+                _sweeps[i].fillAmount = 0f;
 
-                _rims[i].gameObject.SetActive(false);
+                _stacks[i] = NewNumber("Stacks", _rims[i].transform, reference);
+                _stacks[i].alignment = TextAlignmentOptions.BottomRight;
+                _stacks[i].fontStyle = FontStyles.Bold;
+                Inset(_stacks[i].rectTransform, 0f);
+
+                _timers[i] = NewNumber("Timer", _rims[i].transform, reference);
+                _timers[i].alignment = TextAlignmentOptions.Top;
+                _timers[i].enableAutoSizing = true;
+                RectTransform timer = _timers[i].rectTransform;
+                timer.anchorMin = timer.anchorMax = new Vector2(0.5f, 0f);
+                timer.pivot = new Vector2(0.5f, 1f);
+                timer.anchoredPosition = Vector2.zero;
             }
+        }
+
+        private static TMP_Text NewNumber(string name, Transform parent, TMP_Text reference)
+        {
+            // Let TMP load its defaults before parenting under the inactive pooled cell.
+            var text = new GameObject(name, typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
+            text.transform.SetParent(parent, false);
+            if (reference != null)
+                text.font = reference.font;
+            text.color = Palette.HudText;
+            text.raycastTarget = false;
+            ClearNumber(text);
+            return text;
         }
 
         private void Place()
@@ -238,6 +332,11 @@ namespace Soulvail.Game.Presentation
                 rect.sizeDelta = Vector2.one * (HudLayout.StatusSizeDp * px);
                 rect.anchoredPosition = new Vector2(HudLayout.StatusLeftDp(i), -HudLayout.SkillRowTopDp) * px;
                 _stacks[i].fontSize = HudLayout.StatusSizeDp * 0.55f * px;
+                // Allow a second line for pseudo-localization inside the band above the boss.
+                _timers[i].rectTransform.sizeDelta = new Vector2(HudLayout.StatusSizeDp + 2f,
+                    HudLayout.BossTopDp - HudLayout.SkillRowTopDp - HudLayout.StatusSizeDp) * px;
+                _timers[i].fontSizeMin = 9f * px;
+                _timers[i].fontSizeMax = 12f * px;
             }
         }
 

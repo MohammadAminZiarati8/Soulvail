@@ -1,9 +1,9 @@
 # Project state — Soulvail
 
-Written by Auto Meta Harness at 2026-12-15T03:21:18.872Z on every state change; do not edit.
+Written by Auto Meta Harness at 2026-12-15T03:43:25.824Z on every state change; do not edit.
 
-- Status: running · 0% accepted, 58.2% built (0 accepted and 96 built of 165 weight)
-- Tasks: 30 done, 1 verifying, 19 pending
+- Status: running · 0% accepted, 60.6% built (0 accepted and 100 built of 165 weight)
+- Tasks: 31 done, 1 verifying, 18 pending
 - Current phase: 1 · Establish the playable campaign and Editor baseline (0%)
 - Active phases: 4 · Complete combat controls and visual feedback
 - Departures from a rule: 2 in 2 task(s) (each task file's report names them)
@@ -26,15 +26,15 @@ Written by Auto Meta Harness at 2026-12-15T03:21:18.872Z on every state change; 
 
 ## Active lanes
 
-- Lane 0 (merging): Render Hurl's travelling and spinning great axe (`01M9TW3N9JPP3Q94TD2B0NKDMK`) · session `starting` · since 2026-12-15T03:21:18.844Z · touches `Assets/_Project/Game/Views/HurlView.cs`, `Assets/_Project/Game/Views/HurlView.cs.meta`, `Assets/_Project/Game/Views/AxeViews.cs`, `Assets/_Project/Game/Composition/RunScope.cs`, `Assets/_Project/Tests/Game/Views/HurlViewTests.cs`, `Assets/_Project/Tests/Game/Views/HurlViewTests.cs.meta`
+- Lane 0 (merging): Differentiate Whirling Axes and Axe Storm in combat (`01M9TW3N9JPP3Q94TD2B0NKDMM`) · session `starting` · since 2026-12-15T03:43:25.769Z · touches `Assets/_Project/Game/Views/BeastmasterAnimatorView.cs`, `Assets/_Project/Game/Views/AxeSpinView.cs`, `Assets/_Project/Game/Views/AxeSpinView.cs.meta`, `Assets/_Project/Game/Views/AxeView.cs`, `Assets/_Project/Prefabs/Characters/Beastmaster.prefab`, `Assets/_Project/Tests/Game/Views/AxeSpinViewTests.cs`, `Assets/_Project/Tests/Game/Views/AxeSpinViewTests.cs.meta`
 
 ## Last done
 
+- Render Hurl's travelling and spinning great axe (2026-12-15T03:21:40.179Z)
 - Integrate the full build into the battle skill arc (2026-12-15T02:53:09.625Z)
 - Enable Axe Master in Beastmaster's second path slot (2026-12-15T01:59:58.674Z)
 - Author Axe Storm's three ranks (2026-12-15T01:41:01.302Z)
 - Author Whirling Axes' three ranks (2026-12-15T01:30:53.910Z)
-- Author Battle Rhythm's three ranks (2026-12-15T01:23:11.362Z)
 
 ## Next up
 
@@ -50,4 +50,4 @@ Written by Auto Meta Harness at 2026-12-15T03:21:18.872Z on every state change; 
 
 ## Budget
 
-ChatGPT 284.4M tokens this week, 5h 88% · week 72%
+ChatGPT 300.0M tokens this week, 5h 88% · week 72%

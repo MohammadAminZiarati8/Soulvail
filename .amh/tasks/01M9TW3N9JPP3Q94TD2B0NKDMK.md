@@ -123,3 +123,20 @@ See `Assets/_Project/Prefabs/Projectiles/Axe.prefab`, `Game/Views/AxeView.cs`, `
   - – dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Game/Views/HurlView.cs Assets/_Project/Game/Views/AxeViews.cs Assets/_Project/Game/Composition/RunScope.cs Assets/_Project/Tests/Game/Views/HurlViewTests.cs (skipped, 0.0 s)
 - Switched the lane's worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 to task/01m9tw3n9jpp3q94td2b0nkdmk.
 - Context pack: ~10430 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md); convention files inlined: 0, by path: 18.
+
+## Report — attempt 1 (2026-12-15T03:21:40.706Z)
+
+- Outcome: done — verified
+- Sessions: `01a277b2-b81c-7ac2-9962-91e7a4d6a815` · cost $1.8835 (list price)
+- Reported status: done
+- Summary: Retained the existing pooled Hurl implementation. The oversized cyan great axe is distinct from ordinary and heavy pairs during travel, stationary spin and return. All three axes can appear together without Hurl affecting hand props. Repeated casts and interruptions reuse one view and clear old trails. Reviewed the existing Jungle and boss captures, confirming hostile warnings and Hound health remain readable. The corrected Unity Editor command passed all 13 tests with fresh NUnit results at 03:20:28 UTC. Formatting passed.
+- Changed files: `Assets/_Project/Game/Views/HurlView.cs`, `Assets/_Project/Game/Views/HurlView.cs.meta`, `Assets/_Project/Game/Views/AxeViews.cs`, `Assets/_Project/Game/Composition/RunScope.cs`, `Assets/_Project/Tests/Game/Views/HurlViewTests.cs`, `Assets/_Project/Tests/Game/Views/HurlViewTests.cs.meta`
+- Commands run: `& "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Views.HurlViewTests -testResults Library/t37-editmode.xml -logFile Library/t37-editor.log`, `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Game/Views/HurlView.cs Assets/_Project/Game/Views/AxeViews.cs Assets/_Project/Game/Composition/RunScope.cs Assets/_Project/Tests/Game/Views/HurlViewTests.cs`, `git diff --check -- Assets`
+- Tests: 13 passed, 0 failed, 0 skipped
+- Commit message: feat(views): render Hurl with a pooled spinning great axe
+- Verification round 0: passed
+  - ✓ & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Views.HurlViewTests -testResults Library/t37-editmode.xml -logFile Library/t37-editor.log (exit 0, 19.0 s)
+  - ✓ dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Game/Views/HurlView.cs Assets/_Project/Game/Views/AxeViews.cs Assets/_Project/Game/Composition/RunScope.cs Assets/_Project/Tests/Game/Views/HurlViewTests.cs (exit 0, 1.4 s)
+- Reusing the worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 on task/01m9tw3n9jpp3q94td2b0nkdmk.
+- Context pack: ~12075 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md), over budget; convention files inlined: 0, by path: 18.
+- Commit `32bb671494f2` on `phase/04-battle-controls-and-feedback`: feat(views): render Hurl with a pooled spinning great axe.

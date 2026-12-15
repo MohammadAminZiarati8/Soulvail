@@ -13,6 +13,7 @@ namespace Soulvail.Game.Views
         [SerializeField] private Animator _animator;
         [SerializeField] private GameObject _leftAxe;
         [SerializeField] private GameObject _rightAxe;
+        [SerializeField] private AxeSpinView _spin;
 
         private readonly int _moving = Animator.StringToHash("Moving");
         private readonly int _throw = Animator.StringToHash("Throw.Throw");
@@ -21,6 +22,9 @@ namespace Soulvail.Game.Views
         private readonly int _dead = Animator.StringToHash("Dead");
         private readonly int _rescuing = Animator.StringToHash("Rescuing");
         private readonly int _jump = Animator.StringToHash("Base Layer.Jump_Full_Short");
+        private readonly int _reaction = Animator.StringToHash("Base Layer.Hit");
+        private readonly int _kneel = Animator.StringToHash("Base Layer.Interact");
+        private bool _whirling;
         private bool _swap;
         private bool _rescueAdvanced;
         private PlayerView _body;
@@ -29,22 +33,42 @@ namespace Soulvail.Game.Views
         private int? _rightFlight;
         private bool _died;
         private IDisposable[] _subscriptions;
+        private DomainEventHub _events;
+        private ContentCatalog _catalog;
 
         [Inject]
         public void Construct(DomainEventHub events, ContentCatalog catalog = null)
         {
             Unsubscribe();
+            _events = events;
+            _catalog = catalog;
+            if (isActiveAndEnabled)
+            {
+                Subscribe();
+            }
+        }
+
+        private void OnEnable() => Subscribe();
+
+        private void Subscribe()
+        {
+            DomainEventHub events = _events;
+            if (events == null || _subscriptions != null)
+            {
+                return;
+            }
             _subscriptions = new IDisposable[]
             {
                 events.Subscribe<RunStarted>(evt =>
                 {
-                    _swap = catalog != null && catalog.TryGetCharacter(evt.CharacterId, out CharacterSpec character)
+                    _swap = _catalog != null && _catalog.TryGetCharacter(evt.CharacterId, out CharacterSpec character)
                         && character.MovementSkill.Kind == MovementSkillKind.Swap;
                 }),
                 events.Subscribe<ChargeStarted>(_ => PlaySwap()),
                 events.Subscribe<PlayerAttacked>(OnAttacked),
                 events.Subscribe<AxeThrown>(OnThrown),
                 events.Subscribe<AxeCaught>(OnCaught),
+                events.Subscribe<WhirlingAxesChanged>(OnWhirl),
                 events.Subscribe<PlayerDamaged>(OnDamaged),
                 events.Subscribe<PlayerDied>(OnDied),
                 events.Subscribe<RescueProgressed>(_ => _rescueAdvanced = true),
@@ -52,6 +76,7 @@ namespace Soulvail.Game.Views
                 events.Subscribe<StageCleared>(_ => ResetHands()),
                 events.Subscribe<StageTransitionStarted>(_ => ResetHands()),
                 events.Subscribe<StageArrived>(_ => ResetHands()),
+                events.Subscribe<RunEnded>(_ => ResetHands()),
             };
         }
 
@@ -63,17 +88,32 @@ namespace Soulvail.Game.Views
 
         private void Update()
         {
+            _spin.RestorePose();
             _animator.SetBool(_moving, IsMoving());
         }
 
         private void LateUpdate()
         {
-            bool kneeling = !_died && _rescueAdvanced && !IsMoving();
-            _rescueAdvanced = false;
-            _animator.SetBool(_rescuing, kneeling);
-            bool jumping = _animator.GetCurrentAnimatorStateInfo(0).fullPathHash == _jump;
-            _animator.SetLayerWeight(_throwLayer, !_died && !kneeling && !jumping ? 1f : 0f);
+            bool kneeling;
+            if (Time.timeScale == 0f)
+            {
+                kneeling = _animator.GetBool(_rescuing);
+            }
+            else
+            {
+                kneeling = !_died && _rescueAdvanced && !IsMoving();
+                _animator.SetBool(_rescuing, kneeling);
+                _rescueAdvanced = false;
+            }
+            AnimatorStateInfo current = _animator.GetCurrentAnimatorStateInfo(0);
+            bool free = !_died && !kneeling;
+            _animator.SetLayerWeight(_throwLayer, free && !_whirling && current.fullPathHash != _jump ? 1f : 0f);
+            bool pose = _whirling && free && !PriorityPose(current) && !PriorityPose(_animator.GetNextAnimatorStateInfo(0));
+            _spin.Draw(_whirling, pose, _leftFlight, _rightFlight);
         }
+
+        private bool PriorityPose(AnimatorStateInfo state) =>
+            state.fullPathHash == _jump || state.fullPathHash == _reaction || state.fullPathHash == _kneel;
 
         private void PlaySwap()
         {
@@ -91,6 +131,12 @@ namespace Soulvail.Game.Views
         {
             _rescueAdvanced = false;
             _animator.SetBool(_rescuing, false);
+        }
+
+        private void OnDisable()
+        {
+            Unsubscribe();
+            ReleasePair();
         }
 
         private void OnDestroy() => Unsubscribe();
@@ -112,7 +158,7 @@ namespace Soulvail.Game.Views
 
         private void OnAttacked(PlayerAttacked evt)
         {
-            if (!_died && evt.Kind == WeaponKind.ReturningAxe)
+            if (!_died && !_whirling && evt.Kind == WeaponKind.ReturningAxe)
             {
                 _animator.Play(_throw, _throwLayer, 0f);
             }
@@ -120,6 +166,10 @@ namespace Soulvail.Game.Views
 
         private void OnThrown(AxeThrown evt)
         {
+            if (_whirling || _died)
+            {
+                return;
+            }
             if (!_leftFlight.HasValue)
             {
                 _leftFlight = evt.Id;
@@ -146,13 +196,32 @@ namespace Soulvail.Game.Views
             }
         }
 
-        private void ResetHands()
+        private void OnWhirl(WhirlingAxesChanged evt)
         {
-            StopRescue();
+            // Recall can follow just one catch, or an attack draw that never launched.
+            ReleasePair();
+            if (evt.IsActive && !_died)
+            {
+                _whirling = true;
+                _animator.SetLayerWeight(_throwLayer, 0f);
+                _animator.Play(_empty, _throwLayer, 0f);
+            }
+        }
+
+        private void ReleasePair()
+        {
+            _whirling = false;
+            _spin.Clear();
             _leftFlight = null;
             _rightFlight = null;
             _leftAxe.SetActive(true);
             _rightAxe.SetActive(true);
+        }
+
+        private void ResetHands()
+        {
+            StopRescue();
+            ReleasePair();
             _animator.Play(_empty, _throwLayer, 0f);
         }
 
@@ -167,7 +236,7 @@ namespace Soulvail.Game.Views
         private void OnDied(PlayerDied evt)
         {
             _died = true;
-            StopRescue();
+            ResetHands();
             _animator.SetLayerWeight(_throwLayer, 0f);
             _animator.SetBool(_dead, true);
         }

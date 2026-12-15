@@ -93,3 +93,22 @@ The fixture must load and convert all four imported assets, validate their GUID-
 
 ## Hints
 Use `Assets/_Project/Data/Skills/Packleader/Frenzy.asset`, `Frenzy2.asset` and `Frenzy3.asset` for the serialized active/upgrade pattern. Consult `Assets/_Project/Game/Authoring/SkillDefinition.cs`, `Game/Authoring/ModifySkillCooldownDefinition.cs`, `Core/Effects/ModifySkillCooldown.cs` and `Core/Combat/SkillRunner.cs` beneath `Assets/_Project/`. The cooldown handler already queues modifiers for as-yet unregistered roots. Resolve t18's new enum by its actual member when authoring rather than guessing its ordinal. Use the local Unity Editor executable mapped by t1 in this worktree and inspect the fresh XML for counts and failures.
+
+## Report — attempt 1 (2026-12-15T01:03:59.508Z)
+
+- Outcome: done — verified
+- Sessions: `01a27732-07c3-7d02-8aa8-8179a9c016ee` · cost $2.0687 (list price)
+- Reported status: done
+- Summary: Authored all four Hurl ranks with stable IDs, localized text, the existing sprite and embedded effects. Unity confirmed that reimport preserves the parent chain and sub-assets, the root triggers at three eligible enemies in axe range, and upgrades add no duplicate ActiveSpec. Rank four targets skill.axe-master.hurl, reducing cooldown to eight seconds while preserving existing deadlines and restore ordering. All 153 EditMode tests and scoped formatting passed using the pinned Editor.
+- Changed files: `Assets/_Project/Data/Skills/AxeMaster/Hurl.asset`, `Assets/_Project/Data/Skills/AxeMaster/Hurl.asset.meta`, `Assets/_Project/Data/Skills/AxeMaster/Hurl2.asset`, `Assets/_Project/Data/Skills/AxeMaster/Hurl2.asset.meta`, `Assets/_Project/Data/Skills/AxeMaster/Hurl3.asset`, `Assets/_Project/Data/Skills/AxeMaster/Hurl3.asset.meta`, `Assets/_Project/Data/Skills/AxeMaster/Hurl4.asset`, `Assets/_Project/Data/Skills/AxeMaster/Hurl4.asset.meta`, `Assets/_Project/Tests/Game/Authoring/HurlAuthoringTests.cs`, `Assets/_Project/Tests/Game/Authoring/HurlAuthoringTests.cs.meta`
+- Commands run: `Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Game.Authoring.HurlAuthoringTests -testResults Temp/t24-editmode.xml -logFile -`, `& "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Game.Authoring.HurlAuthoringTests -testResults Temp/t24-editmode.xml -logFile -`, `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/Game/Authoring/HurlAuthoringTests.cs`, `dotnet run --file Tools/UnityChecks.cs -- EditMode HurlAuthoringTests HurlTests SkillRunnerTests AxeMasterLocalisationTests ContentValidationTests`
+- Tests: 153 passed, 0 failed, 0 skipped
+- Commit message: feat(skills): author all four Hurl ranks
+- Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Game.Authoring.HurlAuthoringTests -testResults Temp/t24-editmode.xml -logFile - — default PATH resolves the Unity management CLI, which rejects -batchmode. The pinned Editor passed all five focused tests.
+- Verification round 0: passed
+  - ≈ Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Game.Authoring.HurlAuthoringTests -testResults Temp/t24-editmode.xml -logFile - (failed before the change too, 10.5 s)
+  - ✓ dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/Game/Authoring/HurlAuthoringTests.cs (exit 0, 1.4 s)
+- Switched the lane's worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 to task/01m9tw3n9jpp3q94td2b0nkdm5.
+- Context pack: ~11466 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions); convention files inlined: 0, by path: 5.
+- `Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Game.Authoring.HurlAuthoringTests -testResults Temp/t24-editmode.xml -logFile -` failed on the work before this task's change too (`29bb4f41d971`): not this task's failure.
+- Commit `afc27d44d440` on `phase/03-playable-axe-master`: feat(skills): author all four Hurl ranks.

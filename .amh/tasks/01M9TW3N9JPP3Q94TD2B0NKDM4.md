@@ -91,3 +91,22 @@ The focused EditMode fixture must load all four assets by path, convert each thr
 
 ## Hints
 Use `Assets/_Project/Data/Skills/Packleader/PackHounds.asset` and its numbered ranks, `Assets/_Project/Game/Authoring/SkillDefinition.cs`, `Game/Authoring/ModifyStatDefinition.cs` and `Tests/Game/Authoring/PackleaderPathTests.cs` beneath `Assets/_Project/`. Read `Tests/Game/Authoring/ContentValidationTests.cs` for uniqueness, PascalCase filenames and name-key requirements. Use actual imported GUIDs and script file IDs. The local `Unity` command denotes the Editor executable mapped by t1. Run it in this worktree and confirm the XML has executed tests, reporting failures separately from the baseline.
+
+## Report — attempt 1 (2026-12-15T00:53:33.324Z)
+
+- Outcome: done — verified
+- Sessions: `01a27729-6e44-79d0-8f51-680aabbc1da8` · cost $2.2176 (list price)
+- Reported status: done
+- Summary: Authored all four Long Arc ranks with stable IDs, immediate parent references, the existing icon and localized text. Unity confirmed that all assets and effects survive reimport without missing scripts, duplicate GUIDs or broken local references. Rank four reaches 10 m total and hovers for 0.5 seconds, delivering two additional hits per eligible enemy per axe within 1.5 m. All 76 expanded EditMode tests and formatting passed. The focused tests passed using the pinned Unity Editor.
+- Changed files: `Assets/_Project/Data/Skills/AxeMaster/LongArc.asset`, `Assets/_Project/Data/Skills/AxeMaster/LongArc.asset.meta`, `Assets/_Project/Data/Skills/AxeMaster/LongArc2.asset`, `Assets/_Project/Data/Skills/AxeMaster/LongArc2.asset.meta`, `Assets/_Project/Data/Skills/AxeMaster/LongArc3.asset`, `Assets/_Project/Data/Skills/AxeMaster/LongArc3.asset.meta`, `Assets/_Project/Data/Skills/AxeMaster/LongArc4.asset`, `Assets/_Project/Data/Skills/AxeMaster/LongArc4.asset.meta`, `Assets/_Project/Tests/Game/Authoring/LongArcAuthoringTests.cs`, `Assets/_Project/Tests/Game/Authoring/LongArcAuthoringTests.cs.meta`
+- Commands run: `Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Game.Authoring.LongArcAuthoringTests -testResults Temp/t23-editmode.xml -logFile -`, `& "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Game.Authoring.LongArcAuthoringTests -testResults Temp/t23-editmode.xml -logFile -`, `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/Game/Authoring/LongArcAuthoringTests.cs`, `dotnet run --file Tools/UnityChecks.cs -- EditMode LongArcAuthoringTests LongArcTests AxeMasterLocalisationTests ContentValidationTests`
+- Tests: 76 passed, 0 failed, 0 skipped
+- Commit message: feat(skills): author all four Long Arc ranks
+- Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Game.Authoring.LongArcAuthoringTests -testResults Temp/t23-editmode.xml -logFile - — default PATH resolves the Unity management CLI, which rejects -batchmode. The pinned Editor passed both focused tests.
+- Verification round 0: passed
+  - ≈ Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Game.Authoring.LongArcAuthoringTests -testResults Temp/t23-editmode.xml -logFile - (failed before the change too, 10.1 s)
+  - ✓ dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/Game/Authoring/LongArcAuthoringTests.cs (exit 0, 2.0 s)
+- Switched the lane's worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 to task/01m9tw3n9jpp3q94td2b0nkdm4.
+- Context pack: ~11399 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions); convention files inlined: 0, by path: 5.
+- `Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Game.Authoring.LongArcAuthoringTests -testResults Temp/t23-editmode.xml -logFile -` failed on the work before this task's change too (`4bc98ed5c5d0`): not this task's failure.
+- Commit `29bb4f41d971` on `phase/03-playable-axe-master`: feat(skills): author all four Long Arc ranks.

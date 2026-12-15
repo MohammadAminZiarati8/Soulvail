@@ -2,16 +2,20 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
+using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
 using Soulvail.Core.Events;
 using Soulvail.Core.Ports;
 using Soulvail.Game.Adapters;
+using Soulvail.Game.Authoring;
 using Soulvail.Game.Pooling;
+using Soulvail.Game.Presentation;
 using Soulvail.Game.Views;
 using Soulvail.Tests.PlayMode.Support;
 using UnityEngine;
 using UnityEngine.TestTools;
 using VContainer;
+using Point = System.Numerics.Vector3;
 
 namespace Soulvail.Tests.PlayMode;
 
@@ -323,6 +327,169 @@ public sealed class PoolingLifecycleTests
         Assert.That(pool.CountInactive, Is.EqualTo(4), "The pool still holds exactly what it started with.");
 
         LogAssert.NoUnexpectedReceived();
+    }
+
+    [UnityTest]
+    [Category("AxeMasterVisualLifecycle")]
+    public IEnumerator AxePair_InterruptionsReturnBothBodiesAndClearLiveTrailVertices()
+    {
+        GameObject root = Track(new GameObject("Axe pool test"));
+        AxeView prefab = AxeTemplate(out Material material);
+
+        using (var pool = new AxeViews(_hub, prefab, root.transform, () => default))
+        {
+            AxeView[] prewarmed = root.GetComponentsInChildren<AxeView>(true);
+            Assert.That(prewarmed, Has.Length.EqualTo(AxeSystem.Capacity));
+            System.Action[] interrupt =
+            {
+                () => pool.Draw(0f),
+                () => _hub.Publish(new StageCleared(1, default, default)),
+                () => _hub.Publish(new StageTransitionStarted(1, 0.5f)),
+                () => _hub.Publish(new StageArrived(2, default)),
+                () => _hub.Publish(new PlayerDied(1f)),
+                () => _hub.Publish(new RunEnded(1f)),
+            };
+            for (int round = 0; round < interrupt.Length; round++)
+            {
+                var ids = new[] { round * 3 + 1, round * 3 + 2 };
+                foreach (int id in ids)
+                    _hub.Publish(new AxeThrown(id, Point.UnitZ, Point.UnitZ * 5f, isHeavy: true));
+
+                AxeView[] pair = root.GetComponentsInChildren<AxeView>();
+                Assert.That(pair, Is.EquivalentTo(new[] { prewarmed[0], prewarmed[1] }));
+                yield return null;
+                foreach (AxeView view in pair)
+                {
+                    var trail = view.GetComponent<TrailRenderer>();
+                    view.Draw(new Vector3(view.Id, 0f, 4f), 0.04f);
+                    trail.AddPosition(view.transform.position);
+                    _hub.Publish(new AxeTurned(view.Id, Point.UnitZ * 4f));
+                    Assert.That(trail.positionCount, Is.Positive);
+                    Assert.That(trail.startColor, Is.EqualTo(Palette.Wind));
+                    Assert.That(view.transform.GetChild(0).localScale.x, Is.GreaterThan(1.4f));
+                }
+
+                interrupt[round]();
+                Assert.That(root.GetComponentsInChildren<AxeView>(), Is.Empty);
+                foreach (AxeView view in pair)
+                    AssertCleanAxe(view, material);
+
+                int next = round * 3 + 3;
+                _hub.Publish(new AxeThrown(next, Point.UnitX, Point.One));
+                Assert.That(pair[0].Id, Is.EqualTo(next));
+                Assert.That(pair[0].transform.position, Is.EqualTo(Vector3.right));
+                Assert.That(pair[0].GetComponent<TrailRenderer>().emitting, Is.True);
+                Assert.That(pair[0].GetComponent<TrailRenderer>().positionCount, Is.Zero);
+                Assert.That(pair[0].transform.GetChild(0).localScale, Is.EqualTo(Vector3.one));
+                _hub.Publish(new AxeCaught(next));
+                AssertCleanAxe(pair[0], material);
+            }
+            Assert.That(root.GetComponentsInChildren<AxeView>(true), Is.EquivalentTo(prewarmed));
+        }
+
+        yield return null;
+        Assert.That(root.GetComponentsInChildren<AxeView>(true), Is.Empty);
+        Assert.That(_hub.SubscriberCount<AxeThrown>(), Is.Zero);
+        Assert.That(_hub.SubscriberCount<AxeTurned>(), Is.Zero);
+        Assert.That(_hub.SubscriberCount<StageArrived>(), Is.Zero);
+        Assert.That(_hub.SubscriberCount<PlayerDied>(), Is.Zero);
+        Assert.That(_hub.SubscriberCount<RunEnded>(), Is.Zero);
+    }
+
+    [UnityTest]
+    [Category("AxeMasterVisualLifecycle")]
+    public IEnumerator Hurl_InterruptedPulseCannotReappearOnTheReusedGreatAxe()
+    {
+        GameObject root = Track(new GameObject("Great axe pool test"));
+        AxeView prefab = AxeTemplate(out Material material);
+        var look = Track(ScriptableObject.CreateInstance<PathLook>());
+        SetPrivate(look, "_axeMesh", prefab.GetComponentInChildren<MeshFilter>(true).sharedMesh);
+        SetPrivate(look, "_axeEdge", material);
+        SetPrivate(look, "_axeSpinTrail", material);
+        SetPrivate(look, "_axeSpinSeconds", 0.1f);
+        var constructor = typeof(HurlFlight).GetConstructor(BindingFlags.Instance | BindingFlags.NonPublic,
+            null, new[] { typeof(HurlPhase), typeof(Point), typeof(Point), typeof(float) }, null);
+        HurlFlight flight = default;
+        using (var pool = new AxeViews(_hub, prefab, root.transform, () => default, () => flight))
+        {
+            pool.Apply(look);
+            var hurl = root.GetComponentInChildren<HurlView>(true);
+            var trail = hurl.GetComponentInChildren<TrailRenderer>(true);
+            var line = hurl.GetComponentInChildren<LineRenderer>(true);
+            Transform pivot = hurl.transform.GetChild(0);
+            for (int cast = 0; cast < 4; cast++)
+            {
+                var target = new Point(cast + 1f, 0f, 6f);
+                flight = Flight(HurlPhase.Outbound, Point.UnitZ, target);
+                _hub.Publish(new HurlPhaseChanged(flight));
+                pool.Draw(0.1f);
+                Assert.That(hurl.gameObject.activeSelf && trail.emitting, Is.True);
+                Assert.That(trail.positionCount, Is.Zero);
+                Assert.That(line.enabled, Is.False);
+                Assert.That(Quaternion.Angle(pivot.localRotation, Quaternion.Euler(0f, -54f, 0f)),
+                    Is.LessThan(0.01f));
+                yield return null;
+
+                flight = Flight(HurlPhase.Spin, target, target);
+                _hub.Publish(new HurlPulsed(flight, 1));
+                pool.Draw(0.05f);
+                trail.AddPosition(hurl.transform.position);
+                Assert.That(trail.positionCount, Is.Positive);
+                Assert.That(line.enabled, Is.True);
+                Assert.That(line.transform.position.z, Is.EqualTo(target.Z));
+                Assert.That(pivot.localScale.x, Is.GreaterThan(2.1f));
+
+                _hub.Publish(new StageCleared(1, default, default));
+                pool.Draw(0f);
+                pool.Draw(0.05f);
+                Assert.That(hurl.gameObject.activeSelf || trail.emitting || line.enabled, Is.False);
+                Assert.That(trail.positionCount, Is.Zero);
+                Assert.That(pivot.localScale, Is.EqualTo(Vector3.one));
+                Assert.That(pivot.localRotation, Is.EqualTo(Quaternion.identity));
+                Assert.That(root.GetComponentsInChildren<HurlView>(true), Is.EqualTo(new[] { hurl }));
+                _hub.Publish(new StageArrived(2, default));
+            }
+        }
+
+        yield return null;
+        Assert.That(root.GetComponentsInChildren<HurlView>(true), Is.Empty);
+        Assert.That(_hub.SubscriberCount<HurlPhaseChanged>(), Is.Zero);
+        Assert.That(_hub.SubscriberCount<HurlPulsed>(), Is.Zero);
+
+        HurlFlight Flight(HurlPhase phase, Point position, Point turn) =>
+            (HurlFlight)constructor.Invoke(new object[] { phase, position, turn, 2.5f });
+    }
+
+    private AxeView AxeTemplate(out Material material)
+    {
+        GameObject template = Track(new GameObject("Axe template"));
+        template.SetActive(false);
+        var tracer = template.AddComponent<TrailRenderer>();
+        tracer.time = 1f;
+        GameObject model = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        model.transform.SetParent(template.transform, false);
+        Object.DestroyImmediate(model.GetComponent<Collider>());
+        material = Track(new Material(Shader.Find("Universal Render Pipeline/Lit")));
+        model.GetComponent<MeshRenderer>().sharedMaterial = material;
+        var prefab = template.AddComponent<AxeView>();
+        SetPrivate(prefab, "_model", model.transform);
+        SetPrivate(prefab, "_trail", tracer);
+        return prefab;
+    }
+
+    private static void AssertCleanAxe(AxeView view, Material material)
+    {
+        Assert.That(view.Id, Is.Zero);
+        Assert.That(view.gameObject.activeSelf, Is.False);
+        Assert.That(view.transform.GetChild(0).localScale, Is.EqualTo(Vector3.one));
+        Assert.That(view.transform.GetChild(0).localRotation, Is.EqualTo(Quaternion.identity));
+        Assert.That(view.GetComponentInChildren<MeshRenderer>(true).sharedMaterials, Is.EqualTo(new[] { material }));
+        foreach (var trail in view.GetComponentsInChildren<TrailRenderer>(true))
+        {
+            Assert.That(trail.emitting, Is.False);
+            Assert.That(trail.positionCount, Is.Zero);
+            Assert.That(trail.startColor, Is.EqualTo(Palette.Player));
+        }
     }
 
     /// <summary>

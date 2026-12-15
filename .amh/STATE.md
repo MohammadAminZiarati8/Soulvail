@@ -1,9 +1,9 @@
 # Project state — Soulvail
 
-Written by Auto Meta Harness at 2026-12-15T06:13:31.442Z on every state change; do not edit.
+Written by Auto Meta Harness at 2026-12-15T06:26:44.195Z on every state change; do not edit.
 
-- Status: running · 0% accepted, 78.8% built (0 accepted and 130 built of 165 weight)
-- Tasks: 40 done, 1 verifying, 9 pending
+- Status: running · 0% accepted, 81.2% built (0 accepted and 134 built of 165 weight)
+- Tasks: 41 done, 1 verifying, 8 pending
 - Current phase: 2 · Improve returning throws and ranked skill inspection (0%)
 - Active phases: 3 · Make all six Axe Master skills playable
 - Departures from a rule: 2 in 2 task(s) (each task file's report names them)
@@ -27,23 +27,23 @@ Written by Auto Meta Harness at 2026-12-15T06:13:31.442Z on every state change; 
 
 ## Active lanes
 
-- Lane 0 (merging): Verify every rank and specialization boundary (`01M9TW3N9JPP3Q94TD2B0NKDMC`) · session `starting` · since 2026-12-15T06:13:31.366Z · touches `Assets/_Project/Tests/Game/Authoring/AxeMasterProgressionTests.cs`, `Assets/_Project/Tests/Game/Authoring/AxeMasterProgressionTests.cs.meta`, `Assets/_Project/Tests/Game/Presentation/AxeMasterTreeTests.cs`, `Assets/_Project/Tests/Game/Presentation/AxeMasterTreeTests.cs.meta`, `Assets/_Project/Tests/Core/Progression/PathFlowTests.cs`, `Assets/_Project/Tests/Game/LocalisationSweepTests.cs`
+- Lane 0 (merging): Exercise all combat combinations through SkillRunner (`01M9TW3N9JPP3Q94TD2B0NKDMD`) · session `starting` · since 2026-12-15T06:26:44.099Z · touches `Assets/_Project/Tests/Game/Content/AxeMasterCombatTests.cs`, `Assets/_Project/Tests/Game/Content/AxeMasterCombatTests.cs.meta`, `Assets/_Project/Tests/Game/Content/AxeMasterDefenceTests.cs`, `Assets/_Project/Tests/Game/Content/AxeMasterDefenceTests.cs.meta`, `Assets/_Project/Tests/Core/Combat/SkillRunnerTests.cs`
 
 ## Last done
 
+- Verify every rank and specialization boundary (2026-12-15T06:13:48.670Z)
 - Verify ordinary axes, passive combinations and Hound behavior (2026-12-15T06:00:20.751Z)
 - Exercise both campaign entry routes in Unity (2026-12-15T05:48:03.369Z)
 - Settle completed attempts and reset the next build (2026-12-15T05:35:37.821Z)
 - Show the one-time Skills hint after free-pick learning (2026-12-15T05:21:10.163Z)
-- Calibrate Axe Master against ordinary throws and Packleader (2026-12-15T05:10:55.182Z)
 
 ## Next up
 
 - Verify ranked tree inspection and landscape sizing (`01M9TW3N9JPP3Q94TD2B0NKDKX`)
-- Exercise all combat combinations through SkillRunner (`01M9TW3N9JPP3Q94TD2B0NKDMD`)
 - Verify the arc, Skills, hint and pause together (`01M9TW3N9JPP3Q94TD2B0NKDMN`)
 - Verify pooled axe visuals and overlapping encounter cues (`01M9TW3N9JPP3Q94TD2B0NKDMP`)
 - Verify repeated restores and existing roster compatibility (`01M9TW3N9JPP3Q94TD2B0NKDMT`)
+- Exercise the complete checkpoint journey in PlayMode (`01M9TW3N9JPP3Q94TD2B0NKDMV`)
 
 ## Blockers
 
@@ -51,4 +51,4 @@ Written by Auto Meta Harness at 2026-12-15T06:13:31.442Z on every state change; 
 
 ## Budget
 
-ChatGPT 387.4M tokens this week, 5h 40% · week 78%
+ChatGPT 393.4M tokens this week, 5h 40% · week 78%

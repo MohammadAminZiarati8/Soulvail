@@ -42,6 +42,39 @@ namespace Soulvail.Tests.Core.Combat;
 [TestFixture]
 public sealed class SkillRunnerTests
 {
+    [TestCase(true)]
+    [TestCase(false)]
+    [Category("AxeMasterCombat")]
+    public void DirectCastInEitherMode_RestartsTheSharedAutoGapWithoutMovingOtherDeadlines(bool auto)
+    {
+        _runner.Add(Active(ActiveA, 10f, AtLeast(TriggerField.EligibleEnemiesInAxeRange, 3f)));
+        _runner.Add(Active(ActiveB, 12f, AtLeast(TriggerField.EligibleEnemiesWithin2_5m, 2f)));
+        _runner.Add(Active(ActiveThird, 30f, AtLeast(TriggerField.EligibleEnemiesInAxeRange, 1f)));
+        _runner.SetAutoCast(Id(ActiveA), auto);
+        _combat.Blackboard.EligibleEnemiesWithin2_5m = 2;
+        _combat.Blackboard.EligibleEnemiesInAxeRange = 1;
+        _runner.Tick(0.125f, 1f);
+        Assert.That(_events.Single<SkillCast>().SkillId, Is.EqualTo(Id(ActiveB)));
+
+        Assert.That(_runner.CastNow(Id(ActiveA), 1.125f), Is.True);
+        Assert.That(_runner.CastNow(Id(ActiveA), 1.25f), Is.False);
+        Assert.That(_runner.CastNow(Id(ActiveFourth), 1.25f), Is.False);
+        _runner.CooldownOf(0).Add(new Modifier(ModifierKind.Flat, -2f, this));
+        _runner.SetAutoCast(Id(ActiveA), !auto);
+        _runner.Tick(0.375f, 1.5f);
+        Assert.That(_events.Count<SkillCast>(), Is.EqualTo(2));
+        _runner.Tick(0.125f, 1.625f);
+        Assert.That(_events.Of<SkillCast>()[2].SkillId, Is.EqualTo(Id(ActiveThird)));
+        Assert.That(_events.Of<SkillCast>()[1].WasAuto, Is.False);
+        Assert.That(_events.Of<SkillCast>()[2].WasAuto, Is.True);
+
+        Assert.That(_runner.CastNow(Id(ActiveA), 11f), Is.False);
+        Assert.That(_runner.CastNow(Id(ActiveA), 11.125f), Is.True);
+        Assert.That(_events.Of<SkillCast>()[3].Cooldown, Is.EqualTo(8f));
+        Assert.That(_runner.CastNow(Id(ActiveB), 12.875f), Is.False);
+        Assert.That(_runner.CastNow(Id(ActiveB), 13f), Is.True);
+    }
+
     private const string OathboundId = "character.oathbound";
     private const string SpitterId = "enemy.spitter";
     private const string ModeId = "mode.test";

@@ -1,11 +1,11 @@
 # Progress — Soulvail
 
-Written by Auto Meta Harness after every task (2026-12-15T06:00:24.759Z); do not edit. The Auto Meta Harness database is the source of truth.
+Written by Auto Meta Harness after every task (2026-12-15T06:13:52.650Z); do not edit. The Auto Meta Harness database is the source of truth.
 
 ## Current phase
 
 Phase 2 · Improve returning throws and ranked skill inspection — Make Beastmaster's returning attacks accurate at their real target distance and prepare the existing paused tree for readable specialization comparisons.
-Overall 0% accepted, 78.8% built (0 accepted and 130 built of 165 weight); tasks: 40 done, 10 pending.
+Overall 0% accepted, 81.2% built (0 accepted and 134 built of 165 weight); tasks: 41 done, 9 pending.
 
 1. Establish the playable campaign and Editor baseline — 0% (in progress)
 2. Improve returning throws and ranked skill inspection — 0% (in progress)
@@ -15,6 +15,7 @@ Overall 0% accepted, 78.8% built (0 accepted and 130 built of 165 weight); tasks
 
 ## Recently completed
 
+- Verify every rank and specialization boundary (`test`, 2026-12-15): All 48 AxeMasterProgression EditMode tests passed across the four requested test files. Fresh XML confirms all 20 rank purchases and their refusal cases, level 10 previews, free level 11 confirmation, and independent ga…
 - Verify ordinary axes, passive combinations and Hound behavior (`test`, 2026-12-15): All 80 Unity EditMode tests passed across the six AxePassiveCompatibility fixtures in both test assemblies, including 22 new cases. The tests use simulated time, independent per-axe hit counts, and recorded events and i…
 - Exercise both campaign entry routes in Unity (`test`, 2026-12-15): Verified ordinary Play and accelerated Test Start with Beastmaster in the real Jungle and Sunscar scenes. Ordinary Play began at stage 1. Both stage-25 starts reached level 30 with 29 unspent points, no purchased nodes,…
 - Settle completed attempts and reset the next build (`mobile`, 2026-12-15): Victory and defeat now retire Continue exactly once, clearing memory before serialized disk cleanup. Quit preserves the checkpoint. Editor tests verified one payout, Home navigation, campaign unlocks, and fresh Play rea…
@@ -24,15 +25,14 @@ Overall 0% accepted, 78.8% built (0 accepted and 130 built of 165 weight); tasks
 - Complete Axe Master controls in Pause and Skills (`mobile`, 2026-12-15): Completed Pause and Skills controls for Axe Master. The full build lists exactly Pounce, Hurl, Whirling Axes and Axe Storm with authored icons, effective cooldowns, localized triggers and independent switches. English a…
 - Display Battle Rhythm and Axe Storm on the status row (`mobile`, 2026-12-15): Added Battle Rhythm and Axe Storm to the pooled status row. Phone-scale Unity renders confirmed that Rhythm’s stack count and countdown remain distinct alongside Storm and poison. Refreshing Rhythm at every stack cap re…
 - Differentiate Whirling Axes and Axe Storm in combat (`mobile`, 2026-12-15): Implemented Whirling Axes with two held axes circling the moving Beastmaster and Axe Storm with directional streaks tied to actual flights. Verified recall, asymmetric returns, hover, pause, interruption and animation r…
-- Render Hurl's travelling and spinning great axe (`mobile`, 2026-12-15): Retained the existing pooled Hurl implementation. The oversized cyan great axe is distinct from ordinary and heavy pairs during travel, stationary spin and return. All three axes can appear together without Hurl affecti…
 
 ## Next tasks
 
 - Verify ranked tree inspection and landscape sizing (`test`)
-- Verify every rank and specialization boundary (`test`)
 - Exercise all combat combinations through SkillRunner (`test`)
 - Verify the arc, Skills, hint and pause together (`test`)
 - Verify pooled axe visuals and overlapping encounter cues (`test`)
+- Verify repeated restores and existing roster compatibility (`test`)
 
 ## How to run and test
 
@@ -78,9 +78,9 @@ No task has said yet how to start the product for the user to look at: the first
 - Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Game.Authoring.WhirlingAxesAuthoringTests -testResults Logs/WhirlingAxesAuthoringTests.xml — PA… (found by "Author Whirling Axes' three ranks")
 - Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Game.Authoring.AxeStormAuthoringTests -testResults Logs/AxeStormAuthoringTests.xml — PATH resol… (found by "Author Axe Storm's three ranks")
 - Failed before any change: Unity -batchmode -projectPath . -runTests -testPlatform EditMode -testCategory AxeMasterCatalog -testResults Logs/AxeMasterCatalog.xml — The default Unity CLI rejected -batchmode before any edits. Wi… (found by "Enable Axe Master in Beastmaster's second path slot")
-- Failed before any change: Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.StatusRowTests -testResults Library/t34-editmode.xml -… (found by "Display Battle Rhythm and Axe Storm on the status row")
-- Failed before any change: Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testCategory AxeMasterSkills -testResults Library/t35-editmode.xml -logFile Library/t35-editor.log… (found by "Complete Axe Master controls in Pause and Skills")
-- … and 23 more
+- Failed before any change: Unity -batchmode -projectPath . -runTests -testPlatform EditMode -testCategory AxeMasterProgression -testResults Logs/AxeMasterProgression.xml rejected -batchmode on the default PATH because Unity re… (found by "Verify every rank and specialization boundary")
+- Failed before any change: The pinned Editor with -testFilter "LocalisationSweepTests.Pseudo_IsTheGeneratorsOutput;LocalisationSweepTests.Sweep_EveryAuthoredAssetKeyIsAlreadyCovered" reproduced three stale Pseudo rows and six … (found by "Verify every rank and specialization boundary")
+- … and 25 more
 
 ## Waiting for an environment
 

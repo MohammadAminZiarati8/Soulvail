@@ -1,11 +1,11 @@
 # Project state — Soulvail
 
-Written by Auto Meta Harness at 2026-12-15T13:30:54.991Z on every state change; do not edit.
+Written by Auto Meta Harness at 2026-12-15T13:31:06.958Z on every state change; do not edit.
 
-- Status: running · 13.5% accepted, 98.8% built (23 accepted and 169 built of 171 weight)
-- Tasks: 52 done, 1 verifying
-- Current phase: 2 · Improve returning throws and ranked skill inspection (0%)
-- Active phases: 2 · Improve returning throws and ranked skill inspection
+- Status: running · 13.5% accepted, 100% built (23 accepted and 171 built of 171 weight)
+- Tasks: 53 done
+- Current phase: every phase is finished
+- Active phases: none
 - Departures from a rule: 3 in 3 task(s), 1 from a rule stated as a must (each task file's report names them)
 
 ## Team
@@ -26,15 +26,15 @@ Written by Auto Meta Harness at 2026-12-15T13:30:54.991Z on every state change; 
 
 ## Active lanes
 
-- Lane 0 (merging): Verify ranked-tree checks with the pinned Unity Editor (`01M9WX6FA3EKP17JN5C0CK8TYH`) · session `starting` · since 2026-12-15T13:30:54.964Z · touches `Tools/UnityTimeManagerCleanup.cs`, `Logs/UnityChecks`
+- none
 
 ## Last done
 
+- Verify ranked-tree checks with the pinned Unity Editor (2026-12-15T13:31:06.318Z)
 - Fix the failed checks of phase/01-scaffold (2026-12-15T13:08:38.459Z)
 - Fix the failed checks of phase/01-scaffold (2026-12-15T13:02:38.395Z)
 - Document the local Axe Master review route (2026-12-15T10:23:03.398Z)
 - Review normal progression and the full build in Unity Editor (2026-12-15T10:20:39.621Z)
-- Verify ranked tree inspection and landscape sizing (2026-12-15T09:31:58.081Z)
 
 ## Next up
 

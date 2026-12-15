@@ -139,3 +139,22 @@ The tooling rule in `AGENTS.md` applies to the session and the harness rerun ali
 - Blocker: The harness reruns Unity after this session, recreating the tracked TimeManager.asset rewrite that its pre-commit hook rejects. The current acceptance sequence omits cleanup after that rerun.
 - Reusing the worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 on task/01m9wx6fa3ekp17jn5c0ck8tyh.
 - Context pack: ~11139 tokens (trimmed: progress, progress, progress, progress, inline_budget, decisions, decisions, decisions, rules, claude_md); convention files inlined: 0, by path: 18.
+
+## Report — attempt 1 (2026-12-15T13:31:06.858Z)
+
+- Outcome: done — verified
+- Sessions: `01a279e1-d96f-7373-bad9-a7b417330407` · cost $1.2410 (list price)
+- Reported status: done
+- Summary: Unity Editor 6000.3.23f1 passed all 79 TreeScreenTests, including all 10 ranked-tree cases, with zero failures, inconclusive results or skips. Both formatting checks passed. Fresh results are in Logs/UnityChecks/61a38877096b43eba3b9dd590d9d630b/results.xml alongside editor.log. The new Git-independent helper captures settings before Unity and restores only the documented rewrite before staging. Disposable fixtures confirmed that unexpected edits are preserved and invalid snapshots or cleanup errors fail visibly. The original settings hash was restored exactly, the snapshot was removed, and no settings changes remain. The harness acceptance sequence includes both cleanup operations for its independent rerun. Only the helper is eligible for staging, apart from untouched harness metadata. Diagnostics remain ignored.
+- Changed files: `Tools/UnityTimeManagerCleanup.cs`
+- Commands run: `git status --short; git diff --stat; git diff --cached --stat`, `dotnet format whitespace --folder --verify-no-changes --include Tools/UnityTimeManagerCleanup.cs`, `Disposable fixture checks covering unchanged content, Unity backfill, unexpected edits, duplicate capture, missing and corrupt snapshots, and cleanup failure`, `dotnet run --file Tools/UnityTimeManagerCleanup.cs -- capture`, `dotnet run --file Tools/UnityChecks.cs -- EditMode Soulvail.Tests.Game.Presentation.TreeScreenTests`, `Inspected fresh NUnit XML and matched all 10 parameterized ranked-tree cases against RankedTreeLayoutTests.cs`, `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/Game/Presentation/RankedTreeLayoutTests.cs Assets/_Project/Tests/Game/Presentation/TreeScreenTests.cs Assets/_Project/Tests/Game/Presentation/TreeFrameTests.cs`, `dotnet run --file Tools/UnityTimeManagerCleanup.cs -- restore`, `Verified original SHA-256, snapshot removal, clean ProjectSettings and index, and ignored diagnostics`
+- Tests: 79 passed, 0 failed, 0 skipped
+- Commit message: fix(checks): restore Unity TimeManager after ranked-tree verification
+- Verification round 0: passed
+  - ✓ dotnet run --file Tools/UnityTimeManagerCleanup.cs -- capture (exit 0, 2.6 s)
+  - ✓ dotnet run --file Tools/UnityChecks.cs -- EditMode Soulvail.Tests.Game.Presentation.TreeScreenTests (exit 0, 22.5 s)
+  - ✓ dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/Game/Presentation/RankedTreeLayoutTests.cs Assets/_Project/Tests/Game/Presentation/TreeScreenTests.cs Assets/_Project/Tests/Game/Presentation/TreeFrameTests.cs (exit 0, 1.4 s)
+  - ✓ dotnet run --file Tools/UnityTimeManagerCleanup.cs -- restore (exit 0, 0.4 s)
+- Reusing the worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 on task/01m9wx6fa3ekp17jn5c0ck8tyh.
+- Context pack: ~12467 tokens (trimmed: progress, progress, progress, progress, inline_budget, decisions, decisions, decisions, rules, claude_md), over budget; convention files inlined: 0, by path: 18.
+- Commit `6cb31c049422` on `phase/02-returning-axes-and-tree`: fix(checks): restore Unity TimeManager after ranked-tree verification.

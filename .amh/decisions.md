@@ -303,3 +303,32 @@ Context:
 > The harness resolves Unity to C:\Users\mazia\AppData\Local\Unity\bin\unity.exe. This standalone CLI rejects -batchmode before Unity loads the project. The acceptance command is read-only and requires a planner correction.
 
 - changed task `01M9TW3N9JPP3Q94TD2B0NKDMR` "Complete stage passage and ranked Continue restoration": specMd, acceptance
+
+## 2026-12-15T05:04:13.468Z · plan_revision · Plan revision — failed: Calibrate Axe Master against ordinary throws and Packleader
+
+Action: revise. Bare Unity resolves to the standalone CLI, which rejects -batchmode before loading the project. The pinned Unity Editor command passed all 33 focused tests twice, so only the acceptance command needs correction.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the acceptance command with exactly: & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter AxeMasterBalanceTests -testResults Logs/AxeMasterBalanceTests.xml -logFile Logs/AxeMasterBalanceTests.log. Preserve the leading PowerShell call operator &. This command exited 0 in 18.2 seconds with all 33 tests passing. Keep the existing implementation scope and acceptance checks unchanged.
+> The balance fixture is complete. All 33 focused tests passed twice with identical measurements using the pinned Unity Editor. The harness failure is caused by bare Unity resolving to the standalone CLI, which rejects -batchmode before loading the project. The acceptance command requires a planner correction.
+>
+> Seed 12, level 30, equal 29-point specialization builds. Damage includes all animals.
+>
+> | Scenario | Ordinary | Axe Master | Packleader |
+> |---|---:|---:|---:|
+> | 3 m, 4 s damage | 176.96 | 373.31 | 540.77 |
+> | 8 m, 4 s damage | 135.88 | 373.31 | 494.75 |
+> | 9–10 m, 4 s damage | 22.12 | 611.99 | 89.96 |
+> | Cover interception, 4 s damage | 165.90 | 769.96 | 540.77 |
+> | Distant crowd | 0 kills in 8 s | Clear in 2.64 s | 2 kills in 8 s |
+> | Close crowd | 5 kills in 8 s | Clear in 7.56 s | Clear in 5.46 s |
+> | Grimemaw opening damage | 165.90 | 361.20 | 559.23 |
+> | Moving Apex victory | — | 100.29 s | 46.68 s |
+>
+> Axe Master gains substantial extended-range and cover-assisted damage. Packleader remains stronger at close range and against moving Apex. Both builds died without dodging. Long Arc's intentional hover reduces throughput when enemies are outside its turn radius. Storm doubled flight speed from 16.8 to 33.6 m/s while retaining the fixed hover and both-return requirement.
+>
+> No mechanical damage loss or duplicate credit was demonstrated. Gameplay, ranks, cooldowns and defenses remain unchanged. No arbitrary performance threshold was introduced. Earlier verification also passed 204 EditMode regressions, 25 PlayMode checks and formatting. Gameplay measurements use scripted Editor simulations.
+> The read-only acceptance command resolves Unity to C:\Users\mazia\AppData\Local\Unity\bin\unity.exe. This standalone CLI rejects -batchmode with exit code 2. Both verified invocations of the pinned Editor exited 0 with 33 passing tests and identical results.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDMW` "Calibrate Axe Master against ordinary throws and Packleader": specMd, acceptance

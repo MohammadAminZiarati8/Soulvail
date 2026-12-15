@@ -147,3 +147,20 @@ Retain the previous attempt's focused tests, isolated temporary saves and invari
 - Guard warned: Edit — ProjectSettings/TimeManager.asset is outside the task's touches (Assets/_Project/Core/Run/RunSession.cs, Assets/_Project/Core/Combat/AxeMasterCombat.cs, Assets/_Project/Game/Views/AxeViews.cs, Assets/_Project/Game/Views/HurlView.cs, Assets/_Project/Game/Views/AxeSpinView.cs, Assets/_Project/Game/Views/BeastmasterAnimatorView.cs, Assets/_Project/Game/Views/PathLookView.cs, Assets/_Project/Tests/Game/Composition/AxeMasterResumeTests.cs, Assets/_Project/Tests/Game/Composition/AxeMasterResumeTests.cs.meta, Docs/Invariants.md)
 - Reusing the worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 on task/01m9tw3n9jpp3q94td2b0nkdmr.
 - Context pack: ~11893 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md); convention files inlined: 0, by path: 18.
+
+## Report — attempt 2 (2026-12-15T04:44:22.735Z)
+
+- Outcome: done — verified
+- Sessions: `01a277fc-de8d-70f2-afc8-8d03a5085b9d` · cost $2.4533 (list price)
+- Reported status: done
+- Summary: Verified stage passage and ranked Continue with all eight intended EditMode cases passing twice. The latest results were generated at 04:43:28 UTC with no unexpected gameplay or Console errors. Ranked Continue restored cyan held and flying axes without shimmer, stale trails, active spins or inherited status icons. Quit preserved the checkpoint stage and Manual choices in memory and on disk. Existing runtime hooks satisfied the requirements. Updated the invariant documentation and isolated test saves and Unity time settings. ProjectSettings is clean.
+- Changed files: `Assets/_Project/Tests/Game/Composition/AxeMasterResumeTests.cs`, `Assets/_Project/Tests/Game/Composition/AxeMasterResumeTests.cs.meta`, `Docs/Invariants.md`
+- Commands run: `& "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter AxeMasterResumeTests -testResults Logs/AxeMasterResumeTests.xml -logFile Logs/AxeMasterResumeTests.log`, `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/Game/Composition/AxeMasterResumeTests.cs`, `git diff --check -- Docs/Invariants.md`, `git diff --exit-code HEAD -- ProjectSettings`
+- Tests: 8 passed, 0 failed, 0 skipped
+- Commit message: test(run): verify Axe Master stage passage and ranked Continue
+- Follow-up: The fixture uses separate temporary save directories for resumed scopes to avoid intermittent Windows file replacement failures. Production save behavior remains unchanged.
+- Verification round 0: passed
+  - ✓ & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter AxeMasterResumeTests -testResults Logs/AxeMasterResumeTests.xml -logFile Logs/AxeMasterResumeTests.log (exit 0, 18.7 s)
+- Reusing the worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 on task/01m9tw3n9jpp3q94td2b0nkdmr.
+- Context pack: ~12668 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md), over budget; convention files inlined: 0, by path: 18.
+- Commit `fd7646d64a77` on `phase/05-checkpoint-and-gameplay-review`: test(run): verify Axe Master stage passage and ranked Continue.

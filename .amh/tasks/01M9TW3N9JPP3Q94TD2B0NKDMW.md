@@ -118,3 +118,19 @@ Use `01M9TW3N9JPP3Q94TD2B0NKDMB` for `Data/Paths/AxeMaster.asset`, `Data/Paths/P
 - Guard warned: Edit — ProjectSettings/TimeManager.asset is outside the task's touches (Assets/_Project/Core/Combat/AxeTargeting.cs, Assets/_Project/Core/Combat/AxeSystem.cs, Assets/_Project/Core/Combat/AxeHitResolver.cs, Assets/_Project/Core/Combat/HurlSystem.cs, Assets/_Project/Tests/Game/Content/AxeMasterBalanceTests.cs, Assets/_Project/Tests/Game/Content/AxeMasterBalanceTests.cs.meta)
 - Switched the lane's worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 to task/01m9tw3n9jpp3q94td2b0nkdmw.
 - Context pack: ~10509 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md); convention files inlined: 0, by path: 18.
+
+## Report — attempt 1 (2026-12-15T05:10:55.706Z)
+
+- Outcome: done — verified
+- Sessions: `01a27816-a0e5-7cd1-8f05-bfbb1fd91228` · cost $1.7160 (list price)
+- Reported status: done
+- Summary: Preserved the completed balance fixture and verified all 33 tests with Unity 6000.3.23f1. Measurements matched the previous run exactly. Seed 12, level 30, equal 29-point specialization builds. Total damage includes animals. | Scenario | Ordinary | Axe Master | Packleader | |---|---:|---:|---:| | 3 m, 4 s damage | 176.96 | 373.31 | 540.77 | | 8 m, 4 s damage | 135.88 | 373.31 | 494.75 | | 9–10 m, 4 s damage | 22.12 | 611.99 | 89.96 | | Cover interception, 4 s damage | 165.90 | 769.96 | 540.77 | | Distant crowd | 0 kills in 8 s | Clear in 2.64 s | 2 kills in 8 s | | Close crowd | 5 kills in 8 s | Clear in 7.56 s | Clear in 5.46 s | | Gravemaw opening damage | 165.90 | 361.20 | 559.23 | | Moving Apex victory | — | 100.29 s | 46.68 s | Axe Master gains substantial damage at extended range and near cover. Packleader remains stronger at close range and against moving Apex. Both specializations died without dodging. Long Arc's fixed hover reduces close-range throughput when targets are away from the turn point. Storm doubled flight speed from 16.8 to 33.6 m/s while retaining the hover and both-return requirement. No mechanical damage loss, duplicate credit or extra pair was demonstrated. Gameplay, authored ranks, cooldowns and defensive windows remain unchanged. No arbitrary performance threshold was introduced. These measurements use scripted Editor simulations. The initial sandboxed launch encountered licensing restrictions, and the authorized retry completed with exit code 0.
+- Changed files: `Assets/_Project/Tests/Game/Content/AxeMasterBalanceTests.cs`, `Assets/_Project/Tests/Game/Content/AxeMasterBalanceTests.cs.meta`
+- Commands run: `& "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter AxeMasterBalanceTests -testResults Logs/AxeMasterBalanceTests.xml -logFile Logs/AxeMasterBalanceTests.log`, `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/Game/Content/AxeMasterBalanceTests.cs`, `git diff --exit-code HEAD -- ProjectSettings`
+- Tests: 33 passed, 0 failed, 0 skipped
+- Commit message: test(combat): compare Axe Master and Packleader balance
+- Verification round 0: passed
+  - ✓ & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter AxeMasterBalanceTests -testResults Logs/AxeMasterBalanceTests.xml -logFile Logs/AxeMasterBalanceTests.log (exit 0, 18.3 s)
+- Reusing the worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 on task/01m9tw3n9jpp3q94td2b0nkdmw.
+- Context pack: ~12234 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md), over budget; convention files inlined: 0, by path: 18.
+- Commit `2dfe04d47f36` on `phase/05-checkpoint-and-gameplay-review`: test(combat): compare Axe Master and Packleader balance.

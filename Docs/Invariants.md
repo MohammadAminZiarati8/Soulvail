@@ -81,6 +81,10 @@ rise → (dead? end) → XP drain → director → stage flow → motor → inte
 
 **Stage boundary and snapshots**
 
+- `PlayerDied` or `ModeFinished` clears Continue exactly once per terminal attempt, first in
+  memory and then on disk behind pending saves. `RunEnded` or Quit alone preserves the checkpoint
+  because ordinary scene teardown also publishes `RunEnded` (`SaveWriterTests.Writer_ClearsOnPlayerDied`,
+  `Writer_VictoryClearsOnceBehindPendingSave`, `Writer_IgnoresRunEnded`).
 - Clear, transition, arrival and run end use `AxeSystem.Clear()` to release the spin, retire
   flights and reset Splitter. Forget the last throw target before enemy ids are reused. Cancel
   unfinished draws, discard Hurl and explicitly release Storm and Rhythm before resetting statuses

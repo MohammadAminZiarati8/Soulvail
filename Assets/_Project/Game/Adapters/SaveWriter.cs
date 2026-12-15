@@ -11,8 +11,8 @@ namespace Soulvail.Game.Adapters;
 
 /// <summary>
 /// The one thing in the app that awaits <see cref="ISaveStore"/> for a run. It hears core say that
-/// a snapshot was taken and writes it; it hears that the player died and forgets it; and a write
-/// that fails never reaches the frame that caused it. AR §10.3, GD §7.3.
+/// a snapshot was taken and writes it. Defeat and victory retire the checkpoint. A write that
+/// fails never reaches the frame that caused it. AR §10.3, GD §7.3.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -56,6 +56,7 @@ public sealed class SaveWriter : IDisposable
 
     private readonly IDisposable _snapshotSubscription;
     private readonly IDisposable _diedSubscription;
+    private readonly IDisposable _finishedSubscription;
 
     /// <summary>
     /// The tail of the serialised chain. Never faulted: every link catches its own operation's
@@ -96,12 +97,9 @@ public sealed class SaveWriter : IDisposable
 
         _snapshotSubscription = hub.Subscribe<RunSnapshotTaken>(OnSnapshotTaken);
 
-        // PlayerDied and not RunEnded, and the difference matters more than it looks. RunEnded is
-        // also published when RunScope is disposed, which is every ordinary exit from the Run
-        // scene — so the first "quit to menu" button (M8-02) would silently start deleting saved
-        // runs the day it landed, and the symptom would be a resume that stopped working for
-        // reasons nobody would connect to a button.
-        _diedSubscription = hub.Subscribe<PlayerDied>(OnPlayerDied);
+        // Ordinary scene teardown also publishes RunEnded. Quit must keep Continue.
+        _diedSubscription = hub.Subscribe<PlayerDied>(_ => RetireCheckpoint("after a death"));
+        _finishedSubscription = hub.Subscribe<ModeFinished>(_ => RetireCheckpoint("after victory"));
     }
 
     /// <summary>
@@ -112,7 +110,7 @@ public sealed class SaveWriter : IDisposable
     public bool IsWriting => Volatile.Read(ref _pending) > 0;
 
     /// <summary>
-    /// Drops both subscriptions and returns. <b>It does not await.</b>
+    /// Drops all subscriptions and returns. <b>It does not await.</b>
     /// </summary>
     /// <remarks>
     /// An abandoned write either completed or did not, and M2-13b's atomic move means the file on
@@ -131,6 +129,7 @@ public sealed class SaveWriter : IDisposable
 
         _snapshotSubscription?.Dispose();
         _diedSubscription?.Dispose();
+        _finishedSubscription?.Dispose();
     }
 
     /// <remarks>
@@ -139,6 +138,11 @@ public sealed class SaveWriter : IDisposable
     /// </remarks>
     private void OnSnapshotTaken(RunSnapshotTaken evt)
     {
+        if (_disposed)
+        {
+            return;
+        }
+
         RunSnapshot snapshot = evt.Snapshot;
 
         _saved.Set(snapshot);
@@ -146,16 +150,17 @@ public sealed class SaveWriter : IDisposable
         Enqueue(() => _store.SaveRun(snapshot), $"save the run at stage {snapshot.StageIndex}");
     }
 
-    /// <remarks>
-    /// AR §10.3's <em>"deleted on death"</em>. A dead run is not resumable, and a file that
-    /// outlived it would offer the player a run they have already lost — and so would a
-    /// <see cref="SavedRun"/> that outlived it, which is why it is forgotten first.
-    /// </remarks>
-    private void OnPlayerDied(PlayerDied evt)
+    private void RetireCheckpoint(string reason)
     {
-        _saved.Clear();
+        // The hub defers removals during publication. Guard even a reentrant delivery.
+        if (_disposed)
+        {
+            return;
+        }
 
-        Enqueue(() => _store.ClearRun(), "clear the run after a death");
+        Dispose();
+        _saved.Clear();
+        Enqueue(_store.ClearRun, $"clear the run {reason}");
     }
 
     /// <summary>
@@ -173,11 +178,6 @@ public sealed class SaveWriter : IDisposable
     /// </remarks>
     private void Enqueue(Func<Task> operation, string description)
     {
-        if (_disposed)
-        {
-            return;
-        }
-
         Interlocked.Increment(ref _pending);
 
         _chain = _chain.ContinueWith(

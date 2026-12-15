@@ -1,11 +1,11 @@
 # Progress — Soulvail
 
-Written by Auto Meta Harness after every task (2026-12-15T05:04:14.078Z); do not edit. The Auto Meta Harness database is the source of truth.
+Written by Auto Meta Harness after every task (2026-12-15T05:21:15.433Z); do not edit. The Auto Meta Harness database is the source of truth.
 
 ## Current phase
 
 Phase 1 · Establish the playable campaign and Editor baseline — Keep both existing entry routes playable from main and establish the local verification baseline for Axe Master.
-Overall 0% accepted, 69.1% built (0 accepted and 114 built of 165 weight); tasks: 35 done, 1 ready, 14 pending.
+Overall 0% accepted, 72.7% built (0 accepted and 120 built of 165 weight); tasks: 37 done, 13 pending.
 
 1. Establish the playable campaign and Editor baseline — 0% (in progress)
 2. Improve returning throws and ranked skill inspection — 0% (in progress)
@@ -15,6 +15,8 @@ Overall 0% accepted, 69.1% built (0 accepted and 114 built of 165 weight); tasks
 
 ## Recently completed
 
+- Show the one-time Skills hint after free-pick learning (`mobile`, 2026-12-15): Implemented the one-time Skills hint for free-pick learning. Hurl learned before Pounce shows the hint after closing the star's tree, while the Pause route waits for Resume. The hint saves once on display, dismisses by …
+- Calibrate Axe Master against ordinary throws and Packleader (`mobile`, 2026-12-15): Preserved the completed balance fixture and verified all 33 tests with Unity 6000.3.23f1. Measurements matched the previous run exactly. Seed 12, level 30, equal 29-point specialization builds. Total damage includes ani…
 - Complete stage passage and ranked Continue restoration (`mobile`, 2026-12-15): Verified stage passage and ranked Continue with all eight intended EditMode cases passing twice. The latest results were generated at 04:43:28 UTC with no unexpected gameplay or Console errors. Ranked Continue restored …
 - Complete Axe Master controls in Pause and Skills (`mobile`, 2026-12-15): Completed Pause and Skills controls for Axe Master. The full build lists exactly Pounce, Hurl, Whirling Axes and Axe Storm with authored icons, effective cooldowns, localized triggers and independent switches. English a…
 - Display Battle Rhythm and Axe Storm on the status row (`mobile`, 2026-12-15): Added Battle Rhythm and Axe Storm to the pooled status row. Phone-scale Unity renders confirmed that Rhythm’s stack count and countdown remain distinct alongside Storm and poison. Refreshing Rhythm at every stack cap re…
@@ -23,8 +25,6 @@ Overall 0% accepted, 69.1% built (0 accepted and 114 built of 165 weight); tasks
 - Integrate the full build into the battle skill arc (`mobile`, 2026-12-15): Integrated Pounce, Hurl, Whirling Axes and Axe Storm alongside eleven passive roots and independent Wild Swap. Fresh NUnit XML confirms 58 passing cases across both fixtures, including the complete 29-point build, gestu…
 - Enable Axe Master in Beastmaster's second path slot (`mobile`, 2026-12-15): Enabled Axe Master in Beastmaster’s second path slot for Jungle and Sunscar. Boot discovers six ordered skills and 20 unique ranks, with 154 catalog skills and 54 explicit base skills. Verified that level-10 previews ca…
 - Author Axe Storm's three ranks (`data`, 2026-12-15): Authored all three Axe Storm ranks with one 30-second active, a live axe-range trigger, and cumulative upgrades. Verified 6/8/8-second durations, doubled throw and flight speed, and the rank-three 30% damage bonus only …
-- Author Whirling Axes' three ranks (`data`, 2026-12-15): Authored all three Whirling Axes ranks with one active identity, linked upgrades, stable GUIDs and the existing sprite. Verified progression of 3 hits/12 seconds, 4 hits/12 seconds and 4 hits/9 seconds. Auto-cast stays …
-- Author Battle Rhythm's three ranks (`data`, 2026-12-15): Authored all three Battle Rhythm ranks with stable IDs, linked parents, embedded modifiers, the existing icon and English and Pseudo localization keys. Unity reimport confirmed intact references and no missing scripts. …
 
 ## Next tasks
 
@@ -79,8 +79,8 @@ No task has said yet how to start the product for the user to look at: the first
 - Failed before any change: Unity -batchmode -projectPath . -runTests -testPlatform EditMode -testCategory AxeMasterCatalog -testResults Logs/AxeMasterCatalog.xml — The default Unity CLI rejected -batchmode before any edits. Wi… (found by "Enable Axe Master in Beastmaster's second path slot")
 - Failed before any change: Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.StatusRowTests -testResults Library/t34-editmode.xml -… (found by "Display Battle Rhythm and Axe Storm on the status row")
 - Failed before any change: Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testCategory AxeMasterSkills -testResults Library/t35-editmode.xml -logFile Library/t35-editor.log… (found by "Complete Axe Master controls in Pause and Skills")
-- Failed before any change: Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Views.AxeSpinViewTests -testResults Library/t38-editmode.xml -logFi… (found by "Differentiate Whirling Axes and Axe Storm in combat")
-- … and 19 more
+- Failed before any change: Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.FirstActiveHintTests -testResults Library/t36-editmode… (found by "Show the one-time Skills hint after free-pick learning")
+- … and 20 more
 
 ## Waiting for an environment
 

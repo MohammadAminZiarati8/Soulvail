@@ -25,8 +25,8 @@ namespace Soulvail.Tests.Game.Adapters;
 /// <b>Every store here answers with an already-completed task, and that is what makes these rows
 /// synchronous.</b> <c>SaveWriter</c> chains with <c>ExecuteSynchronously</c> on the default
 /// scheduler, so a link whose antecedent is already finished runs inline rather than being posted
-/// to Unity's synchronisation context — which in an EditMode test would never be pumped. The one
-/// row that needs a write to hang says so by holding a <see cref="TaskCompletionSource{TResult}"/>
+/// to Unity's synchronisation context — which in an EditMode test would never be pumped. Tests
+/// that need a write to hang hold a <see cref="TaskCompletionSource{TResult}"/>
 /// open, and completing it from the test thread runs the continuation on the test thread.
 /// </para>
 /// <para>
@@ -36,6 +36,7 @@ namespace Soulvail.Tests.Game.Adapters;
 /// </para>
 /// </remarks>
 [TestFixture]
+[Category("AxeMasterSettlement")]
 public sealed class SaveWriterTests
 {
     private static readonly DateTimeOffset Instant =
@@ -117,6 +118,8 @@ public sealed class SaveWriterTests
         using var writer = new SaveWriter(store, _hub, _saved);
 
         _hub.Publish(new PlayerDied(120f));
+        _hub.Publish(new PlayerDied(120f));
+        _hub.Publish(new RunEnded(120f));
 
         Assert.That(store.Cleared, Is.EqualTo(1));
         Assert.That(store.Saved, Is.Empty, "A death writes nothing; it forgets.");
@@ -124,22 +127,75 @@ public sealed class SaveWriterTests
     }
 
     [Test]
+    public void Writer_VictoryClearsOnceBehindPendingSave()
+    {
+        var store = new HangingStore();
+        using var writer = new SaveWriter(store, _hub, _saved);
+        RunSnapshot snapshot = Snapshot(stage: 30, hp: 90f);
+        _hub.Publish(new RunSnapshotTaken(snapshot));
+        Assert.That(_saved.IsPresent, Is.True);
+
+        var victory = new ModeFinished(snapshot.ModeId, 30);
+        _hub.Publish(victory);
+        Assert.That(_saved.IsPresent, Is.False, "Home must stop offering Continue immediately.");
+        Assert.That(store.Cleared, Is.Zero, "A pending save would overwrite an early clear.");
+
+        _hub.Publish(victory);
+        _hub.Publish(new PlayerDied(120f));
+        _hub.Publish(new RunEnded(120f));
+        _hub.Publish(new RunSnapshotTaken(snapshot));
+        writer.Dispose();
+        Assert.That(writer.IsWriting, Is.True);
+
+        store.CompleteFirst();
+        Assert.That(store.Started, Is.EqualTo(new[] { 30 }));
+        Assert.That(store.Cleared, Is.EqualTo(1));
+        Assert.That(writer.IsWriting, Is.False);
+        Assert.That(_saved.IsPresent, Is.False);
+    }
+
+    [Test]
+    public void Writer_VictoryRetiresTheLocalCheckpointAcrossRelaunch()
+    {
+        string prefix = Environment.GetEnvironmentVariable("AMH_NAME_PREFIX") ?? "soulvail";
+        string directory = Path.Combine(Path.GetTempPath(), prefix + "-settlement-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var disk = new LocalJsonSaveStore(directory);
+            disk.SaveProfile(PlayerProfile.Default.WithShards(42)).GetAwaiter().GetResult();
+            using var writer = new SaveWriter(disk, _hub, _saved);
+            RunSnapshot snapshot = Snapshot(stage: 30, hp: 90f);
+            _hub.Publish(new RunSnapshotTaken(snapshot));
+            Assert.That(File.Exists(Path.Combine(directory, LocalJsonSaveStore.RunFileName)), Is.True);
+
+            _hub.Publish(new ModeFinished(snapshot.ModeId, 30));
+            _hub.Publish(new RunEnded(120f));
+
+            var reopened = new LocalJsonSaveStore(directory);
+            Assert.That(reopened.LoadRun().Result, Is.Null);
+            Assert.That(reopened.LoadProfile().Result.Value.Shards, Is.EqualTo(42));
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Test]
     public void Writer_IgnoresRunEnded()
     {
-        // Rule 9's whole point, pinned. RunEnded is also published when RunScope is disposed, which
-        // is every ordinary exit from the Run scene — so a writer listening for it would start
-        // deleting saved runs the day M8-02 adds a "quit to menu" button, and the symptom would be
-        // a resume that quietly stopped working.
         var store = new RecordingStore();
-
-        store.Preload(Snapshot(stage: 5, hp: 10f));
-
         using var writer = new SaveWriter(store, _hub, _saved);
+        RunSnapshot snapshot = Snapshot(stage: 5, hp: 10f);
+        _hub.Publish(new RunSnapshotTaken(snapshot));
 
         _hub.Publish(new RunEnded(120f));
+        writer.Dispose();
 
         Assert.That(store.Cleared, Is.Zero);
-        Assert.That(store.LoadRun().Result.HasValue, Is.True, "The run is still resumable.");
+        Assert.That(_saved.Value, Is.EqualTo(snapshot));
+        Assert.That(store.LoadRun().Result, Is.EqualTo(snapshot));
     }
 
     [Test]
@@ -164,18 +220,29 @@ public sealed class SaveWriterTests
         Assert.That(store.Saved[0].StageIndex, Is.EqualTo(3));
     }
 
-    [Test]
-    public void Writer_FailedClearDoesNotThrow()
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Writer_FailedClearDoesNotThrow(bool victory)
     {
         LogAssert.Expect(LogType.Error, new Regex("Could not clear the run"));
 
-        var store = new RecordingStore();
-
+        var store = new RecordingStore { Watched = _saved };
+        using var writer = new SaveWriter(store, _hub, _saved);
+        RunSnapshot snapshot = Snapshot(stage: 30, hp: 10f);
+        _hub.Publish(new RunSnapshotTaken(snapshot));
         store.FailNextWrite();
 
-        using var writer = new SaveWriter(store, _hub, _saved);
+        if (victory)
+            _hub.Publish(new ModeFinished(snapshot.ModeId, 30));
+        else
+            _hub.Publish(new PlayerDied(30f));
 
-        Assert.That(() => _hub.Publish(new PlayerDied(30f)), Throws.Nothing);
+        _hub.Publish(new RunEnded(30f));
+        _hub.Publish(new PlayerDied(30f));
+        Assert.That(store.PresentWhenCleared, Is.False);
+        Assert.That(_saved.IsPresent, Is.False);
+        Assert.That(writer.IsWriting, Is.False);
+        Assert.That(store.LoadRun().Result, Is.EqualTo(snapshot), "The failed delete was not retried.");
     }
 
     [Test]
@@ -191,29 +258,36 @@ public sealed class SaveWriterTests
         Assert.That(() => _hub.Publish(new RunSnapshotTaken(Snapshot(stage: 2, hp: 50f))), Throws.Nothing);
     }
 
-    [Test]
-    public void Writer_ObservesEveryFault()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Writer_ObservesEveryFault(bool clearing)
     {
         // Rule 11. A task that faults with nobody awaiting it surfaces later as an
         // unobserved-exception log with no stack that points anywhere useful — the worst possible
         // shape for a bug that only reproduces on a device.
-        LogAssert.Expect(LogType.Error, new Regex("Could not save the run"));
+        LogAssert.Expect(LogType.Error, new Regex(clearing ? "Could not clear the run" : "Could not save the run"));
 
+        var store = new RecordingStore();
+        IOException failure = store.FailNextWrite();
         var unobserved = new List<Exception>();
 
-        void OnUnobserved(object sender, UnobservedTaskExceptionEventArgs args) =>
-            unobserved.Add(args.Exception);
+        // Unity's own background tasks share this process-wide event.
+        void OnUnobserved(object sender, UnobservedTaskExceptionEventArgs args)
+        {
+            if (args.Exception.Flatten().InnerExceptions.Contains(failure))
+                unobserved.Add(args.Exception);
+        }
 
         TaskScheduler.UnobservedTaskException += OnUnobserved;
 
         try
         {
-            var store = new RecordingStore();
-            store.FailNextWrite();
-
             using (var writer = new SaveWriter(store, _hub, _saved))
             {
-                _hub.Publish(new RunSnapshotTaken(Snapshot(stage: 2, hp: 50f)));
+                if (clearing)
+                    _hub.Publish(new ModeFinished(new ContentId("mode.jungle"), 30));
+                else
+                    _hub.Publish(new RunSnapshotTaken(Snapshot(stage: 2, hp: 50f)));
             }
 
             // Twice: the first pass finalises the faulted tasks, the second collects what the
@@ -265,6 +339,9 @@ public sealed class SaveWriterTests
 
         writer.Dispose();
 
+        Assert.That(_hub.SubscriberCount<ModeFinished>(), Is.Zero);
+        Assert.That(_hub.SubscriberCount<PlayerDied>(), Is.Zero);
+        Assert.That(_hub.SubscriberCount<RunSnapshotTaken>(), Is.Zero);
         Assert.That(() => _hub.Publish(new RunSnapshotTaken(Snapshot(stage: 6, hp: 10f))), Throws.Nothing);
         Assert.That(() => _hub.Publish(new PlayerDied(30f)), Throws.Nothing);
 
@@ -394,7 +471,7 @@ public sealed class SaveWriterTests
         private readonly List<RunSnapshot> _saved = new();
 
         private RunSnapshot? _run;
-        private bool _failNextWrite;
+        private IOException _nextFailure;
 
         public IReadOnlyList<RunSnapshot> Saved => _saved;
 
@@ -413,7 +490,8 @@ public sealed class SaveWriterTests
         /// Faults the next write's <em>task</em>, the way real I/O fails — never throwing from the
         /// call, which a caller could pass with a <c>try</c> and still crash on a device.
         /// </summary>
-        public void FailNextWrite() => _failNextWrite = true;
+        public IOException FailNextWrite() =>
+            _nextFailure = new IOException("The fixture was told to fail this write.");
 
         /// <summary>Puts a run in the store without it having been written through this object.</summary>
         public void Preload(RunSnapshot run) => _run = run;
@@ -454,14 +532,14 @@ public sealed class SaveWriterTests
 
         private bool TakeArmedFailure(out Task faulted)
         {
-            if (!_failNextWrite)
+            if (_nextFailure is null)
             {
                 faulted = null;
                 return false;
             }
 
-            _failNextWrite = false;
-            faulted = Task.FromException(new IOException("The fixture was told to fail this write."));
+            faulted = Task.FromException(_nextFailure);
+            _nextFailure = null;
 
             return true;
         }
@@ -476,6 +554,7 @@ public sealed class SaveWriterTests
 
         /// <summary>The stage index of every write that has actually begun, in order.</summary>
         public IReadOnlyList<int> Started => _started;
+        public int Cleared { get; private set; }
 
         /// <summary>A <c>SavedRun</c> to look at when a write begins. Null watches nothing.</summary>
         public SavedRun Watched { get; set; }
@@ -502,7 +581,11 @@ public sealed class SaveWriterTests
             return _started.Count == 1 ? _first.Task : Task.CompletedTask;
         }
 
-        public Task ClearRun() => Task.CompletedTask;
+        public Task ClearRun()
+        {
+            Cleared++;
+            return Task.CompletedTask;
+        }
     }
 
     /// <summary>A store that throws from the call rather than faulting the task it returns.</summary>

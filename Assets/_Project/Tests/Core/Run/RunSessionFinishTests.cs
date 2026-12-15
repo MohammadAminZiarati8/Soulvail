@@ -18,6 +18,7 @@ namespace Soulvail.Tests.Core.Run;
 /// walking the player onto a body and answering its swing the way Unity would.
 /// </summary>
 [TestFixture]
+[Category("AxeMasterSettlement")]
 public sealed class RunSessionFinishTests
 {
     private const string FiniteId = "mode.finite";
@@ -75,6 +76,7 @@ public sealed class RunSessionFinishTests
     public void FinalClear_PublishesShardsThenFinishedThenEnded()
     {
         PlayToTheEnd();
+        _session.End(); // Scene teardown follows the terminal tick.
 
         int awarded = IndexOf<ShardsAwarded>();
         int finished = IndexOf<ModeFinished>();
@@ -84,7 +86,10 @@ public sealed class RunSessionFinishTests
         Assert.That(finished, Is.GreaterThan(awarded), "ShardsAwarded, then ModeFinished.");
         Assert.That(ended, Is.GreaterThan(finished), "ModeFinished, then RunEnded.");
 
+        Assert.That(_events.Count<ShardsAwarded>(), Is.EqualTo(1));
         Assert.That(_events.Count<ModeFinished>(), Is.EqualTo(1));
+        Assert.That(_events.Count<RunEnded>(), Is.EqualTo(1));
+        Assert.That(_events.Count<PlayerDied>(), Is.Zero);
         Assert.That(_events.Single<ModeFinished>().FinalStage, Is.EqualTo(FinalStage));
         Assert.That(_events.Single<ModeFinished>().ModeId, Is.EqualTo(new ContentId(FiniteId)));
     }
@@ -122,8 +127,31 @@ public sealed class RunSessionFinishTests
         }
 
         Assert.That(_session.IsRunning, Is.False, "Sanity: the Executioner ended the run.");
+        _session.End();
+        Assert.That(_events.Count<PlayerDied>(), Is.EqualTo(1));
         Assert.That(_events.Count<ShardsAwarded>(), Is.EqualTo(1), "A death still pays.");
+        Assert.That(_events.Single<ShardsAwarded>().DeepestStage, Is.EqualTo(FinalStage));
+        Assert.That(_events.Count<RunEnded>(), Is.EqualTo(1));
+        Assert.That(IndexOf<PlayerDied>(), Is.LessThan(IndexOf<ShardsAwarded>()));
+        Assert.That(IndexOf<ShardsAwarded>(), Is.LessThan(IndexOf<RunEnded>()));
         Assert.That(_events.Count<ModeFinished>(), Is.Zero, "But a death finishes nothing.");
+    }
+
+    [Test]
+    public void QuitAfterGate_EndsOnceWithoutSettlement()
+    {
+        StartFresh(FiniteId);
+        ClearTheStage();
+        CrossTheBoundary();
+        _session.End();
+        _session.End();
+
+        Assert.That(_events.Count<RunEnded>(), Is.EqualTo(1));
+        Assert.That(_events.Count<PlayerDied>(), Is.Zero);
+        Assert.That(_events.Count<ShardsAwarded>(), Is.Zero);
+        Assert.That(_events.Count<ModeFinished>(), Is.Zero);
+        Assert.That(_events.Count<RunSnapshotTaken>(), Is.EqualTo(2));
+        Assert.That(_events.Of<RunSnapshotTaken>()[1].Snapshot.StageIndex, Is.EqualTo(FinalStage));
     }
 
     [Test]

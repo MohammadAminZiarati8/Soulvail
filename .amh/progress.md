@@ -1,11 +1,11 @@
 # Progress — Soulvail
 
-Written by Auto Meta Harness after every task (2026-12-15T00:19:14.329Z); do not edit. The Auto Meta Harness database is the source of truth.
+Written by Auto Meta Harness after every task (2026-12-15T00:44:11.495Z); do not edit. The Auto Meta Harness database is the source of truth.
 
 ## Current phase
 
 Phase 1 · Establish the playable campaign and Editor baseline — Keep both existing entry routes playable from main and establish the local verification baseline for Axe Master.
-Overall 0% accepted, 42.4% built (0 accepted and 70 built of 165 weight); tasks: 20 done, 1 ready, 29 pending.
+Overall 0% accepted, 46.1% built (0 accepted and 76 built of 165 weight); tasks: 22 done, 28 pending.
 
 1. Establish the playable campaign and Editor baseline — 0% (in progress)
 2. Improve returning throws and ranked skill inspection — 0% (in progress)
@@ -15,6 +15,8 @@ Overall 0% accepted, 42.4% built (0 accepted and 70 built of 165 weight); tasks:
 
 ## Recently completed
 
+- Complete Beastmaster's existing hero and place selection flow (`mobile`, 2026-12-15): Completed Beastmaster’s Heroes and Places flow. The detail card resolves Returning Axes, Wild Swap, the Jungle Apex condition and the 5,000-Shard alternative in English and Pseudo. Both unlock routes work, duplicate pur…
+- Apply Axe Master's cyan identity to held and returning axes (`mobile`, 2026-12-15): Retained the completed Axe Master visuals. Fresh Unity results at 00:24:57 UTC confirm all 8 AxeViewsTests and 10 PathLookViewTests passed, with zero failures or skips. Scoped formatting passed. Recorded 1280×720 Play M…
 - Compose Axe Master combat in the run lifecycle (`mobile`, 2026-12-14): Integrated Axe Master combat into RunSession with shared kill attribution, Storm damage, automatic casting, cooldowns, stage cleanup and checkpoint restoration. The focused fixture uses real handlers and a constructed c…
 - Show current and next effects in the rank detail card (`mobile`, 2026-12-14): Implemented localized current and next rank comparisons, guarded purchases, and scrollable descriptions with a fixed 48 dp Learn button. All 114 focused Unity EditMode tests passed, including English and Pseudo comparis…
 - Implement Axe Storm's independent timed multipliers (`mobile`, 2026-12-14): Implemented Axe Storm’s 6/8-second timed effect, doubled throw rate and flight speed, rank-three hit-time damage multiplier, status events and interruption cleanup. Fresh NUnit XML confirmed all 18 tests passed, includi…
@@ -23,12 +25,10 @@ Overall 0% accepted, 42.4% built (0 accepted and 70 built of 165 weight); tasks:
 - Add eligible-enemy counts for Axe Master automatic casts (`mobile`, 2026-12-14): Added independent eligible-enemy counts for live axe reach and the inclusive 2.5 m radius. Both support Below and AtLeast comparisons while preserving existing trigger behavior and serialized ordinals. Fresh EditMode XM…
 - Fit path previews and ranked rows into the paused tree (`mobile`, 2026-12-14): Implemented responsive ranked previews, bounded scrolling, localized confirmed headings, distinct rank pips and a compact detail strip. Fresh Unity EditMode results passed all 100 tests, including 59 TreeScreenTests and…
 - Resolve the merge conflict of phase/01-scaffold into phase/02-returning-axes-an… (`fix`, 2026-12-14): Resolved the VS Code settings conflict by preserving both branches’ shared settings and removing the lane-specific solution filename. All gameplay, localization and Test Start changes remain intact. No conflict markers …
-- Implement Battle Rhythm's refreshable kill stacks (`mobile`, 2026-12-14): Implemented Battle Rhythm with confirmed axe kills, 3/4/5-stack caps, and a shared three-second refreshable timer. One additive FireRate modifier and one matching buff entry are maintained. Expiry and silent reset prese…
-- Implement Splitter's qualifying heavy pairs (`mobile`, 2026-12-14): Implemented Splitter’s three heavy-pair cadences. Both axes retain their launch multiplier through outbound hits, Long Arc hover, return and slot compaction. Upgrades preserve earned progress and trigger at most one hea…
 
 ## Next tasks
 
-- Complete Beastmaster's existing hero and place selection flow (`mobile`)
+- Exercise both campaign entry routes in Unity (`test`)
 - Verify ordinary axes, passive combinations and Hound behavior (`test`)
 - Verify ranked tree inspection and landscape sizing (`test`)
 - Author Long Arc's four ranks (`data`)
@@ -80,7 +80,7 @@ No task has said yet how to start the product for the user to look at: the first
 - The planned run composition task should pass RunSession’s existing IIntentSink through the AxeSystem constructor’s intents parameter. (from "Implement Splitter's qualifying heavy pairs")
 - The planned rendering task can read Axe.IsHeavy and AxeThrown.IsHeavy. (from "Implement Splitter's qualifying heavy pairs")
 - Unity regenerates the lane-specific solution setting during batch tests. The generated override was removed again after verification. (from "Resolve the merge conflict of task/01m9tw3n9jpp3q94td2b0nkd…")
-- … and 4 more
+- … and 5 more
 
 ## Waiting for an environment
 

@@ -89,6 +89,15 @@ rise → (dead? end) → XP drain → director → stage flow → motor → inte
   preserves learned ranks, cast modes and deadlines. Never reset player health to stop an attack.
 - The boundary snapshot is taken on entering `Clear` — before the Sanctum opens. Purchases are
   refused outside the Sanctum.
+- Live passage keeps even a choice with no ranks. Quit leaves the last checkpoint intact, including
+  its next stage and Manual slots. Continue derives the path only from purchased ranks and dresses
+  held and pooled axes silently on `RunStarted`. Only `PathChosen` starts the shimmer.
+- Pause freezes the pair, Hurl, spin pose, trails and status timers. On interruption, return both
+  props and clear trails directly. A stage sweep must never simulate catches or finish pending
+  hits to retire a view (`AxeMasterResumeTests`).
+- In `AxeMasterResumeTests`, check the previous scope's disk checkpoint before giving Continue
+  a separate temporary directory. This avoids replacing a just-read file on Windows. After Pause,
+  clear Unity's time settings dirty flag only if the settings started clean and are unchanged.
 - Every `RunSnapshot` is captured before anything draws for its stage (`RunSession.Start`'s first
   statement; the `Clear` edge).
 - At a boundary: set `EnemySystem.Depth` before `EnemySystem.Clear`; `SpawnDirector.Clear()` before

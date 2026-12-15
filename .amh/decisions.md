@@ -291,3 +291,15 @@ Context:
 > Bare Unity resolves to C:\Users\mazia\AppData\Local\Unity\bin\unity.exe, which rejects -batchmode. The harness must correct its read-only acceptance command to invoke the pinned Editor.
 
 - changed task `01M9TW3N9JPP3Q94TD2B0NKDMK` "Render Hurl's travelling and spinning great axe": specMd, acceptance
+
+## 2026-12-15T04:28:47.468Z · plan_revision · Plan revision — failed: Complete stage passage and ranked Continue restoration
+
+Action: revise. Bare Unity resolves to the standalone CLI, which rejects -batchmode. The revised command invokes the project-pinned Unity Editor with the required PowerShell call operator and previously passed all eight focused tests, preserving the implementation scope and acceptance checks.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the acceptance command with exactly: & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter AxeMasterResumeTests -testResults Logs/AxeMasterResumeTests.xml -logFile Logs/AxeMasterResumeTests.log. Preserve the leading PowerShell call operator &. This invokes the project-pinned Editor and passed all eight tests with exit code 0. Keep the existing implementation scope and acceptance checks.
+> Added eight focused tests and documented the cleanup and restoration invariants. Isolated temporary saves to resolve a Windows file-replacement failure. The pinned Unity Editor passed all eight cases twice, most recently at 04:25:52 UTC, with no unexpected Console errors. Ranked Continue restored cyan held and flying axes without shimmer, stale trails, active spins or inherited status icons. Quit retained the saved stage and manual choices. The earlier 286 EditMode and 25 PlayMode regression tests also passed. The remaining harness failure comes from bare Unity resolving to the standalone CLI, which rejects -batchmode.
+> The harness resolves Unity to C:\Users\mazia\AppData\Local\Unity\bin\unity.exe. This standalone CLI rejects -batchmode before Unity loads the project. The acceptance command is read-only and requires a planner correction.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDMR` "Complete stage passage and ranked Continue restoration": specMd, acceptance

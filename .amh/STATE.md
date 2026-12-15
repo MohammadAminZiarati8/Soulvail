@@ -1,11 +1,11 @@
 # Project state — Soulvail
 
-Written by Auto Meta Harness at 2026-12-15T04:09:28.661Z on every state change; do not edit.
+Written by Auto Meta Harness at 2026-12-15T04:44:05.613Z on every state change; do not edit.
 
-- Status: running · 0% accepted, 64.2% built (0 accepted and 106 built of 165 weight)
-- Tasks: 33 done, 1 verifying, 16 pending
+- Status: running · 0% accepted, 66.7% built (0 accepted and 110 built of 165 weight)
+- Tasks: 34 done, 1 verifying, 15 pending
 - Current phase: 1 · Establish the playable campaign and Editor baseline (0%)
-- Active phases: 4 · Complete combat controls and visual feedback
+- Active phases: 5 · Verify continuation, balance and campaign completion
 - Departures from a rule: 2 in 2 task(s) (each task file's report names them)
 
 ## Team
@@ -26,15 +26,15 @@ Written by Auto Meta Harness at 2026-12-15T04:09:28.661Z on every state change; 
 
 ## Active lanes
 
-- Lane 0 (merging): Complete Axe Master controls in Pause and Skills (`01M9TW3N9JPP3Q94TD2B0NKDMH`) · session `starting` · since 2026-12-15T04:09:28.603Z · touches `Assets/_Project/Game/Presentation/SkillsPresenter.cs`, `Assets/_Project/Game/Controls/SkillRow.cs`, `Assets/_Project/Game/Presentation/PausePresenter.cs`, `Assets/_Project/Prefabs/UI/Skills.prefab`, `Assets/_Project/Tests/Game/Presentation/SkillsPresenterTests.cs`, `Assets/_Project/Tests/Game/Presentation/PausePresenterTests.cs`
+- Lane 0 (merging): Complete stage passage and ranked Continue restoration (`01M9TW3N9JPP3Q94TD2B0NKDMR`) · session `starting` · since 2026-12-15T04:44:05.543Z · touches `Assets/_Project/Core/Run/RunSession.cs`, `Assets/_Project/Core/Combat/AxeMasterCombat.cs`, `Assets/_Project/Game/Views/AxeViews.cs`, `Assets/_Project/Game/Views/HurlView.cs`, `Assets/_Project/Game/Views/AxeSpinView.cs`, `Assets/_Project/Game/Views/BeastmasterAnimatorView.cs`, `Assets/_Project/Game/Views/PathLookView.cs`, `Assets/_Project/Tests/Game/Composition/AxeMasterResumeTests.cs`, `Assets/_Project/Tests/Game/Composition/AxeMasterResumeTests.cs.meta`, `Docs/Invariants.md`
 
 ## Last done
 
+- Complete Axe Master controls in Pause and Skills (2026-12-15T04:09:45.880Z)
 - Display Battle Rhythm and Axe Storm on the status row (2026-12-15T03:54:36.219Z)
 - Differentiate Whirling Axes and Axe Storm in combat (2026-12-15T03:43:46.428Z)
 - Render Hurl's travelling and spinning great axe (2026-12-15T03:21:40.179Z)
 - Integrate the full build into the battle skill arc (2026-12-15T02:53:09.625Z)
-- Enable Axe Master in Beastmaster's second path slot (2026-12-15T01:59:58.674Z)
 
 ## Next up
 
@@ -50,4 +50,4 @@ Written by Auto Meta Harness at 2026-12-15T04:09:28.661Z on every state change; 
 
 ## Budget
 
-ChatGPT 317.0M tokens this week, 5h 39% · week 78%
+ChatGPT 338.1M tokens this week, 5h 40% · week 78%

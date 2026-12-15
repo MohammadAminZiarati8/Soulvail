@@ -17,10 +17,14 @@ public sealed class AxeViews : ILateTickable, IDisposable
     private readonly GameObject _root;
     private readonly AxeView[] _views = new AxeView[AxeSystem.Capacity];
     private readonly ReadFlight _readFlight;
+    private readonly Func<HurlFlight> _readHurl;
+    private readonly HurlView _hurl;
     private readonly IDisposable[] _subscriptions;
+    private bool _awaitLaunch;
     private PathLook _look;
 
-    public AxeViews(DomainEventHub hub, AxeView prefab, Transform parent, ReadFlight readFlight)
+    public AxeViews(DomainEventHub hub, AxeView prefab, Transform parent, ReadFlight readFlight,
+        Func<HurlFlight> readHurl = null)
     {
         _readFlight = readFlight;
         _root = new GameObject("Axes (pooled)");
@@ -34,6 +38,15 @@ public sealed class AxeViews : ILateTickable, IDisposable
             _views[i] = view;
         }
 
+        _readHurl = readHurl;
+        if (readHurl != null)
+        {
+            var body = new GameObject("Hurl");
+            body.SetActive(false);
+            body.transform.SetParent(_root.transform, false);
+            _hurl = body.AddComponent<HurlView>();
+            _hurl.Prepare(prefab);
+        }
         _root.SetActive(true);
         _subscriptions = new[]
         {
@@ -43,14 +56,28 @@ public sealed class AxeViews : ILateTickable, IDisposable
             hub.Subscribe<StageCleared>(_ => Clear()),
             hub.Subscribe<StageTransitionStarted>(_ => Clear()),
             hub.Subscribe<StageArrived>(_ => Clear()),
+            hub.Subscribe<PlayerDied>(_ => Clear()),
+            hub.Subscribe<RunEnded>(_ => Clear()),
+            hub.Subscribe<HurlPhaseChanged>(OnHurlPhase),
+            hub.Subscribe<HurlPulsed>(_ =>
+            {
+                if (!_awaitLaunch && _hurl != null)
+                {
+                    _hurl.Pulse();
+                }
+            }),
         };
     }
 
-    public void LateTick() => Draw(Time.deltaTime);
+    public void LateTick() => Draw(Time.timeScale == 0f ? 0f : Time.deltaTime);
 
     public void Apply(PathLook look)
     {
         _look = look;
+        if (_hurl != null)
+        {
+            _hurl.Apply(look);
+        }
         foreach (AxeView view in _views)
         {
             if (view != null && view.Id != 0)
@@ -62,6 +89,17 @@ public sealed class AxeViews : ILateTickable, IDisposable
 
     public void Draw(float dt)
     {
+        if (_root == null)
+        {
+            return;
+        }
+        if (_hurl != null && !_awaitLaunch)
+        {
+            HurlFlight hurl = _readHurl();
+            // A missing session can also end a visible flight without a phase event.
+            _awaitLaunch = hurl.Phase == HurlPhase.Idle && _hurl.gameObject.activeSelf;
+            _hurl.Draw(hurl, dt);
+        }
         ReadOnlySpan<Axe> flight = _readFlight();
         foreach (AxeView view in _views)
         {
@@ -91,6 +129,16 @@ public sealed class AxeViews : ILateTickable, IDisposable
 
     private void OnThrown(AxeThrown evt) => Find(0)?.Show(evt.Id, evt.From.ToUnity(), evt.IsHeavy, _look);
 
+    private void OnHurlPhase(HurlPhaseChanged evt)
+    {
+        if (_hurl != null && evt.Flight.Phase is HurlPhase.Idle or HurlPhase.Outbound)
+        {
+            // Outbound is the only fresh launch, even if a catch and recast share one frame.
+            _hurl.Hide();
+            _awaitLaunch = evt.Flight.Phase == HurlPhase.Idle;
+        }
+    }
+
     private AxeView Find(int id)
     {
         foreach (AxeView view in _views)
@@ -106,6 +154,12 @@ public sealed class AxeViews : ILateTickable, IDisposable
 
     private void Clear()
     {
+        // Stage events may arrive before the session has discarded the old flight.
+        _awaitLaunch = true;
+        if (_hurl != null)
+        {
+            _hurl.Hide();
+        }
         foreach (AxeView view in _views)
         {
             if (view != null && view.Id != 0)

@@ -279,3 +279,15 @@ Context:
 > Bare Unity resolves to the standalone Unity CLI, which rejects -batchmode before running tests. The pinned Editor passed all checks. The harness must update its acceptance command because its plan is read-only to this session.
 
 - changed task `01M9TW3N9JPP3Q94TD2B0NKDMF` "Integrate the full build into the battle skill arc": specMd, acceptance
+
+## 2026-12-15T03:14:57.390Z · plan_revision · Plan revision — failed: Render Hurl's travelling and spinning great axe
+
+Action: revise. Bare Unity resolves to the standalone CLI, which rejects -batchmode. The pinned Unity Editor command passed all 13 focused tests, so only the acceptance invocation needs correction, with the implementation scope and formatting command preserved.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the first acceptance command with exactly: & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Views.HurlViewTests -testResults Library/t37-editmode.xml -logFile Library/t37-editor.log. Preserve the leading PowerShell call operator &. This command exited 0 with all 13 tests passing. The original command also passed with the pinned Editor first on the process-local PATH. Keep the formatting command and implementation scope unchanged.
+> Implemented and verified the oversized cyan great axe through travel, stationary spin and return. Hurl coexists with ordinary and heavy pairs without changing hand props. Repeated casts and interruptions reuse one view, clear trails and preserve hostile warnings and Hound health visibility. Jungle and Gravemaw captures confirmed the effect. All 13 focused tests, 136 EditMode regression tests and 25 PlayMode tests passed. Formatting passed. The remaining failure is the harness selecting the standalone Unity CLI instead of the installed Editor. The corrected command passed with fresh NUnit results at 03:12:04 UTC.
+> Bare Unity resolves to C:\Users\mazia\AppData\Local\Unity\bin\unity.exe, which rejects -batchmode. The harness must correct its read-only acceptance command to invoke the pinned Editor.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDMK` "Render Hurl's travelling and spinning great axe": specMd, acceptance

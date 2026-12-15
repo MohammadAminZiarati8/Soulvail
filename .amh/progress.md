@@ -1,11 +1,11 @@
 # Progress — Soulvail
 
-Written by Auto Meta Harness after every task (2026-12-15T02:45:39.444Z); do not edit. The Auto Meta Harness database is the source of truth.
+Written by Auto Meta Harness after every task (2026-12-15T03:14:58.018Z); do not edit. The Auto Meta Harness database is the source of truth.
 
 ## Current phase
 
 Phase 1 · Establish the playable campaign and Editor baseline — Keep both existing entry routes playable from main and establish the local verification baseline for Axe Master.
-Overall 0% accepted, 55.8% built (0 accepted and 92 built of 165 weight); tasks: 29 done, 1 ready, 20 pending.
+Overall 0% accepted, 58.2% built (0 accepted and 96 built of 165 weight); tasks: 30 done, 1 ready, 19 pending.
 
 1. Establish the playable campaign and Editor baseline — 0% (in progress)
 2. Improve returning throws and ranked skill inspection — 0% (in progress)
@@ -15,6 +15,7 @@ Overall 0% accepted, 55.8% built (0 accepted and 92 built of 165 weight); tasks:
 
 ## Recently completed
 
+- Integrate the full build into the battle skill arc (`mobile`, 2026-12-15): Integrated Pounce, Hurl, Whirling Axes and Axe Storm alongside eleven passive roots and independent Wild Swap. Fresh NUnit XML confirms 58 passing cases across both fixtures, including the complete 29-point build, gestu…
 - Enable Axe Master in Beastmaster's second path slot (`mobile`, 2026-12-15): Enabled Axe Master in Beastmaster’s second path slot for Jungle and Sunscar. Boot discovers six ordered skills and 20 unique ranks, with 154 catalog skills and 54 explicit base skills. Verified that level-10 previews ca…
 - Author Axe Storm's three ranks (`data`, 2026-12-15): Authored all three Axe Storm ranks with one 30-second active, a live axe-range trigger, and cumulative upgrades. Verified 6/8/8-second durations, doubled throw and flight speed, and the rank-three 30% damage bonus only …
 - Author Whirling Axes' three ranks (`data`, 2026-12-15): Authored all three Whirling Axes ranks with one active identity, linked upgrades, stable GUIDs and the existing sprite. Verified progression of 3 hits/12 seconds, 4 hits/12 seconds and 4 hits/9 seconds. Auto-cast stays …
@@ -24,7 +25,6 @@ Overall 0% accepted, 55.8% built (0 accepted and 92 built of 165 weight); tasks:
 - Author Long Arc's four ranks (`data`, 2026-12-15): Authored all four Long Arc ranks with stable IDs, immediate parent references, the existing icon and localized text. Unity confirmed that all assets and effects survive reimport without missing scripts, duplicate GUIDs …
 - Complete Beastmaster's existing hero and place selection flow (`mobile`, 2026-12-15): Completed Beastmaster’s Heroes and Places flow. The detail card resolves Returning Axes, Wild Swap, the Jungle Apex condition and the 5,000-Shard alternative in English and Pseudo. Both unlock routes work, duplicate pur…
 - Apply Axe Master's cyan identity to held and returning axes (`mobile`, 2026-12-15): Retained the completed Axe Master visuals. Fresh Unity results at 00:24:57 UTC confirm all 8 AxeViewsTests and 10 PathLookViewTests passed, with zero failures or skips. Scoped formatting passed. Recorded 1280×720 Play M…
-- Compose Axe Master combat in the run lifecycle (`mobile`, 2026-12-14): Integrated Axe Master combat into RunSession with shared kill attribution, Storm damage, automatic casting, cooldowns, stage cleanup and checkpoint restoration. The focused fixture uses real handlers and a constructed c…
 
 ## Next tasks
 

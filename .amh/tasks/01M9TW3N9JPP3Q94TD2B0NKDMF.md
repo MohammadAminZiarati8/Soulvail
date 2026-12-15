@@ -171,3 +171,20 @@ Invoke the installed 6000.3.23f1 Editor through `Unity.com` using the exact acce
 - Handed over from ChatGPT 10 to ChatGPT 9 at 2026-12-15T02:39:09.965Z: budget (ChatGPT 10): openai:five_hour at 99% >= 99%; paused until 2026-12-15T04:48:18.000Z.
 - A fresh session: the session belongs to ChatGPT 10; the task continues on ChatGPT 9.
 - Context pack: ~13350 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md), over budget; convention files inlined: 0, by path: 18.
+
+## Report — attempt 2 (2026-12-15T02:53:10.155Z)
+
+- Outcome: done — verified
+- Sessions: `01a27797-a517-7f03-bb95-4c50668d7bf0` · cost $2.2549 (list price)
+- Reported status: done
+- Summary: Integrated Pounce, Hurl, Whirling Axes and Axe Storm alongside eleven passive roots and independent Wild Swap. Fresh NUnit XML confirms 58 passing cases across both fixtures, including the complete 29-point build, gesture boundaries and cooldown retention. Holds toggle one skill without casting, and ready taps preserve movement and focus. Both mirrored landscape orientations passed clearance, icon sizing and 48 dp touch-target checks. Fixed the pause tests’ unintended TimeManager rewrite and confirmed two consecutive acceptance runs leave ProjectSettings clean. Formatting passed. Pounce retains its authored rune placeholder.
+- Changed files: `Assets/_Project/Game/Presentation/SkillArc.cs`, `Assets/_Project/Game/Presentation/SkillArcButton.cs`, `Assets/_Project/Game/Presentation/HudLayout.cs`, `Assets/_Project/Game/Adapters/SkillArcInput.cs`, `Assets/_Project/Tests/Game/Presentation/SkillArcTests.cs`, `Assets/_Project/Tests/Game/Presentation/HudLayoutTests.cs`
+- Commands run: `& "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testCategory AxeMasterArc -testResults Library/t33-editmode.xml -logFile Library/t33-editor.log`, `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Game/Presentation/SkillArc.cs Assets/_Project/Game/Presentation/SkillArcButton.cs Assets/_Project/Game/Presentation/HudLayout.cs Assets/_Project/Game/Adapters/SkillArcInput.cs Assets/_Project/Tests/Game/Presentation/SkillArcTests.cs Assets/_Project/Tests/Game/Presentation/HudLayoutTests.cs`, `git diff --check -- Assets ProjectSettings`, `git status --short -- Assets ProjectSettings Packages`
+- Tests: 58 passed, 0 failed, 0 skipped
+- Commit message: feat(hud): integrate Axe Master skills into the battle arc
+- Verification round 0: passed
+  - ✓ & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testCategory AxeMasterArc -testResults Library/t33-editmode.xml -logFile Library/t33-editor.log (exit 0, 18.0 s)
+  - ✓ dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Game/Presentation/SkillArc.cs Assets/_Project/Game/Presentation/SkillArcButton.cs Assets/_Project/Game/Presentation/HudLayout.cs Assets/_Project/Game/Adapters/SkillArcInput.cs Assets/_Project/Tests/Game/Presentation/SkillArcTests.cs Assets/_Project/Tests/Game/Presentation/HudLayoutTests.cs (exit 0, 1.5 s)
+- Reusing the worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 on task/01m9tw3n9jpp3q94td2b0nkdmf.
+- Context pack: ~14442 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md), over budget; convention files inlined: 0, by path: 18.
+- Commit `35e195f3a603` on `phase/04-battle-controls-and-feedback`: feat(hud): integrate Axe Master skills into the battle arc.

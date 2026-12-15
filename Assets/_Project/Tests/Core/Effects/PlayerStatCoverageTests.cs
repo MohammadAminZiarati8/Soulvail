@@ -34,6 +34,7 @@ namespace Soulvail.Tests.Core.Effects;
 /// </para>
 /// </remarks>
 [TestFixture]
+[Category("AxeRankModifiers")]
 public sealed class PlayerStatCoverageTests
 {
     private const string OathboundId = "character.oathbound";
@@ -75,6 +76,75 @@ public sealed class PlayerStatCoverageTests
         Assert.That(stats.AxeReturnSlow.Base, Is.Zero);
         Assert.That(stats.AxeCarry.Base, Is.Zero);
         Assert.That(stats.AxeReturnDamage.Base, Is.EqualTo(1f));
+    }
+
+    [Test]
+    public void LongArc_HoverRanksAddTimeAndHitsAtTheTurn()
+    {
+        AssertRankDeltas(PlayerStat.LongArcHoverSeconds, (0.3f, 0.3f), (0.2f, 0.5f));
+        AssertRankDeltas(PlayerStat.LongArcHoverHits, (1f, 1f), (1f, 2f));
+    }
+
+    [Test]
+    public void Splitter_RanksShortenTheIntervalAndIncreaseTheDamageBonus()
+    {
+        AssertRankDeltas(PlayerStat.SplitterEvery, (5f, 5f), (-1f, 4f), (-1f, 3f));
+        AssertRankDeltas(PlayerStat.SplitterDamageBonus, (1f, 1f), (0f, 1f), (0.5f, 1.5f));
+    }
+
+    [Test]
+    public void BattleRhythm_RanksRaiseTheStackCap()
+    {
+        AssertRankDeltas(PlayerStat.BattleRhythmMaxStacks, (3f, 3f), (1f, 4f), (1f, 5f));
+    }
+
+    [Test]
+    public void AxeMaster_ActiveUpgradesAreBonusesAboveTheCastDefaults()
+    {
+        AssertRankDeltas(PlayerStat.HurlDamageBonus, (0.25f, 0.25f));
+        AssertRankDeltas(PlayerStat.HurlRadiusBonus, (0.5f, 0.5f));
+        AssertRankDeltas(PlayerStat.WhirlingAxesExtraHits, (1f, 1f));
+        AssertRankDeltas(PlayerStat.AxeStormExtraSeconds, (2f, 2f));
+        AssertRankDeltas(PlayerStat.AxeStormDamageBonus, (0.30f, 0.30f));
+    }
+
+    private void AssertRankDeltas(PlayerStat address, params (float Delta, float Total)[] ranks)
+    {
+        PlayerStats stats = Stats(Combat());
+        var handler = new ModifyStatHandler(stats);
+        Stat stat = stats.Resolve(address);
+        Assert.That(stats.Has(address), Is.True, address.ToString());
+        Assert.That(stat.Base, Is.Zero, address.ToString());
+        Assert.That(stat.Value, Is.Zero, address.ToString());
+
+        var sources = new object[ranks.Length];
+        var effects = new ModifyStat[ranks.Length];
+        for (int i = 0; i < ranks.Length; i++)
+        {
+            sources[i] = new object();
+            effects[i] = new ModifyStat(address, ModifierKind.Flat, ranks[i].Delta);
+            handler.Apply(effects[i], sources[i]);
+            Assert.That(stat.Value, Is.EqualTo(ranks[i].Total).Within(Tolerance), address.ToString());
+        }
+
+        PlayerStats replay = Stats(Combat());
+        var replayHandler = new ModifyStatHandler(replay);
+        Assert.That(replay.Resolve(address), Is.Not.SameAs(stat));
+        Assert.That(replay.Resolve(address).Value, Is.Zero);
+        foreach (ModifyStat effect in effects)
+        {
+            replayHandler.Apply(effect, new object());
+        }
+
+        for (int i = ranks.Length - 1; i >= 0; i--)
+        {
+            handler.Remove(effects[i], sources[i]);
+            float previous = i == 0 ? 0f : ranks[i - 1].Total;
+            Assert.That(stat.Value, Is.EqualTo(previous).Within(Tolerance), address.ToString());
+        }
+
+        Assert.That(stat.ModifierCount, Is.Zero);
+        Assert.That(replay.Resolve(address).Value, Is.EqualTo(ranks[^1].Total).Within(Tolerance));
     }
 
     [Test]
@@ -377,17 +447,7 @@ public sealed class PlayerStatCoverageTests
             Is.EqualTo(values.Length),
             "One name per value.");
 
-        Assert.That(
-            values.Length,
-            Is.EqualTo(85),
-            "Six from M3-05, M3-12a's five, M4-01a's ContactDamage — the first member no "
-                + "player has, added because IStatBlock made this one shared address space rather "
-                + "than two enums — M6-08's four Kindling and pool numbers, RS-03a's "
-                + "FireWhileMoving, RS-03b's three volley numbers, MK-02a's five aim/range numbers "
-                + "and MK-07a's three Rain numbers, MK-08a's BindStun, MK-09a's SnareRoot/SnareDamage "
-                + "MK-10a's KillshotExecute/KillshotDamage, SK-01a's three Skirmisher stats and SK-03a's "
-                + "two Ricochet Shot stats, SK-04a's two Second Wind stats, SK-05a's two Whirlwind stats "
-                + "SK-06a's two Storm Run stats, EA-01a's two Mirror Image stats, EA-01b's two Echo Arrow stats, EA-03a's two Decoy Roll stats and EA-03b's two Fading Burst stats, EA-04a's two Crossfire stats and EA-05a's three Hall of Mirrors stats, BM-01a's two axe stats, and BM-05a's three pet stats and BM-07a's two Feral Bite stats, BM-07b's two slow stats, PL-01a's two pack stats, PL-02a's two Howl stats, PL-03's three pack combat stats, PL-04a's two hawk stats, PL-05a's three Stampede stats, BT-06a's two Frenzy stats, BT-07a's three boar stats, and BT-08's two Bond Barrier stats.");
+        Assert.That(values.Length, Is.EqualTo(95), "85 existing addresses plus ten Axe Master rank modifiers.");
     }
 
     // ---- Fixtures --------------------------------------------------------------------------------

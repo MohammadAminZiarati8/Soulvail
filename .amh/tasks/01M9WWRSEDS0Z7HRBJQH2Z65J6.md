@@ -66,3 +66,22 @@ The fix task runs the failed commands, fixes the cause on the phase branch and r
 1. Run the failed commands in your working directory to reproduce each failure.
 2. Fix the cause in the code or the configuration, never by weakening, skipping or deleting a check, and run the commands again until they pass.
 3. Report what failed, why, and what you changed.
+
+## Report — attempt 1 (2026-12-15T13:08:38.986Z)
+
+- Outcome: done — verified
+- Sessions: `01a279cc-7e31-77b3-ac41-cb3fa7cda949` · cost $1.4341 (list price)
+- Reported status: done
+- Summary: All four acceptance checks passed, with 8 EditMode and 18 PlayMode tests passing. The original locked-selection failure did not reproduce in either PlayMode run, so its underlying cause remains unconfirmed. Updated UnityChecks to report NUnit failure messages and stack traces, and verified that failed results still return exit code 1. Gameplay, assertions and time limits remain unchanged.
+- Changed files: `Tools/UnityChecks.cs`
+- Commands run: `dotnet run --file Tools/UnityChecks.cs -- EditMode CampaignProgressionTests`, `dotnet run --file Tools/UnityChecks.cs -- PlayMode BootSmokeTests BeastmasterEntryTests SaveShelterTests`, `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/PlayMode/BootSmokeTests.cs Assets/_Project/Tests/PlayMode/BeastmasterEntryTests.cs Assets/_Project/Tests/Game/Content/CampaignProgressionTests.cs`, `git rev-parse --verify refs/heads/main`, `dotnet format whitespace --folder --verify-no-changes --include Tools/UnityChecks.cs`, `Verified the result reader against archived passing and failing NUnit XML using a temporary local .NET probe`, `git diff --check -- Tools/UnityChecks.cs`
+- Tests: 18 passed, 0 failed, 0 skipped
+- Commit message: fix(checks): include NUnit failure details in Unity reports
+- Verification round 0: passed
+  - ✓ dotnet run --file Tools/UnityChecks.cs -- EditMode CampaignProgressionTests (exit 0, 21.8 s)
+  - ✓ dotnet run --file Tools/UnityChecks.cs -- PlayMode BootSmokeTests BeastmasterEntryTests SaveShelterTests (exit 0, 43.5 s)
+  - ✓ dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/PlayMode/BootSmokeTests.cs Assets/_Project/Tests/PlayMode/BeastmasterEntryTests.cs Assets/_Project/Tests/Game/Content/CampaignProgressionTests.cs (exit 0, 1.4 s)
+  - ✓ git rev-parse --verify refs/heads/main (exit 0, 0.2 s)
+- Switched the lane's worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 to task/01m9wwrseds0z7hrbjqh2z65j6.
+- Context pack: ~11899 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules); convention files inlined: 0, by path: 18.
+- Commit `493ca0de74e9` on `phase/01-scaffold`: fix(checks): include NUnit failure details in Unity reports.

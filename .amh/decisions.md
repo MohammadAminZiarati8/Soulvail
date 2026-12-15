@@ -472,3 +472,41 @@ Context:
 > The fix task runs the failed commands, fixes the cause on the phase branch and runs them again; Auto Meta Harness checks the branch on this computer again after it.
 
 - added task `01M9WWRSEDS0Z7HRBJQH2Z65J6` "Fix the failed checks of phase/01-scaffold"
+
+## 2026-12-15T13:10:16.738Z · plan_revision · Plan revision — ci_failure: Verify ranked tree inspection and landscape sizing
+
+Action: fix. Auto Meta Harness added the fix task itself: 1 command(s) of the checks of https://github.com/MohammadAminZiarati8/Soulvail/pull/212 failed on this computer.
+
+Context:
+
+> Auto Meta Harness ran the checks of pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/212 (branch `phase/02-returning-axes-and-tree`) on this computer at commit `c267a0a59adf`: the acceptance commands of the phase's tasks. These failed:
+>
+> - `Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.TreeScreenTests -testResults Logs/t17-ranked-tree.xml` (in `C:\Programing\Projects\Soulvail\Soulvail-wt\checks`): exit code 2, expected 0
+>
+> ```text
+> error: unknown option '-batchmode'
+> Agent skill: unity skill show prints a task-oriented guide to this CLI's commands and flags.
+> ```
+> - `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/Game/Presentation/RankedTreeLayoutTests.cs Assets/_Project/Tests/Game/Presentation/TreeScreenTests.cs Assets/_Project/Tests/Game/Presentation/TreeFrameTests.cs`: not run (an earlier command failed)
+>
+> The fix task runs the failed commands, fixes the cause on the phase branch and runs them again; Auto Meta Harness checks the branch on this computer again after it.
+
+- added task `01M9WX6FA3EKP17JN5C0CK8TYH` "Fix the failed checks of phase/02-returning-axes-and-tree"
+
+## 2026-12-15T13:18:36.824Z · plan_revision · Plan revision — failed: Fix the failed checks of phase/02-returning-axes-and-tree
+
+Action: revise. Bare Unity resolves to the management CLI, which rejects -batchmode. The existing UnityChecks launcher passed the same 79 tests using the pinned Editor, so revising this fix task’s acceptance preserves coverage without source changes. The completed verification task retains its original definition under the single-task restriction.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the first acceptance command in the ranked-tree verification task 01M9TW3N9JPP3Q94TD2B0NKDKX and its fix task with `dotnet run --file Tools/UnityChecks.cs -- EditMode Soulvail.Tests.Game.Presentation.TreeScreenTests`. Keep the 510-second timeout, expected exit code 0 and formatting command unchanged. This existing launcher selects the pinned Editor and validates fresh NUnit results. Its 79 executed test names matched the original command exactly.
+> Reproduced the failure. Bare Unity resolves to the management CLI, which rejects -batchmode. The pinned Editor and the repository’s UnityChecks launcher both passed all 79 tests, including the 10 new ranked-tree cases. Formatting passed. No source changes were necessary. The harness must revise its acceptance command.
+> The harness-owned acceptance command selects the Unity management CLI. Repository edits cannot change executable resolution for the harness’s independent process.
+
+- changed task `01M9WX6FA3EKP17JN5C0CK8TYH` "Verify ranked-tree checks with the pinned Unity Editor": title, specMd, acceptance, touches, parallelSafe, serialReason, estimate
+
+## 2026-12-15T13:26:07.340Z · plan_revision · Plan changed to follow a rule a task contradicted
+
+The pinned Editor launcher already resolves the obsolete Unity CLI failure. Independent harness verification recreates the TimeManager.asset rewrite after session cleanup, causing the pre-commit hook to reject staged settings. Acceptance cannot invoke git restore. A focused file-based C# helper can preserve the original bytes before Unity runs and restore the documented generated rewrite afterward without accessing Git history, changing the existing launcher or relying on later-phase functionality.
+
+- changed task `01M9WX6FA3EKP17JN5C0CK8TYH` "Verify ranked-tree checks with the pinned Unity Editor": specMd, acceptance, touches, estimate, filesHint

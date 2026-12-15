@@ -8,12 +8,14 @@ public readonly struct AxeThrown
     public readonly int Id;
     public readonly Vector3 From;
     public readonly Vector3 TurnPoint;
+    public readonly bool IsHeavy;
 
-    public AxeThrown(int id, Vector3 from, Vector3 turnPoint)
+    public AxeThrown(int id, Vector3 from, Vector3 turnPoint, bool isHeavy = false)
     {
         Id = id;
         From = from;
         TurnPoint = turnPoint;
+        IsHeavy = isHeavy;
     }
 }
 
@@ -42,6 +44,17 @@ public readonly struct AxeTurned
     {
         Id = id;
         Position = position;
+    }
+}
+
+/// <summary>Published after the final Long Arc pulse, before the first return sweep.</summary>
+public readonly struct AxeHoverEnded
+{
+    public readonly int Id;
+
+    public AxeHoverEnded(int id)
+    {
+        Id = id;
     }
 }
 

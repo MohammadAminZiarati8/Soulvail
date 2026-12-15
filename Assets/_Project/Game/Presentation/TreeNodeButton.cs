@@ -118,13 +118,16 @@ namespace Soulvail.Game.Presentation
             RankCount = ranks;
             FilledPips = taken;
             HasCyanEdge = active || skill.Kind == SkillKind.Active;
+            float side = ((RectTransform)transform).rect.width;
+            if (_ring != null)
+                _ring.transform.SetAsFirstSibling();
             if (_tile != null)
             {
                 var edge = _tile.GetComponent<Outline>();
                 if (edge == null)
                     edge = _tile.gameObject.AddComponent<Outline>();
                 edge.effectColor = HasCyanEdge ? Palette.Player : Palette.HudCaption;
-                edge.effectDistance = new Vector2(2f, -2f);
+                edge.effectDistance = new Vector2(side, -side) * 0.035f;
             }
             if (_numeral != null)
             {
@@ -133,9 +136,10 @@ namespace Soulvail.Game.Presentation
                 RectTransform label = _numeral.rectTransform;
                 label.anchorMin = label.anchorMax = new Vector2(0.5f, 0f);
                 label.pivot = new Vector2(0.5f, 0f);
-                float tileSide = ((RectTransform)transform).rect.width;
-                label.sizeDelta = new Vector2(tileSide, tileSide * 0.25f);
-                label.anchoredPosition = new Vector2(0f, tileSide * 0.17f);
+                label.sizeDelta = new Vector2(side, side * 0.3f);
+                label.anchoredPosition = new Vector2(0f, side * 0.16f);
+                // A long translation already appears in full on the row, beside the lock badges.
+                _numeral.enabled = _numeral.GetPreferredValues(_numeral.text).x <= side * 0.88f;
                 _numeral.alignment = TextAlignmentOptions.Center;
             }
             if (_icon != null && preview)
@@ -146,16 +150,19 @@ namespace Soulvail.Game.Presentation
                 pip.transform.SetParent(transform, false);
                 var image = pip.GetComponent<Image>();
                 image.raycastTarget = false;
+                pip.AddComponent<Outline>();
                 _pips.Add(image);
             }
-            float side = ((RectTransform)transform).rect.width;
             for (int i = 0; i < _pips.Count; i++)
             {
                 Image pip = _pips[i];
                 pip.gameObject.SetActive(i < ranks);
-                pip.color = i < taken ? Palette.Player : Palette.NodeLocked;
+                pip.color = i < taken ? Palette.Player : Palette.Ink;
+                var border = pip.GetComponent<Outline>();
+                border.effectColor = i < taken ? Palette.Ink : Palette.HudCaption;
+                border.effectDistance = new Vector2(side, -side) * 0.018f;
                 Place(pip.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), side * 0.09f,
-                    new Vector2((i - ((ranks - 1) / 2f)) * side * 0.14f, side * 0.04f));
+                    new Vector2((i - ((ranks - 1) / 2f)) * side * 0.16f, side * 0.06f));
             }
         }
 

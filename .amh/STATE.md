@@ -1,11 +1,11 @@
 # Project state — Soulvail
 
-Written by Auto Meta Harness at 2026-12-15T13:08:27.327Z on every state change; do not edit.
+Written by Auto Meta Harness at 2026-12-15T13:31:06.958Z on every state change; do not edit.
 
-- Status: running · 0% accepted, 98.8% built (0 accepted and 167 built of 169 weight)
-- Tasks: 51 done, 1 verifying
-- Current phase: 1 · Establish the playable campaign and Editor baseline (0%)
-- Active phases: 1 · Establish the playable campaign and Editor baseline
+- Status: running · 13.5% accepted, 100% built (23 accepted and 171 built of 171 weight)
+- Tasks: 53 done
+- Current phase: every phase is finished
+- Active phases: none
 - Departures from a rule: 3 in 3 task(s), 1 from a rule stated as a must (each task file's report names them)
 
 ## Team
@@ -26,15 +26,15 @@ Written by Auto Meta Harness at 2026-12-15T13:08:27.327Z on every state change; 
 
 ## Active lanes
 
-- Lane 0 (merging): Fix the failed checks of phase/01-scaffold (`01M9WWRSEDS0Z7HRBJQH2Z65J6`) · session `starting` · since 2026-12-15T13:08:27.292Z · touches `.`
+- none
 
 ## Last done
 
+- Verify ranked-tree checks with the pinned Unity Editor (2026-12-15T13:31:06.318Z)
+- Fix the failed checks of phase/01-scaffold (2026-12-15T13:08:38.459Z)
 - Fix the failed checks of phase/01-scaffold (2026-12-15T13:02:38.395Z)
 - Document the local Axe Master review route (2026-12-15T10:23:03.398Z)
 - Review normal progression and the full build in Unity Editor (2026-12-15T10:20:39.621Z)
-- Verify ranked tree inspection and landscape sizing (2026-12-15T09:31:58.081Z)
-- Profile repeated maximum-rank casts and transitions (2026-12-15T09:16:52.421Z)
 
 ## Next up
 
@@ -42,11 +42,10 @@ Written by Auto Meta Harness at 2026-12-15T13:08:27.327Z on every state change; 
 
 ## Blockers
 
-- pull_request: Phase 2 (Improve returning throws and ranked skill inspection): pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/212 waits until phase 1 (Establish the playable campaign and Editor baseline) is merged: pull requests merge in phase order; Auto Meta Harness merges it then; nobody needs to merge it by hand
-- pull_request: Phase 3 (Make all six Axe Master skills playable): pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/209 waits until phase 1 (Establish the playable campaign and Editor baseline) is merged: pull requests merge in phase order; Auto Meta Harness merges it then; nobody needs to merge it by hand
-- pull_request: Phase 4 (Complete combat controls and visual feedback): pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/210 waits until phase 1 (Establish the playable campaign and Editor baseline) is merged: pull requests merge in phase order; Auto Meta Harness merges it then; nobody needs to merge it by hand
-- pull_request: Phase 5 (Verify continuation, balance and campaign completion): pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/211 waits until phase 1 (Establish the playable campaign and Editor baseline) is merged: pull requests merge in phase order; Auto Meta Harness merges it then; nobody needs to merge it by hand
+- pull_request: Phase 3 (Make all six Axe Master skills playable): pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/209 waits until phase 2 (Improve returning throws and ranked skill inspection) is merged: pull requests merge in phase order; Auto Meta Harness merges it then; nobody needs to merge it by hand
+- pull_request: Phase 4 (Complete combat controls and visual feedback): pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/210 waits until phase 2 (Improve returning throws and ranked skill inspection) is merged: pull requests merge in phase order; Auto Meta Harness merges it then; nobody needs to merge it by hand
+- pull_request: Phase 5 (Verify continuation, balance and campaign completion): pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/211 waits until phase 2 (Improve returning throws and ranked skill inspection) is merged: pull requests merge in phase order; Auto Meta Harness merges it then; nobody needs to merge it by hand
 
 ## Budget
 
-ChatGPT 585.4M tokens this week, 5h 9% · week 86%
+ChatGPT 591.7M tokens this week, 5h 9% · week 86%

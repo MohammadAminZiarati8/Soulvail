@@ -116,6 +116,9 @@ namespace Soulvail.Game.Presentation
         [SerializeField] private Sprite _greyButton;
 
         private Action _onLearn;
+        private TreeBlockView.RankedPane _effects;
+        private TMP_Text _kind;
+        private TMP_Text _status;
 
         /// <summary>Whether the card is showing the hint rather than a node.</summary>
         public bool IsHint { get; private set; } = true;
@@ -176,9 +179,7 @@ namespace Soulvail.Game.Presentation
             int tiers,
             bool canLearn,
             ILocalizer localizer,
-            bool free = true,
-            bool ranked = false,
-            LocKey skillName = default)
+            bool free = true)
         {
             if (spec is null)
             {
@@ -199,8 +200,8 @@ namespace Soulvail.Game.Presentation
             SetActive(_level, true);
             SetActive(_description, true);
 
-            Write(_title, ranked ? localizer.Get(skillName.Key != null ? skillName : spec.NameKey) : $"{localizer.Get(spec.NameKey)} {TreeNodeButton.NumeralFor(tier)}");
-            Write(_level, localizer.Format(ranked ? new LocKey("ui.tree.path.rank") : LevelKey, tier, tiers));
+            Write(_title, $"{localizer.Get(spec.NameKey)} {TreeNodeButton.NumeralFor(tier)}");
+            Write(_level, localizer.Format(LevelKey, tier, tiers));
             Write(_description, localizer.Get(spec.DescriptionKey));
 
             if (_tile != null)
@@ -223,9 +224,9 @@ namespace Soulvail.Game.Presentation
             bool taken = state == NodeState.Taken;
 
             SetActive(_learn, free);
-            DressLearn(learnable, free && taken);
+            DressLearn(learnable, free && !taken ? localizer.Format(new LocKey("ui.tree.points"), 1) : string.Empty);
 
-            Write(_learnLabel, localizer.Get(free && taken ? (ranked ? new LocKey("ui.tree.path.max") : LearnedKey) : LearnKey));
+            Write(_learnLabel, free ? localizer.Get(taken ? LearnedKey : LearnKey) : string.Empty);
         }
 
         /// <summary>Shows "Tap a skill to see it" and nothing else (UI-04d rule 2).</summary>
@@ -240,27 +241,142 @@ namespace Soulvail.Game.Presentation
             SetActive(_level, false);
             SetActive(_description, false);
             SetActive(_learn, false);
+            SetActive(_kind, false);
+            SetActive(_status, false);
+            SetActive(_effects?.Content.parent, false);
 
+            Write(_title, string.Empty);
+            Write(_level, string.Empty);
+            Write(_description, string.Empty);
+            Write(_kind, string.Empty);
+            Write(_status, string.Empty);
+            Write(_learnLabel, string.Empty);
+            DressLearn(false, string.Empty);
             Write(_hint, localizer is null ? PickKey.ToString() : localizer.Get(PickKey));
         }
 
-        /// <summary>The icon is already in the row; use the full width for the next rank's text.</summary>
-        public void LayoutRanked(float px)
+        internal enum RankAction { ReadOnly, Preview, Locked, NoPoints, Learn, Max }
+
+        // The icon and pips remain in the row. Only the comparison scrolls, so the name,
+        // rank and action stay in view when a translation needs more than three lines.
+        internal void ShowRanked(SkillSpec pathRoot, SkillSpec current, SkillSpec next, bool active,
+            int rank, int total, RankAction action, int gate, ILocalizer loc, float px)
         {
-            float width = ((RectTransform)transform).rect.width;
+            if (_effects == null)
+            {
+                _effects = new TreeBlockView.RankedPane(transform, "RankEffects");
+                _description.transform.SetParent(_effects.Content, false);
+                _kind = Instantiate(_level, transform);
+                _kind.name = "Kind";
+                _status = Instantiate(_level, transform);
+                _status.name = "Availability";
+            }
+
+            IsHint = false;
+            SetActive(_hint, false);
             SetActive(_tile, false);
             SetActive(_icon, false);
-            if (_ribbon != null)
-                Anchor(_ribbon, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                    new Vector2(Mathf.Min(220f * px, width - 20f * px), 28f * px), new Vector2(0f, -8f * px));
-            if (_level != null)
-                Anchor(_level.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                    new Vector2(width - 24f * px, 18f * px), new Vector2(12f * px, -38f * px));
-            if (_description != null)
+            SetActive(_ribbon, true);
+            SetActive(_level, true);
+            SetActive(_kind, true);
+            SetActive(_effects.Content.parent, true);
+            SetActive(_description, true);
+            _title.text = loc.Get((pathRoot ?? next ?? current).NameKey);
+            _level.text = loc.Format(new LocKey("ui.tree.path.rank"), rank, total);
+            _kind.text = loc.Get(new LocKey(active ? "ui.tree.active" : "ui.tree.passive"));
+            _kind.color = active ? Palette.Player : Palette.HudCaption;
+
+            string Effect(SkillSpec skill) => pathRoot != null
+                ? loc.Get(skill.DescriptionKey)
+                : $"{loc.Get(skill.NameKey)} — {loc.Get(skill.DescriptionKey)}";
+
+            string learned = current == null ? loc.Get(new LocKey("ui.tree.unlearned")) : Effect(current);
+            _description.text = $"{loc.Get(new LocKey("ui.tree.current"))}: {learned}";
+            if (next != null)
+                _description.text += $"\n{loc.Get(new LocKey("ui.tree.next"))}: {Effect(next)}";
+
+            bool free = action != RankAction.ReadOnly;
+            bool priced = action is RankAction.Learn or RankAction.NoPoints;
+            _status.text = action switch
             {
-                Anchor(_description.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                    new Vector2(width - 24f * px, 60f * px), new Vector2(12f * px, -56f * px));
-                _description.fontSize = 12f * px;
+                RankAction.Preview => loc.Get(new LocKey("ui.tree.preview")),
+                RankAction.Locked => loc.Get(new LocKey("ui.tree.locked")),
+                RankAction.NoPoints => loc.Get(new LocKey("ui.tree.insufficient-points")),
+                RankAction.Learn => loc.Get(new LocKey("ui.tree.learnable")),
+                _ => string.Empty,
+            };
+            _status.color = action == RankAction.Learn ? Palette.Available : Palette.HudCaption;
+            SetActive(_status, _status.text.Length > 0);
+            SetActive(_learn, free);
+            _learnLabel.text = action switch
+            {
+                RankAction.ReadOnly => string.Empty,
+                RankAction.Max => loc.Get(new LocKey("ui.tree.path.max")),
+                _ when gate > 0 => loc.Format(new LocKey("ui.tree.unlocks-at"), gate),
+                RankAction.Preview => loc.Get(new LocKey("ui.tree.locked")),
+                _ => loc.Get(LearnKey),
+            };
+            DressLearn(action == RankAction.Learn, priced ? loc.Get(new LocKey("ui.tree.cost")) : string.Empty);
+            LayoutRanked(px, free, priced);
+        }
+
+        private void LayoutRanked(float px, bool free, bool priced)
+        {
+            float width = ((RectTransform)transform).rect.width;
+            float pad = CompactPadDp * px;
+            float action = CompactLearnWidthDp * px;
+            float body = width - 2f * pad - (free ? action + pad : 0f);
+            float header = 28f * px;
+            Border(_background, CardBorderPx, CardBorderDp * px);
+
+            _level.fontSize = _kind.fontSize = CompactDescriptionTextDp * px;
+            _level.alignment = _kind.alignment = TextAlignmentOptions.MidlineLeft;
+            float rankWidth = _level.GetPreferredValues(_level.text).x + 4f * px;
+            float kindWidth = _kind.GetPreferredValues(_kind.text).x + 4f * px;
+            bool stack = body < (CompactRibbonWidthDp * px) + rankWidth + kindWidth + 2f * pad;
+            float labels = stack ? Mathf.Max(rankWidth, kindWidth) : rankWidth + pad + kindWidth;
+            float ribbon = Mathf.Min(CompactRibbonWidthDp * px, body - labels - pad);
+            TreeBlockView.Place(_ribbon, pad, 4f * px, ribbon, header);
+            Border(_ribbon.GetComponent<Image>(), RibbonBorderPx, header * RibbonBorderPx / RibbonSpriteHeightPx);
+            Stretch(_title.rectTransform, 14f * px, 0f, 14f * px, 0f);
+            _title.fontSize = CompactRibbonTextDp * px;
+            _title.alignment = TextAlignmentOptions.Center;
+            _title.textWrappingMode = TextWrappingModes.Normal;
+            float left = ribbon + 2f * pad;
+            float line = stack ? header / 2f : header;
+            TreeBlockView.Place(_level.rectTransform, left, 4f * px, rankWidth, line);
+            TreeBlockView.Place(_kind.rectTransform, stack ? left : left + rankWidth + pad,
+                4f * px + (stack ? line : 0f), kindWidth, line);
+
+            _description.fontSize = CompactDescriptionTextDp * px;
+            _description.alignment = TextAlignmentOptions.TopLeft;
+            _description.textWrappingMode = TextWrappingModes.Normal;
+            _description.overflowMode = TextOverflowModes.Overflow;
+            float textWidth = body - 6f * px;
+            float height = _description.GetPreferredValues(_description.text, textWidth, Mathf.Infinity).y + 2f * px;
+            _effects.Layout(new Rect(pad, 33f * px, body, 48f * px), height, px, reset: true, fromBottom: false);
+            TreeBlockView.Place(_description.rectTransform, 0f, 0f, textWidth, height);
+
+            if (!free)
+                return;
+            float right = width - pad - action;
+            _status.fontSize = CompactDescriptionTextDp * px;
+            _status.alignment = TextAlignmentOptions.Center;
+            _status.textWrappingMode = TextWrappingModes.Normal;
+            TreeBlockView.Place(_status.rectTransform, right, 4f * px, action, header);
+            TreeBlockView.Place((RectTransform)_learn.transform, right, 32f * px, action, LearnHeightDp * px);
+            Border(_learnFace, ButtonBorderPx, LearnHeightDp * px * ButtonBorderPx / ButtonSpriteHeightPx);
+            _learnLabel.fontSize = CompactRibbonTextDp * px;
+            _learnLabel.alignment = TextAlignmentOptions.Center;
+            TreeBlockView.Place(_learnLabel.rectTransform, pad, 4f * px, action - 2f * pad, (priced ? 20f : 38f) * px);
+            if (priced)
+            {
+                _costCount.fontSize = CompactDescriptionTextDp * px;
+                _costCount.alignment = TextAlignmentOptions.Center;
+                float count = _costCount.GetPreferredValues(_costCount.text).x + 4f * px;
+                float start = (action - count - 18f * px) / 2f;
+                TreeBlockView.Place(_costIcon.rectTransform, start, 24f * px, 16f * px, 16f * px);
+                TreeBlockView.Place(_costCount.rectTransform, start + 18f * px, 24f * px, count, 16f * px);
             }
         }
 
@@ -499,7 +615,7 @@ namespace Soulvail.Game.Presentation
         /// Green and live, or grey and dead (rule 4). <c>onClick.Invoke</c> ignores
         /// <c>interactable</c>, so the callback's own owner asks core again.
         /// </summary>
-        private void DressLearn(bool learnable, bool learned)
+        private void DressLearn(bool learnable, string cost)
         {
             if (_learn != null)
             {
@@ -516,10 +632,9 @@ namespace Soulvail.Game.Presentation
                 _learnFace.sprite = learnable ? _greenButton : _greyButton;
             }
 
-            // The cost reads on every Learn but "Learned", where there is nothing left to pay.
-            SetActive(_costIcon, !learned);
-            SetActive(_costCount, !learned);
-            Write(_costCount, "1");
+            SetActive(_costIcon, cost.Length > 0);
+            SetActive(_costCount, cost.Length > 0);
+            Write(_costCount, cost);
         }
 
         private void OnLearn() => _onLearn?.Invoke();

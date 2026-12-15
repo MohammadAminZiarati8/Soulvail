@@ -283,6 +283,19 @@ public enum PlayerStat
 
     /// <summary>BT-08: metres a broken Bond Barrier shoves non-bosses within 3 m.</summary>
     SwapBarrierShove,
+
+    // Axe Master ranks add flat deltas. Damage bonuses are fractions, radius is in metres,
+    // and hit counts, throw intervals and stack limits are whole numbers.
+    LongArcHoverSeconds,
+    LongArcHoverHits,
+    HurlDamageBonus,
+    HurlRadiusBonus,
+    SplitterEvery,
+    SplitterDamageBonus,
+    BattleRhythmMaxStacks,
+    WhirlingAxesExtraHits,
+    AxeStormExtraSeconds,
+    AxeStormDamageBonus,
 }
 
 /// <summary>
@@ -370,6 +383,18 @@ public sealed class PlayerStats : IStatBlock
     public Stat StampedeHalfWidth { get; } = new(1.5f);
     public Stat FrenzySeconds { get; } = new(8f);
     public Stat FrenzyBonus { get; } = new(0.3f);
+
+    // Zero disables the passives and leaves each active at its authored base values.
+    public Stat LongArcHoverSeconds { get; } = new(0f);
+    public Stat LongArcHoverHits { get; } = new(0f);
+    public Stat HurlDamageBonus { get; } = new(0f);
+    public Stat HurlRadiusBonus { get; } = new(0f);
+    public Stat SplitterEvery { get; } = new(0f);
+    public Stat SplitterDamageBonus { get; } = new(0f);
+    public Stat BattleRhythmMaxStacks { get; } = new(0f);
+    public Stat WhirlingAxesExtraHits { get; } = new(0f);
+    public Stat AxeStormExtraSeconds { get; } = new(0f);
+    public Stat AxeStormDamageBonus { get; } = new(0f);
 
     internal int EnemyCapacity => _combat.EnemyCapacity;
 
@@ -483,6 +508,16 @@ public sealed class PlayerStats : IStatBlock
             PlayerStat.StampedeHalfWidth => StampedeHalfWidth,
             PlayerStat.FrenzySeconds => FrenzySeconds,
             PlayerStat.FrenzyBonus => FrenzyBonus,
+            PlayerStat.LongArcHoverSeconds => LongArcHoverSeconds,
+            PlayerStat.LongArcHoverHits => LongArcHoverHits,
+            PlayerStat.HurlDamageBonus => HurlDamageBonus,
+            PlayerStat.HurlRadiusBonus => HurlRadiusBonus,
+            PlayerStat.SplitterEvery => SplitterEvery,
+            PlayerStat.SplitterDamageBonus => SplitterDamageBonus,
+            PlayerStat.BattleRhythmMaxStacks => BattleRhythmMaxStacks,
+            PlayerStat.WhirlingAxesExtraHits => WhirlingAxesExtraHits,
+            PlayerStat.AxeStormExtraSeconds => AxeStormExtraSeconds,
+            PlayerStat.AxeStormDamageBonus => AxeStormDamageBonus,
             PlayerStat.StormRunSeconds => StormRunSeconds,
             PlayerStat.StormRunDamage => StormRunDamage,
             PlayerStat.VolleyEvery => RequireVolley(stat).Every,
@@ -583,6 +618,16 @@ public sealed class PlayerStats : IStatBlock
             PlayerStat.StampedeHalfWidth => true,
             PlayerStat.FrenzySeconds => true,
             PlayerStat.FrenzyBonus => true,
+            PlayerStat.LongArcHoverSeconds => true,
+            PlayerStat.LongArcHoverHits => true,
+            PlayerStat.HurlDamageBonus => true,
+            PlayerStat.HurlRadiusBonus => true,
+            PlayerStat.SplitterEvery => true,
+            PlayerStat.SplitterDamageBonus => true,
+            PlayerStat.BattleRhythmMaxStacks => true,
+            PlayerStat.WhirlingAxesExtraHits => true,
+            PlayerStat.AxeStormExtraSeconds => true,
+            PlayerStat.AxeStormDamageBonus => true,
             PlayerStat.StormRunSeconds => true,
             PlayerStat.StormRunDamage => true,
             PlayerStat.VolleyEvery => _combat.Volley is not null,

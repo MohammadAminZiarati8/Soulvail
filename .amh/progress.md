@@ -1,20 +1,22 @@
 # Progress — Soulvail
 
-Written by Auto Meta Harness after every task (2026-12-15T13:02:48.971Z); do not edit. The Auto Meta Harness database is the source of truth.
+Written by Auto Meta Harness after every task (2026-12-15T13:31:07.463Z); do not edit. The Auto Meta Harness database is the source of truth.
 
 ## Current phase
 
-Phase 1 · Establish the playable campaign and Editor baseline — Keep both existing entry routes playable from main and establish the local verification baseline for Axe Master.
-Overall 0% accepted, 98.8% built (0 accepted and 167 built of 169 weight); tasks: 51 done, 1 pending.
+Every phase is finished.
+Overall 13.5% accepted, 100% built (23 accepted and 171 built of 171 weight); tasks: 53 done.
 
-1. Establish the playable campaign and Editor baseline — 0% (in progress)
-2. Improve returning throws and ranked skill inspection — 0% (pr open)
+1. Establish the playable campaign and Editor baseline — 100% (done)
+2. Improve returning throws and ranked skill inspection — 0% (in progress)
 3. Make all six Axe Master skills playable — 0% (pr open)
 4. Complete combat controls and visual feedback — 0% (pr open)
 5. Verify continuation, balance and campaign completion — 0% (pr open)
 
 ## Recently completed
 
+- Verify ranked-tree checks with the pinned Unity Editor (`fix`, 2026-12-15): Unity Editor 6000.3.23f1 passed all 79 TreeScreenTests, including all 10 ranked-tree cases, with zero failures, inconclusive results or skips. Both formatting checks passed. Fresh results are in Logs/UnityChecks/61a3887…
+- Fix the failed checks of phase/01-scaffold (`fix`, 2026-12-15): All four acceptance checks passed, with 8 EditMode and 18 PlayMode tests passing. The original locked-selection failure did not reproduce in either PlayMode run, so its underlying cause remains unconfirmed. Updated Unit…
 - Fix the failed checks of phase/01-scaffold (`fix`, 2026-12-15): All four acceptance checks passed on commit 8b65bb7f. Unity reported 8 EditMode passes and 18 PlayMode passes. The previously failing LockedHeroAndPlace_DoNotChangeTheCampaignPicks test passed in two complete PlayMode r…
 - Document the local Axe Master review route (`docs`, 2026-12-15): Documented the normal and accelerated Axe Master review routes, casting controls, 29-point build, and stage-26 Continue procedure. Updated the Beastmaster reference with the retained Hound, six skills, twenty ranks and …
 - Review normal progression and the full build in Unity Editor (`test`, 2026-12-15): Completed the Axe Master Editor review record. It covers ordinary level-11 progression, the compact Pseudo walkthrough, and all 20 ranks in both stage-25 builds. Fresh Unity 6000.3.23f1 results show 27 progression passe…
@@ -23,12 +25,10 @@ Overall 0% accepted, 98.8% built (0 accepted and 167 built of 169 weight); tasks
 - Exercise the complete checkpoint journey in PlayMode (`test`, 2026-12-15): Retained the checkpoint fixture and driver. The exact Unity 6000.3.23f1 command exited 0 after retrying with normal Windows access for licensing. All four scenarios passed in 58 seconds. Jungle and Sunscar both advanced…
 - Verify repeated restores and existing roster compatibility (`test`, 2026-12-15): Unity 6000.3.23f1 passed all 16 AxeMasterCompatibility cases across the save, roster, and reward fixtures. A separate run passed all 150 related EditMode tests. Both runs had zero failures or skips. The onboarding full …
 - Verify pooled axe visuals and overlapping encounter cues (`test`, 2026-12-15): Unity 6000.3.23f1 passed 7 EditMode and 4 PlayMode cases with zero failures or skips. The fixtures verified Axe Master’s cyan edges, Long Arc hover, Splitter’s heavy pair, Hurl’s separate body, Whirling Axes recall, and…
-- Verify the arc, Skills, hint and pause together (`test`, 2026-12-15): Added the missing --restore-time-manager option to UnityChecks.cs. It refuses pre-existing edits, restores only Unity’s documented rewrite after Editor exit, preserves failed results, and leaves default invocations unch…
-- Exercise all combat combinations through SkillRunner (`test`, 2026-12-15): Added deterministic SkillRunner coverage using the shipped Beastmaster and all 20 Axe Master ranks. Fresh Unity 6000.3.23f1 results show 38 passing category cases with zero failures or skips across both game fixtures an…
 
 ## Next tasks
 
-- Fix the failed checks of phase/01-scaffold (`fix`)
+- nothing can start now
 
 ## How to run and test
 

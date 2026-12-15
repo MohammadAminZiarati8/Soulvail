@@ -27,6 +27,7 @@ namespace Soulvail.Tests.Core.Combat;
 /// </para>
 /// </remarks>
 [TestFixture]
+[Category("AxeLiveTargeting")]
 public sealed class TargeterTests
 {
     private const float AcquireRange = 12f;
@@ -37,6 +38,88 @@ public sealed class TargeterTests
 
     /// <summary>Where the allocation test parks what it reads, so the calls cannot be elided.</summary>
     private int _sink;
+
+    [Test]
+    public void Axes_FocusThenWardThenNearest_WithoutIncumbentBonus()
+    {
+        Targeter targeter = Fresh();
+        var axes = new AxeTargeting(8f);
+        TargetCandidate[] enemies =
+        {
+            Candidate(1, 5f, 1),
+            new(2, 5.1f, 8, true, true, 1f, isPriorityTarget: true),
+            Candidate(3, 7f, 1),
+        };
+        targeter.Focus(3);
+        Assert.That(targeter.HasFocus, Is.False);
+        targeter.Tick(0f, enemies, 10f, axes);
+        Assert.That(targeter.CurrentTargetId, Is.EqualTo(3));
+        targeter.ClearFocus();
+        Assert.That(targeter.HasFocus, Is.True);
+        targeter.Tick(0f, enemies, 10f, axes);
+        Assert.That(targeter.CurrentTargetId, Is.EqualTo(2));
+
+        enemies[1] = new TargetCandidate(2, 5.1f, 8, true, true, 1f);
+        targeter.Tick(Cadence, enemies, 10f, axes);
+        Assert.That(targeter.CurrentTargetId, Is.EqualTo(1));
+        enemies[1] = Candidate(2, 4f, 1);
+        targeter.Tick(Cadence, enemies, 10f, axes);
+        Assert.That(targeter.CurrentTargetId, Is.EqualTo(2), "The former priest is still eligible.");
+    }
+
+    [Test]
+    public void Axes_LiveRangeRetarget_PreservesCadenceAndContinuousFocusGrace()
+    {
+        Targeter targeter = Fresh();
+        var extended = new AxeTargeting(10f);
+        var normal = new AxeTargeting(8f);
+        var enemies = Pair(Candidate(1, 10f, 1), Candidate(2, 5f, 1));
+        targeter.Focus(1);
+        targeter.Tick(Cadence / 2f, enemies, 0f, extended);
+        Assert.That(targeter.CurrentTargetId, Is.EqualTo(1));
+        targeter.Tick(0f, enemies, 0f, normal);
+        Assert.That(targeter.CurrentTargetId, Is.EqualTo(2));
+        Assert.That(targeter.FocusedTargetId, Is.EqualTo(1));
+
+        enemies[0] = Candidate(1, 3f, 1);
+        targeter.Tick(Cadence / 4f, enemies, 0f, normal);
+        Assert.That(targeter.CurrentTargetId, Is.EqualTo(2));
+        targeter.Tick(Cadence / 4f, enemies, 0f, normal);
+        Assert.That(targeter.CurrentTargetId, Is.EqualTo(1));
+        enemies[0] = Candidate(1, 10f, 1);
+        targeter.Tick(1f, enemies, 0f, normal);
+        targeter.Tick(Cadence, enemies, 0f, extended);
+        targeter.Tick(FocusDropDelay, enemies, 0f, normal);
+        Assert.That(targeter.FocusedTargetId, Is.EqualTo(1));
+        Assert.That(targeter.CurrentTargetId, Is.EqualTo(2));
+        targeter.Tick(0.01f, enemies, 0f, normal);
+        Assert.That(targeter.HasFocus, Is.False);
+    }
+
+    [Test]
+    public void Axes_BlockedFocusFallsThrough_OnlyLivingInReachGiveFeedback()
+    {
+        Targeter targeter = Fresh();
+        var axes = new AxeTargeting(8f);
+        TargetCandidate[] enemies =
+        {
+            new(1, 6f, 8, true, false, 10f, isPriorityTarget: true),
+            Candidate(2, 2f, 1, isVulnerable: false),
+            Candidate(3, 1f, 1, isVulnerable: false, hp: 0f),
+            Candidate(4, 8.01f, 1),
+        };
+        targeter.Focus(1);
+        targeter.Tick(0f, enemies, 0f, axes);
+        Assert.That(targeter.CurrentTargetId, Is.EqualTo(2));
+        Assert.That(targeter.IsCurrentBlocked, Is.True);
+        enemies[3] = Candidate(4, 8f, 1);
+        targeter.Tick(Cadence, enemies, 0f, axes);
+        Assert.That(targeter.CurrentTargetId, Is.EqualTo(4));
+        Assert.That(targeter.IsCurrentBlocked, Is.False);
+        targeter.Tick(0f, enemies, 0f, new AxeTargeting(1f));
+        Assert.That(targeter.CurrentTargetId, Is.EqualTo(-1));
+        Assert.That(targeter.IsCurrentBlocked, Is.False);
+    }
 
     // ---- Rule 1: the cadence ------------------------------------------------------------------
 

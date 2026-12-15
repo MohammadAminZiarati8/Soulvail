@@ -33,7 +33,7 @@ namespace Soulvail.Core.Combat;
 public sealed class Targeter
 {
     /// <summary>
-    /// Seconds a focused enemy may stay outside <see cref="TargetingSpec.AcquireRange"/> before
+    /// Seconds a focused enemy may stay outside the active acquisition range before
     /// the focus is dropped — CC §3.4's "leaves acquireRange for &gt;2 s", and CC §7's focus drop
     /// delay.
     /// </summary>
@@ -71,9 +71,8 @@ public sealed class Targeter
 
     /// <param name="scorer">The scoring half. Shares this character's <paramref name="spec"/>.</param>
     /// <param name="spec">
-    /// The class's targeting numbers. Read here for <see cref="TargetingSpec.Cadence"/> and
-    /// <see cref="TargetingSpec.AcquireRange"/> — the range twice over, since the scorer filters
-    /// on it too, and the focus override has to apply the same boundary to bypass it correctly.
+    /// The cadence for every weapon and the acquisition range for weighted scoring.
+    /// Returning axes supply their current reach on each tick, including for focus.
     /// </param>
     /// <exception cref="ArgumentNullException">Either argument is null.</exception>
     public Targeter(TargetScorer scorer, TargetingSpec spec)
@@ -86,10 +85,9 @@ public sealed class Targeter
     public int CurrentTargetId { get; private set; } = -1;
 
     /// <summary>
-    /// <see cref="CurrentTargetId"/> cannot be damaged right now: either every candidate is
-    /// blocked and this is the nearest of them, or it is a focused enemy the player is holding on
-    /// through a phase of invulnerability. Either way the weapon should not claim it is hitting
-    /// anything.
+    /// The current target supplies facing feedback only. This is the nearest blocked enemy
+    /// when none are eligible, or a blocked focus for a weighted weapon. Damage immunity
+    /// alone does not set this flag (a shining Glassback still draws fire).
     /// </summary>
     public bool IsCurrentBlocked { get; private set; }
 
@@ -159,13 +157,15 @@ public sealed class Targeter
     /// Borrowed for the duration of the call and never retained.
     /// </param>
     /// <param name="dpsOneSecond">One second of expected damage, for the scorer's finisher bonus.</param>
+    /// <param name="axes">Live reach for returning axes. Other weapons use the authored scoring spec.</param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="dt"/> is negative, NaN or infinite. A non-finite step would poison both
     /// timers at once — the cadence would either fire every tick or never again, and the focus
     /// drop timer would stop comparing — with nothing logged, which is how every other
     /// non-finite input in this project is treated.
     /// </exception>
-    public void Tick(float dt, ReadOnlySpan<TargetCandidate> candidates, float dpsOneSecond)
+    public void Tick(float dt, ReadOnlySpan<TargetCandidate> candidates, float dpsOneSecond,
+        AxeTargeting? axes = null)
     {
         // `!(dt >= 0f)` rather than `dt < 0f`, for the reason MovementSpec documents: every
         // comparison against NaN is false, so the natural spelling admits NaN.
@@ -182,7 +182,7 @@ public sealed class Targeter
         int previousFocus = FocusedTargetId;
 
         ApplyPendingFocus();
-        UpdateFocus(candidates, dt);
+        UpdateFocus(candidates, dt, axes);
 
         _sinceLastSelection += dt;
 
@@ -196,9 +196,9 @@ public sealed class Targeter
         // The focus comparison covers both directions — a focus that landed and a focus that was
         // just dropped — because either one changes what the answer should be, and waiting up to
         // a cadence to act on the player's own tap is exactly the latency CC §3.4 is about.
-        if (scheduled || FocusedTargetId != previousFocus || NeedsImmediateSelection(candidates))
+        if (scheduled || FocusedTargetId != previousFocus || NeedsImmediateSelection(candidates, axes))
         {
-            Select(candidates, dpsOneSecond);
+            Select(candidates, dpsOneSecond, axes);
         }
 
         ChangedThisTick =
@@ -243,18 +243,14 @@ public sealed class Targeter
         _focusOutOfRangeFor = 0f;
     }
 
+    private bool InRange(float distance, AxeTargeting? axes) =>
+        axes?.Contains(distance) ?? distance <= _spec.AcquireRange;
+
     /// <summary>
-    /// Rule 3: focus survives invulnerability, dies with the enemy, and expires after
+    /// Focus survives invulnerability, dies with the enemy, and expires after
     /// <see cref="FocusDropDelay"/> seconds continuously out of range.
     /// </summary>
-    /// <remarks>
-    /// Being temporarily undamageable is precisely the case the override exists for — the player
-    /// picked that Warden on purpose and is walking around it — so a phase of invulnerability
-    /// must not silently hand target selection back to the computer. Distance is the one thing
-    /// that does expire the focus, and only after a window long enough that a chase or a Charge
-    /// through the pack does not lose it.
-    /// </remarks>
-    private void UpdateFocus(ReadOnlySpan<TargetCandidate> candidates, float dt)
+    private void UpdateFocus(ReadOnlySpan<TargetCandidate> candidates, float dt, AxeTargeting? axes)
     {
         if (FocusedTargetId < 0)
         {
@@ -263,10 +259,7 @@ public sealed class Targeter
 
         int index = IndexOf(candidates, FocusedTargetId);
 
-        // Absent means dead or despawned — the caller gathers the living (CC §3.1 step 2), so an
-        // id that is no longer in the span has nothing left to hold on to. `!(Hp > 0f)` is the
-        // same fact arriving by the other route, and is checked for consistency with the
-        // current-target validity rule rather than because gathering is expected to emit corpses.
+        // The caller omits hidden and covered enemies, but can still report a registered corpse.
         if (index < 0 || !(candidates[index].Hp > 0f))
         {
             FocusedTargetId = -1;
@@ -277,7 +270,7 @@ public sealed class Targeter
         // `!(distance <= range)` rather than `>`, so a NaN distance counts as out of range and
         // eventually drops the focus, instead of holding it for ever on an enemy whose position
         // has gone bad.
-        if (!(candidates[index].Distance <= _spec.AcquireRange))
+        if (!InRange(candidates[index].Distance, axes))
         {
             _focusOutOfRangeFor += dt;
 
@@ -302,10 +295,7 @@ public sealed class Targeter
     /// <remarks>
     /// <para>
     /// CC §3.3 lists the three: it died, it left range, it became undamageable. Having no target
-    /// at all counts as a fourth, and is the cheapest of the lot — with rule 4 in force,
-    /// <see cref="CurrentTargetId"/> is −1 only when the last tick saw an empty span, so the scan
-    /// this triggers is over the span that just became non-empty. It buys instant acquisition
-    /// when the first enemy of a wave walks in, instead of up to a cadence of standing there.
+    /// at all counts as a fourth, so a first enemy walking into reach is acquired immediately.
     /// </para>
     /// <para>
     /// <b>Invulnerability does not re-trigger while already blocked.</b> Once
@@ -317,7 +307,7 @@ public sealed class Targeter
     /// leaves is still caught immediately by the two tests above it.
     /// </para>
     /// </remarks>
-    private bool NeedsImmediateSelection(ReadOnlySpan<TargetCandidate> candidates)
+    private bool NeedsImmediateSelection(ReadOnlySpan<TargetCandidate> candidates, AxeTargeting? axes)
     {
         if (CurrentTargetId < 0)
         {
@@ -337,35 +327,36 @@ public sealed class Targeter
         // forces a fresh choice rather than pinning the character to a target it can never
         // resolve.
         return !(current.Hp > 0f)
-            || !(current.Distance <= _spec.AcquireRange)
+            || !InRange(current.Distance, axes)
             || (!current.IsVulnerable && !IsCurrentBlocked);
     }
 
     /// <summary>Rules 2 and 4: the focus override first, then scoring, then the blocked state.</summary>
     /// <remarks>
-    /// The focused branch does not fall through to the nearest-target rule when the focused enemy
-    /// is invulnerable. The M1-04 spec's rule 3 says selection "falls through to rule 4" and then
-    /// states the opposite in the same sentence — <c>Current = focused</c>, blocked — and the
-    /// test row settles it: holding the ring on the enemy the player chose is the whole point of
-    /// the override, and swinging the facing to whatever happens to be nearest would be the game
-    /// overruling a decision it just promised was theirs.
+    /// Weighted weapons keep the ring on a blocked focus. Axes retain the focus but can
+    /// attack another eligible target until the focused enemy becomes vulnerable again.
     /// </remarks>
-    private void Select(ReadOnlySpan<TargetCandidate> candidates, float dpsOneSecond)
+    private void Select(ReadOnlySpan<TargetCandidate> candidates, float dpsOneSecond, AxeTargeting? axes)
     {
         if (FocusedTargetId >= 0)
         {
-            // Present and alive by construction — UpdateFocus ran first this tick and drops a
-            // focus that is neither — so the only question left is range. Out of range, the
-            // override stands down and scoring takes over while the drop timer runs; the player
-            // keeps the focus, the gun does not stand idle.
+            // Outside reach the focus is retained during grace, but selection falls through.
             int index = IndexOf(candidates, FocusedTargetId);
 
-            if (index >= 0 && candidates[index].Distance <= _spec.AcquireRange)
+            if (index >= 0 && InRange(candidates[index].Distance, axes)
+                && (!axes.HasValue || candidates[index].IsVulnerable))
             {
                 CurrentTargetId = FocusedTargetId;
                 IsCurrentBlocked = !candidates[index].IsVulnerable;
                 return;
             }
+        }
+
+        if (axes is AxeTargeting live)
+        {
+            CurrentTargetId = _scorer.SelectAxeTarget(candidates, live, out bool blocked);
+            IsCurrentBlocked = blocked;
+            return;
         }
 
         // The incumbent is named, so it carries its hysteresis (CC §3.3). An invalid one cannot

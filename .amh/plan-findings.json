@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "at": "2026-12-14T18:32:46.195Z",
+  "sessionId": "01a275d3-72d9-7ee1-941c-11ddf76e79bb",
+  "topics": [
+    {
+      "id": "t1",
+      "title": "Preserve warding-priest priority in Sunscar",
+      "findings": [
+        {
+          "taskId": "01M9TW3N9JPP3Q94TD2B0NKDKM",
+          "source": "Docs/GameDesign.md",
+          "rule": "The priest channels a visible tether that halves incoming boss damage and gives the priest\n  priority in auto-aim.",
+          "problem": "The revised blanket exclusion of priority-target flags overrides the Sunscar Hierophant encounter’s mandatory warding-priest priority. Preserve explicit player focus first, then prioritize an eligible warding priest, and otherwise select the nearest eligible enemy for ordinary axes."
+        }
+      ],
+      "verdict": "fix",
+      "reason": "The Sunscar Hierophant encounter gives the priest special targeting priority while its tether halves damage to the boss. The existing game already identifies this state, and FR-17 requires preserving encounter rules. Ordinary axes should honor player focus first, then target an eligible warding priest, then choose the nearest eligible enemy. Other threat bonuses remain excluded. Update the targeting tests to verify this order and the return to nearest-enemy selection when the ward breaks or the priest becomes ineligible.",
+      "alsoTasks": []
+    }
+  ],
+  "decisions": [
+    {
+      "topicId": "t1",
+      "choice": "fix"
+    }
+  ],
+  "decidedAt": "2026-12-14T18:33:53.648Z",
+  "revised": [
+    "01M9TW3N9JPP3Q94TD2B0NKDKM"
+  ],
+  "written": [],
+  "appliedAt": "2026-12-14T18:39:21.727Z"
+}

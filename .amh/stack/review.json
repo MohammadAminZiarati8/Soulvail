@@ -1,0 +1,66 @@
+[
+  {
+    "from": "claude",
+    "round": 1,
+    "at": "2026-12-14T15:06:15.935Z",
+    "sessionId": "01a27514-fea2-7640-ba15-fa39da1c026f",
+    "reply": "Keep Soulvail on Unity 6.3 and the existing C# architecture, URP rendering, touch controls, local JSON saves and NUnit tests. Axe Master will use the current skill tree, combat systems and HUD for all six skills and twenty ranks.\n\nI followed your typed requirements in `.amh/requirements/requirements.typed.md`, including the dev baseline, Unity review and offline development scope. No new packages, servers, publishing or hosted CI are planned.\n\nOne market caveat is that [Unity's terms](https://unity.com/legal/terms-of-service) restrict activities involving Iran. I retained your existing engine, but distribution eligibility needs separate review before publishing.\n\nThe main assumption is that your existing Unity development environment remains available.",
+    "changed": [
+      "mobile",
+      "desktop",
+      "gameplay",
+      "state",
+      "content",
+      "rendering",
+      "physics",
+      "input",
+      "ui",
+      "audio",
+      "i18n",
+      "local_persistence",
+      "backend",
+      "testing",
+      "observability",
+      "repository",
+      "hosting",
+      "ci",
+      "licensing"
+    ]
+  },
+  {
+    "from": "user",
+    "round": 2,
+    "at": "2026-12-14T15:15:45.772Z",
+    "text": "همونطور ک تو توضیحات اولیه گفتم، برنچ بیس باید برنچ dev باشه نه main",
+    "attachments": [],
+    "comments": []
+  },
+  {
+    "from": "claude",
+    "round": 2,
+    "at": "2026-12-14T15:17:22.197Z",
+    "sessionId": "01a2751f-c709-7b43-9d31-77c1676169d4",
+    "reply": "طبق توضیحات اولیه‌ات در `.amh/requirements/requirements.typed.md`، برنچ **`dev`** را به‌عنوان تنها برنچ پایه برای تمام مراحل برنامه‌ریزی، پیاده‌سازی، تست و ادغام ثبت کردم. از `main` به‌عنوان برنچ پایه استفاده نخواهد شد.\n\nوضعیت فعلی مخزن را هم بررسی کردم و `.git/HEAD` روی `dev` قرار دارد.\n\nبقیهٔ تصمیم‌های فنی بدون تغییر باقی ماندند.",
+    "changed": [
+      "repository"
+    ]
+  },
+  {
+    "from": "user",
+    "round": 3,
+    "at": "2026-12-14T17:01:49.913Z",
+    "text": "نه. برنچ dev دیگه نداریم، حذفش کردم. میتونی فقط با برنچ main کار کنی. اینجور درنظر بگیر ک انگار هیچوقت برنچ dev نداشتیم و فقط برنچ main داریم.",
+    "attachments": [],
+    "comments": []
+  },
+  {
+    "from": "claude",
+    "round": 3,
+    "at": "2026-12-14T17:03:09.789Z",
+    "sessionId": "01a27580-e376-71a0-9f0f-7bb81b480734",
+    "reply": "طبق دستور جدیدت، **`main` تنها برنچ پایه و کاری پروژه** در تمام مراحل برنامه‌ریزی، پیاده‌سازی، تست و ادغام خواهد بود. تمام دستورهای قبلی مربوط به برنچ، از جمله موارد موجود در `requirements.typed.md` و قوانین قدیمی پروژه، لغو شدند.\n\nدر نسخهٔ محلی که بررسی کردم، `.git/HEAD` هنوز به `dev` اشاره می‌کند. قبل از شروع پیاده‌سازی، وضعیت `main` بررسی خواهد شد و کار فقط روی آن انجام می‌شود. در این مرحله تغییری در مخزن ایجاد نکردم.\n\nتمام تصمیم‌های فنی دیگر بدون تغییر باقی ماندند.",
+    "changed": [
+      "repository"
+    ]
+  }
+]

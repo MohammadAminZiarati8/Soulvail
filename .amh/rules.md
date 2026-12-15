@@ -49,3 +49,9 @@ Rules and architecture decisions set during the work. Every later session, on ev
 - Rule: Apply AxeStormHandler.DamageMultiplierAt(now) exactly once per qualifying axe contact. Keep launch damage unchanged and derive flight speed solely from AxeSystem.PaceFactor. AxeStormDefinition supplies six base seconds, with flat upgrades of 2 AxeStormExtraSeconds and 0.30 AxeStormDamageBonus.
 - Why: Preserves hit-time damage across activation and expiry while preventing double application of speed or damage.
 - Set by: task `01M9TW3N9JPP3Q94TD2B0NKDM2` on ChatGPT (gpt-6.3-astra) at 2026-12-14T23:14:40.800Z
+
+## R9
+
+- Rule: Clear Continue exactly once per run on PlayerDied or ModeFinished, updating SavedRun before the serialized disk clear. RunEnded or Quit alone preserves the checkpoint.
+- Why: Ordinary scene teardown also publishes RunEnded. Clearing on that event would prevent players from resuming unfinished campaigns.
+- Set by: task `01M9TW3N9JPP3Q94TD2B0NKDMS` on ChatGPT (gpt-6.3-astra) at 2026-12-15T05:35:38.355Z

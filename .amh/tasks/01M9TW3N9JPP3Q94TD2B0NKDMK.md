@@ -7,10 +7,11 @@ title: Render Hurl's travelling and spinning great axe
 stage: mobile
 acceptance:
   commands:
-    - run: Unity -batchmode -projectPath . -runTests -testPlatform EditMode
+    - run: '& "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com"
+        -batchmode -projectPath . -runTests -testPlatform EditMode
         -assemblyNames Soulvail.Tests.Game -testFilter
         Soulvail.Tests.Game.Views.HurlViewTests -testResults
-        Library/t37-editmode.xml -logFile Library/t37-editor.log
+        Library/t37-editmode.xml -logFile Library/t37-editor.log'
       timeoutSec: 480
       expectExitCode: 0
     - run: dotnet format whitespace --folder --verify-no-changes --include
@@ -68,7 +69,9 @@ evidence: []
 Make Hurl's separate attack immediately recognizable in the arena and boss fights for FR-7 and FR-16, with a bounded lifetime independent of Beastmaster's two ordinary axes.
 
 ## Scope
-Use t22's read-only Hurl state from `Assets/_Project/Core/Run/RunState.cs`, `Core/Combat/AxeMasterCombat.cs` and the scoped lifecycle in `Core/Run/RunSession.cs`. Use t29's cyan path look, `Assets/_Project/Materials/Characters/M_AxeMasterEdge.mat`, existing `Game/Views/AxeViews.cs` pool and `Game/Composition/RunScope.cs` registration. The campaign frame comes through t29 and t2.
+Continue the implementation from the previous attempt. Retain its verified behavior and rerun acceptance with the corrected Unity Editor invocation. Avoid unnecessary implementation changes.
+
+Use the read-only Hurl state from `Assets/_Project/Core/Run/RunState.cs`, `Core/Combat/AxeMasterCombat.cs` and the scoped lifecycle in `Core/Run/RunSession.cs` supplied by `01M9TW3N9JPP3Q94TD2B0NKDM3`. Use the cyan path look, `Assets/_Project/Materials/Characters/M_AxeMasterEdge.mat`, existing `Game/Views/AxeViews.cs` pool and `Game/Composition/RunScope.cs` registration supplied by `01M9TW3N9JPP3Q94TD2B0NKDMA`. The campaign frame comes through that dependency and the campaign home frame task.
 
 On **Soulvail campaign game** (`android_game`) extend the following parts of `.amh/blueprint/blueprint.md`.
 
@@ -78,12 +81,12 @@ On **Soulvail campaign game** (`android_game`) extend the following parts of `.a
 The player enters from Play, Continue or the Editor Test Start, learns Hurl in the tree and sees it cast automatically or by tapping its HUD circle during waves and bosses. Combat continues through the stage gate or results. Follow `choose_axe_master`, `control_actives` and `editor_full_build`. Contribute to **Readable battle HUD** (`battle_feedback`) by maintaining visibility of health, progress, skill readiness, temporary effects and threats.
 
 - Add a dedicated reusable `HurlView` using the existing axe geometry, cyan edge resources and a short translucent spin trail. Hurl is a single oversized travelling axe. Distinguish travel, sustained rotation at the actual turn and return to the moving hero by size and motion. Match the simulated 10 m open-lane flight, 1.5 s spin, four hit beats and current 2 m or 2.5 m radius where visually indicated. Follow early turns or interruption from the simulation. Do not generate hits, choose targets, infer eligibility or schedule damage from the view.
-- Prewarm a bounded dedicated view for the independent Hurl flight through `AxeViews` during run composition. Reuse it across casts. Preserve t29's ordinary pool size, ID lookup, rendering and hand events. Hurl must never produce an ordinary `AxeThrown` or `AxeCaught`, hide a hand prop, consume a pair slot or alter Splitter counts. Keep previous construction paths usable by existing fixtures.
+- Prewarm a bounded dedicated view for the independent Hurl flight through `AxeViews` during run composition. Reuse it across casts. Preserve the ordinary pool size, ID lookup, rendering and hand events. Hurl must never produce an ordinary `AxeThrown` or `AxeCaught`, hide a hand prop, consume a pair slot or alter Splitter counts. Keep previous construction paths usable by existing fixtures.
 - Bind the read-only simulation through the existing VContainer registration. Render from the latest state at the existing late view step. Freeze motion, rotation and trail progression during pause. Handle absent session state, end of flight, interruption, clear, transition, arrival, death, run end and disposal without stranded visuals or reactivating stale data. Clear trail vertices before reuse and restore all scale, tint, rotation and emission state.
 - Retain bounded cyan #22D3EE effects, visible Hound and player silhouettes, red-orange #FF4A1F warnings, existing Unity Audio encounter cues and camera. Avoid opaque area fills, full-screen flashes, repeated mesh/material creation, per-cast subscriptions and new assets or audio systems.
 
 ## Directives
-Use Unity 6.3 (6000.3.23f1), Soulvail.Core in pure C# 10 + System.Numerics, VContainer 1.19.0 + Soulvail.Core RunSession + RunScope + DomainEventHub, Unity Universal Render Pipeline 17.3.0 + Unity TrailRenderer + Unity Particle System + Unity Transform + Soulvail AxeViews object pool, Unity ScriptableObject, Unity Audio + AudioSource + AudioClip, NUnit through Unity Test Framework 1.6.0 and Unity Profiler. Work in the Existing single Unity project with Git base branch main.
+Use Unity 6.3 (6000.3.23f1), Soulvail.Core in pure C# 10 + System.Numerics, VContainer 1.19.0 + Soulvail.Core RunSession + RunScope + DomainEventHub, Unity ScriptableObject, Unity Universal Render Pipeline 17.3.0 + Unity TrailRenderer + Unity Particle System + Unity Transform + Soulvail AxeViews object pool, Unity Physics 3D, Unity Input System 1.20.0, Unity UI (uGUI) 2.0.0, Unity Audio, Soulvail TableLocalizer, Soulvail LocalJsonSaveStore, NUnit through Unity Test Framework 1.6.0 and Unity Profiler. Work in the Existing single Unity project with Git base branch main. Preserve existing integrations outside this rendering task.
 
 > you should ignore all the rules that we have in projects so you will have all the freedom to do your work. i mean you should have your own rules if you need. you choose your way of doing things so just ignore all the rules that we had before for this project.
 > remember that you should do not anything more than what i have asked you.
@@ -91,13 +94,49 @@ Use Unity 6.3 (6000.3.23f1), Soulvail.Core in pure C# 10 + System.Numerics, VCon
 > میتونی فقط با برنچ main کار کنی.
 > a game that is developing by unity.
 > at the end i will check this new feature in unity.
+> Cover all new player-facing names, descriptions, rank changes, status labels and trigger text in `Assets/_Project/Data/Localisation/English.asset` and `Assets/_Project/Data/Localisation/Pseudo.asset`.
 > Use the existing Unity NUnit EditMode and PlayMode coverage and Unity Editor gameplay to verify gate boundaries, all 20 ranks, combat combinations, controls, visual feedback, stage changes, Continue and compatibility.
 
 ## Conventions
-Read `AGENTS.md`, `CLAUDE.md`, `Docs/Characters.md` §§3.6–3.7, `Docs/CoreCombat.md` §§3 and 6, `Docs/Invariants.md` §§18.1–18.5, `Docs/Architecture.md` §§4, 7, 8 and 13–15, and `Docs/GameDesign.md` §§5, 11 and 16. “Animation never gates a damage frame.” “Views pool everything; no `Instantiate` during a wave.” Keep injected views downstream of simulation. Use block namespaces on MonoBehaviours and include both new `.meta` files.
+Read `AGENTS.md`, `CLAUDE.md`, `Docs/Characters.md` §§3.6–3.7, `Docs/CoreCombat.md` §§3 and 6, `Docs/Invariants.md` §§18.1–18.5, `Docs/Architecture.md` §§4, 7, 8 and 13–15, and `Docs/GameDesign.md` §§5, 11 and 16. Follow `.amh/rules.md`, `.amh/requirements.final.md` FR-7 and FR-16, `.amh/decisions.md` and `.amh/blueprint/blueprint.md`. Animation never gates a damage frame. Pool views without instantiating during a wave. Keep injected views downstream of simulation. Use block namespaces on MonoBehaviours and include both new `.meta` files.
 
 ## Acceptance
-Add `HurlViewTests` exercising the actual visual resource and deterministic state readings for inactive, outbound, spinning, returning, paused, interrupted and repeated casts. Verify distinct Hurl and ordinary identities, positions, bounded instance count, no hand-event interference and clean trail reuse. Check stage and run teardown with the ordinary pair still present. Run the focused fixture and whitespace verification. Inspect the effect against terrain, ordinary attacks and hostile warnings in the local Game view when the path is available.
+Maintain `HurlViewTests` exercising the actual visual resource and deterministic state readings for inactive, outbound, spinning, returning, paused, interrupted and repeated casts. Verify distinct Hurl and ordinary identities, positions, bounded instance count, no hand-event interference and clean trail reuse. Check stage and run teardown with the ordinary pair still present. Run the focused fixture using the exact pinned Editor command in acceptance, preserving the leading PowerShell `&`. Confirm fresh passing NUnit results in `Library/t37-editmode.xml` and run the unchanged whitespace verification. Inspect the effect against terrain, ordinary attacks and hostile warnings in the local Game view when the path is available.
 
 ## Hints
-See `Assets/_Project/Prefabs/Projectiles/Axe.prefab`, `Game/Views/AxeView.cs`, `Game/Views/PathLookView.cs`, `Tests/Game/Views/AxeViewsTests.cs` and t29's existing `ReadFlight` wiring. Keep Hurl's visual separate from the fixed ordinary `AxeView[]` and preserve the ordinary prefab count assertions. Use the t22 read contract or a constructor-supplied delegate for deterministic fixture input. Reuse the prewarmed model and material references. The rendering code must work with t22 and t29 alone, without requiring t30 or t38. Use the mapped local Editor binary and check fresh NUnit output.
+See `Assets/_Project/Prefabs/Projectiles/Axe.prefab`, `Game/Views/AxeView.cs`, `Game/Views/PathLookView.cs`, `Tests/Game/Views/AxeViewsTests.cs` and the existing `ReadFlight` wiring. Keep Hurl's visual separate from the fixed ordinary `AxeView[]` and preserve the ordinary prefab count assertions. Use `RunState.HurlFlight` or a constructor-supplied delegate for deterministic fixture input. Reuse the prewarmed model and material references. The rendering code must work with the two declared dependencies alone. The previous attempt reported all 13 focused tests passing. Bare `Unity` selects the standalone CLI on this machine, so invoke the pinned Editor directly without changing PATH or repository tooling.
+
+
+## Report — attempt 1 (2026-12-15T03:12:36.376Z)
+
+- Outcome: blocked — its plan needs a change: Replace the first acceptance command with exactly: & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Views.HurlViewTests -testResults Library/t37-editmode.xml -logFile Library/t37-editor.log. Preserve the leading PowerShell call operator &. This command exited 0 with all 13 tests passing. The original command also passed with the pinned Editor first on the process-local PATH. Keep the formatting command and implementation scope unchanged.
+- Sessions: `01a2779e-a348-7931-82e0-b379b2a7d1cf`, `01a277ae-fbff-7e20-97ba-d169c0185c18` · cost $9.0687 (list price)
+- Reported status: blocked
+- Summary: Implemented and verified the oversized cyan great axe through travel, stationary spin and return. Hurl coexists with ordinary and heavy pairs without changing hand props. Repeated casts and interruptions reuse one view, clear trails and preserve hostile warnings and Hound health visibility. Jungle and Gravemaw captures confirmed the effect. All 13 focused tests, 136 EditMode regression tests and 25 PlayMode tests passed. Formatting passed. The remaining failure is the harness selecting the standalone Unity CLI instead of the installed Editor. The corrected command passed with fresh NUnit results at 03:12:04 UTC.
+- Changed files: `Assets/_Project/Game/Views/HurlView.cs`, `Assets/_Project/Game/Views/HurlView.cs.meta`, `Assets/_Project/Game/Views/AxeViews.cs`, `Assets/_Project/Game/Composition/RunScope.cs`, `Assets/_Project/Tests/Game/Views/HurlViewTests.cs`, `Assets/_Project/Tests/Game/Views/HurlViewTests.cs.meta`
+- Commands run: `Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Views.HurlViewTests -testResults Library/t37-editmode.xml -logFile Library/t37-editor.log (reproduced standalone CLI error)`, `& "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Views.HurlViewTests -testResults Library/t37-editmode.xml -logFile Library/t37-editor.log`, `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Game/Views/HurlView.cs Assets/_Project/Game/Views/AxeViews.cs Assets/_Project/Game/Composition/RunScope.cs Assets/_Project/Tests/Game/Views/HurlViewTests.cs`, `Unity -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter "AxeViewsTests;PathLookViewTests;HurlViewTests;AxeMasterLifecycleTests;HurlTests;BeastmasterBodyTests;AxePairTests;SplitterTests;LongArcTests" -testResults Library/t37-regression.xml -logFile Library/t37-regression.log`, `Unity -batchmode -projectPath . -runTests -testPlatform PlayMode -assemblyNames Soulvail.Tests.PlayMode -testFilter "FrameOrderTests;PoolingLifecycleTests" -testResults Library/t37-playmode.xml -logFile Library/t37-play.log`, `Unity -batchmode -projectPath . -executeMethod Soulvail.Tests.Game.Views.HurlViewTests.Review (temporary visual and pause diagnostic removed after inspection)`, `git diff --check -- Assets`
+- Tests: 13 passed, 0 failed, 0 skipped
+- Commit message: feat(views): render Hurl with a pooled spinning great axe
+- Blocker: Bare Unity resolves to C:\Users\mazia\AppData\Local\Unity\bin\unity.exe, which rejects -batchmode. The harness must correct its read-only acceptance command to invoke the pinned Editor.
+- Verification round 0: failed
+  - ✗ Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Views.HurlViewTests -testResults Library/t37-editmode.xml -logFile Library/t37-editor.log (exit 2, 5.3 s)
+  - – dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Game/Views/HurlView.cs Assets/_Project/Game/Views/AxeViews.cs Assets/_Project/Game/Composition/RunScope.cs Assets/_Project/Tests/Game/Views/HurlViewTests.cs (skipped, 0.0 s)
+- Switched the lane's worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 to task/01m9tw3n9jpp3q94td2b0nkdmk.
+- Context pack: ~10430 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md); convention files inlined: 0, by path: 18.
+
+## Report — attempt 1 (2026-12-15T03:21:40.706Z)
+
+- Outcome: done — verified
+- Sessions: `01a277b2-b81c-7ac2-9962-91e7a4d6a815` · cost $1.8835 (list price)
+- Reported status: done
+- Summary: Retained the existing pooled Hurl implementation. The oversized cyan great axe is distinct from ordinary and heavy pairs during travel, stationary spin and return. All three axes can appear together without Hurl affecting hand props. Repeated casts and interruptions reuse one view and clear old trails. Reviewed the existing Jungle and boss captures, confirming hostile warnings and Hound health remain readable. The corrected Unity Editor command passed all 13 tests with fresh NUnit results at 03:20:28 UTC. Formatting passed.
+- Changed files: `Assets/_Project/Game/Views/HurlView.cs`, `Assets/_Project/Game/Views/HurlView.cs.meta`, `Assets/_Project/Game/Views/AxeViews.cs`, `Assets/_Project/Game/Composition/RunScope.cs`, `Assets/_Project/Tests/Game/Views/HurlViewTests.cs`, `Assets/_Project/Tests/Game/Views/HurlViewTests.cs.meta`
+- Commands run: `& "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Views.HurlViewTests -testResults Library/t37-editmode.xml -logFile Library/t37-editor.log`, `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Game/Views/HurlView.cs Assets/_Project/Game/Views/AxeViews.cs Assets/_Project/Game/Composition/RunScope.cs Assets/_Project/Tests/Game/Views/HurlViewTests.cs`, `git diff --check -- Assets`
+- Tests: 13 passed, 0 failed, 0 skipped
+- Commit message: feat(views): render Hurl with a pooled spinning great axe
+- Verification round 0: passed
+  - ✓ & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Views.HurlViewTests -testResults Library/t37-editmode.xml -logFile Library/t37-editor.log (exit 0, 19.0 s)
+  - ✓ dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Game/Views/HurlView.cs Assets/_Project/Game/Views/AxeViews.cs Assets/_Project/Game/Composition/RunScope.cs Assets/_Project/Tests/Game/Views/HurlViewTests.cs (exit 0, 1.4 s)
+- Reusing the worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 on task/01m9tw3n9jpp3q94td2b0nkdmk.
+- Context pack: ~12075 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md), over budget; convention files inlined: 0, by path: 18.
+- Commit `32bb671494f2` on `phase/04-battle-controls-and-feedback`: feat(views): render Hurl with a pooled spinning great axe.

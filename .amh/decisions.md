@@ -267,3 +267,74 @@ Context:
 > The harness executes the acceptance command as PowerShell source. The quoted executable requires the & call operator. The task contract prohibits editing the harness plan directly.
 
 - changed task `01M9TW3N9JPP3Q94TD2B0NKDMA` "Apply Axe Master's cyan identity to held and returning axes": specMd, acceptance, evidence
+
+## 2026-12-15T02:30:48.019Z · plan_revision · Plan revision — failed: Integrate the full build into the battle skill arc
+
+Action: revise. Bare Unity resolves to the standalone CLI, which rejects -batchmode. The pinned Unity Editor command with the PowerShell call operator passed all 55 tagged tests, so only the executable selection needs correction. The formatting command, implementation scope and dependencies remain unchanged.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the first acceptance command with exactly: & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testCategory AxeMasterArc -testResults Library/t33-editmode.xml -logFile Library/t33-editor.log. Preserve the leading PowerShell call operator &. This command exited 0 with 55 passing tests. The original command also passed with the pinned Editor first on the process-local PATH. Keep the formatting command unchanged.
+> Implemented the full Beastmaster skill arc with four actives, eleven passive roots, independent Wild Swap, queued gestures and cooldown feedback. Fixed an additional overlap at 240 dp safe height. Fresh NUnit XML confirms 55 passing tagged tests across both fixtures, including the 29-point build, hold boundaries, cancellation and ready taps that preserve movement and focus exclusions. Mirrored landscape layouts passed clearance and touch-target checks. All 153 broader EditMode tests, 21 PlayMode tests and formatting checks passed. Pounce retains its existing authored rune placeholder. Only the harness's Unity executable selection remains blocked.
+> Bare Unity resolves to the standalone Unity CLI, which rejects -batchmode before running tests. The pinned Editor passed all checks. The harness must update its acceptance command because its plan is read-only to this session.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDMF` "Integrate the full build into the battle skill arc": specMd, acceptance
+
+## 2026-12-15T03:14:57.390Z · plan_revision · Plan revision — failed: Render Hurl's travelling and spinning great axe
+
+Action: revise. Bare Unity resolves to the standalone CLI, which rejects -batchmode. The pinned Unity Editor command passed all 13 focused tests, so only the acceptance invocation needs correction, with the implementation scope and formatting command preserved.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the first acceptance command with exactly: & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Views.HurlViewTests -testResults Library/t37-editmode.xml -logFile Library/t37-editor.log. Preserve the leading PowerShell call operator &. This command exited 0 with all 13 tests passing. The original command also passed with the pinned Editor first on the process-local PATH. Keep the formatting command and implementation scope unchanged.
+> Implemented and verified the oversized cyan great axe through travel, stationary spin and return. Hurl coexists with ordinary and heavy pairs without changing hand props. Repeated casts and interruptions reuse one view, clear trails and preserve hostile warnings and Hound health visibility. Jungle and Gravemaw captures confirmed the effect. All 13 focused tests, 136 EditMode regression tests and 25 PlayMode tests passed. Formatting passed. The remaining failure is the harness selecting the standalone Unity CLI instead of the installed Editor. The corrected command passed with fresh NUnit results at 03:12:04 UTC.
+> Bare Unity resolves to C:\Users\mazia\AppData\Local\Unity\bin\unity.exe, which rejects -batchmode. The harness must correct its read-only acceptance command to invoke the pinned Editor.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDMK` "Render Hurl's travelling and spinning great axe": specMd, acceptance
+
+## 2026-12-15T04:28:47.468Z · plan_revision · Plan revision — failed: Complete stage passage and ranked Continue restoration
+
+Action: revise. Bare Unity resolves to the standalone CLI, which rejects -batchmode. The revised command invokes the project-pinned Unity Editor with the required PowerShell call operator and previously passed all eight focused tests, preserving the implementation scope and acceptance checks.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the acceptance command with exactly: & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter AxeMasterResumeTests -testResults Logs/AxeMasterResumeTests.xml -logFile Logs/AxeMasterResumeTests.log. Preserve the leading PowerShell call operator &. This invokes the project-pinned Editor and passed all eight tests with exit code 0. Keep the existing implementation scope and acceptance checks.
+> Added eight focused tests and documented the cleanup and restoration invariants. Isolated temporary saves to resolve a Windows file-replacement failure. The pinned Unity Editor passed all eight cases twice, most recently at 04:25:52 UTC, with no unexpected Console errors. Ranked Continue restored cyan held and flying axes without shimmer, stale trails, active spins or inherited status icons. Quit retained the saved stage and manual choices. The earlier 286 EditMode and 25 PlayMode regression tests also passed. The remaining harness failure comes from bare Unity resolving to the standalone CLI, which rejects -batchmode.
+> The harness resolves Unity to C:\Users\mazia\AppData\Local\Unity\bin\unity.exe. This standalone CLI rejects -batchmode before Unity loads the project. The acceptance command is read-only and requires a planner correction.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDMR` "Complete stage passage and ranked Continue restoration": specMd, acceptance
+
+## 2026-12-15T05:04:13.468Z · plan_revision · Plan revision — failed: Calibrate Axe Master against ordinary throws and Packleader
+
+Action: revise. Bare Unity resolves to the standalone CLI, which rejects -batchmode before loading the project. The pinned Unity Editor command passed all 33 focused tests twice, so only the acceptance command needs correction.
+
+Context:
+
+> The task's own specification or acceptance is wrong for the project, as its session found: Replace the acceptance command with exactly: & "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter AxeMasterBalanceTests -testResults Logs/AxeMasterBalanceTests.xml -logFile Logs/AxeMasterBalanceTests.log. Preserve the leading PowerShell call operator &. This command exited 0 in 18.2 seconds with all 33 tests passing. Keep the existing implementation scope and acceptance checks unchanged.
+> The balance fixture is complete. All 33 focused tests passed twice with identical measurements using the pinned Unity Editor. The harness failure is caused by bare Unity resolving to the standalone CLI, which rejects -batchmode before loading the project. The acceptance command requires a planner correction.
+>
+> Seed 12, level 30, equal 29-point specialization builds. Damage includes all animals.
+>
+> | Scenario | Ordinary | Axe Master | Packleader |
+> |---|---:|---:|---:|
+> | 3 m, 4 s damage | 176.96 | 373.31 | 540.77 |
+> | 8 m, 4 s damage | 135.88 | 373.31 | 494.75 |
+> | 9–10 m, 4 s damage | 22.12 | 611.99 | 89.96 |
+> | Cover interception, 4 s damage | 165.90 | 769.96 | 540.77 |
+> | Distant crowd | 0 kills in 8 s | Clear in 2.64 s | 2 kills in 8 s |
+> | Close crowd | 5 kills in 8 s | Clear in 7.56 s | Clear in 5.46 s |
+> | Grimemaw opening damage | 165.90 | 361.20 | 559.23 |
+> | Moving Apex victory | — | 100.29 s | 46.68 s |
+>
+> Axe Master gains substantial extended-range and cover-assisted damage. Packleader remains stronger at close range and against moving Apex. Both builds died without dodging. Long Arc's intentional hover reduces throughput when enemies are outside its turn radius. Storm doubled flight speed from 16.8 to 33.6 m/s while retaining the fixed hover and both-return requirement.
+>
+> No mechanical damage loss or duplicate credit was demonstrated. Gameplay, ranks, cooldowns and defenses remain unchanged. No arbitrary performance threshold was introduced. Earlier verification also passed 204 EditMode regressions, 25 PlayMode checks and formatting. Gameplay measurements use scripted Editor simulations.
+> The read-only acceptance command resolves Unity to C:\Users\mazia\AppData\Local\Unity\bin\unity.exe. This standalone CLI rejects -batchmode with exit code 2. Both verified invocations of the pinned Editor exited 0 with 33 passing tests and identical results.
+
+- changed task `01M9TW3N9JPP3Q94TD2B0NKDMW` "Calibrate Axe Master against ordinary throws and Packleader": specMd, acceptance
+
+## 2026-12-15T05:35:38.355Z · rule · R9, set by task 01M9TW3N9JPP3Q94TD2B0NKDMS on ChatGPT (gpt-6.3-astra)
+
+Clear Continue exactly once per run on PlayerDied or ModeFinished, updating SavedRun before the serialized disk clear. RunEnded or Quit alone preserves the checkpoint.
+
+Why: Ordinary scene teardown also publishes RunEnded. Clearing on that event would prevent players from resuming unfinished campaigns.

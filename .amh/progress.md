@@ -1,38 +1,38 @@
 # Progress — Soulvail
 
-Written by Auto Meta Harness after every task (2026-12-15T01:41:08.796Z); do not edit. The Auto Meta Harness database is the source of truth.
+Written by Auto Meta Harness after every task (2026-12-15T06:00:24.759Z); do not edit. The Auto Meta Harness database is the source of truth.
 
 ## Current phase
 
-Phase 1 · Establish the playable campaign and Editor baseline — Keep both existing entry routes playable from main and establish the local verification baseline for Axe Master.
-Overall 0% accepted, 53.3% built (0 accepted and 88 built of 165 weight); tasks: 28 done, 22 pending.
+Phase 2 · Improve returning throws and ranked skill inspection — Make Beastmaster's returning attacks accurate at their real target distance and prepare the existing paused tree for readable specialization comparisons.
+Overall 0% accepted, 78.8% built (0 accepted and 130 built of 165 weight); tasks: 40 done, 10 pending.
 
 1. Establish the playable campaign and Editor baseline — 0% (in progress)
 2. Improve returning throws and ranked skill inspection — 0% (in progress)
 3. Make all six Axe Master skills playable — 0% (in progress)
-4. Complete combat controls and visual feedback — 0% (pending)
-5. Verify continuation, balance and campaign completion — 0% (pending)
+4. Complete combat controls and visual feedback — 0% (in progress)
+5. Verify continuation, balance and campaign completion — 0% (in progress)
 
 ## Recently completed
 
-- Author Axe Storm's three ranks (`data`, 2026-12-15): Authored all three Axe Storm ranks with one 30-second active, a live axe-range trigger, and cumulative upgrades. Verified 6/8/8-second durations, doubled throw and flight speed, and the rank-three 30% damage bonus only …
-- Author Whirling Axes' three ranks (`data`, 2026-12-15): Authored all three Whirling Axes ranks with one active identity, linked upgrades, stable GUIDs and the existing sprite. Verified progression of 3 hits/12 seconds, 4 hits/12 seconds and 4 hits/9 seconds. Auto-cast stays …
-- Author Battle Rhythm's three ranks (`data`, 2026-12-15): Authored all three Battle Rhythm ranks with stable IDs, linked parents, embedded modifiers, the existing icon and English and Pseudo localization keys. Unity reimport confirmed intact references and no missing scripts. …
-- Author Splitter's three ranks (`data`, 2026-12-15): Authored all three Splitter ranks with stable IDs, linked parents, embedded player modifiers, the existing icon and distinct English and Pseudo localization keys. Unity reimport confirmed stable references. Combat tests…
-- Author Hurl's four ranks (`data`, 2026-12-15): Authored all four Hurl ranks with stable IDs, localized text, the existing sprite and embedded effects. Unity confirmed that reimport preserves the parent chain and sub-assets, the root triggers at three eligible enemie…
-- Author Long Arc's four ranks (`data`, 2026-12-15): Authored all four Long Arc ranks with stable IDs, immediate parent references, the existing icon and localized text. Unity confirmed that all assets and effects survive reimport without missing scripts, duplicate GUIDs …
-- Complete Beastmaster's existing hero and place selection flow (`mobile`, 2026-12-15): Completed Beastmaster’s Heroes and Places flow. The detail card resolves Returning Axes, Wild Swap, the Jungle Apex condition and the 5,000-Shard alternative in English and Pseudo. Both unlock routes work, duplicate pur…
-- Apply Axe Master's cyan identity to held and returning axes (`mobile`, 2026-12-15): Retained the completed Axe Master visuals. Fresh Unity results at 00:24:57 UTC confirm all 8 AxeViewsTests and 10 PathLookViewTests passed, with zero failures or skips. Scoped formatting passed. Recorded 1280×720 Play M…
-- Compose Axe Master combat in the run lifecycle (`mobile`, 2026-12-14): Integrated Axe Master combat into RunSession with shared kill attribution, Storm damage, automatic casting, cooldowns, stage cleanup and checkpoint restoration. The focused fixture uses real handlers and a constructed c…
-- Show current and next effects in the rank detail card (`mobile`, 2026-12-14): Implemented localized current and next rank comparisons, guarded purchases, and scrollable descriptions with a fixed 48 dp Learn button. All 114 focused Unity EditMode tests passed, including English and Pseudo comparis…
+- Verify ordinary axes, passive combinations and Hound behavior (`test`, 2026-12-15): All 80 Unity EditMode tests passed across the six AxePassiveCompatibility fixtures in both test assemblies, including 22 new cases. The tests use simulated time, independent per-axe hit counts, and recorded events and i…
+- Exercise both campaign entry routes in Unity (`test`, 2026-12-15): Verified ordinary Play and accelerated Test Start with Beastmaster in the real Jungle and Sunscar scenes. Ordinary Play began at stage 1. Both stage-25 starts reached level 30 with 29 unspent points, no purchased nodes,…
+- Settle completed attempts and reset the next build (`mobile`, 2026-12-15): Victory and defeat now retire Continue exactly once, clearing memory before serialized disk cleanup. Quit preserves the checkpoint. Editor tests verified one payout, Home navigation, campaign unlocks, and fresh Play rea…
+- Show the one-time Skills hint after free-pick learning (`mobile`, 2026-12-15): Implemented the one-time Skills hint for free-pick learning. Hurl learned before Pounce shows the hint after closing the star's tree, while the Pause route waits for Resume. The hint saves once on display, dismisses by …
+- Calibrate Axe Master against ordinary throws and Packleader (`mobile`, 2026-12-15): Preserved the completed balance fixture and verified all 33 tests with Unity 6000.3.23f1. Measurements matched the previous run exactly. Seed 12, level 30, equal 29-point specialization builds. Total damage includes ani…
+- Complete stage passage and ranked Continue restoration (`mobile`, 2026-12-15): Verified stage passage and ranked Continue with all eight intended EditMode cases passing twice. The latest results were generated at 04:43:28 UTC with no unexpected gameplay or Console errors. Ranked Continue restored …
+- Complete Axe Master controls in Pause and Skills (`mobile`, 2026-12-15): Completed Pause and Skills controls for Axe Master. The full build lists exactly Pounce, Hurl, Whirling Axes and Axe Storm with authored icons, effective cooldowns, localized triggers and independent switches. English a…
+- Display Battle Rhythm and Axe Storm on the status row (`mobile`, 2026-12-15): Added Battle Rhythm and Axe Storm to the pooled status row. Phone-scale Unity renders confirmed that Rhythm’s stack count and countdown remain distinct alongside Storm and poison. Refreshing Rhythm at every stack cap re…
+- Differentiate Whirling Axes and Axe Storm in combat (`mobile`, 2026-12-15): Implemented Whirling Axes with two held axes circling the moving Beastmaster and Axe Storm with directional streaks tied to actual flights. Verified recall, asymmetric returns, hover, pause, interruption and animation r…
+- Render Hurl's travelling and spinning great axe (`mobile`, 2026-12-15): Retained the existing pooled Hurl implementation. The oversized cyan great axe is distinct from ordinary and heavy pairs during travel, stationary spin and return. All three axes can appear together without Hurl affecti…
 
 ## Next tasks
 
-- Exercise both campaign entry routes in Unity (`test`)
-- Verify ordinary axes, passive combinations and Hound behavior (`test`)
 - Verify ranked tree inspection and landscape sizing (`test`)
-- Enable Axe Master in Beastmaster's second path slot (`mobile`)
-- Display Battle Rhythm and Axe Storm on the status row (`mobile`)
+- Verify every rank and specialization boundary (`test`)
+- Exercise all combat combinations through SkillRunner (`test`)
+- Verify the arc, Skills, hint and pause together (`test`)
+- Verify pooled axe visuals and overlapping encounter cues (`test`)
 
 ## How to run and test
 
@@ -66,6 +66,7 @@ No task has said yet how to start the product for the user to look at: the first
 - Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Core.Combat.BattleRhythmTests -testResults Logs/t12-editmode.xml -logFile Logs/t12-unity.log — … (found by "Implement Battle Rhythm's refreshable kill stacks")
 - Failed before any change: Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.Tree -testResults Logs/t13-tree-layout.xml — default P… (found by "Fit path previews and ranked rows into the paused tree")
 - Failed before any change: Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.Tree -testResults Logs/t14-rank-card.xml — the default… (found by "Show current and next effects in the rank detail card")
+- Failed before any change: Unity -batchmode -projectPath . -runTests -testPlatform EditMode -testCategory AxePassiveCompatibility -testResults Logs/t16-axe-passives.xml — The default PATH resolves to the Unity management CLI, … (found by "Verify ordinary axes, passive combinations and Hound behavi…")
 - Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testCategory AxeMasterTriggers -testResults Temp/t18-editmode.xml -logFile - — default PATH resolves the Unity management… (found by "Add eligible-enemy counts for Axe Master automatic casts")
 - Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Core.Effects.WhirlingAxesTests -testResults Temp/t20-editmode.xml -logFile - — default PATH res… (found by "Implement Whirling Axes and recall the airborne pair")
 - Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Core.Effects.AxeStormTests -testResults Temp/t21-editmode.xml -logFile - — default PATH resolve… (found by "Implement Axe Storm's independent timed multipliers")
@@ -76,11 +77,10 @@ No task has said yet how to start the product for the user to look at: the first
 - Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Game.Authoring.BattleRhythmAuthoringTests -testResults Logs/BattleRhythmAuthoringTests.xml — de… (found by "Author Battle Rhythm's three ranks")
 - Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Game.Authoring.WhirlingAxesAuthoringTests -testResults Logs/WhirlingAxesAuthoringTests.xml — PA… (found by "Author Whirling Axes' three ranks")
 - Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Game.Authoring.AxeStormAuthoringTests -testResults Logs/AxeStormAuthoringTests.xml — PATH resol… (found by "Author Axe Storm's three ranks")
-- The shared resolver in Assets/_Project/Core/Combat/AxeHitResolver.cs required a two-line change outside the listed paths to apply Storm exactly once across all axe contacts. (from "Compose Axe Master combat in the run lifecycle")
-- Visual gameplay review awaits the later catalog installation and rendering tasks. Expanded test XML is retained under Logs/UnityChecks/93588073d3fb4cc7979d2ea7b4e65bd6 and Logs/UnityChecks/1a823fff47… (from "Compose Axe Master combat in the run lifecycle")
-- t22 must wire DamageMultiplierAt(now) into qualifying axe contacts through the shared resolver. The current resolver has no multiplier hook, so the isolated tests supply the factor at its input bound… (from "Implement Axe Storm's independent timed multipliers")
-- Fresh NUnit XML is retained at Logs/UnityChecks/c37c390052af4da4a77818bb7c739153/results.xml with zero inconclusive tests and no failed names. (from "Implement Axe Storm's independent timed multipliers")
-- … and 11 more
+- Failed before any change: Unity -batchmode -projectPath . -runTests -testPlatform EditMode -testCategory AxeMasterCatalog -testResults Logs/AxeMasterCatalog.xml — The default Unity CLI rejected -batchmode before any edits. Wi… (found by "Enable Axe Master in Beastmaster's second path slot")
+- Failed before any change: Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.StatusRowTests -testResults Library/t34-editmode.xml -… (found by "Display Battle Rhythm and Axe Storm on the status row")
+- Failed before any change: Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testCategory AxeMasterSkills -testResults Library/t35-editmode.xml -logFile Library/t35-editor.log… (found by "Complete Axe Master controls in Pause and Skills")
+- … and 23 more
 
 ## Waiting for an environment
 

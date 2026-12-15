@@ -14,6 +14,7 @@ using Soulvail.Tests.Game.Authoring;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
+using VContainer;
 
 namespace Soulvail.Tests.Game;
 
@@ -53,6 +54,67 @@ public sealed class LocalisationSweepTests
 
     /// <summary>The industry's pseudo-locale tag, which Windows ships a culture for and Unity's Mono does not.</summary>
     public const string PseudoLocale = "qps-ploc";
+
+    [Test]
+    [Category("AxeMasterProgression")]
+    public void AxeMaster_InstalledPathRankAndInspectionKeysResolveInBothTables()
+    {
+        using IObjectResolver boot = PackleaderPathTests.Boot();
+        var catalog = boot.Resolve<ContentCatalog>();
+        PathSpec path = catalog.Path(AxeMasterProgressionTests.AxeMaster);
+        SkillSpec[] ranks = path.Skills.SelectMany(row => Enumerable.Range(1, row.Ranks.TierCount)
+            .Select(rank => catalog.Skill(row.Ranks.Tier(rank).Single()))).ToArray();
+        Assert.That(ranks, Has.Length.EqualTo(20));
+        Assert.That(ranks.Select(rank => rank.NameKey), Is.Unique);
+        Assert.That(ranks.Select(rank => rank.DescriptionKey), Is.Unique);
+        var keys = new List<LocKey> { path.NameKey, path.DescriptionKey };
+        keys.AddRange(ranks.SelectMany(rank => new[] { rank.NameKey, rank.DescriptionKey }));
+        keys.AddRange(new[]
+        {
+            "ui.tree.path.choose", "ui.tree.path.rank", "ui.tree.path.max", "ui.tree.unlocks-at",
+            "ui.tree.points", "ui.tree.current", "ui.tree.next", "ui.tree.unlearned",
+            "ui.tree.active", "ui.tree.passive", "ui.tree.locked", "ui.tree.preview",
+            "ui.tree.learnable", "ui.tree.insufficient-points", "ui.tree.cost",
+            "ui.hud.battle-rhythm", "ui.hud.axe-storm", "ui.skills.cooldown"
+        }.Select(key => new LocKey(key)));
+        AssertLocalizedRows(keys);
+    }
+
+    [TestCase("hurl", TriggerField.EligibleEnemiesInAxeRange, 3f, "eligibleEnemiesInAxeRange")]
+    [TestCase("whirling-axes", TriggerField.EligibleEnemiesWithin2_5m, 2f, "eligibleEnemiesWithin2_5m")]
+    [TestCase("axe-storm", TriggerField.EligibleEnemiesInAxeRange, 1f, "eligibleEnemiesInAxeRange")]
+    [Category("AxeMasterProgression")]
+    public void AxeMaster_AuthoredAutoTriggerMapsToLocalizedComparison(
+        string slug, TriggerField field, float threshold, string stem)
+    {
+        using IObjectResolver boot = PackleaderPathTests.Boot();
+        var catalog = boot.Resolve<ContentCatalog>();
+        SkillSpec skill = catalog.Skill(AxeMasterProgressionTests.RankId(slug, 1));
+        TriggerClause clause = skill.Active.Trigger.Clauses.Single();
+        Assert.That((clause.Field, clause.Comparison, clause.Threshold),
+            Is.EqualTo((field, TriggerComparison.AtLeast, threshold)), skill.Id.Value);
+        LocKey actual = TriggerText.KeyFor(clause.Field, clause.Comparison);
+        LocKey below = TriggerText.KeyFor(clause.Field, TriggerComparison.Below);
+        Assert.That(actual.Key, Is.EqualTo($"trigger.{stem}.atLeast"));
+        Assert.That(below.Key, Is.EqualTo($"trigger.{stem}.below"));
+        AssertLocalizedRows(new[] { actual, below });
+        Assert.That(Spans(English().Get(actual)), Is.Empty, "SkillRow appends the authored threshold.");
+    }
+
+    private static void AssertLocalizedRows(IEnumerable<LocKey> keys)
+    {
+        IReadOnlyDictionary<LocKey, string> english = EnglishTable().ToDictionary();
+        IReadOnlyDictionary<LocKey, string> pseudo = PseudoTable().ToDictionary();
+        foreach (LocKey key in keys)
+        {
+            Assert.That(english.TryGetValue(key, out string original), Is.True, key.Key);
+            Assert.That(pseudo.TryGetValue(key, out string translated), Is.True, key.Key);
+            Assert.That(string.IsNullOrWhiteSpace(original), Is.False, key.Key);
+            Assert.That(original, Is.Not.EqualTo(key.Key));
+            Assert.That(translated, Is.EqualTo(Pseudolocalise(original)), key.Key);
+            Assert.That(Spans(translated), Is.EqualTo(Spans(original)), key.Key);
+        }
+    }
 
     /// <summary>
     /// How much longer a pseudo row is than its English, in percent, before the brackets and the

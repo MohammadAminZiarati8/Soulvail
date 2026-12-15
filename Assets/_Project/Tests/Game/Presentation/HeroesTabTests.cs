@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using Soulvail.Core.Content;
 using Soulvail.Core.Ports;
+using Soulvail.Core.Progression;
 using Soulvail.Core.Save;
 using Soulvail.Game.Adapters;
 using Soulvail.Game.Authoring;
@@ -30,6 +32,7 @@ public sealed class HeroesTabTests
     private const string ScenePath = "Assets/_Project/Scenes/Menu.unity";
     private const string EnglishPath = "Assets/_Project/Data/Localisation/English.asset";
     private const string JunglePath = "Assets/_Project/Data/Modes/Jungle.asset";
+    private const string SunscarPath = "Assets/_Project/Data/Modes/Sunscar.asset";
     private const string RangerPath = "Assets/_Project/Data/Characters/Ranger.asset";
     private const string OathboundPath = "Assets/_Project/Data/Characters/Oathbound.asset";
     private const string BeastmasterPath = "Assets/_Project/Data/Characters/Beastmaster.asset";
@@ -39,6 +42,8 @@ public sealed class HeroesTabTests
     private static readonly ContentId Oathbound = new ContentId("character.oathbound");
     private static readonly ContentId Beastmaster = new ContentId("character.beastmaster");
     private static readonly ContentId Gravecaller = new ContentId("character.gravecaller");
+    private static readonly ContentId Jungle = new ContentId("mode.jungle");
+    private static readonly ContentId Sunscar = new ContentId("mode.sunscar");
 
     private readonly List<UnityEngine.Object> _made = new List<UnityEngine.Object>();
 
@@ -178,17 +183,170 @@ public sealed class HeroesTabTests
         Assert.That(TextOf(cardFields, "_attackHeading"), Is.EqualTo("Basic attack"));
     }
 
+    [TestCase(817, 460)]
+    [TestCase(914, 411)]
+    public void Landscape_LeavesRoomForRotationAndTheDetailAction(int width, int height)
+    {
+        var safe = (RectTransform)_tab.transform.parent;
+        safe.anchorMin = safe.anchorMax = Vector2.zero;
+        safe.sizeDelta = new Vector2(width, height);
+        OpenCampaignHeroes();
+        _strip.Tiles[2].Button.onClick.Invoke();
+
+        var fields = new SerializedObject(_tab);
+        var stage = (RawImage)fields.FindProperty("_stagePreview").objectReferenceValue;
+        var hint = (GameObject)fields.FindProperty("_rotateHint").objectReferenceValue;
+        RectTransform bounds = (RectTransform)_tab.transform;
+        Bounds strip = RectTransformUtility.CalculateRelativeRectTransformBounds(bounds, _strip.transform);
+        Bounds card = RectTransformUtility.CalculateRelativeRectTransformBounds(bounds, _card.transform);
+        Bounds preview = RectTransformUtility.CalculateRelativeRectTransformBounds(bounds, stage.transform);
+        Assert.That(stage.rectTransform.rect.height, Is.GreaterThan(48f));
+        Assert.That(preview.max.y, Is.LessThanOrEqualTo(strip.min.y + 0.01f));
+        Assert.That(preview.max.x, Is.LessThan(card.min.x));
+        Assert.That(preview.min.y, Is.GreaterThanOrEqualTo(bounds.rect.yMin));
+        Assert.That(((RectTransform)hint.transform).offsetMax.y, Is.LessThanOrEqualTo(0f));
+        Assert.That(((RectTransform)CtaButton().transform).rect.height, Is.GreaterThanOrEqualTo(48f));
+    }
+
+    [TestCase("")]
+    [TestCase(LocalisationSweepTests.PseudoLocale)]
+    public void LockedBeastmaster_InspectionShowsMovesAndBothRoutesWithoutPicking(string locale)
+    {
+        var english = AssetDatabase.LoadAssetAtPath<LocalizationTable>(EnglishPath);
+        var pseudo = AssetDatabase.LoadAssetAtPath<LocalizationTable>(LocalisationSweepTests.PseudoPath);
+        _localizer = new TableLocalizer(new[] { english, pseudo }, locale);
+        var rows = (locale == "" ? english : pseudo).ToDictionary();
+        _profiles.Adopt(PlayerProfile.Default.WithSelection(Ranger, Jungle).WithShards(4999));
+        OpenCampaignHeroes();
+        Assert.That(_strip.Tiles.Count, Is.EqualTo(3));
+        HeroStripView.Tile tile = _strip.Tiles[2];
+        Assert.That(tile.Id, Is.EqualTo(Beastmaster));
+        tile.Button.onClick.Invoke();
+
+        Assert.That(_tab.Inspected, Is.EqualTo(Beastmaster));
+        Assert.That(tile.Rim.gameObject.activeSelf, Is.True);
+        Assert.That(tile.PriceLabel.text, Is.EqualTo("5000"));
+        var card = new SerializedObject(_card);
+        Assert.That(TextOf(card, "_name"), Is.EqualTo(rows[new LocKey("character.beastmaster.name")]));
+        Assert.That(TextOf(card, "_tag"), Is.EqualTo(rows[new LocKey("ui.heroes.locked")]));
+        Assert.That(TextOf(card, "_attackName"), Is.EqualTo(rows[new LocKey("character.beastmaster.attack.name")]));
+        Assert.That(TextOf(card, "_spaceName"), Is.EqualTo(rows[new LocKey("character.beastmaster.space.name")]));
+        Assert.That(TextOf(card, "_lockReason"), Is.EqualTo(rows[new LocKey("ui.classselect.locked.jungleApex")]));
+        Assert.That(TextOf(card, "_ctaLabel"), Is.EqualTo(rows[new LocKey("ui.classselect.unlock")]));
+        Assert.That(TextOf(card, "_ctaPrice"), Is.EqualTo("5000"));
+        Assert.That(((GameObject)card.FindProperty("_ctaPriceGroup").objectReferenceValue).activeSelf, Is.True);
+        CharacterLook look = _looks.For(Beastmaster);
+        Assert.That(look.AttackDescriptionKey, Is.EqualTo(new LocKey("character.beastmaster.attack.description")));
+        Assert.That(look.SpaceDescriptionKey, Is.EqualTo(new LocKey("character.beastmaster.space.description")));
+        Assert.That(AssetDatabase.GetAssetPath(look.SpaceIcon), Is.EqualTo("Assets/_Project/Art/UI/Icons/Icon_Swap.png"));
+
+        Assert.That(CtaButton().interactable, Is.False);
+        CtaButton().onClick.Invoke();
+        Assert.That(_profiles.Current.Shards, Is.EqualTo(4999));
+        Assert.That(_profiles.Current.UnlockedCharacterIds, Is.Empty);
+        Assert.That(_profiles.Current.SelectedCharacterId, Is.EqualTo(Ranger));
+        Assert.That(_menu.SelectedCharacter, Is.EqualTo(Ranger));
+        Assert.That(Tabs().Current, Is.EqualTo(Tab.Heroes));
+    }
+
+    [Test]
+    public void JungleApex_ClearEarnsBeastmasterAndSelectKeepsSunscar()
+    {
+        ContentCatalog catalog = CampaignCatalog();
+        ModeSpec jungle = catalog.Mode(Jungle);
+        var earned = new ContentId[catalog.Characters.Count];
+        PlayerProfile profile = PlayerProfile.Default.WithSelection(Ranger, Jungle).WithShards(37);
+        Assert.That(jungle.FinalStage, Is.EqualTo(30));
+        Assert.That(ClassUnlocks.Earned(30, jungle, profile, catalog, earned), Is.Zero);
+        Assert.That(ClassUnlocks.Earned(31, catalog.Mode(Sunscar), profile, catalog, earned), Is.Zero);
+        Assert.That(ClassUnlocks.Earned(31, jungle, profile, catalog, earned), Is.EqualTo(1));
+        Assert.That(earned[0], Is.EqualTo(Beastmaster));
+        _profiles.Adopt(profile.WithUnlocked(new[] { earned[0] }).WithFinished(Jungle).WithSelection(Ranger, Sunscar));
+        OpenCampaignHeroes(catalog);
+        _strip.Tiles[2].Button.onClick.Invoke();
+        Assert.That(TextOf(new SerializedObject(_card), "_ctaLabel"), Is.EqualTo("Select"));
+        CtaButton().onClick.Invoke();
+        Assert.That(_profiles.Current.Shards, Is.EqualTo(37));
+        Assert.That(_menu.SelectedCharacter, Is.EqualTo(Beastmaster));
+        Assert.That(_menu.SelectedMode, Is.EqualTo(Sunscar));
+        Assert.That(Tabs().Current, Is.EqualTo(Tab.Play));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void BuyingBeastmaster_ChargesOnceAndRequiresSeparateSelection(bool staleSelection)
+    {
+        _profiles.Adopt(PlayerProfile.Default.WithShards(5000)
+            .WithSelection(staleSelection ? Beastmaster : Ranger, staleSelection ? Sunscar : Jungle));
+        OpenCampaignHeroes();
+        Assert.That(_tab.Inspected, Is.EqualTo(Ranger));
+        Assert.That(TextOf(new SerializedObject(_card), "_tag"), Is.EqualTo("PICKED"));
+        _strip.Tiles[2].Button.onClick.Invoke();
+        int purchases = 0;
+        var picks = new List<ContentId>();
+        _tab.Unlocked += () => purchases++;
+        _tab.Picked += picks.Add;
+        Button action = CtaButton();
+        Assert.That(action.interactable, Is.True);
+        action.onClick.Invoke();
+        action.onClick.Invoke();
+
+        Assert.That(purchases, Is.EqualTo(1));
+        Assert.That(picks, Is.Empty);
+        Assert.That(_profiles.Current.UnlockedCharacterIds, Is.EqualTo(new[] { Beastmaster }));
+        Assert.That(_profiles.Current.Shards, Is.Zero);
+        Assert.That(_profiles.Current.SelectedCharacterId, Is.EqualTo(Ranger));
+        Assert.That(_menu.SelectedMode, Is.EqualTo(Jungle));
+        Assert.That(Tabs().Current, Is.EqualTo(Tab.Heroes));
+        var card = new SerializedObject(_card);
+        Assert.That(TextOf(card, "_tag"), Is.EqualTo("Ready"));
+        Assert.That(TextOf(card, "_lockReason"), Is.Empty);
+        Assert.That(TextOf(card, "_ctaPrice"), Is.Empty);
+        Assert.That(TextOf(card, "_ctaLabel"), Is.EqualTo("Select"));
+
+        // EditMode doesn't tick the presenter's same-frame purchase guard.
+        typeof(HeroesTabPresenter).GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(_tab, null);
+        action.onClick.Invoke();
+        Assert.That(picks, Is.EqualTo(new[] { Beastmaster }));
+        Assert.That(_profiles.Current.SelectedCharacterId, Is.EqualTo(Beastmaster));
+        Assert.That(_profiles.Current.SelectedModeId, Is.EqualTo(Jungle));
+        Assert.That(_menu.SelectedCharacter, Is.EqualTo(Beastmaster));
+        Assert.That(Tabs().Current, Is.EqualTo(Tab.Play));
+        OpenInfo();
+        Assert.That(_tab.Inspected, Is.EqualTo(Beastmaster));
+        Assert.That(TextOf(card, "_tag"), Is.EqualTo("PICKED"));
+        Assert.That(action.interactable, Is.False);
+    }
+
+    [Test]
+    public void OtherHeroes_SelectThroughSameMenuAndKeepEligiblePlace()
+    {
+        _profiles.Adopt(PlayerProfile.Default.WithUnlocked(new[] { Beastmaster }).WithSelection(Beastmaster, Sunscar));
+        OpenCampaignHeroes();
+        _strip.Tiles[1].Button.onClick.Invoke();
+        CtaButton().onClick.Invoke();
+        Assert.That(_menu.SelectedCharacter, Is.EqualTo(Oathbound));
+        Assert.That(_profiles.Current.SelectedModeId, Is.EqualTo(Jungle));
+        Assert.That(Tabs().Current, Is.EqualTo(Tab.Play));
+        OpenInfo();
+        _strip.Tiles[0].Button.onClick.Invoke();
+        CtaButton().onClick.Invoke();
+        Assert.That(_menu.SelectedCharacter, Is.EqualTo(Ranger));
+        Assert.That(_profiles.Current.SelectedModeId, Is.EqualTo(Jungle));
+        Assert.That(Tabs().Current, Is.EqualTo(Tab.Play));
+    }
+
     // ---- Rule 5: Select owned picks & raises Picked ----------------------------------------------
 
     [Test]
     public void HeroesTab_SelectOwned_PicksAndRaises()
     {
         CharacterSpec ranger = Character(RangerPath);
-        CharacterSpec beastmaster = CharacterWithUnlock(BeastmasterPath, 0, 0);
+        CharacterSpec beastmaster = Character(BeastmasterPath);
         ContentCatalog catalog = Catalog(ranger, beastmaster);
         var roster = new ClassSelectRoster(new[] { Ranger, Beastmaster });
 
-        _profiles.Pick(Ranger, new ContentId("mode.jungle"));
+        _profiles.Adopt(PlayerProfile.Default.WithUnlocked(new[] { Beastmaster }).WithSelection(Ranger, Jungle));
         ConfigureAndOpen(catalog, roster, Beastmaster);
 
         // Opening on Beastmaster preserves SelectedCharacterId until Picked.
@@ -232,15 +390,13 @@ public sealed class HeroesTabTests
         Assert.That(cta.interactable, Is.True);
     }
 
-    // ---- Rule 5: Insufficient Shards or deed-only lock disables CTA ------------------------------
+    // ---- Rule 5: Insufficient Shards disable CTA with or without a stage deed ---------------------
 
     [Test]
-    public void HeroesTab_LockedOrPoor_DisablesCta([Values(true, false)] bool deedOnly)
+    public void HeroesTab_LockedOrPoor_DisablesCta([Values(0, 20)] int deedStage)
     {
         CharacterSpec ranger = Character(RangerPath);
-        CharacterSpec lockedHero = deedOnly
-            ? CharacterWithUnlock(BeastmasterPath, 0, 20)
-            : CharacterWithUnlock(BeastmasterPath, 150, 0);
+        CharacterSpec lockedHero = CharacterWithUnlock(BeastmasterPath, 150, deedStage);
         ContentCatalog catalog = Catalog(ranger, lockedHero);
         var roster = new ClassSelectRoster(new[] { Ranger, Beastmaster });
 
@@ -322,6 +478,23 @@ public sealed class HeroesTabTests
         Assert.That(tag.color, Is.EqualTo(Palette.Player));
     }
 
+    private static ContentCatalog CampaignCatalog() =>
+        Catalog(Character(RangerPath), Character(OathboundPath), Character(BeastmasterPath));
+
+    private void OpenCampaignHeroes(ContentCatalog catalog = null)
+    {
+        var roster = new ClassSelectRoster(new[] { Ranger, Oathbound, Beastmaster });
+        _menu.Construct(_pending, _saved, _loader, _localizer, catalog ?? CampaignCatalog(), _profiles, roster, _preview, _looks);
+        typeof(MenuPresenter).GetMethod("OnEnable", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(_menu, null);
+        OpenInfo();
+    }
+
+    private void OpenInfo() =>
+        ((Button)new SerializedObject(_menu).FindProperty("_classCard").objectReferenceValue).onClick.Invoke();
+
+    private TabBar Tabs() =>
+        (TabBar)new SerializedObject(_menu).FindProperty("_tabs").objectReferenceValue;
+
     private void ConfigureAndOpen(ContentCatalog catalog, ClassSelectRoster roster, ContentId initial)
     {
         _menu.Construct(_pending, _saved, _loader, _localizer, catalog, _profiles, roster, _preview, _looks);
@@ -363,7 +536,8 @@ public sealed class HeroesTabTests
             enemies.Add(AssetDatabase.LoadAssetAtPath<EnemyDefinition>(AssetDatabase.GUIDToAssetPath(guid)).ToSpec());
         }
 
-        return new ContentCatalog(characters, enemies, new[] { jungle.ToSpec() });
+        var sunscar = AssetDatabase.LoadAssetAtPath<ModeDefinition>(SunscarPath);
+        return new ContentCatalog(characters, enemies, new[] { jungle.ToSpec(), sunscar.ToSpec() });
     }
 
     private static CharacterSpec Character(string path)

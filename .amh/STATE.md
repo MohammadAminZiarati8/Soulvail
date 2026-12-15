@@ -1,12 +1,12 @@
 # Project state — Soulvail
 
-Written by Auto Meta Harness at 2026-12-15T05:47:44.203Z on every state change; do not edit.
+Written by Auto Meta Harness at 2026-12-15T13:08:27.327Z on every state change; do not edit.
 
-- Status: running · 0% accepted, 73.9% built (0 accepted and 122 built of 165 weight)
-- Tasks: 38 done, 1 verifying, 11 pending
+- Status: running · 0% accepted, 98.8% built (0 accepted and 167 built of 169 weight)
+- Tasks: 51 done, 1 verifying
 - Current phase: 1 · Establish the playable campaign and Editor baseline (0%)
 - Active phases: 1 · Establish the playable campaign and Editor baseline
-- Departures from a rule: 2 in 2 task(s) (each task file's report names them)
+- Departures from a rule: 3 in 3 task(s), 1 from a rule stated as a must (each task file's report names them)
 
 ## Team
 
@@ -26,28 +26,27 @@ Written by Auto Meta Harness at 2026-12-15T05:47:44.203Z on every state change; 
 
 ## Active lanes
 
-- Lane 0 (merging): Exercise both campaign entry routes in Unity (`01M9TW3N9JPP3Q94TD2B0NKDKH`) · session `starting` · since 2026-12-15T05:47:44.167Z · touches `Assets/_Project/Tests/PlayMode/BootSmokeTests.cs`, `Assets/_Project/Tests/PlayMode/BeastmasterEntryTests.cs`, `Assets/_Project/Tests/PlayMode/BeastmasterEntryTests.cs.meta`, `Assets/_Project/Tests/Game/Content/CampaignProgressionTests.cs`
+- Lane 0 (merging): Fix the failed checks of phase/01-scaffold (`01M9WWRSEDS0Z7HRBJQH2Z65J6`) · session `starting` · since 2026-12-15T13:08:27.292Z · touches `.`
 
 ## Last done
 
-- Settle completed attempts and reset the next build (2026-12-15T05:35:37.821Z)
-- Show the one-time Skills hint after free-pick learning (2026-12-15T05:21:10.163Z)
-- Calibrate Axe Master against ordinary throws and Packleader (2026-12-15T05:10:55.182Z)
-- Complete stage passage and ranked Continue restoration (2026-12-15T04:44:22.223Z)
-- Complete Axe Master controls in Pause and Skills (2026-12-15T04:09:45.880Z)
+- Fix the failed checks of phase/01-scaffold (2026-12-15T13:02:38.395Z)
+- Document the local Axe Master review route (2026-12-15T10:23:03.398Z)
+- Review normal progression and the full build in Unity Editor (2026-12-15T10:20:39.621Z)
+- Verify ranked tree inspection and landscape sizing (2026-12-15T09:31:58.081Z)
+- Profile repeated maximum-rank casts and transitions (2026-12-15T09:16:52.421Z)
 
 ## Next up
 
-- Verify ordinary axes, passive combinations and Hound behavior (`01M9TW3N9JPP3Q94TD2B0NKDKW`)
-- Verify ranked tree inspection and landscape sizing (`01M9TW3N9JPP3Q94TD2B0NKDKX`)
-- Verify every rank and specialization boundary (`01M9TW3N9JPP3Q94TD2B0NKDMC`)
-- Exercise all combat combinations through SkillRunner (`01M9TW3N9JPP3Q94TD2B0NKDMD`)
-- Verify the arc, Skills, hint and pause together (`01M9TW3N9JPP3Q94TD2B0NKDMN`)
+- nothing can start now
 
 ## Blockers
 
-- none
+- pull_request: Phase 2 (Improve returning throws and ranked skill inspection): pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/212 waits until phase 1 (Establish the playable campaign and Editor baseline) is merged: pull requests merge in phase order; Auto Meta Harness merges it then; nobody needs to merge it by hand
+- pull_request: Phase 3 (Make all six Axe Master skills playable): pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/209 waits until phase 1 (Establish the playable campaign and Editor baseline) is merged: pull requests merge in phase order; Auto Meta Harness merges it then; nobody needs to merge it by hand
+- pull_request: Phase 4 (Complete combat controls and visual feedback): pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/210 waits until phase 1 (Establish the playable campaign and Editor baseline) is merged: pull requests merge in phase order; Auto Meta Harness merges it then; nobody needs to merge it by hand
+- pull_request: Phase 5 (Verify continuation, balance and campaign completion): pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/211 waits until phase 1 (Establish the playable campaign and Editor baseline) is merged: pull requests merge in phase order; Auto Meta Harness merges it then; nobody needs to merge it by hand
 
 ## Budget
 
-ChatGPT 374.2M tokens this week, 5h 40% · week 78%
+ChatGPT 585.4M tokens this week, 5h 9% · week 86%

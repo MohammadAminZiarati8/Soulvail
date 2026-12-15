@@ -9,12 +9,13 @@ using Soulvail.Core.Events;
 using Soulvail.Core.Progression;
 using Soulvail.Core.Run;
 using Soulvail.Core.Save;
+using Soulvail.Tests.Core.Combat;
 using Soulvail.Tests.Core.Fakes;
 using Soulvail.Tests.Core.Support;
 
 namespace Soulvail.Tests.Core.Ai;
 
-[TestFixture]
+[TestFixture, Category("AxePassiveCompatibility")]
 public sealed class PetSurvivalTests
 {
     private const int Capacity = 16;
@@ -226,6 +227,55 @@ public sealed class PetSurvivalTests
         Tick(3f, 3f);
         Assert.That(Lead.Health.Current, Is.EqualTo(52f));
         Assert.That(Lead.State, Is.EqualTo(PetState.Hunt));
+    }
+
+    [Test]
+    public void AxePassivesWithThickHideAndLickWounds_KeepOneHoundThroughRetreatAndRescue()
+    {
+        var stats = new PlayerStats(_combat, new PlayerMotor(Character().Movement, Vector3.UnitZ),
+            new LevelTracker(Scalings.Xp(), _events));
+        var handler = new ModifyStatHandler(stats, pets: _pets);
+        handler.Apply(new ModifyStat(PlayerStat.MaxHp, ModifierKind.PercentAdd, 0.1f, StatTarget.Pet), this);
+        handler.Apply(new ModifyStat(PlayerStat.ContactDamage, ModifierKind.PercentAdd, 0.15f, StatTarget.Pet), this);
+        handler.Apply(new ModifyStat(PlayerStat.PetHeelRegen, ModifierKind.Flat, 0.06f, StatTarget.Pet), this);
+        handler.Apply(new ModifyStat(PlayerStat.PetReturnAt, ModifierKind.Flat, -0.2f, StatTarget.Pet), this);
+        LongArcTests.Learn(stats, 4);
+        handler.Apply(new ModifyStat(PlayerStat.SplitterEvery, ModifierKind.Flat, 3f), this);
+        handler.Apply(new ModifyStat(PlayerStat.SplitterDamageBonus, ModifierKind.Flat, 1.5f), this);
+        handler.Apply(new ModifyStat(PlayerStat.BattleRhythmMaxStacks, ModifierKind.Flat, 5f), this);
+
+        int id = Lead.Id;
+        Assert.That(Lead.MaxHp.Value, Is.EqualTo(110f).Within(0.0001f));
+        Assert.That(Lead.ContactDamage.Value, Is.EqualTo(8.05f).Within(0.0001f));
+        EnemyAgent enemy = _enemies.Spawn(EnemyId, Lead.Position);
+        Tick(0f);
+        Assert.That(_events.Single<PetBit>().Amount, Is.EqualTo(8.05f).Within(0.0001f));
+        Hurt(Lead.Health.Current - 33f);
+        Tick(1f, 1f, Vector3.UnitX * 4f);
+        Assert.That(Lead.State, Is.EqualTo(PetState.Heel));
+        Assert.That(Lead.Health.Current, Is.EqualTo(33f).Within(0.0001f));
+        Assert.That(_events.Single<PetHeeled>().PetId, Is.EqualTo(id));
+        Assert.That(_intents.PetMoves[^1].Velocity.Length(), Is.EqualTo(4f).Within(0.0001f));
+
+        Tick(3f, 2f);
+        Assert.That(Lead.Health.Current, Is.EqualTo(59.4f).Within(0.0001f));
+        Assert.That(Lead.State, Is.EqualTo(PetState.Heel));
+        Tick(4f, 1f);
+        Assert.That(Lead.State, Is.EqualTo(PetState.Hunt));
+        Assert.That(Lead.QuarryId, Is.EqualTo(enemy.Id));
+        Assert.That(_events.Single<PetReturned>().PetId, Is.EqualTo(id));
+
+        _pets.ApplyDamage(id, 110f, 4f, enemy.Id);
+        Assert.That(_events.Single<PetFell>().PetId, Is.EqualTo(id));
+        Tick(5f, 1f);
+        Assert.That(Lead.RescueProgress, Is.EqualTo(0.5f));
+        Tick(6f, 1f);
+        Assert.That(_events.Single<PetRose>().PetId, Is.EqualTo(id));
+        Assert.That(Lead.Health.Current, Is.EqualTo(55f).Within(0.0001f));
+        Assert.That(Lead.State, Is.EqualTo(PetState.Heel));
+        Assert.That(Lead.ContactDamage.Value, Is.EqualTo(8.05f).Within(0.0001f));
+        Assert.That(_pets.Pets.Length, Is.EqualTo(1));
+        Assert.That(_events.Count<PetSpawned>(), Is.EqualTo(1));
     }
 
     [Test]

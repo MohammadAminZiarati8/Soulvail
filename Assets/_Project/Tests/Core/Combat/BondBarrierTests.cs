@@ -4,6 +4,7 @@ using NUnit.Framework;
 using Soulvail.Core.Ai;
 using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
+using Soulvail.Core.Effects;
 using Soulvail.Core.Events;
 using Soulvail.Core.Ports;
 using Soulvail.Core.Progression;
@@ -14,7 +15,7 @@ using Soulvail.Tests.Core.Support;
 namespace Soulvail.Tests.Core.Combat;
 
 /// <summary>BT-08: every Wild Swap shields him; Quick Swap's break shoves.</summary>
-[TestFixture]
+[TestFixture, Category("AxePassiveCompatibility")]
 public sealed class BondBarrierTests
 {
     private const int Capacity = 8;
@@ -94,6 +95,37 @@ public sealed class BondBarrierTests
 
         Assert.That(_combat.BondBarrier, Is.EqualTo(15f).Within(0.0001f));
         Assert.That(_combat.Health.GrantedShield, Is.EqualTo(15f).Within(0.0001f));
+    }
+
+    [Test]
+    public void Barrier_WithAxePassivesAndBaseUpgrades_AbsorbsThenReplacesAndExpires()
+    {
+        CharacterSpec character = Character(0.15f, Seconds);
+        var stats = new PlayerStats(_combat, new PlayerMotor(character.Movement, Vector3.UnitZ),
+            new LevelTracker(Scalings.Xp(), _events));
+        var handler = new ModifyStatHandler(stats, pets: _pets);
+        LongArcTests.Learn(stats, 4);
+        handler.Apply(new ModifyStat(PlayerStat.SplitterEvery, ModifierKind.Flat, 3f), this);
+        handler.Apply(new ModifyStat(PlayerStat.BattleRhythmMaxStacks, ModifierKind.Flat, 5f), this);
+        handler.Apply(new ModifyStat(PlayerStat.MaxHp, ModifierKind.PercentAdd, 0.1f), this);
+        handler.Apply(new ModifyStat(PlayerStat.SwapBarrier, ModifierKind.Flat, 0.1f), this);
+
+        Swap(Frame);
+        float hp = _combat.Health.Current;
+        Assert.That(_combat.BondBarrier, Is.EqualTo(27.5f).Within(0.0001f));
+        Assert.That(Hit(10f, AfterSwap).ToHp, Is.Zero);
+        Assert.That(_combat.Health.Current, Is.EqualTo(hp));
+        Assert.That(_combat.BondBarrier, Is.EqualTo(17.5f).Within(0.0001f));
+
+        const float replacement = 2.5f;
+        Swap(replacement);
+        Step(Deadline + Frame);
+        Assert.That(_combat.BondBarrier, Is.EqualTo(27.5f).Within(0.0001f));
+        Step(replacement + Duration + Seconds + Frame);
+        Assert.That(_combat.BondBarrier, Is.Zero);
+        Assert.That(_combat.Health.GrantedShield, Is.Zero);
+        Assert.That(_events.Single<ShieldGrantExpired>().Removed, Is.EqualTo(27.5f).Within(0.0001f));
+        Assert.That(_events.Of<BondBarrierBroke>(), Is.Empty);
     }
 
     [Test]

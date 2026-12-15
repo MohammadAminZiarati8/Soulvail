@@ -69,6 +69,7 @@ public sealed partial class TreeScreenTests : InputTestFixture
     private static readonly DateTimeOffset Instant = DateTimeOffset.FromUnixTimeSeconds(1_700_000_000L);
 
     private readonly List<GameObject> _spawned = new List<GameObject>();
+    private LocalizationTable _emptyTable;
 
     private DomainEventHub _hub;
     private readonly Dictionary<ContentId, Sprite> _iconMap = new Dictionary<ContentId, Sprite>();
@@ -97,6 +98,7 @@ public sealed partial class TreeScreenTests : InputTestFixture
     [TearDown]
     public void DestroyWorld()
     {
+        _screen?.Close();
         _pause?.Dispose();
         Time.timeScale = _restoreTimeScale;
 
@@ -109,6 +111,10 @@ public sealed partial class TreeScreenTests : InputTestFixture
         }
 
         _spawned.Clear();
+        if (_emptyTable != null)
+            Object.DestroyImmediate(_emptyTable);
+        _screen = null;
+        _hud = null;
         _hub?.Dispose();
     }
 
@@ -581,7 +587,11 @@ public sealed partial class TreeScreenTests : InputTestFixture
     /// <summary>Both shipped prefabs, injected, with the star wired to the screen as Run.unity wires it.</summary>
     private void Build(ILocalizer localizer = null)
     {
-        localizer ??= new TableLocalizer(ScriptableObject.CreateInstance<LocalizationTable>());
+        if (localizer == null)
+        {
+            _emptyTable = ScriptableObject.CreateInstance<LocalizationTable>();
+            localizer = new TableLocalizer(_emptyTable);
+        }
 
         GameObject tree = Spawn(TreePath);
 
@@ -591,6 +601,11 @@ public sealed partial class TreeScreenTests : InputTestFixture
 
         _screen.Construct(_session, _session, _pause, _catalog, localizer, new SkillIconBook(_iconMap), new CharacterLookBook(_lookMap));
 
+        BuildHud(localizer);
+    }
+
+    private void BuildHud(ILocalizer localizer)
+    {
         GameObject hud = Spawn(HudPath);
 
         _hud = hud.GetComponent<HudPresenter>();

@@ -88,3 +88,22 @@ The focused EditMode fixture loads all three assets through `AssetDatabase`, cal
 
 ## Hints
 Reference `Assets/_Project/Data/Skills/Packleader/PackHounds.asset` and its numbered upgrades, `Assets/_Project/Game/Authoring/SkillDefinition.cs`, `Game/Authoring/ModifyStatDefinition.cs` and `Tests/Game/Authoring/PackleaderPathTests.cs` beneath `Assets/_Project/`. Use the actual modifier representation from t11 and check local file IDs after reimport. `Tests/Game/Authoring/ContentValidationTests.cs` checks filenames and distinct node name keys. Run the mapped local Unity Editor in this worktree and report XML counts and failed names separately from t1's baseline.
+
+## Report — attempt 1 (2026-12-15T01:14:14.082Z)
+
+- Outcome: done — verified
+- Sessions: `01a2773a-ff5e-7672-98b8-f2fe288cc664` · cost $2.2880 (list price)
+- Reported status: done
+- Summary: Authored all three Splitter ranks with stable IDs, linked parents, embedded player modifiers, the existing icon and distinct English and Pseudo localization keys. Unity reimport confirmed stable references. Combat tests verified every fifth pair at 2×, every fourth at 2× and every third at 2.5×, with unchanged intervening damage on both axes. All 85 EditMode tests and scoped formatting passed using the pinned Editor.
+- Changed files: `Assets/_Project/Data/Skills/AxeMaster/Splitter.asset`, `Assets/_Project/Data/Skills/AxeMaster/Splitter.asset.meta`, `Assets/_Project/Data/Skills/AxeMaster/Splitter2.asset`, `Assets/_Project/Data/Skills/AxeMaster/Splitter2.asset.meta`, `Assets/_Project/Data/Skills/AxeMaster/Splitter3.asset`, `Assets/_Project/Data/Skills/AxeMaster/Splitter3.asset.meta`, `Assets/_Project/Tests/Game/Authoring/SplitterAuthoringTests.cs`, `Assets/_Project/Tests/Game/Authoring/SplitterAuthoringTests.cs.meta`
+- Commands run: `Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Game.Authoring.SplitterAuthoringTests -testResults Temp/t25-editmode.xml -logFile -`, `& "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Game.Authoring.SplitterAuthoringTests -testResults Temp/t25-editmode.xml -logFile -`, `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/Game/Authoring/SplitterAuthoringTests.cs`, `dotnet run --file Tools/UnityChecks.cs -- EditMode SplitterAuthoringTests SplitterTests AxeMasterLocalisationTests ContentValidationTests`
+- Tests: 85 passed, 0 failed, 0 skipped
+- Commit message: feat(skills): author all three Splitter ranks
+- Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Game.Authoring.SplitterAuthoringTests -testResults Temp/t25-editmode.xml -logFile - — default PATH resolves the Unity management CLI, which rejects -batchmode. The pinned Editor passed all seven focused tests.
+- Verification round 0: passed
+  - ≈ Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Game.Authoring.SplitterAuthoringTests -testResults Temp/t25-editmode.xml -logFile - (failed before the change too, 8.9 s)
+  - ✓ dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/Game/Authoring/SplitterAuthoringTests.cs (exit 0, 1.3 s)
+- Switched the lane's worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 to task/01m9tw3n9jpp3q94td2b0nkdm6.
+- Context pack: ~11310 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions); convention files inlined: 0, by path: 5.
+- `Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Game.Authoring.SplitterAuthoringTests -testResults Temp/t25-editmode.xml -logFile -` failed on the work before this task's change too (`afc27d44d440`): not this task's failure.
+- Commit `4697507859a8` on `phase/03-playable-axe-master`: feat(skills): author all three Splitter ranks.

@@ -95,3 +95,22 @@ Extend `StatusRowTests` against the real `Assets/_Project/Prefabs/UI/Hud.prefab`
 
 ## Hints
 `StatusRow.Update` already walks `StatusCount` and `StatusAt`, and `Draw` currently suppresses all single counts. Limit the exception to Rhythm. Inspect `Assets/_Project/Core/Combat/StatusEntry.cs` and `StatusBoard.cs` for `Remaining`, `Duration`, `Fraction`, refresh and compaction. Preserve `HudLayout.StatusSizeDp`, `StatusGapDp` and HP alignment. Use cached TMP numeric formatting. Reuse the t4 localization assets read-only. This task can exercise its display through real status entries before the path is installed. Use the local Unity Editor binary mapped in t1 for the acceptance command.
+
+## Report — attempt 1 (2026-12-15T03:54:36.736Z)
+
+- Outcome: done — verified
+- Sessions: `01a277cc-f935-70a2-856f-1b51e09cbab4` · cost $3.6542 (list price)
+- Reported status: done
+- Summary: Added Battle Rhythm and Axe Storm to the pooled status row. Phone-scale Unity renders confirmed that Rhythm’s stack count and countdown remain distinct alongside Storm and poison. Refreshing Rhythm at every stack cap restores its timer without duplicating a cell. Either buff can expire independently. All 94 EditMode tests passed, including 15 focused tests, with fresh NUnit results. Formatting passed and 1,000 unchanged redraws produced no managed allocations after warm-up.
+- Changed files: `Assets/_Project/Data/StatusIconBook.asset`, `Assets/_Project/Game/Presentation/StatusRow.cs`, `Assets/_Project/Tests/Game/Presentation/StatusRowTests.cs`
+- Commands run: `Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.StatusRowTests -testResults Library/t34-editmode.xml -logFile Library/t34-editor.log`, `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Game/Presentation/StatusRow.cs Assets/_Project/Tests/Game/Presentation/StatusRowTests.cs`, `Unity -batchmode -projectPath . -runTests -testPlatform EditMode -testFilter "Soulvail.Tests.Game.Presentation.StatusRowTests;Soulvail.Tests.Game.Presentation.HudLayoutTests;Soulvail.Tests.Game.Views.CobraBodyTests.StatusRow_PoisonIconIsVioletDrop;Soulvail.Tests.Core.Combat.StatusBoardTests;Soulvail.Tests.Core.Combat.BattleRhythmTests;Soulvail.Tests.Core.Effects.AxeStormTests" -testResults Library/t34-regression-editmode.xml -logFile Library/t34-regression-editor.log`, `git diff --check -- Assets`
+- Tests: 94 passed, 0 failed, 0 skipped
+- Commit message: feat(hud): show Battle Rhythm stacks and Axe Storm timers
+- Failed before any change: Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.StatusRowTests -testResults Library/t34-editmode.xml -logFile Library/t34-editor.log — The default Unity CLI rejects -batchmode. The same command passed with Unity Editor 6000.3.23f1 first on the process-local PATH.
+- Verification round 0: passed
+  - ≈ Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.StatusRowTests -testResults Library/t34-editmode.xml -logFile Library/t34-editor.log (failed before the change too, 4.1 s)
+  - ✓ dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Game/Presentation/StatusRow.cs Assets/_Project/Tests/Game/Presentation/StatusRowTests.cs (exit 0, 1.4 s)
+- Switched the lane's worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 to task/01m9tw3n9jpp3q94td2b0nkdmg.
+- Context pack: ~10165 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md); convention files inlined: 0, by path: 18.
+- `Unity -batchmode -projectPath . -runTests -testPlatform EditMode -assemblyNames Soulvail.Tests.Game -testFilter Soulvail.Tests.Game.Presentation.StatusRowTests -testResults Library/t34-editmode.xml -logFile Library/t34-editor.log` failed on the work before this task's change too (`f69c2894635c`): not this task's failure.
+- Commit `fa4e7c9d059a` on `phase/04-battle-controls-and-feedback`: feat(hud): show Battle Rhythm stacks and Axe Storm timers.

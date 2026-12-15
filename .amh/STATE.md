@@ -1,10 +1,10 @@
 # Project state — Soulvail
 
-Written by Auto Meta Harness at 2026-12-14T23:27:42.047Z on every state change; do not edit.
+Written by Auto Meta Harness at 2026-12-15T06:00:01.152Z on every state change; do not edit.
 
-- Status: running · 0% accepted, 37.6% built (0 accepted and 62 built of 165 weight)
-- Tasks: 18 done, 1 verifying, 31 pending
-- Current phase: 1 · Establish the playable campaign and Editor baseline (0%)
+- Status: running · 0% accepted, 76.4% built (0 accepted and 126 built of 165 weight)
+- Tasks: 39 done, 1 verifying, 10 pending
+- Current phase: 2 · Improve returning throws and ranked skill inspection (0%)
 - Active phases: 2 · Improve returning throws and ranked skill inspection
 - Departures from a rule: 2 in 2 task(s) (each task file's report names them)
 
@@ -21,28 +21,29 @@ Written by Auto Meta Harness at 2026-12-14T23:27:42.047Z on every state change; 
 
 ## Looks
 
+- Phase 1: Establish the playable campaign and Editor baseline (round 1): no look could be made (no_preview); it is tried again
 - The way in and frame of “Unity Editor playtest” (round 1): no look could be made (no_preview); it is tried again
 - The way in and frame of “Soulvail campaign game” (round 1): no look could be made (no_preview); it is tried again
 
 ## Active lanes
 
-- Lane 0 (merging): Show current and next effects in the rank detail card (`01M9TW3N9JPP3Q94TD2B0NKDKT`) · session `starting` · since 2026-12-14T23:27:41.983Z · touches `Assets/_Project/Game/Presentation/TreeDetailCard.cs`, `Assets/_Project/Game/Presentation/TreeViewPresenter.cs`, `Assets/_Project/Prefabs/UI/TreeView.prefab`, `Assets/_Project/Tests/Game/Presentation/TreeDetailCardTests.cs`, `Assets/_Project/Tests/Game/Presentation/TreeViewPresenterTests.cs`
+- Lane 0 (merging): Verify ordinary axes, passive combinations and Hound behavior (`01M9TW3N9JPP3Q94TD2B0NKDKW`) · session `starting` · since 2026-12-15T06:00:01.102Z · touches `Assets/_Project/Tests/Core/Combat/AxePassiveCombinationTests.cs`, `Assets/_Project/Tests/Core/Combat/AxePassiveCombinationTests.cs.meta`, `Assets/_Project/Tests/Core/Ai/MarkTests.cs`, `Assets/_Project/Tests/Core/Ai/PetSurvivalTests.cs`, `Assets/_Project/Tests/Core/Combat/WildSwapTests.cs`, `Assets/_Project/Tests/Core/Combat/BondBarrierTests.cs`, `Assets/_Project/Tests/Game/Authoring/BeastmasterTreeTests.cs`
 
 ## Last done
 
-- Implement Axe Storm's independent timed multipliers (2026-12-14T23:14:40.315Z)
-- Implement Whirling Axes and recall the airborne pair (2026-12-14T23:05:30.405Z)
-- Implement Hurl's independent great axe (2026-12-14T22:49:53.637Z)
-- Add eligible-enemy counts for Axe Master automatic casts (2026-12-14T22:29:48.278Z)
-- Fit path previews and ranked rows into the paused tree (2026-12-14T22:20:12.300Z)
+- Exercise both campaign entry routes in Unity (2026-12-15T05:48:03.369Z)
+- Settle completed attempts and reset the next build (2026-12-15T05:35:37.821Z)
+- Show the one-time Skills hint after free-pick learning (2026-12-15T05:21:10.163Z)
+- Calibrate Axe Master against ordinary throws and Packleader (2026-12-15T05:10:55.182Z)
+- Complete stage passage and ranked Continue restoration (2026-12-15T04:44:22.223Z)
 
 ## Next up
 
-- Complete Beastmaster's existing hero and place selection flow (`01M9TW3N9JPP3Q94TD2B0NKDKG`)
-- Verify ordinary axes, passive combinations and Hound behavior (`01M9TW3N9JPP3Q94TD2B0NKDKW`)
-- Compose Axe Master combat in the run lifecycle (`01M9TW3N9JPP3Q94TD2B0NKDM3`)
-- Author Long Arc's four ranks (`01M9TW3N9JPP3Q94TD2B0NKDM4`)
-- Author Hurl's four ranks (`01M9TW3N9JPP3Q94TD2B0NKDM5`)
+- Verify ranked tree inspection and landscape sizing (`01M9TW3N9JPP3Q94TD2B0NKDKX`)
+- Verify every rank and specialization boundary (`01M9TW3N9JPP3Q94TD2B0NKDMC`)
+- Exercise all combat combinations through SkillRunner (`01M9TW3N9JPP3Q94TD2B0NKDMD`)
+- Verify the arc, Skills, hint and pause together (`01M9TW3N9JPP3Q94TD2B0NKDMN`)
+- Verify pooled axe visuals and overlapping encounter cues (`01M9TW3N9JPP3Q94TD2B0NKDMP`)
 
 ## Blockers
 
@@ -50,4 +51,4 @@ Written by Auto Meta Harness at 2026-12-14T23:27:42.047Z on every state change; 
 
 ## Budget
 
-ChatGPT 166.4M tokens this week, 5h 36% · week 64%
+ChatGPT 379.8M tokens this week, 5h 40% · week 78%

@@ -94,3 +94,21 @@ The scoped EditMode command proves both campaigns' progression calculations for 
 
 ## Hints
 Start with `Assets/_Project/Tests/PlayMode/BootSmokeTests.cs`, `Assets/_Project/Tests/PlayMode/Support/SaveShelter.cs`, `Assets/_Project/Tests/PlayMode/SaveShelterTests.cs`, `Assets/_Project/Tests/Game/Content/CampaignProgressionTests.cs` and `Assets/_Project/Core/Save/TestStart.cs`. The development panel is IMGUI, so exercise its existing handler using the repository's fixture techniques when ordinary uGUI events are unavailable. Keep actual campaign scene loading in the test. The existing smoke test's second-tap and unload assertions are valuable regressions.
+
+## Report — attempt 1 (2026-12-15T05:48:03.932Z)
+
+- Outcome: done — verified
+- Sessions: `01a27833-4b52-7f02-ace9-26a807533e40` · cost $1.3042 (list price)
+- Reported status: done
+- Summary: Verified ordinary Play and accelerated Test Start with Beastmaster in the real Jungle and Sunscar scenes. Ordinary Play began at stage 1. Both stage-25 starts reached level 30 with 29 unspent points, no purchased nodes, and the original Hound. The HUD level star opened the skill tree, and the ordinary checkpoint writer saved the selected campaign. The current Heroes and Places tabs rejected locked selections, a second Play tap loaded only one Run scene, and teardown disposed the Run scope and restored time scale. Fresh Unity XML recorded 8 EditMode and 18 PlayMode passes. Formatting passed. The Editor logs showed no new entry or teardown errors and retained the baseline Animator warning. The existing profile was restored byte-for-byte, the previously absent checkpoint remained absent, and the save shelter and temporary files were cleared.
+- Changed files: `Assets/_Project/Tests/PlayMode/BootSmokeTests.cs`, `Assets/_Project/Tests/PlayMode/BeastmasterEntryTests.cs`, `Assets/_Project/Tests/PlayMode/BeastmasterEntryTests.cs.meta`, `Assets/_Project/Tests/Game/Content/CampaignProgressionTests.cs`
+- Commands run: `dotnet run --file Tools/UnityChecks.cs -- EditMode CampaignProgressionTests`, `dotnet run --file Tools/UnityChecks.cs -- PlayMode BootSmokeTests BeastmasterEntryTests SaveShelterTests`, `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/PlayMode/BootSmokeTests.cs Assets/_Project/Tests/PlayMode/BeastmasterEntryTests.cs Assets/_Project/Tests/Game/Content/CampaignProgressionTests.cs`, `git diff --check -- Assets/_Project/Tests`
+- Tests: 18 passed, 0 failed, 0 skipped
+- Commit message: test(campaign): verify ordinary and accelerated Beastmaster entry
+- Verification round 0: passed
+  - ✓ dotnet run --file Tools/UnityChecks.cs -- EditMode CampaignProgressionTests (exit 0, 20.1 s)
+  - ✓ dotnet run --file Tools/UnityChecks.cs -- PlayMode BootSmokeTests BeastmasterEntryTests SaveShelterTests (exit 0, 43.2 s)
+  - ✓ dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Tests/PlayMode/BootSmokeTests.cs Assets/_Project/Tests/PlayMode/BeastmasterEntryTests.cs Assets/_Project/Tests/Game/Content/CampaignProgressionTests.cs (exit 0, 1.4 s)
+- Switched the lane's worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 to task/01m9tw3n9jpp3q94td2b0nkdkh.
+- Context pack: ~10344 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md); convention files inlined: 0, by path: 18.
+- Commit `8b65bb7f1f6d` on `phase/01-scaffold`: test(campaign): verify ordinary and accelerated Beastmaster entry.

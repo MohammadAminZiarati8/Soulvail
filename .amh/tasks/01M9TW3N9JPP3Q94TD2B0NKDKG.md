@@ -114,3 +114,22 @@ Run the two focused EditMode fixtures and verify whitespace for the edited scrip
 
 ## Hints
 Read `Assets/_Project/Game/Presentation/HeroesTabPresenter.cs` methods `BuildDetailModel`, `DeedLine` and `OnActionTapped`, `Assets/_Project/Game/Presentation/PlaceList.cs`, `Assets/_Project/Core/Progression/ClassUnlocks.cs`, `Assets/_Project/Data/Characters/Beastmaster.asset`, `Assets/_Project/Data/Modes/Jungle.asset` and `Assets/_Project/Data/Modes/Sunscar.asset`. Check `Assets/_Project/Art/UI/Icons/Icon_Swap.png` and its importer before referencing it. Keep `_unlockDeedBossId` equal to `boss.apex`, `_unlockShardPrice` equal to 5000 and the existing Packleader slot untouched.
+
+## Report — attempt 1 (2026-12-15T00:44:01.149Z)
+
+- Outcome: done — verified
+- Sessions: `01a27719-4d85-70a2-b4ec-e36b66b714ee` · cost $5.9215 (list price)
+- Reported status: done
+- Summary: Completed Beastmaster’s Heroes and Places flow. The detail card resolves Returning Axes, Wild Swap, the Jungle Apex condition and the 5,000-Shard alternative in English and Pseudo. Both unlock routes work, duplicate purchases are guarded, and Beastmaster remains selected when changing campaigns. Ranger and Oathbound retain their selection flow. Axe Master has no roster entry, and its path slot remains untouched. Reviewed both tabs in Unity’s 1902×914 landscape Game view and verified layout at 16:9 and 20:9. All 28 focused tests and whitespace checks passed. Production saves were untouched.
+- Changed files: `Assets/_Project/Data/Characters/Beastmaster.asset`, `Assets/_Project/Game/Presentation/HeroesTabPresenter.cs`, `Assets/_Project/Tests/Game/Presentation/HeroesTabTests.cs`, `Assets/_Project/Tests/Game/Presentation/PlaceListTests.cs`
+- Commands run: `dotnet run --file Tools/UnityChecks.cs -- EditMode HeroesTabTests PlaceListTests`, `dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Game/Presentation/HeroesTabPresenter.cs Assets/_Project/Tests/Game/Presentation/HeroesTabTests.cs Assets/_Project/Tests/Game/Presentation/PlaceListTests.cs`, `& "C:\Program Files\Unity\Hub\Editor\6000.3.23f1\Editor\Unity.com" -batchmode -forgetProjectPath -projectPath . -screen-width 1280 -screen-height 720 -runTests -testPlatform EditMode -testFilter CampaignLandscapeReview -testResults Logs/CampaignLandscapeReview.xml -logFile Logs/CampaignLandscapeReview.log`, `git diff --check -- Assets`
+- Tests: 28 passed, 0 failed, 0 skipped
+- Commit message: fix(menu): complete Beastmaster unlock and campaign selection flow
+- Follow-up: Sunscar retains its existing plain card background because its mode asset has no illustration assigned.
+- Verification round 0: passed
+  - ✓ dotnet run --file Tools/UnityChecks.cs -- EditMode HeroesTabTests PlaceListTests (exit 0, 24.6 s)
+  - ✓ dotnet format whitespace --folder --verify-no-changes --include Assets/_Project/Game/Presentation/HeroesTabPresenter.cs Assets/_Project/Tests/Game/Presentation/HeroesTabTests.cs Assets/_Project/Tests/Game/Presentation/PlaceListTests.cs (exit 0, 1.4 s)
+- Switched the lane's worktree C:\Programing\Projects\Soulvail\Soulvail-wt\lane-1 to task/01m9tw3n9jpp3q94td2b0nkdkg.
+- Context pack: ~10413 tokens (trimmed: progress, progress, progress, progress, inline_budget, inline_budget, decisions, decisions, decisions, rules, claude_md); convention files inlined: 0, by path: 18.
+- Commit `ee392786b667` on `phase/01-scaffold`: fix(menu): complete Beastmaster unlock and campaign selection flow.
+- Changed outside `touches`: .vscode/settings.json.

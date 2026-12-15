@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 11f96711bcbe82a42abe9278aaa8aad3, type: 3}
+  m_Name: WhirlingAxes
+  m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Authoring.SkillDefinition
+  _id: skill.axe-master.whirling-axes
+  _nameKey: skill.axe-master.whirling-axes.name
+  _descriptionKey: skill.axe-master.whirling-axes.description
+  _kind: 1
+  _effects: []
+  _cooldown: 12
+  _trigger:
+  - _field: 15
+    _comparison: 1
+    _threshold: 2
+  _onCast:
+  - {fileID: 11400001}
+  _parent: {fileID: 0}
+  _icon: {fileID: 21300000, guid: 18472a9ad24843fba99ef783b51b3d5e, type: 3}
+  _hasPact: 0
+  _pactEffects: []
+  _pactVeilrot: 15
+  _pactDescriptionKey: skill.new.pact.description
+--- !u!114 &11400001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 317ee2f21d9f485abbb9a758f0ea983d, type: 3}
+  m_Name: WhirlingAxesCast
+  m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Authoring.WhirlingAxesDefinition
+  _spinSeconds: 1.5
+  _radius: 2
+  _pushRadius: 2.5
+  _damageOfWeapon: 0.8

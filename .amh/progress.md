@@ -1,11 +1,11 @@
 # Progress — Soulvail
 
-Written by Auto Meta Harness after every task (2026-12-15T01:14:23.149Z); do not edit. The Auto Meta Harness database is the source of truth.
+Written by Auto Meta Harness after every task (2026-12-15T01:23:20.712Z); do not edit. The Auto Meta Harness database is the source of truth.
 
 ## Current phase
 
 Phase 1 · Establish the playable campaign and Editor baseline — Keep both existing entry routes playable from main and establish the local verification baseline for Axe Master.
-Overall 0% accepted, 49.7% built (0 accepted and 82 built of 165 weight); tasks: 25 done, 25 pending.
+Overall 0% accepted, 50.9% built (0 accepted and 84 built of 165 weight); tasks: 26 done, 24 pending.
 
 1. Establish the playable campaign and Editor baseline — 0% (in progress)
 2. Improve returning throws and ranked skill inspection — 0% (in progress)
@@ -15,6 +15,7 @@ Overall 0% accepted, 49.7% built (0 accepted and 82 built of 165 weight); tasks:
 
 ## Recently completed
 
+- Author Battle Rhythm's three ranks (`data`, 2026-12-15): Authored all three Battle Rhythm ranks with stable IDs, linked parents, embedded modifiers, the existing icon and English and Pseudo localization keys. Unity reimport confirmed intact references and no missing scripts. …
 - Author Splitter's three ranks (`data`, 2026-12-15): Authored all three Splitter ranks with stable IDs, linked parents, embedded player modifiers, the existing icon and distinct English and Pseudo localization keys. Unity reimport confirmed stable references. Combat tests…
 - Author Hurl's four ranks (`data`, 2026-12-15): Authored all four Hurl ranks with stable IDs, localized text, the existing sprite and embedded effects. Unity confirmed that reimport preserves the parent chain and sub-assets, the root triggers at three eligible enemie…
 - Author Long Arc's four ranks (`data`, 2026-12-15): Authored all four Long Arc ranks with stable IDs, immediate parent references, the existing icon and localized text. Unity confirmed that all assets and effects survive reimport without missing scripts, duplicate GUIDs …
@@ -24,15 +25,14 @@ Overall 0% accepted, 49.7% built (0 accepted and 82 built of 165 weight); tasks:
 - Show current and next effects in the rank detail card (`mobile`, 2026-12-14): Implemented localized current and next rank comparisons, guarded purchases, and scrollable descriptions with a fixed 48 dp Learn button. All 114 focused Unity EditMode tests passed, including English and Pseudo comparis…
 - Implement Axe Storm's independent timed multipliers (`mobile`, 2026-12-14): Implemented Axe Storm’s 6/8-second timed effect, doubled throw rate and flight speed, rank-three hit-time damage multiplier, status events and interruption cleanup. Fresh NUnit XML confirmed all 18 tests passed, includi…
 - Implement Whirling Axes and recall the airborne pair (`mobile`, 2026-12-14): Implemented Whirling Axes with three or four moving damage pulses, ordinary-pair reservation, safe recall and idempotent cleanup. Each recalled flight ID retires once through AxeCaught, and the spin never creates a thir…
-- Implement Hurl's independent great axe (`mobile`, 2026-12-14): Preserved and verified Hurl’s independent great axe implementation. Density counts eligible enemies within each eligible candidate’s current spin radius, resolving ties by eligible focus, existing axe priority, proximit…
 
 ## Next tasks
 
 - Exercise both campaign entry routes in Unity (`test`)
 - Verify ordinary axes, passive combinations and Hound behavior (`test`)
 - Verify ranked tree inspection and landscape sizing (`test`)
-- Author Battle Rhythm's three ranks (`data`)
 - Author Whirling Axes' three ranks (`data`)
+- Author Axe Storm's three ranks (`data`)
 
 ## How to run and test
 
@@ -73,14 +73,14 @@ No task has said yet how to start the product for the user to look at: the first
 - Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Game.Authoring.LongArcAuthoringTests -testResults Temp/t23-editmode.xml -logFile - — default PA… (found by "Author Long Arc's four ranks")
 - Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Game.Authoring.HurlAuthoringTests -testResults Temp/t24-editmode.xml -logFile - — default PATH … (found by "Author Hurl's four ranks")
 - Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Game.Authoring.SplitterAuthoringTests -testResults Temp/t25-editmode.xml -logFile - — default P… (found by "Author Splitter's three ranks")
+- Failed before any change: Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testFilter Soulvail.Tests.Game.Authoring.BattleRhythmAuthoringTests -testResults Logs/BattleRhythmAuthoringTests.xml — de… (found by "Author Battle Rhythm's three ranks")
 - The shared resolver in Assets/_Project/Core/Combat/AxeHitResolver.cs required a two-line change outside the listed paths to apply Storm exactly once across all axe contacts. (from "Compose Axe Master combat in the run lifecycle")
 - Visual gameplay review awaits the later catalog installation and rendering tasks. Expanded test XML is retained under Logs/UnityChecks/93588073d3fb4cc7979d2ea7b4e65bd6 and Logs/UnityChecks/1a823fff47… (from "Compose Axe Master combat in the run lifecycle")
 - t22 must wire DamageMultiplierAt(now) into qualifying axe contacts through the shared resolver. The current resolver has no multiplier hook, so the isolated tests supply the factor at its input bound… (from "Implement Axe Storm's independent timed multipliers")
 - Fresh NUnit XML is retained at Logs/UnityChecks/c37c390052af4da4a77818bb7c739153/results.xml with zero inconclusive tests and no failed names. (from "Implement Axe Storm's independent timed multipliers")
 - T22 owns run registration and the PlayerCombat gate for already queued attacks. T27 owns cooldown and trigger assets. T38 owns rendering. (from "Implement Whirling Axes and recall the airborne pair")
 - Pre-existing harness changes in .amh/STATE.md, .amh/progress.md and the previous Hurl task report were left untouched. (from "Implement Whirling Axes and recall the airborne pair")
-- Run registration, cooldown and trigger assets, and pooled rendering remain assigned to t22, t24 and t37 respectively. (from "Implement Hurl's independent great axe")
-- … and 8 more
+- … and 9 more
 
 ## Waiting for an environment
 

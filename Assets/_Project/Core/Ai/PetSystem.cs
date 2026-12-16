@@ -550,13 +550,32 @@ public sealed class PetSystem
         return count;
     }
 
-    private bool BiteReady(PetAgent pet, int index, float now)
+    private bool BiteReady(PetAgent pet, int index, float now) => now >= BiteDeadline(pet, index, now);
+
+    private float BiteDeadline(PetAgent pet, int index, float now)
     {
         (float bonus, float until) = _frenzyBuffs[index];
         float interval = pet.Spec.IsRanged ? pet.Spec.SpitInterval : pet.Spec.BiteInterval;
         // Keep the base deadline so a buff can change a pending bite only while it is active.
         float reduction = now < until ? interval - interval / (1f + bonus) : 0f;
-        return now >= pet.NextBiteAt - reduction;
+        return pet.NextBiteAt - reduction;
+    }
+
+    internal PetPoseReading ReadPose(int id, float now)
+    {
+        int index = IndexOf(id);
+        if (index < 0)
+            return default;
+
+        PetAgent pet = _pets[index];
+        if (_enemies != null && _enemies.TryGet(pet.QuarryId, out EnemyAgent target)
+            && target.IsAlive && !target.IsHidden && pet.State != PetState.Fallen)
+        {
+            return new PetPoseReading(target.Id, target.Position - pet.Position, target.Velocity,
+                pet.Spec.Reach, BiteDeadline(pet, index, now) - now, pet.RescueProgress);
+        }
+
+        return new PetPoseReading(0, default, default, 0f, 0f, pet.RescueProgress);
     }
 
     internal bool HasStandingPet()
@@ -834,7 +853,7 @@ public sealed class PetSystem
                 target.Blackboard.LastBitBy = pet.Id;
                 target.Blackboard.LastBitAt = now;
                 enemies.ApplyDamageFrom(targetId, bite, now, combat, pet.Position);
-                _events.Publish(new PetBit(pet.Id, targetId, bite));
+                _events.Publish(new PetBit(pet.Id, targetId, bite, isLanding: true));
             }
 
             if (enemies.IsLight(targetId))

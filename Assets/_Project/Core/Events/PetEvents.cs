@@ -119,8 +119,11 @@ public readonly struct PetBit
     public readonly int EnemyId;
     public readonly float Amount;
 
-    public PetBit(int petId, int enemyId, float amount)
+    public readonly bool IsLanding;
+
+    public PetBit(int petId, int enemyId, float amount, bool isLanding = false)
     {
+        IsLanding = isLanding;
         PetId = petId;
         EnemyId = enemyId;
         Amount = amount;

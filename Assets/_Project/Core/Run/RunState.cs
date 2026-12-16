@@ -663,6 +663,8 @@ public sealed class RunState
 
     internal PetSystem Pets { get; }
 
+    public PetPoseReading ReadPetPose(int id) => Pets?.ReadPose(id, Time) ?? default;
+
     /// <summary>Current health for a pet in this stage, if the id is still live.</summary>
     public float? PetHealthFraction(int id)
     {

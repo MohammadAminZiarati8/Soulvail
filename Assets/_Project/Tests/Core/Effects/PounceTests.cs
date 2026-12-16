@@ -161,6 +161,10 @@ public sealed class PounceTests
             _events.Clear();
             Tick(LeapSeconds);
             Assert.That(_events.Single<PetLanded>().EnemyId, Is.EqualTo(target.Id));
+            if (dies)
+                Assert.That(_events.Of<PetBit>(), Is.Empty);
+            else
+                Assert.That(_events.Single<PetBit>().IsLanding, Is.True);
             Assert.That(target.Health.Current, Is.EqualTo(before - (dies ? 0f : 14f)));
             Assert.That(target.CrowdControl.IsStunned, Is.EqualTo(stuns));
             if (stuns)

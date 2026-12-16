@@ -84,13 +84,13 @@ public sealed class RescueRingViewTests
     }
 
     [Test]
-    public void Heeled_RunsWithPulsingCyanBar()
+    public void Heeled_PreservesMeasuredSpeedWithPulsingCyanBar()
     {
         _health = 0.3f;
         _hub.Publish(new PetHurt(HoundId, 35f, 9));
         _hub.Publish(new PetHeeled(HoundId));
         _pets.ApplyMoves(new[] { new EnemyMoveIntent(HoundId, Num3.UnitX, Num2.UnitX) }, 0.1f);
-        Assert.That(_hound.GetFloat("Speed"), Is.EqualTo(4f));
+        Assert.That(_hound.GetFloat("Speed"), Is.EqualTo(1f), "One metre per second at heel is a walk.");
         Assert.That(_root.GetComponentInChildren<PetView>().transform.position.x, Is.EqualTo(0.1f));
         Color dim = _bar.color;
         _root.GetComponentInChildren<PetHealthBar>().UpdatePulse(1f / 3f);

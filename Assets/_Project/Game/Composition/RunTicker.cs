@@ -474,7 +474,7 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
         // one exception nobody remembered on the day something does.
         ApplyMinionMoves();
         _petViews?.ApplyLeaps(_intents.PetLeaps);
-        _petViews?.ApplyMoves(_intents.PetMoves, _snapshot.Dt);
+        _petViews?.ApplyMoves(_intents.PetMoves, _snapshot.Dt, _session.State);
 
         // Beside the two bodies above and with the same step, which is the whole of M2-09 rule 3:
         // core timed every flight with the snapshot's clamped Dt, so a bolt advanced on

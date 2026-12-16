@@ -9,17 +9,17 @@ using Object = UnityEngine.Object;
 
 namespace Soulvail.Tests.Game.Art;
 
-/// <summary>BM-03b: the imported Hound mesh, paint and clips.</summary>
+/// <summary>Guardian mesh, paint and clips.</summary>
 [TestFixture]
 public sealed class HoundModelTests
 {
     private const string Art = "Assets/_Project/Art/Enemies/";
-    private const string ModelPath = "Assets/_Project/Art/Pets/Hound.fbx";
+    private const string ModelPath = "Assets/_Project/Art/Pets/Guardian.fbx";
     private const string PantherPath = Art + "Panther.fbx";
     private const string PrefabPath = "Assets/_Project/Prefabs/Pets/Hound.prefab";
     private const string MaterialPath = "Assets/_Project/Materials/Pets/M_Hound.mat";
     private const string AtlasPath = Art + "Textures/T_Enemy_Albedo.png";
-    private const string HoundAtlasPath = "Assets/_Project/Art/Pets/Textures/T_Hound_Albedo.png";
+    private const string HoundAtlasPath = "Assets/_Project/Art/Pets/Textures/T_Guardian_Albedo.png";
     private readonly List<Object> _created = new List<Object>();
 
     [TearDown]
@@ -56,21 +56,39 @@ public sealed class HoundModelTests
     }
 
     [Test]
-    public void Hound_RigHasPantherBones_AndHead()
+    public void Guardian_GenericAvatarAndProductionSkeleton()
     {
-        SkinnedMeshRenderer body = Body(Load<GameObject>(ModelPath));
-        Transform[] expected = Body(Load<GameObject>(PantherPath)).bones;
-        Assert.That(body.bones.Select(b => b.name), Is.EquivalentTo(expected.Select(b => b.name).Append("Head")));
-        foreach (Transform bone in expected)
+        GameObject model = Load<GameObject>(ModelPath);
+        var animator = model.GetComponent<Animator>();
+        Assert.That(animator.avatar.isValid && !animator.avatar.isHuman, Is.True);
+        Assert.That(Body(model).bones.Length, Is.EqualTo(42));
+        Assert.That(Body(model).rootBone, Is.SameAs(Bone(model, "Root")));
+        Assert.That(Bone(model, "Head").position.z, Is.GreaterThan(0.5f));
+        foreach (string path in new[]
         {
-            Transform actual = body.bones.Single(b => b.name == bone.name);
-            Assert.That(actual.parent.name, Is.EqualTo(bone.parent.name), bone.name);
+            "WildHound/Root/Pelvis/Spine/Chest/Neck/Head/Jaw", "Spine/BackArmorAnchor",
+            "Chest/ChestArmorAnchor", "Neck/CollarAnchor", "Spine/SaddleAnchor", "Spine/RiderAnchor",
+            "Pelvis/Tail1/Tail2/Tail3/Tail4"
+        })
+        {
+            int split = path.IndexOf('/');
+            Assert.That(Bone(model, path[..split]).Find(path[(split + 1)..]), Is.Not.Null, path);
         }
+        foreach (string side in new[] { ".L", ".R" })
+        {
+            foreach (string part in new[] { "Ear", "Brow", "Lid", "Cheek" })
+                Assert.That(Bone(model, part + side).parent.name, Is.EqualTo("Head"));
+            Assert.That(Bone(model, "BladeF" + side).parent.name, Is.EqualTo("Chest"));
+            foreach (string leg in new[] { "F", "H" })
+                Assert.That(Bone(model, "Paw" + leg + side).parent.name, Is.EqualTo("Heel" + leg + side));
+        }
+    }
 
-        Transform head = body.bones.Single(b => b.name == "Head");
-        Assert.That(head.parent.name, Is.EqualTo("head"));
-        Assert.That(Vector3.Distance(head.position, head.parent.position), Is.LessThan(0.001f));
-        Assert.That(body.bones.Single(b => b.name == "root").parent.name, Is.EqualTo("Rig_Panther"));
+    private static bool Cyan(Color32 colour)
+    {
+        Color.RGBToHSV(Palette.Player, out float playerHue, out _, out _);
+        Color.RGBToHSV(colour, out float h, out float s, out float v);
+        return Mathf.Abs(h - playerHue) * 360f < 15f && s > 0.6f && v > 0.6f;
     }
 
     [Test]
@@ -78,8 +96,9 @@ public sealed class HoundModelTests
     {
         Texture2D atlas = Decode(HoundAtlasPath);
         Color32[] texels = atlas.GetPixels32();
-        var player = (Color32)Palette.Player;
-        Assert.That(texels.Count(texel => texel.Equals(player)), Is.GreaterThanOrEqualTo(texels.Length * 0.03f));
+        Assert.That(atlas.width, Is.EqualTo(256));
+        Assert.That(atlas.height, Is.EqualTo(256));
+        Assert.That(texels.Count(texel => Cyan(texel)), Is.GreaterThanOrEqualTo(texels.Length * 0.03f));
         Vector3 danger = Lab(Palette.Danger);
         foreach (Color32 texel in texels.Distinct())
         {
@@ -91,8 +110,8 @@ public sealed class HoundModelTests
         }
 
         Color32[] paint = SamplePaint(ModelPath, atlas);
-        Assert.That(paint.Count(texel => texel.Equals(player)), Is.GreaterThan(paint.Length * 0.03f));
-        float coatLuma = paint.Where(texel => !texel.Equals(player)).Average(texel => Luma(texel));
+        Assert.That(paint.Count(texel => Cyan(texel)), Is.GreaterThan(paint.Length * 0.03f));
+        float coatLuma = paint.Where(texel => !Cyan(texel)).Average(texel => Luma(texel));
         Color32[] panther = SamplePaint(PantherPath, Decode(AtlasPath));
         Assert.That(coatLuma, Is.GreaterThan(panther.Average(texel => Luma(texel))));
     }
@@ -116,27 +135,41 @@ public sealed class HoundModelTests
             .ToArray();
 
     [Test]
-    public void Hound_HasTheTenClips_NoEvents_NoRootMotion()
+    public void Hound_HasAllGuardianClips_NoEvents_NoRootMotion()
     {
         var importer = (ModelImporter)AssetImporter.GetAtPath(ModelPath);
         Assert.That(importer.animationType, Is.EqualTo(ModelImporterAnimationType.Generic));
         Assert.That(importer.avatarSetup, Is.EqualTo(ModelImporterAvatarSetup.CreateFromThisModel));
         Assert.That(importer.importAnimation, Is.True);
         Assert.That(importer.optimizeGameObjects, Is.False);
+        Assert.That(importer.resampleCurves, Is.False);
+        Assert.That(importer.animationCompression, Is.EqualTo(ModelImporterAnimationCompression.KeyframeReduction));
+        Assert.That(importer.animationRotationError, Is.EqualTo(0.05f).Within(0.0001f));
         Assert.That(importer.motionNodeName, Is.Empty);
         Assert.That(Load<GameObject>(PrefabPath).GetComponentInChildren<Animator>(true).applyRootMotion, Is.False);
         Dictionary<string, AnimationClip> clips = Clips();
-        Assert.That(clips.Keys, Is.EquivalentTo(new[] { "Idle", "Trot", "Run", "Bite", "Pounce", "Land", "Hit", "Fall", "GetUp", "Howl" }));
+        string[] names = ("Idle Walk Trot Run Start Stop TurnLeft TurnRight Pivot Bite BiteLeft BiteRight HeavyBite " +
+            "Pounce Land Hit Howl Fall Downed GetUp Revive LookAtOwner Alert Sniff Sit SitIdle StandUp TailWag " +
+            "Greeting Victory Mourning IdleListen IdleShake").Split(' ');
+        int[] frames = { 192, 48, 36, 28, 24, 44, 30, 30, 48, 30, 30, 30, 46, 21, 22, 20, 48,
+            48, 120, 50, 44, 92, 52, 132, 66, 156, 42, 72, 104, 128, 152, 140, 80 };
+        Assert.That(clips.Keys, Is.EquivalentTo(names));
+        var animator = Load<GameObject>(PrefabPath).GetComponentInChildren<Animator>(true);
+        Assert.That(animator.avatar, Is.SameAs(Load<GameObject>(ModelPath).GetComponent<Animator>().avatar));
+        Assert.That(animator.runtimeAnimatorController.animationClips.Distinct(), Is.EquivalentTo(
+            clips.Values.Where(c => c.name is not ("HeavyBite" or "Victory" or "Mourning"))));
+        for (int i = 0; i < names.Length; i++)
+            Assert.That(clips[names[i]].length, Is.EqualTo(frames[i] / 60f).Within(0.001f), names[i]);
         GameObject model = Instance();
-        Transform root = Bone(model, "root");
+        Transform root = Bone(model, "Root");
         Vector3 position = root.localPosition;
         Quaternion rotation = root.localRotation;
         Vector3 scale = root.localScale;
         foreach (AnimationClip clip in clips.Values)
         {
             Assert.That(AnimationUtility.GetAnimationEvents(clip), Is.Empty, clip.name);
-            Assert.That(clip.frameRate, Is.EqualTo(30f), clip.name);
-            Assert.That(clip.isLooping, Is.EqualTo(new[] { "Idle", "Trot", "Run" }.Contains(clip.name)), clip.name);
+            Assert.That(clip.frameRate, Is.EqualTo(60f), clip.name);
+            Assert.That(clip.isLooping, Is.EqualTo(new[] { "Idle", "Walk", "Trot", "Run", "Downed", "SitIdle", "TailWag" }.Contains(clip.name)), clip.name);
             Assert.That(AnimationUtility.GetCurveBindings(clip).Length, Is.GreaterThan(0), clip.name);
             foreach (EditorCurveBinding binding in AnimationUtility.GetCurveBindings(clip))
             {
@@ -152,11 +185,11 @@ public sealed class HoundModelTests
             }
         }
 
-        Assert.That(clips["Bite"].length, Is.EqualTo(0.3f).Within(0.001f));
+        Assert.That(clips["Bite"].length, Is.EqualTo(0.5f).Within(0.001f));
         clips["Idle"].SampleAnimation(model, 0);
-        Transform hips = Bone(model, "hips");
+        Transform hips = Bone(model, "Pelvis");
         float standing = hips.position.y;
-        clips["Pounce"].SampleAnimation(model, 7f / 30);
+        clips["Pounce"].SampleAnimation(model, 0.175f);
         Assert.That(Bake(model).min.y, Is.GreaterThan(0.04f));
         clips["Fall"].SampleAnimation(model, clips["Fall"].length);
         Assert.That(hips.position.y, Is.LessThan(standing * 0.75f));
@@ -166,16 +199,71 @@ public sealed class HoundModelTests
     }
 
     [Test]
+    public void ContactKeys_CloseTheJaw_AndLandContinuesPounce()
+    {
+        GameObject model = Instance();
+        Transform jaw = Bone(model, "Jaw");
+        Dictionary<string, AnimationClip> clips = Clips();
+        foreach (string name in new[] { "Bite", "BiteLeft", "BiteRight" })
+        {
+            AnimationClip clip = clips[name];
+            clip.SampleAnimation(model, 0f);
+            Quaternion closed = jaw.localRotation;
+            clip.SampleAnimation(model, 7f / 60f);
+            Assert.That(Quaternion.Angle(closed, jaw.localRotation), Is.GreaterThan(30f));
+            clip.SampleAnimation(model, clip.length * 0.3f);
+            Assert.That(Quaternion.Angle(closed, jaw.localRotation), Is.LessThan(0.1f));
+        }
+        Transform[] bones = Body(model).bones;
+        clips["Pounce"].SampleAnimation(model, 0.35f);
+        Vector3[] end = bones.Select(b => b.position).ToArray();
+        clips["Land"].SampleAnimation(model, 0f);
+        for (int i = 0; i < bones.Length; i++)
+            Assert.That(Vector3.Distance(bones[i].position, end[i]), Is.LessThan(0.001f), bones[i].name);
+    }
+
+    [TestCase("Walk", 1.8f, 25)]
+    [TestCase("Trot", 2.7f, 15)]
+    [TestCase("Run", 4f, 8)]
+    public void LeftFrontSole_HoldsTheGroundDuringStance(string name, float speed, int frames)
+    {
+        GameObject model = Instance();
+        var skin = Body(model);
+        // The source sole marker is split by normals on import. Find it in the bind pose.
+        Vector3 sole = new(-0.253f, 0f, 0.469f);
+        Vector3[] bind = skin.sharedMesh.vertices;
+        int index = Enumerable.Range(0, bind.Length)
+            .OrderBy(i => Vector3.Distance(skin.transform.TransformPoint(bind[i]), sole)).First();
+        AnimationClip clip = Clips()[name];
+        var mesh = new Mesh();
+        _created.Add(mesh);
+        Vector3 first = default;
+        for (int i = 0; i <= frames * 2; i++)
+        {
+            float t = i / 120f;
+            clip.SampleAnimation(model, t);
+            skin.BakeMesh(mesh);
+            Vector3 point = skin.transform.TransformPoint(mesh.vertices[index]) + Vector3.forward * (speed * t);
+            if (i == 0)
+                first = point;
+            Assert.That(Mathf.Abs(point.y), Is.LessThan(0.001f));
+            Assert.That(Vector3.Distance(first, point), Is.LessThan(0.001f));
+        }
+    }
+
+    [Test]
     public void Hound_StaysInBudget_EveryVertexWeighted()
     {
         SkinnedMeshRenderer body = Body(Load<GameObject>(ModelPath));
         Mesh mesh = body.sharedMesh;
-        Assert.That(mesh.triangles.Length / 3, Is.InRange(1200, 2200), "Mossguard's body budget.");
+        Assert.That(mesh.triangles.Length / 3, Is.EqualTo(5544));
+        Assert.That(mesh.vertexCount, Is.LessThanOrEqualTo(6000));
         Assert.That(mesh.subMeshCount, Is.EqualTo(1));
         Assert.That(mesh.normals, Has.Length.EqualTo(mesh.vertexCount));
         byte[] counts = mesh.GetBonesPerVertex().ToArray();
         BoneWeight1[] weights = mesh.GetAllBoneWeights().ToArray();
         Assert.That(counts, Has.Length.EqualTo(mesh.vertexCount));
+        Assert.That(weights.Select(w => w.boneIndex).Distinct().Count(), Is.EqualTo(36));
         int at = 0;
         for (int v = 0; v < counts.Length; v++)
         {
@@ -186,7 +274,7 @@ public sealed class HoundModelTests
                 BoneWeight1 weight = weights[at];
                 Assert.That(float.IsFinite(weight.weight) && weight.weight > 0, Is.True);
                 Assert.That(weight.boneIndex, Is.InRange(0, body.bones.Length - 1));
-                Assert.That(body.bones[weight.boneIndex].name, Is.Not.EqualTo("root").And.Not.EqualTo("Head"));
+                Assert.That(body.bones[weight.boneIndex].name, Is.Not.EqualTo("Root").And.Not.EndsWith("Anchor"));
                 sum += weight.weight;
             }
 

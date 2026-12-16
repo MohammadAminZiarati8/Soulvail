@@ -156,7 +156,7 @@ public sealed class PetViews : IDisposable
         }
     }
 
-    public void ApplyMoves(IReadOnlyList<EnemyMoveIntent> moves, float dt)
+    public void ApplyMoves(IReadOnlyList<EnemyMoveIntent> moves, float dt, RunState state = null)
     {
         for (int i = 0; i < moves.Count; i++)
         {
@@ -169,6 +169,7 @@ public sealed class PetViews : IDisposable
         foreach (PetView view in _active.Values)
         {
             view.StepLeap(dt);
+            view.StepPresentation(dt, state);
         }
     }
 
@@ -257,9 +258,9 @@ public sealed class PetViews : IDisposable
 
     private void OnBit(PetBit evt)
     {
-        if (_active.TryGetValue(evt.PetId, out PetView view))
+        if (!evt.IsLanding && _active.TryGetValue(evt.PetId, out PetView view))
         {
-            view.PlayBite();
+            view.PlayBite(evt.EnemyId);
         }
     }
 

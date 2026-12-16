@@ -123,10 +123,11 @@ public sealed class PackleaderLookTests
     {
         Object.DestroyImmediate(AssertStripesInFamily("Art/Characters/Textures/T_Beastmaster_Albedo.png",
             "Art/Characters/Textures/T_Beastmaster_Packleader_Albedo.png", out _));
-        Texture2D hound = AssertStripesInFamily("Art/Pets/Textures/T_Hound_Albedo.png",
-            "Art/Pets/Textures/T_Hound_Packleader_Albedo.png", out HashSet<int> changed);
+        Texture2D hound = AssertStripesInFamily("Art/Pets/Textures/T_Guardian_Albedo.png",
+            "Art/Pets/Textures/T_Guardian_Packleader_Albedo.png", out HashSet<int> changed);
 
         Mesh striped = Look.PetMaterials[0].Mesh;
+        Assert.That(striped, Is.SameAs(_plainHound), "The paint variant must keep the Guardian skin and bind poses.");
         int painted = 0;
         foreach (Vector2 uv in striped.uv)
         {

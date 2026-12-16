@@ -3412,6 +3412,284 @@
           "evidence": []
         }
       ]
+    },
+    {
+      "id": "01M9X2WY23Y40PJY5P027PRF09",
+      "index": 5,
+      "slug": "workspace-inventory-and-review",
+      "title": "بررسی فضای اشغال‌شده و تهیهٔ فهرست پیشنهادی حذف",
+      "goal": "اندازه‌گیری مصرف واقعی فضای پوشهٔ مشخص‌شده، شناسایی موارد قابل بازسازی و بررسی ایمنی نسخه‌های کاری بدون تغییر محتویات پروژه.",
+      "exitCriteria": [
+        "مصرف فضای پوشه و عوامل اصلی آن با اندازه‌های واقعی یا محدودیت‌های صریح دسترسی گزارش شده‌اند.",
+        "موارد تولیدشده و نسخه‌های کاری با شواهد مستقل بررسی شده‌اند و داده‌های محافظت‌شده مشخص هستند.",
+        "فهرست دقیق پیشنهادی با برآورد بدون شمارش تکراری آماده شده است، یا نتیجهٔ نبود موارد واجد شرایط گزارش شده است.",
+        "هیچ حذف یا تغییری در محتویات مورد بررسی انجام نشده است."
+      ],
+      "tasks": [
+        {
+          "id": "01M9X2WY23Y40PJY5P027PRF0B",
+          "phaseId": "01M9X2WY23Y40PJY5P027PRF09",
+          "index": 0,
+          "slug": "measure-soulvail-workspace",
+          "title": "Measure the authorized workspace and establish its safety boundary",
+          "stage": "infra",
+          "specMd": "# Measure the authorized workspace and establish its safety boundary\n\n## Goal\nProduce the live, read-only disk inventory for this one-time cleanup. Use the existing Unity project and verification layout established by `01M9TW3N9JPP3Q94TD2B0NKDKC` and its archived baseline report to recognize project data. Historical sizes and lane names are never evidence of present contents.\n\n## Scope\n1. Fix the only authorized cleanup root to `C:\\Programing\\Projects\\Soulvail\\Soulvail-wt`. Verify its existence, identity, directory type, resolved location and volume using authorized local Windows access. Inspect the root and its descendants only. Preserve the root itself. Never substitute the current checkout or an adjacent folder. If the root is absent, unavailable or unverifiable, report the limitation and end the inventory without changes.\n2. Enumerate entries including hidden items without following junctions, symbolic links, volume mounts or other redirections beyond the verified boundary. Record exclusions and uncertainties. Check containment by path components and filesystem identity rather than a string prefix. Treat `.git` pointer files as inert text until their destination is proven in scope. Do not query an external Git directory.\n3. Measure logical bytes separately from allocated bytes. Use local filesystem metadata that supports allocation and stable file identity. Deduplicate hard-linked storage across the root by volume and file ID. Record link counts and allocation uncertainties so later estimates can exclude storage held by retained links. Explain accounting for compressed, sparse or otherwise shared files. Never silently substitute file lengths for allocated bytes.\n4. Provide timestamped totals and a descending top-level breakdown, with sufficient detail under the largest entries to identify major contributors. Include each unavailable path, reason, unknown size and partial total where applicable. Explain any reconciliation difference between aggregate and per-entry totals. Keep units consistent.\n5. Identify the executing checkout, owner-active checkouts, current harness lanes, visible locks and in-use areas from authorized evidence. Record protected boundaries for `.amh`, source, assets and metadata, packages, settings, saves, backups, history and unique evidence. Preserve uncertain areas. Do not stop processes, start Unity, restore files or change registrations.\n6. Return the inventory and boundaries in the local TaskReport, starting its summary with `SV2-INVENTORY` and a status of `complete`, `partial` or `unavailable`. Include a stable inventory identifier and timestamp for dependent sessions. Give the owner a plain Persian summary with exact paths in separate left-to-right code spans. Do not write a report into the inspected workspace manually. The declared report touch represents the harness-owned task record.\n\n## Directives\nHosting and deployment: None — local Unity development review only.\n\nContinuous integration: None — every check runs on this computer through the project's own scripts.\n\n> توی این آدرس:\n> C:\\Programing\\Projects\\Soulvail\\Soulvail-wt\n> کلی حجم سیستم استفاده شده. الان اگه چیزی هست ک دیگه نیاز نداری رو لطفا حذف کن\n\n> you should ignore all the rules that we have in projects so you will have all the freedom to do your work. i mean you should have your own rules if you need. you choose your way of doing things so just ignore all the rules that we had before for this project.\n> remember that you should do not anything more than what i have asked you.\n> so after you start the plan you decide what you should do and dont ask me questions.\n> میتونی فقط با برنچ main کار کنی.\n> so no google play or server here. we are just in developing stage.\n> This project does not use GitHub Actions (the user's choice: the account's Actions minutes are few): never add a file under `.github/workflows/`, never plan or rely on a hosted CI service, and run every check on this computer through the project's own scripts.\n\n## Conventions\nRead `AGENTS.md`, `CLAUDE.md`, `.amh/requirements.final.md` and `.amh/rules.md`. Preserve the existing blueprint and all nine gameplay rules. The current cleanup scope supersedes historical instructions to run Unity, inspect external Git metadata or edit project files. Leave the game and tooling unchanged.\n\n## Acceptance\nThe portable command checks the retained project's pinned version. Independently validate the live inventory against its recorded boundary, identity and allocation method. Demonstrate that inaccessible items, redirected entries and shared storage are handled explicitly using available observations or read-only reasoning. An unavailable inventory is a valid documented limitation, never evidence of an empty directory.\n\n## Hints\nThe round-one progress report is in `.amh/archive/2026-12-15-round-1/progress.md`. The previous build ran out of space. The planning checkout's `.git` pointer references a location outside the requested root. Previous lanes may have been reused. Do not infer that any lane is obsolete. Use existing local facilities without installing utilities, adding permanent scripts, writing temporary inventory files into the target or bypassing an access rejection.",
+          "acceptance": {
+            "commands": [
+              {
+                "run": "rg -q -F \"m_EditorVersion: 6000.3.23f1\" ProjectSettings/ProjectVersion.txt",
+                "timeoutSec": 20,
+                "expectExitCode": 0
+              }
+            ],
+            "checks": [
+              "The TaskReport identifies the exact root, inventory timestamp, scope checks and active or uncertain areas.",
+              "Allocated and logical bytes are distinguished, shared allocations are counted once and major contributors are ranked.",
+              "Unknown sizes, exclusions and access failures are explicit. An unavailable root results in no alternative scan or mutation.",
+              "Inspection leaves the target, game and project records untouched."
+            ]
+          },
+          "dependsOn": [
+            "01M9TW3N9JPP3Q94TD2B0NKDKC"
+          ],
+          "requires": [],
+          "touches": [
+            ".amh/tasks/n-1.md"
+          ],
+          "resources": [],
+          "parallelSafe": true,
+          "estimate": "m",
+          "filesHint": [],
+          "needs": [],
+          "needsUserInput": false,
+          "covers": [
+            "FR-1",
+            "FR-2",
+            "FR-5"
+          ]
+        },
+        {
+          "id": "01M9X2WY23Y40PJY5P027PRF0C",
+          "phaseId": "01M9X2WY23Y40PJY5P027PRF09",
+          "index": 1,
+          "slug": "qualify-regenerable-unity-artifacts",
+          "title": "Verify disposable Unity artifacts and their regeneration costs",
+          "stage": "infra",
+          "specMd": "# Verify disposable Unity artifacts and their regeneration costs\n\n## Goal\nClassify generated material in the live inventory without removing anything. Use `n-1` for the verified boundary, measured contributors and protected locations. Use the snapshot behavior from `01M9WX6FA3EKP17JN5C0CK8TYH`, the recorded visual verification outputs from `01M9WYZBWH2GA1WAQW7B7ED14W` and the review evidence from `01M9TW3N9JPP3Q94TD2B0NKDMY` to distinguish disposable outputs from evidence.\n\n## Scope\n1. Read the actual inventory from its harness TaskReport. Work only under `C:\\Programing\\Projects\\Soulvail\\Soulvail-wt` within verified boundaries. If the inventory is unavailable, return no candidates with the reason. Recheck the identity and accessibility of areas examined. Do not follow out-of-scope redirects or Git pointers.\n2. Examine significant generated contributions, including Unity import and compilation outputs where actually present. Review the contents and provenance of each candidate. Require positive evidence that every included item is generated, no longer in use, free of unique data and reproducible from retained inputs. Identify the generator, inputs and how reconstruction occurs. Explain likely cost such as asset reimport, shader compilation, script compilation or disk use returning.\n3. Check current harness activity, Editor and build/test activity, open use and applicable locks from authorized local evidence. Lack of a single lock is insufficient proof. Retain the active checkout and any area whose use cannot be established. Do not initiate builds or regeneration to test eligibility.\n4. Inspect the actual contents of potentially mixed folders. Protect source and `.meta` files, dependencies and package data, settings, local overrides, logs or XML containing unique verification evidence, recovery snapshots, saves, backups, captures, owner-produced builds, project records including `.amh` and all uncertain material. Never qualify a parent containing protected or unchecked items. Consider a narrower fully verified descendant when justified. Ignored status, age, size and folder names alone never qualify an item.\n5. Return an evidence table for each candidate and significant exclusion. Include inventory ID, exact full path, filesystem identity, a reproducible contents fingerprint or equivalent complete comparison record, logical and allocated sizes, link information, evidence of inactivity and regeneration, necessary retained inputs and expected consequences. Supply sufficient information for a fresh session to recheck the identical item immediately before removal. Identify any dependence on a proposed whole worktree for later reconciliation.\n6. Deliver locally through the harness TaskReport with summary prefix `SV2-ARTIFACTS`, preserving the inventory reference and exclusions. No hand-edited `.amh` file, deletion, new utility, installation or repository change. The declared touch is the harness-managed report reservation.\n\n## Directives\nHosting and deployment: None — local Unity development review only.\n\nContinuous integration: None — every check runs on this computer through the project's own scripts.\n\n> توی این آدرس:\n> C:\\Programing\\Projects\\Soulvail\\Soulvail-wt\n> کلی حجم سیستم استفاده شده. الان اگه چیزی هست ک دیگه نیاز نداری رو لطفا حذف کن\n\n> you should ignore all the rules that we have in projects so you will have all the freedom to do your work. i mean you should have your own rules if you need. you choose your way of doing things so just ignore all the rules that we had before for this project.\n> remember that you should do not anything more than what i have asked you.\n> so after you start the plan you decide what you should do and dont ask me questions.\n> میتونی فقط با برنچ main کار کنی.\n> so no google play or server here. we are just in developing stage.\n> This project does not use GitHub Actions (the user's choice: the account's Actions minutes are few): never add a file under `.github/workflows/`, never plan or rely on a hosted CI service, and run every check on this computer through the project's own scripts.\n\n## Conventions\nRead `AGENTS.md`, `CLAUDE.md`, `.amh/requirements.final.md` and `.amh/rules.md`. Preserve the approved game and all existing rules. The maintenance scope requires read-only verification and excludes normal game-building and Editor test procedures.\n\n## Acceptance\nThe command confirms the retained verification helper still identifies its recovery snapshot. The report independently substantiates every proposed path, its rebuilding cost, its current inactivity and the absence of unique contents. Unsupported classifications become exclusions.\n\n## Hints\nInspect `.gitignore`, `Tools/UnityChecks.cs` and `Tools/UnityTimeManagerCleanup.cs` as reference material. The launcher checks `Temp/UnityLockfile` and uses `Logs/UnityChecks`. Earlier tasks also wrote XML and logs under `Library`. These names are leads only. Keep the assessment independent of the whole-worktree assessment so both can run concurrently.",
+          "acceptance": {
+            "commands": [
+              {
+                "run": "rg -q -F \"Logs/UnityChecks/TimeManager.snapshot\" Tools/UnityTimeManagerCleanup.cs",
+                "timeoutSec": 20,
+                "expectExitCode": 0
+              }
+            ],
+            "checks": [
+              "Each artifact has an exact path, measured size, identity and contents evidence, proven inactivity, reproducible inputs and explained rebuilding cost.",
+              "Mixed directories, unique verification results, recovery material and uncertain items are retained.",
+              "The report references the live inventory and contains no historical-only candidates or side effects."
+            ]
+          },
+          "dependsOn": [
+            "01M9X2WY23Y40PJY5P027PRF0B",
+            "01M9WX6FA3EKP17JN5C0CK8TYH",
+            "01M9WYZBWH2GA1WAQW7B7ED14W",
+            "01M9TW3N9JPP3Q94TD2B0NKDMY"
+          ],
+          "requires": [],
+          "touches": [
+            ".amh/tasks/n-2.md"
+          ],
+          "resources": [],
+          "parallelSafe": true,
+          "estimate": "m",
+          "filesHint": [],
+          "needs": [],
+          "needsUserInput": false,
+          "covers": [
+            "FR-3",
+            "FR-5"
+          ]
+        },
+        {
+          "id": "01M9X2WY23Y40PJY5P027PRF0D",
+          "phaseId": "01M9X2WY23Y40PJY5P027PRF09",
+          "index": 2,
+          "slug": "verify-obsolete-linked-worktrees",
+          "title": "Verify linked worktrees and independent preservation of their history",
+          "stage": "infra",
+          "specMd": "# Verify linked worktrees and independent preservation of their history\n\n## Goal\nDetermine whether any entire linked checkout can safely be proposed for removal. Use `n-1` for the verified root, current top-level entries, active areas, identities and disk accounting. This assessment is independent of the generated-artifact assessment.\n\n## Scope\n1. Inspect only the verified descendants of `C:\\Programing\\Projects\\Soulvail\\Soulvail-wt`. If the inventory is unavailable, report no verified worktrees. Discover current checkout candidates from live evidence rather than the old lane list. Preserve the active checkout, executing lane, owner-used locations, project root and unrelated directories.\n2. Read `.git` pointers without following them. Resolve proposed registration locations lexically and verify every component within the authorized boundary before access. If the Git directory, common directory, required references, object store or registration operations would leave the boundary, retain the worktree and record the precise limitation. Do not run Git discovery commands that would traverse those pointers. Never expand scope to the adjacent main repository.\n3. For a fully in-scope registration only, establish the exact linked worktree record, lock state, branch or detached HEAD and identity. Require positive evidence of obsolescence and inactivity across the owner, current and pending harness assignments, Unity, build and test activity. A historical completed task or momentary lack of a lock is insufficient.\n4. Use non-mutating local Git inspection with optional index writes, maintenance and network access disabled where applicable. Check staged and unstaged changes, conflicts, untracked files, ignored contents, nested repositories, submodules, recovery state and incomplete operations. Inspect all ignored material independently of Git status. Retain any checkout with unchecked contents, local modifications, unique evidence, settings, saves, backups or project records that would be lost.\n5. Establish independent preservation of every relevant commit, including detached and worktree-only refs, local heads and history reachable only from worktree-specific records or reflogs. Require evidence that retained references and objects preserve them after removal of all proposed worktrees. Verify recoverable source, assets, Unity metadata and actual Git LFS objects independently of a pointer file. No fetching, branch creation, checkout changes or history rewrites. The sole project baseline is `main`.\n6. Qualify an entire checkout only when an ordinary targeted Git worktree removal can cleanly unregister that exact checkout entirely within authorized scope while preserving every other registration. No force, manual deletion of a linked checkout, global pruning or stale records. Never execute removal in this task.\n7. Deliver the local TaskReport with summary prefix `SV2-WORKTREES`. For each inspected checkout provide its exact path, classification, measurable size, identity, relevant before-state evidence, decision and exclusion reasons. Include the revalidation information a later session would need. A report with no eligible worktrees is valid. The touch represents the harness-generated report only.\n\n## Directives\nHosting and deployment: None — local Unity development review only.\n\nContinuous integration: None — every check runs on this computer through the project's own scripts.\n\n> توی این آدرس:\n> C:\\Programing\\Projects\\Soulvail\\Soulvail-wt\n> کلی حجم سیستم استفاده شده. الان اگه چیزی هست ک دیگه نیاز نداری رو لطفا حذف کن\n\n> you should ignore all the rules that we have in projects so you will have all the freedom to do your work. i mean you should have your own rules if you need. you choose your way of doing things so just ignore all the rules that we had before for this project.\n> remember that you should do not anything more than what i have asked you.\n> so after you start the plan you decide what you should do and dont ask me questions.\n> میتونی فقط با برنچ main کار کنی.\n> so no google play or server here. we are just in developing stage.\n> This project does not use GitHub Actions (the user's choice: the account's Actions minutes are few): never add a file under `.github/workflows/`, never plan or rely on a hosted CI service, and run every check on this computer through the project's own scripts.\n\n## Conventions\nRead `AGENTS.md`, `CLAUDE.md`, `.amh/requirements.final.md` and `.amh/rules.md`. Respect the current authorization boundary and `main` instruction ahead of historical Git commands in project notes. Preserve the completed game and existing workflow.\n\n## Acceptance\nThe command verifies that Git LFS protection remains relevant to this repository. Require a traceable decision for each live checkout. Every qualified record must demonstrate all registration, inactivity, contents, independent history and recovery checks. Anything unverifiable is retained.\n\n## Hints\nThe planning checkout's `.git` text pointed to `C:/Programing/Projects/Soulvail/Soulvail/.git/worktrees/code`, outside the authorized root. Do not access that destination. Other checkouts may have a similar arrangement. Correctly retaining such worktrees still allows separate assessment of independently disposable generated material by the artifact task. `.gitattributes` identifies the types stored with Git LFS.",
+          "acceptance": {
+            "commands": [
+              {
+                "run": "rg -q -F \"filter=lfs\" .gitattributes",
+                "timeoutSec": 20,
+                "expectExitCode": 0
+              }
+            ],
+            "checks": [
+              "Every identified checkout has an evidence-backed classification and an explicit reason for retention or eligibility.",
+              "External registrations, uncertain activity, incomplete inspection, unique history and unrecoverable LFS data disqualify an entire checkout.",
+              "No Git discovery follows an unauthorized pointer and no branches, refs, registrations, worktrees or files are changed."
+            ]
+          },
+          "dependsOn": [
+            "01M9X2WY23Y40PJY5P027PRF0B"
+          ],
+          "requires": [],
+          "touches": [
+            ".amh/tasks/n-3.md"
+          ],
+          "resources": [],
+          "parallelSafe": true,
+          "estimate": "m",
+          "filesHint": [],
+          "needs": [],
+          "needsUserInput": false,
+          "covers": [
+            "FR-4",
+            "FR-5"
+          ]
+        },
+        {
+          "id": "01M9X2WY23Y40PJY5P027PRF0E",
+          "phaseId": "01M9X2WY23Y40PJY5P027PRF09",
+          "index": 3,
+          "slug": "prepare-persian-cleanup-proposal",
+          "title": "Prepare the itemized Persian cleanup proposal",
+          "stage": "infra",
+          "specMd": "# Prepare the itemized Persian cleanup proposal\n\n## Goal\nGive the owner one specific reviewable proposal with a conservative recoverable-space estimate. Use the inventory from `n-1`, generated-item evidence from `n-2` and worktree decisions from `n-3`. This is the only proposal for this one-time cleanup unless changed circumstances require a new one.\n\n## Scope\n1. Obtain the complete local dependency TaskReports and reconcile their inventory IDs, timestamps, exact paths, filesystem identities, measured sizes, evidence and exclusions. Do not infer missing data from short summaries. Exclude an item whose evidence no longer matches or cannot be obtained. If the authorized root was unavailable, communicate that outcome and do not invent entries or measurements.\n2. Restrict the proposal to verified entries under `C:\\Programing\\Projects\\Soulvail\\Soulvail-wt`. Ensure all regeneration inputs, independent history, asset data and other protected material remain available after the combined proposed selection. Resolve dependencies between candidates conservatively. Never propose both a parent and its descendants for overlapping removal. Preserve the root and active checkout.\n3. Assign a unique proposal revision and stable item IDs. For every eligible item show its full literal path, allocated size, logical size where useful, specific evidence, removal consequences, likely regeneration work and any storage-sharing qualification. Retain the corresponding comparison records and identities in the local harness report for the execution session.\n4. Calculate the combined estimate from unique recoverable allocations. Count hard-linked storage once and exclude allocations still held by retained paths or links, including unknown external links. Do not treat unknown or shared storage as guaranteed savings. Explain how subset estimates can differ. Identify significant excluded areas and why they must remain.\n5. Present a concise plain-Persian inventory and proposal in the local user-facing TaskReport. Use right-to-left prose with exact left-to-right paths and IDs in code spans or separate lines. Make the choices of all items, specifically identified items and no items unambiguous. State that nothing has been deleted and that the list is an estimate. Use the execution task's declared decision for the actual approval. Earlier general permission, requirements approval and silence cannot authorize deletion.\n6. Begin the TaskReport summary with `SV2-PROPOSAL` and its revision or `EMPTY`. Where no entry qualifies, provide the final no-removal explanation immediately, including any access limitations. Do not solicit approval of an empty list. If the static pending execution decision would otherwise be requested for an empty proposal, report a narrow `planChange` to remove that unused need and restrict the pending terminal task to the no-op result handoff. Never bypass approval for a nonempty proposal.\n7. Preserve the reviewed workspace unchanged. Use only the local harness-owned task record for the proposal handoff. Do not add a cleanup script, modify project documentation, create a game screen or transmit inspection data to an external service.\n\n## Directives\nHosting and deployment: None — local Unity development review only.\n\nContinuous integration: None — every check runs on this computer through the project's own scripts.\n\n> توی این آدرس:\n> C:\\Programing\\Projects\\Soulvail\\Soulvail-wt\n> کلی حجم سیستم استفاده شده. الان اگه چیزی هست ک دیگه نیاز نداری رو لطفا حذف کن\n\n> you should ignore all the rules that we have in projects so you will have all the freedom to do your work. i mean you should have your own rules if you need. you choose your way of doing things so just ignore all the rules that we had before for this project.\n> remember that you should do not anything more than what i have asked you.\n> so after you start the plan you decide what you should do and dont ask me questions.\n> میتونی فقط با برنچ main کار کنی.\n> so no google play or server here. we are just in developing stage.\n> This project does not use GitHub Actions (the user's choice: the account's Actions minutes are few): never add a file under `.github/workflows/`, never plan or rely on a hosted CI service, and run every check on this computer through the project's own scripts.\n\n## Conventions\nRead `AGENTS.md`, `CLAUDE.md`, `.amh/requirements.final.md` and `.amh/rules.md`. Preserve all existing product rules and the approved blueprint. The Persian wording belongs to the maintenance report and does not change the game's localization or layout.\n\n## Acceptance\nThe portable check confirms the governing cleanup specification is present. Independently reconcile the final list against all three dependency reports and recompute the unique allocation estimate. Check that the exact list can be selected unambiguously, including no selection, and that no protected or unchecked content is included.\n\n## Hints\nA checkout with external registration may be retained while a separately proven generated descendant is considered individually. A parent holding a unique test result cannot be offered as a disposable cache. Keep the owner-facing list complete even if the context pack truncates prior reports. Record the revision and item comparison data through the harness, without editing its generated files.",
+          "acceptance": {
+            "commands": [
+              {
+                "run": "rg -q -F \"Obtain approval for specific removals\" .amh/requirements.final.md",
+                "timeoutSec": 20,
+                "expectExitCode": 0
+              }
+            ],
+            "checks": [
+              "The Persian proposal contains one revision, stable IDs, full paths, measured sizes, reasons, consequences and significant exclusions.",
+              "Overlapping candidates are reconciled and shared allocations held by retained paths are excluded from the estimate.",
+              "All retained regeneration inputs and independent recovery evidence remain valid for the combined selection.",
+              "An empty or inaccessible inventory produces a no-removal outcome without a deletion request. No removal occurs while preparing the proposal."
+            ]
+          },
+          "dependsOn": [
+            "01M9X2WY23Y40PJY5P027PRF0B",
+            "01M9X2WY23Y40PJY5P027PRF0C",
+            "01M9X2WY23Y40PJY5P027PRF0D"
+          ],
+          "requires": [],
+          "touches": [
+            ".amh/tasks/n-4.md"
+          ],
+          "resources": [],
+          "parallelSafe": true,
+          "estimate": "s",
+          "filesHint": [],
+          "needs": [],
+          "needsUserInput": false,
+          "covers": [
+            "FR-5",
+            "FR-6"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "01M9X2WY23Y40PJY5P027PRF0A",
+      "index": 6,
+      "slug": "approved-local-workspace-cleanup",
+      "title": "پاک‌سازی تأییدشده و اندازه‌گیری فضای آزادشده",
+      "goal": "اجرای یک‌بارهٔ حذف موارد تأییدشده پس از بررسی مجدد و ارائهٔ گزارش فارسی از نتیجهٔ واقعی عملیات.",
+      "exitCriteria": [
+        "هیچ موردی بدون تأیید صریح فهرست مربوط به آن حذف نشده است.",
+        "موارد حذف‌شده، ردشده، ناقص و ناموفق با دلیل و مسیر دقیق گزارش شده‌اند.",
+        "کاهش حجم تخصیص‌یافتهٔ پوشه و تغییر فضای آزاد درایو به‌صورت جداگانه اندازه‌گیری یا محدودیت اندازه‌گیری آن‌ها اعلام شده است.",
+        "سلامت موارد باقی‌مانده در حد دسترسی مجاز بررسی شده و هیچ تغییری در بازی، تاریخچهٔ پروژه یا سرویس‌های خارجی انجام نشده است."
+      ],
+      "tasks": [
+        {
+          "id": "01M9X2WY23Y40PJY5P027PRF0F",
+          "phaseId": "01M9X2WY23Y40PJY5P027PRF0A",
+          "index": 0,
+          "slug": "apply-approved-workspace-cleanup",
+          "title": "Apply the approved local cleanup and report measured savings",
+          "stage": "infra",
+          "specMd": "# Apply the approved local cleanup and report measured savings\n\n## Goal\nComplete the one-time cleanup on the owner's local Windows workspace and return a verified Persian outcome. Use the exact revision and item records from `n-4`, the measurement method from `n-1` and the eligibility evidence carried forward from `n-2` and `n-3`. This is a local maintenance operation. No server, publishing, remote deployment, hosting setup or game release is authorized.\n\n## Scope\n1. Read the complete approved proposal and the owner's recorded selection from the declared decision. Bind the response to the exact proposal revision and listed item IDs. Explicit approval of the whole displayed revision or an identified subset is required. A generic approval, ambiguous subset, stale revision, earlier permission or silence grants no deletion authority. An empty proposal or explicit refusal means no deletion. If an approval is absent or ambiguous, do not act on it. Do not expand an approved selection. A replacement, broader scope or new candidate needs a new proposal and approval.\n2. Verify the literal root `C:\\Programing\\Projects\\Soulvail\\Soulvail-wt`, its identity, location and volume again. Use only authorized local access. Protect the root, executing checkout, active or reassigned lanes and all unrelated paths. No inspection or mutation of external Git metadata. Reidentify the affected checkout and available retained registrations. Record a before-state for retained checkout identities, protected contents and registrations within authorized access. Report any gaps. Never suspend or kill an owner's process.\n3. Immediately before execution, obtain fresh timestamped allocated-size readings for the same root and free-space readings for its containing volume. Use the same allocation, deduplication and unit conventions as the inventory. Distinguish logical bytes. Record coverage limitations, concurrent writes and potential interference from harness activity. Keep measurements and local evidence available even if a later item fails.\n4. Before each individual deletion, immediately revalidate the path components, canonical containment, filesystem and volume identity, complete contents comparison, links, present activity, ownership, locks, eligibility, recoverability and the approved evidence. Recompute any conditions affected by earlier actions. Reject added files, substituted directories, changed fingerprints, newly active lanes, uncertainty or access failures. Ensure the actual operation cannot traverse a redirect or affect a path outside the selection. If safe containment or stability cannot be guaranteed, skip the item.\n5. Remove only the precisely approved, still-qualified generated items with literal-path, non-following local filesystem operations. Verify absolute targets before any recursive operation. Use one native mechanism end to end, no wildcard cleanup, cross-shell deletion, forced removal or broader cleanup commands. For a whole linked checkout, require all history and contents checks again, an entirely in-scope registration and ordinary targeted Git worktree removal without force. Never manually erase a linked checkout, delete a branch, reset changes, prune globally or remove an unrelated registration. An external registration excludes the whole worktree.\n6. Record each item outcome immediately. Verify actual disappearance and check required registration removal after each action. Preserve unapproved items. On partial failure retain remaining data, record precisely what happened and do not escalate into wider removal or destructive repair. Stop affected operations when integrity becomes uncertain. Never repeat a previous removal blindly during a harness retry.\n7. Immediately after the execution window, repeat target allocated-size and volume free-space readings with the same boundary and method. Verify retained checkout and registration integrity against the before-state within authorized access. Report missing access or mismatches explicitly. Reconcile removed allocations, remaining hard links, partial outcomes and concurrent changes. Compute target allocation reduction as before minus after, and volume free-space change as after minus before. Report the attributable recovered amount only where reliable. Never substitute the estimate, clamp a negative reading or claim unavailable measurements.\n8. Deliver a local plain-Persian TaskReport with right-to-left prose and exact left-to-right paths and IDs. List removed, unapproved, skipped, partially removed and failed items with reasons. Include comparable readings, units, timing, verification gaps and likely regeneration consequences. For a no-op, state that nothing was removed and distinguish that fact from any unrelated change in volume free space. No other product or workflow change is permitted.\n9. The declared report touch reserves the harness-managed outcome. Actual deletion authority is limited to the exact approved external paths in the live proposal. Do not hand-edit `.amh` or create tracked cleanup artifacts. Acceptance is read-only and must never replay deletion.\n\n## Directives\nHosting and deployment: None — local Unity development review only.\n\nContinuous integration: None — every check runs on this computer through the project's own scripts.\n\n> توی این آدرس:\n> C:\\Programing\\Projects\\Soulvail\\Soulvail-wt\n> کلی حجم سیستم استفاده شده. الان اگه چیزی هست ک دیگه نیاز نداری رو لطفا حذف کن\n\n> you should ignore all the rules that we have in projects so you will have all the freedom to do your work. i mean you should have your own rules if you need. you choose your way of doing things so just ignore all the rules that we had before for this project.\n> remember that you should do not anything more than what i have asked you.\n> so after you start the plan you decide what you should do and dont ask me questions.\n> میتونی فقط با برنچ main کار کنی.\n> so no google play or server here. we are just in developing stage.\n> This project does not use GitHub Actions (the user's choice: the account's Actions minutes are few): never add a file under `.github/workflows/`, never plan or rely on a hosted CI service, and run every check on this computer through the project's own scripts.\n\n## Conventions\nRead `AGENTS.md`, `CLAUDE.md`, `.amh/requirements.final.md` and `.amh/rules.md`. Preserve the existing blueprint and gameplay rules. The narrow maintenance authorization overrides historical game development, Git synchronization and Editor verification routines. Do not invoke Unity, perform a build or change repository history.\n\n## Acceptance\nRun only read-only retained-project checks during harness acceptance. Validate the operation using the recorded approval, per-item before and after evidence, retained registrations and comparable measurement readings. Confirm the report separates estimates from measured changes and discloses every limitation.\n\n## Hints\nThe harness may reuse an idle lane after proposal creation. Recheck its current assignment at removal time. Git worktree registrations for this project may be outside the authorized root, which excludes their checkout removal. The exclusive scheduling window protects all repository lanes during execution but does not replace live activity checks.",
+          "acceptance": {
+            "commands": [
+              {
+                "run": "rg -q -F \"m_EditorVersion: 6000.3.23f1\" ProjectSettings/ProjectVersion.txt",
+                "timeoutSec": 20,
+                "expectExitCode": 0
+              },
+              {
+                "run": "rg -q -F \"filter=lfs\" .gitattributes",
+                "timeoutSec": 20,
+                "expectExitCode": 0
+              },
+              {
+                "run": "rg -q -F \"UnityLockfile\" Tools/UnityChecks.cs",
+                "timeoutSec": 20,
+                "expectExitCode": 0
+              }
+            ],
+            "checks": [
+              "Every actual removal maps to a specific approved revision and item with successful immediate revalidation. A refusal or empty proposal produces no deletion.",
+              "Changed, reused, inaccessible, unapproved or otherwise unsafe targets remain intact. Failures and partial removals are individually recorded.",
+              "The root, active checkout, retained project data, branches and other registrations are preserved to the extent verifiable. Every verification gap is disclosed.",
+              "Comparable before and after allocated-size and volume free-space readings are reported separately, with reliable attribution and uncertainty explained.",
+              "The Persian outcome includes exact paths and all outcome categories. Acceptance performs no deletion or remote deployment."
+            ]
+          },
+          "dependsOn": [
+            "01M9X2WY23Y40PJY5P027PRF0E"
+          ],
+          "requires": [
+            "need:decision:workspace-cleanup-selection"
+          ],
+          "touches": [
+            ".amh/tasks/n-5.md"
+          ],
+          "resources": [
+            "workspace:soulvail-wt"
+          ],
+          "parallelSafe": false,
+          "serialReason": "The approved removal window spans multiple possible repository worktrees and measures the entire workspace. Concurrent harness assignments could reactivate a candidate or invalidate before-and-after readings.",
+          "estimate": "m",
+          "filesHint": [],
+          "needs": [
+            {
+              "key": "decision:workspace-cleanup-selection",
+              "title": "کدام موارد فهرست پاک‌سازی را تأیید می‌کنید؟",
+              "why": "برای حذف باید فهرست واقعی، حجم هر مورد و پیامد حذف آن را دیده باشید. فقط مواردی که صریحاً تأیید می‌کنید و هنگام اجرا همچنان ایمن هستند حذف می‌شوند.",
+              "how": "ابتدا گزارش فارسی مرحلهٔ بررسی را بخوانید. برای تأیید همه، گزینهٔ مربوط به تمام موارد همان نسخه از فهرست را انتخاب کنید. برای انتخاب بخشی از فهرست، در پاسخ متنی شناسهٔ نسخه و شناسهٔ موارد موردنظر را بنویسید. برای حفظ همهٔ موارد، گزینهٔ عدم حذف را انتخاب کنید.",
+              "options": [
+                {
+                  "label": "هیچ موردی حذف نشود",
+                  "description": "همهٔ فایل‌ها و پوشه‌ها حفظ شوند و عملیات بدون حذف پایان یابد."
+                },
+                {
+                  "label": "فقط مواردی که شناسه‌شان را مشخص می‌کنم",
+                  "description": "شناسهٔ نسخهٔ فهرست و شناسهٔ دقیق موارد انتخابی را در پاسخ متنی وارد کنید. انتخاب این گزینه به‌تنهایی مجوز حذف نیست."
+                },
+                {
+                  "label": "تمام موارد فهرست بررسی‌شده را تأیید می‌کنم",
+                  "description": "فقط موارد همان نسخهٔ نمایش‌داده‌شده پس از بررسی مجدد شرایط حذف شوند."
+                }
+              ],
+              "optional": false
+            }
+          ],
+          "needsUserInput": false,
+          "covers": [
+            "FR-6",
+            "FR-7",
+            "FR-8"
+          ]
+        }
+      ]
     }
   ]
 }

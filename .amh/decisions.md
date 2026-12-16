@@ -575,3 +575,71 @@ Context:
 > The harness-owned acceptance commands select the Unity management CLI. Correcting executable selection within this session cannot persist into independent harness verification.
 
 - changed task `01M9WYZBWH2GA1WAQW7B7ED14W` "Verify Axe Master visuals with the pinned Unity Editor": title, specMd, acceptance, dependsOn, touches, resources, parallelSafe, serialReason, estimate, evidence
+
+## 2026-12-15T14:33:25.030Z · decision · Round 2 started: new work
+
+The user's message (verbatim):
+
+> توی این آدرس:
+> C:\Programing\Projects\Soulvail\Soulvail-wt
+> کلی حجم سیستم استفاده شده. الان اگه چیزی هست ک دیگه نیاز نداری رو لطفا حذف کن
+
+An interview about what is new, then a plan of the new work; the technology stays. The earlier round's interview and specification are in `.amh/archive/2026-12-15-round-1`.
+
+## 2026-12-15T14:38:14.508Z · profile · Requirements finalized
+
+Wrote `.amh/requirements.final.md` for the one-time Soulvail workspace cleanup, covering eight mandatory requirements for inventory, preservation, approval, removal and measured results. No cleanup was performed. The final file read-back was declined, so independent verification remains incomplete.
+
+Specification: `.amh/requirements.final.md`.
+
+## 2026-12-15T14:38:14.508Z · answer · R1-Q1 (round 1): Which new Beastmaster specialization do you want me to add? The game documents des…
+
+Question: Which new Beastmaster specialization do you want me to add? The game documents describe two unfinished paths. I recommend Axe Master because your roadmap lists it next.
+
+Answer (verbatim): Axe Master — stronger returning axes, Hurl, Whirling Axes and Axe Storm.
+
+## 2026-12-15T14:38:14.508Z · decision · Round 2 scope
+
+Treated the completed Axe Master feature as historical context and limited this round to cleanup of the specified Soulvail-wt directory.
+
+## 2026-12-15T14:38:14.508Z · decision · Branch baseline
+
+Applied the owner's latest instruction establishing main as the sole baseline.
+
+## 2026-12-15T14:38:14.508Z · decision · Deletion approval
+
+Required explicit approval of the itemized removal proposal despite the earlier general permission for game development.
+
+## 2026-12-15T14:38:14.508Z · decision · Historical evidence
+
+The December 14 archive lacked the requested history files. Used the cleanup interview, available plan and task reports without treating historical worktrees as verified removal candidates.
+
+## 2026-12-15T14:38:14.508Z · assumption · One-time cleanup
+
+No minimum recovery target or recurring cleanup utility is required. Retaining everything is acceptable if nothing qualifies.
+
+## 2026-12-15T14:38:14.508Z · assumption · Live inventory
+
+Execution requires authorized access to the named sibling directory. Its current contents, sizes and potential savings remain unknown.
+
+## 2026-12-15T14:49:57.016Z · plan_revision · Round 2 planned (new work)
+
+Round 2 is a one-time local maintenance operation. The archived progress records 55 completed tasks and an earlier build that exhausted disk space, but neither establishes current disk usage or disposability. The inspected code checkout contains a .git pointer to C:/Programing/Projects/Soulvail/Soulvail/.git/worktrees/code, outside the authorized cleanup boundary. Shared registrations must therefore be treated conservatively and never followed or modified outside scope. Previous Unity verification also produced evidence under ignored Library and Logs directories. Separate the live inventory, independent artifact and worktree assessments, proposal, and authorized execution. Use harness-managed TaskReports for local handoffs, with no new repository utility, gameplay changes or blueprint attribution. Report touches use the new task identifiers as logical reservations for harness-generated reports, never as instructions to edit .amh manually. Actual external removal paths can only be established by the approved live proposal. All tasks are local infrastructure maintenance, consistent with the approved hosting choice of None. No deployment task or environment requirement applies. The planning session is read-only. Its attempted acceptance-command probe was declined, so those checks remain to be verified during execution.
+
+The user's message:
+
+> توی این آدرس:
+> C:\Programing\Projects\Soulvail\Soulvail-wt
+> کلی حجم سیستم استفاده شده. الان اگه چیزی هست ک دیگه نیاز نداری رو لطفا حذف کن
+
+- added phase `01M9X2WY23Y40PJY5P027PRF09` "بررسی فضای اشغال‌شده و تهیهٔ فهرست پیشنهادی حذف"
+- added phase `01M9X2WY23Y40PJY5P027PRF0A` "پاک‌سازی تأییدشده و اندازه‌گیری فضای آزادشده"
+- added task `01M9X2WY23Y40PJY5P027PRF0B` "Measure the authorized workspace and establish its safety boundary"
+- added task `01M9X2WY23Y40PJY5P027PRF0C` "Verify disposable Unity artifacts and their regeneration costs"
+- added task `01M9X2WY23Y40PJY5P027PRF0D` "Verify linked worktrees and independent preservation of their history"
+- added task `01M9X2WY23Y40PJY5P027PRF0E` "Prepare the itemized Persian cleanup proposal"
+- added task `01M9X2WY23Y40PJY5P027PRF0F` "Apply the approved local cleanup and report measured savings"
+
+## 2026-12-15T14:52:08.017Z · decision · Plan approved
+
+7 phase(s), 60 task(s); approved by the user.

@@ -1,17 +1,19 @@
 # Progress — Soulvail
 
-Written by Auto Meta Harness after every task (2026-12-15T13:51:04.075Z); do not edit. The Auto Meta Harness database is the source of truth.
+Written by Auto Meta Harness after every task (2026-12-15T14:49:55.696Z); do not edit. The Auto Meta Harness database is the source of truth.
 
 ## Current phase
 
-Every phase is finished.
-Overall 67.6% accepted, 100% built (117 accepted and 173 built of 173 weight); tasks: 55 done.
+Phase 6 · بررسی فضای اشغال‌شده و تهیهٔ فهرست پیشنهادی حذف — اندازه‌گیری مصرف واقعی فضای پوشهٔ مشخص‌شده، شناسایی موارد قابل بازسازی و بررسی ایمنی نسخه‌های کاری بدون تغییر محتویات پروژه.
+Overall 90.6% accepted, 90.6% built (173 accepted and 173 built of 191 weight); tasks: 55 done, 4 pending, 1 waiting for environment.
 
 1. Establish the playable campaign and Editor baseline — 100% (done)
 2. Improve returning throws and ranked skill inspection — 100% (done)
 3. Make all six Axe Master skills playable — 100% (done)
-4. Complete combat controls and visual feedback — 0% (in progress)
-5. Verify continuation, balance and campaign completion — 0% (pr open)
+4. Complete combat controls and visual feedback — 100% (done)
+5. Verify continuation, balance and campaign completion — 100% (done)
+6. بررسی فضای اشغال‌شده و تهیهٔ فهرست پیشنهادی حذف — 0% (pending)
+7. پاک‌سازی تأییدشده و اندازه‌گیری فضای آزادشده — 0% (pending)
 
 ## Recently completed
 
@@ -28,7 +30,7 @@ Overall 67.6% accepted, 100% built (117 accepted and 173 built of 173 weight); t
 
 ## Next tasks
 
-- nothing can start now
+- Measure the authorized workspace and establish its safety boundary (`infra`)
 
 ## How to run and test
 
@@ -80,8 +82,8 @@ No task has said yet how to start the product for the user to look at: the first
 
 ## Waiting for an environment
 
-- none
+- Apply the approved local cleanup and report measured savings needs the user: کدام موارد فهرست پاک‌سازی را تأیید می‌کنید؟
 
 ## Needed from the user
 
-- nothing
+- کدام موارد فهرست پاک‌سازی را تأیید می‌کنید؟ (`decision:workspace-cleanup-selection`): برای حذف باید فهرست واقعی، حجم هر مورد و پیامد حذف آن را دیده باشید. فقط مواردی که صریحاً تأیید می‌کنید و هنگام اجرا همچنان ایمن هستند حذف می‌شوند.

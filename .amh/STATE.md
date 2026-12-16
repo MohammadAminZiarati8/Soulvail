@@ -1,17 +1,17 @@
 # Project state — Soulvail
 
-Written by Auto Meta Harness at 2026-12-15T13:54:15.988Z on every state change; do not edit.
+Written by Auto Meta Harness at 2026-12-16T18:59:36.214Z on every state change; do not edit.
 
-- Status: running · 84.4% accepted, 100% built (146 accepted and 173 built of 173 weight)
-- Tasks: 55 done
-- Current phase: every phase is finished
+- Status: ready_to_run · 90.6% accepted, 90.6% built (173 accepted and 173 built of 191 weight)
+- Tasks: 55 done, 4 pending, 1 waiting for environment
+- Current phase: 6 · بررسی فضای اشغال‌شده و تهیهٔ فهرست پیشنهادی حذف (0%)
 - Active phases: none
 - Departures from a rule: 3 in 3 task(s), 1 from a rule stated as a must (each task file's report names them)
 
 ## Team
 
 - ChatGPT: available
-- ChatGPT 6: away — ChatGPT 6 is refused by its provider for now (Selected model is at capacity. Please try a different model.); back at 2026-12-15T13:58:13.795Z
+- ChatGPT 6: available
 - ChatGPT 7: available
 - ChatGPT 8: available
 - ChatGPT 9: available
@@ -38,12 +38,12 @@ Written by Auto Meta Harness at 2026-12-15T13:54:15.988Z on every state change; 
 
 ## Next up
 
-- nothing can start now
+- Measure the authorized workspace and establish its safety boundary (`01M9X2WY23Y40PJY5P027PRF0B`)
 
 ## Blockers
 
-- pull_request: Phase 5 (Verify continuation, balance and campaign completion): pull request https://github.com/MohammadAminZiarati8/Soulvail/pull/211 merges by itself once its checks pass on this computer (GitHub's checks are turned off in Settings); nobody needs to merge it by hand
+- user_need: Auto Meta Harness needs from you: کدام موارد فهرست پاک‌سازی را تأیید می‌کنید؟
 
 ## Budget
 
-ChatGPT 596.6M tokens this week, 5h 9% · week 86%
+ChatGPT 599.4M tokens this week, 5h 0% (stale) · week 29% (stale)

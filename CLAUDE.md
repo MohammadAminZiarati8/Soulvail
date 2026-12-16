@@ -36,6 +36,15 @@ Precedence, highest first: the user's words (per topic and for every topic), the
 > so after you start the plan you decide what you should do and dont ask me questions.
 > میتونی فقط با برنچ main کار کنی.
 
+## Token use and quality
+
+For all Soulvail work, including art and animation, minimize total token and account usage. **Quality takes priority.** Preserve the full requested scope, required reading, testing, visual review and corrections.
+
+- Break work into the smallest steps with a useful, verifiable result. Focus on one at a time and continue through the requested scope. Reuse the session and shared context across steps.
+- Search narrowly. Read relevant sections and reuse findings unless something changed or needs verification. Keep updates brief. For long work, record decisions, results and the next step in the designated progress file.
+- Use local scripts for repetitive work and measurements. Summarize large outputs, retaining failures and details needed for diagnosis. Avoid duplicate analysis and unnecessary delegation.
+- During iteration, run focused checks and regenerate affected outputs. Use previews and contact sheets for early review. Inspect final work at the fidelity needed to judge it and complete all required checks before delivery.
+
 ## Release scope
 
 > i want you to add a new class to our beastmaster character.

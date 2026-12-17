@@ -31,6 +31,9 @@ internal sealed class BondState
     private readonly IDomainEvents _events;
     private readonly ContentId _fenrir = new("hound.fenrir");
     private DeepBond _growth;
+    private ApexForm _apex;
+    private readonly Stat _apexDuration = new(0f);
+    private readonly Stat _coneRadius = new(0f);
     private LastStand _lastStand;
     private readonly Stat _immunitySeconds = new(0f);
     private int _standsUsed;
@@ -65,8 +68,10 @@ internal sealed class BondState
     // The pack inherits level and ordinary stat changes, never the lead's independent multiplier.
     public bool UpdatingGrowth { get; private set; }
     public bool HasGrowth => _growth != null;
-    public float SharedMaxHp => _lead.MaxHp.Value / (1f + (_growth?.HpBonus ?? 0f));
-    public float SharedDamage => _lead.ContactDamage.Value / (1f + (_growth?.DamageBonus ?? 0f));
+    public float SharedMaxHp => _lead.MaxHp.Value / (1f + (_growth?.HpBonus ?? 0f)) / (1f + (_apex?.HpBonus ?? 0f));
+    public float SharedDamage => _lead.ContactDamage.Value / (1f + (_growth?.DamageBonus ?? 0f)) / (1f + (_apex?.DamageBonus ?? 0f));
+    public float ConeRadius => _apex == null ? 0f : _coneRadius.Value;
+    public bool ResistsStunAndKnockdown(float now) => _apex != null && now < ApexUntil;
 
     public bool HasLastStand => _lastStand != null;
     public bool Retreating { get; private set; }
@@ -149,10 +154,10 @@ internal sealed class BondState
         return new BondReading(BaseFormId, active ? _fenrir : BaseFormId, active ? ApexUntil - now : 0f, LastExit);
     }
 
-    public bool TryBeginApex(float now, float seconds)
+    public bool TryBeginApex(float now, float seconds, ApexForm cast = null)
     {
         float until = now + seconds;
-        if (_lead.State == PetState.Fallen || !(now >= 0f) || !(until > now) || float.IsInfinity(until))
+        if (_lead.State == PetState.Fallen || _lead.Health.IsDead || !(now >= 0f) || !(until > now) || float.IsInfinity(until))
         {
             return false;
         }
@@ -163,8 +168,29 @@ internal sealed class BondState
             return false;
         }
 
-        ApexUntil = until;
+        _apexDuration.Base = seconds;
+        ApexUntil = now + _apexDuration.Value;
         LastExit = ApexExitReason.None;
+        if (cast != null)
+        {
+            _apex = cast;
+            _coneRadius.Base = cast.ConeRadius;
+            float previous = _lead.MaxHp.Value;
+            UpdatingGrowth = true;
+            try
+            {
+                _lead.MaxHp.Add(new Modifier(ModifierKind.PercentMult, cast.HpBonus, cast));
+                if (cast.DamageBonus > 0f)
+                {
+                    _lead.ContactDamage.Add(new Modifier(ModifierKind.PercentMult, cast.DamageBonus, cast));
+                }
+                _lead.Health.Heal(_lead.MaxHp.Value - previous);
+            }
+            finally
+            {
+                UpdatingGrowth = false;
+            }
+        }
         _events.Publish(new HoundFormChanged(_lead.Id, BaseFormId, _fenrir));
         return true;
     }
@@ -186,6 +212,21 @@ internal sealed class BondState
 
         ApexUntil = 0f;
         LastExit = reason;
+        if (_apex != null)
+        {
+            UpdatingGrowth = true;
+            try
+            {
+                // Health follows the new maximum. Never synthesize a hit or heal on exit.
+                _lead.MaxHp.RemoveAll(_apex);
+                _lead.ContactDamage.RemoveAll(_apex);
+                _apex = null;
+            }
+            finally
+            {
+                UpdatingGrowth = false;
+            }
+        }
         _events.Publish(new HoundFormChanged(_lead.Id, _fenrir, BaseFormId, reason));
     }
 }

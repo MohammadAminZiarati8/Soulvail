@@ -707,6 +707,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         effects.Register<Pounce>(new PounceHandler(pets, enemies, combat, _clock));
         effects.Register<Challenge>(new ChallengeHandler(pets, enemies, _clock));
         effects.Register<Maul>(new MaulHandler(pets, enemies, combat, _clock));
+        effects.Register<ApexForm>(new ApexFormHandler(pets, _clock, enemies));
         effects.Register<DeepBond>(new DeepBondHandler(pets));
         effects.Register<SharedBlood>(new SharedBloodHandler(pets));
         effects.Register<LastStand>(new LastStandHandler(pets));
@@ -1986,7 +1987,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
     {
         RequireRunning(nameof(MovementSkill));
 
-        if (!State.Combat.IsHeld && !State.Motor.IsHeld)
+        if (!State.Combat.IsHeld && !State.Motor.IsHeld && State.Pets?.EnteringApex != true)
         {
             State.Combat.RequestMovementSkill(State.Time, State.Pets);
         }

@@ -9,6 +9,7 @@ public sealed class ChallengeHandler : IEffectHandler<Challenge>, IEffectCastGua
     private readonly PetSystem _pets;
     private readonly EnemySystem _enemies;
     private readonly SimulatedClock _clock;
+    private Challenge _learned;
 
     public ChallengeHandler(PetSystem pets, EnemySystem enemies, SimulatedClock clock)
     {
@@ -17,13 +18,21 @@ public sealed class ChallengeHandler : IEffectHandler<Challenge>, IEffectCastGua
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
     }
 
-    public bool CanCast(Challenge effect) => effect != null && _pets != null && _pets.CanChallenge(_clock.Now);
+    public bool CanCast(Challenge effect) => effect != null && !effect.IsUpgrade && _pets != null && _pets.CanChallenge(_clock.Now);
 
     public void Apply(Challenge effect, object source)
     {
-        if (CanCast(effect))
+        if (effect is { IsUpgrade: true })
         {
-            _pets.BeginChallenge(effect, _clock.Now, _enemies);
+            if (_learned == null || effect.Rank > _learned.Rank)
+            {
+                _learned = effect;
+            }
+        }
+        else if (CanCast(effect))
+        {
+            Challenge cast = _learned != null && _learned.Rank > effect.Rank ? _learned : effect;
+            _pets.BeginChallenge(cast, _clock.Now, _enemies);
         }
     }
 

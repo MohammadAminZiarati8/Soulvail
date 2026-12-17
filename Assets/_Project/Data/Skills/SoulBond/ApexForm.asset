@@ -19,9 +19,8 @@ MonoBehaviour:
   _effects: []
   _cooldown: 30
   _trigger:
-  - _field: 0
-    _comparison: 0
-    _threshold: 0
+  - _bond: 3
+    _triggerKey: trigger.apexOpportunity.atLeast
   _onCast:
   - {fileID: 11400000, guid: e2f7a612eaf2fb57cd051f2a85e9da4e, type: 2}
   _parent: {fileID: 0}

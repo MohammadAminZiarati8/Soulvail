@@ -926,6 +926,14 @@ public sealed class ContentValidationTests
     {
         var problems = new List<string>();
         var authored = 0;
+        // RunSession calls PetSystem.RefreshBondTriggers before SkillRunner.Tick.
+        // BondReadings takes the ready bite and samples both centres from the same registry.
+        BondTrigger[] writtenBond =
+        {
+            BondTrigger.MarkedBiteReady,
+            BondTrigger.EnemiesWithin3mOfOwner,
+            BondTrigger.ApexOpportunity
+        };
 
         foreach (string path in PathsOf<SkillDefinition>())
         {
@@ -949,8 +957,17 @@ public sealed class ContentValidationTests
 
             for (int i = 0; i < clauses.Count; i++)
             {
-                TriggerField field = clauses[i].Field;
                 authored++;
+                if (clauses[i].Bond != BondTrigger.None)
+                {
+                    if (Array.IndexOf(writtenBond, clauses[i].Bond) < 0)
+                    {
+                        problems.Add($"{path}: no writer for {nameof(BondTrigger)}.{clauses[i].Bond}.");
+                    }
+                    continue;
+                }
+
+                TriggerField field = clauses[i].Field;
 
                 if (Array.IndexOf(Written, field) >= 0)
                 {
@@ -1571,6 +1588,14 @@ public sealed class ContentValidationTests
 
             yield return new AuthoredKey(path, "the name key", spec.NameKey);
             yield return new AuthoredKey(path, "the description key", spec.DescriptionKey);
+
+            if (spec.Active != null)
+            {
+                foreach (TriggerClause clause in spec.Active.Trigger.Clauses)
+                {
+                    yield return new AuthoredKey(path, "the auto condition key", TriggerText.KeyFor(clause));
+                }
+            }
 
             // A Pact's own description (M6-05a rule 4) — the one line M6-05b's card reads.
             if (spec.HasPact)

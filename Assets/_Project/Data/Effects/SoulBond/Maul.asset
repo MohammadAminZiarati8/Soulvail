@@ -13,6 +13,5 @@ MonoBehaviour:
   m_Name: Maul
   m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Authoring.MaulDefinition
   _rank: 1
-  _triggerKey: trigger.markedBiteReady.atLeast
   _active: {fileID: 0}
   _cooldownOnly: 0

@@ -42,6 +42,8 @@ public sealed class ApexFormHandler : IEffectHandler<ApexForm>, IEffectCastGuard
         }
         else if (CanCast(effect))
         {
+            // The root owns mounted tuning even when a learned rank supplies the form's bonuses.
+            _pets.Ride.Configure(effect);
             _pets.BeginApex(Cast(effect), _clock.Now, _enemies?.Registry);
         }
     }

@@ -19,9 +19,8 @@ MonoBehaviour:
   _effects: []
   _cooldown: 10
   _trigger:
-  - _field: 0
-    _comparison: 0
-    _threshold: 0
+  - _bond: 1
+    _triggerKey: trigger.markedBiteReady.atLeast
   _onCast:
   - {fileID: 11400000, guid: 23e67b2a0d1198b4860194997c29d45a, type: 2}
   _parent: {fileID: 0}

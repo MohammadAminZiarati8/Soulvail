@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using Soulvail.Core.Combat;
+using Soulvail.Core.Effects;
 using Soulvail.Core.Events;
 using Soulvail.Core.Ports;
 
@@ -53,6 +54,14 @@ public sealed class RideState
     public bool Dashing => _remaining > 0f;
     internal float SeatRadius => _seatRadius.Value;
     internal float Cooldown(float now) => Math.Clamp((_readyAt - now) / _dashCooldown.Value, 0f, 1f);
+
+    internal void Configure(ApexForm root)
+    {
+        _lead.Stats.RampageBonus.Base = root.RampageBonus;
+        _dashDistance.Base = root.DashDistance;
+        _dashSeconds.Base = root.DashSeconds;
+        _dashCooldown.Base = root.DashCooldown;
+    }
 
     internal void Change(RidePhase next)
     {

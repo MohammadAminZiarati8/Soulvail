@@ -13,6 +13,5 @@ MonoBehaviour:
   m_Name: Challenge
   m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Authoring.ChallengeDefinition
   _rank: 1
-  _triggerKey: trigger.enemiesWithin3mOfOwner.atLeast
   _active: {fileID: 0}
   _cooldownOnly: 0

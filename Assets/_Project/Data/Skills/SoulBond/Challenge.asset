@@ -19,9 +19,8 @@ MonoBehaviour:
   _effects: []
   _cooldown: 14
   _trigger:
-  - _field: 0
-    _comparison: 0
-    _threshold: 0
+  - _bond: 2
+    _triggerKey: trigger.enemiesWithin3mOfOwner.atLeast
   _onCast:
   - {fileID: 11400000, guid: 4d0f6a27bd8cab0086965d897cb51443, type: 2}
   _parent: {fileID: 0}

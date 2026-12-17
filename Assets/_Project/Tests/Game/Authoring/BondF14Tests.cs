@@ -10,7 +10,9 @@ using Soulvail.Core.Effects;
 using Soulvail.Core.Events;
 using Soulvail.Core.Run;
 using Soulvail.Core.Save;
+using Soulvail.Game.Adapters;
 using Soulvail.Game.Authoring;
+using Soulvail.Game.Controls;
 using Soulvail.Tests.Core.Fakes;
 using UnityEditor;
 using VContainer;
@@ -22,6 +24,7 @@ namespace Soulvail.Tests.Game.Authoring;
 public sealed class BondF14Tests
 {
     private const float Epsilon = 0.0001f;
+    private readonly ContentId _boss = new("boss.test");
     private readonly ContentId _foe = new("enemy.test");
     private readonly string[] _files = { "DeepBond", "Maul", "SharedBlood", "Challenge", "LastStand", "ApexForm" };
     private readonly string[] _slugs = { "deep-bond", "maul", "shared-blood", "challenge", "last-stand", "apex-form" };
@@ -37,6 +40,7 @@ public sealed class BondF14Tests
     private RecordingEvents _events;
     private EffectRegistry _effects;
     private SkillRunner _runner;
+    private SimulatedClock _clock;
     private PetAgent Lead => _pets.Pets[0];
 
     [OneTimeSetUp]
@@ -66,7 +70,8 @@ public sealed class BondF14Tests
         SkillTreeSpec tree = live.Trees.Single(t => t.CharacterId == hero.Id);
         var target = new EnemySpec(_foe, new LocKey("enemy.test"), 100f, 2f, 1, 4, 5f, false,
             8f, 1.2f, 0.4f, 0.6f, 30f, EnemyBehaviourKind.Chaser, isLight: true);
-        _catalog = new ContentCatalog(new[] { _hero }, new[] { target }, modes: new[] { _mode },
+        var boss = new BossSpec(_boss, _foe, new[] { new BossPhaseSpec(1f), new BossPhaseSpec(0.5f) }, 1f);
+        _catalog = new ContentCatalog(new[] { _hero }, new[] { target }, modes: new[] { _mode }, bosses: new[] { boss },
             skills: live.Skills.Concat(ranks).ToArray(), trees: new[] { tree }, paths: new[] { _path });
     }
 
@@ -205,7 +210,7 @@ public sealed class BondF14Tests
     {
         _events = new RecordingEvents();
         var intents = new RecordingIntents();
-        var clock = new SimulatedClock();
+        _clock = new SimulatedClock();
         _pets = new PetSystem(_hero.Pet, _events, intents);
         _pets.SpawnBeside(Vector3.Zero, 0f);
         _combat = new PlayerCombat(_hero, _events, intents, 16);
@@ -215,9 +220,9 @@ public sealed class BondF14Tests
         _effects.Register<DeepBond>(new DeepBondHandler(_pets));
         _effects.Register<SharedBlood>(new SharedBloodHandler(_pets));
         _effects.Register<LastStand>(new LastStandHandler(_pets));
-        _effects.Register<Maul>(new MaulHandler(_pets, _enemies, _combat, clock));
-        _effects.Register<Challenge>(new ChallengeHandler(_pets, _enemies, clock));
-        _effects.Register<ApexForm>(new ApexFormHandler(_pets, clock, _enemies));
+        _effects.Register<Maul>(new MaulHandler(_pets, _enemies, _combat, _clock));
+        _effects.Register<Challenge>(new ChallengeHandler(_pets, _enemies, _clock));
+        _effects.Register<ApexForm>(new ApexFormHandler(_pets, _clock, _enemies));
         _effects.Register<ModifySkillCooldown>(new ModifySkillCooldownHandler(_runner));
     }
 
@@ -299,12 +304,19 @@ public sealed class BondF14Tests
         SkillSpec spec = Skill(3, rank);
         var roar = (Challenge)(rank == 1 ? spec.Active.OnCast[0] : spec.Effects[0]);
         Assert.That(roar.CooldownSeconds, Is.EqualTo(cooldown));
-        _effects.Apply(roar, spec);
+        Learn(3, rank);
+        Assert.That(_events.Count<ChallengeChanged>(), Is.Zero);
+        Assert.That(_runner.CastNow(Skill(3).Id, 0f), Is.True);
+        Assert.That(_events.Single<SkillCast>().Cooldown, Is.EqualTo(cooldown));
         ChallengeChanged change = _events.Single<ChallengeChanged>();
         Assert.That(change.TargetCount, Is.EqualTo(1));
         Assert.That(change.Until, Is.EqualTo(duration));
         Assert.That(_pets.ApplyDamage(Lead.Id, 10f, duration - Epsilon, 1).Applied, Is.EqualTo(6f).Within(Epsilon));
         Assert.That(_pets.ApplyDamage(Lead.Id, 10f, duration, 1).Applied, Is.EqualTo(10f));
+        _clock.Now = cooldown - Epsilon;
+        Assert.That(_runner.CastNow(Skill(3).Id, _clock.Now), Is.False);
+        _clock.Now = cooldown;
+        Assert.That(_runner.CastNow(Skill(3).Id, _clock.Now), Is.True);
     }
 
     [TestCase(1, 1.5f, 1)]
@@ -357,13 +369,62 @@ public sealed class BondF14Tests
         Assert.That(apex.DashSeconds, Is.EqualTo(0.2f));
         Assert.That(apex.DashCooldown, Is.EqualTo(3f));
         Learn(5, 1);
+        CheckRide(apex, 7f);
+    }
+
+    [TestCase(-0.1f, 3f, 0.2f, 3f)]
+    [TestCase(0.5f, 0f, 0.2f, 3f)]
+    [TestCase(0.5f, 3f, 0f, 3f)]
+    [TestCase(0.5f, 3f, 0.2f, 0f)]
+    [TestCase(0.5f, 3f, float.NaN, 3f)]
+    public void InvalidRideTuningIsRejected(float bonus, float distance, float duration, float cooldown)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ApexForm(1, bonus, distance, duration, cooldown));
+    }
+
+    [TestCase(1)]
+    [TestCase(2)]
+    [TestCase(3)]
+    public void MountedAttackAndDashUseTheRootAssetEvenAfterUpgrades(int rank)
+    {
+        Combat();
+        var apex = UnityEngine.Object.Instantiate(Load<ApexFormDefinition>("Data/Effects/SoulBond/ApexForm.asset"));
+        var root = UnityEngine.Object.Instantiate(_asset.Skills[5].Ranks[0]);
+        try
+        {
+            using var tuning = new SerializedObject(apex);
+            tuning.FindProperty("_rampageBonus").floatValue = 0.75f;
+            tuning.FindProperty("_dashDistance").floatValue = 4.5f;
+            tuning.FindProperty("_dashSeconds").floatValue = 0.5f;
+            tuning.FindProperty("_dashCooldown").floatValue = 2f;
+            tuning.ApplyModifiedPropertiesWithoutUndo();
+            using var skill = new SerializedObject(root);
+            skill.FindProperty("_onCast").GetArrayElementAtIndex(0).objectReferenceValue = apex;
+            skill.ApplyModifiedPropertiesWithoutUndo();
+            _runner.Add(root.ToSpec());
+            for (int r = 2; r <= rank; r++)
+            {
+                SkillSpec upgrade = Skill(5, r);
+                _effects.Apply(upgrade.Effects.Single(), upgrade);
+            }
+            CheckRide(apex, rank == 3 ? 9.1f : 7f);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+            UnityEngine.Object.DestroyImmediate(apex);
+        }
+    }
+
+    private void CheckRide(ApexFormDefinition apex, float bite)
+    {
         Assert.That(_runner.CastNow(Skill(5).Id, 0f), Is.True);
         Assert.That(_pets.SetRide(true, 0f), Is.True);
         _pets.Tick(0.1f, 0.1f, default, _enemies, _combat);
         Assert.That(_pets.Ride.Mounted, Is.True);
         EnemyAgent enemy = Target();
         _pets.Tick(0.9f, 1f, default, _enemies, _combat);
-        Assert.That(100f - enemy.Health.Current, Is.EqualTo(7f * (1f + apex.RampageBonus)).Within(Epsilon));
+        Assert.That(100f - enemy.Health.Current, Is.EqualTo(bite * (1f + apex.RampageBonus)).Within(Epsilon));
 
         var motor = new PlayerMotor(_hero.Movement, Vector3.UnitZ);
         RideState ride = _pets.Ride;
@@ -372,6 +433,7 @@ public sealed class BondF14Tests
         motor.TickMounted(half, 1f, Vector2.UnitX, ride);
         Assert.That(ride.Dashing, Is.True);
         float distance = motor.Velocity.X * half;
+        Assert.That(distance, Is.EqualTo(apex.DashDistance / 2f).Within(Epsilon));
         motor.TickMounted(half, 1f + half, Vector2.UnitX, ride);
         Assert.That(ride.Dashing, Is.False);
         Assert.That(distance + motor.Velocity.X * half, Is.EqualTo(apex.DashDistance).Within(Epsilon));
@@ -385,12 +447,173 @@ public sealed class BondF14Tests
     }
 
     [Test]
+    public void UpgradesDuringRoarLeaveItsDeadlineAndTargetsAlone()
+    {
+        Combat();
+        Learn(3, 1);
+        Target(4f);
+        Target(5f);
+        Assert.That(_runner.CastNow(Skill(3).Id, 0f), Is.True);
+        Assert.That(_events.Single<ChallengeChanged>().TargetCount, Is.EqualTo(1));
+        _clock.Now = 2f;
+        for (int rank = 2; rank <= 3; rank++)
+        {
+            SkillSpec upgrade = Skill(3, rank);
+            foreach (IEffect effect in upgrade.Effects)
+            {
+                _effects.Apply(effect, upgrade);
+            }
+            Assert.That(_events.Count<ChallengeChanged>(), Is.EqualTo(1));
+        }
+        Assert.That(_pets.ApplyDamage(Lead.Id, 10f, 3f - Epsilon, 1).Applied, Is.EqualTo(6f).Within(Epsilon));
+        Assert.That(_pets.ApplyDamage(Lead.Id, 10f, 3f, 1).Applied, Is.EqualTo(10f));
+        Assert.That(_events.Of<ChallengeChanged>().Last().Active, Is.False);
+        _clock.Now = 14f;
+        Assert.That(_runner.CastNow(Skill(3).Id, _clock.Now), Is.True);
+        ChallengeChanged next = _events.Of<ChallengeChanged>().Last();
+        Assert.That(next.TargetCount, Is.EqualTo(2));
+        Assert.That(next.Until, Is.EqualTo(18f));
+        Assert.That(_events.Of<SkillCast>().Last().Cooldown, Is.EqualTo(11f));
+    }
+
+    private void AutoTick(float now)
+    {
+        _clock.Now = now;
+        _pets.RefreshBondTriggers(_combat.Blackboard, now, _enemies.Registry, 0);
+        _runner.Tick(0f, now);
+    }
+
+    [Test]
+    public void AutoMaulWaitsForBothMarkAndBite()
+    {
+        Combat();
+        Learn(1, 1);
+        EnemyAgent target = Target();
+        AutoTick(0f);
+        Assert.That(_events.Count<SkillCast>(), Is.Zero);
+        _pets.Tick(0f, 0f, default, _enemies, _combat);
+        Assert.That(Lead.NextBiteAt, Is.EqualTo(1f));
+        _enemies.Mark(target.Id, 4f);
+        AutoTick(1f - Epsilon);
+        Assert.That(_events.Count<SkillCast>(), Is.Zero);
+        AutoTick(1f);
+        Assert.That(_events.Single<SkillCast>().WasAuto, Is.True);
+        _pets.Tick(0.6f, 1.6f, default, _enemies, _combat);
+        Assert.That(_events.Count<MaulHit>(), Is.EqualTo(3));
+    }
+
+    [Test]
+    public void AutoChallengeCountsFromTheOwner()
+    {
+        Combat();
+        Learn(3, 1);
+        _pets.SpawnBeside(Vector3.UnitX * 10f, 0f);
+        Target();
+        Target(2f);
+        _enemies.Spawn(_foe, Vector3.UnitX * (3f + Epsilon));
+        _enemies.Spawn(_foe, Vector3.UnitX * 3f);
+        AutoTick(0f);
+        Assert.That(_events.Count<SkillCast>(), Is.Zero);
+        _enemies.Spawn(_foe, -Vector3.UnitX * 3f);
+        AutoTick(0f);
+        Assert.That(_events.Single<SkillCast>().WasAuto, Is.True);
+        Assert.That(_events.Single<ChallengeChanged>().TargetCount, Is.EqualTo(2));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void AutoApexCountsFromTheHound(bool boss)
+    {
+        Combat();
+        Learn(5, 1);
+        _pets.SpawnBeside(Vector3.UnitX * 12f, 0f);
+        if (boss)
+        {
+            _enemies.SpawnBoss(_boss, Lead.Position + Vector3.UnitX * (8f + Epsilon));
+        }
+        else
+        {
+            Target();
+            Target(2f);
+            Target(8f + Epsilon);
+        }
+        AutoTick(0f);
+        Assert.That(_events.Count<SkillCast>(), Is.Zero);
+        if (boss)
+        {
+            _enemies.SpawnBoss(_boss, Lead.Position + Vector3.UnitX * 8f);
+        }
+        else
+        {
+            Target(8f);
+        }
+        AutoTick(0f);
+        Assert.That(_events.Single<SkillCast>().WasAuto, Is.True);
+        Assert.That(_pets.ReadPose(Lead.Id, 0f).Bond.ApexRemaining, Is.EqualTo(8f));
+    }
+
+    [Test]
+    public void BothTablesCoverThePathEveryRankAndAllThreeConditions()
+    {
+        var english = Load<LocalizationTable>("Data/Localisation/English.asset").ToDictionary();
+        var pseudo = Load<LocalizationTable>("Data/Localisation/Pseudo.asset").ToDictionary();
+        var keys = new HashSet<LocKey>();
+        void Check(LocKey key)
+        {
+            Assert.That(keys.Add(key), Is.True, key.Key);
+            Assert.That(string.IsNullOrWhiteSpace(english[key]), Is.False, key.Key);
+            Assert.That(pseudo[key], Is.EqualTo(LocalisationSweepTests.Pseudolocalise(english[key])), key.Key);
+        }
+
+        Check(_path.NameKey);
+        Check(_path.DescriptionKey);
+        foreach (SkillSpec spec in _asset.Skills.SelectMany(s => s.Ranks).Select(r => r.ToSpec()))
+        {
+            Check(spec.NameKey);
+            Check(spec.DescriptionKey);
+            if (spec.Kind == SkillKind.Active)
+            {
+                Check(TriggerText.KeyFor(spec.Active.Trigger.Clauses.Single()));
+            }
+        }
+        Assert.That(keys.Count, Is.EqualTo(45));
+    }
+
+    [TestCase(1, "Bite ready against a Marked target")]
+    [TestCase(3, "At least 2 enemies within 3 m of you")]
+    [TestCase(5, "At least 3 enemies or a boss within 8 m of your Hound")]
+    public void RowShowsTheWholeConditionWithoutAnExtraThreshold(int slot, string expected)
+    {
+        var go = new UnityEngine.GameObject("Skill", typeof(UnityEngine.RectTransform));
+        try
+        {
+            var label = go.AddComponent<TMPro.TextMeshProUGUI>();
+            var row = go.AddComponent<SkillRow>();
+            using var data = new SerializedObject(row);
+            data.FindProperty("_trigger").objectReferenceValue = label;
+            data.ApplyModifiedPropertiesWithoutUndo();
+            var english = Load<LocalizationTable>("Data/Localisation/English.asset");
+            var pseudo = Load<LocalizationTable>("Data/Localisation/Pseudo.asset");
+            var localizer = new TableLocalizer(new[] { english, pseudo }, string.Empty);
+            row.Show(Skill(slot), 10f, true, 0, localizer, (_, _) => { });
+            Assert.That(label.text, Is.EqualTo(expected));
+            localizer.SetLocale(LocalisationSweepTests.PseudoLocale);
+            row.Show(Skill(slot), 10f, true, 0, localizer, (_, _) => { });
+            Assert.That(label.text, Is.EqualTo(LocalisationSweepTests.Pseudolocalise(expected)));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(go);
+        }
+    }
+
+    [Test]
     public void BondConditionsReadTheActualBlackboard()
     {
         Combat();
-        TriggerClause bite = Load<MaulDefinition>("Data/Effects/SoulBond/Maul.asset").ToTrigger();
-        TriggerClause roar = Load<ChallengeDefinition>("Data/Effects/SoulBond/Challenge.asset").ToTrigger();
-        TriggerClause apex = Load<ApexFormDefinition>("Data/Effects/SoulBond/ApexForm.asset").ToTrigger();
+        TriggerClause bite = Skill(1).Active.Trigger.Clauses.Single();
+        TriggerClause roar = Skill(3).Active.Trigger.Clauses.Single();
+        TriggerClause apex = Skill(5).Active.Trigger.Clauses.Single();
         CombatBlackboard board = _combat.Blackboard;
         void Refresh() => _pets.RefreshBondTriggers(board, 0f, _enemies.Registry, 0);
 

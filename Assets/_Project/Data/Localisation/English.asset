@@ -1193,3 +1193,93 @@ MonoBehaviour:
     _text: Eligible enemies within 2.5 m below
   - _key: trigger.eligibleEnemiesWithin2_5m.atLeast
     _text: Eligible enemies within 2.5 m at least
+  - _key: path.soul-bond.name
+    _text: "Soul Bond"
+  - _key: path.soul-bond.description
+    _text: "Strengthen your Hound, protect each other and ride Fenrir in Apex Form."
+  - _key: trigger.markedBiteReady.atLeast
+    _text: "Bite ready against a Marked target"
+  - _key: trigger.enemiesWithin3mOfOwner.atLeast
+    _text: "At least 2 enemies within 3 m of you"
+  - _key: trigger.apexOpportunity.atLeast
+    _text: "At least 3 enemies or a boss within 8 m of your Hound"
+  - _key: skill.soul-bond.deep-bond.name
+    _text: "Deep Bond"
+  - _key: skill.soul-bond.deep-bond.description
+    _text: "Your Hound gains +15% max HP and +10% damage."
+  - _key: skill.soul-bond.deep-bond-2.name
+    _text: "Deep Bond 2"
+  - _key: skill.soul-bond.deep-bond-2.description
+    _text: "Your Hound gains +30% max HP and +20% damage."
+  - _key: skill.soul-bond.deep-bond-3.name
+    _text: "Deep Bond 3"
+  - _key: skill.soul-bond.deep-bond-3.description
+    _text: "Your Hound gains +45% max HP and +30% damage."
+  - _key: skill.soul-bond.deep-bond-4.name
+    _text: "Deep Bond 4"
+  - _key: skill.soul-bond.deep-bond-4.description
+    _text: "Your Hound gains +60% max HP and +40% damage. It becomes a Dire Wolf for the rest of the run with 1.8 m bite reach."
+  - _key: skill.soul-bond.maul.name
+    _text: "Maul"
+  - _key: skill.soul-bond.maul.description
+    _text: "Your Hound bites 3 times in 0.6 s for 1.5\xD7 damage each. 10 s cooldown."
+  - _key: skill.soul-bond.maul-2.name
+    _text: "Maul 2"
+  - _key: skill.soul-bond.maul-2.description
+    _text: "Your Hound bites 4 times in 0.6 s for 1.5\xD7 damage each. 10 s cooldown."
+  - _key: skill.soul-bond.maul-3.name
+    _text: "Maul 3"
+  - _key: skill.soul-bond.maul-3.description
+    _text: "Your Hound bites 4 times in 0.6 s for 1.5\xD7 damage each. The last bite stuns non-bosses for 1 s. 10 s cooldown."
+  - _key: skill.soul-bond.maul-4.name
+    _text: "Maul 4"
+  - _key: skill.soul-bond.maul-4.description
+    _text: "Your Hound bites 4 times in 0.6 s for 1.5\xD7 damage each. The last bite stuns non-bosses for 1 s. 8 s cooldown."
+  - _key: skill.soul-bond.shared-blood.name
+    _text: "Shared Blood"
+  - _key: skill.soul-bond.shared-blood.description
+    _text: "Your Hound heals for 10% of the damage it deals with bites, Maul and Pounce."
+  - _key: skill.soul-bond.shared-blood-2.name
+    _text: "Shared Blood 2"
+  - _key: skill.soul-bond.shared-blood-2.description
+    _text: "Your Hound heals for 15% of the damage it deals with bites, Maul and Pounce."
+  - _key: skill.soul-bond.shared-blood-3.name
+    _text: "Shared Blood 3"
+  - _key: skill.soul-bond.shared-blood-3.description
+    _text: "Your Hound heals for 20% of the damage it deals with bites, Maul and Pounce. You heal for 25% of that amount."
+  - _key: skill.soul-bond.challenge.name
+    _text: "Challenge"
+  - _key: skill.soul-bond.challenge.description
+    _text: "Your Hound roars, drawing all non-boss enemies within 4 m and taking 40% less damage for 3 s. 14 s cooldown."
+  - _key: skill.soul-bond.challenge-2.name
+    _text: "Challenge 2"
+  - _key: skill.soul-bond.challenge-2.description
+    _text: "Your Hound roars, drawing all non-boss enemies within 5 m and taking 40% less damage for 3 s. 14 s cooldown."
+  - _key: skill.soul-bond.challenge-3.name
+    _text: "Challenge 3"
+  - _key: skill.soul-bond.challenge-3.description
+    _text: "Your Hound roars, drawing all non-boss enemies within 5 m and taking 40% less damage for 4 s. 11 s cooldown."
+  - _key: skill.soul-bond.last-stand.name
+    _text: "Last Stand"
+  - _key: skill.soul-bond.last-stand.description
+    _text: "Once per stage, your Hound survives a lethal hit at 1 HP, retreats and becomes invulnerable for 1.5 s."
+  - _key: skill.soul-bond.last-stand-2.name
+    _text: "Last Stand 2"
+  - _key: skill.soul-bond.last-stand-2.description
+    _text: "Once per stage, your Hound survives a lethal hit at 1 HP, retreats and becomes invulnerable for 2.5 s."
+  - _key: skill.soul-bond.last-stand-3.name
+    _text: "Last Stand 3"
+  - _key: skill.soul-bond.last-stand-3.description
+    _text: "Twice per stage, your Hound survives a lethal hit at 1 HP, retreats and becomes invulnerable for 2.5 s."
+  - _key: skill.soul-bond.apex-form.name
+    _text: "Apex Form"
+  - _key: skill.soul-bond.apex-form.description
+    _text: "Your Hound becomes Fenrir for 8 s with +50% max HP, healing the increase. Bites hit a 2 m cone. Immune to stun and knockdown. Ride for +50% bite damage and a 3 m dash. 30 s cooldown."
+  - _key: skill.soul-bond.apex-form-2.name
+    _text: "Apex Form 2"
+  - _key: skill.soul-bond.apex-form-2.description
+    _text: "Your Hound becomes Fenrir for 10 s with +50% max HP, healing the increase. Bites hit a 2 m cone. Immune to stun and knockdown. Ride for +50% bite damage and a 3 m dash. 30 s cooldown."
+  - _key: skill.soul-bond.apex-form-3.name
+    _text: "Apex Form 3"
+  - _key: skill.soul-bond.apex-form-3.description
+    _text: "Your Hound becomes Fenrir for 10 s with +50% max HP, healing the increase. Bites hit a 2 m cone. Immune to stun and knockdown. +30% damage. The entry leap stuns light enemies within 3 m for 0.8 s. Ride for +50% bite damage and a 3 m dash. 30 s cooldown."

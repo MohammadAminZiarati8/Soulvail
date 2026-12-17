@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using Soulvail.Core.Ai;
@@ -16,6 +17,7 @@ using Soulvail.Game.Authoring;
 using Soulvail.Tests.Core.Fakes;
 using UnityEditor;
 using UnityEngine;
+using VContainer;
 using NVector3 = System.Numerics.Vector3;
 
 namespace Soulvail.Tests.Game.Authoring;
@@ -1114,6 +1116,30 @@ public sealed class EmberwrightTreeTests
         return spec;
     }
 
+    [Test]
+    public void ProjectSkillsAreExactlyBootSkillsAndDetachedSoulBondRanks()
+    {
+        using var boot = PackleaderPathTests.Boot();
+        var live = boot.Resolve<ContentCatalog>();
+        Assert.That(live.Skills.Count, Is.EqualTo(154), "54 base, 60 Ranger, 20 Packleader and 20 Axe Master.");
+        var ids = new HashSet<ContentId>();
+        foreach (SkillSpec skill in live.Skills)
+        {
+            Assert.That(ids.Add(skill.Id), Is.True, skill.Id.Value);
+        }
+
+        var detached = Load<PathDefinition>("Assets/_Project/Data/Paths/SoulBond.asset");
+        foreach (var row in detached.Skills)
+        {
+            foreach (SkillDefinition rank in row.Ranks)
+            {
+                Assert.That(ids.Add(rank.ToSpec().Id), Is.True, rank.Id);
+            }
+        }
+        Assert.That(ids.Count, Is.EqualTo(174));
+        Assert.That(LoadCatalogSkills().Select(skill => skill.Id), Is.EquivalentTo(ids));
+    }
+
     // Both tree fixtures pass the entire list to ContentCatalog so duplicate IDs fail across paths.
     internal static IReadOnlyList<SkillSpec> LoadCatalogSkills()
     {
@@ -1125,7 +1151,7 @@ public sealed class EmberwrightTreeTests
             skills.Add(Load<SkillDefinition>(path).ToSpec());
         }
 
-        Assert.That(skills.Count, Is.EqualTo(154), "54 base skills, 60 Ranger ranks, 20 Packleader ranks and 20 Axe Master ranks.");
+        Assert.That(skills.Count, Is.EqualTo(174), "154 published skills and 20 detached Soul Bond ranks.");
         return skills;
     }
 

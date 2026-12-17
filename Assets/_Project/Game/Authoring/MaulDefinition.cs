@@ -9,7 +9,6 @@ namespace Soulvail.Game.Authoring
     public sealed class MaulDefinition : EffectDefinition
     {
         [SerializeField, Range(1, 4)] private int _rank;
-        [SerializeField] private string _triggerKey;
         [SerializeField] private SkillDefinition _active;
         [SerializeField] private bool _cooldownOnly;
 
@@ -29,8 +28,5 @@ namespace Soulvail.Game.Authoring
             IEffect[] effects = Maul.UpgradeEffects(new ContentId(_active.Id), _rank);
             return effects[_cooldownOnly ? 1 : 0];
         }
-
-        public TriggerClause ToTrigger() =>
-            new(BondTrigger.MarkedBiteReady, new LocKey(_triggerKey));
     }
 }

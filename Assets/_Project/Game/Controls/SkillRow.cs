@@ -404,10 +404,11 @@ namespace Soulvail.Game.Controls
                     line.Append(" + ");
                 }
 
-                line
-                    .Append(localizer.Get(TriggerText.KeyFor(clause.Field, clause.Comparison)))
-                    .Append(' ')
-                    .Append(Threshold(clause));
+                line.Append(localizer.Get(TriggerText.KeyFor(clause)));
+                if (clause.Bond == BondTrigger.None)
+                {
+                    line.Append(' ').Append(Threshold(clause));
+                }
             }
 
             _trigger.text = line.ToString();
@@ -431,7 +432,7 @@ namespace Soulvail.Game.Controls
         {
             float value = clause.Threshold;
 
-            return TriggerText.UnitOf(clause.Field) switch
+            return TriggerText.UnitOf(clause) switch
             {
                 TriggerUnit.Fraction => (value * 100f).ToString("0", CultureInfo.InvariantCulture) + " %",
 

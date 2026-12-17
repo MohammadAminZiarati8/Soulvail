@@ -13,7 +13,6 @@ MonoBehaviour:
   m_Name: ApexForm
   m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Authoring.ApexFormDefinition
   _rank: 1
-  _triggerKey: trigger.apexOpportunity.atLeast
   _rampageBonus: 0.5
   _dashDistance: 3
   _dashSeconds: 0.2

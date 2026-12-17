@@ -332,12 +332,16 @@ namespace Soulvail.Game.Authoring
     /// <remarks>
     /// A <c>[Serializable]</c> class rather than a struct, for <c>ModeDefinition</c>'s
     /// <c>ScalingBlock</c> reason: Unity's serialiser can be relied on to have run a class's field
-    /// initialisers and not a struct's. It draws as one row of three controls, which is what makes
-    /// CC §6.4's <em>"conditions are authored per skill"</em> an asset rather than a line of C#.
+    /// initialisers and not a struct's. Each row selects a field comparison or a Bond condition, keeping
+    /// the condition on the skill asset (CC §6.4).
     /// </remarks>
     [Serializable]
     public sealed class TriggerClauseField
     {
+        [Tooltip("A Bond condition uses its own text key and replaces the numeric comparison below.")]
+        [SerializeField] private BondTrigger _bond;
+        [SerializeField] private string _triggerKey;
+
         [Tooltip("Which CombatBlackboard field to read. These are code, not content — every " +
                  "member names a field PlayerCombat.Tick actually writes.")]
         [SerializeField] private TriggerField _field;
@@ -353,6 +357,8 @@ namespace Soulvail.Game.Authoring
         /// <summary>
         /// Converts this row, letting <see cref="TriggerClause"/> refuse a bad threshold.
         /// </summary>
-        public TriggerClause ToClause() => new TriggerClause(_field, _comparison, _threshold);
+        public TriggerClause ToClause() => _bond == BondTrigger.None
+            ? new TriggerClause(_field, _comparison, _threshold)
+            : new TriggerClause(_bond, new LocKey(_triggerKey));
     }
 }

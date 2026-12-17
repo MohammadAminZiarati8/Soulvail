@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d9b3f9e3aca554245964633ffeae5b5c, type: 3}
+  m_Name: SoulBondForms
+  m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Authoring.HoundFormDefinition
+  _forms:
+  - _id: hound.wild
+    _prefab: {fileID: 6958612171083040908, guid: 25287202db227c44aae53c3a66228f43, type: 3}
+    _strideSpeeds: {x: 1.8, y: 2.7, z: 4}
+    _spine: WildHound/Root/Pelvis/Spine
+    _collar: WildHound/Root/Pelvis/Spine/Chest/Neck/CollarAnchor
+    _chestArmor: WildHound/Root/Pelvis/Spine/Chest/ChestArmorAnchor
+    _backArmor: WildHound/Root/Pelvis/Spine/BackArmorAnchor
+    _saddle: WildHound/Root/Pelvis/Spine/SaddleAnchor
+    _rider: WildHound/Root/Pelvis/Spine/RiderAnchor
+  - _id: hound.dire
+    _prefab: {fileID: 641613402817330294, guid: d64626d4cdd12d24fa484b7f546f7226, type: 3}
+    _strideSpeeds: {x: 1.84, y: 2.65, z: 4}
+    _spine: Dire/Root/Pelvis/Spine
+    _collar: Dire/Root/Pelvis/Spine/Chest/Neck/CollarAnchor
+    _chestArmor: Dire/Root/Pelvis/Spine/Chest/ChestArmorAnchor
+    _backArmor: Dire/Root/Pelvis/Spine/BackArmorAnchor
+    _saddle: Dire/Root/Pelvis/Spine/SaddleAnchor
+    _rider: Dire/Root/Pelvis/Spine/RiderAnchor
+  - _id: hound.fenrir
+    _prefab: {fileID: 7855583773167191974, guid: 0d6d9132f21339542a19eb3ac4ab0564, type: 3}
+    _strideSpeeds: {x: 1.84, y: 2.65, z: 4}
+    _spine: F2/Root/Pelvis/Spine
+    _collar: F2/Root/Pelvis/Spine/Chest/Neck/CollarAnchor
+    _chestArmor: F2/Root/Pelvis/Spine/Chest/ChestArmorAnchor
+    _backArmor: F2/Root/Pelvis/Spine/BackArmorAnchor
+    _saddle: F2/Root/Pelvis/Spine/SaddleAnchor
+    _rider: F2/Root/Pelvis/Spine/RiderAnchor
+  _riderPrefab: {fileID: 8521381790776956096, guid: 35687a4c049144a4e9081fc770f938f2, type: 3}

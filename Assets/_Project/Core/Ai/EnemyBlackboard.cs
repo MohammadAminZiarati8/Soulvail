@@ -123,6 +123,10 @@ public sealed class EnemyBlackboard
     public bool QuarryIsAPet;
     public int QuarryPetId;
 
+    // Membership is captured once. The common deadline belongs to the lead's BondState.
+    internal int ChallengePetId;
+    internal Vector3 HeroPosition;
+    internal Vector2 HeroVelocity;
     internal int LastBitBy;
     internal float LastBitAt;
     internal float PetHuntSuppressedUntil;
@@ -225,6 +229,9 @@ public sealed class EnemyBlackboard
         QuarryIsADecoy = false;
         QuarryIsAPet = false;
         QuarryPetId = 0;
+        ChallengePetId = 0;
+        HeroPosition = default;
+        HeroVelocity = default;
         LastBitBy = 0;
         LastBitAt = 0f;
         PetHuntSuppressedUntil = 0f;

@@ -705,6 +705,11 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         combat.AttachStormRun(stormRun);
         effects.Register<BindingShot>(new BindingShotHandler(projectiles, enemies, playerStats, combat.Blackboard, character, _clock));
         effects.Register<Pounce>(new PounceHandler(pets, enemies, combat, _clock));
+        effects.Register<Challenge>(new ChallengeHandler(pets, enemies, _clock));
+        effects.Register<Maul>(new MaulHandler(pets, enemies, combat, _clock));
+        effects.Register<DeepBond>(new DeepBondHandler(pets));
+        effects.Register<SharedBlood>(new SharedBloodHandler(pets));
+        effects.Register<LastStand>(new LastStandHandler(pets));
         effects.Register<Howl>(new HowlHandler(pets, playerStats, _clock));
         effects.Register<Frenzy>(new FrenzyHandler(pets, playerStats, _clock));
         _hawk = new HawkSystem(_events, playerStats);
@@ -1251,6 +1256,10 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // there is a run to dress one for. It does not begin the director — GD §7.1's two seconds
         // of arrival come first, and it is the end of those that hands the plan over (M2-10 rule 2).
         _flow.Begin(config.StageIndex, State.Time);
+        if (pets != null)
+        {
+            pets.InPassage = _flow.Phase != StagePhase.Waves;
+        }
         pets?.AnnounceSpawn();
     }
 
@@ -1298,6 +1307,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // The decoys go in with it, because perception is the one site that writes the four fields
         // a decoy redirects and no behaviour is touched (M5-03 rule 2).
         State.Pets?.Ingest(snapshot);
+        State.Pets?.ExpireApex(State.Time);
         State.Enemies.Ingest(snapshot, State.Lures, State.Pets, State.Time);
         State.Projectiles.TraceCover = snapshot.TraceCover;
 
@@ -1417,6 +1427,8 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         State.Combat.Blackboard.MarkedEnemies = _hawk.CountMarkedEnemies(
             State.PlayerPosition, State.Enemies, State.Combat.Weapon.Range.Value);
         State.Combat.Blackboard.LowestPetHpFraction = State.Pets?.LowestStandingHpFraction() ?? 1f;
+        State.Pets?.RefreshBondTriggers(State.Combat.Blackboard, State.Time,
+            State.Enemies.Registry, State.Combat.LastThrowTargetId);
         State.Skills.Tick(snapshot.Dt, State.Time);
         _killshot.Tick(State.Time);
         _whirlwind.Tick(State.Time, State.PlayerPosition);
@@ -1654,6 +1666,10 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             StagePhase phaseBefore = _flow.Phase;
 
             _flow.Tick(State.Time, snapshot, _random.Spawn);
+            if (State.Pets != null)
+            {
+                State.Pets.InPassage = _flow.Phase != StagePhase.Waves;
+            }
             if (State.Combat.AxeMaster is AxeMasterCombat axes)
             {
                 axes.InPassage = _flow.Phase != StagePhase.Waves;
@@ -1662,6 +1678,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             bool stageCleared = phaseBefore != StagePhase.Clear && _flow.Phase == StagePhase.Clear;
             if (stageCleared || (phaseBefore != StagePhase.Transition && _flow.Phase == StagePhase.Transition))
             {
+                State.Pets?.EndApex(ApexExitReason.Stage);
                 State.Projectiles.ClearRicochets();
                 State.Combat.AxeMaster?.Clear();
                 _whirlwind.Clear();
@@ -2322,6 +2339,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         State.Combat.EndStormRun();
         State.Combat.ClearEchoes();
         State.Combat.ResetDecoy();
+        State.Pets?.EndApex(ApexExitReason.RunEnded);
         _events.Publish(new RunEnded(State.Time));
 
         IsRunning = false;

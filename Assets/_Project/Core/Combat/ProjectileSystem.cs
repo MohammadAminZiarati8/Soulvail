@@ -429,13 +429,17 @@ public sealed class ProjectileSystem
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="now"/> is not finite.</exception>
     public int Fire(in Projectile shot, float now) => Fire(shot, now, default);
 
+    internal int FireAtQuarry(in Projectile shot, float now, ChallengeTarget target) =>
+        Fire(shot, now, default, target: target);
+
     internal int FireRicochet(in Projectile shot, int hits, float now) =>
         Fire(shot, now, new RicochetChain(hits, RicochetShot.BounceReach));
 
     internal int FireWhirlwind(in Projectile shot, float now, float farMultiplier) =>
         Fire(shot, now, default, farMultiplier);
 
-    private int Fire(in Projectile shot, float now, in RicochetChain chain, float? whirlwindFarMultiplier = null)
+    private int Fire(in Projectile shot, float now, in RicochetChain chain, float? whirlwindFarMultiplier = null,
+        ChallengeTarget target = default)
     {
         RequireFinite(now);
 
@@ -449,7 +453,7 @@ public sealed class ProjectileSystem
         int id = _nextId;
         _nextId++;
 
-        _shots[_count] = new InFlight(id, now, now + flightTime, shot, chain, whirlwindFarMultiplier);
+        _shots[_count] = new InFlight(id, now, now + flightTime, shot, chain, whirlwindFarMultiplier, target);
         _count++;
 
         _events.Publish(new ProjectileFired(
@@ -650,7 +654,7 @@ public sealed class ProjectileSystem
         int damagedId = NoContact;
         bool hit = shot.Side == ShotSide.AtEnemies
             ? LandOnEnemies(flight, now, playerPosition, player, enemies, out damagedId)
-            : LandOnPlayer(shot, now, playerPosition, player);
+            : LandOnQuarry(shot, now, playerPosition, player, flight.Target, enemies.PerceivedPets);
 
         // **One orb is one Kindling stack however many it caught, and a miss is nothing** (M6-07a
         // rule 5). `hit` is already "reached a living agent", which is the question CH §3.3 asks, and
@@ -683,18 +687,28 @@ public sealed class ProjectileSystem
     /// An <see cref="ShotSide.AtPlayer"/> arrival, unchanged since M2-07a: one distance test against
     /// where the body last reported the player, and the damage if it reached them.
     /// </summary>
-    private static bool LandOnPlayer(
+    private static bool LandOnQuarry(
         in Projectile shot,
         float now,
         Vector3 playerPosition,
-        PlayerCombat player)
+        PlayerCombat player,
+        ChallengeTarget target,
+        PetSystem pets)
     {
+        if (target.IsPet && !target.TryPet(pets, out playerPosition))
+        {
+            return false;
+        }
         float dx = playerPosition.X - shot.Target.X;
         float dz = playerPosition.Z - shot.Target.Z;
 
         bool hit = (dx * dx) + (dz * dz) <= shot.Radius * shot.Radius;
 
-        if (hit)
+        if (hit && target.IsPet)
+        {
+            pets.ApplyDamage(target.PetId, shot.Damage, now, shot.SourceId);
+        }
+        else if (hit)
         {
             // The direct call ledger row 7 settles. Its result is deliberately not read: what the
             // damage did is PlayerCombat's to announce, and a shot that was blocked by i-frames is
@@ -1138,8 +1152,8 @@ public sealed class ProjectileSystem
     private readonly struct InFlight
     {
         public InFlight(int id, float firedAt, float arrivesAt, in Projectile shot, in RicochetChain chain,
-            float? whirlwindFarMultiplier)
-            : this(id, firedAt, arrivesAt, firedAt, shot, shot.Target, NoContact, chain, whirlwindFarMultiplier)
+            float? whirlwindFarMultiplier, ChallengeTarget target)
+            : this(id, firedAt, arrivesAt, firedAt, shot, shot.Target, NoContact, chain, whirlwindFarMultiplier, target)
         {
         }
 
@@ -1152,8 +1166,10 @@ public sealed class ProjectileSystem
             Vector3 impact,
             int contactId,
             in RicochetChain chain,
-            float? whirlwindFarMultiplier)
+            float? whirlwindFarMultiplier,
+            ChallengeTarget target)
         {
+            Target = target;
             Id = id;
             FiredAt = firedAt;
             ArrivesAt = arrivesAt;
@@ -1169,6 +1185,7 @@ public sealed class ProjectileSystem
         public float FiredAt { get; }
 
         /// <summary>How far along its flight contact has already been tested, in run seconds.</summary>
+        public ChallengeTarget Target { get; }
         public float SweptTo { get; }
 
         public float? WhirlwindFarMultiplier { get; }
@@ -1196,11 +1213,11 @@ public sealed class ProjectileSystem
 
         /// <summary>This shot, tested for contact up to <paramref name="time"/>.</summary>
         public InFlight SweptUntil(float time) =>
-            new(Id, FiredAt, ArrivesAt, time, Shot, Impact, ContactId, Chain, WhirlwindFarMultiplier);
+            new(Id, FiredAt, ArrivesAt, time, Shot, Impact, ContactId, Chain, WhirlwindFarMultiplier, Target);
 
         /// <summary>This shot, stopping at <paramref name="impact"/>.</summary>
         public InFlight LandingAt(Vector3 impact, int contactId) =>
-            new(Id, FiredAt, ArrivesAt, SweptTo, Shot, impact, contactId, Chain, WhirlwindFarMultiplier);
+            new(Id, FiredAt, ArrivesAt, SweptTo, Shot, impact, contactId, Chain, WhirlwindFarMultiplier, Target);
 
         /// <summary>The run-stable id, issued from 1 and never reused within a run.</summary>
         public int Id { get; }

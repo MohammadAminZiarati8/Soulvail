@@ -69,6 +69,12 @@ public enum TriggerUnit
 /// </remarks>
 public static class TriggerText
 {
+    public static LocKey KeyFor(TriggerClause clause) => clause.Bond == BondTrigger.None
+        ? KeyFor(clause.Field, clause.Comparison) : clause.BondText;
+
+    public static TriggerUnit UnitOf(TriggerClause clause) => clause.Bond == BondTrigger.None
+        ? UnitOf(clause.Field) : TriggerUnit.Count;
+
     /// <summary>
     /// The key for one clause — <c>trigger.hpFraction.below</c>,
     /// <c>trigger.incomingProjectiles.atLeast</c>.

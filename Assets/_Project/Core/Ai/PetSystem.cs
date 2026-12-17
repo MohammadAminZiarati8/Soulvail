@@ -24,6 +24,7 @@ public sealed class PetSystem
     private const float SwapRescueHeadStart = 0.5f;
 
     private readonly PetSpec _spec;
+    private readonly BondState _bond;
     private readonly PetSpit _spit;
     private readonly PetAgent[] _live = new PetAgent[Capacity];
     private int _liveCount;
@@ -36,6 +37,7 @@ public sealed class PetSystem
     private readonly int[,] _hunters = new int[Capacity, MaxHunters];
     private readonly PackFormation _formation = new();
     private EnemyRegistry _enemies;
+    private EnemySystem _challengeEnemies;
     private float _now;
     private float _leapUntil = float.NegativeInfinity;
     private Vector3 _swapLanding;
@@ -43,6 +45,12 @@ public sealed class PetSystem
     private Vector3 _pounceLanding;
     private Pounce _pounce;
     private int _pounceTargetId;
+    private Maul _maul;
+    private int _maulTargetId;
+    private int _maulHits;
+    private float _maulStart;
+    private readonly Stat _maulMultiplier = new(1.5f);
+    private readonly Stat _maulStun = new(0f);
     private float _swapImmuneUntil = float.NegativeInfinity;
     private Vector3 _spawnFacing;
     private bool _spawnAnnounced;
@@ -69,6 +77,7 @@ public sealed class PetSystem
             }
 
             PetAgent lead = _pets[0];
+            _bond = new BondState(lead, _events);
             lead.Stats.PackHounds.Changed += OnPackHoundsChanged;
             lead.Stats.PackShare.Changed += OnPackShareChanged;
             lead.MaxHp.Changed += OnPackShareChanged;
@@ -83,8 +92,35 @@ public sealed class PetSystem
 
     public ReadOnlySpan<PetAgent> Pets => _live.AsSpan(0, _liveCount);
     public PetSpit Spit => _spit;
+    internal HoundHit Hits { get; } = new();
+    internal bool InPassage { get; set; }
     public IStatBlock LeadStats => _count == 0 ? null : _pets[0].Stats;
     public Vector2 FormationFacing => _formation.Facing;
+
+    public bool TryBeginApex(float now, float seconds) =>
+        _spawnAnnounced && _bond.TryBeginApex(now, seconds);
+
+    internal void ExpireApex(float now) => _bond?.Expire(now);
+
+    internal void EndApex(ApexExitReason reason)
+    {
+        CancelMaul();
+        if (reason is ApexExitReason.Stage or ApexExitReason.RunEnded or ApexExitReason.Fallen)
+        {
+            EndChallenge();
+        }
+        _bond?.Exit(reason);
+    }
+
+    internal void ApplyLastStand(LastStand effect) => _bond?.Learn(effect);
+
+    internal void ApplyDeepBond(DeepBond growth)
+    {
+        if (_count > 0)
+        {
+            _bond.Grow(growth, _spawnAnnounced);
+        }
+    }
 
     public void SpawnBeside(Vector3 player, float now) => SpawnBeside(player, Vector3.UnitZ, now);
 
@@ -107,6 +143,7 @@ public sealed class PetSystem
         _spawnFacing = facing;
         _formation.Reset(new Vector2(facing.X, facing.Z));
         _now = now;
+        _bond.StartStage();
         PlacePet(0, player - facing * _spec.HeelDistance);
     }
 
@@ -202,10 +239,9 @@ public sealed class PetSystem
     // BT-07a rule 1: the boar grows by the lead's own ratio, so level growth and Thick Hide reach it.
     private void UpdateBoarScale(PetAgent boar)
     {
-        PetAgent lead = _pets[0];
         float previousMax = boar.MaxHp.Value;
-        boar.MaxHp.Base = boar.Spec.MaxHp * (lead.MaxHp.Value / _spec.MaxHp);
-        boar.ContactDamage.Base = boar.Spec.BiteDamage * (lead.ContactDamage.Value / _spec.BiteDamage);
+        boar.MaxHp.Base = boar.Spec.MaxHp * (_bond.SharedMaxHp / _spec.MaxHp);
+        boar.ContactDamage.Base = boar.Spec.BiteDamage * (_bond.SharedDamage / _spec.BiteDamage);
         float gain = boar.MaxHp.Value - previousMax;
         if (_boarActive && boar.State != PetState.Fallen && gain > 0f)
         {
@@ -246,6 +282,11 @@ public sealed class PetSystem
 
     private void OnPackShareChanged(Stat _)
     {
+        if (_bond.UpdatingGrowth)
+        {
+            return;
+        }
+
         for (int index = 1; index < _count; index++)
         {
             UpdateShare(_pets[index]);
@@ -262,8 +303,8 @@ public sealed class PetSystem
         PetAgent lead = _pets[0];
         float share = lead.Stats.PackShare.Value;
         float previousMax = pet.MaxHp.Value;
-        pet.MaxHp.Base = share * lead.MaxHp.Value;
-        pet.ContactDamage.Base = share * lead.ContactDamage.Value;
+        pet.MaxHp.Base = share * _bond.SharedMaxHp;
+        pet.ContactDamage.Base = share * _bond.SharedDamage;
         float gain = pet.MaxHp.Value - previousMax;
         if (pet.State != PetState.Fallen && gain > 0f)
         {
@@ -293,6 +334,14 @@ public sealed class PetSystem
     {
         _playerPosition = player;
         _now = now;
+        ExpireApex(now);
+        ExpireChallenge(now);
+        if (_count > 0 && _bond.HasLastStand && _pets[0].Health.IsInvulnerable)
+        {
+            RefreshSwapImmunity(now);
+            _pets[0].Health.Tick(0f, now);
+        }
+
         _formation.Tick(dt, new Vector2(playerFacing.X, playerFacing.Z));
         // BT-04 rule 5: spacing reads where everyone stood at the start of the tick.
         Span<Vector2> standing = stackalloc Vector2[Capacity];
@@ -301,7 +350,7 @@ public sealed class PetSystem
         _enemies = enemies?.Registry;
         int throwTargetId = combat?.LastThrowTargetId ?? 0;
         // BT-03 rule 3: a new throw at a marked enemy pulls every hunter onto it this tick.
-        bool switchToThrow = throwTargetId != _lastThrowTargetId && IsVisibleAndMarked(throwTargetId);
+        bool switchToThrow = SwitchToThrow(throwTargetId, _enemies);
         _lastThrowTargetId = throwTargetId;
         int ready = 0;
         for (int index = 0; index < Capacity; index++)
@@ -346,14 +395,22 @@ public sealed class PetSystem
 
             if (!pet.RecoveringAtHeel && pet.Health.Fraction < pet.HeelAt.Value)
             {
+                if (pet.IsLead)
+                {
+                    CancelMaul();
+                    EndChallenge();
+                }
                 pet.RecoveringAtHeel = true;
                 pet.State = PetState.Heel;
                 SetQuarry(pet, 0);
                 _events.Publish(new PetHeeled(pet.Id));
             }
 
-            EnemyAgent quarry = pet.RecoveringAtHeel ? null
-                : ChooseQuarry(pet, now, player, enemies, throwTargetId, switchToThrow);
+            EnemyAgent quarry = pet.IsLead && _maul != null ? LockedTarget(pet) : null;
+            if (quarry == null && !pet.RecoveringAtHeel)
+            {
+                quarry = ChooseQuarry(pet, now, player, enemies, throwTargetId, switchToThrow);
+            }
             if (pet.State == PetState.Heel && dt > 0f && playerDistanceSquared <= AtHeelRadius * AtHeelRadius)
             {
                 pet.Health.Heal(pet.HeelRegen.Value * pet.MaxHp.Value * dt);
@@ -362,6 +419,11 @@ public sealed class PetSystem
             if (pet.RecoveringAtHeel && pet.Health.Fraction >= pet.ReturnAt.Value)
             {
                 pet.RecoveringAtHeel = false;
+                if (pet.IsLead)
+                {
+                    _bond.EndRetreat();
+                }
+
                 quarry = ChooseQuarry(pet, now, player, enemies, throwTargetId, false);
                 _events.Publish(new PetReturned(pet.Id));
             }
@@ -383,7 +445,7 @@ public sealed class PetSystem
                 float distance = offset.Length();
                 facing = distance > 0.0001f ? offset / distance : Vector2.Zero;
                 float speed = MathF.Max(0f, pet.MoveSpeed.Value) * FrenzyMultiplier(index, now);
-                canStrike = distance <= pet.Spec.Reach;
+                canStrike = distance <= pet.Reach.Value;
                 if (canStrike)
                 {
                     speed = 0f;
@@ -426,6 +488,12 @@ public sealed class PetSystem
             }
 
             PetAgent pet = _pets[index];
+            if (pet.IsLead && _maul != null)
+            {
+                StepMaul(pet, now, enemies, combat);
+                continue;
+            }
+
             float bite = pet.ContactDamage.Value * FrenzyMultiplier(index, now);
             if ((ready & (1 << index)) == 0 || !(bite > 0f) || !BiteReady(pet, index, now)
                 || !_enemies.TryGet(pet.QuarryId, out EnemyAgent quarry) || !quarry.IsAlive || quarry.IsHidden)
@@ -447,19 +515,21 @@ public sealed class PetSystem
             }
 
             pet.NextBiteAt = now + _spec.BiteInterval;
-            quarry.Blackboard.LastBitBy = pet.Id;
-            quarry.Blackboard.LastBitAt = now;
-            enemies.ApplyDamageFrom(quarry.Id, bite, now, combat, pet.Position);
+            Hits.Strike(pet, quarry, bite, now, enemies, combat);
 
-            long biteCount = ++_biteCounts[index];
             _events.Publish(new PetBit(pet.Id, quarry.Id, bite));
+            CountBite(pet, index, quarry, enemies);
+        }
+    }
 
-            int stunEvery = (int)Math.Clamp(pet.Stats.BiteStunEvery.Value, 0f, 10f);
-            float stunSeconds = pet.Stats.BiteStunSeconds.Value;
-            if (pet.IsLead && stunEvery > 0 && biteCount % stunEvery == 0 && stunSeconds > 0f && enemies.IsLight(quarry.Id))
-            {
-                enemies.Stun(quarry.Id, stunSeconds);
-            }
+    private void CountBite(PetAgent pet, int index, EnemyAgent quarry, EnemySystem enemies)
+    {
+        long biteCount = ++_biteCounts[index];
+        int stunEvery = (int)Math.Clamp(pet.Stats.BiteStunEvery.Value, 0f, 10f);
+        float stunSeconds = pet.Stats.BiteStunSeconds.Value;
+        if (pet.IsLead && stunEvery > 0 && biteCount % stunEvery == 0 && stunSeconds > 0f && enemies.IsLight(quarry.Id))
+        {
+            enemies.Stun(quarry.Id, stunSeconds);
         }
     }
 
@@ -561,21 +631,23 @@ public sealed class PetSystem
         return pet.NextBiteAt - reduction;
     }
 
-    internal PetPoseReading ReadPose(int id, float now)
+    public PetPoseReading ReadPose(int id, float now)
     {
         int index = IndexOf(id);
         if (index < 0)
             return default;
 
         PetAgent pet = _pets[index];
+        BondReading bond = pet.IsLead ? _bond.Read(now) : default;
         if (_enemies != null && _enemies.TryGet(pet.QuarryId, out EnemyAgent target)
             && target.IsAlive && !target.IsHidden && pet.State != PetState.Fallen)
         {
             return new PetPoseReading(target.Id, target.Position - pet.Position, target.Velocity,
-                pet.Spec.Reach, BiteDeadline(pet, index, now) - now, pet.RescueProgress);
+                pet.Reach.Value, BiteDeadline(pet, index, now) - now, pet.RescueProgress, bond);
         }
 
-        return new PetPoseReading(0, default, default, 0f, 0f, pet.RescueProgress);
+        float idleReach = pet.IsLead && _bond.HasGrowth ? pet.Reach.Value : 0f;
+        return new PetPoseReading(0, default, default, idleReach, 0f, pet.RescueProgress, bond);
     }
 
     internal bool HasStandingPet()
@@ -681,6 +753,7 @@ public sealed class PetSystem
     public void Clear()
     {
         _spawnAnnounced = false;
+        EndApex(ApexExitReason.Stage);
         for (int index = 0; index < Capacity; index++)
         {
             if (IsActive(index))
@@ -699,6 +772,19 @@ public sealed class PetSystem
         _enemies = null;
     }
 
+    private void RefreshSwapImmunity(float now)
+    {
+        if (_swapImmuneUntil != float.NegativeInfinity)
+        {
+            bool active = now < _swapImmuneUntil;
+            _pets[0].Health.SetExternalInvulnerable(active);
+            if (!active)
+            {
+                _swapImmuneUntil = float.NegativeInfinity;
+            }
+        }
+    }
+
     public DamageResult ApplyDamage(int petId, float amount, float now, int enemyId)
     {
         int index = IndexOf(petId);
@@ -708,14 +794,50 @@ public sealed class PetSystem
         }
 
         PetAgent pet = _pets[index];
-        pet.Health.SetExternalInvulnerable(pet.IsLead && now < _swapImmuneUntil);
         float damageTaken = Math.Clamp(_pets[0].Stats.PetDamageTaken.Value, 0.1f, 1f);
-        DamageResult result = pet.Health.ApplyDamage(amount * damageTaken, now);
-        if (result.Killed)
+        if (pet.IsLead)
+        {
+            ExpireChallenge(now);
+            damageTaken *= _bond.ChallengeDamageFactor;
+        }
+        bool saved = false;
+        DamageResult result;
+        if (pet.IsLead && _bond.HasLastStand)
+        {
+            RefreshSwapImmunity(now);
+            result = _bond.DamageLead(amount * damageTaken, now, out saved);
+        }
+        else
+        {
+            pet.Health.SetExternalInvulnerable(pet.IsLead && now < _swapImmuneUntil);
+            result = pet.Health.ApplyDamage(amount * damageTaken, now);
+        }
+
+        if (saved)
+        {
+            CancelMaul();
+            _now = now;
+            _leapUntil = float.NegativeInfinity;
+            _pounce = null;
+            bool alreadyHealing = pet.RecoveringAtHeel;
+            pet.RecoveringAtHeel = true;
+            pet.State = PetState.Heel;
+            SetQuarry(pet, 0);
+            ReleaseHunters(index);
+            if (!alreadyHealing)
+            {
+                _events.Publish(new PetHeeled(petId));
+            }
+        }
+        else if (result.Killed)
         {
             pet.State = PetState.Fallen;
             _frenzyBuffs[index] = default;
             pet.QuarryId = 0;
+            if (pet.IsLead)
+            {
+                EndApex(ApexExitReason.Fallen);
+            }
         }
 
         if (result.Applied > 0f)
@@ -747,6 +869,7 @@ public sealed class PetSystem
         }
 
         _now = now;
+        CancelMaul();
         _leapUntil = now + seconds;
         _swapLanding = playerFrom;
         _pounce = null;
@@ -755,6 +878,104 @@ public sealed class PetSystem
         DropHunters(pet.Id);
         _events.Publish(new Swapped(pet.Id, playerFrom, pet.Position, seconds));
         return true;
+    }
+
+    internal EnemyAgent MaulTarget(float now, PlayerCombat combat, EnemyRegistry enemies)
+    {
+        if (_maul != null || !CanUseBond || !(_pets[0].ContactDamage.Value > 0f))
+        {
+            return null;
+        }
+
+        EnemyAgent quarry = BiteTarget(now, combat.Blackboard.PlayerPosition, enemies, combat.LastThrowTargetId);
+        if (quarry != null)
+        {
+            return quarry;
+        }
+
+        // A manual cast can still hit a neighbour while the hunt is tracking a distant mark.
+        PetAgent lead = _pets[0];
+        float nearest = lead.Reach.Value;
+        foreach (EnemyAgent enemy in enemies.Alive)
+        {
+            if (!enemy.IsAlive || enemy.IsHidden)
+            {
+                continue;
+            }
+
+            float distance = Offset(lead.Position, enemy.Position).Length();
+            if (distance <= nearest && (quarry == null || distance < nearest || enemy.Id < quarry.Id))
+            {
+                nearest = distance;
+                quarry = enemy;
+            }
+        }
+        return quarry;
+    }
+
+    internal void BeginMaul(Maul cast, EnemyAgent target, float now)
+    {
+        _maul = cast;
+        _maulTargetId = target.Id;
+        _maulStart = now;
+        _maulHits = 0;
+        _maulStun.Base = cast.StunSeconds;
+        PetAgent lead = _pets[0];
+        lead.State = PetState.Hunt;
+        lead.NextBiteAt = MathF.Max(lead.NextBiteAt, now + _spec.BiteInterval);
+        SetQuarry(lead, target.Id);
+    }
+
+    private void CancelMaul()
+    {
+        _maul = null;
+        _maulTargetId = 0;
+        _maulHits = 0;
+        _maulStart = 0f;
+    }
+
+    private EnemyAgent LockedTarget(PetAgent lead)
+    {
+        if (CanUseBond && _enemies.TryGet(_maulTargetId, out EnemyAgent target) && target.IsAlive
+            && !target.IsHidden && Offset(lead.Position, target.Position).Length() <= lead.Reach.Value)
+        {
+            return target;
+        }
+
+        CancelMaul();
+        return null;
+    }
+
+    private void StepMaul(PetAgent lead, float now, EnemySystem enemies, PlayerCombat combat)
+    {
+        while (_maul != null && LockedTarget(lead) is { } target)
+        {
+            int ordinal = _maulHits + 1;
+            float due = _maulStart + _maul.Offset(ordinal);
+            if (now < due)
+            {
+                return;
+            }
+
+            int count = _maul.HitCount;
+            _maulHits = ordinal;
+            float damage = lead.ContactDamage.Value * FrenzyMultiplier(0, due) * _maulMultiplier.Value;
+            float applied = Hits.Strike(lead, target, damage, now, enemies, combat);
+            if (applied > 0f)
+            {
+                CountBite(lead, 0, target, enemies);
+                if (ordinal == count && _maulStun.Value > 0f && target.IsAlive && target.Behaviour is not BossBehaviour)
+                {
+                    enemies.Stun(target.Id, _maulStun.Value);
+                }
+            }
+
+            if (ordinal == count || !target.IsAlive)
+            {
+                CancelMaul();
+            }
+            _events.Publish(new MaulHit(lead.Id, target.Id, ordinal, count, due, damage, applied));
+        }
     }
 
     internal bool CanPounce(Pounce pounce, EnemySystem enemies) =>
@@ -792,7 +1013,9 @@ public sealed class PetSystem
         return true;
     }
 
-    private bool LeadCanPounce() => _count != 0 && _leapUntil == float.NegativeInfinity
+    private bool LeadCanPounce() => _maul == null && LeadAvailable();
+
+    private bool LeadAvailable() => _count != 0 && _leapUntil == float.NegativeInfinity
         && _pets[0].State != PetState.Fallen && !_pets[0].RecoveringAtHeel;
 
     private EnemyAgent FindPounceTarget(float minReach, float maxReach, EnemyRegistry enemies, out int count)
@@ -850,9 +1073,7 @@ public sealed class PetSystem
             {
                 bite *= pounce.BiteMultiplier;
                 pet.NextBiteAt = now + _spec.BiteInterval;
-                target.Blackboard.LastBitBy = pet.Id;
-                target.Blackboard.LastBitAt = now;
-                enemies.ApplyDamageFrom(targetId, bite, now, combat, pet.Position);
+                Hits.Strike(pet, target, bite, now, enemies, combat);
                 _events.Publish(new PetBit(pet.Id, targetId, bite, isLanding: true));
             }
 
@@ -928,6 +1149,62 @@ public sealed class PetSystem
             && WasBitten(enemy.Blackboard, petId, now, seconds);
     }
 
+    internal bool CanChallenge(float now) => CanUseBond && now >= _bond.ChallengeUntil && float.IsFinite(now);
+
+    internal void BeginChallenge(Challenge effect, float now, EnemySystem enemies)
+    {
+        ExpireChallenge(now);
+        _now = now;
+        _challengeEnemies = enemies;
+        PetAgent lead = _pets[0];
+        float radius = _bond.StartChallenge(effect, now);
+        int count = 0;
+        foreach (EnemyAgent enemy in enemies.Registry.Alive)
+        {
+            if (EnemySystem.CanChallenge(enemy)
+                && Offset(lead.Position, enemy.Position).LengthSquared() <= radius * radius)
+            {
+                enemies.SetChallenge(enemy, lead);
+                count++;
+            }
+        }
+
+        // Release occupied slots, preserving bite memory for ordinary evaluation at expiry.
+        ReviewHunters(enemies.Registry, _playerPosition, now);
+        _events.Publish(new ChallengeChanged(lead.Id, true, _bond.ChallengeUntil, count));
+    }
+
+    internal PetAgent ChallengeQuarry(EnemyAgent enemy) =>
+        _challengeEnemies != null && enemy.Blackboard.ChallengePetId == _pets[0].Id ? _pets[0] : null;
+
+    private void ExpireChallenge(float now)
+    {
+        if (_challengeEnemies != null && now >= _bond.ChallengeUntil)
+        {
+            EndChallenge();
+        }
+    }
+
+    private void EndChallenge()
+    {
+        if (_challengeEnemies == null)
+        {
+            return;
+        }
+
+        int id = _pets[0].Id;
+        foreach (EnemyAgent enemy in _challengeEnemies.Registry.Alive)
+        {
+            if (enemy.Blackboard.ChallengePetId == id)
+            {
+                _challengeEnemies.SetChallenge(enemy, null);
+            }
+        }
+        _challengeEnemies = null;
+        _bond.StopChallenge();
+        _events.Publish(new ChallengeChanged(id, false, 0f, 0));
+    }
+
     public int HuntersOf(int petId)
     {
         int index = IndexOf(petId);
@@ -956,6 +1233,10 @@ public sealed class PetSystem
 
     private void ReleaseHunters(int index)
     {
+        if (index == 0)
+        {
+            EndChallenge();
+        }
         int petId = _pets[index].Id;
         Span<int> dropped = stackalloc int[MaxHunters];
         for (int slot = 0; slot < MaxHunters; slot++)
@@ -982,6 +1263,7 @@ public sealed class PetSystem
     {
         _enemies = enemies;
         _now = now;
+        ExpireChallenge(now);
         for (int index = 0; index < Capacity; index++)
         {
             if (!IsActive(index))
@@ -1036,11 +1318,11 @@ public sealed class PetSystem
     private bool CanHunt(EnemyAgent enemy, PetAgent pet, Vector3 player)
     {
         EnemyBlackboard board = enemy.Blackboard;
-        return enemy.IsAlive
+        return enemy.IsAlive && board.ChallengePetId == 0
             && enemy.Behaviour is not BossBehaviour
             && enemy.Spec.Behaviour is EnemyBehaviourKind.Chaser or EnemyBehaviourKind.Lunger
             && pet.State != PetState.Fallen
-            && (!pet.IsLead || _pounce is null)
+            && (!pet.IsLead || (_pounce is null && !_bond.Retreating))
             && _now >= board.PetHuntSuppressedUntil
             && WasBitten(board, pet.Id, _now, HuntMemory)
             && Offset(enemy.Position, pet.Position).LengthSquared()
@@ -1073,23 +1355,44 @@ public sealed class PetSystem
         return -1;
     }
 
+    public bool CanUseBond => !InPassage && LeadAvailable()
+        && _pets[0].Health.Fraction >= _pets[0].HeelAt.Value;
+
+    public void RefreshBondTriggers(CombatBlackboard board, float now, EnemyRegistry enemies, int throwTargetId)
+    {
+        if (!CanUseBond)
+        {
+            board.Bond = default;
+            return;
+        }
+
+        Vector3 player = board.PlayerPosition;
+        PetAgent lead = _pets[0];
+        bool markedBite = _maul == null && BiteReady(lead, 0, now)
+            && BiteTarget(now, player, enemies, throwTargetId) is { } target && target.CrowdControl.IsMarked;
+        board.Bond = new BondReadings(markedBite, player, lead.Position, enemies);
+    }
+
+    // Predict the same quarry as Tick without advancing the retarget timer or publishing a change.
+    private EnemyAgent BiteTarget(float now, Vector3 player, EnemyRegistry enemies, int throwTargetId)
+    {
+        if (!CanUseBond || !(_pets[0].ContactDamage.Value > 0f))
+        {
+            return null;
+        }
+
+        PetAgent lead = _pets[0];
+        EnemyAgent target = SelectQuarry(lead, now, player, enemies, throwTargetId,
+            SwitchToThrow(throwTargetId, enemies), out _);
+        return target != null && Offset(lead.Position, target.Position).Length() <= lead.Reach.Value ? target : null;
+    }
+
     private EnemyAgent ChooseQuarry(PetAgent pet, float now, Vector3 player, EnemySystem enemies,
         int throwTargetId, bool switchToThrow)
     {
-        EnemyAgent quarry = null;
-        if (switchToThrow)
+        EnemyAgent quarry = SelectQuarry(pet, now, player, enemies.Registry, throwTargetId, switchToThrow, out bool refresh);
+        if (refresh)
         {
-            enemies.Registry.TryGet(throwTargetId, out quarry);
-            pet.NextRetargetAt = now + RetargetInterval;
-        }
-        else if (now < pet.NextRetargetAt && enemies.Registry.TryGet(pet.QuarryId, out EnemyAgent current)
-            && current.IsAlive && !current.IsHidden)
-        {
-            quarry = current;
-        }
-        else
-        {
-            quarry = FindQuarry(pet, player, throwTargetId, enemies.Registry);
             pet.NextRetargetAt = now + RetargetInterval;
         }
 
@@ -1099,8 +1402,23 @@ public sealed class PetSystem
         return quarry;
     }
 
-    private bool IsVisibleAndMarked(int enemyId) => enemyId > 0 && _enemies is not null
-        && _enemies.TryGet(enemyId, out EnemyAgent enemy) && enemy.IsAlive && !enemy.IsHidden && enemy.CrowdControl.IsMarked;
+    private static EnemyAgent SelectQuarry(PetAgent pet, float now, Vector3 player, EnemyRegistry enemies,
+        int throwTargetId, bool switchToThrow, out bool refresh)
+    {
+        if (!switchToThrow && now < pet.NextRetargetAt && enemies.TryGet(pet.QuarryId, out EnemyAgent current)
+            && current.IsAlive && !current.IsHidden)
+        {
+            refresh = false;
+            return current;
+        }
+
+        refresh = true;
+        return FindQuarry(pet, player, throwTargetId, enemies);
+    }
+
+    private bool SwitchToThrow(int id, EnemyRegistry enemies) => id != _lastThrowTargetId && id > 0
+        && enemies != null && enemies.TryGet(id, out EnemyAgent enemy) && enemy.IsAlive
+        && !enemy.IsHidden && enemy.CrowdControl.IsMarked;
 
     private void SetQuarry(PetAgent pet, int id)
     {

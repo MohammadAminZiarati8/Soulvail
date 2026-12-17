@@ -29,6 +29,8 @@ public sealed class StalkerBehaviour : IEnemyBehaviour
     private float _stateTimer;
     private float _struck;
     private float _nextStrikeAt;
+    private ChallengeTarget _attack;
+    private Vector3 _origin;
     private Vector2 _line;
     private Vector2 _facing;
 
@@ -46,6 +48,8 @@ public sealed class StalkerBehaviour : IEnemyBehaviour
         _stateTimer = 0f;
         _struck = 0f;
         _nextStrikeAt = 0f;
+        _attack = default;
+        _origin = default;
         _line = Vector2.Zero;
         _facing = Vector2.UnitY;
     }
@@ -84,6 +88,11 @@ public sealed class StalkerBehaviour : IEnemyBehaviour
                 Emit(ctx, Vector2.Zero, _line);
                 if (_stateTimer >= _agent.Spec.WindupTime)
                 {
+                    if (_attack.IsPet)
+                    {
+                        _attack.HitPetLane(ctx.Pets, _origin, _line, spec.StrikeLength, spec.StrikeHalfWidth,
+                            _agent.ContactDamage.Value, ctx.Now, _agent.Id);
+                    }
                     State = StalkerState.Strike;
                     _struck = 0f;
                 }
@@ -169,10 +178,18 @@ public sealed class StalkerBehaviour : IEnemyBehaviour
         State = StalkerState.Windup;
         _stateTimer = 0f;
         _line = look;
+        _attack = new ChallengeTarget(_agent.Blackboard);
+        _origin = _agent.Position;
 
         ctx.Events.Publish(new EnemyTelegraph(_agent.Id, _agent.Spec.WindupTime));
 
         // A dropped lane (a full table) costs the warning, not the move — the Lunger's rule.
+        // LaneSystem settles on the hero. A pet lane is resolved once at the end of this windup.
+        if (_attack.IsPet)
+        {
+            Emit(ctx, Vector2.Zero, _line);
+            return;
+        }
         ctx.Lanes.Open(
             _agent.Position,
             new Vector3(_line.X, 0f, _line.Y),

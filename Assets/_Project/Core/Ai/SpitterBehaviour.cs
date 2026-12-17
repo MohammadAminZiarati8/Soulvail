@@ -110,6 +110,11 @@ public sealed class SpitterBehaviour : IEnemyBehaviour
     private Vector2 _facing = Vector2.UnitY;
 
     private PlayerCombat _player;
+    private PetSystem _pets;
+    private ChallengeTarget _attack;
+    private Vector3 _aimPoint;
+    private Vector2 _aimDirection;
+    private Vector2 _aimVelocity;
     private IIntentSink _intents;
     private IDomainEvents _events;
     private ProjectileSystem _projectiles;
@@ -168,6 +173,7 @@ public sealed class SpitterBehaviour : IEnemyBehaviour
     {
         _now = ctx.Now;
         _player = ctx.Player;
+        _pets = ctx.Pets;
         _intents = ctx.Intents;
         _events = ctx.Events;
         _projectiles = ctx.Projectiles;
@@ -181,6 +187,7 @@ public sealed class SpitterBehaviour : IEnemyBehaviour
             // Cleared even if a handler threw, so a half-finished tick cannot leave this holding a
             // player, two ports and a sky that the next caller did not supply.
             _player = null;
+            _pets = null;
             _intents = null;
             _events = null;
             _projectiles = null;
@@ -195,6 +202,7 @@ public sealed class SpitterBehaviour : IEnemyBehaviour
     /// </remarks>
     public void Reset()
     {
+        _attack = default;
         _machine.Transition(SpitterState.Idle);
         _facing = Vector2.UnitY;
 
@@ -345,6 +353,11 @@ public sealed class SpitterBehaviour : IEnemyBehaviour
     /// </remarks>
     private void EnterAim()
     {
+        EnemyBlackboard board = _agent.Blackboard;
+        _attack = new ChallengeTarget(board);
+        _aimPoint = board.PlayerPosition;
+        _aimVelocity = board.PlayerVelocity;
+        _aimDirection = board.DirectionToPlayer;
         _agent.Blackboard.StateTimer = 0f;
 
         _events.Publish(new EnemyTelegraph(_agent.Id, _agent.Spec.WindupTime));
@@ -373,14 +386,24 @@ public sealed class SpitterBehaviour : IEnemyBehaviour
         blackboard.StateTimer += dt;
 
         BombardierSpec bombardier = _agent.Spec.Bombardier;
-        Stand(bombardier is null ? blackboard.DirectionToPlayer : _facing);
+        // Track the original body until release. A vanished pet leaves a shot at its last point.
+        if (_attack.TryPosition(blackboard, _pets, out Vector3 position))
+        {
+            _aimPoint = position;
+            _aimVelocity = _attack.IsPet ? Vector2.Zero
+                : blackboard.QuarryIsAPet ? blackboard.HeroVelocity : blackboard.PlayerVelocity;
+            Vector3 delta = position - blackboard.SelfPosition;
+            var flat = new Vector2(delta.X, delta.Z);
+            _aimDirection = flat.LengthSquared() > 0f ? Vector2.Normalize(flat) : Vector2.Zero;
+        }
+        Stand(bombardier is null ? _aimDirection : _facing);
 
         if (!(blackboard.StateTimer >= _agent.Spec.WindupTime))
         {
             return;
         }
 
-        if (bombardier is not null && MathF.Abs(RearError()) > bombardier.DropConeDegrees)
+        if (bombardier is not null && MathF.Abs(RearError(_aimDirection)) > bombardier.DropConeDegrees)
         {
             blackboard.StateTimer = 0f;
             _events.Publish(new EnemyAimDropped(_agent.Id));
@@ -419,9 +442,9 @@ public sealed class SpitterBehaviour : IEnemyBehaviour
         Vector3 origin = blackboard.SelfPosition;
         SlingerSpec slinger = _agent.Spec.Slinger;
         Vector3 target = slinger is null
-            ? blackboard.PlayerPosition
-            : LeadPoint(origin, blackboard.PlayerPosition, blackboard.PlayerVelocity, projectile.Speed, slinger.MaxLead);
-        Vector3 across = Across(target - origin, blackboard.DirectionToPlayer);
+            ? _aimPoint
+            : LeadPoint(origin, _aimPoint, _aimVelocity, projectile.Speed, slinger.MaxLead);
+        Vector3 across = Across(target - origin, _aimDirection);
         int count = projectile.Count;
         float damage = _agent.ContactDamage.Value;
         float impactGap = _agent.Spec.Bombardier?.ImpactGap ?? 0f;
@@ -445,7 +468,7 @@ public sealed class SpitterBehaviour : IEnemyBehaviour
                 damage,
                 minimumFlight: secondLobFlight);
 
-            if (_projectiles.Fire(shot, _now) == ProjectileSystem.NoProjectile)
+            if (_projectiles.FireAtQuarry(shot, _now, _attack) == ProjectileSystem.NoProjectile)
             {
                 // Whatever is left is further out and will not fit either.
                 break;
@@ -572,9 +595,11 @@ public sealed class SpitterBehaviour : IEnemyBehaviour
         Stand(_facing);
     }
 
-    private float RearError()
+    private float RearError() => RearError(_agent.Blackboard.DirectionToPlayer);
+
+    private float RearError(Vector2 direction)
     {
-        Vector2 target = -_agent.Blackboard.DirectionToPlayer;
+        Vector2 target = -direction;
         if (target == Vector2.Zero)
         {
             return 0f;

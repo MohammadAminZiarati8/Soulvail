@@ -78,6 +78,15 @@ public enum TriggerField
     EligibleEnemiesWithin2_5m,
 }
 
+/// <summary>Fixed Soul Bond conditions. Their whole-line labels are supplied by skill content.</summary>
+public enum BondTrigger
+{
+    None,
+    MarkedBiteReady,
+    EnemiesWithin3mOfOwner,
+    ApexOpportunity,
+}
+
 /// <summary>
 /// Which way round a <see cref="TriggerClause"/> reads: <c>&lt;</c> or <c>&gt;=</c>.
 /// </summary>
@@ -125,6 +134,29 @@ public enum TriggerComparison
 /// </remarks>
 public readonly struct TriggerClause
 {
+    private readonly TriggerField _field;
+    public BondTrigger Bond { get; }
+    internal LocKey BondText { get; }
+
+    public TriggerClause(BondTrigger condition, LocKey text)
+    {
+        if (text.Equals(default(LocKey)))
+        {
+            throw new ArgumentException("A Bond trigger needs its description.", nameof(text));
+        }
+
+        _field = default;
+        Bond = condition;
+        BondText = text;
+        Comparison = TriggerComparison.AtLeast;
+        Threshold = condition switch
+        {
+            BondTrigger.MarkedBiteReady or BondTrigger.ApexOpportunity => 1,
+            BondTrigger.EnemiesWithin3mOfOwner => 2,
+            _ => throw new ArgumentOutOfRangeException(nameof(condition)),
+        };
+    }
+
     /// <param name="field">Which blackboard field to read.</param>
     /// <param name="comparison">Which way round to read it.</param>
     /// <param name="threshold">
@@ -153,13 +185,16 @@ public readonly struct TriggerClause
                     + "false, so the skill never fires and nothing says why.");
         }
 
-        Field = field;
+        Bond = BondTrigger.None;
+        BondText = default;
+        _field = field;
         Comparison = comparison;
         Threshold = threshold;
     }
 
     /// <summary>Which blackboard field this reads.</summary>
-    public TriggerField Field { get; }
+    public TriggerField Field => Bond == BondTrigger.None ? _field
+        : throw new InvalidOperationException("Use Bond for a Soul Bond condition.");
 
     /// <summary>Which way round it reads.</summary>
     public TriggerComparison Comparison { get; }
@@ -209,6 +244,17 @@ public readonly struct TriggerClause
         if (blackboard is null)
         {
             throw new ArgumentNullException(nameof(blackboard));
+        }
+
+        if (Bond != BondTrigger.None)
+        {
+            return Bond switch
+            {
+                BondTrigger.MarkedBiteReady => blackboard.Bond.MarkedBiteReady,
+                BondTrigger.EnemiesWithin3mOfOwner => blackboard.Bond.EnemiesNearOwner >= Threshold,
+                BondTrigger.ApexOpportunity => blackboard.Bond.ApexOpportunity,
+                _ => throw new ArgumentOutOfRangeException(nameof(Bond)),
+            };
         }
 
         float value = Field switch

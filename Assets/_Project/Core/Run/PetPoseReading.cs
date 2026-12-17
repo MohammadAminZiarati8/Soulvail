@@ -1,4 +1,5 @@
 using System.Numerics;
+using Soulvail.Core.Ai;
 
 namespace Soulvail.Core.Run;
 
@@ -11,9 +12,10 @@ public readonly struct PetPoseReading
     public readonly float Reach;
     public readonly float CooldownLeft;
     public readonly float RescueProgress;
+    public readonly BondReading Bond;
 
     public PetPoseReading(int targetId, Vector3 targetOffset, Vector3 targetVelocity, float reach,
-        float cooldownLeft, float rescueProgress)
+        float cooldownLeft, float rescueProgress, BondReading bond = default)
     {
         TargetId = targetId;
         TargetOffset = targetOffset;
@@ -21,5 +23,6 @@ public readonly struct PetPoseReading
         Reach = reach;
         CooldownLeft = cooldownLeft;
         RescueProgress = rescueProgress;
+        Bond = bond;
     }
 }

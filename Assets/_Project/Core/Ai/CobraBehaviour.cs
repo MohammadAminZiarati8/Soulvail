@@ -13,6 +13,7 @@ public sealed class CobraBehaviour : IEnemyBehaviour
     private readonly EnemyAgent _agent;
     private float _elapsed;
     private bool _announce = true;
+    private ChallengeTarget _attack;
     private Vector3 _apex;
     private Vector2 _direction;
     private Vector2 _facing = Vector2.UnitY;
@@ -100,6 +101,7 @@ public sealed class CobraBehaviour : IEnemyBehaviour
         Cooldown = 0f;
         _elapsed = 0f;
         _announce = true;
+        _attack = default;
         _apex = Vector3.Zero;
         _direction = Vector2.Zero;
         _facing = Vector2.UnitY;
@@ -150,6 +152,7 @@ public sealed class CobraBehaviour : IEnemyBehaviour
     private void Rear(in EnemyTickContext ctx, EnemyBlackboard board)
     {
         Face(board.DirectionToPlayer);
+        _attack = new ChallengeTarget(board);
         _apex = board.SelfPosition;
         _direction = _facing;
         Enter(ctx, CobraPhase.Rear, Spec.RearSeconds);
@@ -159,13 +162,18 @@ public sealed class CobraBehaviour : IEnemyBehaviour
 
     private void Spit(in EnemyTickContext ctx, EnemyBlackboard board)
     {
-        Vector3 delta = board.PlayerPosition - _apex;
+        bool present = _attack.TryPosition(board, ctx.Pets, out Vector3 position);
+        Vector3 delta = position - _apex;
         var flat = new Vector2(delta.X, delta.Z);
         float distance = flat.Length();
-        bool hit = board.HasLineOfSight && distance <= Spec.Length
+        bool hit = present && board.HasLineOfSight && distance <= Spec.Length
             && (distance == 0f || Vector2.Dot(flat / distance, _direction)
                 >= MathF.Cos(Spec.HalfAngleDegrees * (MathF.PI / 180f)));
-        if (hit)
+        if (hit && _attack.IsPet)
+        {
+            ctx.Pets.ApplyDamage(_attack.PetId, Spec.SpitDamage, ctx.Now, _agent.Id);
+        }
+        else if (hit)
         {
             DamageResult result = ctx.Player.ApplyDamage(Spec.SpitDamage, ctx.Now);
             if (!result.Blocked)

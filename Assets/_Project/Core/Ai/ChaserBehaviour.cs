@@ -133,7 +133,7 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
 
     private PlayerCombat _player;
     private PetSystem _pets;
-    private int _attackPetId;
+    private ChallengeTarget _attack;
     private IIntentSink _intents;
     private IDomainEvents _events;
 
@@ -288,6 +288,7 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
         }
         _spreadBearing = Vector2.Zero;
         _lockedFacing = Vector2.Zero;
+        _attack = default;
 
         _agent.Blackboard.StateTimer = 0f;
     }
@@ -464,7 +465,7 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
     /// </remarks>
     private void EnterWindup()
     {
-        _attackPetId = _agent.Blackboard.QuarryPetId;
+        _attack = new ChallengeTarget(_agent.Blackboard);
         _agent.Blackboard.StateTimer = 0f;
 
         SkitterSpec skitter = _agent.Spec.Skitter;
@@ -501,9 +502,9 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
         // Face, do not move. The stare is the tell, so the facing is live even though the velocity
         // is zero — see EnemyMoveIntent on why the two are separate fields.
         bool skitters = _agent.Spec.Skitter != null;
-        Stand(skitters ? _lockedFacing : blackboard.DirectionToPlayer);
+        Stand(skitters ? _lockedFacing : AttackDirection());
 
-        if (!skitters && blackboard.DistanceToPlayer > _agent.Spec.Reach * WindupCancelReachMultiplier)
+        if (!skitters && AttackDistance() > _agent.Spec.Reach * WindupCancelReachMultiplier)
         {
             _machine.Transition(ChaserState.Chase);
 
@@ -553,7 +554,7 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
             return;
         }
 
-        Vector2 offset = QuarryOffset();
+        Vector2 offset = AttackOffset();
         float along = Vector2.Dot(offset, _lockedFacing);
         float across = MathF.Abs((_lockedFacing.X * offset.Y) - (_lockedFacing.Y * offset.X));
         // No bearing at windup entry leaves only the strip origin hittable.
@@ -566,7 +567,7 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
     /// <summary>Rule 4: one tick, then the punish window opens.</summary>
     private void TickStrike(float dt)
     {
-        Stand(_agent.Spec.Skitter != null ? _lockedFacing : _agent.Blackboard.DirectionToPlayer);
+        Stand(_agent.Spec.Skitter != null ? _lockedFacing : AttackDirection());
 
         _machine.Transition(ChaserState.Recover);
     }
@@ -607,7 +608,7 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
         blackboard.StateTimer = 0f;
 
         // The quarry's position, as every other attack aims: a decoy draws the leap too.
-        _attackPetId = blackboard.QuarryPetId;
+        _attack = new ChallengeTarget(blackboard);
         _leapTarget = new Vector3(blackboard.PlayerPosition.X, _agent.Position.Y, blackboard.PlayerPosition.Z);
 
         _events.Publish(new EnemyLeapAimed(
@@ -639,7 +640,7 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
             return;
         }
 
-        Stand(blackboard.DirectionToPlayer);
+        Stand(AttackDirection());
     }
 
     /// <summary>Rule 3: velocity is the distance over the air time, set once.</summary>
@@ -700,24 +701,47 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
         HitQuarry(_agent.ContactDamage.Value * leap.DamageMultiplier, leap.Radius);
     }
 
-    private void HitQuarry(float damage, float playerReach)
+    private Vector2 AttackOffset()
     {
         EnemyBlackboard board = _agent.Blackboard;
-        float reach = board.QuarryIsAPet ? _agent.Spec.Reach : playerReach;
-        HitQuarry(damage, board.DistanceToPlayer <= reach);
+        if (!_attack.TryPosition(board, _pets, out Vector3 position))
+        {
+            return Vector2.Zero;
+        }
+        Vector3 delta = position - board.SelfPosition;
+        return new Vector2(delta.X, delta.Z);
+    }
+
+    private float AttackDistance() => _attack.PetId == _agent.Blackboard.QuarryPetId
+        ? _agent.Blackboard.DistanceToPlayer : AttackOffset().Length();
+
+    private Vector2 AttackDirection()
+    {
+        if (_attack.PetId == _agent.Blackboard.QuarryPetId)
+        {
+            return _agent.Blackboard.DirectionToPlayer;
+        }
+        Vector2 offset = AttackOffset();
+        return offset.LengthSquared() > 0f ? Vector2.Normalize(offset) : Vector2.Zero;
+    }
+
+    private void HitQuarry(float damage, float playerReach)
+    {
+        float reach = _attack.IsPet ? _agent.Spec.Reach : playerReach;
+        HitQuarry(damage, AttackDistance() <= reach);
     }
 
     private void HitQuarry(float damage, bool inside)
     {
         EnemyBlackboard board = _agent.Blackboard;
-        if (!inside || _attackPetId != board.QuarryPetId || board.QuarryIsADecoy)
+        if (!inside || !_attack.TryPosition(board, _pets, out _))
         {
             return;
         }
 
-        if (board.QuarryIsAPet)
+        if (_attack.IsPet)
         {
-            _pets?.ApplyDamage(board.QuarryPetId, damage, _now, _agent.Id);
+            _pets.ApplyDamage(_attack.PetId, damage, _now, _agent.Id);
         }
         else
         {

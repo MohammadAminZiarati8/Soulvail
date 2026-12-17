@@ -218,6 +218,40 @@ public sealed class EnemySystem
     /// immediately before <c>Tick</c> in <c>RunSession</c>, so this is always this frame's.
     /// </remarks>
     private Vector3 _playerPosition;
+    private Vector2 _playerVelocity;
+    internal PetSystem PerceivedPets { get; private set; }
+
+    // Skills run after Ingest. Update the free decision on this same tick without touching FSM memory.
+    internal void SetChallenge(EnemyAgent agent, PetAgent lead)
+    {
+        EnemyBlackboard board = agent.Blackboard;
+        board.HeroPosition = _playerPosition;
+        board.HeroVelocity = _playerVelocity;
+        board.ChallengePetId = lead?.Id ?? 0;
+        SetQuarry(board, agent.Position, lead?.Position ?? _playerPosition, _playerVelocity, lead, false);
+    }
+
+    internal static bool CanChallenge(EnemyAgent agent) => agent.IsAlive && !agent.IsHidden
+        && agent.Behaviour is not BossBehaviour && agent.Spec.Behaviour != EnemyBehaviourKind.Boss
+        && !IsOutOfReach(agent);
+
+    private static void SetQuarry(EnemyBlackboard board, Vector3 position, Vector3 quarry,
+        Vector2 playerVelocity, PetAgent pet, bool lured)
+    {
+        board.QuarryPetId = pet?.Id ?? 0;
+        board.QuarryIsAPet = pet != null;
+        board.QuarryIsADecoy = lured;
+        board.PlayerPosition = quarry;
+        board.PlayerVelocity = lured || pet != null ? Vector2.Zero : playerVelocity;
+        var offset = new Vector2(quarry.X - position.X, quarry.Z - position.Z);
+        float distance = offset.Length();
+        board.DistanceToPlayer = distance;
+        board.DirectionToPlayer = distance < MinDirectionDistance ? Vector2.Zero : offset / distance;
+        if (lured || pet != null)
+        {
+            board.PathDirectionToPlayer = Vector2.Zero;
+        }
+    }
 
     private int _deferredCount;
 
@@ -1155,6 +1189,10 @@ public sealed class EnemySystem
             // Death ends every status silently (MK-06a rule 7): nothing about it follows EnemyDied.
             // Hidden too, and as silently (JG-22a rule 8).
             agent.IsHidden = false;
+            if (agent.Blackboard.ChallengePetId != 0)
+            {
+                SetChallenge(agent, null);
+            }
             agent.CrowdControl.Reset();
             agent.Poison.Reset();
 
@@ -1401,6 +1439,8 @@ public sealed class EnemySystem
             playerVelocity = Vector2.Zero;
         }
 
+        PerceivedPets = pets;
+        _playerVelocity = playerVelocity;
         Perceive(snapshot.PlayerPosition, playerVelocity, lures, pets, now);
     }
 
@@ -1686,6 +1726,8 @@ public sealed class EnemySystem
         // make the next arena's first frame of perception measure against where the last run stood
         // — inert until Ingest runs, and exactly the kind of thing a stage boundary makes reachable.
         _playerPosition = Vector3.Zero;
+        PerceivedPets = null;
+        _playerVelocity = Vector2.Zero;
 
         // Depth is deliberately *not* reset. It belongs to whoever advances the stage, not to the
         // census: M2-10 clears an arena at a stage boundary and the next stage's depth is the
@@ -2070,33 +2112,20 @@ public sealed class EnemySystem
                 lured = true;
             }
 
-            PetAgent pet = heroOnly ? null : pets?.HuntQuarry(agent, playerPosition);
-            blackboard.QuarryPetId = pet?.Id ?? 0;
-            blackboard.QuarryIsAPet = pet is not null;
+            PetAgent pet = blackboard.ChallengePetId != 0 ? pets?.ChallengeQuarry(agent)
+                : heroOnly ? null : pets?.HuntQuarry(agent, playerPosition);
             if (pet is not null)
             {
                 quarry = pet.Position;
                 lured = false;
             }
 
+            blackboard.HeroPosition = playerPosition;
+            blackboard.HeroVelocity = playerVelocity;
             blackboard.SelfPosition = position;
             blackboard.SelfVelocity = agent.Velocity;
-            blackboard.PlayerPosition = quarry;
-            blackboard.PlayerVelocity = lured || pet is not null ? Vector2.Zero : playerVelocity;
+            SetQuarry(blackboard, position, quarry, playerVelocity, pet, lured);
 
-            // XZ, not the full 3D separation: everything here happens on the ground plane, and the
-            // Y difference between a player capsule's centre and an enemy's is a rendering detail
-            // that would otherwise inflate every distance a strike or a spell is checked against.
-            var toPlayer = new Vector2(quarry.X - position.X, quarry.Z - position.Z);
-            float distance = toPlayer.Length();
-
-            blackboard.DistanceToPlayer = distance;
-            blackboard.DirectionToPlayer = distance < MinDirectionDistance
-                ? Vector2.Zero
-                : toPlayer / distance;
-
-            // The real player's bearing, written every tick whether lured or not, so a shield
-            // faces the arrows rather than the decoy the bearer is walking at.
             var toRealPlayer = new Vector2(playerPosition.X - position.X, playerPosition.Z - position.Z);
             float realDistance = toRealPlayer.Length();
             if (agent.Spec.Shine is not null && agent.Behaviour is ChaserBehaviour glassback)
@@ -2107,18 +2136,6 @@ public sealed class EnemySystem
             blackboard.DirectionToRealPlayer = realDistance < MinDirectionDistance
                 ? Vector2.Zero
                 : toRealPlayer / realDistance;
-
-            // Written unconditionally, so a decoy that rotted since the last tick lowers it — the
-            // same discipline every perception field on this blackboard keeps.
-            blackboard.QuarryIsADecoy = lured;
-
-            // After the copy in Ingest's first pass and therefore winning over it. See the remarks:
-            // the body's path was computed against the player, so it is the one sense that lies
-            // while a decoy stands.
-            if (lured || blackboard.QuarryIsAPet)
-            {
-                blackboard.PathDirectionToPlayer = Vector2.Zero;
-            }
 
             blackboard.AlliesNearby = CountAlliesNearby(agents, i, position);
 

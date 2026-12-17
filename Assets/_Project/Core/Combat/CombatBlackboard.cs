@@ -1,4 +1,5 @@
 using System.Numerics;
+using Soulvail.Core.Ai;
 
 namespace Soulvail.Core.Combat;
 
@@ -84,6 +85,7 @@ public sealed class CombatBlackboard
 
     /// <summary>Living marked enemies in the lead pet's Pounce band and within its leash.</summary>
     public int MarkedInPounceReach;
+    internal BondReadings Bond;
 
     /// <summary>Living marked enemies within the player's weapon range.</summary>
     public int MarkedEnemies;
@@ -220,6 +222,7 @@ public sealed class CombatBlackboard
         EligibleEnemiesWithin2_5m = 0;
         NearestEnemyDistance = float.PositiveInfinity;
         MarkedInPounceReach = 0;
+        Bond = default;
         MarkedEnemies = 0;
         LowestPetHpFraction = 1f;
         CurrentTargetId = -1;

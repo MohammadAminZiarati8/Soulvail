@@ -246,7 +246,15 @@ public sealed class Health
         => ApplyDamage(amount, now, ignoreExternalInvulnerability: false);
 
     internal DamageResult ApplyDamage(float amount, float now, bool ignoreExternalInvulnerability)
+        => ResolveHit(amount, now, ignoreExternalInvulnerability, 0f, out _);
+
+    internal DamageResult ApplyProtectedDamage(float amount, float now, float survivalSeconds, out bool saved)
+        => ResolveHit(amount, now, false, survivalSeconds, out saved);
+
+    private DamageResult ResolveHit(float amount, float now, bool ignoreExternalInvulnerability,
+        float survivalSeconds, out bool saved)
     {
+        saved = false;
         _now = FiniteTime(now);
 
         if (IsDead)
@@ -283,7 +291,19 @@ public sealed class Health
         // reports ToHp 12, which is what a damage-numbers view should float and what an
         // absorb-tracking node should count.
         float toHp = MathF.Min(_current, amount - toGranted - toShield);
-        _current -= toHp;
+        if (survivalSeconds > 0f && toHp >= _current)
+        {
+            // A second lethal hit can arrive at exactly one HP. It still spends protection
+            // and starts immunity, even when there is no HP loss to report.
+            saved = true;
+            float remaining = MathF.Min(1f, ClampedMax);
+            toHp = MathF.Max(0f, _current - remaining);
+            _current = remaining;
+        }
+        else
+        {
+            _current -= toHp;
+        }
 
         // Both subtractions are exact by construction — each amount came from a Min against the
         // value it is taken from — but float dust from a long stream of hits is cheap to refuse
@@ -304,12 +324,12 @@ public sealed class Health
         // and it moves `_lastDamageAt`, so the Aegis's 4 s delay still restarts on every blow. Read
         // as `toShield + toHp` this branch would not run at all for a fully absorbed hit: the player
         // would take no i-frames from it, and the Aegis would refill straight through a fight.
-        if (toGranted + toShield + toHp > 0f)
+        if (saved || toGranted + toShield + toHp > 0f)
         {
             // hitIFrames of 0 lands this exactly on `now`, and the comparison in
             // IsInvulnerable is strict, so zero really is no i-frames rather than one frame of
             // them.
-            _iFramesUntil = now + _hitIFrames;
+            _iFramesUntil = now + (saved ? survivalSeconds : _hitIFrames);
             _lastDamageAt = now;
         }
 

@@ -73,7 +73,8 @@ public sealed class LungerBehaviour : IEnemyBehaviour
     private IDomainEvents _events;
     private LaneSystem _lanes;
     private PetSystem _pets;
-    private int _attackPetId;
+    private ChallengeTarget _attack;
+    private bool _petLane;
     private bool _bitPet;
     private EnemyRegistry _registry;
 
@@ -197,6 +198,8 @@ public sealed class LungerBehaviour : IEnemyBehaviour
         _dashed = 0f;
         _pairTimer = 0f;
         _flankTimer = 0f;
+        _attack = default;
+        _petLane = false;
         _landed = false;
         _openedLane = false;
         _sidewindSign = FirstSidewindSign;
@@ -268,7 +271,9 @@ public sealed class LungerBehaviour : IEnemyBehaviour
 
         blackboard.StateTimer = 0f;
         _windupAt = _now;
-        _attackPetId = blackboard.QuarryPetId;
+        _attack = new ChallengeTarget(blackboard);
+        _petLane = _attack.IsPet && blackboard.ChallengePetId == _attack.PetId;
+        _laneOrigin = _agent.Position;
         _bitPet = false;
         _openedLane = false;
 
@@ -279,14 +284,13 @@ public sealed class LungerBehaviour : IEnemyBehaviour
         _events.Publish(new EnemyTelegraph(_agent.Id, _agent.Spec.WindupTime));
 
         // Pet lunges use the windup tell above. A lane would also deal area damage to the player.
-        if (_attackPetId != 0)
+        if (_attack.IsPet)
         {
             return;
         }
 
         // A dropped lane (a full table) costs the warning, not the move (rule 8). The agent's stat,
         // so a deep Lunger's lane bites as hard as its depth says.
-        _laneOrigin = _agent.Position;
         _openedLane = _lanes.Open(
             _laneOrigin,
             new Vector3(blackboard.LungeDirection.X, 0f, blackboard.LungeDirection.Y),
@@ -323,19 +327,23 @@ public sealed class LungerBehaviour : IEnemyBehaviour
 
         _dashed = 0f;
 
-        if (Sidewinder is not null)
+        if (_petLane)
         {
-            _landed = _attackPetId != 0 || (_openedLane && LaneSystem.Contains(
+            _landed = _attack.HitPetLane(_pets, _laneOrigin, _agent.Blackboard.LungeDirection,
+                Lunge.Length, Lunge.HalfWidth, _agent.ContactDamage.Value, _now, _agent.Id);
+        }
+        else if (Sidewinder is not null)
+        {
+            _landed = _attack.IsPet || (_openedLane && LaneSystem.Contains(
                 _laneOrigin,
                 Vector2.Normalize(_agent.Blackboard.LungeDirection),
                 Lunge.Length,
                 Lunge.HalfWidth,
                 _heroPosition));
-
-            if (!_landed)
-            {
-                _events.Publish(new EnemyStrikeMissed(_agent.Id, Sidewinder.MissRecoverTime));
-            }
+        }
+        if (Sidewinder is not null && !_landed)
+        {
+            _events.Publish(new EnemyStrikeMissed(_agent.Id, Sidewinder.MissRecoverTime));
         }
     }
 
@@ -347,11 +355,11 @@ public sealed class LungerBehaviour : IEnemyBehaviour
     {
         EnemyBlackboard blackboard = _agent.Blackboard;
 
-        if (!_bitPet && _attackPetId != 0 && _attackPetId == blackboard.QuarryPetId
+        if (!_petLane && !_bitPet && _attack.IsPet && _attack.PetId == blackboard.QuarryPetId
             && blackboard.DistanceToPlayer <= _agent.Spec.Reach)
         {
             _bitPet = true;
-            _pets?.ApplyDamage(_attackPetId, _agent.ContactDamage.Value, _now, _agent.Id);
+            _pets?.ApplyDamage(_attack.PetId, _agent.ContactDamage.Value, _now, _agent.Id);
         }
 
         float remaining = Lunge.Length - _dashed;

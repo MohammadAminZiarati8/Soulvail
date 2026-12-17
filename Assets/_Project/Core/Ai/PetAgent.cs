@@ -19,6 +19,7 @@ public sealed class PetAgent
         MaxHp = new Stat(spec.MaxHp);
         MoveSpeed = new Stat(spec.MoveSpeed);
         ContactDamage = new Stat(spec.BiteDamage);
+        Reach = new Stat(spec.Reach);
         HeelAt = new Stat(spec.HeelAt);
         ReturnAt = new Stat(spec.ReturnAt);
         HeelRegen = new Stat(spec.HeelRegen);
@@ -35,6 +36,7 @@ public sealed class PetAgent
     public Stat MaxHp { get; }
     public Stat MoveSpeed { get; }
     public Stat ContactDamage { get; }
+    public Stat Reach { get; }
     public PetState State { get; internal set; }
     public int QuarryId { get; internal set; }
     public float NextBiteAt { get; internal set; }

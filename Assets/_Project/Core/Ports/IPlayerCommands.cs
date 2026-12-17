@@ -91,6 +91,9 @@ public interface IPlayerCommands
     /// <exception cref="System.InvalidOperationException">No run is running.</exception>
     void MovementSkill();
 
+    /// <summary>Request a ride or cancel the current request or seat. Repeated values are idempotent.</summary>
+    bool SetRide(bool requested) => false;
+
     /// <summary>
     /// The player pressed one of CC §6.2's four skill buttons: cast whatever is in that slot, now,
     /// whatever its trigger says.

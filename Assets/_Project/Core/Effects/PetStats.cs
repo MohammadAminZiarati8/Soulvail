@@ -25,6 +25,8 @@ public sealed class PetStats : IStatBlock
     internal Stat PackTactics { get; } = new Stat(0f);
     /// <summary>Retired by BT-07a: Pack Tactics is gone, nothing reads it.</summary>
     internal Stat PackTacticsSlow { get; } = new Stat(0f);
+    // Tuned on the lead without adding a serialized skill address.
+    public Stat RampageBonus { get; } = new Stat(0.5f);
     internal Stat PetDamageTaken { get; } = new Stat(1f);
 
     internal Stat BoarCount { get; } = new Stat(0f);

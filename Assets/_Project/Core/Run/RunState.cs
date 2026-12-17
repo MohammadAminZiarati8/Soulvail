@@ -663,6 +663,9 @@ public sealed class RunState
 
     internal PetSystem Pets { get; }
 
+    public RidePhase RidePhase => Pets?.Ride?.Phase ?? RidePhase.OnFoot;
+    public bool IsRideDashing => Pets?.Ride?.Dashing == true;
+
     public PetPoseReading ReadPetPose(int id) => Pets?.ReadPose(id, Time) ?? default;
 
     /// <summary>Current health for a pet in this stage, if the id is still live.</summary>
@@ -1243,13 +1246,15 @@ public sealed class RunState
     /// the button is live in both cases, and there is nothing else it could usefully say.
     /// </para>
     /// </remarks>
-    public float MovementSkillCooldownFraction => Combat.Charge.CooldownFraction;
+    public float MovementSkillCooldownFraction => Pets?.Ride is { Mounted: true } ride
+        ? ride.Cooldown(Time) : Combat.Charge.CooldownFraction;
 
     /// <summary>The movement skill's current charge capacity.</summary>
-    public int MovementSkillMaxCharges => Combat.Charge.MaxCharges;
+    public int MovementSkillMaxCharges => RidePhase == RidePhase.Mounted ? 1 : Combat.Charge.MaxCharges;
 
     /// <summary>Charges ready to spend on the movement skill.</summary>
-    public int MovementSkillReadyCharges => Combat.Charge.ReadyCharges;
+    public int MovementSkillReadyCharges => RidePhase == RidePhase.Mounted
+        ? (MovementSkillCooldownFraction > 0f ? 0 : 1) : Combat.Charge.ReadyCharges;
 
     /// <summary>
     /// Seconds of simulated run time, summed from each tick's <c>Dt</c>.

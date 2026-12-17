@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Soulvail.Core.Ai;
 using Soulvail.Core.Content;
 
 namespace Soulvail.Core.Combat;
@@ -165,6 +166,20 @@ public sealed class PlayerMotor
     {
         _velocity = Vector3.Zero;
         ClearDrift();
+    }
+
+    public void TickMounted(float dt, float now, Vector2 moveInput, RideState ride)
+    {
+        if (dt > 0f && !IsHeld && ride.Mounted && ride.Step(dt, now, moveInput, _facing, out Vector3 dash))
+        {
+            Stop();
+            _facing = Vector3.Normalize(dash);
+            // Keep the burst out of the motor's persistent acceleration state.
+            _appliedDrift = dash;
+            return;
+        }
+
+        Tick(dt, moveInput, null);
     }
 
     private void IntegrateVelocity(float dt, Vector2 moveInput)

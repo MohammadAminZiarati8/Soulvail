@@ -106,6 +106,34 @@ public sealed class PetSystem
     public bool TryBeginApex(float now, float seconds) =>
         _spawnAnnounced && _bond.TryBeginApex(now, seconds);
 
+    public RideState Ride => _bond?.Ride;
+
+    public bool SetRide(bool requested, float now)
+    {
+        if (!_spawnAnnounced || InPassage || !(now >= 0f && now < _bond.ApexUntil))
+        {
+            return false;
+        }
+
+        if (!requested)
+        {
+            Ride.Change(RidePhase.OnFoot);
+            return true;
+        }
+
+        PetAgent lead = _pets[0];
+        if (lead.RecoveringAtHeel || lead.State == PetState.Fallen || lead.Health.Fraction < lead.HeelAt.Value)
+        {
+            return false;
+        }
+
+        if (!Ride.Mounted)
+        {
+            Ride.Change(RidePhase.Calling);
+        }
+        return true;
+    }
+
     internal bool EnteringApex { get; private set; }
 
     internal bool CanBeginApex(ApexForm cast, float now) => _spawnAnnounced && CanUseBond && !_pets[0].Health.IsDead
@@ -369,6 +397,12 @@ public sealed class PetSystem
         _playerPosition = snapshot.PlayerPosition;
         foreach (PetAgent pet in Pets)
         {
+            if (pet.IsLead && Ride.Mounted)
+            {
+                pet.Position = snapshot.PlayerPosition;
+                continue;
+            }
+
             for (int i = 0; i < snapshot.PetCount; i++)
             {
                 ref EnemySense sense = ref snapshot.Pets[i];
@@ -386,6 +420,11 @@ public sealed class PetSystem
     {
         _playerPosition = player;
         _now = now;
+        combat?.AttachPets(this);
+        if (Ride?.Mounted == true)
+        {
+            _pets[0].Position = player;
+        }
         ExpireApex(now);
         ExpireChallenge(now);
         if (_count > 0 && _bond.HasLastStand && _pets[0].Health.IsInvulnerable)
@@ -414,13 +453,14 @@ public sealed class PetSystem
 
             PetAgent pet = _pets[index];
             float playerDistanceSquared = Offset(pet.Position, player).LengthSquared();
-            if (pet.IsLead && EnteringApex && combat.IsDead)
+            if (pet.IsLead && (EnteringApex || Ride.Phase != RidePhase.OnFoot) && combat.IsDead)
             {
                 EndApex(ApexExitReason.RunEnded);
                 continue;
             }
-            if (pet.IsLead && EnteringApex && pet.Health.Fraction < pet.HeelAt.Value)
+            if (pet.IsLead && pet.Health.Fraction < pet.HeelAt.Value)
             {
+                Ride.Change(RidePhase.OnFoot);
                 CancelEntry();
             }
             // A repeated simulation timestamp cannot also turn the landing into a normal bite.
@@ -477,12 +517,19 @@ public sealed class PetSystem
                 _events.Publish(new PetHeeled(pet.Id));
             }
 
+            if (pet.IsLead && Ride.Phase == RidePhase.Calling
+                && Approach(pet, player, dt, now, combat, traceCover))
+            {
+                continue;
+            }
+
             EnemyAgent quarry = pet.IsLead && _maul != null ? LockedTarget(pet) : null;
             if (quarry == null && !pet.RecoveringAtHeel)
             {
                 quarry = ChooseQuarry(pet, now, player, enemies, throwTargetId, switchToThrow);
             }
-            if (pet.State == PetState.Heel && dt > 0f && playerDistanceSquared <= AtHeelRadius * AtHeelRadius)
+            if (pet.State == PetState.Heel && dt > 0f && playerDistanceSquared <= AtHeelRadius * AtHeelRadius
+                && !(pet.IsLead && Ride.Mounted))
             {
                 pet.Health.Heal(pet.HeelRegen.Value * pet.MaxHp.Value * dt);
             }
@@ -540,7 +587,10 @@ public sealed class PetSystem
             {
                 _leadFacing = facing;
             }
-            _intents.PetMove(new EnemyMoveIntent(pet.Id, velocity, facing));
+            if (!pet.IsLead || !Ride.Mounted)
+            {
+                _intents.PetMove(new EnemyMoveIntent(pet.Id, velocity, facing));
+            }
 
             if (quarry is not null && canStrike)
             {
@@ -569,7 +619,7 @@ public sealed class PetSystem
                 continue;
             }
 
-            float bite = pet.ContactDamage.Value * FrenzyMultiplier(index, now);
+            float bite = BiteDamage(pet, index, now);
             if ((ready & (1 << index)) == 0 || !(bite > 0f) || !BiteReady(pet, index, now)
                 || !_enemies.TryGet(pet.QuarryId, out EnemyAgent quarry) || !quarry.IsAlive || quarry.IsHidden)
             {
@@ -595,6 +645,43 @@ public sealed class PetSystem
             _events.Publish(new PetBit(pet.Id, quarry.Id, bite));
             CountBite(pet, index, quarry, enemies);
         }
+    }
+
+    private bool Approach(PetAgent lead, Vector3 player, float dt, float now, PlayerCombat combat,
+        Func<Vector3, Vector3, Vector3?> traceCover)
+    {
+        if (!(dt > 0f) || combat.Charge.IsActive)
+        {
+            return true;
+        }
+
+        Vector2 delta = Offset(lead.Position, player);
+        float distance = delta.Length();
+        if (!float.IsFinite(distance))
+        {
+            return true;
+        }
+
+        Vector3? wall = traceCover?.Invoke(lead.Position, player);
+        if (!wall.HasValue && distance <= Ride.SeatRadius)
+        {
+            lead.Position = player;
+            Ride.Change(RidePhase.Mounted);
+            return false;
+        }
+
+        Vector2 facing = distance > 0f ? delta / distance : Vector2.Zero;
+        float gap = wall.HasValue ? Offset(lead.Position, wall.Value).Length() : distance;
+        float speed = MathF.Min(MathF.Max(0f, lead.MoveSpeed.Value) * FrenzyMultiplier(0, now), gap / dt);
+        var velocity = new Vector3(facing.X, 0f, facing.Y) * speed;
+        _intents.PetMove(new EnemyMoveIntent(lead.Id, velocity, facing));
+        return true;
+    }
+
+    private float BiteDamage(PetAgent pet, int index, float now)
+    {
+        float damage = pet.ContactDamage.Value * FrenzyMultiplier(index, now);
+        return pet.IsLead && Ride.Mounted ? damage * (1f + pet.Stats.RampageBonus.Value) : damage;
     }
 
     private float Bite(PetAgent pet, EnemyAgent primary, float damage, float now, EnemySystem enemies, PlayerCombat combat)
@@ -896,6 +983,12 @@ public sealed class PetSystem
 
     public DamageResult ApplyDamage(int petId, float amount, float now, int enemyId)
     {
+        RideImpact impact = default;
+        return ApplyDamage(petId, amount, now, enemyId, ref impact);
+    }
+
+    public DamageResult ApplyDamage(int petId, float amount, float now, int enemyId, ref RideImpact impact)
+    {
         int index = IndexOf(petId);
         if (index < 0 || _pets[index].State == PetState.Fallen)
         {
@@ -907,6 +1000,10 @@ public sealed class PetSystem
         if (pet.IsLead)
         {
             ExpireApex(now);
+            if (!impact.TryClaim(Ride.Mounted))
+            {
+                return DamageResult.None;
+            }
             ExpireChallenge(now);
             damageTaken *= _bond.ChallengeDamageFactor;
         }
@@ -923,6 +1020,10 @@ public sealed class PetSystem
             result = pet.Health.ApplyDamage(amount * damageTaken, now);
         }
 
+        if (pet.IsLead && (saved || pet.Health.Fraction < pet.HeelAt.Value))
+        {
+            Ride.Change(RidePhase.OnFoot);
+        }
         if (saved)
         {
             CancelEntry();
@@ -967,7 +1068,7 @@ public sealed class PetSystem
 
     public bool SwapTo(Vector3 playerFrom, float now, float seconds)
     {
-        if (_count == 0 || EnteringApex)
+        if (_count == 0 || EnteringApex || Ride.Mounted)
         {
             return false;
         }
@@ -1070,7 +1171,7 @@ public sealed class PetSystem
 
             int count = _maul.HitCount;
             _maulHits = ordinal;
-            float damage = lead.ContactDamage.Value * FrenzyMultiplier(0, due) * _maulMultiplier.Value;
+            float damage = BiteDamage(lead, 0, due) * _maulMultiplier.Value;
             float applied = Bite(lead, target, damage, now, enemies, combat);
             if (applied > 0f)
             {
@@ -1094,6 +1195,10 @@ public sealed class PetSystem
 
     internal int CountMarkedInPounceReach(EnemySystem enemies)
     {
+        if (Ride?.Mounted == true)
+        {
+            return 0;
+        }
         FindLeapTarget(Pounce.DefaultMinReach, Pounce.DefaultMaxReach, enemies.Registry, out int count);
         return count;
     }
@@ -1129,7 +1234,7 @@ public sealed class PetSystem
         ReleaseHunters(0, keepChallenge: EnteringApex);
     }
 
-    private bool LeadCanPounce() => _maul == null && LeadAvailable();
+    private bool LeadCanPounce() => _maul == null && LeadAvailable() && !Ride.Mounted;
 
     private bool LeadAvailable() => _count != 0 && _leapUntil == float.NegativeInfinity
         && _pets[0].State != PetState.Fallen && !_pets[0].RecoveringAtHeel;

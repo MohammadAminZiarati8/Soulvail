@@ -636,6 +636,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
 
         PetSystem pets = character.Pet is null ? null
             : new PetSystem(character.Pet, character.Boar, _events, _intents);
+        combat.AttachPets(pets);
         pets?.PlaceBeside(Vector3.Zero, motor.Facing, 0f);
 
         // The second block is null for every class but the Gravecaller, and **null is a real answer
@@ -1983,6 +1984,13 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
     /// game is paused.
     /// </para>
     /// </remarks>
+    public bool SetRide(bool requested)
+    {
+        RequireRunning(nameof(SetRide));
+        return State.Pets != null && (!requested || !State.Combat.IsDead)
+            && State.Pets.SetRide(requested, State.Time);
+    }
+
     public void MovementSkill()
     {
         RequireRunning(nameof(MovementSkill));
@@ -2473,7 +2481,14 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
                 move = entryInput;
             }
 
-            State.Motor.Tick(snapshot.Dt, move, State.Combat.FaceDirection);
+            if (State.Pets?.Ride is { Mounted: true } ride)
+            {
+                State.Motor.TickMounted(snapshot.Dt, State.Time, move, ride);
+            }
+            else
+            {
+                State.Motor.Tick(snapshot.Dt, move, State.Combat.FaceDirection);
+            }
         }
 
         _intents.PlayerMove(new PlayerMoveIntent(State.Motor.Velocity, State.Motor.Facing));

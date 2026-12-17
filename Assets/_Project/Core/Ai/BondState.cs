@@ -58,9 +58,11 @@ internal sealed class BondState
     public BondState(PetAgent lead, IDomainEvents events)
     {
         _lead = lead;
+        Ride = new RideState(lead, events);
         _events = events;
     }
 
+    public RideState Ride { get; }
     public ContentId BaseFormId { get; private set; } = new("hound.wild");
     public float ApexUntil { get; private set; }
     public ApexExitReason LastExit { get; private set; }
@@ -212,6 +214,7 @@ internal sealed class BondState
 
         ApexUntil = 0f;
         LastExit = reason;
+        Ride.Reset();
         if (_apex != null)
         {
             UpdatingGrowth = true;

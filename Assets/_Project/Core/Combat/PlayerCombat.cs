@@ -198,6 +198,9 @@ public sealed class PlayerCombat
     /// </para>
     /// </summary>
     private readonly MovementSkillSpec _movementSkill;
+    private PetSystem _pets;
+
+    internal void AttachPets(PetSystem pets) => _pets = pets;
 
     /// <summary>
     /// Preallocated at the run's enemy capacity and refilled in place every tick. Never handed out
@@ -590,7 +593,11 @@ public sealed class PlayerCombat
 
     internal void RequestMovementSkill(float now, PetSystem pets)
     {
-        if (_movementSkill.Kind != MovementSkillKind.Swap || (pets is not null && !pets.Pets.IsEmpty))
+        if (pets?.Ride is { Mounted: true } ride)
+        {
+            ride.RequestDash(now);
+        }
+        else if (_movementSkill.Kind != MovementSkillKind.Swap || (pets is not null && !pets.Pets.IsEmpty))
         {
             Charge.Request(now);
         }
@@ -869,6 +876,17 @@ public sealed class PlayerCombat
     /// <returns>The outcome of the hit, including a block by the roll guard.</returns>
     public DamageResult ApplyDamage(float amount, float now)
     {
+        RideImpact impact = default;
+        return ApplyDamage(amount, now, ref impact);
+    }
+
+    public DamageResult ApplyDamage(float amount, float now, ref RideImpact impact, int enemyId = 0)
+    {
+        if (Redirect(amount, now, enemyId, ref impact, out DamageResult redirected))
+        {
+            return redirected;
+        }
+
         amount *= SteadyAim.IncomingMultiplier;
         float barrierBefore = BondBarrier;
         bool guarded = false;
@@ -985,6 +1003,17 @@ public sealed class PlayerCombat
     /// </summary>
     public DamageResult ApplyPulse(float amount, float now)
     {
+        RideImpact impact = default;
+        return ApplyPulse(amount, now, ref impact);
+    }
+
+    public DamageResult ApplyPulse(float amount, float now, ref RideImpact impact, int enemyId = 0)
+    {
+        if (Redirect(amount, now, enemyId, ref impact, out DamageResult redirected))
+        {
+            return redirected;
+        }
+
         float barrierBefore = BondBarrier;
         DamageResult result = Health.ApplyPulse(amount, now);
         if (result.Blocked || !(result.Applied > 0f))
@@ -1008,6 +1037,22 @@ public sealed class PlayerCombat
         }
 
         return result;
+    }
+
+    private bool Redirect(float amount, float now, int enemyId, ref RideImpact impact, out DamageResult result)
+    {
+        if (_pets?.Ride?.Mounted == true)
+        {
+            _pets.ExpireApex(now);
+            if (_pets.Ride.Mounted)
+            {
+                result = _pets.ApplyDamage(_pets.Pets[0].Id, amount, now, enemyId, ref impact);
+                return true;
+            }
+        }
+
+        result = DamageResult.None;
+        return !impact.TryClaim(false);
     }
 
     private void TickPoison(float dt, float now)
@@ -1517,6 +1562,14 @@ public sealed class PlayerCombat
         // Before the ramp, because the ramp asks it a question. A dash that started this tick has
         // to be in flight by the time "am I moving" is answered, or the tick it begins on would be
         // counted as another tick of standing still.
+        if (pets != null)
+        {
+            AttachPets(pets);
+            if (pets.Ride?.Mounted == true)
+            {
+                pets.ExpireApex(now);
+            }
+        }
         _stormRun?.ExpireBeforeRoll(now);
         bool rollEnded = TickCharge(dt, now, snapshot.MoveInput, bodyFacing, snapshot.PlayerPosition, lures, zones, pets);
         ExpireBondBarrier(now);
@@ -1778,7 +1831,8 @@ public sealed class PlayerCombat
             aim = new ChargeAim(direction, direction.Length());
         }
 
-        bool started = Charge.Tick(dt, now, stickXZ, new Vector2(bodyFacing.X, bodyFacing.Z), !IsHeld, aim);
+        bool canStart = !IsHeld && pets?.Ride?.Mounted != true && pets?.EnteringApex != true;
+        bool started = Charge.Tick(dt, now, stickXZ, new Vector2(bodyFacing.X, bodyFacing.Z), canStart, aim);
         if (wasGuarding != Charge.IsGuarding)
         {
             SyncSecondWindStatus();
@@ -2078,7 +2132,7 @@ public sealed class PlayerCombat
         ReadOnlySpan<EnemyAgent> enemies,
         float rateMultiplier)
     {
-        if (Axes?.IsWhirling == true || AxeMaster?.InPassage == true)
+        if (_pets?.Ride?.Mounted == true || Axes?.IsWhirling == true || AxeMaster?.InPassage == true)
         {
             CancelAxeDraw();
             return;

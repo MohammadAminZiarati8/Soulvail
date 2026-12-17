@@ -36,6 +36,8 @@ public sealed class ThornweaverBehaviour : IEnemyBehaviour
     private float _castTimer;
     private bool _backingOff;
     private Vector2 _facing;
+    private ChallengeTarget _castTarget;
+    private Vector3 _castPosition;
 
     public ThornweaverBehaviour(EnemyAgent agent)
     {
@@ -70,6 +72,8 @@ public sealed class ThornweaverBehaviour : IEnemyBehaviour
         _castTimer = 0f;
         _backingOff = false;
         _facing = Vector2.UnitY;
+        _castTarget = default;
+        _castPosition = default;
     }
 
     /// <summary>Withers its own walls and no other's (rule 6). Called by <c>EnemySystem</c> on its death.</summary>
@@ -102,20 +106,27 @@ public sealed class ThornweaverBehaviour : IEnemyBehaviour
 
         if (State == ThornweaverState.Cast)
         {
+            // Track the original quarry until planting. If it disappears, retain its last aim.
+            if (_castTarget.TryPosition(bb, ctx.Pets, out Vector3 position))
+            {
+                _castPosition = position;
+            }
             _castTimer += ctx.Dt;
             if (_castTimer < spec.CastSeconds)
             {
-                Emit(ctx, Vector2.Zero, look);
+                Emit(ctx, Vector2.Zero, _facing);
                 return;
             }
 
-            Plant(ctx, spec, look);
+            Plant(ctx, spec, _facing);
             State = ThornweaverState.Hold;
         }
         else if (_castCooldown <= 0f && bb.DistanceToPlayer <= spec.CastRange && _wallCount < spec.MaxWalls)
         {
             // Rule 2; the interval runs from this start, so a refused wall waits a whole one (rule 4).
             State = ThornweaverState.Cast;
+            _castTarget = new ChallengeTarget(bb);
+            _castPosition = bb.PlayerPosition;
             _castTimer = 0f;
             _castCooldown = spec.CastInterval;
             _backingOff = false;
@@ -163,7 +174,7 @@ public sealed class ThornweaverBehaviour : IEnemyBehaviour
     /// </summary>
     private void Plant(in EnemyTickContext ctx, ThornweaverSpec spec, Vector2 look)
     {
-        Vector3 player = _agent.Blackboard.PlayerPosition;
+        Vector3 player = _castPosition;
         Vector2 line = new Vector2(player.X - _agent.Position.X, player.Z - _agent.Position.Z);
         line = line.LengthSquared() > 1e-6f ? Vector2.Normalize(line) : look;
 

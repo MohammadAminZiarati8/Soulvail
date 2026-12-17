@@ -26,6 +26,8 @@ public sealed class BulwarkBehaviour : IEnemyBehaviour, IFrontalGuard
     private Vector2 _facing = Vector2.UnitY;
     private bool _firstTick = true;
     private bool _quarryInFront;
+    private ChallengeTarget _bash;
+    private PetSystem _pets;
     private float _now;
     private PlayerCombat _player;
     private IIntentSink _intents;
@@ -55,6 +57,7 @@ public sealed class BulwarkBehaviour : IEnemyBehaviour, IFrontalGuard
     public void Tick(in EnemyTickContext ctx)
     {
         _now = ctx.Now;
+        _pets = ctx.Pets;
         _player = ctx.Player;
         _intents = ctx.Intents;
         _events = ctx.Events;
@@ -82,6 +85,7 @@ public sealed class BulwarkBehaviour : IEnemyBehaviour, IFrontalGuard
         finally
         {
             _player = null;
+            _pets = null;
             _intents = null;
             _events = null;
         }
@@ -95,6 +99,7 @@ public sealed class BulwarkBehaviour : IEnemyBehaviour, IFrontalGuard
         _agent.Health.SetExternalInvulnerable(false);
         _agent.IsVulnerable = true;
         _quarryInFront = false;
+        _bash = default;
         _facing = Vector2.UnitY;
         _firstTick = true;
     }
@@ -117,6 +122,7 @@ public sealed class BulwarkBehaviour : IEnemyBehaviour, IFrontalGuard
     private void EnterWindup()
     {
         _agent.Blackboard.StateTimer = 0f;
+        _bash = new ChallengeTarget(_agent.Blackboard);
         _events.Publish(new EnemyTelegraph(_agent.Id, _agent.Spec.WindupTime));
     }
 
@@ -135,8 +141,17 @@ public sealed class BulwarkBehaviour : IEnemyBehaviour, IFrontalGuard
         EnemyBlackboard board = _agent.Blackboard;
         board.StateTimer = 0f;
         board.NextAttackAt = _now + _agent.Spec.RecoverTime;
-        if (!board.QuarryIsADecoy && board.DistanceToPlayer <= _agent.Spec.Reach
-            && InArc(board.DirectionToPlayer, Shield.ShieldHalfArcDegrees))
+        _bash.ReadThreat(board, _pets, out Vector2 direction, out float distance);
+        if (_bash.Decoy || distance > _agent.Spec.Reach || !InArc(direction, Shield.ShieldHalfArcDegrees))
+        {
+            return;
+        }
+
+        if (_bash.IsPet)
+        {
+            _pets.ApplyDamage(_bash.PetId, _agent.ContactDamage.Value, _now, _agent.Id);
+        }
+        else
         {
             _player.ApplyDamage(_agent.ContactDamage.Value, _now);
         }

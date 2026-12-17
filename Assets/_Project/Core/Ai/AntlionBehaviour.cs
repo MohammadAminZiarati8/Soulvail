@@ -6,7 +6,7 @@ using Soulvail.Core.Run;
 
 namespace Soulvail.Core.Ai;
 
-/// <summary>Tunnels behind the hero, fixes a warning ring, and sits exposed after erupting.</summary>
+/// <summary>Tunnels behind its quarry, fixes a warning ring, and sits exposed after erupting.</summary>
 public sealed class AntlionBehaviour : IEnemyBehaviour
 {
     private const float MovingSpeed = 0.5f;
@@ -17,8 +17,10 @@ public sealed class AntlionBehaviour : IEnemyBehaviour
     private bool _hasSample;
     private float _sampledAt;
     private Vector3 _sample;
-    private Vector2 _heroVelocity;
+    private Vector2 _quarryVelocity;
     private Vector3 _ringCentre;
+    private int _samplePetId;
+    private ChallengeTarget _ringTarget;
     private Vector2 _facing;
 
     public AntlionBehaviour(EnemyAgent agent)
@@ -40,8 +42,13 @@ public sealed class AntlionBehaviour : IEnemyBehaviour
             Enter(ctx, AntlionPhase.Dig, Spec.DigSeconds);
         }
 
-        Vector3 hero = _agent.Blackboard.PlayerPosition;
-        Sample(hero, ctx.Now);
+        Vector3 quarry = _agent.Blackboard.PlayerPosition;
+        if (_samplePetId != _agent.Blackboard.QuarryPetId)
+        {
+            _samplePetId = _agent.Blackboard.QuarryPetId;
+            _hasSample = false;
+        }
+        Sample(quarry, ctx.Now);
         SetUnderground(State is AntlionPhase.Tunnel or AntlionPhase.Arm);
 
         Vector3 velocity = Vector3.Zero;
@@ -55,20 +62,21 @@ public sealed class AntlionBehaviour : IEnemyBehaviour
             case AntlionPhase.Dig:
                 if (_elapsed >= Spec.DigSeconds)
                 {
-                    UpdateGoal(hero, ctx.PlayerFacing);
+                    UpdateGoal(quarry, ctx.PlayerFacing);
                     Enter(ctx, AntlionPhase.Tunnel, Spec.MaxTunnelSeconds);
                 }
 
                 break;
 
             case AntlionPhase.Tunnel:
-                UpdateGoal(hero, ctx.PlayerFacing);
+                UpdateGoal(quarry, ctx.PlayerFacing);
                 Vector2 toGoal = FlatDelta(Goal, _agent.Position);
                 float distance = toGoal.Length();
                 if (_elapsed >= Spec.MaxTunnelSeconds
                     || (_elapsed >= Spec.MinTunnelSeconds && distance <= Spec.LockDistance))
                 {
-                    _ringCentre = GravemawBehaviour.FindOpenSpot(ctx.OpenGround, hero, _agent.Position,
+                    _ringTarget = new ChallengeTarget(_agent.Blackboard);
+                    _ringCentre = GravemawBehaviour.FindOpenSpot(ctx.OpenGround, quarry, _agent.Position,
                         float.PositiveInfinity);
                     Enter(ctx, AntlionPhase.Arm, Spec.ArmSeconds);
                     ctx.Events.Publish(new AntlionRingArmed(_agent.Id, _ringCentre, Spec.RingRadius, Spec.ArmSeconds));
@@ -95,9 +103,17 @@ public sealed class AntlionBehaviour : IEnemyBehaviour
                 if (_elapsed >= Spec.ArmSeconds)
                 {
                     float radius = Spec.RingRadius;
-                    if (FlatDelta(hero, _ringCentre).LengthSquared() <= radius * radius)
+                    if (_ringTarget.TryPosition(_agent.Blackboard, ctx.Pets, out Vector3 receiver)
+                        && FlatDelta(receiver, _ringCentre).LengthSquared() <= radius * radius)
                     {
-                        ctx.Player.ApplyDamage(Spec.EruptionDamage, ctx.Now);
+                        if (_ringTarget.IsPet)
+                        {
+                            ctx.Pets.ApplyDamage(_ringTarget.PetId, Spec.EruptionDamage, ctx.Now, _agent.Id);
+                        }
+                        else
+                        {
+                            ctx.Player.ApplyDamage(Spec.EruptionDamage, ctx.Now);
+                        }
                     }
 
                     Enter(ctx, AntlionPhase.Surfaced, Spec.SurfacedSeconds);
@@ -106,7 +122,7 @@ public sealed class AntlionBehaviour : IEnemyBehaviour
                 break;
 
             case AntlionPhase.Surfaced:
-                Turn(_agent.Blackboard.DirectionToRealPlayer, step);
+                Turn(_agent.Blackboard.DirectionToPlayer, step);
                 if (_elapsed >= Spec.SurfacedSeconds)
                 {
                     Enter(ctx, AntlionPhase.Dig, Spec.DigSeconds);
@@ -125,8 +141,10 @@ public sealed class AntlionBehaviour : IEnemyBehaviour
         _elapsed = 0f;
         _announceDig = true;
         _hasSample = false;
-        _heroVelocity = Vector2.Zero;
+        _quarryVelocity = Vector2.Zero;
         _ringCentre = Vector3.Zero;
+        _samplePetId = 0;
+        _ringTarget = default;
         _facing = Vector2.Zero;
         SurfaceHoldSeconds = 0f;
         SetUnderground(false);
@@ -147,7 +165,7 @@ public sealed class AntlionBehaviour : IEnemyBehaviour
         _agent.Health.SetExternalInvulnerable(underground);
     }
 
-    private void Sample(Vector3 hero, float now)
+    private void Sample(Vector3 quarry, float now)
     {
         float seconds = now - _sampledAt;
         if (_hasSample && !(seconds > 0f))
@@ -155,21 +173,21 @@ public sealed class AntlionBehaviour : IEnemyBehaviour
             return;
         }
 
-        _heroVelocity = _hasSample ? FlatDelta(hero, _sample) / seconds : Vector2.Zero;
+        _quarryVelocity = _hasSample ? FlatDelta(quarry, _sample) / seconds : Vector2.Zero;
         _hasSample = true;
-        _sample = hero;
+        _sample = quarry;
         _sampledAt = now;
     }
 
-    private void UpdateGoal(Vector3 hero, Vector2 playerFacing)
+    private void UpdateGoal(Vector3 quarry, Vector2 playerFacing)
     {
-        Vector2 direction = _heroVelocity.LengthSquared() >= MovingSpeed * MovingSpeed ? _heroVelocity : playerFacing;
+        Vector2 direction = _quarryVelocity.LengthSquared() >= MovingSpeed * MovingSpeed ? _quarryVelocity : playerFacing;
         if (direction.LengthSquared() > 0f)
         {
             direction = Vector2.Normalize(direction);
         }
 
-        Goal = hero - new Vector3(direction.X, 0f, direction.Y) * Spec.BehindDistance;
+        Goal = quarry - new Vector3(direction.X, 0f, direction.Y) * Spec.BehindDistance;
     }
 
     private void Turn(Vector2 direction, float dt)

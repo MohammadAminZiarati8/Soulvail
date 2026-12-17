@@ -1186,6 +1186,10 @@ public sealed class EnemySystem
             // the time anything handles EnemyDied, everything this death is worth has been banked.
             Bank(agent);
 
+            // Capture before clearing perception. A fuse may predate the current Challenge.
+            ChallengeTarget blast = agent.Behaviour is BloaterBehaviour bloater
+                ? bloater.BlastTarget : default;
+
             // Death ends every status silently (MK-06a rule 7): nothing about it follows EnemyDied.
             // Hidden too, and as silently (JG-22a rule 8).
             agent.IsHidden = false;
@@ -1230,7 +1234,7 @@ public sealed class EnemySystem
             // never hurts the player.
             if (explode && agent.Spec.Explosion != null)
             {
-                Explode(agent, now, player);
+                Explode(agent, now, player, blast);
             }
 
             // JG-26d rule 2: last, so the boss's own EnemyDied comes first.
@@ -1265,22 +1269,12 @@ public sealed class EnemySystem
     }
 
     /// <summary>
-    /// Resolves <paramref name="agent"/>'s explosion: everything inside
-    /// <see cref="ExplosionSpec.Radius"/> of where it died takes its
-    /// <see cref="EnemyAgent.ContactDamage"/>, and <see cref="EnemyExploded"/> is published.
+    /// Resolve the blast once against the receiver selected before death cleared Challenge.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// <b>"Everything" is the player and nothing else, and that is a ruling rather than an
-    /// omission</b> (M2-08 rule 4). Damaging other enemies is the better <em>moment</em> — a Bloater
-    /// killed in a crowd chaining through it is the best thing the archetype could produce — but it
-    /// would re-enter <see cref="ApplyDamage"/> while <see cref="ApplyDamage"/> is still running,
-    /// which can kill another Bloater, which explodes, and every one of those touches a registry
-    /// that <see cref="Tick"/> may be walking. That wants a work queue and a recursion guard, and it
-    /// is a bigger change than the archetype. Player-only keeps the whole blast a single leaf call:
-    /// one XZ distance test, one <c>PlayerCombat.ApplyDamage</c>, no registry mutation, no
-    /// re-entrancy. JG-21d's chain keeps that: a blast only <em>lights</em> its neighbours, and each
-    /// dies a beat later from <see cref="Tick"/> — see <see cref="LightChain"/>.
+    /// A blast never damages another enemy directly. Chains only light their neighbours,
+    /// avoiding recursive deaths during the registry walk.
     /// </para>
     /// <para>
     /// <b>XZ, from where it died</b> (AR §18.4) — the height between two capsule centres is a
@@ -1299,26 +1293,32 @@ public sealed class EnemySystem
     /// either way — <see cref="ProjectileImpacted"/>'s reasoning, and <see cref="EnemyDespawned"/>'s.
     /// </para>
     /// </remarks>
-    private void Explode(EnemyAgent agent, float now, PlayerCombat player)
+    private void Explode(EnemyAgent agent, float now, PlayerCombat player, ChallengeTarget target)
     {
         float radius = agent.Spec.Explosion.Radius;
 
         Vector3 centre = agent.Position;
 
-        float dx = _playerPosition.X - centre.X;
-        float dz = _playerPosition.Z - centre.Z;
+        Vector3 receiver = _playerPosition;
+        bool present = !target.IsPet || target.TryPet(PerceivedPets, out receiver);
+        float dx = receiver.X - centre.X;
+        float dz = receiver.Z - centre.Z;
 
         // Compared squared, so a blast never takes a square root. Guarded at the door it was
         // authored through — ExplosionSpec refuses a non-positive or infinite radius — which is what
         // makes squaring it here safe (AR §18.3).
-        bool caught = (dx * dx) + (dz * dz) <= radius * radius;
+        bool caught = present && (dx * dx) + (dz * dz) <= radius * radius;
 
-        if (caught)
+        if (caught && target.IsPet)
+        {
+            PerceivedPets.ApplyDamage(target.PetId, agent.ContactDamage.Value, now, agent.Id);
+        }
+        else if (caught)
         {
             player.ApplyDamage(agent.ContactDamage.Value, now);
         }
 
-        _events.Publish(new EnemyExploded(agent.Id, agent.Spec.Id, centre, radius, caught));
+        _events.Publish(new EnemyExploded(agent.Id, agent.Spec.Id, centre, radius, caught && !target.IsPet));
 
         if (agent.Spec.Explosion.ChainRadius > 0f)
         {
@@ -2099,7 +2099,7 @@ public sealed class EnemySystem
             EnemyBlackboard blackboard = agent.Blackboard;
             Vector3 position = agent.Position;
 
-            // Burrows, storm calls and dives are aimed at the actual hero.
+            // Only Challenge overrides the hero preference of burrows, storm calls and dives.
             Vector3 quarry = playerPosition;
             bool lured = false;
             bool heroOnly = agent.Spec.Behaviour is EnemyBehaviourKind.Antlion

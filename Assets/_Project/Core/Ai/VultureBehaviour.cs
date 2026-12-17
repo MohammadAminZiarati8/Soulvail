@@ -87,7 +87,7 @@ public sealed class VultureBehaviour : IEnemyBehaviour
                 break;
 
             case VulturePhase.Grounded:
-                Vector2 aim = _agent.Blackboard.DirectionToRealPlayer;
+                Vector2 aim = _agent.Blackboard.DirectionToPlayer;
                 if (aim != Vector2.Zero)
                 {
                     _facing = PlayerMotor.RotateTowards(_facing, new Vector3(aim.X, 0f, aim.Y),
@@ -167,8 +167,8 @@ public sealed class VultureBehaviour : IEnemyBehaviour
         Vector3 origin = _agent.Position;
         Vector3 towardHero = FlatDelta(hero, origin);
         Vector3 heading = towardHero.LengthSquared() > 0f ? Vector3.Normalize(towardHero) : Vector3.UnitZ;
-        int laneId = ctx.Lanes.Open(origin, heading, Spec.LineLength, Spec.LineHalfWidth, Spec.LockSeconds,
-            Spec.DiveDamage, ctx.Now);
+        int laneId = ctx.Lanes.OpenDive(origin, heading, Spec.LineLength, Spec.LineHalfWidth, Spec.LockSeconds,
+            Spec.DiveDamage, ctx.Now, new ChallengeTarget(_agent.Blackboard), ctx.Pets, _agent.Id);
         if (laneId == 0)
         {
             return false;

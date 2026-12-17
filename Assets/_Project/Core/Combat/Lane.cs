@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Soulvail.Core.Ai;
 using Soulvail.Core.Events;
 using Soulvail.Core.Ports;
 
@@ -38,6 +39,21 @@ public sealed class LaneSystem
     /// <summary>The first id of a run. Ids are issued from 1 so that 0 means nobody.</summary>
     private const int FirstId = 1;
 
+    // Only a dive can opt into a pet receiver. Ordinary lanes keep their hero-only contract.
+    private readonly struct Receiver
+    {
+        internal readonly ChallengeTarget Target;
+        internal readonly PetSystem Pets;
+        internal readonly int EnemyId;
+
+        internal Receiver(ChallengeTarget target, PetSystem pets, int enemyId)
+        {
+            Target = target;
+            Pets = pets;
+            EnemyId = enemyId;
+        }
+    }
+
     private readonly IDomainEvents _events;
 
     private readonly int[] _ids = new int[Capacity];
@@ -45,6 +61,7 @@ public sealed class LaneSystem
     private readonly Vector2[] _directions = new Vector2[Capacity];
     private readonly float[] _lengths = new float[Capacity];
     private readonly float[] _halfWidths = new float[Capacity];
+    private readonly Receiver[] _receivers = new Receiver[Capacity];
     private readonly float[] _damages = new float[Capacity];
     private readonly float[] _firesAt = new float[Capacity];
     private readonly float[] _closesAt = new float[Capacity];
@@ -56,6 +73,7 @@ public sealed class LaneSystem
     /// </summary>
     private readonly int[] _fired = new int[Capacity];
 
+    private readonly Receiver[] _firedReceivers = new Receiver[Capacity];
     private readonly float[] _firedDamage = new float[Capacity];
 
     private readonly int[] _closed = new int[Capacity];
@@ -151,7 +169,16 @@ public sealed class LaneSystem
         float armSeconds,
         float damage,
         float now,
-        bool tongue = false)
+        bool tongue = false) =>
+        OpenLane(origin, direction, length, halfWidth, armSeconds, damage, now, tongue, default);
+
+    internal int OpenDive(Vector3 origin, Vector3 direction, float length, float halfWidth, float armSeconds,
+        float damage, float now, ChallengeTarget target, PetSystem pets, int enemyId) =>
+        OpenLane(origin, direction, length, halfWidth, armSeconds, damage, now, false,
+            target.IsPet ? new Receiver(target, pets, enemyId) : default);
+
+    private int OpenLane(Vector3 origin, Vector3 direction, float length, float halfWidth, float armSeconds,
+        float damage, float now, bool tongue, Receiver receiver)
     {
         RequireFinite(origin, nameof(origin));
         RequireFinite(direction, nameof(direction));
@@ -189,6 +216,7 @@ public sealed class LaneSystem
         _lengths[slot] = length;
         _halfWidths[slot] = halfWidth;
         _damages[slot] = damage;
+        _receivers[slot] = receiver;
         _firesAt[slot] = now + armSeconds;
         _closesAt[slot] = now + armSeconds + OpenSeconds;
         _firedAt[slot] = false;
@@ -233,7 +261,11 @@ public sealed class LaneSystem
                 _firedAt[read] = true;
 
                 _fired[firedCount] = _ids[read];
-                _firedDamage[firedCount] = Contains(read, playerPosition) ? _damages[read] : 0f;
+                Receiver receiver = _receivers[read];
+                Vector3 position = playerPosition;
+                bool present = !receiver.Target.IsPet || receiver.Target.TryPet(receiver.Pets, out position);
+                _firedReceivers[firedCount] = receiver;
+                _firedDamage[firedCount] = present && Contains(read, position) ? _damages[read] : 0f;
 
                 firedCount++;
             }
@@ -254,6 +286,7 @@ public sealed class LaneSystem
                 _lengths[write] = _lengths[read];
                 _halfWidths[write] = _halfWidths[read];
                 _damages[write] = _damages[read];
+                _receivers[write] = _receivers[read];
                 _firesAt[write] = _firesAt[read];
                 _closesAt[write] = _closesAt[read];
                 _firedAt[write] = _firedAt[read];
@@ -262,11 +295,21 @@ public sealed class LaneSystem
             write++;
         }
 
+        if (write < _count)
+        {
+            Array.Clear(_receivers, write, _count - write);
+        }
         _count = write;
 
         for (int i = 0; i < firedCount; i++)
         {
-            if (_firedDamage[i] > 0f)
+            Receiver receiver = _firedReceivers[i];
+            _firedReceivers[i] = default;
+            if (_firedDamage[i] > 0f && receiver.Target.IsPet)
+            {
+                receiver.Pets.ApplyDamage(receiver.Target.PetId, _firedDamage[i], now, receiver.EnemyId);
+            }
+            else if (_firedDamage[i] > 0f)
             {
                 player.ApplyDamage(_firedDamage[i], now);
             }
@@ -291,6 +334,7 @@ public sealed class LaneSystem
     /// </remarks>
     public void Clear()
     {
+        Array.Clear(_receivers, 0, _count);
         _count = 0;
         _nextId = FirstId;
     }

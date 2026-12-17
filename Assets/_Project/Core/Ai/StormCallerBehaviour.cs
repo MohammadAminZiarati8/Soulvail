@@ -12,6 +12,7 @@ public sealed class StormCallerBehaviour : IEnemyBehaviour
 {
     private readonly EnemyAgent _agent;
     private TornadoField _reservation;
+    private ChallengeTarget _channel;
     private Vector2 _facing = Vector2.UnitY;
     private double _remaining;
     private float _readyAt = float.NegativeInfinity;
@@ -27,6 +28,10 @@ public sealed class StormCallerBehaviour : IEnemyBehaviour
         EnemyBlackboard board = _agent.Blackboard;
         Vector2 toward = board.DirectionToPlayer;
         float distance = board.DistanceToPlayer;
+        if (State == StormCallerPhase.Channel)
+        {
+            _channel.ReadThreat(board, ctx.Pets, out toward, out distance);
+        }
         float dt = MathF.Max(0f, ctx.Dt);
         Vector2 velocity = Vector2.Zero;
         if (toward != Vector2.Zero)
@@ -76,6 +81,7 @@ public sealed class StormCallerBehaviour : IEnemyBehaviour
                     ctx.Enemies.Tornadoes.TryReserve(_agent.Id))
                 {
                     _reservation = ctx.Enemies.Tornadoes;
+                    _channel = new ChallengeTarget(board);
                     Enter(StormCallerPhase.Channel, Spec.ChannelSeconds, ctx.Events);
                 }
                 else
@@ -93,6 +99,7 @@ public sealed class StormCallerBehaviour : IEnemyBehaviour
     {
         _reservation?.Release(_agent.Id);
         _reservation = null;
+        _channel = default;
         _facing = Vector2.UnitY;
         _remaining = 0d;
         _readyAt = float.NegativeInfinity;

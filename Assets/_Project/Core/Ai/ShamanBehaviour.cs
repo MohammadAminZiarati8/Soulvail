@@ -23,6 +23,7 @@ public sealed class ShamanBehaviour : IEnemyBehaviour
 
     private readonly EnemyAgent _agent;
     private Vector2 _facing;
+    private ChallengeTarget _threat;
     private float _anchorTimer;
     private float _pulseTimer;
     private float _stateTimer;
@@ -48,6 +49,7 @@ public sealed class ShamanBehaviour : IEnemyBehaviour
         State = ShamanState.Reposition;
         AnchorId = -1;
         MendTargetId = -1;
+        _threat = default;
         _anchorTimer = 0f;
         _pulseTimer = 2f;
         _stateTimer = 0f;
@@ -72,7 +74,13 @@ public sealed class ShamanBehaviour : IEnemyBehaviour
             _lastHp = _agent.Health.Current;
         }
 
-        Vector2 away = -bb.DirectionToPlayer;
+        // A new quarry changes positioning, never the recipient of an allied cast.
+        if (State is not (ShamanState.Cast or ShamanState.Mend))
+        {
+            _threat = new ChallengeTarget(bb);
+        }
+        _threat.ReadThreat(bb, ctx.Pets, out Vector2 toward, out float distanceToThreat);
+        Vector2 away = -toward;
         if (away.LengthSquared() < 1e-6f)
         { away = Vector2.UnitY; }
         else
@@ -92,7 +100,7 @@ public sealed class ShamanBehaviour : IEnemyBehaviour
             _anchorTimer = 0.5f;
         }
 
-        if (State != ShamanState.Flee && bb.DistanceToPlayer < spec.FleeDistance)
+        if (State != ShamanState.Flee && distanceToThreat < spec.FleeDistance)
         {
             if (State == ShamanState.Mend)
             {

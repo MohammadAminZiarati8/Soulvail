@@ -45,6 +45,31 @@ internal readonly struct ChallengeTarget
         return !Decoy && !board.QuarryIsADecoy;
     }
 
+    // A channel can keep tracking the same threat while fresh decisions see a different quarry.
+    internal void ReadThreat(EnemyBlackboard board, PetSystem pets, out Vector2 direction, out float distance)
+    {
+        if (!IsPet && !board.QuarryIsAPet && Decoy == board.QuarryIsADecoy)
+        {
+            direction = board.DirectionToPlayer;
+            distance = board.DistanceToPlayer;
+        }
+        else if (TryPosition(board, pets, out Vector3 position))
+        {
+            Vector3 delta = position - board.SelfPosition;
+            direction = new Vector2(delta.X, delta.Z);
+            distance = direction.Length();
+            if (distance > 0f)
+            {
+                direction /= distance;
+            }
+        }
+        else
+        {
+            direction = Vector2.Zero;
+            distance = float.PositiveInfinity;
+        }
+    }
+
     internal bool HitPetLane(PetSystem pets, Vector3 origin, Vector2 direction, float length, float halfWidth,
         float damage, float now, int enemyId)
     {

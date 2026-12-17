@@ -94,6 +94,11 @@ public sealed class BloaterBehaviour : IEnemyBehaviour
 
     /// <summary>Simulated run time as of the tick in progress. See the class remarks.</summary>
     private float _now;
+    private ChallengeTarget _fuseTarget;
+    private Vector2 _fuseFacing;
+
+    internal ChallengeTarget BlastTarget => State == BloaterState.Fuse
+        ? _fuseTarget : new ChallengeTarget(_agent.Blackboard);
 
     private PlayerCombat _player;
     private IIntentSink _intents;
@@ -182,6 +187,8 @@ public sealed class BloaterBehaviour : IEnemyBehaviour
     public void Reset()
     {
         _machine.Transition(BloaterState.Idle);
+        _fuseTarget = default;
+        _fuseFacing = default;
 
         _agent.Blackboard.StateTimer = 0f;
     }
@@ -250,6 +257,8 @@ public sealed class BloaterBehaviour : IEnemyBehaviour
     {
         _agent.Blackboard.StateTimer = 0f;
 
+        _fuseTarget = new ChallengeTarget(_agent.Blackboard);
+        _fuseFacing = _agent.Blackboard.DirectionToPlayer;
         _events.Publish(new EnemyTelegraph(_agent.Id, _agent.Spec.WindupTime));
     }
 
@@ -286,10 +295,7 @@ public sealed class BloaterBehaviour : IEnemyBehaviour
 
         blackboard.StateTimer += dt;
 
-        // Plant, and keep staring. The velocity is zero and the facing is live — see EnemyMoveIntent
-        // on why the two are separate fields — so the swell reads as aimed at the player rather than
-        // as an enemy that lost interest.
-        Stand(blackboard.DirectionToPlayer);
+        Stand(_fuseFacing);
 
         if (blackboard.StateTimer < _agent.Spec.WindupTime)
         {

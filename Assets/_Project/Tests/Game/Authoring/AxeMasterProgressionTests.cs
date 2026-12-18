@@ -126,7 +126,7 @@ public sealed class AxeMasterProgressionTests
         var asset = Load<PathDefinition>("Data/Paths/AxeMaster.asset");
         Assert.That(Beastmaster.PathSlots, Is.EqualTo(new[]
         {
-            Load<PathDefinition>("Data/Paths/Packleader.asset"), asset, null
+            Load<PathDefinition>("Data/Paths/Packleader.asset"), asset, Load<PathDefinition>("Data/Paths/SoulBond.asset")
         }));
         SkillDefinition[] definitions = asset.Skills.SelectMany(row => row.Ranks).ToArray();
         Assert.That(definitions, Has.Length.EqualTo(20));
@@ -147,7 +147,8 @@ public sealed class AxeMasterProgressionTests
 
     [TestCase("path.axe-master")]
     [TestCase("path.packleader")]
-    public void Checkpoint_DerivesOnlyFromPurchasedRanksAndFreshRunOffersBoth(string choice)
+    [TestCase("path.soul-bond")]
+    public void Checkpoint_DerivesOnlyFromPurchasedRanksAndFreshRunOffersAllThree(string choice)
     {
         var path = new ContentId(choice);
         ContentId root = _catalog.Path(path).Skills[0].Ranks.Tier(1)[0];
@@ -189,7 +190,7 @@ public sealed class AxeMasterProgressionTests
         Assert.That(fresh.State.IsPathChoiceOpen, Is.False);
         ReachLevel(fresh, 11);
         Assert.That(fresh.State.IsPathChoiceOpen, Is.True);
-        Assert.That(fresh.State.PathCandidates, Is.EqualTo(new[] { Packleader, AxeMaster }));
+        Assert.That(fresh.State.PathCandidates, Is.EqualTo(new[] { Packleader, AxeMaster, new ContentId("path.soul-bond") }));
         Assert.That(fresh.SkillPoints, Is.EqualTo(10));
         ContentId other = path == AxeMaster ? Packleader : AxeMaster;
         fresh.ChoosePath(other);

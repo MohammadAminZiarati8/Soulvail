@@ -404,7 +404,7 @@ public sealed class RunEndFinishTests
         Assert.That(throws, Is.GreaterThan(6), "Play passed the previous build's heavy pair cadence.");
         Assert.That(state.SkillPoints, Is.EqualTo(10));
         Assert.That(state.IsPathChoiceOpen, Is.True);
-        Assert.That(state.PathCandidates, Is.EqualTo(new[] { Packleader, AxeMaster }));
+        Assert.That(state.PathCandidates, Is.EqualTo(new[] { Packleader, AxeMaster, new ContentId("path.soul-bond") }));
         run.ChoosePath(Packleader);
         Assert.That(state.PathId, Is.EqualTo(Packleader));
         run.End();

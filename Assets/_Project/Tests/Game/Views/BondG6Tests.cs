@@ -19,10 +19,9 @@ namespace Soulvail.Tests.Game.Views;
 public sealed class BondG6Tests : BondPreview
 {
     [Test]
-    public void OnlyTheFixtureRegistersSixDistinctSpritesAndTwentyRankKeys()
+    public void BootRegistersSixDistinctSpritesAndTwentyRankKeys()
     {
-        using var live = Boot();
-        Assert.That(live.Resolve<ContentCatalog>().TryGetPath(_path.Id, out _), Is.False);
+        Assert.That(_previousBoot.Resolve<ContentCatalog>().TryGetPath(_path.Id, out _), Is.False);
         Assert.That(_asset.Look, Is.SameAs(Load<PathLook>("Data/Paths/SoulBondLook.asset")));
         Assert.That(_asset.Look.HasAxeEdge, Is.False);
         Assert.That(_asset.Look.PetMaterials, Is.Empty);
@@ -48,7 +47,7 @@ public sealed class BondG6Tests : BondPreview
             {
                 var spec = _catalog.Skill(new ContentId(definition.Id));
                 Assert.That(_icons.For(spec.Id), Is.SameAs(icon));
-                Assert.That(live.Resolve<SkillIconBook>().For(spec.Id), Is.Null);
+                Assert.That(_previousBoot.Resolve<SkillIconBook>().For(spec.Id), Is.Null);
                 Check(spec.NameKey);
                 Check(spec.DescriptionKey);
                 if (spec.Active != null)
@@ -71,8 +70,7 @@ public sealed class BondG6Tests : BondPreview
     {
         if (pseudo)
             _text.SetLocale(LocalisationSweepTests.PseudoLocale);
-        using var live = Boot();
-        var old = Tree(live, Load<CharacterDefinition>("Data/Characters/Beastmaster.asset"), 10, width);
+        var old = Tree(_previousBoot, _previousHero, 10, width);
         var first = Bounds(old.Card(0));
         var second = Bounds(old.Card(1));
         string[] names = { old.CardText(0), old.CardText(1) };

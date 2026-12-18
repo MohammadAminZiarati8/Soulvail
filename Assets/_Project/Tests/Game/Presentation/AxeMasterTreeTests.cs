@@ -57,7 +57,7 @@ public sealed class AxeMasterTreeTests
     }
 
     [Test]
-    public void Level10_OnlyTwoPreviewsAndNeitherCanCommitOrLearn()
+    public void Level10_ThreePreviewsAndNoneCanCommitOrLearn()
     {
         Build(10);
         var choices = new List<ContentId>();
@@ -66,20 +66,19 @@ public sealed class AxeMasterTreeTests
         look.Construct(_hub, _session, null);
         _tree.Open();
         Assert.That(Enumerable.Range(0, 3).Select(i => Cards.Card(i).interactable),
-            Is.EqualTo(new[] { true, true, false }));
+            Is.EqualTo(new[] { true, true, true }));
         Assert.That(Cards.CardText(0), Is.EqualTo("Packleader"));
         Assert.That(Cards.CardText(1), Is.EqualTo("Axe Master"));
-        Assert.That(Cards.CardText(2), Is.EqualTo(Text("ui.tree.coming-soon")));
-        Cards.Card(2).onClick.Invoke();
-        Assert.That(Cells(), Has.Length.EqualTo(3), "Coming soon must not open a preview.");
-
-        foreach (int i in new[] { 0, 1, 0 })
+        Assert.That(Cards.CardText(2), Is.EqualTo("Soul Bond"));
+        var candidates = new[] { Packleader, AxeMaster, new ContentId("path.soul-bond") };
+        foreach (int i in new[] { 2, 0, 1, 0 })
         {
-            ContentId pathId = i == 0 ? Packleader : AxeMaster;
+            ContentId pathId = candidates[i];
             Cards.Card(i).onClick.Invoke();
             Button card = Cards.Card(i);
             Assert.That(card.GetComponent<Outline>().enabled, Is.True);
-            Assert.That(Cards.Card(1 - i).GetComponent<Outline>().enabled, Is.False);
+            foreach (int other in Enumerable.Range(0, 3).Where(index => index != i))
+                Assert.That(Cards.Card(other).GetComponent<Outline>().enabled, Is.False);
             Assert.That(card.GetComponentsInChildren<TMP_Text>().Select(label => label.text),
                 Does.Contain(Gate(11)));
             Image[] icons = card.transform.Find("SkillStrip").GetComponentsInChildren<Image>();

@@ -55,8 +55,8 @@ public sealed class PackleaderPathTests
             Assert.That(cards.Card(0).interactable, Is.True);
             Assert.That(cards.CardText(1), Is.EqualTo("Axe Master"));
             Assert.That(cards.Card(1).interactable, Is.True);
-            Assert.That(cards.CardText(2), Is.EqualTo("Coming soon"));
-            Assert.That(cards.Card(2).interactable, Is.False);
+            Assert.That(cards.CardText(2), Is.EqualTo("Soul Bond"));
+            Assert.That(cards.Card(2).interactable, Is.True);
 
             cards.Card(0).onClick.Invoke();
             Assert.That(cards.ChooseEnabled, Is.True);

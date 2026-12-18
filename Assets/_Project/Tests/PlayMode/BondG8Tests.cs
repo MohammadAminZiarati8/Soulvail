@@ -115,7 +115,8 @@ public sealed class BondG8Tests
                 string.Join("+", pool.GetComponentsInChildren<LineRenderer>().Select(l => l.name)) + "\n");
         }
 
-        Assert.That(game.State.PathCandidates.Any(p => p.Value == "path.soul-bond"), Is.False);
+        Assert.That(game.State.PathCandidates[2], Is.EqualTo(new ContentId("path.soul-bond")));
+        Assert.That(game.State.PathId, Is.EqualTo(default(ContentId)));
         game.Combat.Health.SetExternalInvulnerable(true);
         yield return game.Until(() => pets.CanUseBond, "enter combat");
         Assert.That(pool.childCount, Is.EqualTo(7));

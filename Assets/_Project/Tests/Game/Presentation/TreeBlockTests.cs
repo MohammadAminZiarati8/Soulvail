@@ -315,8 +315,8 @@ public sealed partial class TreeScreenTests
         OpenRanked("Beastmaster", 10, 9);
         var cards = Field<PathCardsView>(_screen, "_pathCards");
         Assert.That(cards.CardText(0), Is.EqualTo("Packleader"));
-        Assert.That(cards.Card(2).interactable, Is.False);
-        Assert.That(cards.CardText(2), Is.EqualTo("Coming soon"));
+        Assert.That(cards.Card(2).interactable, Is.True);
+        Assert.That(cards.CardText(2), Is.EqualTo("Soul Bond"));
         cards.Card(0).onClick.Invoke();
         Assert.That(Shown().Skip(3).Count(), Is.EqualTo(6));
         Assert.That(Shown().Skip(3).All(c => c.State == NodeState.Locked && !c.IsTakeable), Is.True);

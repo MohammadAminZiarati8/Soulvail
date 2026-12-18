@@ -44,22 +44,22 @@ public sealed class BondF14Tests
     private PetAgent Lead => _pets.Pets[0];
 
     [OneTimeSetUp]
-    public void DetachedCatalog()
+    public void CombatCatalog()
     {
         using IObjectResolver boot = Boot();
         var live = boot.Resolve<ContentCatalog>();
         var beastmaster = Load<CharacterDefinition>("Data/Characters/Beastmaster.asset");
         Assert.That(beastmaster.PathSlots.Count, Is.EqualTo(3));
-        Assert.That(beastmaster.PathSlots[2] == null, Is.True);
-        CharacterSpec hero = live.Character(new ContentId("character.beastmaster"));
-        Assert.That(hero.PathIds.Select(id => id.Value), Is.EqualTo(new[] { "path.packleader", "path.axe-master" }));
         _asset = Load<PathDefinition>("Data/Paths/SoulBond.asset");
+        Assert.That(beastmaster.PathSlots[2], Is.SameAs(_asset));
+        CharacterSpec hero = live.Character(new ContentId("character.beastmaster"));
+        Assert.That(hero.PathIds.Select(id => id.Value), Is.EqualTo(new[] { "path.packleader", "path.axe-master", "path.soul-bond" }));
         _path = _asset.ToSpec(hero.Id);
-        Assert.That(live.TryGetPath(_path.Id, out _), Is.False);
+        Assert.That(live.TryGetPath(_path.Id, out _), Is.True);
         SkillSpec[] ranks = _asset.Skills.SelectMany(s => s.Ranks).Select(r => r.ToSpec()).ToArray();
-        Assert.That(ranks.All(r => !live.TryGetSkill(r.Id, out _)), Is.True);
+        Assert.That(ranks.All(r => live.TryGetSkill(r.Id, out _)), Is.True);
 
-        // Only this in-memory hero and catalog can select the detached path.
+        // Keep the combat fixture isolated while using the published skills.
         _hero = new CharacterSpec(hero.Id, hero.NameKey, hero.DescriptionKey, hero.MaxHp, hero.Movement,
             hero.Targeting, hero.Weapon, hero.Focus, hero.MovementSkill, pathIds: new[] { _path.Id },
             pathOpensAtLevel: hero.PathOpensAtLevel, pet: hero.Pet);
@@ -72,7 +72,7 @@ public sealed class BondF14Tests
             8f, 1.2f, 0.4f, 0.6f, 30f, EnemyBehaviourKind.Chaser, isLight: true);
         var boss = new BossSpec(_boss, _foe, new[] { new BossPhaseSpec(1f), new BossPhaseSpec(0.5f) }, 1f);
         _catalog = new ContentCatalog(new[] { _hero }, new[] { target }, modes: new[] { _mode }, bosses: new[] { boss },
-            skills: live.Skills.Concat(ranks).ToArray(), trees: new[] { tree }, paths: new[] { _path });
+            skills: live.Skills.ToArray(), trees: new[] { tree }, paths: new[] { _path });
     }
 
     private SkillSpec Skill(int slot, int rank = 1) => _catalog.Skill(_path.Skills[slot].Ranks.Tier(rank)[0]);

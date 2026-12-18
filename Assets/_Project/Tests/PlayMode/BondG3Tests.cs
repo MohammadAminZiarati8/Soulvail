@@ -45,7 +45,8 @@ public sealed class BondG3Tests
         var hp = lead.GetComponentInChildren<Canvas>();
         int id = lead.Id;
         game.Combat.Health.SetExternalInvulnerable(true);
-        Assert.That(game.State.PathCandidates.Any(p => p.Value == "path.soul-bond"), Is.False);
+        Assert.That(game.State.PathCandidates[2], Is.EqualTo(new ContentId("path.soul-bond")));
+        Assert.That(game.State.PathId, Is.EqualTo(default(ContentId)));
         if (build.StartsWith("path."))
         {
             game.OpenTree();

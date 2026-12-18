@@ -86,7 +86,8 @@ public sealed class BondG5Tests
         game.Combat.Health.SetExternalInvulnerable(true);
         var arc = game.InScene<SkillArc>();
         var pets = game.Read<RunState, PetSystem>(game.State, "Pets", true);
-        Assert.That(game.State.PathCandidates.Any(id => id.Value == "path.soul-bond"), Is.False);
+        Assert.That(game.State.PathCandidates[2], Is.EqualTo(new ContentId("path.soul-bond")));
+        Assert.That(game.State.PathId, Is.EqualTo(default(ContentId)));
         if (build.StartsWith("path."))
         {
             game.OpenTree();

@@ -20,6 +20,8 @@ namespace Soulvail.Tests.Game.Views;
 public abstract class BondPreview
 {
     protected CharacterDefinition _hero;
+    protected CharacterDefinition _previousHero;
+    protected IObjectResolver _previousBoot;
     protected DomainEventHub _hub;
     protected RunPause _pause;
     protected IObjectResolver _boot;
@@ -38,10 +40,11 @@ public abstract class BondPreview
         _pause = new RunPause();
         _asset = Load<PathDefinition>("Data/Paths/SoulBond.asset");
         var live = Load<CharacterDefinition>("Data/Characters/Beastmaster.asset");
-        Assert.That(live.PathSlots[2] == null, Is.True);
-        _hero = Object.Instantiate(live);
-        using var hero = new SerializedObject(_hero);
-        hero.FindProperty("_paths").GetArrayElementAtIndex(2).objectReferenceValue = _asset;
+        Assert.That(live.PathSlots[2], Is.SameAs(_asset));
+        _hero = live;
+        _previousHero = Object.Instantiate(live);
+        using var hero = new SerializedObject(_previousHero);
+        hero.FindProperty("_paths").GetArrayElementAtIndex(2).objectReferenceValue = null;
         hero.ApplyModifiedPropertiesWithoutUndo();
         using var saved = new SerializedObject(Load<GameObject>("Prefabs/Composition/BootScope.prefab").GetComponent<BootScope>());
         T[] References<T>(string field) where T : Object
@@ -52,7 +55,7 @@ public abstract class BondPreview
         }
 
         var characters = References<CharacterDefinition>("_characters");
-        characters[System.Array.IndexOf(characters, live)] = _hero;
+        characters[System.Array.IndexOf(characters, live)] = _previousHero;
         var english = Load<LocalizationTable>("Data/Localisation/English.asset");
         var pseudo = Load<LocalizationTable>("Data/Localisation/Pseudo.asset");
         _text = new TableLocalizer(new[] { english, pseudo }, english.Locale);
@@ -60,7 +63,8 @@ public abstract class BondPreview
         BootInstaller.Install(builder, characters, References<EnemyDefinition>("_enemies"),
             References<ModeDefinition>("_modes"), References<SkillDefinition>("_skills"),
             References<SkillTreeDefinition>("_trees"), english, References<BossDefinition>("_bosses"));
-        _boot = builder.Build();
+        _previousBoot = builder.Build();
+        _boot = Boot();
         _catalog = _boot.Resolve<ContentCatalog>();
         _icons = _boot.Resolve<SkillIconBook>();
         _path = _catalog.Path(new ContentId(_asset.Id));
@@ -73,7 +77,8 @@ public abstract class BondPreview
         _pause?.Dispose();
         _hub?.Dispose();
         _boot?.Dispose();
-        Object.DestroyImmediate(_hero);
+        _previousBoot?.Dispose();
+        Object.DestroyImmediate(_previousHero);
     }
 
     protected void Choose(int level, int width)

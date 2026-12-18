@@ -1117,23 +1117,23 @@ public sealed class EmberwrightTreeTests
     }
 
     [Test]
-    public void ProjectSkillsAreExactlyBootSkillsAndDetachedSoulBondRanks()
+    public void ProjectSkillsAreExactlyBootSkillsIncludingSoulBondRanks()
     {
         using var boot = PackleaderPathTests.Boot();
         var live = boot.Resolve<ContentCatalog>();
-        Assert.That(live.Skills.Count, Is.EqualTo(154), "54 base, 60 Ranger, 20 Packleader and 20 Axe Master.");
+        Assert.That(live.Skills.Count, Is.EqualTo(174), "54 base, 60 Ranger, 20 Packleader, 20 Axe Master and 20 Soul Bond.");
         var ids = new HashSet<ContentId>();
         foreach (SkillSpec skill in live.Skills)
         {
             Assert.That(ids.Add(skill.Id), Is.True, skill.Id.Value);
         }
 
-        var detached = Load<PathDefinition>("Assets/_Project/Data/Paths/SoulBond.asset");
-        foreach (var row in detached.Skills)
+        var bond = Load<PathDefinition>("Assets/_Project/Data/Paths/SoulBond.asset");
+        foreach (var row in bond.Skills)
         {
             foreach (SkillDefinition rank in row.Ranks)
             {
-                Assert.That(ids.Add(rank.ToSpec().Id), Is.True, rank.Id);
+                Assert.That(ids.Contains(rank.ToSpec().Id), Is.True, rank.Id);
             }
         }
         Assert.That(ids.Count, Is.EqualTo(174));
@@ -1151,7 +1151,7 @@ public sealed class EmberwrightTreeTests
             skills.Add(Load<SkillDefinition>(path).ToSpec());
         }
 
-        Assert.That(skills.Count, Is.EqualTo(174), "154 published skills and 20 detached Soul Bond ranks.");
+        Assert.That(skills.Count, Is.EqualTo(174), "All published skills including the 20 Soul Bond ranks.");
         return skills;
     }
 

@@ -274,10 +274,10 @@ public sealed class AxeMasterRosterTests
             var cards = screen.GetComponentInChildren<PathCardsView>(true);
             Assert.That(cards.CardText(0), Is.EqualTo("Packleader"));
             Assert.That(cards.CardText(1), Is.EqualTo("Axe Master"));
-            Assert.That(cards.CardText(2), Is.EqualTo("Coming soon"));
+            Assert.That(cards.CardText(2), Is.EqualTo("Soul Bond"));
             Assert.That(cards.Card(0).interactable, Is.True);
             Assert.That(cards.Card(1).interactable, Is.True);
-            Assert.That(cards.Card(2).interactable, Is.False);
+            Assert.That(cards.Card(2).interactable, Is.True);
             cards.Card(axeFirst ? 1 : 0).onClick.Invoke();
             cards.Confirm();
             Assert.That(run.State.PathId, Is.EqualTo(selected));

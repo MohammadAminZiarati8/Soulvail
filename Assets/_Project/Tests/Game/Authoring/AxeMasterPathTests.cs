@@ -34,7 +34,7 @@ public sealed class AxeMasterPathTests
         var icons = boot.Resolve<SkillIconBook>();
         var asset = Load<PathDefinition>("Data/Paths/AxeMaster.asset");
         var packleader = Load<PathDefinition>("Data/Paths/Packleader.asset");
-        Assert.That(Beastmaster.PathSlots, Is.EqualTo(new[] { packleader, asset, null }));
+        Assert.That(Beastmaster.PathSlots, Is.EqualTo(new[] { packleader, asset, Load<PathDefinition>("Data/Paths/SoulBond.asset") }));
         Assert.That(asset.Look, Is.SameAs(Load<PathLook>("Data/Paths/AxeMasterLook.asset")));
 
         PathSpec path = catalog.Path(AxeMaster);
@@ -43,9 +43,9 @@ public sealed class AxeMasterPathTests
         Assert.That(path.DescriptionKey.Key, Is.EqualTo("path.axe-master.description"));
         CharacterSpec hero = catalog.Character(path.CharacterId);
         Assert.That(hero.PathOpensAtLevel, Is.EqualTo(11));
-        Assert.That(hero.PathIds, Is.EqualTo(new[] { Packleader, AxeMaster }));
+        Assert.That(hero.PathIds, Is.EqualTo(new[] { Packleader, AxeMaster, new ContentId("path.soul-bond") }));
         Assert.That(catalog.Characters.Where(c => c.PathIds.Contains(AxeMaster)), Is.EqualTo(new[] { hero }));
-        Assert.That(catalog.Skills.Count, Is.EqualTo(154));
+        Assert.That(catalog.Skills.Count, Is.EqualTo(174));
 
         var rows = new[]
         {

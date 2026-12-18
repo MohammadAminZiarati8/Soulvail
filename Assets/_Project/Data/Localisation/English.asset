@@ -1196,7 +1196,7 @@ MonoBehaviour:
   - _key: path.soul-bond.name
     _text: "Soul Bond"
   - _key: path.soul-bond.description
-    _text: "Strengthen your Hound, protect each other and ride Fenrir in Apex Form."
+    _text: "Ride Fenrir in Apex Form. He takes all damage while mounted. Rampage adds 50% bite damage. Dash 3 m instead of Wild Swap."
   - _key: trigger.markedBiteReady.atLeast
     _text: "Bite ready against a Marked target"
   - _key: trigger.enemiesWithin3mOfOwner.atLeast
@@ -1274,15 +1274,15 @@ MonoBehaviour:
   - _key: skill.soul-bond.apex-form.name
     _text: "Apex Form"
   - _key: skill.soul-bond.apex-form.description
-    _text: "Your Hound becomes Fenrir for 8 s with +50% max HP, healing the increase. Bites hit a 2 m cone. Immune to stun and knockdown. Ride for +50% bite damage and a 3 m dash. 30 s cooldown."
+    _text: "Your Hound becomes Fenrir for 8 s. He gains +50% max HP and heals that amount. Bites hit a 2 m cone. Immune to stun and knockdown. 30 s cooldown."
   - _key: skill.soul-bond.apex-form-2.name
     _text: "Apex Form 2"
   - _key: skill.soul-bond.apex-form-2.description
-    _text: "Your Hound becomes Fenrir for 10 s with +50% max HP, healing the increase. Bites hit a 2 m cone. Immune to stun and knockdown. Ride for +50% bite damage and a 3 m dash. 30 s cooldown."
+    _text: "Your Hound becomes Fenrir for 10 s. He gains +50% max HP and heals that amount. Bites hit a 2 m cone. Immune to stun and knockdown. 30 s cooldown."
   - _key: skill.soul-bond.apex-form-3.name
     _text: "Apex Form 3"
   - _key: skill.soul-bond.apex-form-3.description
-    _text: "Your Hound becomes Fenrir for 10 s with +50% max HP, healing the increase. Bites hit a 2 m cone. Immune to stun and knockdown. +30% damage. The entry leap stuns light enemies within 3 m for 0.8 s. Ride for +50% bite damage and a 3 m dash. 30 s cooldown."
+    _text: "Your Hound becomes Fenrir for 10 s. He gains +50% max HP and heals that amount. Bites hit a 2 m cone. Immune to stun and knockdown. +30% damage. Entry leap stuns light foes within 3 m for 0.8 s. 30 s cooldown."
   - _key: ui.ride.call
     _text: "Ride"
   - _key: ui.ride.cancel

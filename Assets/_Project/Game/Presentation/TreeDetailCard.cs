@@ -355,6 +355,13 @@ namespace Soulvail.Game.Presentation
             float textWidth = body - 6f * px;
             float height = _description.GetPreferredValues(_description.text, textWidth, Mathf.Infinity).y + 2f * px;
             float viewport = ((RectTransform)transform).rect.height - 40f * px;
+            // End the scroll at a line boundary so neither stop shows a sliver of another line.
+            if (height > viewport && viewport > LearnHeightDp * px)
+            {
+                float lineStep = _description.GetPreferredValues("M\nM").y - _description.GetPreferredValues("M").y;
+                if (lineStep > 0f)
+                    viewport = Mathf.Max(LearnHeightDp * px, height - Mathf.Ceil((height - viewport) / lineStep) * lineStep);
+            }
             _effects.Layout(new Rect(pad, 33f * px, body, viewport), height, px, reset: true, fromBottom: false);
             TreeBlockView.Place(_description.rectTransform, 0f, 0f, textWidth, height);
 

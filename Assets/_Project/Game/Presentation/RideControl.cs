@@ -23,6 +23,7 @@ namespace Soulvail.Game.Presentation
         private TMP_Text _seconds;
         private TMP_Text _tip;
         private RunState _pressed;
+        private bool _canActOnPress;
         private RidePhase _phase;
         private float _start;
         private int _pointer;
@@ -80,7 +81,7 @@ namespace Soulvail.Game.Presentation
         internal void Draw(RunState state)
         {
             bool enabledNow = _input.CanInteract && state.CanChangeRide;
-            if (_pressed != null && (!Valid(state) || !enabledNow))
+            if (_pressed != null && !Valid(state))
                 CancelPress();
             bool hint = _pressed != null && Time.unscaledTime - _start >= SkillArcInput.LongPressSeconds;
             var panel = (RectTransform)_tip.transform.parent;
@@ -109,14 +110,16 @@ namespace Soulvail.Game.Presentation
         }
 
         private bool Valid(RunState state) => _pressed == state && _input.CanInteract
-            && _revision == _input.PauseRevision && state.RidePhase == _phase && state.CanChangeRide;
+            && _revision == _input.PauseRevision && state.RidePhase == _phase && state.CanChangeRide == _canActOnPress;
 
         public void OnPointerDown(PointerEventData data)
         {
             if (_pressed != null || !isActiveAndEnabled || data.button != PointerEventData.InputButton.Left
-                || !_input.CanInteract || _input.CurrentRun is not { CanChangeRide: true } state)
+                || !_input.CanInteract || _input.CurrentRun is not { ApexRemaining: > 0f } state)
                 return;
             _pressed = state;
+            // A disabled press can inspect the reason, even if Fenrir recovers before release.
+            _canActOnPress = state.CanChangeRide;
             _phase = state.RidePhase;
             _revision = _input.PauseRevision;
             _pointer = data.pointerId;
@@ -127,7 +130,7 @@ namespace Soulvail.Game.Presentation
         {
             if (_pressed == null || data.pointerId != _pointer)
                 return;
-            if (data.button == PointerEventData.InputButton.Left && Valid(_input.CurrentRun)
+            if (_canActOnPress && data.button == PointerEventData.InputButton.Left && Valid(_input.CurrentRun)
                 && Time.unscaledTime - _start < SkillArcInput.LongPressSeconds
                 && !(data is ExtendedPointerEventData extended && extended.control?.parent is TouchControl touch
                     && touch.phase.ReadValue() == UnityEngine.InputSystem.TouchPhase.Canceled))

@@ -183,6 +183,11 @@ internal sealed class HoundFormView : IDisposable
 
     private void Show(int index)
     {
+        // RunEnded may interrupt a transition inside RunScope.OnDestroy. Unity
+        // has already disabled the hierarchy and rejects reparenting there.
+        if (_storage == null || !_storage.gameObject.activeInHierarchy || !_lead.gameObject.activeInHierarchy)
+            return;
+
         Animator model = _models[index];
         if (_lead.Model == model)
             return;

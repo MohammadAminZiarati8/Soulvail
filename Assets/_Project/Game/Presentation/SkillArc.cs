@@ -37,6 +37,9 @@ namespace Soulvail.Game.Presentation
         private bool _mirrored;
         private int _takenCount;
         private int _level;
+        private RideControl _ride;
+        private ContentId _pounce;
+        private bool _showRide;
 
         public IReadOnlyList<SkillArcButton> Actives => _actives;
         public IReadOnlyList<SkillArcButton> Passives => _passives;
@@ -71,6 +74,7 @@ namespace Soulvail.Game.Presentation
 
         private void CancelGestures()
         {
+            _ride?.CancelPress();
             _input?.Clear();
             foreach (var button in _actives)
                 button.CancelPress();
@@ -82,6 +86,8 @@ namespace Soulvail.Game.Presentation
             if (state is null || _template == null || !_session.IsRunning || !isActiveAndEnabled)
             {
                 CancelGestures();
+                if (_ride != null)
+                    _ride.gameObject.SetActive(false);
                 return;
             }
 
@@ -91,6 +97,19 @@ namespace Soulvail.Game.Presentation
             if (_run != state || _path != state.PathId)
             {
                 Rebuild(state);
+            }
+
+            if (state.ApexRemaining > 0f && _ride == null)
+                _ride = RideControl.Create(transform, _template, _input, _localizer);
+            if (_ride != null)
+            {
+                bool show = state.ApexRemaining > 0f;
+                if (_showRide != show)
+                    _unitsPerDp = 0f;
+                _showRide = show;
+                _ride.gameObject.SetActive(show);
+                if (show)
+                    _ride.Draw(state);
             }
 
             float scale = _canvas != null && _canvas.scaleFactor > 0f ? _canvas.scaleFactor : 1f;
@@ -141,6 +160,7 @@ namespace Soulvail.Game.Presentation
             _actives.Clear();
             _passives.Clear();
             _levels.Clear();
+            _pounce = default;
             _volley = _looks.For(state.CharacterId).VolleyNode;
             if (_catalog.TryGetTreeFor(state.CharacterId, out SkillTreeSpec tree))
             {
@@ -182,6 +202,11 @@ namespace Soulvail.Game.Presentation
                 return;
             }
 
+            if (spec.Active != null)
+                foreach (var effect in spec.Active.OnCast)
+                    if (effect is Core.Effects.Pounce)
+                        _pounce = spec.Id;
+
             SkillArcButton button = _pool[_levels.Count];
             button.name = spec.Id.Value;
             button.Bind(spec.Id, _input, active, _icons.For(spec.Id), _icons.TintFor(spec.Id));
@@ -216,10 +241,11 @@ namespace Soulvail.Game.Presentation
             float fraction = index >= 0 ? state.SkillCooldownFraction(index) : 0f;
             float seconds = index >= 0 ? state.SkillCooldownSeconds(index) * fraction : 0f;
             bool ready = volley ? state.IsVolleyReady : index >= 0 && state.IsSkillReady(index);
+            bool blocked = button.Id == _pounce && state.RidePhase == Core.Ai.RidePhase.Mounted;
             bool auto = taken && (volley || index >= 0) && state.IsAutoCast(button.Id);
             button.Draw(taken, state.UnlockLevelOf(button.Id), state.Level, fraction, seconds,
-                ready, auto, _levels[button.Id], _icons.TintFor(button.Id),
-                volley ? state.VolleyShotsTowardNext : 0, volley ? state.VolleyEvery : 0, state.Time);
+                ready && !blocked, auto, _levels[button.Id], _icons.TintFor(button.Id),
+                volley ? state.VolleyShotsTowardNext : 0, volley ? state.VolleyEvery : 0, state.Time, blocked);
         }
 
         private void Layout(Vector2 size, float units)
@@ -227,7 +253,13 @@ namespace Soulvail.Game.Presentation
             _size = size;
             _unitsPerDp = units;
             _mirrored = _leftHanded;
-            var corner = new HudLayout.SkillCorner(size / units, _actives.Count);
+            var corner = new HudLayout.SkillCorner(size / units, _actives.Count, _showRide);
+            if (_showRide)
+            {
+                var rect = (RectTransform)_ride.transform;
+                Place(rect, corner.Ride);
+                rect.localScale = Vector3.one * (corner.ActiveSize * units / rect.sizeDelta.x);
+            }
             for (int i = 0; i < _actives.Count; i++)
                 PlaceCircle(_actives[i].Rect, corner.ArcCentreDp(i), corner.ActiveSize);
             for (int i = 0; i < _passives.Count; i++)

@@ -253,7 +253,8 @@ namespace Soulvail.Game.Controls
             MovementSkillKind kind = state?.Character.MovementSkill.Kind ?? MovementSkillKind.None;
             if (_icon != null)
             {
-                Sprite icon = kind == MovementSkillKind.Swap && _swapIcon != null ? _swapIcon : _rollIcon;
+                Sprite icon = kind == MovementSkillKind.Swap && state.RidePhase != Core.Ai.RidePhase.Mounted
+                    && _swapIcon != null ? _swapIcon : _rollIcon;
                 if (_icon.sprite != icon)
                 {
                     _icon.sprite = icon;

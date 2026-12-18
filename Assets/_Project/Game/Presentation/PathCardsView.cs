@@ -102,17 +102,23 @@ namespace Soulvail.Game.Presentation
             float gap = 4f * px;
             float button = 48f * px;
             float y = gap;
+            float thirdExtra = 0f;
             for (int i = 0; i < _cards.Length; i++)
             {
                 float cardWidth = width - 3f * gap;
                 float cardHeight = LayoutCard(i, cardWidth, px);
+                if (i == 2)
+                    thirdExtra = cardHeight - button;
                 TreeBlockView.Place((RectTransform)_cards[i].transform, gap, y, cardWidth, cardHeight);
                 y += cardHeight + gap;
             }
 
-            float listHeight = split ? Mathf.Min(y, height - button - gap) : y;
+            // Keep the first two cards where they were with a 48 dp placeholder.
+            // Grow down into the spare margin, then let the existing list scroll.
+            float top = split ? Mathf.Max(0f, (height - (y - thirdExtra + gap + button)) / 2f) : 0f;
+            float listHeight = split ? Mathf.Min(y, height - top - button - gap) : y;
             float total = listHeight + gap + button;
-            TreeBlockView.Place((RectTransform)transform, inset, inset + (split ? (height - total) / 2f : 0f), width, total);
+            TreeBlockView.Place((RectTransform)transform, inset, inset + top, width, total);
             _list.Layout(new Rect(0f, 0f, width, listHeight), y, px, reset && string.IsNullOrEmpty(_selection.text), false);
             float action = Mathf.Min(width * 0.48f, 152f * px);
             TreeBlockView.Place((RectTransform)_choose.transform, width - gap - action, total - button, action, button);

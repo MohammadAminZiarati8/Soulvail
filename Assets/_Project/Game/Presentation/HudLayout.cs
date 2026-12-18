@@ -54,7 +54,10 @@ public static class HudLayout
         public float ActiveSize { get; }
         public float PassiveSize { get; }
 
-        public SkillCorner(Vector2 safeDp, int count)
+        private readonly bool _rideGrid;
+        public Vector2 Ride => _rideGrid ? Cell(1, 0) : new Vector2(-172f, 34f);
+
+        public SkillCorner(Vector2 safeDp, int count, bool ride = false)
         {
             _count = count;
             _width = safeDp.x * (1f - StickWidthFraction);
@@ -86,10 +89,30 @@ public static class HudLayout
             ActiveSize = _compact || (!_tall && _width < 290f) ? MinTouch : ArcSizeDp;
             _top = Mathf.Min(height - ActiveSize / 2f, Roll.y + 104f);
             _pitch = ActiveSize + ArcGapDp;
+
+            // Short screens fit two rows of four targets above the passive strip.
+            _rideGrid = ride && (height < 220f || _width < 290f);
+            if (_rideGrid)
+            {
+                PassiveSize = Mathf.Clamp(Mathf.Min((_width - 12f) / 11f, height - 99f), 20f, PassiveSizeDp);
+                ActiveSize = RollSize = Mathf.Clamp(Mathf.Min((_width - 16f) / 4f, (height - PassiveSize - 3f) / 2f), MinTouch, ArcSizeDp);
+                _pitch = ActiveSize + Mathf.Clamp((height - PassiveSize - 2f * ActiveSize) / 3f, 1f, ArcGapDp);
+                Roll = default;
+                Roll = Cell(0, 0);
+            }
+        }
+
+        private Vector2 Cell(int column, int row)
+        {
+            return new Vector2(-ActiveSize / 2f - GapDp - column * _pitch,
+                PassiveSize + 2f + ActiveSize / 2f + row * _pitch);
         }
 
         public Vector2 ArcCentreDp(int index)
         {
+            if (_rideGrid)
+                return index < 4 ? Cell(index, 1) : Cell(index - 2, 0);
+
             // Keep the original tall arc where a narrow viewport actually has room for it.
             if (_tall && _count > 1)
             {
@@ -116,6 +139,9 @@ public static class HudLayout
 
         public Vector2 PassiveCentreDp(int index)
         {
+            if (_rideGrid)
+                return new Vector2(-(PassiveSize + 1f) * (index + 0.5f), PassiveSize * 0.5f);
+
             int columns = _compact ? 3 : 4;
             int bottom = _compact ? columns : 2 * columns;
             int side = _compact ? 2 : 1;

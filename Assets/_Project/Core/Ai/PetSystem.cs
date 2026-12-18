@@ -108,9 +108,21 @@ public sealed class PetSystem
 
     public RideState Ride => _bond?.Ride;
 
+    internal float ApexRemaining(float now) => _bond?.Read(now).ApexRemaining ?? 0f;
+
+    internal bool CanSetRide(bool requested, float now)
+    {
+        if (!_spawnAnnounced || InPassage || _bond == null || !(now >= 0f && now < _bond.ApexUntil))
+            return false;
+
+        PetAgent lead = _pets[0];
+        return !requested || (!lead.RecoveringAtHeel && lead.State != PetState.Fallen
+            && lead.Health.Fraction >= lead.HeelAt.Value);
+    }
+
     public bool SetRide(bool requested, float now)
     {
-        if (!_spawnAnnounced || InPassage || !(now >= 0f && now < _bond.ApexUntil))
+        if (!CanSetRide(requested, now))
         {
             return false;
         }
@@ -119,12 +131,6 @@ public sealed class PetSystem
         {
             Ride.Change(RidePhase.OnFoot);
             return true;
-        }
-
-        PetAgent lead = _pets[0];
-        if (lead.RecoveringAtHeel || lead.State == PetState.Fallen || lead.Health.Fraction < lead.HeelAt.Value)
-        {
-            return false;
         }
 
         if (!Ride.Mounted)

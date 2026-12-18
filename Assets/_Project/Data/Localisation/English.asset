@@ -1283,3 +1283,19 @@ MonoBehaviour:
     _text: "Apex Form 3"
   - _key: skill.soul-bond.apex-form-3.description
     _text: "Your Hound becomes Fenrir for 10 s with +50% max HP, healing the increase. Bites hit a 2 m cone. Immune to stun and knockdown. +30% damage. The entry leap stuns light enemies within 3 m for 0.8 s. Ride for +50% bite damage and a 3 m dash. 30 s cooldown."
+  - _key: ui.ride.call
+    _text: "Ride"
+  - _key: ui.ride.cancel
+    _text: "Cancel"
+  - _key: ui.ride.exit
+    _text: "Exit"
+  - _key: ui.ride.wait
+    _text: "Wait"
+  - _key: ui.ride.summon
+    _text: "Call Fenrir from anywhere"
+  - _key: ui.ride.stop
+    _text: "Stop calling Fenrir"
+  - _key: ui.ride.leave
+    _text: "Dismount and restore Wild Swap"
+  - _key: ui.ride.heal
+    _text: "Fenrir must recover"

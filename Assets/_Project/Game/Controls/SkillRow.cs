@@ -155,7 +155,7 @@ namespace Soulvail.Game.Controls
             int slot,
             ILocalizer localizer,
             Action<ContentId, bool> onSwitched,
-            SkillIconBook icons = null)
+            SkillIconBook icons = null, string rank = null)
         {
             if (spec is null)
             {
@@ -196,8 +196,8 @@ namespace Soulvail.Game.Controls
 
             if (_name != null)
             {
-                // English, as of M3-14a. See the class remarks.
-                _name.text = localizer.Get(spec.NameKey);
+                string title = localizer.Get(spec.NameKey);
+                _name.text = string.IsNullOrEmpty(rank) ? title : $"{title} · {rank}";
             }
 
             if (_icon != null)

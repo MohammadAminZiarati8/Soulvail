@@ -420,6 +420,7 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
         // the touches anyway.
         if (_pause.IsPaused)
         {
+            _skillArc.Clear();
             return;
         }
 
@@ -862,9 +863,11 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
     {
         _tapToFocus.Poll();
 
+        var before = _session.State?.RidePhase;
         _skillArc.Poll();
 
-        if (_input.MovementSkillPressedThisFrame)
+        // A dash pressed alongside dismount must never become a Wild Swap.
+        if (_input.MovementSkillPressedThisFrame && before == _session.State?.RidePhase)
         {
             _commands.MovementSkill();
         }

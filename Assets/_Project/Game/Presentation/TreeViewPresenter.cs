@@ -1198,6 +1198,10 @@ namespace Soulvail.Game.Presentation
 
                 float bottom = _compact ? margin + ((ranked ? 12f : CompactBottomDp) * px) : inset;
                 float cardHeight = (_compact ? TreeDetailCard.CompactHeightDp : TreeDetailCard.HeightDp) * px;
+                // After choice the list is gone. Give longer current/next effects room for
+                // four lines at 360 dp and six at 540 dp, keeping the grid stable between taps.
+                if (ranked && _displayedRun.PathId != default)
+                    cardHeight += Mathf.Clamp((safeHeight - 300f * px) * .2f, 0f, 40f * px);
                 float above = _compact
                     ? bottom + cardHeight + ((ranked ? PieceGapDp : CompactGapDp) * px)
                     : inset + (CardSpaceDp * px);

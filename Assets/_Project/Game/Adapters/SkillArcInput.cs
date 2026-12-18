@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Soulvail.Core.Ai;
 using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
 using Soulvail.Core.Ports;
@@ -19,6 +20,16 @@ public sealed class SkillArcInput
     private readonly RunPause _pause;
     private readonly Queue<(ContentId Id, bool Toggle)> _pending = new(2 * SkillRunner.MaxManualSlots);
     private RunState _pendingRun;
+    private RidePhase? _ride;
+    private int _revision;
+
+    internal int PauseRevision => _pause?.Revision ?? 0;
+
+    internal void ChangeRide(RidePhase phase)
+    {
+        if (CurrentRun is { CanChangeRide: true } state && state.RidePhase == phase && Prepare())
+            _ride = phase;
+    }
 
     internal bool CanInteract => _pause?.IsPaused != true && (_session is null || _session.IsRunning);
     internal RunState CurrentRun => _session?.State;
@@ -38,26 +49,42 @@ public sealed class SkillArcInput
 
     internal void Clear()
     {
+        _ride = null;
         _pending.Clear();
         _pendingRun = null;
     }
 
     private void Record(ContentId id, bool toggle)
     {
-        if (_pendingRun != CurrentRun || !CanInteract)
-        {
-            Clear();
-        }
-
-        if (CanInteract && id != default)
-        {
-            _pendingRun = CurrentRun;
+        if (id != default && Prepare())
             _pending.Enqueue((id, toggle));
-        }
+    }
+
+    private bool Prepare()
+    {
+        if (_pendingRun != CurrentRun || _revision != PauseRevision || !CanInteract)
+            Clear();
+
+        _revision = PauseRevision;
+        _pendingRun = CurrentRun;
+        return CanInteract;
     }
 
     public void Poll()
     {
+        if (_revision != PauseRevision || !CanInteract || _pendingRun != CurrentRun)
+        {
+            Clear();
+            return;
+        }
+
+        if (_ride is RidePhase phase)
+        {
+            _ride = null;
+            if (CurrentRun is { CanChangeRide: true } state && state.RidePhase == phase)
+                _commands.SetRide(phase == RidePhase.OnFoot);
+        }
+
         while (_pending.Count != 0)
         {
             if (!CanInteract || _pendingRun != CurrentRun)

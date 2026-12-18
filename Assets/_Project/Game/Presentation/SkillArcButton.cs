@@ -28,10 +28,14 @@ namespace Soulvail.Game.Presentation
         private SkillArcInput _input;
         private RunState _pressRun;
         private bool _interactive;
+        private bool _blocked;
         private bool _held;
         private bool _longPressed;
         private float _pressedAt;
         private int _pointer;
+        private int _revision;
+        internal TMP_FontAsset Font => _seconds.font;
+        internal Sprite Frame => _border.sprite;
         private float _displayUntil;
         private int _shownSeconds = -1;
         private int _shownShots = -1;
@@ -75,15 +79,16 @@ namespace Soulvail.Game.Presentation
         }
 
         public void Draw(bool taken, int unlockLevel, int level, float fraction, float seconds,
-            bool ready, bool auto, string levelText, Color tint, int shots = 0, int every = 0, float now = 0f)
+            bool ready, bool auto, string levelText, Color tint, int shots = 0, int every = 0, float now = 0f, bool blocked = false)
         {
             IsLocked = !taken;
-            if (IsLocked)
+            _blocked = blocked;
+            if (IsLocked || blocked)
             {
                 CancelPress();
             }
 
-            _icon.color = taken ? tint : Palette.NodeLocked;
+            _icon.color = taken && !blocked ? tint : Palette.NodeLocked;
             _sweep.fillAmount = taken ? Mathf.Clamp01(fraction) : 0f;
             // A rank can shorten the next cooldown below the time still owed on this cast.
             // The runner caps its fraction at one. Keep the last observed deadline only
@@ -103,7 +108,7 @@ namespace Soulvail.Game.Presentation
                     _seconds.text = string.Empty;
             }
             _auto.gameObject.SetActive(taken && auto && _interactive);
-            _lockIcon.gameObject.SetActive(!taken);
+            _lockIcon.gameObject.SetActive(!taken || blocked);
             _lock.text = !taken && unlockLevel > level ? levelText : string.Empty;
             _border.color = taken && ready && _interactive ? Palette.Player : new Color(0.35f, 0.38f, 0.4f);
             // Volley can change on every shot. Reuse the glyph buffer between draws.
@@ -120,13 +125,14 @@ namespace Soulvail.Game.Presentation
 
         public void OnPointerDown(PointerEventData eventData)
         {
-            if (!_interactive || IsLocked || _held || !isActiveAndEnabled || _input?.CanInteract != true
+            if (!_interactive || IsLocked || _blocked || _held || !isActiveAndEnabled || _input?.CanInteract != true
                 || eventData.button != PointerEventData.InputButton.Left)
             {
                 return;
             }
 
             _held = true;
+            _revision = _input.PauseRevision;
             _pressRun = _input.CurrentRun;
             _longPressed = false;
             _pointer = eventData.pointerId;
@@ -138,7 +144,7 @@ namespace Soulvail.Game.Presentation
             if (!_held || _longPressed)
                 return;
 
-            if (!isActiveAndEnabled || !_input.CanInteract || _input.CurrentRun != _pressRun)
+            if (!isActiveAndEnabled || !_input.CanInteract || _input.CurrentRun != _pressRun || _revision != _input.PauseRevision)
             {
                 CancelPress();
                 return;

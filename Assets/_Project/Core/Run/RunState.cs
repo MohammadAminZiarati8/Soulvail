@@ -664,6 +664,9 @@ public sealed class RunState
     internal PetSystem Pets { get; }
 
     public RidePhase RidePhase => Pets?.Ride?.Phase ?? RidePhase.OnFoot;
+    public float ApexRemaining => Pets?.ApexRemaining(Time) ?? 0f;
+    public bool CanChangeRide => (RidePhase != RidePhase.OnFoot || !Combat.IsDead)
+        && Pets?.CanSetRide(RidePhase == RidePhase.OnFoot, Time) == true;
     public bool IsRideDashing => Pets?.Ride?.Dashing == true;
 
     public PetPoseReading ReadPetPose(int id) => Pets?.ReadPose(id, Time) ?? default;

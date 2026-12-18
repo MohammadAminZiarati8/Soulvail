@@ -104,6 +104,9 @@ public sealed class RunPause : IDisposable
     private float _restoreTimeScale = 1f;
     private int _restoreTargetFrameRate;
 
+    // A modal can open and close between two polls.
+    internal int Revision { get; private set; }
+
     /// <summary>Whether anything is holding the pause.</summary>
     public bool IsPaused => _holder.HasValue;
 
@@ -130,6 +133,7 @@ public sealed class RunPause : IDisposable
                 + "holder at a time: a counter here would make Resume mean \"resume once\".");
         }
 
+        Revision++;
         _holder = reason;
 
         // Read before written, so a Resume puts back whatever was actually there rather than the

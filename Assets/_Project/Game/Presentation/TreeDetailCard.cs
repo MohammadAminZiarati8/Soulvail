@@ -283,7 +283,7 @@ namespace Soulvail.Game.Presentation
             SetActive(_description, true);
             _title.text = loc.Get((pathRoot ?? next ?? current).NameKey);
             _level.text = loc.Format(new LocKey("ui.tree.path.rank"), rank, total);
-            _kind.text = loc.Get(new LocKey(active ? "ui.tree.active" : "ui.tree.passive"));
+            _kind.text = loc.Get(active ? new LocKey("ui.tree.active") : new LocKey("ui.tree.passive"));
             _kind.color = active ? Palette.Player : Palette.HudCaption;
 
             string Effect(SkillSpec skill) => pathRoot != null
@@ -354,7 +354,8 @@ namespace Soulvail.Game.Presentation
             _description.overflowMode = TextOverflowModes.Overflow;
             float textWidth = body - 6f * px;
             float height = _description.GetPreferredValues(_description.text, textWidth, Mathf.Infinity).y + 2f * px;
-            _effects.Layout(new Rect(pad, 33f * px, body, 48f * px), height, px, reset: true, fromBottom: false);
+            float viewport = ((RectTransform)transform).rect.height - 40f * px;
+            _effects.Layout(new Rect(pad, 33f * px, body, viewport), height, px, reset: true, fromBottom: false);
             TreeBlockView.Place(_description.rectTransform, 0f, 0f, textWidth, height);
 
             if (!free)

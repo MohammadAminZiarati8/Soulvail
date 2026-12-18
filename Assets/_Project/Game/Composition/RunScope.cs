@@ -90,6 +90,7 @@ namespace Soulvail.Game.Composition
         private const int ClassShotPrewarm = 2 * VolleySpec.MaxArrows;
 
         [SerializeField] private PlayerView _playerView;
+        [SerializeField] private HoundFormDefinition _houndForms;
         [SerializeField] private TornadoViews _tornadoViews;
         [SerializeField] private GateGuideView _gateGuidePrefab;
 
@@ -742,7 +743,7 @@ namespace Soulvail.Game.Composition
                 IRunSession session = resolver.Resolve<IRunSession>();
                 return new PetViews(resolver, prefab, transform, hub,
                     resolver.Resolve<PlayerView>(), arenas, _camera, id => session.State?.PetHealthFraction(id),
-                    look.Boar);
+                    look.Boar, _houndForms);
             }, Lifetime.Scoped);
             builder.Register<SnapshotBuilder>(Lifetime.Scoped);
 
@@ -1322,6 +1323,9 @@ namespace Soulvail.Game.Composition
             body.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
 
             container.InjectGameObject(body);
+
+            if (body.TryGetComponent<BeastmasterAnimatorView>(out var beastmaster))
+                container.Resolve<PetViews>().BindRider(beastmaster);
 
             var pathLook = body.GetComponent<PathLookView>();
             if (pathLook != null)

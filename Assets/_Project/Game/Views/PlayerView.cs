@@ -115,6 +115,7 @@ namespace Soulvail.Game.Views
         /// velocity is not collision's to edit.
         /// </remarks>
         public Vector3 Velocity => _velocity;
+        internal Vector3 ResolvedVelocity { get; private set; }
 
         /// <summary>
         /// Applies one tick's intent: move at this velocity, face this way.
@@ -133,7 +134,10 @@ namespace Soulvail.Game.Views
 
             // One Move per frame, with both components together. Two calls would resolve collision
             // twice and let a horizontal push climb what a vertical one had just settled onto.
+            Vector3 before = transform.position;
             _controller.Move((horizontal + new Vector3(0f, _fallSpeed, 0f)) * dt);
+            Vector3 travel = transform.position - before;
+            ResolvedVelocity = dt > 0f ? new Vector3(travel.x, 0f, travel.z) / dt : Vector3.zero;
 
             _velocity = horizontal;
 
@@ -176,6 +180,7 @@ namespace Soulvail.Game.Views
         /// </remarks>
         public void Teleport(Vector3 position)
         {
+            ResolvedVelocity = Vector3.zero;
             // Resolved here as well as in Awake: an EditMode fixture never gets an Awake, and this
             // is the one public method on this class that a test can reach without one.
             if (_controller == null)

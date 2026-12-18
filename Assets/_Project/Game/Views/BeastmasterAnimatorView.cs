@@ -35,6 +35,38 @@ namespace Soulvail.Game.Views
         private IDisposable[] _subscriptions;
         private DomainEventHub _events;
         private ContentCatalog _catalog;
+        private Renderer[] _footRenderers;
+        private bool[] _hidden;
+        private bool _riding;
+
+        // Keep the live rig subscribed. An axe already in flight can return during a ride.
+        internal void PrepareRide()
+        {
+            _footRenderers = GetComponentsInChildren<Renderer>(true);
+            _hidden = new bool[_footRenderers.Length];
+        }
+
+        internal void SetRiding(bool riding)
+        {
+            if (_riding == riding)
+                return;
+            _riding = riding;
+            if (riding)
+            {
+                _spin.Clear();
+                StopRescue();
+                _animator.Play(_empty, _throwLayer, 0f);
+            }
+            for (int i = 0; i < _footRenderers.Length; i++)
+            {
+                Renderer part = _footRenderers[i];
+                if (part == null)
+                    continue;
+                if (riding)
+                    _hidden[i] = part.forceRenderingOff;
+                part.forceRenderingOff = riding || _hidden[i];
+            }
+        }
 
         [Inject]
         public void Construct(DomainEventHub events, ContentCatalog catalog = null)
@@ -106,7 +138,7 @@ namespace Soulvail.Game.Views
                 _rescueAdvanced = false;
             }
             AnimatorStateInfo current = _animator.GetCurrentAnimatorStateInfo(0);
-            bool free = !_died && !kneeling;
+            bool free = !_died && !kneeling && !_riding;
             _animator.SetLayerWeight(_throwLayer, free && !_whirling && current.fullPathHash != _jump ? 1f : 0f);
             bool pose = _whirling && free && !PriorityPose(current) && !PriorityPose(_animator.GetNextAnimatorStateInfo(0));
             _spin.Draw(_whirling, pose, _leftFlight, _rightFlight);
@@ -135,6 +167,7 @@ namespace Soulvail.Game.Views
 
         private void OnDisable()
         {
+            SetRiding(false);
             Unsubscribe();
             ReleasePair();
         }

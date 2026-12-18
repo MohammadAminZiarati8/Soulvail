@@ -6,6 +6,7 @@ using Soulvail.Core.Ports;
 using Soulvail.Core.Run;
 using Soulvail.Game.Adapters;
 using Soulvail.Game.Arena;
+using Soulvail.Game.Authoring;
 using Soulvail.Game.Pooling;
 using UnityEngine;
 using VContainer;
@@ -39,6 +40,7 @@ public sealed class PetViews : IDisposable
     private readonly Func<int, float?> _healthFraction;
     private readonly IDisposable _arrived;
     private readonly IDisposable _ended;
+    private readonly HoundFormView _forms;
     private Vector3? _arenaEntryPosition;
 
     /// <summary>Raised after a pet body is bound, so a run-local look can dress it on arrival.</summary>
@@ -48,7 +50,7 @@ public sealed class PetViews : IDisposable
 
     public PetViews(IObjectResolver resolver, PetView prefab, Transform parent, DomainEventHub hub,
         PlayerView player = null, ArenaPool arenas = null, Camera camera = null,
-        Func<int, float?> healthFraction = null, PetView boarPrefab = null)
+        Func<int, float?> healthFraction = null, PetView boarPrefab = null, HoundFormDefinition forms = null)
     {
         if (prefab == null)
         {
@@ -61,6 +63,8 @@ public sealed class PetViews : IDisposable
         _bodyScale = prefab.transform.localScale;
         _healthFraction = healthFraction;
         _pool = new ViewPool<PetView>(resolver, prefab, parent, prewarm: 1);
+        if (forms != null && prefab.TryGetComponent<GuardianMotion>(out _))
+            _forms = HoundFormView.Prewarm(forms, parent, hub, player);
         // BT-07b rule 3: the boar wears its own body; a class without one falls back to the hound's.
         if (boarPrefab != null)
         {
@@ -131,6 +135,8 @@ public sealed class PetViews : IDisposable
         _ended = hub.Subscribe<RunEnded>(_ => Clear());
     }
 
+    public void BindRider(BeastmasterAnimatorView body) => _forms?.BindRider(body);
+
     public void CopyInto(WorldSnapshot snapshot)
     {
         foreach (PetView view in _active.Values)
@@ -168,8 +174,10 @@ public sealed class PetViews : IDisposable
         }
         foreach (PetView view in _active.Values)
         {
-            view.StepLeap(dt);
-            view.StepPresentation(dt, state);
+            float? remaining = view.Forms?.LeapRemaining(state);
+            view.StepLeap(dt, remaining);
+            if (view.Forms?.Step(dt, state, remaining) != true)
+                view.StepPresentation(dt, state);
         }
     }
 
@@ -189,6 +197,7 @@ public sealed class PetViews : IDisposable
         _rose?.Dispose();
         _arrived?.Dispose();
         _ended?.Dispose();
+        _forms?.Dispose();
         _active.Clear();
         _boars.Clear();
         _pool?.Dispose();
@@ -224,6 +233,8 @@ public sealed class PetViews : IDisposable
 
         view.transform.localScale = boar ? _boarScale : evt.IsLead ? _bodyScale : _bodyScale * 0.8f;
         view.Bind(evt.Id, position, evt.HealthFraction, _camera, _healthFraction);
+        if (evt.IsLead && evt.Kind == PetKind.Hound)
+            _forms?.Bind(view);
         _active.Add(evt.Id, view);
         Spawned?.Invoke(view);
     }

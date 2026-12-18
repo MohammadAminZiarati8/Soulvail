@@ -1,6 +1,7 @@
 using System;
 using Soulvail.Core.Run;
 using Soulvail.Game.Adapters;
+using Soulvail.Game.Authoring;
 using Soulvail.Game.Pooling;
 using Soulvail.Game.Presentation;
 using UnityEngine;
@@ -42,6 +43,36 @@ namespace Soulvail.Game.Views
 
         public int Id { get; private set; }
         public Vector3 Velocity { get; private set; }
+        internal Animator Model => _animator;
+        internal bool FallenOrLeaping => _fallen || _leapSeconds > 0f;
+        internal HoundFormView Forms { get; set; }
+
+        internal void FollowRider(PlayerView player)
+        {
+            transform.SetPositionAndRotation(player.Position, player.transform.rotation);
+            _animator.transform.localRotation = Quaternion.identity;
+            Velocity = player.ResolvedVelocity;
+        }
+
+        internal void LeaveRide()
+        {
+            Velocity = Vector3.zero;
+            if (gameObject.activeInHierarchy)
+            {
+                _guardian.ResumeAfterRide();
+                _guardian.Heel(_heeling);
+            }
+        }
+
+        internal void SwitchModel(Animator model, HoundFormDefinition.Form form, float clearance)
+        {
+            _animator.gameObject.SetActive(false);
+            _animator = model;
+            model.gameObject.SetActive(true);
+            _guardian.Replace(model, form);
+            _healthBar.SetClearance(clearance);
+            RefreshHealth();
+        }
 
         public void Bind(int id, Vector3 position, float healthFraction, Camera camera,
             Func<int, float?> readHealthFraction = null)
@@ -94,14 +125,16 @@ namespace Soulvail.Game.Views
             _animator.SetTrigger(LeapTrigger);
         }
 
-        public void StepLeap(float dt)
+        public void StepLeap(float dt) => StepLeap(dt, null);
+
+        internal void StepLeap(float dt, float? remaining)
         {
             if (_leapSeconds == 0f)
             {
                 return;
             }
 
-            _leapElapsed += dt;
+            _leapElapsed = remaining.HasValue ? _leapSeconds - Mathf.Max(0f, remaining.Value) : _leapElapsed + dt;
             float progress = Mathf.Clamp01(_leapElapsed / _leapSeconds);
             if (progress >= 1f)
             {
@@ -121,7 +154,8 @@ namespace Soulvail.Game.Views
 
             transform.position = Vector3.Lerp(_leapFrom, _leapTo, progress)
                 + Vector3.up * (4f * LeapHeight * progress * (1f - progress));
-            _guardian?.Flight(progress);
+            if (remaining == null)
+                _guardian?.Flight(progress);
         }
 
         public void Apply(in EnemyMoveIntent intent, float dt)
@@ -156,6 +190,10 @@ namespace Soulvail.Game.Views
 
         public void PlayBite(int targetId = 0)
         {
+            if (Forms?.Ride?.Rampage() == true)
+                return;
+            if (!FallenOrLeaping)
+                Forms?.Interrupt();
             if (_guardian != null)
             {
                 if (!_fallen && _leapSeconds == 0f)
@@ -254,6 +292,13 @@ namespace Soulvail.Game.Views
 
         public void PlayHit()
         {
+            if (Forms?.Ride?.Hit() == true)
+            {
+                RefreshHealth();
+                return;
+            }
+            if (!FallenOrLeaping)
+                Forms?.Interrupt();
             if (_guardian != null)
             {
                 if (!_fallen && _leapSeconds == 0f)
@@ -275,6 +320,8 @@ namespace Soulvail.Game.Views
 
         public void Fall(Vector3 position)
         {
+            Forms?.Ride?.Detach();
+            Forms?.Interrupt();
             _fallen = true;
             ClearHowlGlow();
             _leapSeconds = 0f;
@@ -341,6 +388,7 @@ namespace Soulvail.Game.Views
 
         public void OnDespawn()
         {
+            Forms?.Release();
             ClearHowlGlow();
             _healthFraction = null;
             _leapSeconds = 0f;

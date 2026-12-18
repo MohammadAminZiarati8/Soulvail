@@ -1,5 +1,6 @@
 using Soulvail.Core.Run;
 using Soulvail.Game.Adapters;
+using Soulvail.Game.Authoring;
 using UnityEngine;
 
 namespace Soulvail.Game.Views
@@ -30,9 +31,11 @@ namespace Soulvail.Game.Views
         private bool _justLanded;
         private bool _recovering;
         private GuardianBehaviour _behaviour;
+        private HoundFormDefinition.Form _form;
 
         internal void Bind(Animator animator, int id, Vector3 position)
         {
+            _form = default;
             _animator = animator;
             _animator.speed = 1f;
             _model = animator.transform;
@@ -47,6 +50,33 @@ namespace Soulvail.Game.Views
         }
 
         internal void Heel(bool active) => _recovering = active;
+
+        internal void ResumeAfterRide()
+        {
+            _yaw = transform.eulerAngles.y;
+            _speed = 0f;
+            _impact = _justLanded = false;
+            _preparing = 0;
+            _animator.SetFloat(Speed, 0f);
+            Play("Idle", 0f, _phase * 3.2f, 3.2f);
+        }
+
+        internal void Replace(Animator animator, HoundFormDefinition.Form form)
+        {
+            _form = form;
+            _animator = animator;
+            _model = animator.transform;
+            _model.rotation = Quaternion.Euler(0f, _yaw, 0f);
+            _animator.speed = 1f;
+            _animator.SetFloat(Speed, _speed);
+            _preparing = 0;
+            if (_impact)
+                Play(BiteName(), 0f, Contact, 0.5f, 0f);
+            else if (_pose is "Downed" or "Fall")
+                Play(_pose, 0f);
+            else
+                Play("Idle", 0f, _phase * 3.2f, 3.2f);
+        }
 
         internal void Flight(float fraction)
         {
@@ -274,7 +304,9 @@ namespace Soulvail.Game.Views
             bool trot = strideSpeed >= (_pose == "Trot" ? 2.08f : 2.28f);
             string gait = run ? "Run" : trot ? "Trot" : "Walk";
             float period = run ? RunPeriod : trot ? 0.6f : 0.8f;
-            float rate = strideSpeed / (run ? 4f : trot ? 2.7f : 1.8f);
+            float reference = _form.Prefab == null ? (run ? 4f : trot ? 2.7f : 1.8f)
+                : run ? _form.RunSpeed : trot ? _form.TrotSpeed : _form.WalkSpeed;
+            float rate = strideSpeed / reference;
             if (_pose != gait)
                 Play(gait, 0.085f, _phase * period, period, rate);
             else
@@ -286,6 +318,17 @@ namespace Soulvail.Game.Views
         {
             // Entry frames measured for the nearest quarter-cycle in the braking tests.
             int quarter = Mathf.RoundToInt(_phase * 4f) % 4;
+            if (_form.Id is "hound.dire" or "hound.fenrir")
+            {
+                string brake = _pose == "Trot"
+                    ? quarter switch { 0 => "Brake27Q0", 1 => "Brake27Q1", 2 => "Brake27Q2", _ => "Brake27Q3" }
+                    : _speed > 4.8f
+                        ? quarter switch { 0 => "Brake56Q0", 1 => "Brake56Q1", 2 => "Brake56Q2", _ => "Brake56Q3" }
+                        : quarter switch { 0 => "Stop", 1 => "Brake40Q1", 2 => "Brake40Q2", _ => "Brake40Q3" };
+                Play(brake, 0.06f);
+                _pose = "Stop";
+                return;
+            }
             int frame = _pose == "Run" ? quarter switch { 1 => 9, 2 => 26, _ => 0 }
                 : quarter switch { 1 => 6, 3 => 9, _ => 2 };
             Play("Stop", _pose == "Trot" && quarter == 0 ? 0.16f : 0.1f, frame / 60f, 44f / 60f);

@@ -20,6 +20,7 @@ namespace Soulvail.Game.Views
         private Image _fillImage;
         private bool _pulsing;
         private Image _status;
+        private float _clearance;
 
         /// <summary>The attack-up icon over the bar; shown only while the animal is frenzied.</summary>
         public Image Status => _status;
@@ -41,6 +42,13 @@ namespace Soulvail.Game.Views
             _fill.anchorMax = new Vector2(Mathf.Clamp01(fraction), 1f);
 
         public void SetVisible(bool visible) => _billboard.gameObject.SetActive(visible);
+
+        internal void SetClearance(float extra)
+        {
+            _clearance = extra;
+            _billboard.localPosition = Vector3.up * (_height + extra);
+            FaceCamera();
+        }
 
         /// <summary>Shows or hides the frenzy's attack-up icon (BT-06b rule 4).</summary>
         public void SetFrenzied(bool frenzied)
@@ -83,9 +91,18 @@ namespace Soulvail.Game.Views
         private void LateUpdate()
         {
             UpdatePulse(Time.time);
+            FaceCamera();
+        }
+
+        private void FaceCamera()
+        {
             if (_billboard != null && _camera != null)
             {
                 _billboard.rotation = _camera.transform.rotation;
+                // At a steep camera pitch vertical height alone leaves the bar across the ears.
+                if (_clearance > 0f)
+                    _billboard.position = transform.position + Vector3.up * (_height + _clearance)
+                        + _camera.transform.up * _clearance;
             }
         }
 

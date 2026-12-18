@@ -960,6 +960,7 @@ MonoBehaviour:
   autoRun: 1
   autoInjectGameObjects: []
   _playerView: {fileID: 1102459965}
+  _houndForms: {fileID: 11400000, guid: 7f17fe3610632e842b77bf4c010b51e4, type: 2}
   _gateFlash: {fileID: 929802506}
   _tornadoViews: {fileID: 929802507}
   _gateGuidePrefab: {fileID: 11400000, guid: c27536424b16458b82a74470b6a70376, type: 3}

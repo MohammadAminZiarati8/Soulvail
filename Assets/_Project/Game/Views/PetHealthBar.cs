@@ -25,6 +25,9 @@ namespace Soulvail.Game.Views
         /// <summary>The attack-up icon over the bar; shown only while the animal is frenzied.</summary>
         public Image Status => _status;
 
+        internal Transform Billboard => _billboard;
+        internal BondFeedback Feedback { get; set; }
+
         public void Bind(float fraction, Camera camera)
         {
             _camera = camera;
@@ -33,19 +36,29 @@ namespace Soulvail.Game.Views
                 Build();
             }
 
+            SetClearance(0f);
             SetVisible(true);
             SetFrenzied(false);
             SetFraction(fraction);
         }
 
-        public void SetFraction(float fraction) =>
-            _fill.anchorMax = new Vector2(Mathf.Clamp01(fraction), 1f);
+        public void SetFraction(float fraction)
+        {
+            fraction = Mathf.Clamp01(fraction);
+            _fill.anchorMax = new Vector2(fraction, 1f);
+            // Keep the last hit point visible at arena scale without changing the reading.
+            float extra = _clearance >= 0.5f && fraction > 0f
+                ? Mathf.Max(0f, 4f - fraction * _billboard.sizeDelta.x)
+                : 0f;
+            _fill.offsetMax = new Vector2(extra, 0f);
+        }
 
         public void SetVisible(bool visible) => _billboard.gameObject.SetActive(visible);
 
         internal void SetClearance(float extra)
         {
             _clearance = extra;
+            _billboard.sizeDelta = extra >= 0.5f ? new Vector2(116f, 12f) : new Vector2(80f, 8f);
             _billboard.localPosition = Vector3.up * (_height + extra);
             FaceCamera();
         }
@@ -92,9 +105,10 @@ namespace Soulvail.Game.Views
         {
             UpdatePulse(Time.time);
             FaceCamera();
+            Feedback?.Align();
         }
 
-        private void FaceCamera()
+        internal void FaceCamera()
         {
             if (_billboard != null && _camera != null)
             {

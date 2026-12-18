@@ -91,6 +91,7 @@ namespace Soulvail.Game.Composition
 
         [SerializeField] private PlayerView _playerView;
         [SerializeField] private HoundFormDefinition _houndForms;
+        [SerializeField] private LineRenderer _bondStrokePrefab;
         [SerializeField] private TornadoViews _tornadoViews;
         [SerializeField] private GateGuideView _gateGuidePrefab;
 
@@ -743,7 +744,7 @@ namespace Soulvail.Game.Composition
                 IRunSession session = resolver.Resolve<IRunSession>();
                 return new PetViews(resolver, prefab, transform, hub,
                     resolver.Resolve<PlayerView>(), arenas, _camera, id => session.State?.PetHealthFraction(id),
-                    look.Boar, _houndForms);
+                    look.Boar, _houndForms, _bondStrokePrefab);
             }, Lifetime.Scoped);
             builder.Register<SnapshotBuilder>(Lifetime.Scoped);
 

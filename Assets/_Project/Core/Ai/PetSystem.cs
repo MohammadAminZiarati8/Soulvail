@@ -74,6 +74,7 @@ public sealed class PetSystem
         _events = events ?? throw new ArgumentNullException(nameof(events));
         _intents = intents ?? throw new ArgumentNullException(nameof(intents));
         _spit = new PetSpit(events);
+        Hits = new HoundHit(events);
         if (hound is not null)
         {
             for (int index = 0; index < BoarSlot; index++)
@@ -97,7 +98,7 @@ public sealed class PetSystem
 
     public ReadOnlySpan<PetAgent> Pets => _live.AsSpan(0, _liveCount);
     public PetSpit Spit => _spit;
-    internal HoundHit Hits { get; } = new();
+    internal HoundHit Hits { get; }
     internal bool InPassage { get; set; }
     public IStatBlock LeadStats => _count == 0 ? null : _pets[0].Stats;
     public Vector2 FormationFacing => _formation.Facing;
@@ -1042,6 +1043,7 @@ public sealed class PetSystem
             pet.State = PetState.Heel;
             SetQuarry(pet, 0);
             ReleaseHunters(index);
+            _events.Publish(new LastStandTriggered(petId, _bond.StandSeconds));
             if (!alreadyHealing)
             {
                 _events.Publish(new PetHeeled(petId));

@@ -156,6 +156,34 @@ public readonly struct PetHurt
     }
 }
 
+/// <summary>Actual restoration after the two health caps, once per effective target.</summary>
+public readonly struct BloodShared
+{
+    public readonly int PetId;
+    public readonly float PetHeal;
+    public readonly float OwnerHeal;
+
+    public BloodShared(int petId, float petHeal, float ownerHeal)
+    {
+        PetId = petId;
+        PetHeal = petHeal;
+        OwnerHeal = ownerHeal;
+    }
+}
+
+/// <summary>A charge was spent, even if the lead was already retreating at one HP.</summary>
+public readonly struct LastStandTriggered
+{
+    public readonly int PetId;
+    public readonly float Seconds;
+
+    public LastStandTriggered(int petId, float seconds)
+    {
+        PetId = petId;
+        Seconds = seconds;
+    }
+}
+
 public readonly struct PetFell
 {
     public readonly int PetId;

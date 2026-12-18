@@ -244,7 +244,7 @@ public sealed class BondG5Tests
         }
     }
 
-    private static void Capture(SkillArc arc, string name, RunState state, bool sequence = false)
+    internal static void Capture(SkillArc arc, string name, RunState state, bool sequence = false)
     {
         string path = System.Environment.GetEnvironmentVariable("SOULVAIL_CAPTURE");
         if (string.IsNullOrEmpty(path))

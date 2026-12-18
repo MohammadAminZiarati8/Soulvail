@@ -26,12 +26,13 @@ internal sealed class HoundFormView : IDisposable
     private float _elapsed;
     private float? _landAt;
     private bool _bond;
+    private readonly BondFeedback _feedback;
     internal BeastRideView Ride { get; }
 
     internal void BindRider(BeastmasterAnimatorView owner) => Ride?.Bind(owner);
 
     internal static HoundFormView Prewarm(HoundFormDefinition definition, Transform parent, DomainEventHub hub,
-        PlayerView player)
+        PlayerView player, LineRenderer stroke = null)
     {
         if (!definition.TryResolve(new ContentId("hound.wild"), out var wild)
             || !definition.TryResolve(new ContentId("hound.dire"), out var dire)
@@ -45,13 +46,15 @@ internal sealed class HoundFormView : IDisposable
                 || form.WalkSpeed <= 0f || form.TrotSpeed <= 0f || form.RunSpeed <= 0f)
                 return null;
         }
-        return new HoundFormView(forms, parent, hub, player, definition.RiderPrefab);
+        return new HoundFormView(forms, parent, hub, player, definition.RiderPrefab, stroke);
     }
 
     private HoundFormView(HoundFormDefinition.Form[] forms, Transform parent, DomainEventHub hub,
-        PlayerView player, Animator rider)
+        PlayerView player, Animator rider, LineRenderer stroke)
     {
         _forms = forms;
+        if (stroke != null)
+            _feedback = new BondFeedback(hub, stroke, parent, player);
         _storage = parent;
         for (int i = 0; i < forms.Length; ++i)
         {
@@ -79,6 +82,7 @@ internal sealed class HoundFormView : IDisposable
         _original = lead.Model;
         lead.Forms = this;
         Ride?.SetLead(lead);
+        _feedback?.Bind(lead);
     }
 
     private static int Index(ContentId id) => id.Value switch
@@ -98,6 +102,10 @@ internal sealed class HoundFormView : IDisposable
         if (next < 0 || _bond && next == _target)
             return;
 
+        if (change.ExitReason is ApexExitReason.Fallen or ApexExitReason.RunEnded or ApexExitReason.Stage)
+            _feedback?.Clear();
+        else if (next != _target)
+            _feedback?.Transforming();
         _bond = true;
         _target = next;
         _elapsed = 0f;
@@ -129,6 +137,7 @@ internal sealed class HoundFormView : IDisposable
                 Interrupt();
             }
         }
+
         if (!_bond)
             return false;
         if (Ride != null && _target == 2 && !_lead.FallenOrLeaping && Ride.IsMounted(state))
@@ -173,6 +182,9 @@ internal sealed class HoundFormView : IDisposable
         return true;
     }
 
+    internal void StepFeedback(float dt, RunState state) =>
+        _feedback?.Step(dt, _bond, state?.IsRideDashing == true);
+
     internal void Interrupt()
     {
         _clip = null;
@@ -194,7 +206,7 @@ internal sealed class HoundFormView : IDisposable
 
         Animator previous = _lead.Model;
         model.transform.SetParent(_lead.transform, false);
-        _lead.SwitchModel(model, _forms[index], index == 2 ? 0.52f : index == 1 ? 0.3f : 0f);
+        _lead.SwitchModel(model, _forms[index], index == 2 ? 0.82f : index == 1 ? 0.45f : 0f);
         if (previous != _original)
             previous.transform.SetParent(_storage, false);
         _visible = index;
@@ -202,6 +214,7 @@ internal sealed class HoundFormView : IDisposable
 
     internal void Release()
     {
+        _feedback?.Bind(null);
         Ride?.SetLead(null);
         if (_lead != null)
         {
@@ -229,6 +242,7 @@ internal sealed class HoundFormView : IDisposable
         _entry.Dispose();
         Release();
         Ride?.Dispose();
+        _feedback?.Dispose();
         foreach (Animator model in _models)
         {
             if (model == null)

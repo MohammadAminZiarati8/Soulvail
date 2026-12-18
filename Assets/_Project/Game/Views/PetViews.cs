@@ -50,7 +50,8 @@ public sealed class PetViews : IDisposable
 
     public PetViews(IObjectResolver resolver, PetView prefab, Transform parent, DomainEventHub hub,
         PlayerView player = null, ArenaPool arenas = null, Camera camera = null,
-        Func<int, float?> healthFraction = null, PetView boarPrefab = null, HoundFormDefinition forms = null)
+        Func<int, float?> healthFraction = null, PetView boarPrefab = null, HoundFormDefinition forms = null,
+        LineRenderer bondStroke = null)
     {
         if (prefab == null)
         {
@@ -64,7 +65,7 @@ public sealed class PetViews : IDisposable
         _healthFraction = healthFraction;
         _pool = new ViewPool<PetView>(resolver, prefab, parent, prewarm: 1);
         if (forms != null && prefab.TryGetComponent<GuardianMotion>(out _))
-            _forms = HoundFormView.Prewarm(forms, parent, hub, player);
+            _forms = HoundFormView.Prewarm(forms, parent, hub, player, bondStroke);
         // BT-07b rule 3: the boar wears its own body; a class without one falls back to the hound's.
         if (boarPrefab != null)
         {
@@ -178,6 +179,7 @@ public sealed class PetViews : IDisposable
             view.StepLeap(dt, remaining);
             if (view.Forms?.Step(dt, state, remaining) != true)
                 view.StepPresentation(dt, state);
+            view.Forms?.StepFeedback(dt, state);
         }
     }
 

@@ -85,6 +85,28 @@ public sealed class BondF3Tests
         Assert.That(_combat.Health.Current, Is.EqualTo(80f + owner).Within(Epsilon));
     }
 
+    [TestCase(0f, 0f)]
+    [TestCase(0f, 1f)]
+    [TestCase(2f, 0f)]
+    [TestCase(2f, 1f)]
+    public void BloodReportsOnlyActualGains(float pet, float owner)
+    {
+        Learn(3);
+        Lead.Health.ApplyDamage(pet, 0f);
+        _combat.Health.ApplyDamage(owner, 0f);
+        Target();
+        Tick();
+        if (pet + owner == 0f)
+        {
+            Assert.That(_events.Count<BloodShared>(), Is.Zero);
+            return;
+        }
+        var gain = _events.Single<BloodShared>();
+        Assert.That(gain.PetId, Is.EqualTo(Lead.Id));
+        Assert.That(gain.PetHeal, Is.EqualTo(pet));
+        Assert.That(gain.OwnerHeal, Is.EqualTo(owner));
+    }
+
     [Test]
     public void SequentialRanks_PersistAcrossEmptyStageAndRespawn()
     {

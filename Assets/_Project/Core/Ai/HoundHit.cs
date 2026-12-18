@@ -1,6 +1,8 @@
 using System;
 using Soulvail.Core.Combat;
 using Soulvail.Core.Effects;
+using Soulvail.Core.Events;
+using Soulvail.Core.Ports;
 
 namespace Soulvail.Core.Ai;
 
@@ -9,7 +11,10 @@ internal sealed class HoundHit
 {
     private readonly Stat _healFraction = new(0f);
     private readonly Stat _ownerShare = new(0f);
+    private readonly IDomainEvents _events;
     private int _rank;
+
+    internal HoundHit(IDomainEvents events) => _events = events;
 
     internal void Learn(SharedBlood effect)
     {
@@ -44,8 +49,10 @@ internal sealed class HoundHit
         if (share)
         {
             float heal = effective * _healFraction.Value;
-            pet.Health.Heal(heal);
-            combat.Health.Heal(heal * _ownerShare.Value);
+            float petHeal = pet.Health.Heal(heal);
+            float ownerHeal = combat.Health.Heal(heal * _ownerShare.Value);
+            if (petHeal > 0f || ownerHeal > 0f)
+                _events.Publish(new BloodShared(pet.Id, petHeal, ownerHeal));
         }
         return effective;
     }

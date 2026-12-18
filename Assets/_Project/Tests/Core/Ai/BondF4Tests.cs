@@ -83,6 +83,10 @@ public sealed class BondF4Tests
             Assert.That(_events.Count<PetRose>(), Is.Zero);
             Assert.That(_events.Count<PetHeeled>(), Is.EqualTo(1));
             Assert.That(_events.Count<PetHurt>(), Is.EqualTo(1));
+            Assert.That(_events.Count<LastStandTriggered>(), Is.EqualTo(i + 1));
+            var stand = _events.Of<LastStandTriggered>()[i];
+            Assert.That(stand.PetId, Is.EqualTo(id));
+            Assert.That(stand.Seconds, Is.EqualTo(seconds));
             Assert.That(Lead.RescueProgress, Is.Zero);
         }
 

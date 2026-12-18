@@ -993,6 +993,7 @@ MonoBehaviour:
   _crossfireLineMaterial: {fileID: 2100000, guid: 82e51438d7035bfca3464ff7dc2b2637, type: 2}
   _swapStreakPrefab: {fileID: 6193817809933593954, guid: 494298d9e4882574e9acb72b70fc040e, type: 3}
   _roarRingPrefab: {fileID: 4588413256516038720, guid: ec4ec61c08807bf46a2367343bfc7f70, type: 3}
+  _bondStrokePrefab: {fileID: 4588413256516038720, guid: c957bfd9ed804e579913c2ecacc0c749, type: 3}
   _howlPulsePrefab: {fileID: 4588413256516038720, guid: 79aba92814b3b8e438b6e4f6973a4139, type: 3}
   _petGlobPrefab: {fileID: 6267037587791837781, guid: d77fb6b1161f0524ea898c70bd7f61df, type: 3}
   _hawkPrefab: {fileID: 2468470314381489920, guid: 9c4c4d1ba07e3614fa6e727752115aac, type: 3}

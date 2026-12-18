@@ -75,6 +75,7 @@ internal sealed class BondState
     public float ConeRadius => _apex == null ? 0f : _coneRadius.Value;
     public bool ResistsStunAndKnockdown(float now) => _apex != null && now < ApexUntil;
 
+    public float StandSeconds => _immunitySeconds.Value;
     public bool HasLastStand => _lastStand != null;
     public bool Retreating { get; private set; }
 

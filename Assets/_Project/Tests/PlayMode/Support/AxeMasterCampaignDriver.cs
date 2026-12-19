@@ -116,6 +116,19 @@ internal sealed class AxeMasterCampaignDriver
         yield return WaitForRun(stage);
     }
 
+    internal IEnumerator StartSeeded(int stage, int seed)
+    {
+        var menu = InScene<MenuPresenter>();
+        var random = new SeededRandom(seed).Capture();
+        var snapshot = new TestStart(Catalog).At(menu.SelectedMode, menu.SelectedCharacter, seed, random, stage);
+        _boot.Resolve<PendingRun>().Resume(snapshot);
+        var load = _boot.Resolve<SceneLoader>().LoadAsync(SceneLoader.Run);
+        yield return Until(() => load.IsCompleted, "load seeded campaign");
+        load.GetAwaiter().GetResult();
+        yield return WaitForRun(stage);
+        Assert.That(State.Seed, Is.EqualTo(seed));
+    }
+
     internal IEnumerator QuitAndContinue(int stage)
     {
         var previousScope = _scope;

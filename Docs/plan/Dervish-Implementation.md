@@ -188,11 +188,13 @@ Paths in code spans below are relative to [Assets/_Project](../../Assets/_Projec
 
 #### D09 · Nine ranks and player interface
 
-- [ ] **D09a · Base definitions and rank effects** — needs D06–D07. Can precede D08 polish.
+- [x] **D09a · Base definitions and rank effects** — needs D06–D07. Can precede D08 polish.
 
   **Author** `Data/Trees/Dervish.asset` (`tree.dervish`), nine `Data/Skills/Dervish/` definitions and their effect subassets. Follow `Data/Trees/Beastmaster.asset` and `Data/Skills/Ranger/QuickDraw2.asset` for tiers and parents. Register the tree and all base skills in Boot's `_trees` and `_skills`. Use `skill.dervish.crosswind`, `skill.dervish.flow`, `skill.dervish.wind` plus `-2` and `-3`. Only Crosswind R1 adds an active. Use `ModifySkillCooldown` for its reduction and `PlayerStat.MovementSkillCooldown` for Second Breath. Add English and Pseudo skill and rank rows alongside the definitions.
 
   **Prove** with `SkillTreeValidationTests` and new `DervishTreeTests`. Buy each rank individually, interleave all three branches, reject skips, duplicates and insufficient points. Verify each cumulative change and nine points at level 10. Check `LevelUpFlow.IsFull` and preserve surplus points for a future path in interim saves.
+
+  **Evidence · 8904932c** — Boot loads [tree.dervish](../../Assets/_Project/Data/Trees/Dervish.asset) and nine ranks with the D06 and D07 values. Only Crosswind R1 adds an active. Auto requires a group of three or a targetable boss. All 21 new English and Pseudo rows match the generator. [DervishTreeTests](../../Assets/_Project/Tests/Game/Authoring/DervishTreeTests.cs) verified individual and interleaved purchases, refusals, cumulative effects, all nine points at level 10 and a full base tree. Two consecutive v8 restores per campaign retained the nine purchases, Manual slot and 20 surplus points. Unity 6000.3.23f1 Windows batch focused EditMode 710/710 including SkillTreeValidationTests, DervishTreeTests, combat, roster, migrations and saves. Focused PlayMode 68/68 across BootSmokeTests, DervishMotionTests, WindGlideMotionTests, FrameOrderTests and SaveShelterTests. Full EditMode 8,753 total, 8,643 passed, 18 failed, 1 inconclusive and 91 ignored. Full PlayMode 172 total, 137 passed, 35 failed, none inconclusive or skipped. All 8,743 EditMode and 172 PlayMode D08d outcomes matched by full name, result and label. All ten new tests passed. Local comparisons and failing names in `Logs/D09a-EditMode.csv`, `Logs/D09a-PlayMode.csv` and `Logs/D09a-Results.md`. Save file set and SHA-256 unchanged. Format and diff checks passed. No device review or D09a blockers. Next **D09b**.
 
 - [ ] **D09b · Tree, icons and combat controls** — needs D09a.
 

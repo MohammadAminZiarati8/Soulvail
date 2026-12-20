@@ -1,0 +1,257 @@
+using System;
+using System.Numerics;
+using Soulvail.Core.Ai;
+using Soulvail.Core.Content;
+using Soulvail.Core.Events;
+using Soulvail.Core.Ports;
+using Soulvail.Core.Run;
+
+namespace Soulvail.Core.Combat;
+
+public struct CrescentWave
+{
+    public readonly int ReleaseId;
+    public readonly CrescentStroke Stroke;
+    public readonly Vector3 Origin;
+    public readonly Vector3 Direction;
+    public readonly float Damage;
+    public readonly float Range;
+    public readonly float Speed;
+    public readonly float HalfWidth;
+    public readonly int HitLimit;
+    public float Travelled { get; internal set; }
+    public int Hits { get; internal set; }
+    internal int ContactCount { get; set; }
+    public Vector3 Position => Origin + Direction * Travelled;
+
+    internal CrescentWave(int releaseId, CrescentStroke stroke, Vector3 origin, Vector3 direction,
+        float damage, float range, float speed, float halfWidth, int hitLimit)
+    {
+        ReleaseId = releaseId;
+        Stroke = stroke;
+        Origin = origin;
+        Direction = direction;
+        Damage = damage;
+        Range = range;
+        Speed = speed;
+        HalfWidth = halfWidth;
+        HitLimit = hitLimit;
+        Travelled = 0f;
+        Hits = 0;
+        ContactCount = 0;
+    }
+}
+
+/// <summary>Forward-only cutting edges. Process in release order, including after a flight retires.</summary>
+public sealed class CrescentWaveSystem
+{
+    private readonly IDomainEvents _events;
+    private readonly CrescentWave[] _waves;
+    private readonly int[][] _victims;
+    private readonly Vector3[] _previous;
+    private readonly (int Id, float Distance)[] _contacts;
+    private int _count;
+    private int _ready;
+
+    internal CrescentWaveSystem(WeaponSpec spec, IDomainEvents events, int enemyCapacity)
+    {
+        _events = events;
+        // Allow up to 20 releases/s or the authored rate, plus a release before this step's expiry.
+        int capacity = 1 + (int)MathF.Ceiling(MathF.Max(20f, spec.SwingsPerSecond) * spec.Range / spec.ShotSpeed);
+        _waves = new CrescentWave[capacity];
+        _victims = new int[capacity][];
+        for (int i = 0; i < capacity; i++)
+        {
+            // Applied victims are capped by TwinHits. Even a fully blocked contact must be
+            // remembered, since repeated attempts could reflect or consume shields twice.
+            _victims[i] = new int[Math.Max(spec.TwinHits, enemyCapacity)];
+        }
+        _previous = new Vector3[enemyCapacity];
+        _contacts = new (int, float)[enemyCapacity];
+    }
+
+    public ReadOnlySpan<CrescentWave> InFlight => _waves.AsSpan(0, _count);
+
+    public static bool CountsAsHit(in DamageResult result) => result.Applied > 0f;
+
+    internal void Clear() => _ready = _count = 0;
+
+    // Registry order is stable from ingest to the death drain. Capture actual motion, even on a turn.
+    public void BeforeIngest(ReadOnlySpan<EnemyAgent> enemies)
+    {
+        if (_ready == 0)
+        {
+            return;
+        }
+        for (int i = 0; i < enemies.Length; i++)
+        {
+            _previous[i] = enemies[i].Position;
+        }
+    }
+
+    internal void Release(CrescentWave wave)
+    {
+        if (_count == _waves.Length)
+        {
+            throw new InvalidOperationException("Crescent flight capacity exceeded.");
+        }
+        _waves[_count++] = wave;
+        _events.Publish(new CrescentReleased(wave));
+    }
+
+    public void Tick(WorldSnapshot world, float now, EnemySystem enemies, PlayerCombat player)
+    {
+        // Only the prefix present at the end of the last step can move, even for pre-combat casts.
+        int kept = 0;
+        for (int i = 0; i < _count; i++)
+        {
+            if (i < _ready && Step(ref _waves[i], _victims[i], world, now, enemies, player))
+            {
+                if (_count == 0)
+                {
+                    return; // A lethal explosion cleared even the flights already compacted.
+                }
+                continue;
+            }
+            if (i != kept)
+            {
+                _waves[kept] = _waves[i];
+                (_victims[kept], _victims[i]) = (_victims[i], _victims[kept]);
+            }
+            kept++;
+        }
+        _ready = _count = kept;
+    }
+
+    private bool Step(ref CrescentWave wave, int[] victims, WorldSnapshot world, float now,
+        EnemySystem enemies, PlayerCombat player)
+    {
+        float stride = world.Dt * wave.Speed;
+        if (!(stride > 0f))
+        {
+            return false;
+        }
+        float remaining = wave.Range - wave.Travelled;
+        float length = MathF.Min(stride, remaining);
+        Vector3 start = wave.Position;
+        float? wall = world.TraceWaveCover?.Invoke(start, start + wave.Direction * length, wave.HalfWidth);
+        int count = 0;
+        ReadOnlySpan<EnemyAgent> agents = enemies.Registry.Alive;
+        for (int i = 0; i < agents.Length; i++)
+        {
+            EnemyAgent agent = agents[i];
+            if (!agent.IsAlive || !agent.IsVulnerable || agent.IsHidden
+                || victims.AsSpan(0, wave.ContactCount).IndexOf(agent.Id) >= 0)
+            {
+                continue;
+            }
+            float distance = FirstContact(_previous[i] - start, agent.Position - _previous[i],
+                wave.Direction, stride, wave.HalfWidth, agent.Spec.BodyRadius);
+            // At equal distances solid cover wins. The final metre of range is inclusive.
+            if (distance <= length && distance < (wall ?? float.PositiveInfinity))
+            {
+                int slot = count++;
+                while (slot > 0)
+                {
+                    var prior = _contacts[slot - 1];
+                    if (prior.Distance < distance || (prior.Distance == distance && prior.Id < agent.Id))
+                    {
+                        break;
+                    }
+                    _contacts[slot--] = prior;
+                }
+                _contacts[slot] = (agent.Id, distance);
+            }
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            var contact = _contacts[i];
+            if (wave.ContactCount == victims.Length)
+            {
+                // A new spawn replaced an earlier body during this flight. IDs never recur.
+                int live = 0;
+                for (int j = 0; j < victims.Length; j++)
+                {
+                    if (enemies.Registry.TryGet(victims[j], out _))
+                    {
+                        victims[live++] = victims[j];
+                    }
+                }
+                wave.ContactCount = live;
+            }
+            victims[wave.ContactCount++] = contact.Id;
+            DamageResult result = enemies.ApplyHeroDamage(contact.Id, wave.Damage, now, player,
+                world.PlayerPosition, -wave.Direction);
+            if (player.IsDead)
+            {
+                return true;
+            }
+            if (!CountsAsHit(result))
+            {
+                continue;
+            }
+            wave.Hits++;
+            _events.Publish(new CrescentHit(wave.ReleaseId, contact.Id,
+                start + wave.Direction * contact.Distance, result, wave.Hits == 1));
+            if (wave.Hits == wave.HitLimit)
+            {
+                wave.Travelled += contact.Distance;
+                _events.Publish(new CrescentEnded(wave, CrescentEnd.HitLimit));
+                return true;
+            }
+        }
+
+        if (wall is float blocked && blocked <= length)
+        {
+            wave.Travelled += blocked;
+            _events.Publish(new CrescentEnded(wave, CrescentEnd.Cover));
+            return true;
+        }
+        if (stride >= remaining)
+        {
+            wave.Travelled = wave.Range;
+            _events.Publish(new CrescentEnded(wave, CrescentEnd.Range));
+            return true;
+        }
+        wave.Travelled += stride;
+        return false;
+    }
+
+    // In the edge's moving frame the body centre crosses a capsule: two straight faces
+    // and a radius-sized circle at each tip. Convert first entry time back to wave metres.
+    private static float FirstContact(Vector3 offset, Vector3 motion, Vector3 direction,
+        float stride, float width, float radius)
+    {
+        Vector3 side = new(direction.Z, 0f, -direction.X);
+        float x = Vector3.Dot(offset, side);
+        float z = Vector3.Dot(offset, direction);
+        float dx = Vector3.Dot(motion, side);
+        float dz = Vector3.Dot(motion, direction) - stride;
+        float beyond = MathF.Max(0f, MathF.Abs(x) - width);
+        if (beyond * beyond + z * z <= radius * radius)
+        {
+            return 0f;
+        }
+        if (z * dz < 0f)
+        {
+            float t = (MathF.Abs(z) - radius) / MathF.Abs(dz);
+            if (t >= 0f && MathF.Abs(x + dx * t) <= width)
+            {
+                return t * stride;
+            }
+        }
+        return stride * MathF.Min(Tip(x - width, z, dx, dz, radius), Tip(x + width, z, dx, dz, radius));
+    }
+
+    private static float Tip(float x, float z, float dx, float dz, float radius)
+    {
+        double dot = (double)x * dx + (double)z * dz;
+        double speedSquared = (double)dx * dx + (double)dz * dz;
+        double cross = (double)x * dz - (double)z * dx;
+        double discriminant = (double)radius * radius * speedSquared - cross * cross;
+        return dot < 0 && discriminant >= 0
+            ? (float)((-dot - Math.Sqrt(discriminant)) / speedSquared)
+            : float.PositiveInfinity;
+    }
+}

@@ -217,6 +217,11 @@ public sealed class CharacterSpec
         Targeting = targeting ?? throw new ArgumentNullException(nameof(targeting));
         Weapon = weapon ?? throw new ArgumentNullException(nameof(weapon));
         Focus = focus ?? throw new ArgumentNullException(nameof(focus));
+        if (weapon.Kind == WeaponKind.CrescentWave
+            && (focus.MaxMultiplier != 1f || volley != null || pet != null || boar != null))
+        {
+            throw new ArgumentException("War Fans require neutral Focus and cannot use Volley or pets.");
+        }
         MovementSkill = movementSkill ?? throw new ArgumentNullException(nameof(movementSkill));
         Shield = shield;
         HitIFrames = hitIFrames;

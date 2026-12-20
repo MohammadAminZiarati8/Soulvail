@@ -79,6 +79,7 @@ public sealed class SnapshotBuilder
     /// </remarks>
     private readonly LineOfSightSense _sight;
     private readonly System.Func<System.Numerics.Vector3, System.Numerics.Vector3, System.Numerics.Vector3?> _traceCover;
+    private readonly System.Func<System.Numerics.Vector3, System.Numerics.Vector3, float, float?> _traceWaveCover;
     private readonly OpenGroundSense _openGround;
 
     /// <summary>
@@ -168,6 +169,7 @@ public sealed class SnapshotBuilder
         _arenas = arenas;
         _sight = sight;
         _traceCover = sight is null ? null : sight.TraceCover;
+        _traceWaveCover = sight is null ? null : sight.TraceWaveCover;
         _openGround = openGround;
     }
 
@@ -205,6 +207,7 @@ public sealed class SnapshotBuilder
         snapshot.PlayerPosition = _player.Position.ToNum();
         snapshot.PlayerVelocity = _player.Velocity.ToNum();
         snapshot.TraceCover = _traceCover;
+        snapshot.TraceWaveCover = _traceWaveCover;
 
         // Reported every frame rather than once at composition, and the `!= null` is Unity's
         // lifetime check rather than C#'s: an arena destroyed mid-run is a null the operator catches

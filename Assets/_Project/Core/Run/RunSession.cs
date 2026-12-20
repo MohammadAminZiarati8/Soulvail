@@ -658,6 +658,10 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         _clock = new SimulatedClock();
         _timed = new TimedEffects(effects);
         var status = new StatusBoard();
+        if (combat.Dervish != null)
+        {
+            combat.Dervish.InPassage = plan is not null;
+        }
         if (character.Weapon.Kind == WeaponKind.ReturningAxe)
         {
             combat.AxeMaster = new AxeMasterCombat(character, combat, playerStats, enemies, effects,
@@ -1310,6 +1314,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // a decoy redirects and no behaviour is touched (M5-03 rule 2).
         State.Pets?.Ingest(snapshot);
         State.Pets?.ExpireApex(State.Time);
+        State.Combat.Crescents?.BeforeIngest(State.Enemies.Registry.Alive);
         State.Enemies.Ingest(snapshot, State.Lures, State.Pets, State.Time);
         State.Projectiles.TraceCover = snapshot.TraceCover;
 
@@ -1401,6 +1406,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         }
 
         State.Combat.AxeMaster?.Tick(snapshot);
+        State.Combat.Crescents?.Tick(snapshot, State.Time, State.Enemies, State.Combat);
         _shades.Tick(State.Time, State.Enemies, State.Combat);
 
         // **After combat and before the enemy behaviours — which puts it above the projectile step
@@ -1676,6 +1682,10 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             {
                 axes.InPassage = _flow.Phase != StagePhase.Waves;
             }
+            if (State.Combat.Dervish is DervishCombat dervish)
+            {
+                dervish.InPassage = _flow.Phase != StagePhase.Waves;
+            }
 
             bool stageCleared = phaseBefore != StagePhase.Clear && _flow.Phase == StagePhase.Clear;
             if (stageCleared || (phaseBefore != StagePhase.Transition && _flow.Phase == StagePhase.Transition))
@@ -1683,6 +1693,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
                 State.Pets?.EndApex(ApexExitReason.Stage);
                 State.Projectiles.ClearRicochets();
                 State.Combat.AxeMaster?.Clear();
+                State.Combat.Dervish?.Clear();
                 _whirlwind.Clear();
                 _shades.Clear();
                 State.Combat.ResetDecoy();
@@ -1704,6 +1715,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
                 _hawk.Clear();
                 State.Projectiles.ClearRicochets();
                 State.Combat.AxeMaster?.Clear();
+                State.Combat.Dervish?.Clear();
                 _whirlwind.Clear();
                 _shades.Clear();
                 State.Combat.EndStormRun();
@@ -2345,6 +2357,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         _shades.Clear();
         _hawk.Clear();
         State.Combat.AxeMaster?.Clear();
+        State.Combat.Dervish?.Clear();
         State.Combat.EndStormRun();
         State.Combat.ClearEchoes();
         State.Combat.ResetDecoy();

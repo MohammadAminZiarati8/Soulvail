@@ -184,6 +184,8 @@ public sealed class PlayerCombat
     private readonly WeaponSpec _weaponSpec;
     internal AxeSystem Axes { get; set; }
     internal AxeMasterCombat AxeMaster { get; set; }
+    internal DervishCombat Dervish { get; }
+    public CrescentWaveSystem Crescents => Dervish?.Waves;
     internal int BaseAxeCarry => _weaponSpec.AxeCarry;
 
     /// <summary>
@@ -445,6 +447,10 @@ public sealed class PlayerCombat
         // The class's basic attack, live. Its two Stats are seeded from the spec and are where
         // every damage and fire-rate modifier in the game lands, M1-13's Focus ramp first.
         Weapon = new Weapon(spec.Weapon);
+        if (spec.Weapon.Kind == WeaponKind.CrescentWave)
+        {
+            Dervish = new DervishCombat(spec.Weapon, Weapon, events, enemyCapacity);
+        }
 
         // Built after the weapon and handed its fire rate, which is the whole of the coupling: the
         // tracker moves one Stat and has no idea it belongs to a weapon. ADR-0008's first live
@@ -1119,6 +1125,7 @@ public sealed class PlayerCombat
         }
 
         _deathAnnounced = true;
+        Dervish?.Clear();
         ClearPoison();
         ClearEchoes();
         ResetDecoy();
@@ -1613,7 +1620,14 @@ public sealed class PlayerCombat
 
         AxeTargeting? axes = _weaponSpec.Kind == WeaponKind.ReturningAxe
             ? new AxeTargeting(Weapon.Range.Value) : null;
-        Targeter.Tick(dt, _candidates.AsSpan(0, count), DpsOneSecond, axes);
+        if (Dervish != null)
+        {
+            Targeter.TickWaves(dt, _candidates.AsSpan(0, count), DpsOneSecond, ConeRange(Weapon.Range.Value));
+        }
+        else
+        {
+            Targeter.Tick(dt, _candidates.AsSpan(0, count), DpsOneSecond, axes);
+        }
 
         if (Targeter.ChangedThisTick)
         {
@@ -1704,6 +1718,7 @@ public sealed class PlayerCombat
     /// </remarks>
     public void Reset()
     {
+        Dervish?.Clear();
         ClearPoison();
         EndStormRun();
         SetKillshotWindUp(false);
@@ -2132,6 +2147,31 @@ public sealed class PlayerCombat
         ReadOnlySpan<EnemyAgent> enemies,
         float rateMultiplier)
     {
+        if (Dervish != null)
+        {
+            if (IsDead || Dervish.InPassage)
+            {
+                return;
+            }
+            bool ready = !IsHoldingFire && IsTargetInWeaponRange(count);
+            WeaponTick stroke = Weapon.Tick(dt, now, ready, rateMultiplier);
+            EnemyAgent target = null;
+            if (stroke.DamageFrame && ready)
+            {
+                foreach (EnemyAgent enemy in enemies)
+                {
+                    if (enemy.Id == Targeter.CurrentTargetId && enemy.IsAlive && enemy.IsVulnerable
+                        && AxeTargeting.IsVisible(enemy))
+                    {
+                        target = enemy;
+                        break;
+                    }
+                }
+            }
+            Dervish.TickWeapon(stroke, playerPosition, FaceDirection ?? bodyFacing, target);
+            return;
+        }
+
         if (_pets?.Ride?.Mounted == true || Axes?.IsWhirling == true || AxeMaster?.InPassage == true)
         {
             CancelAxeDraw();
@@ -2727,7 +2767,7 @@ public sealed class PlayerCombat
             EnemyAgent agent = enemies[i];
 
             // Hidden enemies and enemies behind cover cannot be aimed at, by any weapon (BT-02).
-            if (!AxeTargeting.IsVisible(agent))
+            if (!AxeTargeting.IsVisible(agent) || (Dervish != null && !agent.IsAlive))
             {
                 continue;
             }
@@ -2800,7 +2840,8 @@ public sealed class PlayerCombat
                 within8++;
             }
 
-            bool inAcquireRange = axes?.Contains(distance) ?? distance <= _targeting.AcquireRange;
+            bool inAcquireRange = axes?.Contains(distance)
+                ?? distance <= (Dervish != null ? Weapon.Range.Value : _targeting.AcquireRange);
             if (inAcquireRange)
             {
                 inRange++;

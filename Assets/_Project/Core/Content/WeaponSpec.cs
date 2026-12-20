@@ -35,6 +35,7 @@ public enum WeaponKind
     /// </summary>
     Projectile,
     ReturningAxe,
+    CrescentWave,
 }
 
 /// <summary>
@@ -127,7 +128,11 @@ public sealed class WeaponSpec
         float axeSpeed = 0f,
         int axeCarry = 0,
         int axeHitsPerPass = 0,
-        float markSeconds = 0f)
+        float markSeconds = 0f,
+        int waveHits = 0,
+        int twinHits = 0,
+        float twinHalfWidth = 0f,
+        float twinDamageMultiplier = 0f)
     {
         // `!(x > 0f)` throughout rather than `x <= 0f`, so NaN is refused with everything else —
         // the spelling every spec in this folder uses, for the reason TargetingSpec.Positive gives.
@@ -168,6 +173,34 @@ public sealed class WeaponSpec
         }
 
         ValidateShotNumbers(kind, coneAngleDeg, shotSpeed, shotRadius);
+
+        if (kind == WeaponKind.CrescentWave)
+        {
+            if (!firesWhileMoving || markSeconds != 0f)
+            {
+                throw new ArgumentException("Crescent Dance fires on the move and cannot mark.");
+            }
+            if (waveHits < 1 || twinHits <= waveHits)
+            {
+                throw new ArgumentOutOfRangeException(nameof(waveHits), "Twin must exceed the positive single hit limit.");
+            }
+            if (!(twinHalfWidth > shotRadius) || !float.IsFinite(twinHalfWidth))
+            {
+                throw new ArgumentOutOfRangeException(nameof(twinHalfWidth));
+            }
+            if (!(twinDamageMultiplier > 1f) || !float.IsFinite(twinDamageMultiplier))
+            {
+                throw new ArgumentOutOfRangeException(nameof(twinDamageMultiplier));
+            }
+        }
+        else if (waveHits != 0 || twinHits != 0 || twinHalfWidth != 0f || twinDamageMultiplier != 0f)
+        {
+            throw new ArgumentException("Only crescent waves have a piercing limit and Twin stroke.");
+        }
+        WaveHits = waveHits;
+        TwinHits = twinHits;
+        TwinHalfWidth = twinHalfWidth;
+        TwinDamageMultiplier = twinDamageMultiplier;
 
         if (kind == WeaponKind.ReturningAxe)
         {
@@ -239,6 +272,11 @@ public sealed class WeaponSpec
     /// </remarks>
     public float ShotRadius { get; }
 
+    public int WaveHits { get; }
+    public int TwinHits { get; }
+    public float TwinHalfWidth { get; }
+    public float TwinDamageMultiplier { get; }
+
     public float AxeSpeed { get; }
     public int AxeCarry { get; }
     public int AxeHitsPerPass { get; }
@@ -304,6 +342,7 @@ public sealed class WeaponSpec
                 RequirePositive(shotRadius, nameof(shotRadius), kind);
                 return;
 
+            case WeaponKind.CrescentWave:
             case WeaponKind.Projectile:
                 RequirePositive(shotSpeed, nameof(shotSpeed), kind);
                 RequirePositive(shotRadius, nameof(shotRadius), kind);

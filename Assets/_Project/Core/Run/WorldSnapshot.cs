@@ -38,6 +38,9 @@ public sealed class WorldSnapshot
     /// <summary>Queries the first cover contact on a segment in the current arena.</summary>
     public Func<Vector3, Vector3, Vector3?> TraceCover;
 
+    /// <summary>First distance blocked along a swept horizontal edge of the given half-width, or null.</summary>
+    public Func<Vector3, Vector3, float, float?> TraceWaveCover;
+
     /// <summary>
     /// The move stick, already deadzoned and shaped by the input layer, so <c>|v| &lt;= 1</c>.
     /// Core reads intent from it and never re-shapes it.
@@ -261,6 +264,7 @@ public sealed class WorldSnapshot
     public void Clear()
     {
         TraceCover = null;
+        TraceWaveCover = null;
         Dt = 0f;
         MoveInput = Vector2.Zero;
         PlayerPosition = Vector3.Zero;

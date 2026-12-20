@@ -165,7 +165,10 @@ public sealed class Targeter
     /// non-finite input in this project is treated.
     /// </exception>
     public void Tick(float dt, ReadOnlySpan<TargetCandidate> candidates, float dpsOneSecond,
-        AxeTargeting? axes = null)
+        AxeTargeting? axes = null) => TickCore(dt, candidates, dpsOneSecond, axes, waves: false);
+
+    private void TickCore(float dt, ReadOnlySpan<TargetCandidate> candidates, float dpsOneSecond,
+        AxeTargeting? axes, bool waves)
     {
         // `!(dt >= 0f)` rather than `dt < 0f`, for the reason MovementSpec documents: every
         // comparison against NaN is false, so the natural spelling admits NaN.
@@ -198,13 +201,32 @@ public sealed class Targeter
         // a cadence to act on the player's own tap is exactly the latency CC §3.4 is about.
         if (scheduled || FocusedTargetId != previousFocus || NeedsImmediateSelection(candidates, axes))
         {
-            Select(candidates, dpsOneSecond, axes);
+            Select(candidates, dpsOneSecond, axes, waves);
         }
 
         ChangedThisTick =
             CurrentTargetId != previousCurrent
             || IsCurrentBlocked != previousBlocked
             || FocusedTargetId != previousFocus;
+    }
+
+    // Keep the weighted scorer and focus grace in the same units as its authored acquire
+    // radius. Only the targeting copy is scaled. Combat still measures actual metres.
+    internal void TickWaves(float dt, ReadOnlySpan<TargetCandidate> candidates, float dps, float range)
+    {
+        if (range == _spec.AcquireRange)
+        {
+            TickCore(dt, candidates, dps, null, waves: true);
+            return;
+        }
+        Span<TargetCandidate> scaled = stackalloc TargetCandidate[candidates.Length];
+        for (int i = 0; i < candidates.Length; i++)
+        {
+            ref readonly TargetCandidate c = ref candidates[i];
+            float distance = range > 0f ? c.Distance / range * _spec.AcquireRange : float.PositiveInfinity;
+            scaled[i] = new TargetCandidate(c.Id, distance, c.Priority, c.IsElite, c.IsVulnerable, c.Hp, c.IsPriorityTarget);
+        }
+        TickCore(dt, scaled, dps, null, waves: true);
     }
 
     /// <summary>
@@ -336,7 +358,7 @@ public sealed class Targeter
     /// Weighted weapons keep the ring on a blocked focus. Axes retain the focus but can
     /// attack another eligible target until the focused enemy becomes vulnerable again.
     /// </remarks>
-    private void Select(ReadOnlySpan<TargetCandidate> candidates, float dpsOneSecond, AxeTargeting? axes)
+    private void Select(ReadOnlySpan<TargetCandidate> candidates, float dpsOneSecond, AxeTargeting? axes, bool waves)
     {
         if (FocusedTargetId >= 0)
         {
@@ -377,6 +399,12 @@ public sealed class Targeter
         if (candidates.Length > 0)
         {
             CurrentTargetId = _scorer.SelectNearest(candidates);
+            if (waves && (CurrentTargetId < 0 || !InRange(candidates[IndexOf(candidates, CurrentTargetId)].Distance, axes)))
+            {
+                CurrentTargetId = -1;
+                IsCurrentBlocked = false;
+                return;
+            }
             IsCurrentBlocked = true;
             return;
         }

@@ -143,6 +143,7 @@ public sealed class Weapon
     /// is drawing, instead of guessing from the gap since the last one.
     /// </remarks>
     public float DrawSeconds { get; private set; }
+    public float SwingSeconds { get; private set; }
 
     /// <summary>
     /// What a second of uninterrupted fire is expected to do to one enemy — 39 for the Censer.
@@ -209,6 +210,7 @@ public sealed class Weapon
             IsSwinging = true;
             swingStarted = true;
 
+            SwingSeconds = interval;
             DrawSeconds = _spec.DamageFrame * interval;
             _damageFrameAt = now + DrawSeconds;
             _damageFrameFired = false;
@@ -240,6 +242,7 @@ public sealed class Weapon
         _swingEndsAt = 0f;
         _damageFrameAt = 0f;
         DrawSeconds = 0f;
+        SwingSeconds = 0f;
     }
 
     /// <summary>

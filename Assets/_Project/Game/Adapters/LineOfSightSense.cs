@@ -449,6 +449,36 @@ public sealed class LineOfSightSense
         return contact.ToNum();
     }
 
+    internal float? TraceWaveCover(System.Numerics.Vector3 from, System.Numerics.Vector3 to, float halfWidth)
+    {
+        // A thin box follows the cutting edge. Round casts would also extend forward by halfWidth.
+        const float thickness = 0.001f;
+        Vector3 origin = from.ToUnity() + Vector3.up * EyeHeight;
+        Vector3 delta = (to - from).ToUnity();
+        float distance = delta.magnitude;
+        if (!(distance > 0f))
+        {
+            return null;
+        }
+        Vector3 forward = delta / distance;
+        Quaternion orientation = Quaternion.LookRotation(forward);
+        var extents = new Vector3(halfWidth, thickness, thickness);
+        if (Physics.CheckBox(origin, extents, orientation, _cover, QueryTriggerInteraction.Ignore))
+        {
+            return 0f;
+        }
+        if (Physics.BoxCast(origin, extents, forward, out RaycastHit hit, orientation, distance,
+            _cover, QueryTriggerInteraction.Ignore))
+        {
+            float contact = hit.distance + thickness;
+            if (contact <= distance)
+            {
+                return contact;
+            }
+        }
+        return null;
+    }
+
     /// <summary>
     /// Whether anything on the cover mask stands between the two points, at eye height on both ends.
     /// </summary>

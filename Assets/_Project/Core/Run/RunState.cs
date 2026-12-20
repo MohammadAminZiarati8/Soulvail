@@ -1095,6 +1095,8 @@ public sealed class RunState
         Combat.Axes is AxeSystem axes ? axes.InFlight : default;
 
     public HurlFlight HurlFlight => Combat.AxeMaster?.Flight ?? default;
+    public ReadOnlySpan<CrescentWave> InFlightCrescents =>
+        Combat.Dervish is DervishCombat dervish ? dervish.Waves.InFlight : default;
     public WhirlingAxesChanged WhirlingAxes => Combat.AxeMaster?.Spin ?? default;
     public AxeStormChanged AxeStorm => Combat.AxeMaster?.Storm ?? default;
     public int AxesInHand => Combat.Axes?.InHand ?? 0;

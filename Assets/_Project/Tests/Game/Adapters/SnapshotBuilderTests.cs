@@ -434,6 +434,34 @@ public sealed class SnapshotBuilderTests : InputTestFixture
     }
 
     [Test]
+    public void WaveCover_CachesTheSweepAndDetectsGrazingEdgesNarrowGapsAndInitialOverlap()
+    {
+        _pillar = new GameObject("Gap") { layer = LayerMask.NameToLayer(ArenaView.CoverLayerName) };
+        _pillar.transform.position = new Vector3(1000f, 0f, 1000f);
+        foreach (float side in new[] { -1f, 1f })
+        {
+            BoxCollider wall = _pillar.AddComponent<BoxCollider>();
+            wall.center = new Vector3(side * 1.49f, 1f, side > 0f ? 5f : 7f);
+            wall.size = new Vector3(1f, 2f, 1f);
+        }
+        Physics.SyncTransforms();
+        _builder.Build(_snapshot, 0.016f);
+        var trace = _snapshot.TraceWaveCover;
+        var from = new System.Numerics.Vector3(1000f, 0f, 1000f);
+        var to = from + System.Numerics.Vector3.UnitZ * 10f;
+        Assert.That(_snapshot.TraceCover(from, to), Is.Null);
+        Assert.That(trace(from, to, 0.95f), Is.Null);
+        Assert.That(trace(from, to, 1f), Is.EqualTo(4.5f).Within(0.002f));
+        Assert.That(trace(to, from, 1f), Is.EqualTo(2.5f).Within(0.002f));
+        Assert.That(trace((from + to) / 2f, to, 1f), Is.Zero);
+        _snapshot.Clear();
+        Assert.That(_snapshot.TraceWaveCover, Is.Null);
+        _builder.Build(_snapshot, 0.016f);
+        Assert.That(_snapshot.TraceWaveCover, Is.SameAs(trace));
+        AllocationAssert.None(() => trace(from, to, 1f));
+    }
+
+    [Test]
     public void SnapshotBuilder_NoSight_NothingCovered()
     {
         var builder = new SnapshotBuilder(_player, _input, _enemyViews, null, _paths, _arenas, null, null);

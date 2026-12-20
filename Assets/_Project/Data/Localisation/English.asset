@@ -186,6 +186,8 @@ MonoBehaviour:
     _text: '{0} cleared!'
   - _key: ui.runend.opened
     _text: 'New place: {0}'
+  - _key: ui.runend.hero
+    _text: 'New hero: {0}'
   - _key: ui.pause.resume
     _text: Resume
   - _key: ui.pause.skills

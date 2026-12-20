@@ -155,13 +155,27 @@ public sealed class BootSmokeTests
         yield return game.Until(() => game.InScene<RunEndPresenter>().IsShown, "show Sunscar victory");
         Assert.That(wins, Is.EqualTo(1));
         Assert.That(writer.NewlyUnlockedCharacterIds.Count(id => id == hero), Is.EqualTo(1));
+        Assert.That(Field<Component>(game.InScene<RunEndPresenter>(), "_newHero").gameObject.activeInHierarchy, Is.True);
         yield return game.Home();
         var saved = game.Disk.LoadProfile().GetAwaiter().GetResult().Value;
         Assert.That(saved.UnlockedCharacterIds.Count(id => id == hero), Is.EqualTo(1));
         Assert.That(saved.FinishedModeIds, Does.Contain(place));
+        Assert.That(Menu().SelectedCharacter, Is.EqualTo(AxeMasterCampaignDriver.Beastmaster));
+
+        yield return game.TestStart(30);
+        bool replayCleared = false;
+        using var replay = game.Hub.Subscribe<ModeFinished>(evt => replayCleared = evt.ModeId == place);
+        yield return game.ShortenEncounter(() => !game.Run.IsRunning);
+        yield return game.Until(() => game.InScene<RunEndPresenter>().IsShown, "show Sunscar replay victory");
+        Assert.That(replayCleared, Is.True);
+        Assert.That(game.Profile.Current.UnlockedCharacterIds.Count(id => id == hero), Is.EqualTo(1));
+        Assert.That(game.Resolve<ShardWriter>().NewlyUnlockedCharacterIds, Has.No.Member(hero));
+        Assert.That(Field<Component>(game.InScene<RunEndPresenter>(), "_newHero").gameObject.activeSelf, Is.False);
+        yield return game.Home();
         Tap(Field<Button>(Menu(), "_classCard"));
         Tap(InspectHero(Menu(), hero));
         Assert.That(Menu().SelectedCharacter, Is.EqualTo(hero));
+        Assert.That(Menu().SelectedMode, Is.EqualTo(place));
     }
 
     [UnityTest]

@@ -121,6 +121,72 @@ public sealed class RunEndFinishTests
     }
 
     [Test]
+    public void BuriedKing_FirstVictoryAddsHeroAlongsidePlaceAndReplayKeepsOnlyPlace(
+        [Values("", LocalisationSweepTests.PseudoLocale)] string locale)
+    {
+        using var boot = Boot();
+        var source = boot.Resolve<ContentCatalog>();
+        var hero = new ContentId("character.dervish");
+        // A listed successor exercises both reward lines without publishing a new campaign.
+        var catalog = new ContentCatalog(new[] { source.Character(hero) }, source.Enemies,
+            new[] { source.Mode(Sunscar), Mode(Descent, Sunscar) }, bosses: source.Bosses);
+        var profiles = new ProfileStore(new InMemorySaveStore());
+        profiles.Adopt(PlayerProfile.Default.WithSelection(Beastmaster, Sunscar));
+        using var shards = new ShardWriter(profiles, _hub, catalog);
+        using var places = new PlaceWriter(profiles, _hub);
+        var english = AssetDatabase.LoadAssetAtPath<LocalizationTable>(EnglishPath);
+        var pseudo = AssetDatabase.LoadAssetAtPath<LocalizationTable>(LocalisationSweepTests.PseudoPath);
+        var rows = (locale == "" ? english : pseudo).ToDictionary();
+        var key = new LocKey("ui.runend.hero");
+        Assert.That(pseudo.ToDictionary()[key], Is.EqualTo(LocalisationSweepTests.Pseudolocalise(english.ToDictionary()[key])));
+        Build(catalog, shards, new TableLocalizer(new[] { english, pseudo }, locale));
+        var canvas = _presenter.GetComponentInParent<Canvas>().rootCanvas;
+        canvas.renderMode = RenderMode.WorldSpace;
+        ((RectTransform)canvas.transform).sizeDelta = new Vector2(640f, 320f);
+        _presenter.UsePixelsPerDp(1f);
+        TMP_Text notice = Get("_newHero");
+        _hub.Publish(new ShardsAwarded(2, 30, 5, null, Sunscar));
+        Assert.That(notice.gameObject.activeSelf, Is.False);
+        _hub.Publish(new ShardsAwarded(7, 31, 6, null, Sunscar));
+        Assert.That(notice.gameObject.activeSelf, Is.False);
+        _hub.Publish(new ModeFinished(Sunscar, 30));
+        Assert.That(notice.gameObject.activeSelf, Is.True);
+        Assert.That(notice.text, Is.EqualTo(string.Format(rows[key], rows[catalog.Character(hero).NameKey])));
+        Assert.That(Opened().gameObject.activeSelf, Is.True);
+        Assert.That(Opened().text, Is.EqualTo(string.Format(rows[new LocKey("ui.runend.opened")], rows[catalog.Mode(Descent).NameKey])));
+        Assert.That(notice.rectTransform.anchoredPosition.y, Is.GreaterThan(Opened().rectTransform.anchoredPosition.y));
+        Assert.That(Get("_shards").text, Is.EqualTo("7"));
+        Canvas.ForceUpdateCanvases();
+        foreach (TMP_Text text in new[] { Title(), notice, Opened(), Get("_shards"), Get("_returnLabel") })
+        {
+            text.ForceMeshUpdate();
+            Assert.That(text.isTextTruncated, Is.False, text.text);
+        }
+        Assert.That(profiles.Current.SelectedCharacterId, Is.EqualTo(Beastmaster));
+
+        _hub.Publish(new ShardsAwarded(7, 31, 6, null, Sunscar));
+        _hub.Publish(new ModeFinished(Sunscar, 30));
+        Assert.That(notice.gameObject.activeSelf, Is.False);
+        Assert.That(Opened().gameObject.activeSelf, Is.True);
+        Assert.That(profiles.Current.UnlockedCharacterIds.Count(id => id == hero), Is.EqualTo(1));
+        Assert.That(profiles.Current.Shards, Is.EqualTo(16));
+    }
+
+    [Test]
+    public void BuriedKing_ExistingCompletionNeverAnnouncesAnotherUnlock()
+    {
+        using var boot = Boot();
+        var catalog = boot.Resolve<ContentCatalog>();
+        var profiles = new ProfileStore(new InMemorySaveStore());
+        profiles.Adopt(PlayerProfile.Default.WithFinished(Sunscar));
+        using var shards = new ShardWriter(profiles, _hub, catalog);
+        Build(catalog, shards);
+        _hub.Publish(new ShardsAwarded(7, 31, 6, null, Sunscar));
+        _hub.Publish(new ModeFinished(Sunscar, 30));
+        Assert.That(Get("_newHero").gameObject.activeSelf, Is.False);
+    }
+
+    [Test]
     public void RunEnd_Death_DrawsTheDefeatPair()
     {
         Build(Catalog(opens: true));
@@ -416,7 +482,7 @@ public sealed class RunEndFinishTests
         _hub.Publish(new ModeFinished(mode, 30));
     }
 
-    private void Build(ContentCatalog catalog)
+    private void Build(ContentCatalog catalog, ShardWriter shards = null, ILocalizer localizer = null)
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
 
@@ -427,7 +493,7 @@ public sealed class RunEndFinishTests
 
         var table = AssetDatabase.LoadAssetAtPath<LocalizationTable>(EnglishPath);
 
-        _presenter.Construct(_hub, _loader, new TableLocalizer(table), catalog);
+        _presenter.Construct(_hub, _loader, localizer ?? new TableLocalizer(table), catalog, shards);
         _presenter.GetType().GetMethod("Start", Private).Invoke(_presenter, null);
     }
 

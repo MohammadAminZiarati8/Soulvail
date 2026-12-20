@@ -108,17 +108,20 @@ public static class PortraitBaker
                 camera.enabled = false;
                 Pose(preview.Body);
 
-                // The Beastmaster's idle brings his axe blades into the corners of the bust crop.
-                // Hide the props on the portrait clone so the face and shoulders frame cleanly.
+                // Hide blades in the corners of the bust crop on the portrait clone only.
                 foreach (MeshRenderer renderer in preview.Body.GetComponentsInChildren<MeshRenderer>())
                 {
-                    if (renderer.name == "axe_1handed")
+                    if (renderer.name is "axe_1handed" or "WarFan.l" or "WarFan.r")
                     {
                         renderer.enabled = false;
                     }
                 }
 
-                byte[] png = Render(camera, preview.Body);
+                // Dervish's animation bounds include the airborne poses. Frame her standing pose.
+                Bounds bounds = definition.Id == "character.dervish"
+                    ? StandingBounds(preview.Body.GetComponentInChildren<SkinnedMeshRenderer>())
+                    : RendererBounds(preview.Body);
+                byte[] png = Render(camera, preview.Body, bounds);
                 File.WriteAllBytes(path, png);
                 Import(path);
 
@@ -271,10 +274,9 @@ public static class PortraitBaker
     }
 
     /// <summary>Rules 4 and 5: the camera framed on the body, rendered transparent, encoded.</summary>
-    private static byte[] Render(Camera camera, GameObject body)
+    private static byte[] Render(Camera camera, GameObject body, Bounds world)
     {
         Transform anchor = body.transform.parent;
-        Bounds world = RendererBounds(body);
         PortraitFraming framing = Frame(new Bounds(anchor.InverseTransformPoint(world.center), world.size), FieldOfViewDeg);
 
         camera.transform.position = anchor.TransformPoint(framing.Position);
@@ -312,6 +314,28 @@ public static class PortraitBaker
             camera.targetTexture = null;
             Object.DestroyImmediate(texture);
             Object.DestroyImmediate(target);
+        }
+    }
+
+    private static Bounds StandingBounds(SkinnedMeshRenderer skin)
+    {
+        var mesh = new Mesh();
+        try
+        {
+            skin.BakeMesh(mesh, useScale: true);
+            Vector3[] vertices = mesh.vertices;
+            var bounds = new Bounds(skin.transform.TransformPoint(vertices[0]), Vector3.zero);
+            foreach (Vector3 vertex in vertices)
+            {
+                bounds.Encapsulate(skin.transform.TransformPoint(vertex));
+            }
+
+            bounds.Expand(Vector3.up * (bounds.size.y * 0.05f));
+            return bounds;
+        }
+        finally
+        {
+            Object.DestroyImmediate(mesh);
         }
     }
 

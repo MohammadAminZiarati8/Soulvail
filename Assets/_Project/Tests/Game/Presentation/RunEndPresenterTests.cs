@@ -283,8 +283,9 @@ public sealed class RunEndPresenterTests
         FieldInfo[] keys = Array.FindAll(
             typeof(RunEndPresenter).GetFields(Everything), f => f.FieldType == typeof(LocKey));
 
-        // Plus UI-11d's two, the finished title and the "opened" line, which RunEndFinishTests reads.
-        Assert.That(keys, Has.Length.EqualTo(Rows.Length + 2), "RunEndPresenter's key count moved.");
+        // Victory adds a title and independent place and hero rewards.
+        Assert.That(keys.Select(field => ((LocKey)field.GetValue(null)).Key),
+            Is.EquivalentTo(Rows.Select(row => row.Key).Concat(new[] { "ui.runend.finished", "ui.runend.opened", "ui.runend.hero" })));
     }
 
     /// <summary>

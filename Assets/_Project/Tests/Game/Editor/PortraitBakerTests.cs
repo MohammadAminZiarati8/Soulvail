@@ -104,7 +104,7 @@ public sealed class PortraitBakerTests
             .OrderBy(p => p, System.StringComparer.Ordinal)
             .ToArray();
 
-        Assert.That(expected, Has.Length.EqualTo(5), "Ranger, Beastmaster and the three classes in the Knight's body.");
+        Assert.That(expected, Has.Length.EqualTo(6), "Ranger, Beastmaster, Dervish and the three classes in the Knight's body.");
         Assert.That(found, Is.EqualTo(expected), "Heroes/ holds one portrait per class with a body, and no other PNG.");
     }
 
@@ -203,9 +203,7 @@ public sealed class PortraitBakerTests
         .Select(AssetDatabase.GUIDToAssetPath)
         .OrderBy(p => p, System.StringComparer.Ordinal)
         .Select(AssetDatabase.LoadAssetAtPath<CharacterDefinition>)
-        .Where(d => d.ToLook().Body != null)
-        // D05b uses the live 3D preview. D09c adds the portrait after the stance is final.
-        .Where(d => d.ToSpec().Id.Value != "character.dervish");
+        .Where(d => d.ToLook().Body != null);
 
     private static string PortraitPath(CharacterDefinition definition) =>
         $"{PortraitBaker.Folder}/{PortraitBaker.FileNameFor(new ContentId(definition.Id))}.png";

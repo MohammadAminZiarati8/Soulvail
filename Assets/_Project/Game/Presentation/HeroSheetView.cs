@@ -69,6 +69,15 @@ namespace Soulvail.Game.Presentation
         private readonly List<Row> _pool = new List<Row>();
         private readonly List<Row> _rows = new List<Row>();
         private float _px = 1f;
+        private bool _skillsOnly;
+
+        internal void ConfigureSkills(ScrollRect scroll, Sprite frame, TMP_FontAsset font)
+        {
+            _scroll = scroll;
+            _frame = frame;
+            _font = font;
+            _skillsOnly = true;
+        }
 
         /// <summary>Which part a row is.</summary>
         public enum RowKind
@@ -108,14 +117,16 @@ namespace Soulvail.Game.Presentation
             gameObject.SetActive(true);
             _rows.Clear();
 
-            TextRow(RowKind.Description, null, null, localizer.Get(sheet.DescriptionKey));
-
-            TextRow(RowKind.Heading, localizer.Get(HeroSheet.StatsHeading), null, null);
-
-            for (int i = 0; i < sheet.Stats.Count; i++)
+            if (!_skillsOnly)
             {
-                HeroSheet.Stat stat = sheet.Stats[i];
-                TextRow(RowKind.Stat, localizer.Get(stat.Label), localizer.Format(stat.Format, stat.Value), null);
+                TextRow(RowKind.Description, null, null, localizer.Get(sheet.DescriptionKey));
+                TextRow(RowKind.Heading, localizer.Get(HeroSheet.StatsHeading), null, null);
+
+                for (int i = 0; i < sheet.Stats.Count; i++)
+                {
+                    HeroSheet.Stat stat = sheet.Stats[i];
+                    TextRow(RowKind.Stat, localizer.Get(stat.Label), localizer.Format(stat.Format, stat.Value), null);
+                }
             }
 
             if (sheet.HasAttack)

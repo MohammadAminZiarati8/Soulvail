@@ -582,8 +582,8 @@ public sealed class OverlayLayoutTests
         {
             // Built the way Start builds it, then shown the way a finish that opens a place shows it.
             var line = (TMP_Text)typeof(RunEndPresenter)
-                .GetMethod("BuildOpenedLine", BindingFlags.Static | BindingFlags.NonPublic)
-                .Invoke(null, new object[] { Field<TMP_Text>(end, "_title"), Field<Button>(end, "_return").transform.parent });
+                .GetMethod("BuildRewardLine", BindingFlags.Static | BindingFlags.NonPublic)
+                .Invoke(null, new object[] { "Opened", Field<TMP_Text>(end, "_title"), Field<Button>(end, "_return").transform.parent });
 
             line.text = english.Format(new LocKey("ui.runend.opened"), "Descent");
             line.gameObject.SetActive(true);

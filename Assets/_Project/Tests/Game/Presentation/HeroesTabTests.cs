@@ -20,6 +20,8 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using VContainer;
+using static Soulvail.Tests.Game.Authoring.PackleaderPathTests;
 
 namespace Soulvail.Tests.Game.Presentation;
 
@@ -286,6 +288,80 @@ public sealed class HeroesTabTests
         Assert.That(_profiles.Current.Shards, Is.EqualTo(int.MaxValue));
         Assert.That(_profiles.Current.UnlockedCharacterIds, Is.Empty);
         Assert.That(_profiles.Current.SelectedCharacterId, Is.EqualTo(Ranger));
+    }
+
+    [Test]
+    public void Dervish_InspectAllRanksWithoutChangingSelection(
+        [Values("", LocalisationSweepTests.PseudoLocale)] string locale, [Values] bool owned)
+    {
+        using var boot = Boot();
+        var catalog = boot.Resolve<ContentCatalog>();
+        var icons = boot.Resolve<SkillIconBook>();
+        var hero = new ContentId("character.dervish");
+        var english = AssetDatabase.LoadAssetAtPath<LocalizationTable>(EnglishPath);
+        var pseudo = AssetDatabase.LoadAssetAtPath<LocalizationTable>(LocalisationSweepTests.PseudoPath);
+        _localizer = new TableLocalizer(new[] { english, pseudo }, locale);
+        var rows = (locale == "" ? english : pseudo).ToDictionary();
+        _looks = boot.Resolve<CharacterLookBook>();
+        var profile = PlayerProfile.Default.WithSelection(Ranger, Sunscar).WithFinished(Jungle);
+        _profiles.Adopt(owned ? profile.WithFinished(Sunscar) : profile);
+        var roster = new ClassSelectRoster(new[] { Ranger, Oathbound, Beastmaster, hero });
+        _menu.Construct(_pending, _saved, _loader, _localizer, catalog, _profiles, roster, _preview, _looks, icons: icons);
+        typeof(MenuPresenter).GetMethod("OnEnable", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(_menu, null);
+        OpenInfo();
+        HeroStripView.Tile tile = _strip.Tiles.Single(t => t.Id == hero);
+        tile.Button.onClick.Invoke();
+        CharacterLook look = _looks.For(hero);
+        Assert.That(tile.Portrait.sprite, Is.EqualTo(look.Portrait));
+        Assert.That(tile.Lock.gameObject.activeSelf, Is.EqualTo(!owned));
+        Assert.That(tile.PriceBadge.activeSelf, Is.False);
+        var sheet = _card.GetComponentInChildren<HeroSheetView>();
+        Assert.That(sheet, Is.Not.Null);
+        var entries = sheet.Rows.Where(r => r.Kind == HeroSheetView.RowKind.Entry).ToArray();
+        Assert.That(entries.Length, Is.EqualTo(11));
+        Assert.That(entries[0].Icon.sprite, Is.EqualTo(look.Emblem));
+        Assert.That(entries[0].Body.text, Is.EqualTo(rows[look.AttackDescriptionKey]));
+        Assert.That(entries[1].Icon.sprite, Is.EqualTo(look.SpaceIcon));
+        Assert.That(entries[1].Body.text, Is.EqualTo(rows[look.SpaceDescriptionKey]));
+        Assert.That(catalog.TryGetTreeFor(hero, out SkillTreeSpec tree), Is.True);
+        Assert.That(sheet.Rows.Where(r => r.Kind == HeroSheetView.RowKind.BranchName).Select(r => r.Title.text),
+            Is.EqualTo(tree.Branches.Select(b => rows[b.NameKey])));
+        int index = 2;
+        foreach (SkillBranchSpec branch in tree.Branches)
+        {
+            for (int rank = 1; rank <= 3; rank++)
+            {
+                var entry = entries[index++];
+                SkillSpec skill = catalog.Skill(branch.Tier(rank)[0]);
+                Assert.That(entry.Icon.sprite, Is.Not.Null);
+                Assert.That(entry.Icon.sprite, Is.EqualTo(icons.For(branch.Tier(1)[0])));
+                Assert.That(entry.Title.text, Is.EqualTo(rows[skill.NameKey]));
+                Assert.That(entry.Body.text, Is.EqualTo(rows[skill.DescriptionKey]));
+                Assert.That(entry.Value.text, Is.EqualTo(_localizer.Format(HeroSheet.RankFormat, rank)));
+            }
+        }
+
+        ScrollRect scroll = sheet.Scroll;
+        Canvas.ForceUpdateCanvases();
+        Assert.That(scroll.viewport.GetComponent<RectMask2D>(), Is.Not.Null);
+        Assert.That(scroll.vertical && !scroll.horizontal, Is.True);
+        Assert.That(sheet.ContentHeight, Is.GreaterThan(scroll.viewport.rect.height));
+        scroll.verticalNormalizedPosition = 0f;
+        Assert.That(scroll.content.anchoredPosition.y, Is.GreaterThan(0f));
+        Assert.That(_preview.Body.transform.localEulerAngles.y, Is.Zero);
+        Assert.That(_profiles.Current.SelectedCharacterId, Is.EqualTo(Ranger));
+        Assert.That(CtaButton().interactable, Is.EqualTo(owned));
+        Assert.That(TextOf(new SerializedObject(_card), "_ctaLabel"), Is.EqualTo(rows[new LocKey(
+            owned ? "ui.heroes.select" : "ui.classselect.locked.sunscarKing")]));
+
+        _strip.Tiles[0].Button.onClick.Invoke();
+        Assert.That(sheet.gameObject.activeSelf, Is.False);
+        tile.Button.onClick.Invoke();
+        Assert.That(scroll.content.anchoredPosition.y, Is.Zero);
+        CtaButton().onClick.Invoke();
+        Assert.That(_profiles.Current.SelectedCharacterId, Is.EqualTo(owned ? hero : Ranger));
+        Assert.That(_profiles.Current.SelectedModeId, Is.EqualTo(Sunscar));
+        Assert.That(Tabs().Current, Is.EqualTo(owned ? Tab.Play : Tab.Heroes));
     }
 
     [Test]

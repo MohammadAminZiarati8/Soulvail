@@ -104,6 +104,7 @@ namespace Soulvail.Game.Presentation
         private ProfileStore _profile;
         private ClassSelectRoster _roster;
         private CharacterPreview _preview;
+        private SkillIconBook _icons;
         private CharacterLookBook _looks;
         private PlaceLookBook _pictures;
         private bool _starting;
@@ -130,7 +131,8 @@ namespace Soulvail.Game.Presentation
             ClassSelectRoster roster = null,
             CharacterPreview preview = null,
             CharacterLookBook looks = null,
-            PlaceLookBook places = null)
+            PlaceLookBook places = null,
+            SkillIconBook icons = null)
         {
             _pending = pending ?? throw new ArgumentNullException(nameof(pending));
             _saved = saved ?? throw new ArgumentNullException(nameof(saved));
@@ -142,6 +144,7 @@ namespace Soulvail.Game.Presentation
             _preview = preview;
             _looks = looks;
             _pictures = places;
+            _icons = icons;
         }
 
         /// <summary>
@@ -252,7 +255,7 @@ namespace Soulvail.Game.Presentation
             {
                 if (_catalog != null && _profile != null)
                 {
-                    _heroesTab.Configure(_catalog, _profile, _roster, _preview, _looks, _localizer);
+                    _heroesTab.Configure(_catalog, _profile, _roster, _preview, _looks, _localizer, _icons);
                 }
 
                 _heroesTab.Picked += OnHeroTabPicked;

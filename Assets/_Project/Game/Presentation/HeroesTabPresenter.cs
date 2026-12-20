@@ -53,6 +53,7 @@ namespace Soulvail.Game.Presentation
         private ClassSelectRoster _roster;
         private CharacterPreview _preview;
         private CharacterLookBook _looks;
+        private SkillIconBook _icons;
         private ILocalizer _localizer;
         private ContentId _inspected;
         private bool _wired;
@@ -75,7 +76,8 @@ namespace Soulvail.Game.Presentation
             ClassSelectRoster roster,
             CharacterPreview preview,
             CharacterLookBook looks,
-            ILocalizer localizer)
+            ILocalizer localizer,
+            SkillIconBook icons = null)
         {
             _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
             _profile = profile ?? throw new ArgumentNullException(nameof(profile));
@@ -83,6 +85,7 @@ namespace Soulvail.Game.Presentation
             _preview = preview;
             _looks = looks;
             _localizer = localizer;
+            _icons = icons;
         }
 
         /// <summary>Opens the tab inspecting <paramref name="initialCharacter"/> without mutating the picked hero.</summary>
@@ -125,14 +128,7 @@ namespace Soulvail.Game.Presentation
             var strip = (RectTransform)_strip.transform;
             strip.anchorMax = new Vector2(split, 1f);
 
-            var card = (RectTransform)_detailCard.transform;
-            card.anchorMin = new Vector2(split, 0f);
-            card.anchoredPosition = Vector2.up * (bottom + card.rect.height * 0.5f);
-            Button action = _detailCard.GetComponentInChildren<Button>(true);
-            if (action != null && action.transform is RectTransform button && button.rect.height < 48f)
-            {
-                button.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 48f);
-            }
+            _detailCard.LayoutLandscape(split, bottom);
 
             float stageBottom = bottom;
             if (_rotateHint != null && _rotateHint.transform is RectTransform hint)
@@ -325,7 +321,10 @@ namespace Soulvail.Game.Presentation
 
             if (_detailCard != null && _catalog.TryGetCharacter(_inspected, out CharacterSpec inspectedSpec))
             {
-                _detailCard.Show(BuildDetailModel(inspectedSpec, profile, pickedId));
+                HeroSheet skills = inspectedSpec.Weapon.Kind == WeaponKind.CrescentWave && _localizer != null
+                    ? HeroSheet.Build(inspectedSpec, _catalog, _looks?.For(_inspected) ?? default, _icons)
+                    : null;
+                _detailCard.Show(BuildDetailModel(inspectedSpec, profile, pickedId), skills, _localizer);
             }
 
             ShowBody(_inspected);

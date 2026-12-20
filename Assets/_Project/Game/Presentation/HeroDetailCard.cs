@@ -1,4 +1,5 @@
 using System;
+using Soulvail.Core.Ports;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -106,6 +107,8 @@ namespace Soulvail.Game.Presentation
         [SerializeField] private TMP_Text _spdValue;
 
         [Header("Moves")]
+        [SerializeField] private GameObject _movesRow;
+        [SerializeField] private Sprite _skillFrame;
         [SerializeField] private TMP_Text _attackHeading;
         [SerializeField] private TMP_Text _attackName;
         [SerializeField] private TMP_Text _spaceHeading;
@@ -124,6 +127,9 @@ namespace Soulvail.Game.Presentation
         [SerializeField] private Sprite _greyButton;
 
         private bool _wired;
+        private HeroSheetView _skills;
+        private float _compactHeight;
+        private float _bottom;
 
         /// <summary>Raised when the CTA button is tapped.</summary>
         public event Action ActionTapped;
@@ -142,8 +148,21 @@ namespace Soulvail.Game.Presentation
             }
         }
 
+        internal void LayoutLandscape(float split, float bottom)
+        {
+            var card = (RectTransform)transform;
+            _bottom = bottom;
+            if (_compactHeight == 0f)
+            {
+                _compactHeight = card.sizeDelta.y;
+            }
+
+            card.anchorMin = new Vector2(split, 0f);
+            ((RectTransform)_cta.transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 48f);
+        }
+
         /// <summary>Renders <paramref name="model"/> into the card's labels, chips, and CTA.</summary>
-        public void Show(in HeroDetailModel model)
+        public void Show(in HeroDetailModel model, HeroSheet skills = null, ILocalizer localizer = null)
         {
             Wire();
 
@@ -176,6 +195,86 @@ namespace Soulvail.Game.Presentation
             }
 
             ApplyCta(model);
+            ShowSkills(skills, localizer, model.LockReason);
+        }
+
+        private void ShowSkills(HeroSheet sheet, ILocalizer localizer, string deed)
+        {
+            if (_movesRow == null)
+            {
+                return;
+            }
+
+            bool expanded = sheet != null;
+            var card = (RectTransform)transform;
+            card.anchorMax = new Vector2(1f, expanded ? 1f : 0f);
+            card.offsetMin = new Vector2(card.offsetMin.x, _bottom);
+            card.offsetMax = new Vector2(card.offsetMax.x, expanded ? -8f : _bottom + _compactHeight);
+            _movesRow.SetActive(!expanded);
+
+            // The locked action is inert. Keep the deed visible there while the ranks scroll.
+            bool showDeed = expanded && !string.IsNullOrEmpty(deed);
+            _ctaLabel.enableAutoSizing = showDeed;
+            _ctaLabel.textWrappingMode = showDeed ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
+            if (showDeed)
+            {
+                _ctaLabel.text = deed;
+                _ctaLabel.fontSizeMin = 11f;
+                _ctaLabel.fontSizeMax = 15f;
+            }
+            else
+            {
+                _ctaLabel.fontSize = 20f;
+            }
+
+            if (!expanded)
+            {
+                _skills?.Hide();
+                return;
+            }
+
+            if (_skills == null)
+            {
+                var viewport = new GameObject("Skills", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
+                var rect = (RectTransform)viewport.transform;
+                rect.SetParent(card, false);
+                rect.anchorMin = Vector2.zero;
+                rect.anchorMax = Vector2.one;
+                rect.offsetMin = new Vector2(14f, 62f);
+                rect.offsetMax = new Vector2(-14f, -80f);
+                viewport.GetComponent<Image>().color = Palette.Ink;
+                var scroll = viewport.GetComponent<ScrollRect>();
+                scroll.viewport = rect;
+                scroll.content = (RectTransform)new GameObject("Content", typeof(RectTransform)).transform;
+                scroll.content.SetParent(rect, false);
+                AddScrollIndicator(scroll);
+                _skills = viewport.AddComponent<HeroSheetView>();
+                _skills.ConfigureSkills(scroll, _skillFrame, _name.font);
+            }
+
+            _skills.Show(sheet, localizer);
+        }
+
+        private static void AddScrollIndicator(ScrollRect scroll)
+        {
+            var track = new GameObject("Scroll position", typeof(RectTransform), typeof(Scrollbar));
+            var rect = (RectTransform)track.transform;
+            rect.SetParent(scroll.viewport, false);
+            rect.anchorMin = Vector2.right;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = new Vector2(-7f, 4f);
+            rect.offsetMax = new Vector2(-3f, -4f);
+
+            var handle = new GameObject("Thumb", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            handle.rectTransform.SetParent(rect, false);
+            handle.rectTransform.sizeDelta = Vector2.zero;
+            handle.color = Palette.Player;
+            handle.raycastTarget = false;
+            var bar = track.GetComponent<Scrollbar>();
+            bar.interactable = false;
+            bar.direction = Scrollbar.Direction.BottomToTop;
+            bar.handleRect = handle.rectTransform;
+            scroll.verticalScrollbar = bar;
         }
 
         private void ApplyCta(in HeroDetailModel model)

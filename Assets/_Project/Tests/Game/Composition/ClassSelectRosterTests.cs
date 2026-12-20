@@ -120,7 +120,8 @@ public sealed class ClassSelectRosterTests
         Assert.That(look.Body.GetComponent<DervishAnimatorView>(), Is.Not.Null);
         Assert.That(look.Body.GetComponent<Animator>().runtimeAnimatorController.name, Is.EqualTo("AC_Dervish"));
         Assert.That(look.Crescent.name, Is.EqualTo("VFX_Crescent"));
-        Assert.That(look.Portrait, Is.Null, "D09c must include Dervish in PortraitBakerTests.");
+        Assert.That(AssetDatabase.GetAssetPath(look.Portrait), Is.EqualTo("Assets/_Project/Art/UI/Heroes/Portrait_Dervish.png"));
+        Assert.That(AssetDatabase.GetAssetPath(look.Emblem), Is.EqualTo("Assets/_Project/Art/UI/Icons/Icon_Dervish.png"));
         Assert.That(look.Projectile, Is.Null);
         Assert.That(look.Pet, Is.Null);
     }

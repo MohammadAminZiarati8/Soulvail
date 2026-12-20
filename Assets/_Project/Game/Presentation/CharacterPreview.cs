@@ -127,6 +127,11 @@ namespace Soulvail.Game.Presentation
             {
                 animator.updateMode = AnimatorUpdateMode.UnscaledTime;
                 animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                if (look.Crescent != null)
+                {
+                    // Sample the controller's relaxed grip before the first preview render.
+                    animator.Update(0f);
+                }
             }
 
             SetCamera(true);

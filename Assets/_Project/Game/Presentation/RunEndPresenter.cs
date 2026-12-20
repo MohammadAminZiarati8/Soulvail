@@ -120,6 +120,8 @@ namespace Soulvail.Game.Presentation
 
         /// <summary><em>"New place: {0}"</em> — the line under the title when a finish opened one (rule 5).</summary>
         private static readonly LocKey OpenedKey = new LocKey("ui.runend.opened");
+        private static readonly LocKey HeroKey = new LocKey("ui.runend.hero");
+        private static readonly ContentId Dervish = new ContentId("character.dervish");
 
         // The column, in dp (UI-08e rule 3): centred on the safe area, no wider than its width less a
         // side. Guesses until a phone exists — ledger row 4.
@@ -244,6 +246,8 @@ namespace Soulvail.Game.Presentation
         /// opened a place.
         /// </summary>
         private TMP_Text _opened;
+        private TMP_Text _newHero;
+        private ShardWriter _shardWriter;
 
         /// <summary>The title's colour as the prefab dressed it, which a death goes back to.</summary>
         /// <remarks>Nullable so the class still carries no serialized-colour-typed field (rule 6).</remarks>
@@ -297,7 +301,8 @@ namespace Soulvail.Game.Presentation
         /// button handler is wired here for the same reason and dropped in the same place.
         /// </remarks>
         [Inject]
-        public void Construct(DomainEventHub hub, SceneLoader loader, ILocalizer localizer, ContentCatalog catalog)
+        public void Construct(DomainEventHub hub, SceneLoader loader, ILocalizer localizer, ContentCatalog catalog,
+            ShardWriter shardWriter = null)
         {
             _loader = loader ?? throw new ArgumentNullException(nameof(loader));
             _localizer = localizer;
@@ -305,6 +310,7 @@ namespace Soulvail.Game.Presentation
             // Allowed to be null, like the localizer: without it a finish keeps the death title
             // rather than throwing on a run that has already ended.
             _catalog = catalog;
+            _shardWriter = shardWriter;
 
             if (hub is null)
             {
@@ -366,7 +372,9 @@ namespace Soulvail.Game.Presentation
             if (_title != null)
             {
                 _titleColor = _title.color;
-                _opened = BuildOpenedLine(_title, _return.transform.parent);
+                _opened = BuildRewardLine("Opened", _title, _return.transform.parent);
+                _newHero = BuildRewardLine("NewHero", _title, _return.transform.parent);
+                _newHero.color = Palette.Player;
             }
 
             // Down whatever the prefab was left dressed as, so a screen someone was editing cannot
@@ -414,6 +422,10 @@ namespace Soulvail.Game.Presentation
             }
 
             _showsOpened = false;
+            if (_newHero != null)
+            {
+                _newHero.gameObject.SetActive(false);
+            }
 
             if (_opened != null)
             {
@@ -464,6 +476,21 @@ namespace Soulvail.Game.Presentation
 
             Dress(_emblemVictory, _ribbonVictory);
 
+            // Payout has settled by ModeFinished, regardless of award subscriber order.
+            if (_newHero != null && _shardWriter != null)
+            {
+                foreach (ContentId id in _shardWriter.NewlyUnlockedCharacterIds)
+                {
+                    if (id == Dervish && _catalog.TryGetCharacter(id, out CharacterSpec hero)
+                        && hero.Unlock?.DeedFinalModeId == evt.ModeId)
+                    {
+                        _newHero.text = Format(HeroKey, _localizer?.Get(hero.NameKey) ?? hero.NameKey.ToString());
+                        _newHero.gameObject.SetActive(true);
+                        break;
+                    }
+                }
+            }
+
             IReadOnlyList<ModeSpec> modes = _catalog.Modes;
 
             for (int i = 0; i < modes.Count; i++)
@@ -511,13 +538,11 @@ namespace Soulvail.Game.Presentation
             _localizer is null ? key.ToString() : _localizer.Format(key, argument);
 
         /// <summary>
-        /// The "New place" line, in the title's font, built here because the prefab was not in
-        /// UI-11d's table. A child of the safe area rather than of the title, which sits on the ribbon
-        /// since UI-09c. Off until a finish opens a place.
+        /// A reward line under the ribbon, in the title's font. Each reward has its own row.
         /// </summary>
-        private static TMP_Text BuildOpenedLine(TMP_Text title, Transform parent)
+        private static TMP_Text BuildRewardLine(string name, TMP_Text title, Transform parent)
         {
-            var go = new GameObject("Opened", typeof(RectTransform));
+            var go = new GameObject(name, typeof(RectTransform));
 
             go.transform.SetParent(parent, false);
 
@@ -751,14 +776,30 @@ namespace Soulvail.Game.Presentation
             }
 
             float width = Mathf.Min(area.width - (2f * (ColumnSideDp + FrameSideDp) * px), ColumnMaxWidthDp * px);
-            float row = RowHeightDp * px;
-            float rowGap = RowGapDp * px;
-            float exit = ReturnHeightDp * px;
-            float halfRibbon = RibbonHeightDp * px / 2f;
+            bool hero = _newHero != null && _newHero.gameObject.activeSelf;
+            // Leave all three payout rows and a full-size Home target below both notices.
+            bool compact = hero && area.height < 540f * px;
+            float row = (compact ? 30f : RowHeightDp) * px;
+            float rowGap = (compact ? 4f : RowGapDp) * px;
+            float exit = (compact ? 48f : ReturnHeightDp) * px;
+            float halfRibbon = (compact ? 24f : RibbonHeightDp / 2f) * px;
+            float titleGap = (compact ? 6f : TitleGapDp) * px;
+            float returnGap = (compact ? 8f : ReturnGapDp) * px;
             float opened = _showsOpened && _opened != null ? row + rowGap : 0f;
-            float frame = halfRibbon + (TitleGapDp * px) + opened + (3f * row) + (2f * rowGap) + (ReturnGapDp * px) + exit + (FrameBottomDp * px);
+            float reward = hero ? row + rowGap : 0f;
+            float frame = halfRibbon + titleGap + opened + reward + (3f * row) + (2f * rowGap)
+                + returnGap + exit + (compact ? 12f : FrameBottomDp) * px;
 
             Vector2 centre = area.center;
+            float emblem = EmblemDp * px;
+            float overlap = (compact ? 8f : EmblemOverlapDp) * px;
+            if (hero)
+            {
+                // Centre the whole silhouette, including the part above the stone frame.
+                emblem = Mathf.Clamp(area.height - frame - halfRibbon + overlap, 0f, emblem);
+                centre.y -= (halfRibbon + emblem - overlap) * 0.5f;
+            }
+
             float frameTop = centre.y + (frame / 2f);
             float wide = width + (2f * FrameSideDp * px);
 
@@ -771,15 +812,14 @@ namespace Soulvail.Game.Presentation
 
             if (_ribbon != null)
             {
-                Place(_ribbon.rectTransform, new Vector2(width + (RibbonExtraDp * px), RibbonHeightDp * px), new Vector2(centre.x, frameTop));
+                Place(_ribbon.rectTransform, new Vector2(width + (RibbonExtraDp * px), halfRibbon * 2f), new Vector2(centre.x, frameTop));
                 _ribbon.type = Image.Type.Sliced;
                 HudLayout.FitSlices(_ribbon);
             }
 
             if (_emblem != null)
             {
-                float emblem = EmblemDp * px;
-                float bottom = frameTop + halfRibbon - (EmblemOverlapDp * px);
+                float bottom = frameTop + halfRibbon - overlap;
 
                 Place(_emblem.rectTransform, new Vector2(emblem, emblem), new Vector2(centre.x, bottom + (emblem / 2f)));
                 _emblem.preserveAspect = true;
@@ -794,10 +834,19 @@ namespace Soulvail.Game.Presentation
                 rect.pivot = new Vector2(0.5f, 0.5f);
                 rect.offsetMin = Vector2.zero;
                 rect.offsetMax = Vector2.zero;
-                Size(_title, TitleTextDp * px, TextAlignmentOptions.Center);
+                Size(_title, (compact ? 30f : TitleTextDp) * px, TextAlignmentOptions.Center);
+                FitLine(_title, width);
             }
 
-            float top = frameTop - halfRibbon - (TitleGapDp * px);
+            float top = frameTop - halfRibbon - titleGap;
+
+            if (hero)
+            {
+                Place(_newHero.rectTransform, new Vector2(width, row), new Vector2(centre.x, top - row * 0.5f));
+                Size(_newHero, RowTextDp * px, TextAlignmentOptions.Center);
+                FitLine(_newHero, width);
+                top -= reward;
+            }
 
             if (opened > 0f)
             {
@@ -811,9 +860,9 @@ namespace Soulvail.Game.Presentation
             PlaceRow(_bossLabel, _bosses, _bossIcon, RowTextDp, centre.x, top, width, row, px);
             top -= row + rowGap;
 
-            PlaceRow(_shardLabel, _shards, _shardIcon, ShardTextDp, centre.x, top, width, row, px);
+            PlaceRow(_shardLabel, _shards, _shardIcon, compact ? RowTextDp : ShardTextDp, centre.x, top, width, row, px);
             PlaceGlow(width, row, px);
-            top -= row + (ReturnGapDp * px);
+            top -= row + returnGap;
 
             if (_return.transform is RectTransform button)
             {
@@ -834,6 +883,15 @@ namespace Soulvail.Game.Presentation
             }
         }
 
+        private static void FitLine(TMP_Text text, float width)
+        {
+            float preferred = text.GetPreferredValues(text.text).x;
+            if (preferred > width && width > 0f)
+            {
+                text.fontSize *= width / preferred;
+            }
+        }
+
         /// <summary>
         /// The "New place" line and its archway, <see cref="IconDp"/> left of the words, the two
         /// centred together on the column at <paramref name="y"/> (rule 6).
@@ -843,6 +901,7 @@ namespace Soulvail.Game.Presentation
             Size(_opened, RowTextDp * px, TextAlignmentOptions.MidlineLeft);
 
             float icon = _openedIcon != null ? (IconDp + IconGapDp) * px : 0f;
+            FitLine(_opened, width - icon);
             float words = Mathf.Min(_opened.GetPreferredValues(_opened.text).x, width - icon);
             float left = x - ((icon + words) / 2f);
 
@@ -919,6 +978,7 @@ namespace Soulvail.Game.Presentation
                 rect.offsetMin = new Vector2((IconInsetDp + IconDp + IconGapDp) * px, 0f);
                 rect.offsetMax = Vector2.zero;
                 Size(word, RowTextDp * px, TextAlignmentOptions.MidlineLeft);
+                FitLine(word, rect.rect.width);
             }
 
             if (figure != null)

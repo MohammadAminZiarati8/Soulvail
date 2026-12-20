@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using Soulvail.Game.Authoring;
@@ -147,6 +148,32 @@ public sealed class CharacterPreviewTests
         _preview.Rotate(-100f);
         Assert.That(_preview.Body.transform.localEulerAngles.y, Is.EqualTo(300f).Within(0.01f));
         Assert.That(StageCamera.transform.rotation, Is.EqualTo(camera), "The camera stays put.");
+    }
+
+    [Test]
+    public void Dervish_IdlesAndTurnsWithBothFansWithoutRunInjection()
+    {
+        var hero = AssetDatabase.LoadAssetAtPath<CharacterDefinition>("Assets/_Project/Data/Characters/Dervish.asset");
+        _preview.Show(hero.ToLook());
+        GameObject body = _preview.Body;
+        var animator = body.GetComponent<Animator>();
+        Assert.That(body.GetComponentsInChildren<MonoBehaviour>(true).All(view => !view.enabled), Is.True);
+        Assert.That(animator.GetCurrentAnimatorStateInfo(0).IsName("Base Layer.Locomotion"), Is.True);
+        Assert.That(animator.GetLayerWeight(animator.GetLayerIndex("Upper Body")), Is.Zero);
+        var fans = body.GetComponentsInChildren<MeshRenderer>();
+        Assert.That(fans.Select(fan => fan.name), Is.EquivalentTo(new[] { "WarFan.l", "WarFan.r" }));
+        foreach (float yaw in new[] { 0f, 90f, 180f, 270f })
+        {
+            animator.Update(0.2f);
+            Assert.That(body.transform.localEulerAngles.y, Is.EqualTo(yaw).Within(0.01f));
+            foreach (MeshRenderer fan in fans)
+            {
+                Assert.That(fan.enabled, Is.True);
+                Assert.That(fan.transform.parent.name, Is.EqualTo("handslot" + fan.name.Substring(6)));
+                Assert.That(fan.transform.position.y - body.transform.position.y, Is.InRange(0.3f, 0.82f));
+            }
+            _preview.Rotate(90f);
+        }
     }
 
     [Test]

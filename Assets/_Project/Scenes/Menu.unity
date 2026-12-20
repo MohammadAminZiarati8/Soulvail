@@ -5199,6 +5199,8 @@ MonoBehaviour:
   _hpValue: {fileID: 1900000559}
   _dmgValue: {fileID: 1900000567}
   _spdValue: {fileID: 1900000577}
+  _movesRow: {fileID: 1900000580}
+  _skillFrame: {fileID: 21300000, guid: 569a2c9273a94f119fbba7f330046f42, type: 3}
   _attackHeading: {fileID: 1900000585}
   _attackName: {fileID: 1900000589}
   _spaceHeading: {fileID: 1900000593}

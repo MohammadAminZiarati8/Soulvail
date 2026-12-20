@@ -146,13 +146,17 @@ Paths in code spans below are relative to [Assets/_Project](../../Assets/_Projec
 
 #### D08 · Action clips and layered animation
 
-- [ ] **D08a · Locomotion, stance and mask** — needs D05b.
+- [x] **D08a · Locomotion, stance and mask** — needs D05b.
 
   **Build** new `Tools/Blender/dervish_actions.py`, `Animation/Clips/A_Dervish.fbx`, `Animation/Controllers/AC_Dervish.controller`, `Animation/Masks/AM_DervishUpperBody.mask` and `Game/Views/DervishAnimatorView.cs`. Use [roll.py](../../Tools/Blender/roll.py) for armature-only takes and [RangerAnimatorView](../../Assets/_Project/Game/Views/RangerAnimatorView.cs) for local stride inputs. The actual Ranger mask is [AM_RangerUpperBody](../../Assets/_Project/Animation/Masks/AM_RangerUpperBody.mask). Keep root motion, aim IK and damage Animation Events off.
 
   Sample [Rig_Medium](../../Assets/ThirdParty/KayKit/Animations/Rig_Medium/) MovementBasic `Running_A/B`, reverse the better fit for retreat and use MovementAdvanced `Running_Strafe_Left/Right`. Tune stride at hero scale. Create Peaceful Idle with low fans and Combat Idle with bent knees and one fan raised. Carry low angled-back fans out of combat, raise them smoothly on acquisition.
 
   **Prove** with new `DervishAnimatorTests` following `RangerRunShotTests`. Verify local direction, foot contact, target acquisition, both hand slots and mask exclusions for hips and feet. Check root stability and smooth turns at the Run camera angle. Keep this rig for Bladedancer.
+
+  **Evidence · 438fff11** — [Blender source](../../Tools/Blender/dervish_actions.py) reproduced the armature-only FBX byte for byte. Running_A approached the floor more closely than B on D04 (10 vs 30 mm before correction). Retimed A, reversed retreat and both strafes share a 2.8 m cycle before the 0.66 scale. Four diagonal takes reduced foot penetration during turns. The [view](../../Assets/_Project/Game/Views/DervishAnimatorView.cs) raises the masked guard in 0.18 s and lowers it in 0.26 s. Reviewed the idle poses, both grips, acquisition and turns at 57° on Clearing and Dunes in 2340 × 1080 Editor renders and sheltered stage-one runs in both campaigns. The sampled turn reached 8.9 mm below ground. Local captures and measurements are in `Logs/D08a/Review.md`. No device claim.
+
+  **Tests** — Unity 6000.3.23f1 Windows batch. Focused EditMode 294/294 including [DervishAnimatorTests](../../Assets/_Project/Tests/Game/Views/DervishAnimatorTests.cs), DervishBodyTests, RangerRunShotTests, roster, combat and persistence. Focused PlayMode 43/43 (SaveShelterTests, BootSmokeTests, FrameOrderTests and WindGlideMotionTests). Full EditMode 8,740 total, 8,630 passed, 18 failed, 1 inconclusive and 91 ignored. Full PlayMode 147 total, 112 passed, 35 failed, none inconclusive or skipped. All 8,727 EditMode and 147 PlayMode D07 outcomes matched by full name, result and label. All 13 additions passed. Temporary file replacement errors in DervishUnlockTests, AxeMasterResumeTests and AxeMasterRewardTests cleared on a 46/46 save rerun and full EditMode rerun with fresh process temp directories outside the checkout. Local comparisons and failing names are in `Logs/D08a-EditMode.csv`, `Logs/D08a-PlayMode.csv` and `Logs/D08a-Results.md`. Save file set and SHA-256 unchanged. Format and diff checks passed. No D08a blockers. Next **D08b**.
 
 - [ ] **D08b · Paired fan strikes and Trance** — needs D08a.
 

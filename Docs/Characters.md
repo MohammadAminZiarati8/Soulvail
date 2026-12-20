@@ -1,95 +1,60 @@
 # Soulvail — Characters and Skills
 
-**Version:** 0.3 — *in-run skill trees, and the second class*
-**Date:** 2026-09-13
-**Companion to:** [GameDesign.md](GameDesign.md) — read §5 (controls), §10 (Veilrot), and §12 (difficulty) first.
+This reference separates the [Google Play roster](GameDesign.md#142-hero-unlocks) from prototype characters. See [Core Combat](CoreCombat.md) for shared control rules. Values below describe base stats before ranks and level growth.
 
 ---
 
 ## 1. Mode context
 
-This document describes character behaviour in **Descent** — the first and, for V1, only mode.
+| Launch hero | Unlock | Specializations |
+|---|---|---|
+| [Ranger](#35-ranger-paths--levels-11-to-30) | New profile | Marksman, Skirmisher, Echo Archer |
+| [Beastmaster](#37-beastmaster-paths--levels-11-to-30) | Defeat the Apex in Jungle | Packleader, Axe Master, Soul Bond |
+| [Dervish](#38-dervish) (working name) | Defeat the Buried King in The Sunscar | [Bladedancer, Sandweaver, Windwalker](#39-dervish-paths--levels-11-to-30) |
 
-> **Descent:** choose a class → stage 1 → endless ordered stages of rising difficulty → level up and build a tree as you go → play until you die. No win condition. The score is how deep you got.
+The current Editor roster also includes Oathbound for melee testing. Beastmaster's 5,000-Shard shortcut still exists in the build. The launch design removes that shortcut and keeps previously earned unlocks.
 
-Further modes come later. The only thing that matters now is that **mode is a data object, not an assumption** — see [GameDesign.md §4.5](GameDesign.md). A class must not hard-code anything that only makes sense in Descent.
+At launch, any owned hero can enter [Arena](GameDesign.md#46-arena) once the player defeats the first Jungle boss in stage 5. Arena uses the same skill trees and specializations as Campaign, with faster levelling and a level 30 cap. Each hero has a separate local wave record.
 
 ---
 
-## 2. Class design axes
+## 2. Hero design
 
-With one-thumb controls ([GameDesign.md §5](GameDesign.md)) there is one stick and a small number of buttons. Class identity **cannot** live in complex input — there's no room for it.
-
-That constraint is worth embracing. Identity lives in five places:
-
-| Axis | What varies |
-|---|---|
-| **Weapon behaviour** | The auto-fire pattern itself — projectile, range, cadence, AoE |
-| **Movement skill** | Replaces the dash. Charge, Shroudstep, Blink — each reshapes positioning |
-| **Signature passive** | An always-on rule that needs no input |
-| **Veilrot relationship** | How the signature system treats you. The strongest differentiator available. |
-| **Tree** | Three branches of skills unique to that class |
-
-**The insight worth stating plainly:** on a one-thumb scheme, the best class mechanics are **autonomous** — summons, auras, passives, on-kill triggers, auto-cast actives. Things that act without being told to. This is also exactly why auto-cast (§4.2) is the right default rather than a concession.
+A hero sets the weapon behaviour, movement skill, signature mechanic and available paths. A path is a specialization within that hero. For example, Ranger can choose Skirmisher for moving fire, while Beastmaster can choose Soul Bond to ride Fenrir. A run uses one path. See [§5](#5-tree-structure) for point budgets.
 
 ---
 
 ## 3. The roster
 
-Vailkeepers were an order, not a job. Different hands for different work.
+Sections 3.1–3.3 document prototype characters used by the original Descent systems. Campaign hero details begin at §3.4. Keep prototype assets available for testing.
 
 | | **Oathbound** | **Gravecaller** | **Emberwright** |
 |---|---|---|---|
 | Archetype | Paladin | Necromancer | Wizard |
-| Unlock | **Free — the starter** | 2,000 Shards *or* kill Choirmother | 3,500 Shards *or* reach stage 20 |
 | HP / Speed | 140 / **3.0** | 80 / **3.1** | 70 / **3.4** |
 | Difficulty | Easy | Medium | Hard |
 | Veilrot | **Resists** it | **Thrives** on it | **Spends** it |
 | Fantasy | Walk into the swarm. Make it regret touching you. | You don't fight. The dead do. | Enormous, slow, unforgiving. |
 
-The Oathbound starts unlocked because tanky and forgiving is the right teaching class — a new player learning a one-thumb game should not also be learning to survive at 70 HP.
-
-**The speed column was 5.4 / 5.6 / 6.2 until M5-02.** The owner retuned the Oathbound to 3 m/s after playtesting at M2-03 and dropped the Husk 3.5 → 2 in the same pass; the documents kept the old band for two milestones because moving it is a statement about two classes that did not exist. M5-02 is the first task that has to author a second class's speed, so it scaled the whole band by the factor the retune already applied — **3 / 5.4 = 0.5556** — and rounded to a decimal. The *ordering* is what the design asked for and it is preserved exactly: the tank is the slowest, the wizard the fastest. See [GD §6.1](GameDesign.md) and [CoreCombat.md](CoreCombat.md) §2.5.
-
 ### 3.1 Oathbound — *paladin*
 
 | | |
 |---|---|
-| **Weapon** | **Censer** — 3 m forward sweep (120°), 18 dmg, 3.0/s, hits everything in the arc *(was an 8 m, 60° cone until the 2026-11-07 melee test; CC §4.1)* |
-| **Movement** | **Charge** — 10m, damages and knocks back everything hit, full i-frames |
-| **Signature** | **Aegis** — a 30-point shield regenerating after 4s without damage. The only regeneration in the game. |
-| **Veilrot** | Gains **−40%** from Pact nodes, Cleanses at half price — but his Pacts are weaker: **his own Pact forms are authored to about ¾ of GD §13.2's 1.8× budget** *(ruled at M6-11 — a Pact is authored, so "25 % weaker" is a budget and not a multiplier, which would have turned a Pact's downside into a discount; the two shipped, Keen Censer and Zealotry, predate the rule and M7-04 re-reads them against it)* |
+| **Weapon** | **Censer** — 13 damage per hit, three sweeps per second, 3 m reach and a 120° arc. |
+| **Movement** | **Charge** — 8 m in 0.5 s. Deals 20 damage and knocks targets back 4 m. See [Core Combat §5](CoreCombat.md#5-movement-skill). |
+| **Signature** | **Aegis** regenerates a 30-point shield after 4 s without damage. |
+| **Prototype tuning** | [Oathbound.asset](../Assets/_Project/Data/Characters/Oathbound.asset) |
 | **Branches** | **Oath** (shield, endurance) · **Censure** (the cone) · **Judgment** (auras, holy actives) |
-
-| Keystone | Effect |
-|---|---|
-| ★ **Unbroken** *(Oath)* | Aegis recharges 2× faster, and breaking it emits a 6m knockback |
-| ★ **Wide Censure** *(Censure)* | The cone becomes a full 360° ring at 60% damage |
-| ★ **Martyr** *(Judgment)* | When Aegis breaks, deal damage equal to everything it absorbed to all enemies within 10m |
-
-Martyr is the class's best node: it turns the defensive stat into a damage resource and rewards *letting* the shield break at the right moment.
 
 ### 3.2 Gravecaller — *necromancer*
 
 | | |
 |---|---|
-| **Weapon** | **Bone Bolt** — 7 dmg, 4.0/s. Deliberately weak; you are not the damage. **The asset ships 9** — see below. |
-| **Movement** | **Shroudstep** — 6m blink leaving a corpse-decoy that taunts enemies for 3s |
+| **Weapon** | [Bone Bolt](../Assets/_Project/Data/Characters/Gravecaller.asset) — 9 damage at four shots per second. |
+| **Movement** | **Shroudstep** moves 6 m and leaves a decoy for 3 s. |
 | **Signature** | **Rise** — 25% of enemies killed rise as **Wights**: autonomous minions, 20s lifespan, base cap 3 |
 | **Veilrot** | **Starts at 15.** Gains +50% faster. Gains **+1% damage per Veilrot point.** |
 | **Branches** | **Legion** (minions) · **Grave-Work** (weapon, curses) · **Rot** (Veilrot synergy) |
-
-| Keystone | Effect |
-|---|---|
-| ★ **The Host** *(Legion)* | Minion cap **+4**, but all Wights have 50% HP |
-| ★ **Second Death** *(Grave-Work)* | Enemies killed **by minions** explode for 25 damage in 3m |
-| ★ **Rot Bloom** *(Rot)* | Veilrot thresholds grant **buffs instead of penalties**, and the Claiming's HP drain is **halved** |
-
-**Rot Bloom is the best node in the game.** It's the point where a class fantasy and the game's signature system become the same sentence — the necromancer is the one for whom corruption was never a cost. It creates the game's most interesting build: a Gravecaller who *rushes* to 100 Veilrot on purpose and plays the back half of a run inside what is normally a death spiral.
-
-Minions are also pure class identity at zero input cost, which is why this is the right second class to build.
-
-**7 damage breaks GD §6.2 and `Gravecaller.asset` ships 9.** A Husk has 36 HP, so `ceil(36 / 7)` is six hits at stage 1 with no tree and no Overflow, against the *"3–5 hits from any class, at any depth"* GD §6.2 calls the primary balance invariant of the whole game — and the Wights cannot rescue it, because Rise needs a kill, so the first enemy of every run is fought with the weapon alone. At 9 it is four hits, and the class still trades down: 36 DPS against the Censer's 39, on 80 HP against 140. The 7 stays in the table above because it is what the design published and M5-02's control test measures it; the number the game plays is the asset's, and the owner overrides it by typing a different one.
 
 **Watch item:** Wights must be unmistakable from enemies at phone scale. Cyan-tinted, per the colour language. If players can't tell their army from the swarm, the class fails.
 
@@ -97,43 +62,25 @@ Minions are also pure class identity at zero input cost, which is why this is th
 
 | | |
 |---|---|
-| **Weapon** | **Cinder Orb** — 30 dmg, 1.5/s, slow (25 m/s), 3m AoE detonation. **The asset ships 17** — see below. |
-| **Movement** | **Blink** — instant 10m teleport, 2.0s cooldown, leaves a fire pool |
+| **Weapon** | [Cinder Orb](../Assets/_Project/Data/Characters/Emberwright.asset) — 17 damage at 1.5 shots per second. Projectile speed 25 m/s and radius 3 m. |
+| **Movement** | **Blink** moves 10 m in 0.05 s, leaves a 3 s fire pool and has a 2 s cooldown. |
 | **Signature** | **Kindling** — consecutive hits without taking damage stack +2% damage to +60%. Resets on any hit. |
 | **Veilrot** | **Spends** it — any ability may be cast instantly off-cooldown for **5 Veilrot** |
 | **Branches** | **Ember** (fire, weapon) · **Arcana** (actives, cooldowns) · **Ash** (zones, AoE) |
 
-| Keystone | Effect |
-|---|---|
-| ★ **Wildfire** *(Ember)* | Kindling no longer fully resets — you lose half your stacks instead |
-| ★ **Overflow** *(Arcana)* | Every 5th ability cast is free and instant |
-| ★ **Scorched Vail** *(Ash)* | Your fire pools spread to any enemy that burns in them |
-
-Pleasing synergy worth noting: slow projectiles are normally the hardest thing to aim, and our auto-targeter leads shots for you. A weapon that would be miserable to thumb-aim becomes the class's whole appeal.
-
-**30 damage breaks GD §6.2 and `Emberwright.asset` ships 17.** A Husk has 36 HP, so `ceil(36 / 30)` is two hits at stage 1 with no tree, no Overflow and no Kindling — under the *"3–5 hits from any class"* GD §6.2 calls the primary balance invariant, and it stays at two until stage 13 on the shipped curve. Lowering the fire rate instead would move DPS without moving hits, which is the argument M5-02 already refused for the Bone Bolt. At 17 it is three hits and 25.5 DPS against one body — the slowest single-target killer in the game and the widest blast in it, which is *"enormous, slow, unforgiving"* as two numbers. Against four bodies inside the 3 m it is 102. The 30 stays in the table because it is what the design published and M6-07a's control test measures it; the number the game plays is the asset's, and the owner overrides it by typing a different one.
-
-**Kindling at full ramp goes under the band on purpose.** +60 % is ×1.6 and GD §6.2's band is 5 / 3 wide, so any weapon at three hits cold is at two hits hot: `ceil(36 / 27.2) = 2`. Thirty consecutive hits without taking a point of damage is the price, and `KindlingTests.Kindling_AtFullRampGoesUnderTheBand` makes a retune of either number a decision rather than a drift.
-
-### 3.4 Ranger — *archer* (the class that ships today)
+### 3.4 Ranger
 
 | | |
 |---|---|
 | **Body** | Own model on `Rig_Medium`. 90 HP, no Aegis, 3.2 m/s |
-| **Weapon** | **Longbow** — 13 dmg arrows, 2.2/s, 10 m range, 30 m/s. **Holds fire while moving**, bow down; stops to shoot |
+| **Weapon** | [Longbow](../Assets/_Project/Data/Characters/Ranger.asset) — 13 damage, base rate 1.1/s, range 13 m, arrow speed 30 m/s. Stops to shoot unless Running Shot is active. |
 | **Movement** | **Roll** on Space — 5 m in 0.3 s, 2.5 s cooldown, its own animation |
 | **Active** | **Volley**, earned from the tree; the cell glows cyan when ready |
 | **Tree** | 3 branches × 3 nodes, free-pick (§5.1). No Veilrot relationship yet |
 
 ### 3.5 Ranger paths — levels 11 to 30
 
-*Owner's ruling, 2026-10-31. For the Ranger this replaces §5.4: the second discipline is a specialisation of the Ranger, not a branch of another class.*
-
-The level cap is **30**. Points from levels 2–10 fill the Ranger tree (9). From level **11** the player chooses **one** of three paths, locked for the run; levels 11–30 (20 points) are spent in it. **The Ranger's skills stay** — the path is added above them.
-
-A path is **a handful of skills, most of them actives, each with 3–5 ranks**, and no "ultimate": its last skill is simply the strongest, unlocking at Lv 20. Skills are level-gated. A path holds **exactly 20 ranks for its 20 points**, so level 30 buys everything (LV-02d). Choosing a path costs no point; the choice opens at level 11 whether or not the Ranger tree is full.
-
-Built one at a time: the **Marksman** and the **Skirmisher** are built; the **Echo Archer** is next (EA specs) and last.
+Choose one of three paths at level 11. The choice is free and independent of base purchases. Skills open at levels 11, 14, 17 and 20. Each path holds 20 ranks alongside the nine base upgrades. [Path assets](../Assets/_Project/Data/Paths/) define the current unlock levels and rank counts.
 
 **Marksman — stand still.** (Owner, 2026-10-31.)
 
@@ -180,9 +127,9 @@ Triggers: Mirror Image and Crossfire — at least 1 enemy in range · Hall of Mi
 
 **The battle HUD** (owner, 2026-10-31; GD §5.2): the roll button sits in from the bottom-right corner; every owned active is a circle in an arc above and left of it — cooldown sweep, cyan ready glow, an "A" badge while auto-cast is on, a padlock and level while locked. Tap casts now; long-press toggles auto-cast. Passives are small untappable icons in the corner below and right of the roll. **Buffs and debuffs** — on the player beside the HP bar, with a timer or stack count; stun, root and slow also as an icon over an enemy's bar.
 
-### 3.6 Beastmaster — *axe-thrower and hound* (playable second character)
+### 3.6 Beastmaster
 
-*Owner, 2026-11-07. Melee is on hold: the Oathbound playtest showed melee needs a stagger/poise system, and he stays in class select as a test with his 3 m, 120° Censer. The second character is ranged. **Each campaign place rewards a character themed on it**; the Beastmaster is the Jungle's. Unlock: beat the Apex (Jungle stage 30), or buy him in the store. The current price is 5,000 Soul Shards, and no power is ever for sale.*
+**Campaign unlock (2026-12-19).** Defeating the Apex in Jungle stage 30 permanently unlocks Beastmaster and opens The Sunscar. See [Game Design §14.2](GameDesign.md#142-hero-unlocks).
 
 | | |
 |---|---|
@@ -192,9 +139,9 @@ Triggers: Mirror Image and Crossfire — at least 1 enemy in range · Hall of Mi
 | **Pet** | **The Hound** (§3.6.2), a real animal with real stats. It can fall, and it can be rescued |
 | **Movement** | **Wild Swap** on Space: he and the hound leap past each other and trade places (§3.6.3), 6 s cooldown, its own animation |
 | **Active** | **Pounce**, earned from the tree; the hound's leap, cast from his arc like any active |
-| **Tree** | 3 branches × 3 nodes, free-pick (§5.1), like the Ranger's; two available paths from Lv 11; the third slot is disabled (§3.7) |
+| **Tree** | Three branches of three nodes. Choose Packleader, Axe Master or Soul Bond at level 11. |
 
-**Sized against the Ranger.** Against one enemy standing on the axe's line both passes land, so a throw does 2 axes × 2 passes × 6 = 24 every 1.2 s ≈ **20 dps**. The hound adds **7 dps**: **27** in all, against the Ranger's 13 × 2.2 = **28.6** standing. A Frog (36 HP) takes 2 throws. The axes hit up to three enemies a pass and the bites hit one, so a crowd adds only on the axe's line. The Oathbound's lesson is that area damage meeting the Jungle's crowds is what breaks the curve, and nothing in the base kit is an area. **The hound is about a quarter of his damage**: it helps and never carries, and losing it costs a quarter, not half.
+The [Beastmaster asset](../Assets/_Project/Data/Characters/Beastmaster.asset) sets base weapon and movement values. Two axes hitting on both passes deal 24 damage before bonuses. Cover, movement and the Hound affect the result in play.
 
 #### 3.6.1 Pet survival — the problem, and the ruling
 
@@ -210,7 +157,7 @@ A pet that fights in melee next to a crowd, with no thumb of its own, dies fast.
 | **Falls, waits for a rescue** | **Yes** | At 0 HP it falls where it stood, and the body stays with a cyan ring. Stand within 2.5 m for 2 s (progress is kept if you step away) and it gets up at 50%. Enemies ignore the body. **Unrescued, it stays down for the rest of the stage**; every stage starts with it at full HP |
 | **Rescue through the swap** | **Yes** | Swapping with a hunted hound pulls it out of the fight and drops every enemy's hold on it. Swapping to a fallen hound leaps you onto the body with the rescue half done |
 | **A heal / mend active** | **Not in the base kit** | Another button for a job heel already does. Two paths carry a heal (Howl, Shared Blood) |
-| **Tree nodes toughen it** | **Yes** | Thick Hide (Lv 2–10); Thick Pelts (Packleader); Shared Blood and Last Stand (Apex Bond) |
+| **Tree nodes toughen it** | **Yes** | Thick Hide (base tree), Thick Pelts (Packleader), Shared Blood and Last Stand (Soul Bond) |
 | **It blocks enemies** | **No** | Enemies walk through it. It cannot be used as a wall, and it never gets pinned |
 
 **Why this is fair.** The hound gives three warnings before it is lost: its cyan bar, the run to heel, and a fall that can be undone. Only what it was fighting can kill it, never more than two at once, never a boss. And the only way to lose it for the stage is to leave the body. With a Frog's 8 dmg it takes about six bites to send it to heel, and with a Panther's 14 about four lunges. **Tuning lever** if the fall plays too harsh: an unrescued hound gets up on its own after 20 s at 25%.
@@ -239,8 +186,6 @@ There is no red-orange, violet, gold or lime anywhere on it. Its bar is a small 
 
 #### 3.6.3 Wild Swap
 
-*The draft's "Spirit Swap", renamed: nothing in this class is a spirit.*
-
 Space: he and the hound **leap past each other** in 0.25 s and land in each other's places. Both stay visible, and a cyan streak joins the two points for 0.3 s. It is a leap, not a cut, because the Echo Archer ruled that a teleport on a phone loses the hero. Both are immune during the leap and for 0.2 s after. The leap arcs, so nothing stops it — no cover, no enemy, no animal — and each lands exactly on the other's spot. Every enemy hunting the hound loses it. It hurts and shoves no one it passes *(BT-09a)*. Cooldown **6 s**. With the hound fallen, he leaps onto the body and the rescue starts half done. Clips: `Jump_Full_Short` for him, a lunge for the hound.
 
 **Bond Barrier** *(BT-08)*: every swap shields him for **15% max HP**, standing until 3 s after landing — a pale bubble on his body and a granted-shield segment on the HP bar. A new swap replaces what is left rather than stacking. It absorbs like any granted shield, bosses included; a hit spent past it lands the difference. A hit that empties it pops the bubble; running out of time does not.
@@ -259,7 +204,7 @@ Free-pick, tier *N* needs *N−1* in its branch (§5). The Lv-10 tree costs 9 po
 
 ### 3.7 Beastmaster paths — levels 11 to 30
 
-The Ranger's rules (§3.5) word for word: one path from Lv 11, locked for the run, six skills and **exactly 20 ranks**, the strongest unlocking at Lv 20. The level-2–10 tree stays. Every active auto-casts on its own trigger, and no two auto-casts fire within 0.5 s of each other; the hound's skills count as his. **Weapon** below means one axe pass (6 dmg, before levels and nodes). Every animal follows §3.6.1: it heels, falls, waits to be rescued, and turns enemies only by biting them.
+Beastmaster uses the same level gates as Ranger. Each path has six skills and 20 ranks. The Hound shares the auto-cast timing rules. Weapon damage below means one axe pass, before bonuses.
 
 **Packleader — run with the pack.** More animals.
 
@@ -274,7 +219,7 @@ The Ranger's rules (§3.5) word for word: one path from Lv 11, locked for the ru
 
 Triggers: Howl — an animal under 50% HP · Hawk — at least 1 marked enemy · Frenzy — at least 1 in range, cooldown 30 s. Bites stay single-target, so even three hounds add nothing to a crowd that one hound would not: the pack grows the hound's share, not the area. Look: cyan war-paint stripes on him and on every hound.
 
-**Axe Master — the axe.** No new animal; the Hound stays as base. This playable path has six skills and 4/4/3/3/3/3 ranks, gated at levels 11, 14, 17 and 20. The level-10 preview is locked; the level-11 choice is free and exclusive for the run, independent of base purchases. A saved purchased rank identifies the path on Continue; ranks and manual modes return, temporary attacks and buffs do not. The third slot remains disabled; Apex Bond below is a future design.
+**Axe Master** strengthens returning axes and keeps the original Hound. See the [Editor review](plan/AxeMasterReview.md) for test evidence on the original release of the path.
 
 | Lv | Skill | Kind | Ranks | Effect |
 |---|---|---|---|---|
@@ -287,258 +232,243 @@ Triggers: Howl — an animal under 50% HP · Hawk — at least 1 marked enemy ·
 
 Triggers: Hurl — at least 3 enemies in range · Whirling Axes — at least 2 within 2.5 m · Axe Storm — at least 1 in range, cooldown 30 s. Look: bright cyan axe edges and a cyan spin trail.
 
-**Apex Bond — one great beast.** The callback to the fight that earned him.
+**Soul Bond** focuses on the lead Hound. [SoulBond.asset](../Assets/_Project/Data/Paths/SoulBond.asset) defines its six skills. The Hound can become a Dire Wolf through Deep Bond and temporarily transform into Fenrir with Apex Form.
 
 | Lv | Skill | Kind | Ranks | Effect |
 |---|---|---|---|---|
-| 11 | **Deep Bond** | Passive | 4 | +15% Hound HP and +10% Hound damage a rank. Rank 4: it grows a size (×1.2) and its bite reaches 1.8 m |
-| 11 | **Maul** | Active | 4 | The Hound rears on its target: 3 bites in 0.6 s, 1.5× bite each. Ranks: 4 bites; the last stuns 1 s (bosses half); cooldown 10 → 8 s |
-| 14 | **Shared Blood** | Passive | 3 | The Hound heals 10/15/20% of the damage it deals. Rank 3: you heal a quarter as much |
+| 11 | **Deep Bond** | Passive | 4 | Each rank adds 15% Hound max HP and 10% damage. At rank 4 the Dire Wolf has 1.8 m bite reach for the rest of the run. |
+| 11 | **Maul** | Active | 4 | Three bites over 0.6 s at 1.5× damage each. Later ranks add a fourth bite, a 1 s stun on the last hit against non-bosses, then reduce cooldown from 10 to 8 s. |
+| 14 | **Shared Blood** | Passive | 3 | Bites, Maul and Pounce heal the Hound for 10/15/20% of damage dealt. At rank 3 the hero heals for a quarter of that amount. |
 | 14 | **Challenge** | Active | 3 | The Hound roars: every non-boss enemy within 4 m of it turns on it for 3 s, past the two-hunter cap, and it takes −40% damage for those 3 s. Ranks: 5 m; 4 s and cooldown 14 → 11 s |
 | 17 | **Last Stand** | Passive | 3 | Once a stage, a blow that would fell the Hound leaves it at 1 HP, immune for 1.5 s, and it runs to heel. Ranks: 2.5 s; twice a stage |
-| 20 | **Apex Form** | Active | 3 | For 8 s the Hound grows to the Apex's size (×1.8): +50% max HP (the gain is healed), its bites hit every enemy in a 2 m cone, and it cannot be stunned or knocked down. Ranks: 10 s; +30% damage and an opening pounce that knocks light enemies within 3 m down |
+| 20 | **Apex Form** | Active | 3 | Fenrir gains 50% max HP and heals the increase, bites in a 2 m cone and resists stun and knockdown. Duration increases from 8 to 10 s at rank 2. Rank 3 adds 30% damage and an entry leap that stuns light enemies within 3 m for 0.8 s. Cooldown 30 s. |
 
-Triggers: Maul — the Hound is biting a marked enemy · Challenge — at least 2 enemies within 3 m of you · Apex Form — at least 3 enemies within 8 m of the Hound, or a boss in range, cooldown 30 s. Look: the Hound's bone plates grow and glow cyan, and the Apex's broken fang hangs on its collar. It is a hound grown huge, never a panther and never lime.
+**Auto triggers.** Maul requires a ready bite against a marked target. Challenge needs at least two enemies within 3 m of the hero. Apex Form requires three enemies or a boss within 8 m of the Hound.
 
-#### 3.7.1 Historical implementation notes (checked 2026-11-07)
+#### 3.7.1 Riding Fenrir
 
-- **Minions.** `MinionSystem` (Core/Ai) holds Gravecaller's Wights: a fixed 8-slot array (`MaxConcurrent = 8`) and a live `Cap` stat. Each Wight walks at the nearest enemy and hits it, retargets every 0.5 s and expires on a clock. Its kills go through `EnemySystem.ApplyDamage(..., player)`, so **they pay XP as the player's**. The Hound's do the same. Boss adds still pay 0 (they are `SpawnSummon`s), whoever kills them. The player's targeter and the stage-complete check cannot see a Wight. `MinionSystem.ApplyDamage` exists but **nothing calls it**, by ruling ("enemies do not fight back"). The Hound needs a hunt/heel/fall/rescue state machine, no clock, a leash and a mark priority. That is a `PetSystem` of its own built on the same patterns, not a stretched `MinionSystem`, whose remarks rule against one class serving two shapes. `MinionStats` addresses MaxHp/MoveSpeed/ContactDamage, and its remarks name the missing piece: no `StatTarget` reaches "my pet", which Sharp Claws and Thick Hide need.
-- **Enemies have no target id.** `LureSystem` only redirects where an enemy *walks*; `EnemyBlackboard` carries no `TargetId`, and lured enemies still face the real player (the Mossguard fix). **An enemy attack landing on the Hound is the largest new piece of this design**, and it gets its own task.
-- **Panther.** `Art/Enemies/Panther.fbx` is a generated body on its own `Rig_Panther` skeleton (Generic), with clips Crouch, Death, Hit, Idle, Lunge, Prowl. The Hound is a new generated quadruped. Skinning it to `Rig_Panther` to inherit the clips is worth trying, but whether the clips key bone translations, which would break on longer legs, is to be checked in the art task.
-- **Barbarian and axes.** `ThirdParty/KayKit/Adventurers/Characters/Barbarian.fbx` (Generic) and `Prefabs/Characters/Barbarian.prefab` exist, already driven by Rig_Medium clips (`AC_Barbarian_Showcase`). Props include `axe_1handed.fbx` and `axe_2handed.fbx`. Rig_Medium has `Throw`, `Jump_Full_Short` (swap) and `Interact` / `PickUp` (rescue kneel).
-- **Blink.** `MovementSkillKind.Blink` is a 0.05 s, 10 m dash along the stick on `ChargeSkill`'s clock, buffer, i-frames and HUD button, with a fire-pool payload. Wild Swap reuses all of that. Its **direction and distance** come from the Hound's position, not the stick, and it moves a second body, so it is a new kind appended to the enum (`None` is last but ordinals are stored, so append after it). Whether the dash is stopped by cover is checked in its task; the swap must not be.
+During Apex Form, **Ride** calls Fenrir. **Cancel** stops the call and **Exit** dismounts. While mounted, steer with the stick. Fenrir takes incoming damage, Rampage adds 50% bite damage, throws stop and a 3 m dash replaces Wild Swap. When recovery is required, the control shows **Wait**. See [Soul Bond campaign tests](../Assets/_Project/Tests/PlayMode/SoulBondCampaignTests.cs) for the controls and checkpoint cases.
+
+---
+
+### 3.8 Dervish
+
+**Launch design · working name.** The third hero is an agile female warrior from The Sunscar. She uses magic to extend the reach of her martial techniques. Her footwork and the rhythm of her attacks should evoke a desert dance.
+
+Defeating the Buried King in stage 30 unlocks her permanently.
+
+**Approved base appearance · 2026-12-20.** Use the [front, side and back views](../art/Dervish/Concept/Dervish-Turnaround.png) for the high black ponytail with burgundy ribbons, ivory headband, burgundy face veil, diagonal ivory sash, charcoal trousers and wrapped waist. Silver sundial discs on the forehead and belt echo The Sunscar. Keep cyan off the base outfit and physical fans.
+
+The [combat views](../art/Dervish/Concept/Dervish-Gameplay-Views.png) show the silhouette with both fans open from above. Each [base War Fan](../art/Dervish/Concept/Reference.md) has seven silver blades arranged symmetrically around a burgundy centre with an ivory sundial arc. One blade sits in the middle with three on each side. The blade count is purely visual and has no effect on attacks. See [Game Design §16.4](GameDesign.md#164-color-language-p1) for combat colours.
+
+**Weapon — War Fans.** She wields a pair of bladed metal fans, one in each hand. Both fans stay fully open at all times. They remain in her hands as she sends [silver-white crescent waves](#383-combat-effects) toward the automatically selected target.
+
+**Basic attack — Crescent Dance.** The attack repeats automatically in three beats.
+
+1. **Right Slash.** The right fan releases a crescent wave.
+2. **Left Slash.** The left fan mirrors the first stroke with the same damage and wave speed.
+3. **Twin Slash.** She spreads both arms and sweeps the fans forward together, releasing one wider, stronger wave that can hit more enemies. The normal combo then returns to Right Slash.
+
+The waves have medium-to-long range and travel more slowly than Ranger arrows. A wave is wider than an arrow or axe, passes through several enemies and dissipates on contact with solid cover. Waves never return. The attack uses no ammunition. Tune damage, timing, range, width and hit limits in playtests.
+
+**Movement.** From level 1, Dervish attacks automatically while moving or standing still. Starting, stopping or turning preserves the combo and its timing. Each strike has the same damage, width, range, wave speed and hit limit in either state. Only an explicit skill can add a movement-based modifier.
+
+**Signature — Flow.** Dervish has Flow from level 1. Each basic attack that hits at least one enemy builds Flow once, regardless of how many enemies the wave hits. Misses grant nothing. Movement, elapsed time and taking damage never reduce Flow. Skills grant Flow only when an upgrade explicitly allows it. Flow requires no button or skill point. Its passive upgrades are part of the base tree.
+
+**Trance.** Full Flow automatically triggers Trance. For a set number of basic attacks, every strike becomes Twin Slash at the usual attack cadence. Each wave fired consumes one charge, even if it misses. Time spent without firing consumes no charges. Dervish cannot build Flow during Trance. Firing the last Twin Slash ends Trance and lets her build Flow again. The next basic attack always starts a fresh combo with Right Slash, regardless of the previous combo step or whether Grand Finale triggered. Tune the Flow threshold and Trance attack count in playtests.
+
+**Movement skill — Wind Glide.** Tap the movement button or press Space. Dervish spreads both fans and glides just above the ground at high speed. Steer freely throughout the glide. She can pass through enemies, while walls and cover stay solid. Only the opening of the glide grants invulnerability. Crescent Dance continues throughout, with the usual combo, Flow and Trance rules. See [Core Combat §5](CoreCombat.md#5-movement-skill).
+
+#### 3.8.1 Base skills — levels 2 to 10
+
+Dervish has three base skills with three cumulative ranks each. Crosswind is active from its first purchased rank. Flow and Wind remain passive at every rank. Their upgrades build on the level 1 signature and movement skill.
+
+| Skill | Rank 1 | Rank 2 | Rank 3 |
+|---|---|---|---|
+| **Crosswind** · Active | Fire two diagonal waves that cross at the target's position. Both can hit the same enemy. | Increase wave damage and width. | Shorten the cooldown and add a third wave straight down the centre. |
+| **Flow** · Passive | **Inner Rhythm** reduces the number of successful basic attacks needed to enter Trance. | **Deep Trance** grants more attacks per Trance. | **Grand Finale** adds a circular wave around Dervish to the last Twin Slash of each Trance. It damages nearby enemies and pushes back light ones. |
+| **Wind** · Passive | **Featherstep** increases ordinary movement speed while preserving Wind Glide speed. | **Second Breath** shortens Wind Glide's cooldown. | **Wind Barrier** grants a temporary, non-stacking shield at the end of Wind Glide. It expires after absorbing a limited amount of damage or when its timer runs out. |
+
+**Crosswind** has its own cooldown and supports Auto and Manual casting. Auto targets an enemy group or a targetable boss in range. Each wave can hit multiple enemies and stops at solid cover. The [brief casting window](CoreCombat.md#6-skill-casting--auto-cast-per-skill) pauses basic attacks while preserving the combo, Flow and Trance charges. Grand Finale triggers automatically without spending an extra charge or generating Flow. Tune values and the group threshold in playtests.
+
+#### 3.8.2 Animation plan
+
+**Approved direction · 2026-12-20.** Use the [KayKit Generic Rig_Medium](../Assets/ThirdParty/KayKit/VERSIONS.md) skeleton. Preserve its bone paths and attach the fans to `handslot.l` and `handslot.r`. Use a few auxiliary bones for the ponytail and sash tails. Follow [Ranger's animation layering](CoreCombat.md#24-acceleration-and-facing) so attacks and hit reactions can play while the legs follow movement.
+
+| Action | Direction |
+|---|---|
+| Peaceful Idle | When stationary with no enemy in range, hold the open fans low at the sides. Breathe slowly and shift weight gently. |
+| Combat Idle | When stationary with an enemy in range, soften the knees and raise one fan near the face. Keep the other at the side. Use this stance between attacks without delaying a strike. |
+| Running outside combat | Lean slightly forward with light, quick steps. Carry the open fans low on either side, angled back. Let the ponytail and sash tails follow changes in speed and direction. |
+| Moving in combat | Raise the fans as Dervish acquires a target. Turn her upper body smoothly toward the target while her feet follow the stick, including lateral steps and retreats. Changing direction preserves the attack rhythm. |
+| Right Slash | Draw the right fan back with a slight turn of the shoulders. Sweep horizontally from right to left, releasing the wave at mid-stroke as the left hand prepares. |
+| Left Slash | Mirror the first stroke from left to right. Release at mid-stroke and carry both arms into the opening of Twin Slash. |
+| Twin Slash A | Spread both arms and sweep both fans forward from outside to inside. Use this stroke for the third beat of the normal combo and the first attack of Trance. |
+| Twin Slash B | Sweep both fans from inside to outside. Alternate B with A during Trance. Both strokes release the same forward wave with identical damage, width, speed and timing. |
+| Grand Finale (Flow rank 3) | Reserve the full 360° turn for the last Twin Slash of Trance when Grand Finale is learned. Keep the forward wave aimed at the target and add the circular wave. The visual spin preserves steering and attack timing. |
+| Wind Glide | Blend takeoff, glide and landing into continuous movement. Attacks take priority over the arm poses in all three phases. |
+| Crosswind | Lean back slightly and cross the forearms in an X at chest height. Sweep the open fans apart sharply on opposing diagonals as the waves launch. Blend back into the next attack or combat stance without a full turn. |
+| Hit reaction | Test KayKit `Hit_A` and `Hit_B` on the upper body. Briefly recoil through the shoulders and head, let the ponytail and sash follow, then blend back into the current action. |
+| Death | Test KayKit `Death_A` and `Death_B` on the finished body. Adapt the closer fit as needed for a controlled fall without ragdoll physics. |
+
+**Combo timing.** Chain the three strokes without a forced idle pose between them. Match playback to attack speed and align each fan sweep with the wave release determined by Core. Keep footwork independent so the player can change direction mid-combo.
+
+**Hit reaction.** Flinch when a direct hit costs health. Skip the flinch for hits prevented by invulnerability, hits fully absorbed by Wind Barrier and periodic damage such as poison or tornado pulses. A nonlethal reaction preserves movement, attack timing, the combo step, Flow and Trance charges. A hit during the vulnerable part of Wind Glide leaves steering and the glide intact. Use the shared [damage feedback](GameDesign.md#163-game-feel-checklist) with optional haptics.
+
+**Death animation.** On a lethal hit, stop attacking and clear active Trance and skill effects. If Wind Glide is active, bring the body back to ground level first. Dervish lowers her arms, drops to her knees and bows her head. Both open fans touch the ground at her sides and stay in her hands as she falls to one side. Let the ponytail and sash settle. Hold the final pose while the [Campaign revive](GameDesign.md#launch-monetization) is available. Death ends an [Arena run](GameDesign.md#46-arena) without a revive.
+
+**Trance animation.** As the first Twin Slash A begins, spread both fans quickly and lift the torso slightly. Let the ponytail and sash tails rise briefly. Blend this gesture into the attack without delaying release. Alternate A and B on successive Trance shots. With Grand Finale learned, incorporate the full turn into the last shot while preserving its forward wave. The turn consumes no additional charge. Transition to Right Slash on the next basic attack at the usual cadence.
+
+**Wind Glide animation.** Keep the shadow on the ground at the player's actual position. Start with a visual lift of 20–30 cm and tune it from the gameplay camera. The lift never changes collisions, ground hazard checks or the [invulnerability window](CoreCombat.md#5-movement-skill).
+
+1. **Takeoff.** Movement starts on input. Dip the knees briefly and sweep both fans down as the body lifts. The ponytail and sash tails rise and trail behind.
+2. **Glide.** Lean slightly into travel with both legs trailing and one knee more bent than the other. Between strikes, extend the arms like wings. Let the ponytail and sash follow direction changes while the upper body can still aim and attack.
+3. **Landing.** Touch down with a soft knee bend. Blend straight into running if moving or the appropriate idle if stationary. Preserve steering and attack cadence throughout.
+
+Plan for two idle poses, six dedicated action clips (Right Slash, Left Slash, Twin Slash A, Twin Slash B, Wind Glide and Crosswind) and the Grand Finale spin variation. For the legs, test KayKit `Running_A` and `Running_B` forward, the selected clip in reverse for retreat, and `Running_Strafe_Left` and `Running_Strafe_Right` for lateral steps. Verify foot contact and fan clearance on the finished model from the gameplay camera, especially during direction changes.
+
+#### 3.8.3 Combat effects
+
+**Approved palette.** Dervish's magic uses silver-white with a thin cyan edge. The crescent waves should look like cuts of compressed wind. Keep the bright silver cutting edge distinct and limit [friendly cyan](GameDesign.md#164-color-language-p1) to a narrow rim. The outfit and physical War Fans stay free of cyan. Check the rim against pale Sunscar sand and Jungle foliage at phone scale.
+
+**Crescent Dance · approved wave design.** Use the [three-panel reference](../art/Dervish/Concept/Crescent-Dance.png) for the shapes of the waves in flight.
+
+- **Right Slash and Left Slash** each launch a slim, translucent crescent with tapered tips. Mirror the curve and the short trailing wisps between strikes. Keep the same width and use only a few silver flecks.
+- **Twin Slash** launches one broader, brighter, symmetrical crescent with two fine inner streaks and a slightly longer trail. Both Twin Slash animations use this same wave, including during Trance.
+
+Check that the visible cutting edge matches the damage area and that overlapping waves leave enemy warnings legible at phone scale.
+
+**Crescent Dance impacts.** Keep these effects brief and sparse so repeated hits during Trance and dense Arena waves leave enemy warnings visible.
+
+| Event | Visual feedback |
+|---|---|
+| Enemy hit | Draw a short silver slash across the enemy with a few white and cyan sparks. Twin Slash adds slightly more sparks. The wave continues if it can still pierce another enemy. |
+| Wall or rock | Break the wave into small energy fragments at the contact point. Scatter them locally and fade them quickly. |
+| Maximum range | Fade the wave smoothly over the end of its path. No burst or impact sparks. |
+
+**Wind Glide · approved effects.** Use the [three-phase reference](../art/Dervish/Concept/Wind-Glide.png) for the wind and protection cues. Keep the body closer to the ground than the centre panel shows. Start with the 20–30 cm visual lift in the [animation plan](#382-animation-plan) and keep the shadow at the player's ground position.
+
+- **Takeoff.** A small silver-white wind ring, a light puff of dust and a few rising wisps accompany the push off. A thin pearl-white outline with a cyan edge traces the body only while [Wind Glide grants invulnerability](CoreCombat.md#5-movement-skill). Remove the outline as soon as protection ends, even if the player is still gliding.
+- **Glide.** Two fine silver-white trails with narrow cyan edges stream from the fan tips and follow the player's turns. Add faint wind near the feet and a few flecks drifting back. Fade the trails quickly so the path looks harmless and enemy warnings stay clear.
+- **Landing.** Let the trails fade as a faint ripple and a few dust particles disperse at the feet. Show Wind Barrier on landing only if Wind rank 3 is unlocked. The reference shows the base glide without that shield.
+
+**Flow and Trance · approved effects.** Use the [three-panel reference](../art/Dervish/Concept/Flow-Trance.png) for the fan glint, wrist effects and Grand Finale ring. Show the Flow bar beneath the cyan health bar. During Trance, show the number of basic attacks remaining on the HUD. Update the count on release, even when the wave misses.
+
+- **Building Flow.** Briefly glint along the fan edges each time a hit grants Flow. Make each pulse a little brighter as the bar fills.
+- **Entering Trance.** Release a small silver-white pulse as the fan edges light up. Let fine strands of energy curl around both hands. The ponytail and sash tails lift briefly with the pulse.
+- **During Trance.** Keep a steady silver glow on the fan edges. Add short trails to hand movements and a few motes around the wrists. Brighten Twin Slash while preserving its shape and width. Keep these cues close to the hands and fans so the longer trails of Wind Glide, the body outline for invulnerability and the Wind Barrier shield remain distinct.
+- **Last Twin Slash.** Without Grand Finale, fade the hand and fan effects quickly. With Flow rank 3, the [360° turn](#382-animation-plan) releases a large expanding ring of silver wind cuts alongside the forward Twin Slash. Break the ring into small fading particles at the edge of its range.
+
+**Crosswind · approved effects.** Use the [three-panel reference](../art/Dervish/Concept/Crosswind.png) for the crossed forearms, the brief X at the target and the third wave at rank 3.
+
+- **Preparation.** As Dervish crosses her forearms at chest height, briefly light the edges of both open fans. Add a small glint where they meet.
+- **Release.** As the fans sweep apart, launch two diagonal silver-white cuts with a thin cyan rim. Give them longer, sharper tips than Crescent Dance and a fine trailing streak each.
+- **Crossing.** Where the waves cross at the target, accent the X with a small flash and a few silver flecks. Let both waves continue along their paths unless blocked by solid cover. Keep the flash local so it never suggests a separate area hit.
+- **Upgrades.** At rank 2, broaden both cuts to match their increased width. At rank 3, keep the wider X and send a third distinct wave straight through its centre.
+
+**Wind Barrier · approved effects.** At Wind rank 3, two streams of wind spiral up from Dervish's feet as she lands from Wind Glide. They form a transparent sphere around her. Use the [three-panel reference](../art/Dervish/Concept/Wind-Barrier.png) for the active shield, a hit it absorbs and the moment it breaks.
+
+- **Active.** Keep the surface almost invisible. Let a few fine silver-white strands with thin cyan edges drift slowly around the sphere. Leave clear space between the shield and the body so it reads separately from the invulnerability outline. Keep the face, clothing and both fans visible.
+- **Hit.** Briefly brighten the point of contact and send a small ripple across the surface. Keep the sphere intact while it has capacity left. A fully absorbed hit causes no flinch.
+- **Break.** When damage exhausts the shield, break the strands apart into small silver particles that quickly disperse.
+- **Expiry.** When the timer runs out, gently fade the strands without a burst.
+
+**Death · approved effects.** Clear active magic on the lethal hit. As Dervish lowers her arms in the [death animation](#382-animation-plan), let a few fine silver-white wisps drift off the fan edges and fade gently in the air. Raise a small puff of dust where she falls to the ground. Keep her body and both open fans visible in the final pose while the Campaign revive is available.
+
+**Shared effects.** Use the same visual feedback as the other heroes for hit reactions, level-ups and Campaign revives.
+
+---
+
+### 3.9 Dervish paths — levels 11 to 30
+
+At level 11, choose one of three paths for free. Each path adds six skills with twenty ranks in total and gives Dervish a distinct appearance. Crescent Dance, Flow, Wind Glide and all three base skills remain available. Skills open at levels 11, 14, 17 and 20.
+
+| Path | Combat identity | What the player does |
+|---|---|---|
+| **Bladedancer** | War Fan mastery | Line up enemies for faster combos, additional energy blades and finishing strikes. |
+| **Sandweaver** | Desert magic and crowd control | Gather enemies and control space with whirlwinds and sustained areas of spirit sand. |
+| **Windwalker** | Evasion and attacks during Wind Glide | Steer through gaps, leave damaging trails and use movement to build Flow or counterattack. |
+
+Sandweaver's magic belongs to the hero and works in every place. Sunscar weather remains cosmetic.
+
+#### 3.9.1 Bladedancer
+
+**Appearance · draft.** The [comparison image](../art/Dervish/Concept/Bladedancer-Draft.png) shows base Dervish on the left and the proposed Bladedancer on the right. Keep the specialization appearance provisional until the owner reviews it immediately before Bladedancer implementation begins.
+
+**Approved skills · 2026-12-20.** Six skills, twenty cumulative ranks. Blade counts below are starting points for playtesting. Tune damage, timing, hit limits, stack limits and Auto thresholds in play.
+
+| Level | Skill | Kind | Ranks | Upgrades in order |
+|---|---|---|---|---|
+| 11 | **Blade Mastery** | Passive | 4 | 1. Increase basic attack damage. 2. Increase attack speed. 3. Let each basic wave hit more enemies. 4. Increase basic wave width and range. |
+| 11 | **Fan of Blades** | Active | 4 | 1. Fire five narrow energy blades in a fan. 2. Fire seven. 3. Each blade can pierce multiple enemies. 4. Fire a second fan at a slight angle to the first. |
+| 14 | **Razor Dance** | Passive | 3 | 1. Each Twin Slash fires an extra blade down the centre, including during Trance. 2. Add two side blades. 3. Increase the extra blades' damage and penetration. Extra blades grant no separate Flow. |
+| 14 | **Dancing Blades** | Active | 3 | 1. Three blades orbit Dervish temporarily, damaging nearby enemies as she moves. 2. Increase to five blades. 3. Increase orbit radius and duration. |
+| 17 | **Perfect Rhythm** | Passive | 3 | 1. Gain one attack speed stack per successful basic attack, regardless of enemies hit. Lose one stack on a complete miss. 2. Raise the stack limit. 3. Gain bonus damage at full stacks. Movement and Wind Glide preserve stacks. Stacks decay out of combat independently of Flow. |
+| 20 | **Thousand Cuts** | Active | 3 | 1. Deliver rapid cuts from multiple angles across a group or concentrate them on a lone boss. 2. Increase cut count and area. 3. Finish with a heavy X-shaped slash. Dervish can move throughout. Exclude invulnerable and untargetable enemies. |
+
+**Auto triggers.** Fan of Blades requires a group or a targetable boss in range. Dancing Blades responds to a nearby threat. Thousand Cuts requires a large group or a vulnerable boss in range. All three support Manual casting. With Crosswind, the path uses four active buttons plus Wind Glide.
+
+**Animation plan.** Adapt Crosswind for Fan of Blades. Use a short summoning gesture for Dancing Blades and a dedicated moving attack sequence for Thousand Cuts. Razor Dance uses Twin Slash with extra blade effects. Blade Mastery and Perfect Rhythm need no separate clips.
+
+**Playtest priorities.** Check whether auto-aim misses make Perfect Rhythm feel unfair. Compare attack speed stacking, Trance uptime and Razor Dance damage against groups and lone bosses. Check that enemy warnings stay visible on a phone when blade effects overlap.
 
 ---
 
 ## 4. Skills — passive, active, auto-cast
 
-Every tree node is one of four kinds.
-
-| Kind | Share | Behaviour |
-|---|---|---|
-| **Passive** | ~45% | Always on. Stat changes and rule changes. |
-| **Active** | ~25% | Grants a skill with a cooldown. **Auto-casts by default.** |
-| **Upgrade** | ~25% | Improves a skill you already own — lower cooldown, more damage, an added effect. Only offered if you own the parent. |
-| **Keystone** | 3 per class | Build-defining, end of a branch, occasionally with a real drawback. |
-
-Upgrade nodes are what make this feel like a *tree* rather than a list: taking **Consecrate** early makes three later nodes meaningful, so an early pick reshapes the whole rest of the run.
-
-**The shares are over a full 27-node class tree, and what ships today is under all of them — deliberately, and flagged rather than quietly true.** Both v1 trees hold **twelve** nodes of the eventual twenty-seven, and across the 24 shipped nodes there are **3 Actives** (Consecrate, Bulwark, Exhume) — **12.5 %** against this table's ~25 % — and **no Keystones at all** against *3 per class*. Neither number is a tuning miss: a v1 tree is the half of a branch a run can actually walk, and the missing Actives are missing for a stated reason rather than for want of authoring. **M5-06b rule 3 ruled on the Gravecaller's own three**: Exhume ships because M5-06a built the verb it needs; **Tether and Rot Nova do not**, because each wants an effect primitive nobody has built, and Rot Nova's trigger reads a `TriggerField.Veilrot` nothing writes until M6-04. **The share becomes measurable — and this row becomes checkable — at M7-04**, which authors all 81 nodes and the three Keystones a class. Until then the table describes the target, not the build.
+Passive skills apply when their conditions hold. Active skills have cooldowns and can be cast by tapping a ready button. The movement skill always has its own control.
 
 ### 4.1 Cooldowns
 
-Every active has a base cooldown, reducible by Upgrade nodes and passives. Cooldown reduction is **multiplicative and floored at 40%** of base — otherwise late-run stacking produces permanently-active everything, which flattens the moment-to-moment loop into a single held note.
+Switching between Auto and Manual preserves the current cooldown. Check the individual skill ranks in [Data/Skills](../Assets/_Project/Data/Skills/) for each cooldown change.
 
 ### 4.2 Auto-cast is the default
 
-**Every active skill auto-casts when off cooldown and its trigger condition is met.** The player does nothing.
-
-This is not a concession to touch controls — it's the correct design for a game whose entire skill expression is positioning (P2). Ten actives on manual buttons would be unplayable on a phone *and* would drown the thing we actually want players thinking about.
-
-Each skill ships with a designer-authored trigger condition so auto-cast feels smart rather than random:
-
-| Skill | Auto-cast trigger |
-|---|---|
-| Sever (radial burst) | ≥3 enemies within 6m |
-| Consecrate (heal zone) | Player HP < 60% |
-| Exhume (raise 3 Wights) | Wight count < half of cap |
-| Bulwark (shield wall) | An enemy projectile is inbound |
-| Rot Nova | Veilrot ≥ 50 **and** ≥4 enemies within 8m |
-
-Conditions are authored per skill, not configured by the player — exposing a condition editor on a phone would be a rules-engine UI, and nobody wants that.
+An active can fire when ready and its authored trigger is met. Triggers vary by hero and path. For example, Hurl looks for enemies in range while Howl checks animal health.
 
 ### 4.3 Auto-cast is a per-skill switch
 
-**Every active skill has an Auto/Manual toggle, defaulting to Auto.** Set it to Manual and it stops auto-casting and takes a button; you cast it yourself. Up to **4 manual slots**, plus the always-present movement skill button.
+All owned active skills remain on the arc, up to six. Tap a ready skill to cast it in either mode. Hold it or use **Pause → Skills** to toggle Auto/Manual. See [Core Combat §6](CoreCombat.md#6-skill-casting--auto-cast-per-skill).
 
-Full spec — slot layout, the management screen, trigger conditions, button sizes — is in [CoreCombat.md §6](CoreCombat.md).
+### 4.4 Pact nodes
 
-The reason this matters: auto-cast is condition-driven, but a skilled player is *intent*-driven. Casting Wane the instant before a Lunger commits is worth far more than casting it because four enemies happened to wander within 8m. Manual should be a real advantage in skilled hands and never a requirement — if playtests show it's mandatory to survive depth, the auto conditions are too dumb and we fix those, not the balance.
-
-Toggles are changeable **any time, including mid-run**, because the tree is in-run: you acquire skills as you go, so managing them has to work during play.
-
-### 4.4 Pact nodes — Veilrot inside the tree
-
-Veilrot survives the merge, and gets better for it. When a level-up offers its 3 nodes, **one may be a Pact variant** — visually distinct (violet, corrupted), roughly **1.8× stronger** than the equivalent clean node, and granting **+10 to +20 Veilrot**.
-
-Pacts are not a branch. Any node in any branch can appear in its corrupted form, so the temptation is continuous rather than a decision you make once at the start. That keeps [GameDesign.md §10](GameDesign.md) load-bearing every single level-up.
-
----
+Pacts belong to the original Descent design. Both campaign places disable Veilrot and the random offers used for Pacts.
 
 ## 5. Tree structure
 
-Identical skeleton for every class, so the UI is built once and content varies.
+Each launch hero has three base skill icons with three ranks each. Each rank costs one point and requires the previous rank in that branch. Players can spend points across branches in any order. The nine points earned from levels 2 to 10 cover all nine base ranks. Each specialization adds six skills with twenty ranks in total. Level 30 supplies all 29 points.
 
-```
-        BRANCH A            BRANCH B            BRANCH C
-  T1  ┌─◇ ◇─┐             ┌─◇ ◇─┐             ┌─◇ ◇─┐
-  T2  ├─◇ ◇─┤             ├─◇ ◇─┤             ├─◇ ◇─┤      ◇ = node
-  T3  ├─◇ ◇─┤             ├─◇ ◇─┤             ├─◇ ◇─┤      ★ = keystone
-  T4  ├─◇ ◇─┤             ├─◇ ◇─┤             ├─◇ ◇─┤
-  T5  └──★──┘             └──★──┘             └──★──┘
-```
+The tree groups each branch under one icon. Ranger upgrades Quick Draw, Volley and Fleet Foot. Beastmaster's Axe, Beast and Wild branches give individual ranks distinct names and effects. The [Dervish base tree](#381-base-skills--levels-2-to-10) follows the same three-icon layout.
 
-**Two nodes a tier, four tiers, then the Keystone alone: 9 a branch, 27 a class.** The earlier drawing here
-showed eight tiers of one node, which is 24 — it disagreed with the *Total nodes* row directly beneath it
-for two milestones. Corrected at M3-15 against the shape ruled at
-M3-00a and shipped by M3-02a rule 7, which is what `SkillTreeSpec` has
-enforced since it was written. **M3's v1 tree is a subset of this, not a different shape**: three branches ×
-two tiers × two nodes = twelve, no Keystones (M3-12c).
+### 5.1 Levelling and the tree screen
 
-| Rule | Value |
-|---|---|
-| Branches | 3 per class |
-| Nodes per branch | **9 (8 + 1 Keystone)** — four tiers of two, then the Keystone alone |
-| **Total nodes** | **27** |
-| Cost | 1 level = 1 node. No point economy, no partial saving. |
-| Branch gating | Tier *N* requires *N−1* nodes already taken in that branch |
-| Keystone | Requires all **8** preceding nodes in its branch |
-
-**A deep run reaches roughly level 42 by stage 30 and level 50 by stage 35** — measured at
-M3-15, not estimated. So a deep run **completes** the tree
-(27 picks, filled around stage 21) and spends everything after that on Overflow; a stage-15 run gets
-twenty picks, which is about three-quarters of it. Reaching a Keystone requires committing **9** of your
-picks to one branch — expensive enough to be a real decision, and reachable in any run that gets past
-stage 8.
-
-**This paragraph used to say "roughly level 30" and "8 of your ~30 picks", and both were wrong** — the
-first by twelve levels, the second by the same off-by-one as the table above. The design consequence is
-worth stating rather than quietly fixing: **the tree is not the scarce thing a deep run is choosing
-between.** Overflow is where more than half a stage-30 run's power comes from, so *"a great run nearly
-completes the tree"* stopped being true some time before anyone noticed. Whether that is the right shape is
-[§8](#8-open-questions)'s fourth open question, and M7-04 is the task that can move it.
-
-### 5.1 Levelling: banked points, and the tree screen
-
-**In the Jungle (a mode with `HasFreePick`), a level banks a point and play goes on.** A green count on the level star shows the points unspent, and a "LEVEL UP!" toast marks the moment without stopping anything. Tapping the star — or View Tree in the pause menu — **pauses and opens the tree as a grid** (a column per branch, tier 1 at the bottom). A banked point takes **any available node**; the screen stays open until the player closes it, and closing returns to play (from the star) or to the pause menu (from the menu). **Overflow comes only once nothing is open to spend on**: a full tree's leftover points settle into Overflow as before.
-
-Free-pick is a tree of 3 × 3, so it ships for the Ranger alone. **Pacts, Reroll, Banish and the half-tree splash are off while free** — switched off, not removed — because each of them acts on the random-three offer, which a free run does not make.
-
-#### Descent, until its classes are reshaped
-
-Descent keeps the older flow, because its classes have 12-node trees not yet reshaped into 3 × 3, and class select offers the Ranger alone. Levelling there pauses the game and offers **3 nodes drawn at random from everything currently available** (prerequisites met, not yet taken). Tap to take.
-
-Random-from-available rather than free-pick-anything, because:
-
-- It's fast — the pacing budget for a mid-combat interruption on a phone is a couple of seconds, not a planning session
-- It preserves run-to-run variety, which is the entire point of a roguelite
-- It makes Upgrade nodes exciting rather than automatic
-
-But **a "View Tree" toggle on the level-up screen** shows the full tree with your path highlighted, for players who want to plan. Opt-in, so it never slows down anyone who doesn't care. The tree is also viewable any time from pause (read-only in a mode without free-pick).
-
-| Sanctum service | Cost | Effect |
-|---|---|---|
-| **Reroll** | 25 Essence | Reroll your next level-up offer (doubles per use) |
-| **Banish** | 40 Essence | Permanently remove a node from this run's offers |
-| **Heal** 30 HP | 40 Essence | |
-| **Cleanse** 15 Veilrot | 60 Essence | |
-
-The Sanctum ([GameDesign.md §13](GameDesign.md)) is now **a shop, not a second upgrade screen.** One progression moment (level-up), one economy moment (Sanctum). Clean separation, no overlap.
+Each level banks one point while combat continues. Tap the level star or choose **Pause → View Tree** to freeze combat, inspect prerequisites and spend points on available nodes. Closing the tree returns to the previous screen. Campaign and Arena use free selection. Reroll, Banish and random three-card offers are outside this flow.
 
 ### 5.2 Levelling curve
 
-XP comes from kills, auto-collected. Levels should arrive fast early and slow deep, so the build takes shape quickly and then matures.
+[CampaignXpProfile](../Assets/_Project/Core/Content/CampaignXpProfile.cs) defines the shared stage budgets. [XpCurve](../Assets/_Project/Core/Content/XpCurve.cs) charges `20 + 5.5 × N^1.4` XP to advance from level N−1 to N, starting at N = 2. Campaign progression caps at level 30. Test Start at stage 25 supplies a full budget of 29 points. Arena has [separate pacing targets](GameDesign.md#46-arena) and the same cap.
 
-```
-XP to reach level N  ≈  20 + 12·N^1.4
-```
+### 5.3 Balance
 
-| Around stage | Expected level | Level roughly every |
-|---|---|---|
-| 1–5 | 1–8 | 25–35 s |
-| 10 | ~14 | 45 s |
-| 20 | **~27** | 65 s |
-| 35 | **~50** | 90 s |
+Check the same hero and path in both campaigns. Test late encounters with empty Relic slots. In Arena, the challenge continues after the full build, with no automatic Overflow bonuses.
 
-**These are measured, not intended** — corrected at M3-15 by
-running the shipped `XpCurve` against `Descent.asset`'s threat budget at the real `ToReach(Level + 1)`
-threshold. The exponent **stays at 1.4** and the table moved to meet it, which is the reverse of what the
-ROADMAP's parking lot expected: at stages 5 and 10 — the two depths M3-00d's checklist actually tests —
-1.4 was already right (**L8** and **L14** against *1–8* and *~13*). It is stages 20 and 35 where the
-original table was wishful. **Retuning to ≈1.6 was examined and rejected**, because it pushes a stage-15
-Husk from **4 hits to 5** — still inside [GD §12.4](GameDesign.md)'s band, but sitting on its ceiling
-with no headroom until M7-04 authors all twenty-seven nodes.
+If Dervish outperforms Ranger and Beastmaster, compare all three against the intended encounter difficulty. Strengthening the other heroes is an option if they fall short. Decide on adjustments after playtesting.
 
-**The tree fills at stage 9** on a twelve-node v1 tree (level 13), and at **stage 21** on a full 27-node one.
-Everything past that is Overflow, which by stage 30 is **29 levels** and more than half the damage a run has
-gained — the reason M3's ledger row 1 closes at 5 hits, and the
-thing M7-04 shifts back.
+### 5.4 Specialization and Continue
 
-Past the point where the tree is full, further levels grant **Overflow**: +2% damage and +2% max HP each, forever. Small, uncapped, and just enough that levelling never stops meaning something in an endless mode.
+The level 10 preview stays locked. At 11 a path choice costs no point and does not require the base tree to be complete. Purchased path ranks identify the path on Continue. A checkpoint with no purchased path rank can reopen the choice. A fresh run starts with a fresh tree.
 
-### 5.3 The balance rule that keeps this honest
-
-> **The tree must never outrun the threat budget.**
-
-Enemy scaling is quadratic ([GameDesign.md §12.1](GameDesign.md)); tree power must stay roughly linear so the curves cross and the run ends. If a full tree makes a player unkillable, the mode has no failure state and the entire difficulty design is decorative.
-
-Tune so that a **well-built level-30 character dies somewhere in stages 35–50**, matching the death horizon in §12.5.
-
-### 5.4 The second class
-
-Halfway through the tree, the run picks up a second discipline.
-
-> **When half your tree is taken, choose one branch of a second unlocked class.** You keep everything you already have; what changes is the pool the level-up draws from.
-
-| Rule | Value |
-|---|---|
-| **When** | The level-up at which **half the tree's nodes** are taken — level 7 against v1's twelve, level ~15 against the full twenty-seven |
-| **What you choose** | A second **unlocked** class, then **one of its three branches** |
-| **What you gain** | That branch's nodes enter your offer pool, gated by the same tier rule (§5) |
-| **What you do not gain** | Its weapon, its movement skill, its signature passive, its Veilrot relationship — **and its Keystone** |
-| **Reversible** | No. Locked for the run. |
-| **If you have unlocked nothing** | The moment does not happen. A player holding only the Oathbound never sees this screen. |
-
-**A fraction, not a fixed level, and the reason is arithmetic.** A twelve-node tree fills at level 13 and a twenty-seven-node one at level 28 (§5.2), so any constant is wrong at one of the two scales — "level 10" would land three picks from the end of the v1 tree and barely a third of the way into the full one. Half the tree is the same beat at every content size, which means **the moment can be playtested at v1 and still be correct at eighty-one nodes.**
-
-**One branch, not the whole tree, because of the pick budget.** A deep run is about 30 levels against 27 nodes, which is what makes §5's *"a great run nearly completes the tree"* true. A second *full* tree would put 54 nodes in front of 30 picks and turn near-completion into a third of two trees. One branch minus its Keystone is 7, so a deep run chooses among **34** — still nearly completable, now with a real question about where the last picks go.
-
-**No Keystone from the second class.** A Keystone is the most build-defining node a class has, and a splashed one would speak louder than the primary it is bolted to. It is also frequently nonsense on its face: **Rot Bloom** (§3.2) rewrites a Veilrot relationship the Oathbound does not have.
-
-**The choice is mandatory.** An offer you may decline is an offer most players decline, and the point of the beat is that the run visibly becomes something. There is no "stay pure" option and no compensating bonus for refusing one.
-
-**It costs no new content, and that is the whole argument for it.** Three classes give **18 pairings** — primary × second class × branch — out of nodes that had to exist anyway. That is the cheapest variety in the game, and it is why this is worth building before a fourth class rather than after one.
-
----
 
 ## 6. Meta-progression
 
-Everything permanent now does exactly one job: **unlock classes.**
+[Game Design §14.2](GameDesign.md#142-hero-unlocks) defines permanent hero unlocks. The in-run specialization belongs to the current build only.
 
-| Class | Shard cost | — or — Achievement |
-|---|---|---|
-| **Oathbound** | Free | Default |
-| **Gravecaller** | 2,000 | Kill the Choirmother (stage 10) |
-| **Emberwright** | 3,500 | Reach stage 20 |
+Each hero has a saved [Relic loadout](GameDesign.md#143-relics) with three slots and room for at most one hero-specific Relic. Before implementation, review each effect with the owner, including how it interacts with the hero's base skills and specialization paths. Individual effects are still open.
 
-```
-Shards = 10·(deepest stage) + 50·(bosses killed) + 25·(new archetype first encountered)
-```
+## 7. Heroes screen
 
-Two paths to every class — **pay, or prove.** Grinders and skilled players both get there and neither route is the "wrong" one.
-
-**An unlock is worth more than a class.** §5.4's second-class pick draws only from what you own, so the Gravecaller arrives as three new mid-run branches for the Oathbound *and* three Oathbound branches for itself — **six new pairings for one purchase**, on top of the class. The second unlock is worth more than the first for the same reason, which is the right shape for a store and the right shape for an achievement.
-
-**There is no permanent power progression.** No meta stats, no permanent upgrades, no account level. Every run starts from the same baseline, and the only thing that carries across runs is *which classes you can pick* and what you personally have learned. This is a deliberate stance: it keeps leaderboards meaningful, keeps difficulty tuning tractable against a fixed baseline, and means a returning player is never behind.
-
-If retention data later demands a permanent layer, add it as **cosmetics and classes**, not power.
-
----
-
-## 7. Scope
-
-Meta-progression is **class unlocks only**: no respec, no Anchors, no separate card pool (all cut with v0.1). V1 scopes three classes at 27 tree nodes each, ~81 content units.
-
-The Oathbound first and completely, then the Gravecaller, the Emberwright and the Ranger. The current build ships **the Ranger alone** in class select; the other three are switched off, not removed.
-
----
+Show skills, specialization paths and the unlock condition for each hero, including locked heroes. A playable trial is outside launch scope.
 
 ## 8. Open questions
 
-1. ~~**Do Wights count against the enemy concurrency cap?**~~ **Answered: no.** Wights live in `MinionSystem`, a separate pool capped at 8, outside `EnemyRegistry`. A device-tiered compensating buff waits until device tiers exist.
-2. ~~**Does levelling pause the game?**~~ **Answered (2026-09-29):** a level banks a point and play goes on; the tree screen pauses (§5.1).
-3. **Should the level-up offer guarantee variety?** e.g. never 3 nodes from the same branch, or always ≥1 Active if you own fewer than 2. Probably yes, with soft weighting — pure random produces genuinely dead offers, and a dead offer at level 12 costs a run.
-4. **Is Overflow (§5.2) enough for very deep runs?** A player at level 45 with a full tree is gaining +2%/level against quadratic enemy scaling. That's intentionally a losing race, but it needs playtesting to confirm it feels like a heroic last stand rather than a slow suffocation.
-5. **Does the Archon mirror the class?** ([GameDesign.md §9.2](GameDesign.md)) The stage-20 boss reflects your Pacts. Against a Gravecaller it should raise *your own Wights* against you. Excellent fight, three times the boss scripting.
-
----
+The [Dervish](#38-dervish) still needs a final name, skills and ranks for [Sandweaver and Windwalker](#39-dervish-paths--levels-11-to-30), and specialization appearances and effects. The [base combat effects](#383-combat-effects) are approved. Review the three exclusive Relics for each hero together with the universal set before implementing the [Relic system](GameDesign.md#143-relics).

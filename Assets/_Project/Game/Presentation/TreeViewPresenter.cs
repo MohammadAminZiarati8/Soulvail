@@ -609,7 +609,7 @@ namespace Soulvail.Game.Presentation
             WritePoints(points);
 
             // Before Arrange, which reads the block's size.
-            bool ranked = tree != null && _catalog.Character(state.CharacterId).PathOpensAtLevel > 0;
+            bool ranked = tree != null && UsesRankedLayout(tree, state);
             PlaceChrome(ranked);
 
             if (_emptyLabel != null)
@@ -819,7 +819,7 @@ namespace Soulvail.Game.Presentation
             SkillBranchSpec branch;
             if (tree.TryLocate(_selected, out int index, out int tier))
             {
-                if (_catalog.Character(state.CharacterId).PathOpensAtLevel == 0)
+                if (!UsesRankedLayout(tree, state))
                     return _selected;
                 if (tier != 1)
                     return default;
@@ -834,17 +834,12 @@ namespace Soulvail.Game.Presentation
                 branch = path.Skills[skill].Ranks;
             }
 
-            int taken = RanksTaken(state, branch);
+            int taken = branch.RanksTaken(state);
             return taken < branch.TierCount ? branch.Tier(taken + 1)[0] : default;
         }
 
-        private int RanksTaken(RunState state, SkillBranchSpec skill)
-        {
-            int taken = 0;
-            while (taken < skill.TierCount && StateOf(state, skill.Tier(taken + 1)[0]) == NodeState.Taken)
-                taken++;
-            return taken;
-        }
+        private static bool UsesRankedLayout(SkillTreeSpec tree, RunState state) =>
+            tree.HasRankedRoots() || state.Character.PathOpensAtLevel > 0;
 
         private void DrawRanked(RunState state, SkillTreeSpec tree)
         {
@@ -857,7 +852,7 @@ namespace Soulvail.Game.Presentation
                 _skills.Add(branch);
                 _skillLevels.Add(1);
             }
-            bool choosing = state.PathId == default;
+            bool choosing = state.PathId == default && state.Character.PathIds.Count > 0;
             ContentId pathId = choosing ? _previewPath : state.PathId;
             PathSpec path = pathId == default ? null : _catalog.Path(pathId);
             if (path != null)
@@ -896,7 +891,7 @@ namespace Soulvail.Game.Presentation
             for (int i = 0; i < _skills.Count; i++)
             {
                 SkillBranchSpec skill = _skills[i];
-                int taken = RanksTaken(state, skill);
+                int taken = skill.RanksTaken(state);
                 bool max = taken == skill.TierCount;
                 ContentId next = max ? default : skill.Tier(taken + 1)[0];
                 bool pathSkill = i >= tree.Branches.Count;
@@ -915,15 +910,17 @@ namespace Soulvail.Game.Presentation
                 SkillSpec current = taken == 0 ? null : _catalog.Skill(skill.Tier(taken)[0]);
                 SkillSpec upcoming = max ? null : _catalog.Skill(next);
                 // Path upgrades share the root's identity. Base tiers can be distinct skills.
-                SkillSpec pathRoot = pathSkill ? first : null;
-                bool active = (pathRoot ?? upcoming ?? current).Kind == SkillKind.Active || first.Id == volley;
+                bool groupedBase = !pathSkill && tree.HasRankedRoots();
+                SkillSpec identity = pathSkill || groupedBase ? first : upcoming ?? current;
+                bool active = identity.Kind == SkillKind.Active || first.Id == volley;
                 int gate = state.Level < _skillLevels[i] ? _skillLevels[i] : 0;
                 RankAction action = !state.IsFreePick ? RankAction.ReadOnly
                     : preview ? RankAction.Preview
                     : max ? RankAction.Max
                     : status != NodeState.Available ? RankAction.Locked
                     : canLearn ? RankAction.Learn : RankAction.NoPoints;
-                _card.ShowRanked(pathRoot, current, upcoming, active, taken, skill.TierCount, action, gate, _localizer, px);
+                _card.ShowRanked(groupedBase ? skill.NameKey : identity.NameKey, !pathSkill,
+                    current, upcoming, active, taken, skill.TierCount, action, gate, _localizer, px);
             }
             if (!found)
             {
@@ -1198,9 +1195,10 @@ namespace Soulvail.Game.Presentation
 
                 float bottom = _compact ? margin + ((ranked ? 12f : CompactBottomDp) * px) : inset;
                 float cardHeight = (_compact ? TreeDetailCard.CompactHeightDp : TreeDetailCard.HeightDp) * px;
-                // After choice the list is gone. Give longer current/next effects room for
-                // four lines at 360 dp and six at 540 dp, keeping the grid stable between taps.
-                if (ranked && _displayedRun.PathId != default)
+                // A single row leaves room for both ranks even in a 320 dp safe area.
+                if (ranked && _displayedRun.Character.PathIds.Count == 0)
+                    cardHeight += Mathf.Clamp(safeHeight - 288f * px, 0f, 48f * px);
+                else if (ranked && _displayedRun.PathId != default)
                     cardHeight += Mathf.Clamp((safeHeight - 300f * px) * .2f, 0f, 40f * px);
                 float above = _compact
                     ? bottom + cardHeight + ((ranked ? PieceGapDp : CompactGapDp) * px)

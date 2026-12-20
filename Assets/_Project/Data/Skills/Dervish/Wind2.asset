@@ -22,7 +22,7 @@ MonoBehaviour:
   _trigger: []
   _onCast: []
   _parent: {fileID: 11400000, guid: 4c85504897e641dfbd00b6817c3a884d, type: 2}
-  _icon: {fileID: 0}
+  _icon: {fileID: 21300000, guid: d1784231bfff4b6495d6ef6329061ad4, type: 3}
   _hasPact: 0
   _pactEffects: []
   _pactVeilrot: 15

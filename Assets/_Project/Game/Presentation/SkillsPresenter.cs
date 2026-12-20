@@ -494,8 +494,15 @@ namespace Soulvail.Game.Presentation
         }
 
         // Keep the root as the toggle and cooldown identity at every rank.
-        private string BondRank(RunState state, ContentId id)
+        private string SkillRank(RunState state, ContentId id)
         {
+            if (_catalog.TryGetTreeFor(state.CharacterId, out var tree) && tree.HasRankedRoots()
+                && tree.TryLocate(id, out int root, out _))
+            {
+                var baseSkill = tree.Branches[root];
+                return _localizer.Format(new LocKey("ui.tree.path.rank"), baseSkill.RanksTaken(state), baseSkill.TierCount);
+            }
+
             if (state.PathId == default || !_catalog.TryGetPath(state.PathId, out var path)
                 || !path.TryLocate(id, out int index, out _)
                 || _catalog.Skill(id).Active.Trigger.Clauses[0].Bond == BondTrigger.None)
@@ -551,7 +558,7 @@ namespace Soulvail.Game.Presentation
                     SlotOf(state, id),
                     _localizer,
                     OnRowSwitched,
-                    _icons, BondRank(state, id));
+                    _icons, SkillRank(state, id));
             }
 
             Layout();
@@ -616,7 +623,7 @@ namespace Soulvail.Game.Presentation
                     isAuto: false,
                     slot,
                     _localizer,
-                    OnPromptRowSwitched, _icons, BondRank(state, occupant));
+                    OnPromptRowSwitched, _icons, SkillRank(state, occupant));
             }
 
             _prompt.SetActive(true);

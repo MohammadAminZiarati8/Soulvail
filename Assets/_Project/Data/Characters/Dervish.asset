@@ -97,7 +97,7 @@ MonoBehaviour:
   _volleyProjectile: {fileID: 0}
   _volleyNode: {fileID: 0}
   _emblem: {fileID: 0}
-  _spaceIcon: {fileID: 0}
+  _spaceIcon: {fileID: 21300000, guid: 781b3907f20b4da381a3c1395f2f7b91, type: 3}
   _spaceNameKey: character.dervish.space.name
   _spaceDescriptionKey: character.dervish.space.description
   _portrait: {fileID: 0}

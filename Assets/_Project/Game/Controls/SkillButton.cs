@@ -2,6 +2,7 @@ using System;
 using Soulvail.Core.Content;
 using Soulvail.Core.Ports;
 using Soulvail.Core.Run;
+using Soulvail.Game.Authoring;
 using Soulvail.Game.Presentation;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -92,6 +93,7 @@ namespace Soulvail.Game.Controls
         [SerializeField] private Vector2 _marginDp = new Vector2(96f, 96f);
 
         private IRunSession _session;
+        private CharacterLookBook _looks;
         private Sprite _rollIcon;
         private Image[] _chargePips;
         private int _shownCapacity = 1;
@@ -115,9 +117,10 @@ namespace Soulvail.Game.Controls
         /// </param>
         /// <exception cref="ArgumentNullException"><paramref name="session"/> is null.</exception>
         [Inject]
-        public void Construct(IRunSession session)
+        public void Construct(IRunSession session, CharacterLookBook looks = null)
         {
             _session = session ?? throw new ArgumentNullException(nameof(session));
+            _looks = looks;
         }
 
         /// <summary>Rule 3: displays RollButton_Pressed on pointer down.</summary>
@@ -253,8 +256,12 @@ namespace Soulvail.Game.Controls
             MovementSkillKind kind = state?.Character.MovementSkill.Kind ?? MovementSkillKind.None;
             if (_icon != null)
             {
-                Sprite icon = kind == MovementSkillKind.Swap && state.RidePhase != Core.Ai.RidePhase.Mounted
-                    && _swapIcon != null ? _swapIcon : _rollIcon;
+                Sprite icon = kind switch
+                {
+                    MovementSkillKind.WindGlide => _looks?.For(state.CharacterId).SpaceIcon ?? _rollIcon,
+                    MovementSkillKind.Swap when state.RidePhase != Core.Ai.RidePhase.Mounted && _swapIcon != null => _swapIcon,
+                    _ => _rollIcon,
+                };
                 if (_icon.sprite != icon)
                 {
                     _icon.sprite = icon;

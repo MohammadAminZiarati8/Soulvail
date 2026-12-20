@@ -193,7 +193,7 @@ namespace Soulvail.Game.Presentation
             float caption = 18f * px;
             float minPitch = 56f * px;
             bool stackedHeading = chosen != null && height >= _rowCount * minPitch + caption + 54f * px;
-            bool split = !stackedHeading && width >= 480f * px && height >= 112f * px;
+            bool split = (cards != null || chosen != null) && !stackedHeading && width >= 480f * px && height >= 112f * px;
             float left = split ? Mathf.Min(width * 0.55f, width - 244f * px) : width - pad;
             float divider = split ? left + pad : 0f;
             float header = 0f;

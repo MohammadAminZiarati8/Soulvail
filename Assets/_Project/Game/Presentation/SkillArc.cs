@@ -165,7 +165,8 @@ namespace Soulvail.Game.Presentation
             if (_catalog.TryGetTreeFor(state.CharacterId, out SkillTreeSpec tree))
             {
                 // Reserve the inactive path templates at run start, before a mid-wave choice.
-                while (_pool.Count < tree.NodeCount + PathSpec.MaxSkills)
+                int roots = tree.HasRankedRoots() ? tree.Branches.Count : tree.NodeCount;
+                while (_pool.Count < roots + PathSpec.MaxSkills)
                     _pool.Add(Instantiate(_template, transform));
 
                 // Volley is authored as a shot-driven passive, but occupies the first active circle.
@@ -176,7 +177,8 @@ namespace Soulvail.Game.Presentation
 
                 foreach (SkillBranchSpec branch in tree.Branches)
                 {
-                    for (int tier = 1; tier <= branch.TierCount; tier++)
+                    int tiers = tree.HasRankedRoots() ? 1 : branch.TierCount;
+                    for (int tier = 1; tier <= tiers; tier++)
                     {
                         foreach (ContentId id in branch.Tier(tier))
                         {

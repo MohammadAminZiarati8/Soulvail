@@ -259,7 +259,7 @@ namespace Soulvail.Game.Presentation
 
         // The icon and pips remain in the row. Only the comparison scrolls, so the name,
         // rank and action stay in view when a translation needs more than three lines.
-        internal void ShowRanked(SkillSpec pathRoot, SkillSpec current, SkillSpec next, bool active,
+        internal void ShowRanked(LocKey title, bool showRankNames, SkillSpec current, SkillSpec next, bool active,
             int rank, int total, RankAction action, int gate, ILocalizer loc, float px)
         {
             if (_effects == null)
@@ -281,14 +281,14 @@ namespace Soulvail.Game.Presentation
             SetActive(_kind, true);
             SetActive(_effects.Content.parent, true);
             SetActive(_description, true);
-            _title.text = loc.Get((pathRoot ?? next ?? current).NameKey);
+            _title.text = loc.Get(title);
             _level.text = loc.Format(new LocKey("ui.tree.path.rank"), rank, total);
             _kind.text = loc.Get(active ? new LocKey("ui.tree.active") : new LocKey("ui.tree.passive"));
             _kind.color = active ? Palette.Player : Palette.HudCaption;
 
-            string Effect(SkillSpec skill) => pathRoot != null
-                ? loc.Get(skill.DescriptionKey)
-                : $"{loc.Get(skill.NameKey)} — {loc.Get(skill.DescriptionKey)}";
+            string Effect(SkillSpec skill) => showRankNames
+                ? $"{loc.Get(skill.NameKey)} — {loc.Get(skill.DescriptionKey)}"
+                : loc.Get(skill.DescriptionKey);
 
             string learned = current == null ? loc.Get(new LocKey("ui.tree.unlearned")) : Effect(current);
             _description.text = $"{loc.Get(new LocKey("ui.tree.current"))}: {learned}";

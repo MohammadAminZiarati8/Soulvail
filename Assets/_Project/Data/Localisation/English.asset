@@ -939,11 +939,11 @@ MonoBehaviour:
   - _key: skill.dervish.crosswind-2.name
     _text: Crosswind 2
   - _key: skill.dervish.crosswind-2.description
-    _text: Each wave grows from 1.5 m to 2.5 m wide and deals 200% weapon damage.
+    _text: Both waves widen from 1.5 m to 2.5 m and deal 200% weapon damage each. Cooldown 8 s.
   - _key: skill.dervish.crosswind-3.name
     _text: Crosswind 3
   - _key: skill.dervish.crosswind-3.description
-    _text: Add a straight centre wave. Cooldown drops from 8 s to 6 s.
+    _text: Add a straight centre wave. All three are 2.5 m wide and deal 200% weapon damage each. Cooldown drops from 8 s to 6 s.
   - _key: skill.dervish.flow.name
     _text: Inner Rhythm
   - _key: skill.dervish.flow.description

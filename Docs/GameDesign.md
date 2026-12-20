@@ -1,23 +1,20 @@
 # Soulvail — Game Design Document
 
-**Version:** 0.2 (founding draft, mobile-first)
-**Date:** 2026-09-06
-**Engine:** Unity 6.3 (`6000.3.23f1`), Universal Render Pipeline 17.3, Input System 1.20
-**Target platform:** **Android** (phone-first, portrait). PC is a possible later port, not a design constraint.
-**Perspective:** Top-down twin-stick — *decided*
-**Companion docs:** [Characters.md](Characters.md) — classes, skills, in-run trees · [CoreCombat.md](CoreCombat.md) — movement, targeting, attack, skill casting (build spec)
-**Mode:** V1 ships one mode, **Descent** (endless). More modes later — see §4.5.
-**Status:** Vision agreed. Numbers below are *starting values to be tuned*, not laws.
+**Google Play 1.0** · Android · Landscape in either orientation · Top-down with automatic aim
+
+- [Launch decisions and pending work](#google-play-10) · [Playable build](../README.md)
+- [Campaign and Arena](#45-modes) · [Hero unlocks](#142-hero-unlocks) · [Relics](#143-relics) · [Economy](#15-economy-summary)
+- [Characters and skills](Characters.md) · [Core combat](CoreCombat.md)
+
+This document records design decisions through 2026-12-19. Descent sections cover earlier systems retained in the project. Verify current tuning against the [content assets](../Assets/_Project/Data/).
 
 ---
 
 ## 1. One-paragraph pitch
 
-**Soulvail** is a fast, arena-based 3D action roguelite for Android. You pick a Vailkeeper — a paladin, a necromancer, a burning zealot — and descend through an endless, ordered sequence of stages inside a collapsing afterlife. Each stage is a sealed arena: kill everything, a gate opens, you descend. Kills level you up, and every level lets you take a skill from your class's tree — passives, auras, and actives that cast themselves while you concentrate on staying alive. Every fifth stage is a boss. Every stage is harder than the last — forever, until you die.
+**Soulvail** is a 3D action roguelite for Android. Choose a hero, dodge attacks and spend skill points to shape your build during each run. In Campaign, fight through Jungle and The Sunscar to unlock new heroes. In Arena, see how many waves you can survive with each hero.
 
-Your weapon fires itself; **your thumb is for surviving**. The twist is **Veilrot**: the strongest version of every skill is its corrupted one, and every corrupted pick brings the Veil closer. Push too far and it claims you mid-run — which is either how you die, or the most powerful thing that can happen to you.
-
-Runs are short (8–20 minutes), deaths are frequent and total, and the question the game keeps asking is: *how much of yourself will you spend to see the next floor?*
+Ranger and Beastmaster stop to fire their basic weapons. [Dervish](Characters.md#38-dervish) can attack on the move from level 1. Movement, timing and skill selection shape each fight. A specialization can change that rhythm, as Running Shot does for Ranger.
 
 ---
 
@@ -30,13 +27,13 @@ Every decision below should be traceable to one of these five. If a feature serv
 | **P1** | **Readable at a glance** | On a 6-inch screen with a thumb covering the corner, the player must always know what is about to hurt them. One reserved color for danger, clear silhouettes, telegraphs before every hit. |
 | **P2** | **Movement is the answer** | Aiming is automatic. Positioning, dashing, and timing are the *entire* skill expression. Enemies exist to constrain space. |
 | **P3** | **Escalation you can feel** | Difficulty rises through *new behaviour and new pressure*, not bigger health bars. The player should be able to name why stage 20 is harder than stage 10. |
-| **P4** | **Meaningful, risky choices** | Every Sanctum offer should be a real decision with a downside. Power that costs nothing is not interesting. |
-| **P5** | **Respect the phone** | One thumb should be enough. A run survives an incoming call. A 20-minute session doesn't cook the device or drain 20% of the battery. |
+| **P4** | **Meaningful choices** | Specializations change the rhythm of a fight. Relics let players experiment with different builds before a run. |
+| **P5** | **Respect the phone** | Keep controls reachable in landscape, let players pause and preserve campaign checkpoints across interruptions. |
 
 ### Anti-pillars (things we are explicitly not doing)
 
 - **No bullet sponges.** HP scaling is the last lever we pull, never the first. (See §12.)
-- **No inventory management.** Upgrades are automatic and permanent for the run. No equipment screens, no stat comparison UI.
+- **Keep inventory management out of combat.** Pick Relics before a run and spend skill points in the paused tree.
 - **No cheap deaths.** Every death should be traceable to a mistake the player can name. No off-screen damage, no unavoidable hits.
 - **No filler length.** We do not lengthen runs to lengthen playtime.
 - **No precision-dependent input.** Nothing may require an accurate tap on a moving target smaller than a thumb.
@@ -59,19 +56,13 @@ You are not a hero. You are a maintenance worker with a gun made of grief.
 
 Melancholy, not grimdark. Bone-white and ash, lit by the cyan of your own soul-fire. The enemies are not evil — they are stuck. The bosses were Vailkeepers before you, further gone. Text is sparse: item descriptions, a line from a boss when it dies, nothing more. **No cutscenes, no dialogue trees, no lore dumps** — nobody reads paragraphs on a phone.
 
-### Biomes (the layers)
+### Campaign places
 
-| Stages | Layer | Visual identity | Mechanical identity |
-|--------|-------|-----------------|---------------------|
-| 1–10 | **The Ashen Reach** | Grey dunes, broken pillars, falling ash | Open arenas, few hazards. The teaching floor. |
-| 11–20 | **The Drowned Choir** | Flooded cathedral, shin-deep water, distant singing | Water slows movement; sound-based telegraphs |
-| 21–30 | **The Bone Orchard** | White tree-forms, dense cover, red sky | Sightline-breaking cover; ambush enemies |
-| 31–40 | **The Static Halls** | Fractured geometry, glitching light | Moving/vanishing floor, teleport enemies |
-| 41+ | **The Abyss** | Void with fragments of prior layers | Biomes recombine; escalating global modifiers |
+Choose a place in **Places**. Jungle opens first. Defeating the Apex in Jungle stage 30 opens The Sunscar. Each campaign uses its own enemy roster, arenas and bosses. See [§4.5](#45-modes) for the distinction between campaign stages and Arena waves.
 
-Biome changes every 10 stages. Beyond 40 the Abyss loops previous layers with stacking **Ordeals** (§13.4).
+### Jungle (place 1)
 
-**Places (owner's ruling, 2026-10-15; supersedes the layers above for the shipped build).** The player picks a *place*, and each place is a finite mode that ends on a boss kill (the Jungle: stage 30, a Warden stage). **Every place opens when the one before it is finished** — its final stage cleared. The first place is open from the start. Descent stays in the catalog but unlisted.
+The campaign moves from frogs, pitcher plants and panthers to shielded Mossguards, shamans and late variants. The clearing hosts the first boss, Old Croaker. The Apex closes the campaign. See [Jungle content](../Assets/_Project/Data/Modes/Jungle.asset) for the authored waves.
 
 ### The Sunscar (place 2)
 
@@ -80,41 +71,61 @@ The second place (owner, 2026-11-09). A golden desert of wind-cut sandstone. It 
 - **Palette.** Golden sand, pale sandstone, dusty ochre, bleached bone, long blue-grey shadows. **No cyan anywhere in the place** — cyan is the player's (§16.4). Sand gold stays dusty and pale so it never reads as reward gold, and no rock or cloth comes near danger red-orange `#FF4A1F`.
 - **Arenas.** Square and south→north, like the Jungle's (§7.2): enter from the south, the portal opens to the north, the device turned sideways with the camera following as before. Low dunes, rock spurs and ruins as cover; open ground first.
 - **Weather is visual only.** Sandstorms and quicksand are scenery. They never slow, push, hurt or root the hero or an enemy, and never hide or dim a telegraph, an enemy, a projectile or the portal: a storm thins around the play space, and quicksand is a ground texture with no rule. Any weather that changes play is a new ruling from the owner.
-- **Enemies are open.** The Sunscar gets its own roster, decided one enemy at a time as each is built — no roster is planned ahead.
+- **Enemies.** See [The Sunscar content](../Assets/_Project/Data/Modes/Sunscar.asset) and §8.4 onward for attack patterns.
 
 ---
 
 ## 4. Core loop
 
-Four nested loops. Each must be satisfying on its own.
+### 4.1 Moment-to-moment
 
-### 4.1 Moment-to-moment (2–5 seconds)
-> Read the threat → reposition → plant and burn → dash out of the counter-attack → repeat.
+Read the warning, reposition, find an opening to attack and time a movement skill or active.
 
-### 4.2 Stage (40–75 seconds)
-> Enter sealed arena → clear 2–5 waves → arena unseals → Essence auto-collects → step through the Gate.
+### 4.2 Campaign stage
 
-### 4.3 Level-up (every 25–90 seconds)
-> Kills grant XP → level up → the game pauses → **take 1 of 3 skills** from your class tree → back to it.
+Clear the authored waves or defeat the boss. Take the north gate to advance. Defeating the final boss completes the place.
 
-This is the progression loop, and it fires *during* stages rather than between them. Full design in [Characters.md §5](Characters.md).
+### 4.3 Level-up
 
-### 4.4 Run (8–20 minutes, or forever)
-> Choose a class → Stage 1 → clear → **Sanctum** (shop) → Stage 2 → … → Boss every 5th stage → death.
+Kills award XP. A level banks a point while play continues. Open the tree to pause and choose an available upgrade. See [Characters §5](Characters.md#5-tree-structure).
 
-Death is total. The tree is gone, the build is gone. Only which classes you've unlocked persists.
+### 4.4 Run
+
+Choose an unlocked hero and a place or Arena. A fresh run starts a new build. Campaign Continue restores the saved checkpoint. Defeat or campaign victory ends the attempt. See [launch rewards](#launch-monetization) for the planned Campaign revive.
+
 
 ### 4.5 Modes
 
-**V1 ships exactly one mode: Descent** — the endless run described above. No win condition; the score is depth reached.
+**Owner decision · 2026-12-19.** Version 1.0 offers two player-facing modes. Campaign rewards exploration and first clears. Arena gives every unlocked hero a repeatable survival challenge without requiring campaign replays.
 
-More modes come later, and the only thing that matters now is that **a mode is a data object, not an assumption baked into the code.** A mode configures: the stage sequence, the difficulty curve, the win/lose conditions, which classes are legal, and any starting modifiers. Nothing in the run loop, spawn director, or class definitions may hard-code "endless" or "starts at stage 1."
+**Campaign.** Jungle and The Sunscar are separate 30-stage places. Each ends on a final boss and awards a hero. Clearing Jungle opens The Sunscar. See [hero unlocks](#142-hero-unlocks).
 
-Getting this boundary right at M1 costs almost nothing. Retrofitting it after three classes and a boss roster assume Descent is a rewrite.
+**Arena.** Defeating the first Jungle boss in stage 5 permanently opens Arena, even if the player later loses that campaign run. Entry is free and unlimited. Starting, leaving or finishing Arena preserves the campaign checkpoint and its saved build. Campaign Continue must still resume that run.
 
-**Places (UI-11b).** A mode may name the mode that opens it (`UnlockedBy`; none = open from the start, never itself, never an endless mode, no loops) and may be unlisted (`IsListed`) so the Places tab skips it. The Jungle is the first listed place, finite at stage 30; Descent is the endless mode, unlisted.
+**Future modes.** The Rift is a candidate for a later update. Boss Rush and special events remain ideas for future review.
 
-Plausible later modes, listed only to check the abstraction holds — **not designed, not committed**: a fixed-seed Daily with a leaderboard, a Boss Rush, a finite curated campaign with an ending, a Trial that hands you a pre-built tree and tests execution rather than luck.
+**Implementation context.** Keep progression, difficulty, victory conditions and starting rules in mode data. Each campaign place has its own mode definition. The existing `UnlockedBy` link describes completion of a whole place. Arena requires a stage 5 boss victory instead. Descent stays unlisted and can supply existing wave and scaling logic.
+
+### 4.6 Arena
+
+- **Survival.** Choose any owned hero and fight endless waves in one dedicated arena. After a short rest the next wave begins automatically in the same space. There are no gates, room changes or final wave. Death ends the run. No revives, including ad revives.
+- **Encounters.** Increase difficulty over time. Vary enemy combinations and entry patterns using both campaigns' rosters. Every fifth wave includes a boss drawn at random from encounters compatible with the arena.
+- **Builds.** Use the hero's existing skill tree and specialization choice. Level faster than in Campaign. At level 30 the build is complete and stays fixed for the rest of the run. Descent's Overflow bonuses do not apply.
+- **Records.** Track the highest wave reached locally for each hero. Show the overall personal best and each hero's best before entry. Results show highest wave reached, survival time, enemies killed, bosses killed, damage dealt and whether the hero set a personal best. Online leaderboards are outside 1.0.
+- **Rewards.** Arena is a repeatable source of [Soul Shards](#15-economy-summary). Payouts still need tuning. Arena records are independent of campaign completion and hero unlocks.
+
+**Initial playtest targets.** Aim for specialization selection around minute 3 and level 30 around minutes 8–10. Tune the following encounter examples in playtests while keeping the five-wave boss cadence.
+
+| Wave | Example |
+|---|---|
+| 1–4 | Regular enemies |
+| 5 | First boss |
+| 6–9 | Introduce elites |
+| 10 | Second boss |
+| 11–14 | Mixed enemy groups |
+| 15 | Boss with supporting enemies |
+| 20 | Two compatible bosses together |
+| 25 onward | Increasingly varied and difficult combinations |
 
 ---
 
@@ -122,57 +133,35 @@ Plausible later modes, listed only to check the abstraction holds — **not desi
 
 On a phone, the control scheme *is* the game design. Everything downstream depends on it.
 
-### 5.1 The core decision: one thumb moves, the gun aims itself
+### 5.1 Movement and aim
 
-**Recommended: single fixed joystick + automatic firing + auto-target, with dash and ability as right-thumb buttons.**
-
-This is the model Archero and Survivor.io use, and it dominates the genre for a reason: it eliminates the second stick entirely. Virtual twin-stick is a well-documented ergonomic problem — no tactile feedback, thumbs occlude a third of the screen, and precision aiming with a thumb on glass is genuinely bad.
-
-Critically, **this makes our pillars stronger, not weaker.** P2 already says "movement is the answer." Removing manual aim doesn't remove skill — it concentrates *all* skill into positioning, which is exactly where we wanted it.
+One thumb steers. The other controls movement skills and active skills. Auto-aim handles ordinary targeting. See [Core Combat](CoreCombat.md) for the targeting rules.
 
 ### 5.2 Layout (landscape)
 
-**The game is landscape, either way up; portrait is not allowed** (owner, 2026-11-06; LS-01). The positions below were drawn for portrait; the UI rework re-derives them for landscape — the landscape switch itself moves no control ([ROADMAP › Landscape](plan/ROADMAP.md#landscape)).
+Support both landscape orientations and respect the safe area. Mirror the control regions for left-handed play.
 
 | Input | Gesture | Notes |
 |---|---|---|
-| **Move** | Touch anywhere in the left 45% and drag | *Fixed* stick at the bottom-left, always visible; a touch anywhere in the zone grabs it (owner's ruling 2026-10-13; [CC §2.1](CoreCombat.md)). The floating stick survives as an option. |
-| **Fire** | Automatic | Continuous, at the current target. No fire button. |
+| **Move** | Drag in the left 45% of the screen | The default stick stays anchored at the lower left. Floating mode recentres as described in [Core Combat §2](CoreCombat.md#2-movement). |
+| **Fire** | Automatic | The weapon fires when its conditions are met. |
 | **Movement skill** | Tap the fixed right-side button | 48dp minimum, set in from the bottom-right corner so passives fit below and right of it. Radial cooldown fill on the button. |
-| **Active skills** | Tap = cast now · long-press = auto-cast on/off | **Owner, 2026-10-31 (supersedes "up to 4 manual buttons"):** every owned active is always a circle in an arc above and left of the roll — cooldown sweep, cyan ready glow, "A" badge while auto, padlock + unlock level while locked. Passives: small untappable icons in the corner. [CH §3.5](Characters.md). |
+| **Active skills** | Tap to cast, hold to toggle Auto/Manual | Up to six active buttons remain visible in either mode. The movement skill has its own button. |
 | **Status** | — | Buffs and debuffs on the player as icons beside the HP bar, each with its timer or stack count. |
-| **Focus target** | Tap any enemy | Locks auto-aim to it until it dies. See §5.4. |
+| **Focus target** | Tap near an enemy | See [tap-to-focus](CoreCombat.md#34-tap-to-focus) for selection and release. |
 | **Pause** | Tap top-right icon | Small target, but non-critical and out of the way |
 
-### 5.3 Alternate control modes (all ship in V1)
+### 5.3 Skill controls
 
-| Mode | Description | For |
-|---|---|---|
-| **Keeper** *(default)* | 1 stick + auto-aim + 2 buttons | Everyone |
-| **Precision** | Right thumb becomes an aim stick; firing follows it. Dash/ability move to double-tap and two-finger tap. | Players who want manual aim (the Soul Knight audience) |
-| **Drifter** | Drag-to-move anywhere on screen, no stick region, auto-aim | One-handed / accessibility |
+[SkillArcInput](../Assets/_Project/Game/Adapters/SkillArcInput.cs) handles taps and holds. Players can also change the mode of an active in **Pause → Skills**. See [HUD layout](../Assets/_Project/Game/Presentation/HudLayout.cs) for the safe area and button spacing.
 
-**Left-handed mirror** is a toggle that flips the entire layout. This is cheap to build if the HUD is anchored properly from day one and expensive to retrofit.
+### 5.4 Auto-targeting
 
-### 5.4 Auto-targeting — where the depth lives
+Automatic targeting weighs range, priority and target eligibility. Mark the current target clearly. Tap-to-focus lets the player direct attacks while moving. Check cover, shields, airborne enemies and untargetable phases when testing a hero. See [Core Combat §3](CoreCombat.md#3-aiming-and-targeting).
 
-Naive "shoot the nearest enemy" would destroy this design. Our two best enemies exist to make the player *choose a target*: the **Warden** (immune from the front) and the **Choir** (heals everything nearby, never attacks). Nearest-target auto-aim would blindly chew on a Warden's shield forever.
+### 5.5 Stationary fire and Focus
 
-So targeting has three layers:
-
-1. **Threat scoring, not proximity.** The auto-targeter scores candidates on distance, damage-dealing potential, whether they're currently vulnerable, and a designer-set `targetPriority` per archetype. A Choir at 15m outranks a Husk at 5m.
-2. **Tap-to-focus.** Tap any enemy to lock onto it; a reticle marks it until it dies or you tap elsewhere. This restores full target-priority agency with a single thumb-tap — no precision required, since the tap resolves to the nearest enemy within a generous radius of the touch point.
-3. **Vulnerability awareness.** The targeter never picks an enemy it cannot currently damage. Against a Warden it holds fire and marks the shield — telling the player, in the game's own language, *"go around."* The answer is movement, which is the whole point.
-
-A visible reticle on the current target is **mandatory**, not polish. Auto-aim that the player doesn't trust is worse than no auto-aim.
-
-### 5.5 Focus — the plant-and-burn rhythm
-
-Standing still for **0.4s** begins ramping fire rate to **130%** over the following second; moving drops it instantly.
-
-This gives the loop a rhythm — *dodge, plant, burn, dodge* — and creates a real risk/reward tension on a control scheme that otherwise has only one input. It's a softer version of Archero's stop-to-shoot: we never take the gun away, we just reward commitment.
-
-**Flagged for M0 validation.** If it doesn't feel good with capsules, cut it. It's two lines of code either way.
+Both Ranger and Beastmaster have a base Focus multiplier of 1. Stopping lets them fire but adds no extra fire-rate ramp. The Focus disc stays switched off. Tapping to focus an enemy selects a target independently of that mechanic.
 
 ### 5.6 Touch-specific requirements
 
@@ -189,50 +178,26 @@ This gives the loop a rhythm — *dodge, plant, burn, dodge* — and creates a r
 
 ## 6. The player character
 
-The player picks a **class** at the start of every run. Each has its own weapon behaviour, movement skill, signature passive, Veilrot relationship, and skill tree. The V1 roster is **Oathbound** (paladin), **Gravecaller** (necromancer), and **Emberwright** (wizard) — full detail in [Characters.md](Characters.md).
-
-This section defines what is **true for every class**. Anything not listed here varies per class.
+The player chooses an unlocked hero before each new run and a specialization during play. Each hero has a distinct attack, movement skill and skill tree. The [launch roster](#142-hero-unlocks) consists of Ranger, Beastmaster and the hero earned in The Sunscar. [Characters.md](Characters.md) also preserves the original Descent designs.
 
 ### 6.1 Shared constants
 
-Per-class values (HP, speed, weapon) live in [Characters.md §3](Characters.md). These do not vary:
-
-| Constant | Value | Notes |
-|---|---|---|
-| Passive regeneration | **None** | Healing is scarce and deliberate. The Oathbound's Aegis shield is the sole exception, and it's a shield, not health. |
-| Movement-skill i-frames | Full duration + 0.05s | Generous on purpose — dodging must feel reliable through touch latency |
-| Hit i-frames | 0.5 s | Prevents multi-hit chip death in a swarm |
-| Collision | `CharacterController` | Not rigidbody. Predictable, cheap, no physics jank. |
-| HP range across classes | 70–140 | Anything outside this band breaks the one-shot rule's arithmetic (§12.4) |
-| Speed range across classes | **3.0–3.4 m/s** | Every class must feel faster than almost every enemy. **Scaled from 5.4–6.2 at M5-02**, by the same 0.5556 the owner's M2-03 retune already applied to the Oathbound — which is why the *rule* is unchanged and only the numbers moved. See [Characters.md](Characters.md) §3 and [CoreCombat.md](CoreCombat.md) §2.5. |
+The [character assets](../Assets/_Project/Data/Characters/) define base health, speed, attack cadence and movement timing. Ranger and Beastmaster have 0.5 s of protection after a hit. Their movement skills have separate invulnerability windows. Roll adds 0.05 s after movement and Wild Swap adds 0.2 s. The Unity `CharacterController` resolves movement and collision.
 
 ### 6.2 Weapon rules
 
-Weapons differ per class, but all obey the same laws:
+Basic attacks aim and fire automatically, with no ammo counter or reload. The Ranger's arrows and Beastmaster's axes have travel time. Use pooled views and cap the number of live projectiles.
 
-- **Projectiles only, never hitscan.** The player must see their own DPS in flight, and travel time is what makes enemy positioning matter.
-- **Automatic fire.** No fire button exists (§5.1).
-- **No ammo, no reload.** Resource management is not this game's texture.
-- **Pooled and hard-capped**, single shared material. On mobile, an uncapped bullet-hell is a frame-rate incident waiting to happen.
-
-**The primary balance invariant of the whole game:**
-
-> A basic enemy dies in **3–5 hits from any class, at any depth.**
-
-The band is the *weapon's*. A signature that spends a run's worth of not being hit is allowed to beat it: the Emberwright at full Kindling kills a stage-1 Husk in two ([CH §3.3](Characters.md#33-emberwright--wizard), M6-07a).
-
-At stage 1 an unlevelled class kills a Husk in ~3 hits. At stage 30 a well-built one should still kill a Husk in ~3–5 hits, because tree power and enemy HP scale together by design. If basic enemies start taking 10 hits, the curve has failed and no amount of content fixes it.
-
-**This holds up to the death horizon and not past it** — see §12.4's TTK row and §12.5. **And it is not holding today, measured rather than assumed:** at M5-08 the Oathbound killed a Husk in 4 hits at every stage from 4 to 16, while the Gravecaller went 4 → 8 by stage 16 with **its entire tree taken**. The cause is the tree rather than the player: the Gravecaller's twelve nodes carry **one** weapon-damage node, so its damage grew 15 % over nineteen stages against a Husk's 108 %. **"Tree power and enemy HP scale together by design" is the design; it is not yet the game.** M8-05 owns closing that gap.
+The original weapon tuning benchmark is 3–5 hits against a basic enemy. Check it with actual level progression and separate weapon damage from pet, signature and skill damage. See [Characters](Characters.md) for per-hero mechanics.
 
 ### 6.3 Skills
 
-Skills come from the in-run tree, not from a pre-run loadout. Every class has:
+Heroes earn skills through their in-run tree. The planned Relic loadout is separate.
 
-- **One movement skill**, fixed, on a permanent button. It is class identity, not a choice — Charge is what the Oathbound *is*, as Blink is what the Emberwright is.
+- **One movement skill** on its own button. Ranger has Roll, Beastmaster has Wild Swap and Dervish has Wind Glide.
 - **Passive skills** — always on, no input.
 - **Active skills** — on cooldown, and **auto-cast by default** when their trigger condition is met.
-- **A per-skill Auto/Manual toggle.** Default Auto. Set a skill to Manual and it stops auto-casting and takes one of **4 manual buttons**, cast by the player. Changeable any time, including mid-run.
+- **An Auto/Manual toggle for each active.** The player can tap a ready skill in either mode.
 
 Design and rationale in [Characters.md §4](Characters.md); full implementation spec in [CoreCombat.md §6](CoreCombat.md). The short version: auto-cast is the *default* because the entire skill expression of this game is positioning, and a player who never opens the menu gets a complete game with one button. Manual is opt-in depth for players who want to time things themselves.
 
@@ -240,13 +205,11 @@ Design and rationale in [Characters.md §4](Characters.md); full implementation 
 
 ## 7. Stage structure
 
-### 7.1 Anatomy of a stage
+### 7.1 Anatomy of a campaign stage
 
-1. **Arrival** (≥ 2s) — a quick cyan-white flash out of the last gate; the hero appears at the wall opposite the Gate and walks in on their own, a STAGE N card shows for ~2s, the boundary seals, and after a short beat (1s) the first wave telegraphs. Arenas never repeat the previous stage's (SF-02, SF-03).
-2. **Waves** (2–5) — enemies spawn from ground portals with a 0.8s telegraph ring. Never within 6m of the player.
-3. **Clear** — the last kill plays ~1s of slow motion; barrier drops, remaining Essence auto-collects, the **Gate** wakes as a glowing cyan portal, an upright oval with a turning inner ring and a floor glow; no trail (SF-04). Standing still ~4s makes it swell and pulse harder (SF-01). All cyan, never gold (§16.4).
-4. **Sanctum** (§13) — appears after every stage. Untimed. This is the breathing room, and where the run's identity is decided.
-5. **Gate** — walk into it; the flash carries you to the next stage.
+1. Enter at the south side. Regular stages use scripted enemy waves. Every fifth stage features a boss.
+2. Clear the encounter. Boss summons follow the encounter-specific cleanup rules.
+3. Enter the north gate to move to the next stage and checkpoint. The final boss ends the campaign. Both campaigns have Sanctum and Veilrot switched off.
 
 ### 7.2 Arena design rules
 
@@ -255,24 +218,17 @@ Design and rationale in [Characters.md §4](Characters.md); full implementation 
 - **3–6 cover pillars** placed off-center, or **none**: an open arena (the Jungle's are, by the owner's call, 2026-10-26). One or two is a half-built room. Cover blocks enemy projectiles but not pathing.
 - No dead ends. The player must always have a circle-strafe route.
 - Camera never collides with geometry. No ceilings, no corridors.
-- **V1 uses hand-built arena prefabs from a pool** (target 8–12 per biome), chosen at random per stage. Procedural generation is a V3 conversation at the earliest.
+- Use the place’s arena roster. Arena mode uses one dedicated space for the entire run.
 
 ### 7.3 Pacing and session design
 
-Waves overlap: wave *n+1* begins spawning when wave *n* is at 25% remaining. This kills the "chase the last enemy" dead time that ruins wave shooters. If fewer than 3 enemies remain and 8 seconds pass, survivors get a waypoint arrow.
-
-**Mobile session rules (P5):**
-
-- **A stage is a commute unit.** 40–75s means a player can always finish the stage they're in.
-- **Pause anywhere, instantly**, including mid-boss.
-- **Run state persists to disk at every stage boundary.** Android kills backgrounded apps without warning; losing a 15-minute run to an incoming call is unacceptable and would be the single most rage-inducing bug we could ship.
-- **Sanctums are untimed** — they're the natural "put the phone down" point, and the natural resume point.
+Pause during combat, including boss fights. Campaign progress is checkpointed at stage boundaries. Verify interruption and recovery on device using the [release checklist](plan/ROADMAP.md).
 
 ---
 
 ## 8. Enemies
 
-### 8.1 Archetypes
+### 8.1 Original Descent archetypes
 
 Each archetype constrains the player's space in a *different* way. If two enemies pressure the player identically, one is redundant and should be cut.
 
@@ -289,32 +245,31 @@ Each archetype constrains the player's space in a *different* way. If two enemie
 
 The `targetPriority` column feeds the auto-targeter (§5.4) — it's what makes the gun smart enough to be trusted, and it's a designer-tunable number per archetype.
 
-**Design note:** the Choir and Warden are the two most important enemies in the roster. They are what force target selection and repositioning rather than "hold stick, watch numbers." They are also the two most likely to be broken by a lazy auto-aim implementation — guard them.
-
 ### 8.2 Introduction schedule
 
-New enemies arrive one at a time, in a wave where they're the *only* new thing.
+The roster tables in [Jungle](../Assets/_Project/Data/Modes/Jungle.asset) and [The Sunscar](../Assets/_Project/Data/Modes/Sunscar.asset) define the following stage debuts. Boss summons can differ from regular waves.
 
-| Stage | Introduced |
-|---|---|
-| 1 | Husk |
-| 2 | Spitter |
-| 4 | Bloater |
-| 6 | Lunger |
-| 8 | Weaver + **first Elites** |
-| 11 | Warden |
-| 12 | **Affixes begin** (1 per Elite) |
-| 14 | Choir |
-| 17 | Revenant |
-| 21+ | No new archetypes — new *combinations* and Ordeals (§13.4) |
+| Stage | Jungle | The Sunscar |
+|---|---|---|
+| 1 | Frog | Sand Scorpion |
+| 2 | Pitcher | Bombardier Beetle |
+| 4 | Puffball | Brood Scorpion |
+| 6 | Panther | Sidewinder Viper |
+| 8–9 | — | Jackal Slinger (8), Glassback Beetle (9) |
+| 11 | Mossguard | Antlion |
+| 14–18 | Moss Shaman (17) | Jackal Priest (14), Spitting Cobra (16), Storm Caller (18) |
+| 21 | Bullfrog, Thorn Pitcher, Chain Bomber, Shadow Panther | Hooktail Scorpion |
+| 22 | Stalker | Carrion Vulture |
+| 23 | — | Twinshot Bombardier |
+| 24 | Thornweaver | Crosswind Viper |
 
-*Owner, 2026-11-01:* in the Jungle the Choir's role is the **Moss Shaman**, met at stage 17 (JG-16); the Revenant's waits for a later place.
+After stage 20 the Frog, Panther, Pitcher and bombers (Bloater/Puffball) leave the waves and appear only as boss adds and Elites. Each is replaced by a harder cousin on the same model — **Bullfrog** (leap gap-closer), **Shadow panther** (hunts in pairs, one flanks), **Thorn pitcher** (3-shot fan or ringed lobs), **Chain bomber** (death sets off nearby bombers). Two new archetypes: **Chameleon stalker** (22, the Revenant's role: invisible while still, strikes from behind), **Thornweaver** (24, plants short thorn walls on Thornheart's `ThornSystem`), ~~Lizard skirmisher squad~~ (27): *cut by the owner, 2026-11-04*; stages 26–29 reuse the roster (JG-26c).
 
-*Owner, 2026-11-02, overriding the 21+ row for the Jungle:* after stage 20 the Frog, Panther, Pitcher and bombers (Bloater/Puffball) leave the waves and appear only as boss adds and Elites. Each is replaced by a harder cousin on the same model — **Bullfrog** (leap gap-closer), **Shadow panther** (hunts in pairs, one flanks), **Thorn pitcher** (3-shot fan or ringed lobs), **Chain bomber** (death sets off nearby bombers). Two new archetypes: **Chameleon stalker** (22, the Revenant's role: invisible while still, strikes from behind), **Thornweaver** (24, plants short thorn walls on Thornheart's `ThornSystem`), ~~Lizard skirmisher squad~~ (27): *cut by the owner, 2026-11-04*; stages 26–29 reuse the roster (JG-26c).
-
-By stage 21 the player knows the full vocabulary. Everything after is composition, density, and modifiers. **This is deliberate**: an endless game can't ship endless content, so depth must come from interaction between known parts.
+The late Sunscar variants replace their base enemies in regular waves. Hooktail widens the tail strike, Twinshot marks two successive impacts and Crosswind changes the viper's orbit and attack lane.
 
 ### 8.3 Elites and affixes
+
+These are original tuning proposals. Use the Arena playtest plan in §4.6 for launch encounter pacing.
 
 From stage 8, part of each wave's budget may buy **Elites** — a normal enemy at **2.5× Threat Cost**, **2.2× HP**, a distinct emissive outline, and (from stage 12) one **affix**:
 
@@ -492,37 +447,27 @@ The Sunscar's eleventh and last new enemy (owner, 2026-11-13; SS-14), from **sta
 
 ## 9. Bosses
 
-Every 5th stage. Every 20th is an **Archon** — longer, multi-phase, with a biome transition after.
+Both campaigns have a boss every five stages. Arena has a separate boss pool and uses wave numbers.
 
-### 9.1 Boss design rules (non-negotiable)
+### 9.1 Boss design rules
 
-1. **Every attack telegraphs ≥0.6s** with distinct visual *and* audio cues.
-2. **Every attack has a safe answer** that costs positioning, not health.
-3. **Phase transitions at 66% and 33% HP**, with a brief invulnerable beat that clears adds and resets pressure.
-4. **Bosses spawn adds** — a lone boss is a DPS check, and DPS checks are boring.
-5. **Boss HP is a function of expected player DPS at that depth.** Target fight length **75–120s** (shorter than a PC game — this is a phone). A 4-minute boss is a bug.
-6. **The arena participates.** Each boss arena has one hazard the boss can weaponize.
-7. **Boss attacks must read on a 6-inch screen.** Test every telegraph at phone size before calling it done.
+Give attacks distinct warnings and a safe response through positioning. Check readability on a phone, including when a pet or another warning overlaps the target. Tune phase transitions, summons, cover and recovery windows per encounter.
 
-### 9.2 V1 boss roster
+### 9.2 Campaign boss roster
 
-| Stage | Boss | Hook |
+| Stage | Jungle | The Sunscar |
 |---|---|---|
-| 5 | **The Warden of Ash** | A Warden that grew. Shield-slam shockwaves, ground fissures, summons Husks. *Teaches: attack from behind, keep moving.* |
-| 10 | **Choirmother** | Immobile, ringed by rotating Weaver shields. Sonic cone broken by line-of-sight. *Teaches: target priority.* |
-| 15 | **Mossguard Warlord** (Jungle) | A Mossguard grown into a chieftain: blocks from the front and turns slowly; a shield charge that a stone stops cold, stunning him back-open; a war cry that calls guards who lock shields with him; at 33 % the shield shatters. *Teaches: get behind it, and make the arena fight for you.* |
-| 20 | **Archon of the Vail** (major) | Mirrors the player's own Pacts back at them — the more corrupt your build, the deadlier this fight. *Teaches: your choices have weight.* |
+| 5 | Old Croaker | Duneclaw |
+| 10 | Mother Pitcher | Shardback |
+| 15 | Mossguard Warlord | Sunscar Hierophant |
+| 20 | Thornheart | Sundial Colossus |
+| 25 | Gravemaw | Carrion Matriarch |
+| 30 | The Apex | The Buried King |
 
-*Owner, 2026-11-01:* stage 15 is the Warlord's (JG-15). *Owner, 2026-11-02:* the Jungle's late bosses are —
+- **15 Mossguard Warlord** blocks frontal attacks. Bait a charge into a stone to create an opening.
 - **20 Thornheart** — a strangler tree round a shrine, rooted in the centre and always shootable; it grows spokes of thorn wall that block the player (not enemies), slams a root that bares its heart to double damage, plants seed pods that grow Rootlings unless shot, and from 66 % closes a thorn ring in from the edge, never sealing the strafe lane. *Teaches: space is a resource — don't get cornered.* (JG-20a–h.)
 - **25 Gravemaw** — burrows, surfaces under the player's *predicted* position. *Teaches: break your movement pattern.* Bitten, the player is thrown out of the ring, stopped short by walls; each window holds one tremor or rock spit; phase 2 at 50 % (overriding rule 3) surfaces twice and opens cracks that spill Frogs. Fought among four ruined pillars. (JG-25a–g.)
 - **30 the Apex** — the Panthers' matriarch, the Jungle's last boss, and its one fast boss: always visible, no grass (owner, 2026-11-04). Dash lanes that stop at stones, a two-swipe rake, a long pounce onto a ring the roll answers with a landing window, and a feint with no ring and dark eyes. Two Shadow panthers at 66 %; alone at 33 %, chaining three lanes and a double pounce. *Teaches: read the tell under pressure.* (JG-30a–f.)
-
-The Archon row above waits for a later place's stage 20.
-
-Past stage 20, bosses recycle with stacking Ordeals and one previously-unseen attack pattern per repeat.
-
-**The Archon is the design centerpiece.** It's where Veilrot becomes mechanical instead of numerical, and where the game's theme and its systems finally say the same thing.
 
 ### 9.3 The Sunscar — stage 5, the Duneclaw
 
@@ -583,10 +528,10 @@ Stage 14's priest introduces the target-priority problem that returns when the e
   full outlined footprint from the first warning frame and fill it as time runs down. On the damage
   tick the staff chops down, and a glowing fracture, rising sandstone and rolling dust extend to
   the end of the locked strip. The seal's carving lights separately. The warning and eruption
-  must stay legible through the Dunes' sandstorm at portrait scale.
+  must stay legible through the Dunes' sandstorm at landscape phone scale.
 - **Arena and pacing.** Spawn centrally in the existing Dunes with 1,050 base HP. Verify the
   walking escape near the walls and cover, and check that the escape edge stays visible at the
-  normal portrait camera scale. Use the banked-point Stage 15 Ranger probe as a baseline and
+  normal landscape camera scale. Use the banked-point Stage 15 Ranger probe as a baseline and
   test a spent tree to check how much of the final phase a stronger build sees. Victory opens
   the usual north portal to Stage 16.
 
@@ -610,7 +555,7 @@ stop and shoot after the arm lodges in the floor.
 - **Arena and pacing.** Spawn centrally in the existing Dunes. The markings stay in world space
   through each attack. Cover still blocks ordinary shots, and weather stays cosmetic. Tune for
   75–120 s from boss spawn to death with the Stage 20 Ranger. Validate walk-speed escapes near
-  walls and cover, and check both sweep directions at portrait scale. Victory opens the north
+  walls and cover, and check both sweep directions at landscape phone scale. Victory opens the north
   gate to Stage 21.
 
 ### 9.7 The Sunscar — stage 25, the Carrion Matriarch
@@ -631,11 +576,24 @@ for Ruin Shove. Her airborne brood cycle is her defense.
   uses Gravemaw's eruption shake. Brood Call's repeat cooldown starts at the dive impact,
   with 18 s as the first tuning value.
 
+### 9.8 The Sunscar — stage 30, the Buried King
+
+The King fights in a burial court with a closed sandstone helmet and a separate scepter. His defeat completes The Sunscar. Check [BuriedKingBehaviour](../Assets/_Project/Core/Ai/BuriedKingBehaviour.cs) for attack selection and [the behaviour tests](../Assets/_Project/Tests/Core/Ai/BuriedKingBehaviourTests.cs) for timing and cleanup.
+
+| Attack | What to read |
+|---|---|
+| Sweep and leap | Move clear of the 120° sweep within 4 m. For the leap, check both the approach lane and the landing. |
+| Cast and recall | The outward throw marks a lane and landing. The King advances while the weapon is embedded. The return lane runs from the scepter to his new position. Each pass can hit once. |
+| Spin | At 66% health the spin becomes available. Watch for repeated pulses during the active window. |
+| Shattered Return | At 33% health the return can leave a fracture. After the catch, leave the marked line before it erupts. |
+
+Test the arena perimeter with movement skills on cooldown. Check that the warning and scepter clear immediately when the King dies. Compare stages 25 and 30 with the same build to assess recovery windows.
+
 ---
 
-## 10. Veilrot — the signature system
+## 10. Veilrot (disabled in Campaign)
 
-This is what separates Soulvail from every other mobile wave shooter. **If we cut one thing from this document, it should not be this.**
+The original Descent rules below describe the retained system. Both campaign definitions have `_hasVeilrot` switched off.
 
 ### 10.1 How it works
 
@@ -713,7 +671,7 @@ A 20-minute run must not thermally throttle, or late stages get slower and *unfa
 
 ## 12. Difficulty scaling — the math
 
-The heart of an endless game. The reference implementations — Risk of Rain 2's director/credit system, and the broad consensus that HP inflation is the *worst* available lever — point the same direction: **spend a budget on composition, and treat stats as nearly fixed.**
+The original budget model below describes generated encounters. Campaign stages use their authored wave plans. Arena pacing and rewards still need playtesting.
 
 ### 12.1 Threat Budget
 
@@ -760,49 +718,24 @@ Invariants. Violating them is a bug, not a tuning choice.
 |---|---|
 | **One-shot rule** | No non-boss attack may exceed **35% of max HP** at any depth. Boss attacks cap at **50%**. |
 | **Spawn safety** | Nothing spawns within **6m** of the player. Revenant teleports are exempt but telegraph 0.5s. |
-| **TTK invariant** | A basic enemy dies in **3–5 hits** **up to the death horizon** (§12.5). Drift above 5 *before* that horizon means HP scaling is too steep or player scaling too weak. **Scoped at M5-08, because "at every depth" contradicted §12.5**: if the power curves cross on purpose, TTK must exceed 5 eventually, so the unscoped rule forbade the very thing that makes Descent losable. Measured there: the Oathbound holds **4 hits flat from stage 4 to 16**; the Gravecaller drifts **4 → 8 by stage 16** and breaks the band at **stage 9**, which is a real violation inside the horizon and is **M8-05**'s. |
+| **Time to kill** | Track the 3–5 hit baseline (§6.2) with representative builds across both campaigns. Measure Arena separately after level 30. |
 | **On-screen rule** | No damage originates from outside the camera frustum without a visible edge indicator. Tighter than the PC version of this rule — a phone screen shows less. |
 | **Thumb rule** | Nothing critical may resolve in the bottom-left or bottom-right ~15% of the screen. Thumbs live there. |
 | **Cover guarantee** | Every arena has a valid circle-strafe path at all times. |
 
-### 12.5 The intended death horizon
+### 12.5 Difficulty by mode
 
-Player power grows roughly **+8–12% effective DPS per stage** from levelling the tree. The threat budget grows quadratically. These curves cross — intentionally. That's what makes the game endless but losable.
-
-**The rule this implies:** tree power must stay roughly *linear* against quadratic enemy scaling. If a completed tree makes a player unkillable, Descent has no failure state and everything in §12 is decorative.
-
-| Player | Expected death depth |
-|---|---|
-| First-time player | Stage 4–8 |
-| Competent, ~10 runs in | Stage 15–25 |
-| Skilled, well-built tree | Stage 35–50 |
-| Best-in-world | 60+ |
-
-If everyone dies at the same depth, scaling is too steep. If good players never die, it's too shallow.
+Both campaigns have a finish line. Check boss recovery windows and late waves with each hero, including a build with no Relics. In Arena, pressure should continue to rise after the hero reaches level 30. Measure how long a complete build stays effective against mixed waves.
 
 ---
 
 ## 13. Progression within a run
 
-Two separate moments, doing two separate jobs. **Level-up is progression. The Sanctum is economy.** They never overlap.
+### 13.1 Level-up
 
-### 13.1 Level-up — the progression moment
+Both campaigns use banked points and a paused tree. See [Characters §5](Characters.md#5-tree-structure) for point budgets, path choice and level caps.
 
-Fires mid-stage, whenever XP crosses the threshold. Every 25–90 seconds depending on depth.
-
-**In the Jungle (free-pick) a level banks a point and play goes on**: the level star shows the count, a toast says "LEVEL UP!", and tapping the star (or View Tree in the pause menu) pauses and opens the whole tree, where a banked point takes any available node. Overflow comes only once nothing is open. Pacts, Reroll, Banish and the half-tree splash are **off while free**, not removed. Detail in [Characters.md §5.1](Characters.md).
-
-**Descent, until its classes are reshaped:** the game pauses, three skills are offered from the current class's tree, the player taps one, play resumes. The rules below describe this flow.
-
-Full design — tree shape, node kinds, the levelling curve, auto-cast, pinning — is in [Characters.md §4–5](Characters.md).
-
-Rules that belong here because they're global:
-
-- **Offers are drawn at random from currently-available nodes**, not free-picked from the whole tree. Fast enough for a mid-combat interruption on a phone, and it preserves run variety.
-- A **View Tree** toggle on the level-up screen shows the full tree with your path highlighted, for players who want to plan. Opt-in, so it never slows anyone else down.
-- **Every node must change how you play, not just a number.** A pure "+5% damage" node is filler. Ship 81 nodes where half are stat lines and we've built a spreadsheet with a shooter attached.
-- **Every node description must be readable in under 2 seconds on a phone.** If it needs two lines, redesign the effect.
-- Nodes **stack additively within a family, multiplicatively across families** — builds compound without exploding.
+The remaining sections describe the older Descent systems. Campaigns skip Pact offers, Sanctum and endless Ordeals.
 
 ### 13.2 Pact nodes — Veilrot inside the tree
 
@@ -851,87 +784,113 @@ Ordeals answer "how do you keep an infinite game interesting without infinite co
 
 ## 14. Meta-progression
 
-Meta-progression does exactly one job: **unlock classes.** That's the whole system.
+Campaign victories permanently unlock heroes. Players also collect [Relics](#143-relics) and save a loadout for each hero. See [§15](#15-economy-summary) for the approved launch economy.
 
 ### 14.1 Soul Shards
 
-Earned on death regardless of outcome. Dying must always pay something, or the loop breaks.
+The [current payout](../Assets/_Project/Core/Run/ShardPayout.cs) applies to both defeat and victory. Quitting a run does not grant a payout.
 
 ```
-Shards = 10·(deepest stage) + 50·(bosses killed) + 25·(new archetype first encountered)
+Shards = 10 × depth + 50 × defeated bosses + 25 × newly encountered enemy archetypes
 ```
 
-> **All three terms ship as of M6-09a.** The third was deferred from M4 to M6-09a because *first* is a
-> **lifetime** fact: it lives on `PlayerProfile` v4 as `MetArchetypeIds`, and a run is paid for every
-> archetype `ModeSpec.TryGetIntroduction` names in `[1, deepest stage]` that the set does not hold —
-> **inclusive** of the stage died on, where bosses killed is exclusive (a body is met on arrival; a boss is
-> only known dead once its stage is left). An empty set pays for everything, which over-pays rather than
-> robs. The deferral's guard row, `Payout_HasNoArchetypeTerm`, was retired by the task it named.
+[RunSession](../Assets/_Project/Core/Run/RunSession.cs) uses the current stage on defeat and the final stage plus one on completion. Bosses count only below that depth. The profile records previously encountered archetypes so each discovery pays once. See [§15](#15-economy-summary) for the planned launch changes.
 
-### 14.2 What Shards buy
+### 14.2 Hero unlocks
 
-| Unlock | Cost | Also unlockable by |
+**Owner decision · 2026-12-19 · Launch design.** Each campaign awards exactly one hero whose story and appearance fit its setting. Defeating the final boss for the first time permanently unlocks that hero and opens the next campaign in sequence, if available. Players can enter with any hero they own. Replaying a completed campaign is always optional.
+
+| Milestone | Hero unlocked | Campaign access |
 |---|---|---|
-| **Gravecaller** | 2,000 | Killing the Choirmother (stage 10) |
-| **Emberwright** | 3,500 | Reaching stage 20 |
-| Cosmetics | 100–300 | — (pure vanity, no power) |
+| New profile | Ranger, free from the start | Jungle |
+| Defeat the Apex in Jungle stage 30 | Beastmaster | The Sunscar |
+| Defeat the final boss of The Sunscar | [Dervish](Characters.md#38-dervish) (working name), an agile desert warrior who uses magic to fight at range | Both launch campaigns remain available |
 
-Two paths to every class — **pay, or prove.** Grinders and skilled players both get there, and neither route is the wrong one.
+Campaign heroes cannot be bought with currency or real money. The victory is sufficient, with no second objective or claim fee. This supersedes the existing 5,000-Shard shortcut for Beastmaster. The third hero is required for launch.
 
-### 14.3 There is no permanent power progression
+**Heroes screen.** Show all campaign heroes from the start, including locked ones. Players can inspect each hero's skills and classes (specialization paths) and see the exact unlock condition. No playable trial or training room is planned for launch.
 
-No meta stats. No account level. No permanent upgrades. Every run starts every class from the same baseline; the only things that carry over are *which classes you can pick* and what you personally have learned.
+**Future releases.** Event and premium heroes are separate from campaign rewards.
 
-This is a deliberate stance, and it buys three things:
+- Players earn event heroes by completing event challenges. Events return so players who missed the original event can still earn its hero.
+- Premium heroes may be sold directly for real money once the free roster reaches roughly four or five heroes. Each offers a distinct playstyle with comparable combat strength to free heroes. No campaign or challenge may require a premium hero. Playable trials are outside the current scope.
 
-- **Difficulty tuning stays tractable.** §12 is balanced against one fixed player baseline instead of a moving target that depends on how long someone has played.
-- **Leaderboards mean something.** Depth reached measures skill, not hours.
-- **A returning player is never behind.** Nothing decayed, nothing to catch up on. On mobile, where re-engagement after weeks away is the norm, this matters more than it would on PC.
+### 14.3 Relics
 
-If retention data later demands a permanent layer, it should be **classes and cosmetics — never power.**
+**Owner decision · 2026-12-19.** The system rules below are approved for 1.0. Relics let two players use the same hero and specialization in different ways.
 
-> **Cut from v0.1: Anchors.** They existed to solve replay fatigue from re-running solved early stages. With the skill tree now in-run, replaying stages 1–10 isn't repeating solved content — it's rebuilding your build, which is the fun. The problem dissolved, so the system went with it.
+> **Before implementation, review every Relic with the owner and agree on its exact effect.** No individual Relic has been approved yet. Names, effects, values and unlock conditions from brainstorming are examples. For each proposal, review what triggers it, who or what it affects, its limits and drawbacks, and how it interacts with skills, specializations and other Relics. Check that it preserves each specialization's defining abilities.
+
+**Collection and slots**
+
+- Launch with **21 Relics**. All three heroes can use the 12 universal Relics. Each hero also has three exclusive Relics.
+- Each hero starts with three open slots. Equip up to three distinct Relics, including at most one exclusive to that hero. All three slots can hold universal Relics. Players may leave any slot empty.
+- Unlock each Relic once per profile. A universal Relic can appear in several heroes' saved loadouts at once. There are no duplicate copies.
+- Save each hero's loadout separately. Players can change it freely before a new run. The selection stays fixed throughout the run. Continue restores the original selection even if the player changed that hero's loadout for Arena in the meantime.
+
+**Effects and balance**
+
+- Relics work in Campaign and Arena. Every campaign must be completable with empty slots and without playing Arena.
+- Ordinary Relics grant a modest benefit without a required penalty. Cursed Relics pair a strong benefit with a meaningful drawback. Some hero-specific Relics may also have drawbacks.
+- Offensive, Defensive, Mobility, Utility and Cursed are browsing filters. They impose no slot restrictions.
+- Each Relic has one fixed effect in 1.0. There are no upgrade levels, rarity tiers or separate equipment system. Branching evolution remains a future idea.
+
+**Acquisition.** Planned sources include Arena wave milestones, hero challenges, achievements and spending currency earned through play. Events may offer Relics later. No direct real-money sales. Exact rewards, prices and unlock conditions remain open for the economy discussion.
 
 ---
 
 ## 15. Economy summary
 
+**Owner decision · 2026-12-19.** Soul Shards are the only permanent currency in version 1.0. Players earn them through play and choose which shop Relic to unlock next. Other Relics come from starting grants, hero unlocks, achievements and challenges. There are no Gems or direct sales of Shards or Relics.
+
+### Launch monetization
+
+Version 1.0 uses optional AdMob rewarded ads in three places. There are no banners or forced ads.
+
+| Placement | Reward | Limit |
+|---|---|---|
+| Campaign defeat | Revive the hero | Once per Campaign run |
+| Arena results | Double the run's Soul Shards | Once per Arena run, with no cap on the bonus |
+| Shop | Claim 50 Soul Shards | Once per day |
+
+**Supporter Pack.** A one-time purchase grants permanent access to all three rewards without watching ads, plus an exclusive Supporter badge. The same limits apply. The initial test price is US$3.99. Arena still has no revives.
+
+### Economy playtest
+
+**Timing agreed on 2026-12-19.** Set final payouts and prices after the third hero, Arena and Relics are all playable. Measure campaign completion times, typical Arena run length and wave reached by hero, and time to acquire a desired Relic. Compare the usefulness of each Relic across builds. The daily reward and Supporter Pack price above are also provisional.
+
+The following values are starting points for testing. They are separate from the existing payout formula in §14.1.
+
+| Source or purchase | Initial proposal |
+|---|---|
+| Campaign | Award first clears once and retain them after defeat. Give 10 Shards per ordinary stage, 50 per regular boss stage and 200 for the final boss, plus 300 for campaign completion. No repeat payout. |
+| Arena | Give 5 Shards per completed wave and 25 per boss killed. Test a separate bonus for improving a hero's record. |
+| Achievements and challenges | Award Shards or unlock specific Relics. Milestones and amounts remain open. |
+| Universal Relics | Start with 3, earn 3 from achievements and offer 6 in the shop at 500 Shards each. |
+| Hero-specific Relics | Per hero, grant 1 with the hero, award 1 for a hero challenge and offer 1 for 750 Shards. |
+
+### Existing build and original Descent systems
+
 | Currency | Scope | Source | Sink |
 |---|---|---|---|
 | **XP** | Single run | Every kill but a boss's adds | Levels → one skill-tree node each |
 | **Essence** | Single run | Stage clear, Elites, bosses | Sanctum shop: reroll, banish, heal, cleanse |
-| **Soul Shards** | Permanent | Awarded on death | Class unlocks and cosmetics. **Nothing that grants power.** |
+| **Soul Shards** | Permanent in the current build | Awarded at run end | Existing Beastmaster shortcut, superseded for launch by [campaign rewards](#142-hero-unlocks). |
 | **Veilrot** | Single run | Pact nodes, some Ordeals | Cleansing (Essence), Cleansing shrines |
 
-Essence per stage clear at depth *n*: `20 + 4·n`, plus 15 per Elite and 60 per boss, so income tracks the threat budget and shop services stay meaningfully priced at depth.
-
-**Two deliberate choices worth defending:**
-
-- **XP is granted on kill, not dropped as a pickup.** Manual pickup means chasing motes with a thumb stick, which is neither fun nor readable and directly contradicts P2. It also removes an entire category of on-screen clutter from a 6-inch display — with 28 enemies alive, a floor covered in collectibles is exactly the wrong use of pixels.
-- **Essence drops from events, not bodies.** Keeping the two currencies on different rhythms — XP continuous, Essence lumpy — means the Sanctum shop feels like spending a reward rather than skimming a stream.
+XP comes directly from kills. The original Sanctum design uses Essence from stage clears, elites and bosses. Neither campaign opens the Sanctum.
 
 ---
 
 ## 16. UI and feedback
 
-### 16.1 HUD layout (portrait, safe-area aware; positions below were drawn for landscape and UI-08c re-derives the bottom controls)
+### 16.1 HUD layout (landscape, safe-area aware)
 
-The bottom corners belong to thumbs. Nothing important goes there.
+The UI needs a landscape pass before launch. The layout must leave both thumbs room to move while keeping health, XP, banked points, stage or wave, boss warnings and pause accessible.
 
-| Element | Position | Notes |
-|---|---|---|
-| **HP bar** | Top-left | Large, with a delayed "ghost" bar showing damage just taken. Numeric `current/max` alongside. |
-| **XP bar** | Thin strip along the very top edge | Fills toward the next level. Full width, 4px, ignorable but always there. |
-| **Level** | Top-left, beside HP | Just a number |
-| **Skill cooldowns** | Top-left, under HP | A row of small icons with radial fills. **Auto-cast skills need visible cooldowns** even though the player doesn't trigger them — otherwise the build is invisible. |
-| **Movement skill** | On its own button | Radial fill on the button itself, never a separate readout |
-| **Stage / wave** | Top-center | Fades 3s after wave start |
-| **Essence** | Top-right | Small counter |
-| **Veilrot meter** | Right screen edge, vertical | Grows visually more organic and invasive as it fills |
-| **Enemies remaining** | Top-center | Only when ≤5 remain |
-| **Off-screen threats** | Screen-edge arrows | Required by the on-screen rule (§12.4) |
-
-HUD opacity is user-adjustable down to 40%. Screen real estate is the scarcest resource on a phone.
+- Keep active skills on the arc with a visible cooldown and Auto/Manual state. Movement has its own control. Account for Beastmaster's Hound health and Ride control.
+- Show a threat's warning clearly even when effects, health bars and cover overlap.
+- Campaign HUDs omit the Veilrot meter and Sanctum shop currency. Verify mirrored controls and safe areas on a narrow phone.
 
 ### 16.2 Health bars — yes, but not on everything
 
@@ -965,14 +924,16 @@ Non-negotiable — this is what separates a prototype from a game:
 
 ### 16.4 Color language (P1)
 
-One rule, enforced globally:
+Use cyan for player health and hero effects. Keep red-orange, violet and gold off player characters. Frame buttons in stone or bone and avoid red and gold buttons. See [Palette](../Assets/_Project/Game/Presentation/Palette.cs) for the UI colours.
+
+[Dervish's magic](Characters.md#383-combat-effects) uses a thin cyan rim around silver-white effects to identify friendly attacks. Her outfit and physical War Fans carry no cyan. Her health bar follows the shared cyan rule.
 
 | Color | Reserved meaning |
 |---|---|
-| **Cyan** `#22D3EE` | The player. Projectiles, dash trail, safe things. |
+| **Cyan** `#22D3EE` | Player health, friendly projectiles, movement trails and safe portals. |
 | **Saturated red-orange** `#FF4A1F` | **Danger.** Enemy projectiles, telegraphs, hazard zones. Used for *nothing else, ever.* |
 | **Violet** `#A855F7` | Veilrot, Pacts, corruption |
-| **Warm gold** `#FBBF24` | Essence, rewards, Gates |
+| **Warm gold** `#FBBF24` | Reward accents and Essence. |
 | Desaturated bone / ash | Everything else — environment, neutral props |
 
 Environment art stays desaturated so gameplay-critical colors pop. This is why low-poly works here: it's cheap *and* it enforces the readability pillar. It also survives outdoor screen glare, which a muddy, detailed art style would not.
@@ -1003,7 +964,7 @@ Families are a design and code idea, not UI text. Each status also has a **prior
 
 ### 17.1 Art
 
-**KayKit's style: low-poly, smooth-shaded, chunky proportions, strong silhouettes, emissive accents.** Chosen deliberately: producible by a small team, cheap enough for 28 enemies on a mid-range phone, and it forces the silhouette clarity P1 demands. The KayKit packs are the reference, so a made body sits beside a KayKit one: rounded shells that intersect, each one colour with a soft light-to-dark gradient from a shared atlas, a big head, and short thick limbs. **Not faceted:** a flat-shaded body reads as polygon art beside them, which is why the Frog was rebuilt (M7-05n).
+Use KayKit packs and generated models on compatible KayKit rigs. Keep weapons as separate props. Favour low-poly shapes with strong silhouettes. See the [Blender workflow](../Tools/Blender/README.md) and [asset versions](../Assets/ThirdParty/KayKit/VERSIONS.md).
 
 - Characters: **400–2,500 tris** for the crowd, **one shared material and atlas across all enemies** for instancing. Smooth shells cost triangles but not vertices, and skinning is paid per vertex: M7-05n's Frog is 2,300 triangles on fewer vertices than the 1,200-triangle faceted one it replaced. A player body may match its KayKit counterpart (the Ranger's 8,900, RS-01b)
 - No normal maps, no per-enemy Animator where a simple skinned or vertex-animated loop will do
@@ -1014,90 +975,74 @@ Families are a design and code idea, not UI text. Each status also has a **prior
 
 ### 17.2 Audio
 
+Audio sourcing remains open. The following are design targets.
+
 - **Combat music layers** with wave intensity: base → percussion → lead, cross-fading at wave boundaries.
 - **Every telegraph has an audio cue** — but design so the game is fully playable **muted**, because most mobile play is silent. Audio reinforces; it never carries information alone.
 - Boss music is unique per boss and drops out for a half-second at phase transitions.
-- Veilrot ≥50 adds a dissonant drone that never leaves.
 - Compressed formats, aggressive streaming — APK size matters for install conversion.
 
 ---
 
 ## 18. Accessibility and options
 
-Ships in V1. Retrofitting is expensive.
-
-- **Control mode**: Keeper / Precision / Drifter (§5.3)
-- **Left-handed mirror** layout
-- **Joystick size, opacity, and deadzone** sliders
-- Screen shake: **0–100%**
-- Haptics: on / off
-- Damage numbers: on / off
-- HUD opacity: 40–100%
-- Colorblind palettes: protanopia, deuteranopia, tritanopia variants of §16.3
-- Frame rate: 30 / 60 (battery saver)
-- Full audio sliders, and a guarantee the game is playable muted
-- **Difficulty modifiers**, separate from endless scaling:
-
-| Modifier | Effect | Shard payout |
-|---|---|---|
-| Wanderer | Threat budget ×0.7, player HP ×1.3 | ×0.7 |
-| Keeper (default) | Baseline | ×1.0 |
-| Severed | Threat budget ×1.3, Veilrot gain ×1.5 | ×1.4 |
+During the landscape redesign, check mirrored controls, joystick reach, screen shake, haptics, readability without colour alone and playability while muted. Provide separate music and sound effect volume controls. Additional options under consideration include joystick sizing and opacity, HUD opacity and colourblind palettes. Confirm availability against the Settings screen before documenting a feature as shipped.
 
 ---
 
 ## 19. Scope
 
-### V1 — the shippable core
+### Google Play 1.0
 
-- **Descent mode**, built on a mode abstraction that could carry others
-- Touch controller: fixed stick, auto-fire, auto-target with tap-to-focus, all 3 control modes
-- **3 classes — Oathbound, Gravecaller, Emberwright** — with class select, **27-node in-run trees each (81 total)**
-- Levelling, level-up screen, View Tree, auto-cast, cooldowns, manual pinning
-- Stages 1–20, 2 biomes (Ashen Reach, Drowned Choir), 8–12 arenas each
-- 6 enemy archetypes (through Warden), Elites with affixes
-- 2 bosses (Warden of Ash, Choirmother)
-- Full Veilrot system including Pact nodes and the Claiming
-- Sanctum shop with all 4 services
-- Soul Shards → class unlocks and cosmetics only
-- Health bar treatment per §16.2
-- Full options/accessibility set
-- **Run persistence across app kill**
-- Device tiering with the device-independence rule
-- Past stage 20, content recycles with Ordeals
+These are design decisions. Implementation and release verification are separate work.
 
-### V2
+| Area | Launch scope |
+|---|---|
+| Platform and UI | Android in either landscape orientation. Rework the menus, battle HUD and skill screens before release. Whether to rebuild the UI from scratch remains open. |
+| First-run tutorial | Teach movement, stopping to fire as Ranger, dodging, spending the first skill point and choosing a specialization as each becomes relevant in Jungle. |
+| Settings | Provide [player settings](#18-accessibility-and-options) for music and sound effects, controls, screen shake, haptics and performance. Preserve preferences across sessions. |
+| Android performance | Verify dense fights and repeated runs on low-end and mid-range phones against the [device targets](#111-device-tiers). |
+| Local saves and recovery | Preserve unlocked content and progress through app interruptions, restarts and upgrades. Campaign Continue must restore the last saved stage checkpoint and build. |
+| Play | [Campaign and Arena](#45-modes), with two campaign places and three [heroes](#142-hero-unlocks). |
+| Campaign recovery | Give every hero a way to recover health during a Campaign run, independent of specialization, Relics and the optional revive. |
+| Sound | Cover combat, enemy warnings, menus and rewards with sound effects. Include music and keep the game playable while muted. See [audio direction](#172-audio). |
+| Progression | [21 Relics](#143-relics), achievements and hero challenges. Review each Relic with the owner before implementation. |
+| Economy | [Soul Shards and the Relic shop](#15-economy-summary), optional rewarded ads and the Supporter Pack. [Balance the economy](#economy-playtest) once all three heroes, Arena and Relics are playable. |
 
-- Remaining 2 biomes + Choir and Revenant
-- A 4th class
-- Archon of the Vail
-- Additional modes (§4.5)
-- Full Ordeal set
+**Dervish design.** [Bladedancer](Characters.md#391-bladedancer) has six skills and twenty ranks ready for playtest tuning once implemented. Sandweaver and Windwalker still need their skills and ranks.
 
-### Explicitly not doing
-
-Multiplayer · procedural mesh/level generation · inventory or equipment screens · dialogue or cutscenes · crafting · open world · destructible environments · landscape mode · iOS (post-launch)
-
----
+**Deferred.** The Rift, Boss Rush, events, premium heroes, paid skins and paid animations are outside the launch scope. Revisit them after release.
 
 ## 20. Milestones
 
-Planning lives in [plan/ROADMAP.md](plan/ROADMAP.md).
+See the [release and review checklist](plan/ROADMAP.md) for outstanding work and [harness progress](../.amh/progress.md) for assigned tasks.
 
 ---
 
 ## 21. Open questions
 
-Ranked by how much downstream work they affect.
+- **Third hero.** Complete the [Dervish design](Characters.md#8-open-questions).
+- **Relics.** Agree on individual effects before implementation, then test combinations and [balance payouts](#economy-playtest).
+- **UI.** Decide how much of the existing interface to rebuild during the landscape redesign.
+- **Campaign recovery.** Decide when healing is available and how players trigger it. A limited-use Soul Flask and a Healing Fountain after bosses are candidates. Tune recovery across a full campaign in playtests.
+- **Devices.** Confirm the minimum supported device on hardware.
+- **Weapons and audio.** Weapon swapping and audio sourcing remain undecided.
 
-1. **Business model — premium, or free-to-play?** This document currently assumes **premium** (paid once, no ads, no IAP). F2P would change meta-progression pacing substantially: Shard costs in §14 are tuned for a player who owns the game, not one being nudged toward a purchase. It would also add systems (ad-revive, energy, battle pass) that touch the run loop directly. **Still undecided**; it blocks the store listing.
-2. **Orientation** — **ruled portrait by the owner, 2026-09-29, and switched in UI-08a.** Portrait enables true one-handed play and is what Archero/Survivor.io use.
-3. **Minimum device spec** — how old a phone do we support? This sets the low tier in §11.1 and therefore the floor for everything visual.
-4. **Art sourcing** — asset store kits, AI-generated meshes (Unity's AI packages are already installed in this project), or hand-modelled? Dramatically affects the M4 timeline. **Ruled by the owner, 2026-09-25:** the KayKit packs already in the project, plus models made with Gemini and skinned onto KayKit's `Rig_Medium` (not Mixamo), with weapons as separate props. M7-00e specs it. Where the audio comes from is still open.
-5. **Should the level-up offer guarantee variety?** Pure random produces dead offers, and a dead offer at level 12 costs a run. Probably soft weighting — never 3 nodes from one branch, always ≥1 Active if you own fewer than 2.
-6. **Save + cloud** — local JSON is fine for V1, but on Android reinstalls and device changes are common. Decide before M5 whether meta-progression needs Google Play Games save sync. Character levels and trees make this materially more painful to lose than a Shard total.
-7. **How many classes in V1?** This doc assumes **3** (Oathbound, Gravecaller, Emberwright), with the Emberwright as the designated cut if the schedule slips. Do not cut to one — a class-based game with one class is a different game.
-8. **Is the no-permanent-power stance (§14.3) commercially survivable?** It's the right call for design purity and it's what keeps §12 tunable, but "nothing permanent to grind" is a real retention risk on mobile. Revisit with data, and if it must change, add classes and cosmetics — never power. Class-specific open questions are in [Characters.md §8](Characters.md).
+### Proposals for future review
+
+These proposals carry no launch commitment. Decide on each separately before assigning it to a release.
+
+| Proposal | Decision to revisit |
+|---|---|
+| Campaign map | Show Jungle and The Sunscar on a world map in Places, with progress and unlock conditions. |
+| Expanded Campaign results | Show kills, damage, build, cause of defeat, personal best and a Retry button. [Arena records and results](#46-arena) already have their own scope. |
+| Boss introductions | Give each boss a short entrance with a name, title and music transition. |
+| Progress and next goals | Show the player what they have completed and which unlock or challenge to pursue next. |
+| Cloud saves | Add online recovery for the local profile. |
+| Bestiary | Let players review enemies they have encountered. |
+| Daily rewards | Add a login reward system separate from the [daily shop reward](#launch-monetization). |
+| Daily quests | Offer a rotating set of daily objectives. |
+| Online leaderboards | Compare scores online in a future release. Arena keeps local records in 1.0. |
 
 ---
 
@@ -1107,30 +1052,30 @@ Ranked by how much downstream work they affect.
 |---|---|
 | **Vail** | The veil/vale between living and dead. The setting. |
 | **Vailkeeper** | The player character. A warden of the boundary. |
-| **Stage** | One sealed arena. Numbered from 1, endless. |
-| **Depth** | Current stage number; the universal difficulty input. |
-| **Biome / Layer** | A visual + mechanical theme spanning 10 stages. |
+| **Stage** | One numbered campaign encounter. Each place has 30. |
+| **Wave** | A group of spawns. Arena records use the highest wave reached. |
+| **Place** | A campaign with its own stage and boss roster. |
+| **Hero** | Playable character selected before a run. |
+| **Path** | A specialization chosen for one run. |
+| **Relic** | A permanent unlock equipped before a run. |
 | **Threat Budget** | Points the spawn director spends on enemies per stage. |
 | **Threat Cost** | What one enemy costs from the budget. |
 | **Focus** | Fire-rate ramp for standing still. |
-| **Sanctum** | Safe room between stages where upgrades are chosen. |
-| **Pact node** | The corrupted version of a tree node — stronger, grants Veilrot. |
-| **Pact** | A stronger upgrade that adds Veilrot. |
-| **Veilrot** | 0–100 corruption meter. Signature system. |
+| **Sanctum** | Between-stage shop, switched off in Campaign. |
+| **Pact** | Descent upgrade that adds Veilrot. |
+| **Veilrot** | Descent corruption meter, switched off in Campaign. |
 | **The Claiming** | Veilrot 100 state: enormous power, terminal HP drain. |
 | **Elite** | A buffed enemy with an affix. Priority target. |
 | **Ordeal** | Global run modifier applied at deep biome loops. |
 | **Essence** | In-run currency for the Sanctum shop. |
-| **Soul Shard** | Permanent currency. Buys class unlocks and cosmetics — never power. |
-| **Descent** | The V1 mode: endless ordered stages until you die. |
+| **Soul Shard** | The only permanent launch currency. Earned through play and spent in the Relic shop. See §15. |
+| **Descent** | Original endless stage mode. It remains unlisted at launch. |
 | **Device tier** | Low / Mid / High perf bracket driving concurrency caps. |
-| **Oathbound** | Paladin class. Free starter. Resists Veilrot. |
+| **Oathbound** | Paladin starter in the historical Descent design. Ranger starts unlocked at launch. |
 | **Gravecaller** | Necromancer class. Raises Wights, thrives on Veilrot. |
 | **Emberwright** | Wizard class. Slow AoE, spends Veilrot. |
 | **Wight** | Autonomous minion raised by the Gravecaller. |
 | **Aegis** | The Oathbound's regenerating shield. |
 | **Auto-cast** | Default behaviour of every active skill — fires on cooldown when its trigger condition is met. |
-| **Manual slot** | A button holding an active whose auto-cast is switched off. Max 4. |
-| **Keystone** | Tier-8 build-defining tree node. One per branch, three per class. |
-| **Overflow** | Post-full-tree levels: +2% damage and max HP each, uncapped. |
+| **Manual** | An active skill mode that requires a tap to cast. The arc supports up to six active skills. |
 

@@ -41,13 +41,15 @@ Paths in code spans below are relative to [Assets/_Project](../../Assets/_Projec
 
 ### D01–D05 · First playable build
 
-- [ ] **D01 · Crescent Dance and contact resolution** — first task, high complexity. No art dependency.
+- [x] **D01 · Crescent Dance and contact resolution** — first task, high complexity. No art dependency.
 
   **Build** in `Core/Content/WeaponSpec.cs`, `CharacterSpec.cs`, `Core/Combat/PlayerCombat.cs`, `Weapon.cs`, `Targeter.cs`, `Core/Run/RunSession.cs` and `RunState.cs`. New `Core/Combat/DervishCombat.cs`, `CrescentWaveSystem.cs` and `Core/Events/DervishEvents.cs`. Supply test specs directly. Reuse `ProjectileLead.Solve` for forward aim. Repeat Right Slash → Left Slash → Twin Slash → Right Slash with equal mirrored singles and one wider, stronger Twin wave with a higher hit limit. Give waves medium-to-long range, slower travel than arrows and greater width than arrows and axes. Maintain full-strength attacks from level 1 with identical damage, speed, width, reach, cadence and piercing through stops, reversals and strafing.
 
   **Prove** with new `Tests/Core/Combat/CrescentDanceTests.cs` and `CrescentWaveTests.cs`. Drive real `RunSession` snapshots through empty range, target switches, tap focus, mixed frame lengths, high speed and same-tick release/start. Sweep the XZ cutting edge against body radii, resolve nearest contacts first with deterministic ties, deduplicate per wave and stop at hit limit, cover or exact range. Include a moving target, several contacts in one step, a wall before/behind a target and a grazing corner. Test blocked, hidden, dead, airborne and invulnerable targets, kill credit and no returns. Compare stationary and moving release logs. Retain Ranger and Beastmaster regression fixtures.
 
   **Geometry decision.** `WorldSnapshot.TraceCover` is a centre ray through `Game/Adapters/LineOfSightSense.cs`. It can miss a wall touched by a wide blade. Add a cached, width-aware non-allocating cover query through `WorldSnapshot`, `SnapshotBuilder` and that adapter. Return the earliest obstruction along travel, including initial overlap. Test in Unity against real cover and narrow gaps. Keep collision, damage and termination decisions in Core. Use `EnemySystem.ApplyHeroDamage` with source direction when relevant and count positive `DamageResult.Applied`, including shield damage. Never bypass guards by calling Health directly.
+
+  **Evidence · 5733a2e8** — Unity 6000.3.23f1 Windows batch. Full EditMode 8,592 total, 8,482 passed, 18 failed, 1 inconclusive, 91 ignored. All 8,571 baseline outcomes matched `721224d1` by case name and result. All 21 additions passed (CrescentDanceTests, CrescentWaveTests and SnapshotBuilderTests.WaveCover). PlayMode 34/34 passed (SaveShelterTests, BootSmokeTests, FrameOrderTests), saves unchanged. Format and diff checks passed. Test specs only, no art or device review required. No D01 blockers. Next **D02**.
 
 - [ ] **D02 · Wind Glide** — needs D01. High complexity.
 

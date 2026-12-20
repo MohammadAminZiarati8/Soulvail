@@ -66,6 +66,14 @@ public sealed class BuriedKingViewTests
     }
 
     [Test]
+    public void HomeAfterVictory_CanUnloadTheKingBeforeRunScopeDisposes()
+    {
+        Object.DestroyImmediate(_body.gameObject);
+        Assert.DoesNotThrow(_views.Dispose);
+        Assert.That(_hub.SubscriberCount<BuriedKingStateChanged>(), Is.Zero);
+    }
+
+    [Test]
     public void Lunge_ClearanceIncludesLaneAndEscape()
     {
         Rect bounds = new(_origin.x - 12f, _origin.z - 12f, 24f, 24f);

@@ -86,7 +86,7 @@ public sealed class GravecallerTests
 
         // Three since M6-07a, which authored the Emberwright onto the same list; four since RS-03c's
         // Ranger.
-        Assert.That(catalog.Characters.Count, Is.EqualTo(5), "The five authored classes boot.");
+        Assert.That(catalog.Characters.Count, Is.EqualTo(6), "All six authored classes boot.");
 
         Assert.That(catalog.Character(new ContentId(GravecallerId)).Id.Value, Is.EqualTo(GravecallerId));
         Assert.That(catalog.Character(new ContentId(OathboundId)).Id.Value, Is.EqualTo(OathboundId));

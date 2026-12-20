@@ -1006,6 +1006,20 @@ MonoBehaviour:
     _text: "[H\xE1ll \xF4f M\xEErr\xF4rs 3 \xB7\xB7\xB7\xB7\xB7\xB7]"
   - _key: skill.echo-archer.hall-of-mirrors-3.description
     _text: "[7 s, 100% d\xE1m\xE1g\xE9. \xB7\xB7\xB7\xB7\xB7\xB7]"
+  - _key: character.dervish.name
+    _text: "[Dérvîsh ···]"
+  - _key: character.dervish.description
+    _text: "[Dáñçés thrôûgh báttlé wîth twîñ Wár Fáñs. ···············]"
+  - _key: character.dervish.attack.name
+    _text: "[Çrésçéñt Dáñçé ·····]"
+  - _key: character.dervish.attack.description
+    _text: "[Fîré wávés ás ýôû môvé. Évérý thîrd slásh îs á Twîñ. Hîts bûîld Flôw fôr á Tráñçé ôf Twîñ Sláshés. ···································]"
+  - _key: character.dervish.space.name
+    _text: "[Wîñd Glîdé ····]"
+  - _key: character.dervish.space.description
+    _text: "[Stéér thrôûgh éñémîés whîlé áttáçkîñg. Ôñlý tákéôff prôtéçts ýôû. ·······················]"
+  - _key: ui.classselect.locked.sunscarKing
+    _text: "[Déféát thé Bûrîéd Kîñg îñ stágé 30 ôf Thé Sûñsçár. ··················]"
   - _key: character.beastmaster.name
     _text: "[B\xE9\xE1stm\xE1st\xE9r \xB7\xB7\xB7\xB7]"
   - _key: character.beastmaster.description

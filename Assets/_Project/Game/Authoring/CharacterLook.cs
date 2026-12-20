@@ -56,7 +56,10 @@ public readonly struct CharacterLook
         LocKey attackDescriptionKey = default,
         ProjectileView volleyProjectile = null,
         PetView pet = null,
-        PetView boar = null)
+        PetView boar = null,
+        MeshFilter crescent = null,
+        AnimationClip stride = null,
+        GameObject strideRig = null)
     {
         Body = body;
         Projectile = projectile;
@@ -71,7 +74,14 @@ public readonly struct CharacterLook
         VolleyProjectile = volleyProjectile;
         Pet = pet;
         Boar = boar;
+        Crescent = crescent;
+        Stride = stride;
+        StrideRig = strideRig;
     }
+
+    public MeshFilter Crescent { get; }
+    public AnimationClip Stride { get; }
+    public GameObject StrideRig { get; }
 
     /// <summary>The body prefab, or null for the run's default body.</summary>
     /// <remarks>

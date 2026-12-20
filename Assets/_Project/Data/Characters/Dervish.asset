@@ -1,0 +1,107 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4b819aeab08838a4c901790d46282d7e, type: 3}
+  m_Name: Dervish
+  m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Authoring.CharacterDefinition
+  _id: character.dervish
+  _nameKey: character.dervish.name
+  _paths:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  _pathOpensAtLevel: 0
+  _descriptionKey: character.dervish.description
+  _maxHp: 100
+  _speed: 3.1
+  _accelTime: 0.06
+  _decelTime: 0.08
+  _turnSpeedDeg: 720
+  _shieldMax: 0
+  _shieldRechargeDelay: 4
+  _shieldRefillPerSecond: 15
+  _hitIFrames: 0.5
+  _acquireRange: 12
+  _distanceWeight: 3
+  _eliteBonus: 2
+  _finisherBonus: 1
+  _targetHysteresis: 1.5
+  _targetCadence: 0.1
+  _weaponKind: 3
+  _weaponDamage: 10
+  _weaponSwingsPerSecond: 2
+  _weaponRange: 12
+  _weaponConeAngleDeg: 360
+  _weaponDamageFrame: 0.25
+  _weaponShotSpeed: 16
+  _weaponShotRadius: 1
+  _weaponShotSpread: 0
+  _weaponFiresWhileMoving: 1
+  _waveHits: 3
+  _twinHits: 5
+  _twinHalfWidth: 1.5
+  _twinDamageMultiplier: 1.5
+  _flowThreshold: 5
+  _tranceShots: 3
+  _focusDelay: 0.4
+  _focusRampTime: 1
+  _focusMaxMultiplier: 1
+  _movementSkillKind: 5
+  _movementSkillDistance: 6
+  _movementSkillDuration: 0.5
+  _movementSkillCooldown: 2
+  _movementSkillInputBuffer: 0.15
+  _movementSkillDamage: 0
+  _movementSkillKnockback: 0
+  _movementSkillIFrameTrail: 0
+  _movementSkillOpeningProtection: 0.125
+  _movementSkillDecoyDuration: 0
+  _movementSkillPoolRadius: 0
+  _movementSkillPoolDuration: 0
+  _movementSkillPoolDamagePerPulse: 0
+  _minionCap: 0
+  _minionSpecId: minion.new
+  _minionNameKey: minion.new.name
+  _minionLifespan: 20
+  _minionRiseChance: 0.25
+  _minionMaxHp: 20
+  _minionMoveSpeed: 3
+  _minionDamage: 8
+  _minionAttackInterval: 1
+  _minionReach: 1.5
+  _kindlingMaxStacks: 0
+  _kindlingPerStack: 0.02
+  _volleyArrows: 0
+  _volleyFanAngleDeg: 30
+  _volleyDamageMultiplier: 1.5
+  _veilrotStart: 0
+  _veilrotGainMultiplier: 1
+  _veilrotCleansePriceMultiplier: 1
+  _veilrotDamagePerPoint: 0
+  _veilrotInstantCastCost: 0
+  _unlockShardPrice: 0
+  _unlockDeedStage: 0
+  _unlockDeedBossId: boss.buried_king
+  _unlockDeedFinalModeId: mode.sunscar
+  _body: {fileID: 4906872701593175449, guid: efb023d5b2139b5408acc434c103e780, type: 3}
+  _crescent: {fileID: 3300000, guid: 3cedeb16df684aa79469f36608d0b522, type: 3}
+  _stride: {fileID: 3543698089625107784, guid: 78188bd097779fc4e987712a97ffaa28, type: 3}
+  _strideRig: {fileID: 919132149155446097, guid: 6ca7df9b974375b418dd00052dc91724, type: 3}
+  _projectile: {fileID: 0}
+  _volleyProjectile: {fileID: 0}
+  _volleyNode: {fileID: 0}
+  _emblem: {fileID: 0}
+  _spaceIcon: {fileID: 0}
+  _spaceNameKey: character.dervish.space.name
+  _spaceDescriptionKey: character.dervish.space.description
+  _portrait: {fileID: 0}
+  _attackNameKey: character.dervish.attack.name
+  _attackDescriptionKey: character.dervish.attack.description

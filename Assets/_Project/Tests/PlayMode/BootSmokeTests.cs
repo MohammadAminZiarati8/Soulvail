@@ -1,18 +1,24 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
+using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
+using Soulvail.Core.Events;
 using Soulvail.Core.Run;
 using Soulvail.Core.Save;
 using Soulvail.Game.Adapters;
 using Soulvail.Game.Composition;
+using Soulvail.Game.Controls;
 using Soulvail.Game.Presentation;
+using Soulvail.Game.Views;
 using Soulvail.Tests.PlayMode.Support;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.OnScreen;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -118,6 +124,180 @@ public sealed class BootSmokeTests
             {
                 runLoads++;
             }
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator Dervish_BuriedKingClearUnlocksSelectionAfterHome()
+    {
+        var hero = new ContentId("character.dervish");
+        var place = AxeMasterCampaignDriver.Sunscar;
+        var game = new AxeMasterCampaignDriver();
+        yield return game.Boot(place);
+        Assert.That(game.Profile.Current.UnlockedCharacterIds, Has.No.Member(hero));
+        Assert.That(game.Profile.Current.FinishedModeIds, Has.No.Member(place));
+        Tap(Field<Button>(Menu(), "_classCard"));
+        Assert.That(InspectHero(Menu(), hero).interactable, Is.False);
+        Tap(Field<Button[]>(game.InScene<TabBar>(), "_tabs")[(int)Tab.Play]);
+
+        yield return game.TestStart(30);
+        var boss = game.Catalog.Boss(new ContentId("boss.buried_king")).EnemySpecId;
+        yield return game.Until(() => game.Enemies.Registry.Alive.ToArray().Any(e => e.Spec.Id == boss),
+            "spawn the Buried King");
+        var writer = game.Resolve<ShardWriter>();
+        int wins = 0;
+        using var finished = game.Hub.Subscribe<ModeFinished>(evt =>
+        {
+            if (evt.ModeId == place && evt.FinalStage == 30)
+                wins++;
+        });
+        yield return game.ShortenEncounter(() => !game.Run.IsRunning);
+        yield return game.Until(() => game.InScene<RunEndPresenter>().IsShown, "show Sunscar victory");
+        Assert.That(wins, Is.EqualTo(1));
+        Assert.That(writer.NewlyUnlockedCharacterIds.Count(id => id == hero), Is.EqualTo(1));
+        yield return game.Home();
+        var saved = game.Disk.LoadProfile().GetAwaiter().GetResult().Value;
+        Assert.That(saved.UnlockedCharacterIds.Count(id => id == hero), Is.EqualTo(1));
+        Assert.That(saved.FinishedModeIds, Does.Contain(place));
+        Tap(Field<Button>(Menu(), "_classCard"));
+        Tap(InspectHero(Menu(), hero));
+        Assert.That(Menu().SelectedCharacter, Is.EqualTo(hero));
+    }
+
+    [UnityTest]
+    public IEnumerator Dervish_OwnedLevelOneMovingDanceAndGlide([Values("mode.jungle", "mode.sunscar")] string mode)
+    {
+        var game = new AxeMasterCampaignDriver();
+        var place = new ContentId(mode);
+        yield return game.Boot(place, new ContentId("character.dervish"));
+        yield return game.Play();
+        RunState state = game.State;
+        Assert.That(state.ModeId, Is.EqualTo(place));
+        Assert.That(state.Level, Is.EqualTo(1));
+        Assert.That(state.TreeNodeCount, Is.Zero);
+        var player = game.Resolve<PlayerView>();
+        Transform body = player.transform.Find("Dervish");
+        Assert.That(body, Is.Not.Null);
+        Assert.That(body.GetComponentsInChildren<Transform>().Count(t => t.name.StartsWith("WarFan.")), Is.EqualTo(2));
+        Assert.That(player.GetComponentInChildren<PlayerAnimatorView>(), Is.Null);
+        Assert.That(player.GetComponentInChildren<RangerAnimatorView>(), Is.Null);
+        Assert.That(player.GetComponentInChildren<BeastmasterAnimatorView>(), Is.Null);
+        Assert.That(Object.FindObjectsByType<PetView>(FindObjectsSortMode.None), Is.Empty);
+        var glow = game.InScene<FocusGlowView>();
+        Assert.That(Field<MeshFilter>(glow, "_glow").gameObject.activeInHierarchy, Is.False);
+        var pool = game.InScene<CrescentWaveViews>();
+        MeshFilter[] waves = Field<MeshFilter[]>(pool, "_pool");
+        Assert.That(waves.Length, Is.EqualTo(CrescentWaveSystem.CapacityFor(state.Character.Weapon)));
+
+        yield return null;
+        var hud = game.Resolve<HudPresenter>();
+        var stick = hud.GetComponentInChildren<FloatingStick>();
+        var movement = hud.GetComponentInChildren<OnScreenButton>();
+        var drag = new PointerEventData(EventSystem.current) { pointerId = 9 };
+        var tap = new PointerEventData(EventSystem.current) { pointerId = 10 };
+        Vector2 centre = RectTransformUtility.WorldToScreenPoint(null, stick.transform.Find("Base").position);
+        float radius = StickShaper.FullSpeedDp * StickShaper.PixelsPerDp(Screen.dpi);
+        drag.position = centre;
+        stick.OnPointerDown(drag);
+        centre = Field<Vector2>(stick, "_originPx");
+        // Restore HP only after a real hit so XP cannot advance the run out of level one.
+        var enemies = game.Enemies.Registry;
+        int contacts = 0;
+        using var hit = game.Hub.Subscribe<CrescentHit>(evt =>
+        {
+            if (enemies.TryGet(evt.EnemyId, out var enemy))
+                enemy.Health.Heal(evt.Damage.ToHp);
+            if (evt.FirstHit && evt.Source == CrescentSource.Basic)
+                contacts++;
+        });
+        var shots = new List<CrescentWave>();
+        var speeds = new List<float>();
+        using var released = game.Hub.Subscribe<CrescentReleased>(evt =>
+        {
+            shots.Add(evt.Wave);
+            speeds.Add(state.PlayerVelocity.Length());
+        });
+        float capture = Time.captureDeltaTime;
+        try
+        {
+            Time.captureDeltaTime = 1f / 30f;
+            Steer(Vector2.up);
+            yield return game.Until(() => game.Enemies.Registry.AliveCount > 0, "spawn stage one");
+            var leg = body.GetComponentsInChildren<Transform>().Single(t => t.name == "lowerleg.l");
+            var pose = leg.localRotation;
+            yield return game.Until(() => Quaternion.Angle(pose, leg.localRotation) > 5f, "sample Running_A");
+            Steer(Vector2.right);
+            yield return game.Until(() => shots.Count >= 3, "release the moving combo");
+            Assert.That(shots.Take(3).Select(w => w.Stroke), Is.EqualTo(new[]
+                { CrescentStroke.Right, CrescentStroke.Left, CrescentStroke.Twin }));
+            Assert.That(speeds.Take(3), Is.All.GreaterThan(0f));
+            yield return null;
+            Assert.That(waves.Any(w => w.gameObject.activeSelf && w.sharedMesh.name == "Twin Slash"
+                && Mathf.Approximately(w.sharedMesh.bounds.size.x * w.transform.localScale.x, 2 * shots[2].HalfWidth)), Is.True);
+            yield return null;
+            yield return null;
+            BondG5Tests.Capture(game.InScene<SkillArc>(), mode + "-twin", state);
+
+            Steer(Vector2.up);
+            movement.OnPointerDown(tap);
+            yield return game.Until(() => state.IsGliding, "start Wind Glide");
+            movement.OnPointerUp(tap);
+            Vector3 start = player.Position;
+            yield return game.Until(() => player.Position.z > start.z + 0.3f, "glide forward");
+            Steer(Vector2.left);
+            yield return game.Until(() => player.Position.x < start.x - 0.3f || !state.IsGliding, "turn mid-glide");
+            Assert.That(player.Position.x, Is.LessThan(start.x - 0.3f), $"Glide from {start} to {player.Position}");
+            Assert.That(state.IsGliding, Is.True);
+            yield return game.Until(() => !state.IsGliding, "land");
+            Assert.That(state.MovementSkillCooldownFraction, Is.GreaterThan(0f));
+            // Follow the group after the turn. Running a fixed loop can leave a
+            // wide wave pinned against cover even when the centre sight line is clear.
+            float landed = state.Time;
+            yield return game.Until(() =>
+            {
+                if (state.TranceRemaining > 0)
+                    return true;
+
+                Assert.That(game.Run.IsRunning && state.Time - landed < 20f, Is.True,
+                    $"Flow {state.FlowPoints}, {shots.Count} shots, player {player.Position}, enemies {enemies.AliveCount}");
+                Vector2 nearest = Vector2.positiveInfinity;
+                foreach (var target in enemies.Alive)
+                {
+                    var delta = target.Position - state.PlayerPosition;
+                    var offset = new Vector2(delta.X, delta.Z);
+                    if (offset.sqrMagnitude < nearest.sqrMagnitude)
+                        nearest = offset;
+                }
+                if (enemies.AliveCount > 0)
+                {
+                    Vector2 toward = nearest.normalized;
+                    Steer(nearest.magnitude > 3f ? toward : Vector2.Perpendicular(toward));
+                }
+                return false;
+            }, "fill Flow", 30f);
+            Assert.That(contacts, Is.EqualTo(state.FlowThreshold));
+            Assert.That(state.TranceRemaining, Is.EqualTo(3));
+            yield return game.Until(() => shots.Any(w => w.Source == CrescentSource.Trance), "release a Trance Twin");
+            Assert.That(shots.Last().Stroke, Is.EqualTo(CrescentStroke.Twin));
+            Assert.That(speeds.Last(), Is.GreaterThan(0f));
+            Assert.That(state.TranceRemaining, Is.EqualTo(2));
+            yield return null;
+            Assert.That(state.Level, Is.EqualTo(1));
+            Assert.That(state.AxesInHand, Is.Zero);
+            Assert.That(state.InFlightAxes.Length, Is.Zero);
+            BondG5Tests.Capture(game.InScene<SkillArc>(), mode + "-trance", state);
+        }
+        finally
+        {
+            movement.OnPointerUp(tap);
+            stick.OnPointerUp(drag);
+            Time.captureDeltaTime = capture;
+        }
+
+        void Steer(Vector2 direction)
+        {
+            drag.position = centre + direction * radius;
+            stick.OnDrag(drag);
         }
     }
 

@@ -39,6 +39,7 @@ internal sealed class AxeMasterCampaignDriver
     private const BindingFlags Instance = BindingFlags.Instance | BindingFlags.NonPublic;
     private IObjectResolver _boot;
     private LifetimeScope _scope;
+    private ContentId _hero;
 
     internal ProfileStore Profile => _boot.Resolve<ProfileStore>();
     internal SavedRun Saved => _boot.Resolve<SavedRun>();
@@ -51,8 +52,11 @@ internal sealed class AxeMasterCampaignDriver
     internal EnemySystem Enemies => Read<RunState, EnemySystem>(State, "Enemies", property: true);
     internal string Context => $"Scene {SceneManager.GetActiveScene().name}, stage {Run?.State?.StageIndex}";
 
-    internal IEnumerator Boot(ContentId place)
+    internal IEnumerator Boot(ContentId place) => Boot(place, Beastmaster);
+
+    internal IEnumerator Boot(ContentId place, ContentId hero)
     {
+        _hero = hero;
         yield return Until(() => LifetimeScope.Find<BootScope>()?.Container != null, "find BootScope");
         _boot = LifetimeScope.Find<BootScope>().Container;
         Assert.That(Disk, Is.TypeOf<LocalJsonSaveStore>());
@@ -64,11 +68,11 @@ internal sealed class AxeMasterCampaignDriver
         Disk.ClearRun().GetAwaiter().GetResult();
         Saved.Clear();
         _boot.Resolve<PendingRun>().Clear();
-        var eligible = PlayerProfile.Default.WithUnlocked(new[] { Beastmaster });
+        var eligible = PlayerProfile.Default.WithUnlocked(new[] { hero });
         if (place == Sunscar)
             eligible = eligible.WithFinished(Jungle);
         Profile.Save(eligible);
-        Assert.That(Disk.LoadProfile().GetAwaiter().GetResult()?.UnlockedCharacterIds, Does.Contain(Beastmaster));
+        Assert.That(Disk.LoadProfile().GetAwaiter().GetResult()?.UnlockedCharacterIds, Does.Contain(hero));
 
         var bootLoad = SceneManager.LoadSceneAsync(SceneLoader.Boot);
         yield return Until(() => bootLoad.isDone, "reload Boot from the previous case");
@@ -78,11 +82,11 @@ internal sealed class AxeMasterCampaignDriver
         TapTab(Tab.Heroes);
         var heroes = Read<MenuPresenter, HeroesTabPresenter>(menu, "_heroesTab");
         var strip = Read<HeroesTabPresenter, HeroStripView>(heroes, "_strip");
-        Click(strip.Tiles.Single(tile => tile.Id == Beastmaster).Button, "inspect Beastmaster");
-        Assert.That(heroes.Inspected, Is.EqualTo(Beastmaster));
+        Click(strip.Tiles.Single(tile => tile.Id == hero).Button, $"inspect {hero}");
+        Assert.That(heroes.Inspected, Is.EqualTo(hero));
         Click<HeroDetailCard>(Read<HeroesTabPresenter, HeroDetailCard>(heroes, "_detailCard"),
-            "_cta", "select Beastmaster");
-        Assert.That(menu.SelectedCharacter, Is.EqualTo(Beastmaster));
+            "_cta", $"select {hero}");
+        Assert.That(menu.SelectedCharacter, Is.EqualTo(hero));
 
         TapTab(Tab.Places);
         var places = Read<MenuPresenter, PlaceList>(menu, "_places");
@@ -92,6 +96,13 @@ internal sealed class AxeMasterCampaignDriver
             TapTab(Tab.Play);
         Assert.That(Profile.Current.Shards, Is.Zero);
         AssertContinueAbsent();
+    }
+
+    internal IEnumerator Play()
+    {
+        Click(InScene<MenuPresenter>(), "_descend", "start a fresh campaign");
+        Assert.That(_boot.Resolve<PendingRun>().Snapshot.HasValue, Is.False);
+        yield return WaitForRun(1);
     }
 
     internal IEnumerator TestStart(int stage)
@@ -343,7 +354,7 @@ internal sealed class AxeMasterCampaignDriver
             return Run.IsRunning;
         }, $"start Run at stage {stage}");
         Assert.That(State.StageIndex, Is.EqualTo(stage), Context);
-        Assert.That(State.CharacterId, Is.EqualTo(Beastmaster), Context);
+        Assert.That(State.CharacterId, Is.EqualTo(_hero), Context);
     }
 
     private void TapTab(Tab tab) =>

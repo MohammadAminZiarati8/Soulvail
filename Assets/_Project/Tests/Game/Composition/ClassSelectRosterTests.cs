@@ -80,7 +80,7 @@ public sealed class ClassSelectRosterTests
         SerializedProperty shown = serialized.FindProperty("_classSelect");
 
         Assert.That(shown, Is.Not.Null, "BootScope has no Class Select list.");
-        Assert.That(shown.arraySize, Is.EqualTo(3));
+        Assert.That(shown.arraySize, Is.EqualTo(4));
         Assert.That(shown.GetArrayElementAtIndex(0).objectReferenceValue, Is.EqualTo(Load<CharacterDefinition>(RangerPath)));
         Assert.That(shown.GetArrayElementAtIndex(1).objectReferenceValue, Is.EqualTo(Load<CharacterDefinition>(OathboundPath)));
         Assert.That(shown.GetArrayElementAtIndex(2).objectReferenceValue,
@@ -88,7 +88,40 @@ public sealed class ClassSelectRosterTests
 
         SerializedProperty characters = serialized.FindProperty("_characters");
 
-        Assert.That(characters.arraySize, Is.EqualTo(5), "a hidden class was taken out of the catalog.");
+        Assert.That(characters.arraySize, Is.EqualTo(6), "a hidden class was taken out of the catalog.");
+    }
+
+    [Test]
+    public void Boot_DervishIsTheThirdReleaseHeroAlongsideTheOathboundTest()
+    {
+        var boot = Load<GameObject>(BootScopePath).GetComponentInChildren<BootScope>(true);
+        var serialized = new SerializedObject(boot);
+        var definition = Load<CharacterDefinition>("Assets/_Project/Data/Characters/Dervish.asset");
+        foreach (string list in new[] { "_characters", "_classSelect" })
+        {
+            var entries = serialized.FindProperty(list);
+            Assert.That(entries.GetArrayElementAtIndex(entries.arraySize - 1).objectReferenceValue, Is.EqualTo(definition));
+        }
+
+        CharacterSpec hero = definition.ToSpec();
+        Assert.That(hero.Id.Value, Is.EqualTo("character.dervish"));
+        Assert.That(hero.Unlock.ShardPrice, Is.Zero);
+        Assert.That(hero.Unlock.DeedBossId.Value, Is.EqualTo("boss.buried_king"));
+        Assert.That(hero.Unlock.DeedFinalModeId.Value, Is.EqualTo("mode.sunscar"));
+        Assert.That(definition.PathSlots, Has.Count.EqualTo(3));
+        Assert.That(definition.PathSlots, Is.All.Null);
+        Assert.That(hero.PathOpensAtLevel, Is.Zero);
+        Assert.That(hero.Weapon.Kind, Is.EqualTo(WeaponKind.CrescentWave));
+        Assert.That(hero.MovementSkill.Kind, Is.EqualTo(MovementSkillKind.WindGlide));
+        Assert.That(hero.Pet, Is.Null);
+        CharacterLook look = definition.ToLook();
+        Assert.That(AssetDatabase.GetAssetPath(look.Body), Is.EqualTo("Assets/_Project/Prefabs/Characters/Dervish.prefab"));
+        Assert.That(look.Stride.name, Is.EqualTo("Running_A"));
+        Assert.That(look.StrideRig.name, Is.EqualTo("Dervish"));
+        Assert.That(look.Crescent.name, Is.EqualTo("VFX_Crescent"));
+        Assert.That(look.Portrait, Is.Null, "D09c must include Dervish in PortraitBakerTests.");
+        Assert.That(look.Projectile, Is.Null);
+        Assert.That(look.Pet, Is.Null);
     }
 
     // ---- Rule 4: the Run scene's fallback ----------------------------------------------------------

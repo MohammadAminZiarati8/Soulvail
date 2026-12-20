@@ -1304,12 +1304,14 @@ namespace Soulvail.Game.Composition
         /// </remarks>
         private void RaiseBody(IObjectResolver container)
         {
+            var catalog = container.Resolve<ContentCatalog>();
             ContentId characterId = RunCharacter.Choose(
                 container.Resolve<PendingRun>(),
-                container.Resolve<ContentCatalog>(),
+                catalog,
                 container.Resolve<ClassSelectRoster>());
 
-            GameObject prefab = container.Resolve<CharacterLookBook>().For(characterId).Body;
+            CharacterLook look = container.Resolve<CharacterLookBook>().For(characterId);
+            GameObject prefab = look.Body;
 
             // Unity's ==: a body prefab deleted from the project is a live reference only the
             // engine's operator calls null.
@@ -1324,6 +1326,15 @@ namespace Soulvail.Game.Composition
             body.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
 
             container.InjectGameObject(body);
+
+            WeaponSpec weapon = catalog.Character(characterId).Weapon;
+            if (weapon.Kind == WeaponKind.CrescentWave)
+            {
+                var session = container.Resolve<IRunSession>();
+                body.AddComponent<DervishStride>().Construct(session, look.Stride, look.StrideRig);
+                gameObject.AddComponent<CrescentWaveViews>().Construct(session, look.Crescent,
+                    CrescentWaveSystem.CapacityFor(weapon));
+            }
 
             if (body.TryGetComponent<BeastmasterAnimatorView>(out var beastmaster))
                 container.Resolve<PetViews>().BindRider(beastmaster);

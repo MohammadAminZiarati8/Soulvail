@@ -57,11 +57,14 @@ public sealed class CrescentWaveSystem
     private int _count;
     private int _ready;
 
+    // Prewarm the same bound in the view. Include a release before this step's expiry.
+    public static int CapacityFor(WeaponSpec spec) =>
+        1 + (int)MathF.Ceiling(MathF.Max(20f, spec.SwingsPerSecond) * spec.Range / spec.ShotSpeed);
+
     internal CrescentWaveSystem(WeaponSpec spec, IDomainEvents events, int enemyCapacity)
     {
         _events = events;
-        // Allow up to 20 releases/s or the authored rate, plus a release before this step's expiry.
-        int capacity = 1 + (int)MathF.Ceiling(MathF.Max(20f, spec.SwingsPerSecond) * spec.Range / spec.ShotSpeed);
+        int capacity = CapacityFor(spec);
         _waves = new CrescentWave[capacity];
         _victims = new int[capacity][];
         for (int i = 0; i < capacity; i++)

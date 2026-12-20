@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 using NUnit.Framework;
@@ -36,6 +37,7 @@ public sealed class HeroesTabTests
     private const string RangerPath = "Assets/_Project/Data/Characters/Ranger.asset";
     private const string OathboundPath = "Assets/_Project/Data/Characters/Oathbound.asset";
     private const string BeastmasterPath = "Assets/_Project/Data/Characters/Beastmaster.asset";
+    private const string DervishPath = "Assets/_Project/Data/Characters/Dervish.asset";
     private const string GravecallerPath = "Assets/_Project/Data/Characters/Gravecaller.asset";
 
     private static readonly ContentId Ranger = new ContentId("character.ranger");
@@ -247,6 +249,43 @@ public sealed class HeroesTabTests
         Assert.That(_profiles.Current.SelectedCharacterId, Is.EqualTo(Ranger));
         Assert.That(_menu.SelectedCharacter, Is.EqualTo(Ranger));
         Assert.That(Tabs().Current, Is.EqualTo(Tab.Heroes));
+    }
+
+    [TestCase("")]
+    [TestCase(LocalisationSweepTests.PseudoLocale)]
+    public void LockedDervish_InspectBothFansAndExactDeedWithoutBuyingOrPicking(string locale)
+    {
+        var english = AssetDatabase.LoadAssetAtPath<LocalizationTable>(EnglishPath);
+        var pseudo = AssetDatabase.LoadAssetAtPath<LocalizationTable>(LocalisationSweepTests.PseudoPath);
+        _localizer = new TableLocalizer(new[] { english, pseudo }, locale);
+        var rows = (locale == "" ? english : pseudo).ToDictionary();
+        CharacterSpec hero = Character(DervishPath);
+        _looks = new CharacterLookBook(new Dictionary<ContentId, CharacterLook>
+        {
+            [Ranger] = LookOf(RangerPath),
+            [hero.Id] = LookOf(DervishPath),
+        });
+        _profiles.Adopt(PlayerProfile.Default.WithSelection(Ranger, Jungle).WithShards(int.MaxValue));
+        ConfigureAndOpen(Catalog(Character(RangerPath), hero), new ClassSelectRoster(new[] { Ranger, hero.Id }), Ranger);
+        HeroStripView.Tile tile = _strip.Tiles[1];
+        tile.Button.onClick.Invoke();
+        Assert.That(_tab.Inspected, Is.EqualTo(hero.Id));
+        Assert.That(tile.Lock.gameObject.activeSelf, Is.True);
+        Assert.That(tile.PriceBadge.activeSelf, Is.False);
+        Assert.That(_preview.Body.GetComponentsInChildren<Transform>().Count(t => t.name.StartsWith("WarFan.")), Is.EqualTo(2));
+        var card = new SerializedObject(_card);
+        Assert.That(TextOf(card, "_name"), Is.EqualTo(rows[hero.NameKey]));
+        Assert.That(TextOf(card, "_attackName"), Is.EqualTo(rows[_looks.For(hero.Id).AttackNameKey]));
+        Assert.That(TextOf(card, "_spaceName"), Is.EqualTo(rows[_looks.For(hero.Id).SpaceNameKey]));
+        Assert.That(TextOf(card, "_lockReason"), Is.EqualTo(rows[new LocKey("ui.classselect.locked.sunscarKing")]));
+        if (locale == "")
+            Assert.That(TextOf(card, "_lockReason"), Is.EqualTo("Defeat the Buried King in stage 30 of The Sunscar."));
+        Assert.That(TextOf(card, "_ctaPrice"), Is.Empty);
+        Assert.That(CtaButton().interactable, Is.False);
+        CtaButton().onClick.Invoke();
+        Assert.That(_profiles.Current.Shards, Is.EqualTo(int.MaxValue));
+        Assert.That(_profiles.Current.UnlockedCharacterIds, Is.Empty);
+        Assert.That(_profiles.Current.SelectedCharacterId, Is.EqualTo(Ranger));
     }
 
     [Test]

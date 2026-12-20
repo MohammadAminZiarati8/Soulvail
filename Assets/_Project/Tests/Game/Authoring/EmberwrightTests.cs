@@ -144,7 +144,7 @@ public sealed class EmberwrightTests
 
         ContentCatalog catalog = BootCatalog();
 
-        Assert.That(catalog.Characters.Count, Is.EqualTo(5), "The five authored classes boot.");
+        Assert.That(catalog.Characters.Count, Is.EqualTo(6), "All six authored classes boot.");
 
         foreach (string id in new[] { OathboundId, GravecallerId, EmberwrightId })
         {

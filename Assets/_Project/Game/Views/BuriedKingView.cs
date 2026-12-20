@@ -236,20 +236,30 @@ internal sealed class BuriedKingView : IDisposable
     {
         _stateSubscription.Dispose();
         _body.MoveApplied -= Step;
-        foreach (Joint joint in _joints)
+        // Home can unload the scene objects before RunScope disposes the winning run.
+        // Only a surviving pooled body needs its pose restored.
+        if (_model != null)
         {
-            joint.BlendWalk(0f);
+            foreach (Joint joint in _joints)
+            {
+                joint.BlendWalk(0f);
+            }
+
+            _model.localRotation = _modelRest;
         }
 
-        _model.localRotation = _modelRest;
-        _sword.gameObject.SetActive(false);
-        _floor.SetActive(false);
+        if (_sword != null)
+        {
+            _sword.gameObject.SetActive(false);
+            Destroy(_sword.gameObject);
+        }
+        if (_floor != null)
+            _floor.SetActive(false);
         _footprint.Dispose();
         _landing.Dispose();
         _spinDisc.Dispose();
         _bladeRibbon.Dispose();
         _groundStreak.Dispose();
-        Destroy(_sword.gameObject);
         Destroy(_floor);
         Destroy(_danger);
     }

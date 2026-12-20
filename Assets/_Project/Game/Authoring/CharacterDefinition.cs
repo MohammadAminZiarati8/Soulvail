@@ -106,6 +106,14 @@ namespace Soulvail.Game.Authoring
         [SerializeField, Min(0)] private int _axeHitsPerPass;
         [SerializeField, Min(0f)] private float _markSeconds;
 
+        [Tooltip("Crescent Dance uses shot radius as the single half-width. Twin releases one wider wave.")]
+        [SerializeField, Min(0)] private int _waveHits;
+        [SerializeField, Min(0)] private int _twinHits;
+        [SerializeField, Min(0f)] private float _twinHalfWidth;
+        [SerializeField, Min(0f)] private float _twinDamageMultiplier;
+        [SerializeField, Min(1)] private int _flowThreshold = 5;
+        [SerializeField, Min(1)] private int _tranceShots = 3;
+
         [Tooltip("Whether the class attacks while it moves. On for every class that ships. Off is " +
                  "the Ranger's rule: it holds fire and faces where it runs until it stops, then " +
                  "turns to its target and shoots. A node lifts the hold with one ModifyStat of +1 " +
@@ -262,6 +270,10 @@ namespace Soulvail.Game.Authoring
                  "an error: a volley flies the class's shot above.")]
         [SerializeField] private ProjectileView _volleyProjectile;
 
+        [SerializeField] private MeshFilter _crescent;
+        [SerializeField] private AnimationClip _stride;
+        [SerializeField] private GameObject _strideRig;
+
         [Header("Pet")]
         [SerializeField] private string _petId;
         [SerializeField] private float _petMaxHp;
@@ -415,7 +427,9 @@ namespace Soulvail.Game.Authoring
                         _axeSpeed,
                         _axeCarry,
                         _axeHitsPerPass,
-                        _markSeconds),
+                        _markSeconds,
+                        _waveHits, _twinHits, _twinHalfWidth, _twinDamageMultiplier,
+                        _flowThreshold, _tranceShots),
                     new FocusSpec(_focusDelay, _focusRampTime, _focusMaxMultiplier),
                     new MovementSkillSpec(
                         _movementSkillKind,
@@ -522,7 +536,7 @@ namespace Soulvail.Game.Authoring
             _portrait,
             string.IsNullOrEmpty(_attackNameKey) ? default : new LocKey(_attackNameKey),
             string.IsNullOrEmpty(_attackDescriptionKey) ? default : new LocKey(_attackDescriptionKey),
-            _volleyProjectile, _petPrefab, _boarPrefab);
+            _volleyProjectile, _petPrefab, _boarPrefab, _crescent, _stride, _strideRig);
 
         /// <summary>Only filled cards cross into core as available paths.</summary>
         private IReadOnlyList<ContentId> PathIds()

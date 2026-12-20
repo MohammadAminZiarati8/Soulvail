@@ -914,6 +914,20 @@ MonoBehaviour:
     _text: Hall of Mirrors 3
   - _key: skill.echo-archer.hall-of-mirrors-3.description
     _text: 7 s, 100% damage.
+  - _key: character.dervish.name
+    _text: Dervish
+  - _key: character.dervish.description
+    _text: Dances through battle with twin War Fans.
+  - _key: character.dervish.attack.name
+    _text: Crescent Dance
+  - _key: character.dervish.attack.description
+    _text: Fire waves as you move. Every third slash is a Twin. Hits build Flow for a Trance of Twin Slashes.
+  - _key: character.dervish.space.name
+    _text: Wind Glide
+  - _key: character.dervish.space.description
+    _text: Steer through enemies while attacking. Only takeoff protects you.
+  - _key: ui.classselect.locked.sunscarKing
+    _text: Defeat the Buried King in stage 30 of The Sunscar.
   - _key: character.beastmaster.name
     _text: Beastmaster
   - _key: character.beastmaster.description

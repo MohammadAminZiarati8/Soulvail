@@ -94,7 +94,7 @@ public sealed class PortraitBakerTests
     [Test]
     public void Portraits_OnePerDefinitionWithABody()
     {
-        string[] expected = Bodied()
+        string[] expected = PortraitRoster()
             .Select(PortraitPath)
             .OrderBy(p => p, System.StringComparer.Ordinal)
             .ToArray();
@@ -157,7 +157,7 @@ public sealed class PortraitBakerTests
     [Test]
     public void Definitions_PointAtTheirPortrait()
     {
-        foreach (CharacterDefinition definition in Bodied())
+        foreach (CharacterDefinition definition in PortraitRoster())
         {
             string path = PortraitPath(definition);
             var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
@@ -197,13 +197,15 @@ public sealed class PortraitBakerTests
 
     // ---- Helpers -------------------------------------------------------------------------------
 
-    private static IEnumerable<string> PortraitPaths() => Bodied().Select(PortraitPath);
+    private static IEnumerable<string> PortraitPaths() => PortraitRoster().Select(PortraitPath);
 
-    private static IEnumerable<CharacterDefinition> Bodied() => AssetDatabase.FindAssets("t:CharacterDefinition")
+    private static IEnumerable<CharacterDefinition> PortraitRoster() => AssetDatabase.FindAssets("t:CharacterDefinition")
         .Select(AssetDatabase.GUIDToAssetPath)
         .OrderBy(p => p, System.StringComparer.Ordinal)
         .Select(AssetDatabase.LoadAssetAtPath<CharacterDefinition>)
-        .Where(d => d.ToLook().Body != null);
+        .Where(d => d.ToLook().Body != null)
+        // D05b uses the live 3D preview. D09c adds the portrait after the stance is final.
+        .Where(d => d.ToSpec().Id.Value != "character.dervish");
 
     private static string PortraitPath(CharacterDefinition definition) =>
         $"{PortraitBaker.Folder}/{PortraitBaker.FileNameFor(new ContentId(definition.Id))}.png";

@@ -38,6 +38,9 @@ namespace Soulvail.Game.Presentation
         private static readonly LocKey DeedStageKey = new LocKey("ui.classselect.locked.deed");
         private static readonly LocKey DeedBossKey = new LocKey("ui.classselect.locked.deedBoss");
         private static readonly LocKey JungleApexKey = new LocKey("ui.classselect.locked.jungleApex");
+        private static readonly LocKey SunscarKingKey = new LocKey("ui.classselect.locked.sunscarKing");
+        private static readonly ContentId King = new ContentId("boss.buried_king");
+        private static readonly ContentId Sunscar = new ContentId("mode.sunscar");
         private static readonly ContentId Apex = new ContentId("boss.apex");
 
         [SerializeField] private HeroStripView _strip;
@@ -452,6 +455,11 @@ namespace Soulvail.Game.Presentation
             if (unlock.DeedStage > 0)
             {
                 return _localizer is null ? DeedStageKey.ToString() : _localizer.Format(DeedStageKey, unlock.DeedStage);
+            }
+
+            if (unlock.DeedBossId == King && unlock.DeedFinalModeId == Sunscar)
+            {
+                return Localize(SunscarKingKey);
             }
 
             if (unlock.DeedBossId == Apex)

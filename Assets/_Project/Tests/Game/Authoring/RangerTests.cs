@@ -85,7 +85,7 @@ public sealed class RangerTests
 
         ContentCatalog catalog = BootCatalog();
 
-        Assert.That(catalog.Characters.Count, Is.EqualTo(5), "The five authored classes boot.");
+        Assert.That(catalog.Characters.Count, Is.EqualTo(6), "All six authored classes boot.");
 
         for (int i = 0; i < RosterIds.Length; i++)
         {

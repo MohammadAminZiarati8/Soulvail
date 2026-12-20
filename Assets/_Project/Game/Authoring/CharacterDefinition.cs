@@ -231,9 +231,8 @@ namespace Soulvail.Game.Authoring
                  "class cannot buy one; the Emberwright's 5.")]
         [SerializeField, Min(0f)] private float _veilrotInstantCastCost;
 
-        [Header("Unlock (GD §14.2) — a price of 0 means free, which is the starter")]
-        [Tooltip("Soul Shards this class costs. 0 means it is always playable and every field " +
-                 "below is ignored — the Oathbound's. The Gravecaller's 2000, the Emberwright's 3500.")]
+        [Header("Unlock (GD §14.2)")]
+        [Tooltip("Soul Shard purchase price. Use 0 for a deed-only unlock. Leave the entire block empty for a free class.")]
         [SerializeField, Min(0)] private int _unlockShardPrice;
 
         [Tooltip("The depth whose reaching unlocks it for free, or 0 for none. The Emberwright's " +
@@ -244,6 +243,9 @@ namespace Soulvail.Game.Authoring
                  "'boss.choirmother' — which no mode authors until M7-03, so the deed cannot be " +
                  "done yet and the id is deliberately not validated against the catalog.")]
         [SerializeField] private string _unlockDeedBossId = "";
+
+        [Tooltip("When set, the named boss must be the final boss of this mode. A saved completion also satisfies the deed.")]
+        [SerializeField] private string _unlockDeedFinalModeId = "";
 
         [Header("Look (RS-02b, RS-02c) — the body a run of this class wears, and its shot")]
         [Tooltip("The body prefab raised under the player when a run of this class starts, from " +
@@ -459,13 +461,17 @@ namespace Soulvail.Game.Authoring
                             _veilrotCleansePriceMultiplier,
                             _veilrotDamagePerPoint,
                             _veilrotInstantCastCost),
-                    _unlockShardPrice > 0
+                    _unlockShardPrice != 0 || _unlockDeedStage != 0
+                        || !string.IsNullOrEmpty(_unlockDeedBossId) || !string.IsNullOrEmpty(_unlockDeedFinalModeId)
                         ? new UnlockSpec(
                             _unlockShardPrice,
                             _unlockDeedStage,
                             string.IsNullOrEmpty(_unlockDeedBossId)
                                 ? default
-                                : new ContentId(_unlockDeedBossId))
+                                : new ContentId(_unlockDeedBossId),
+                            string.IsNullOrEmpty(_unlockDeedFinalModeId)
+                                ? default
+                                : new ContentId(_unlockDeedFinalModeId))
                         : null,
                     _volleyArrows > 0
                         ? new VolleySpec(_volleyArrows, _volleyFanAngleDeg, _volleyDamageMultiplier)
@@ -540,11 +546,6 @@ namespace Soulvail.Game.Authoring
         }
 
         /// <summary>Whether all five Veilrot dials sit at the value that changes nothing.</summary>
-        /// <remarks>
-        /// The Unlock block beside it has a single switch, the price, for the minion cap's reason: it
-        /// is the one field an <see cref="UnlockSpec"/> cannot represent at zero, and a free class is
-        /// one that authors none (M6-09a rule 3).
-        /// </remarks>
         private bool VeilrotIsNeutral() =>
             _veilrotStart == 0f
             && _veilrotGainMultiplier == 1f

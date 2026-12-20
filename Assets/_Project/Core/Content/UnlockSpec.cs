@@ -3,48 +3,30 @@ using System;
 namespace Soulvail.Core.Content;
 
 /// <summary>
-/// GD §14.2's two routes to a class: pay, or prove. Null on the starter, which is CH §3's
-/// <em>"Free — the starter"</em> said in one word.
+/// A shard price, a deed, or both. Free classes author no unlock spec.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>A price is required and a deed is optional</b>, because GD §14.2's table prices every class
-/// it gates and proves only some of them: a class is locked by <em>having</em> one of these, so a
-/// class with no price would be locked with no way in. A free class authors null (M6-09a rule 3).
-/// </para>
-/// <para>
-/// <b>At most one deed.</b> GD §14.2 names one per class — a depth or a boss — and a class that
-/// could be proved two ways would need a rule for which one a screen draws. Refused here rather
-/// than resolved.
-/// </para>
-/// <para>
-/// <b><see cref="DeedBossId"/> is not resolved against the catalog</b>, and the Gravecaller's is
-/// the reason: GD §9.2's Choirmother is M7-03's, and refusing a dangling id would mean deleting the
-/// design's own second route from the asset and re-adding it later (M6-09a rule 4). A boss no mode
-/// authors is simply a deed no run can do.
-/// </para>
-/// </remarks>
 public sealed class UnlockSpec
 {
-    /// <param name="shardPrice">What it costs (GD §14.2). Above zero — a free class authors null.</param>
-    /// <param name="deedStage">The depth that proves it, or 0 for none. The Emberwright's 20.</param>
-    /// <param name="deedBossId">
-    /// The boss whose death proves it, or <c>default</c> for none. The Gravecaller's Choirmother —
-    /// <b>and this build ships no such boss</b>, see the type's remarks.
-    /// </param>
+    /// <param name="shardPrice">The price in Soul Shards, or 0 for a deed-only unlock.</param>
+    /// <param name="deedStage">The depth that proves it, or 0 for none.</param>
+    /// <param name="deedBossId">The boss whose death proves it, or <c>default</c> for none.</param>
+    /// <param name="deedFinalModeId">When set, the boss must be this mode's final boss.</param>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="shardPrice"/> is not above zero, or <paramref name="deedStage"/> is negative.
+    /// A number is negative, or the spec has neither a price nor a deed.
     /// </exception>
-    /// <exception cref="ArgumentException">Both deeds are set, which is two proofs for one class.</exception>
-    public UnlockSpec(int shardPrice, int deedStage = 0, ContentId deedBossId = default)
+    /// <exception cref="ArgumentException">Both deeds are set, or a final mode has no boss.</exception>
+    public UnlockSpec(
+        int shardPrice,
+        int deedStage = 0,
+        ContentId deedBossId = default,
+        ContentId deedFinalModeId = default)
     {
-        if (shardPrice <= 0)
+        if (shardPrice < 0)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(shardPrice),
                 shardPrice,
-                "shardPrice must be above 0. A class that costs nothing is the starter, and the " +
-                "starter authors no UnlockSpec at all (M6-09a rule 3).");
+                "shardPrice must be zero or positive. A free starter authors no unlock spec.");
         }
 
         if (deedStage < 0)
@@ -64,12 +46,26 @@ public sealed class UnlockSpec
                 nameof(deedBossId));
         }
 
+        if (deedFinalModeId.Value is not null && deedBossId.Value is null)
+        {
+            throw new ArgumentException("A final mode deed requires a boss.", nameof(deedFinalModeId));
+        }
+
+        if (shardPrice == 0 && deedStage == 0 && deedBossId.Value is null)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(shardPrice),
+                shardPrice,
+                "A zero price requires a deed. A free starter authors no unlock spec.");
+        }
+
         ShardPrice = shardPrice;
         DeedStage = deedStage;
         DeedBossId = deedBossId;
+        DeedFinalModeId = deedFinalModeId;
     }
 
-    /// <summary>What the class costs, in Soul Shards. Always above zero.</summary>
+    /// <summary>What the class costs in Soul Shards, or 0 when it cannot be bought.</summary>
     public int ShardPrice { get; }
 
     /// <summary>The depth whose reaching proves the class, or 0 for none.</summary>
@@ -77,6 +73,9 @@ public sealed class UnlockSpec
 
     /// <summary>The boss whose death proves the class, or <c>default</c> for none.</summary>
     public ContentId DeedBossId { get; }
+
+    /// <summary>The mode whose final boss must be defeated, or <c>default</c> for an unrestricted deed.</summary>
+    public ContentId DeedFinalModeId { get; }
 
     /// <summary>Whether any deed can prove this class — false for a price-only unlock.</summary>
     public bool HasDeed => DeedStage > 0 || DeedBossId.Value is not null;

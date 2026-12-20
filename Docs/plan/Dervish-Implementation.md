@@ -87,11 +87,17 @@ Paths in code spans below are relative to [Assets/_Project](../../Assets/_Projec
 
 #### D05 · Unlock and first playable run
 
-- [ ] **D05a · Permanent unlock rule** — needs D01. Use a test catalog before adding the hero to Boot.
+- [x] **D05a · Permanent unlock rule** — needs D01. Use a test catalog before adding the hero to Boot.
 
   **Unlock** through `Core/Content/UnlockSpec.cs`, `Core/Progression/ClassUnlocks.cs`, `CharacterDefinition.ToSpec`, `Game/Adapters/ShardWriter.cs`, `PlaceWriter.cs` and `ProfileStore.cs`. Zero price currently drops the unlock spec, while its constructor rejects zero. Support an explicit deed-only requirement and refuse every purchase path. Bind to `mode.sunscar` and its final `boss.buried_king` in [Sunscar.asset](../../Assets/_Project/Data/Modes/Sunscar.asset). Reuse `PublishPayout` and `Earned` for new wins. Victory reports depth 31, death at 30 reports 30. Use the existing finished-mode evidence in `ClassUnlocks.IsUnlocked` for old profiles, preserving explicit unlocked IDs. Never infer victory from best depth. Make repeat clears idempotent and avoid an extra profile writer. Capture the change in ownership during payout so D09c can distinguish a new unlock from a replay when `ModeFinished` arrives.
 
   **Prove** with new `DervishUnlockTests` modeled on `BeastmasterUnlockTests`, plus `ShardWriterTests` and `PlaceWriterTests`. Check high Shards, wrong boss/place, death, Quit, first victory, repeat, old completion and reload. Preserve prior purchases. Only a new unlock may produce the reward notice.
+
+  **Evidence** — The test catalog maps `character.dervish` to a zero shard price, `boss.buried_king` and final mode `mode.sunscar`. It verifies Sunscar's authored stage 30 and drives the real run payout at depths 30 (defeat) and 31 (victory). The tests cover the wrong mode, wrong boss, an earlier boss, Quit, purchase refusal at maximum Shards, existing Beastmaster purchases, explicit ownership, prior Sunscar completion, repeat clears and JSON reload. Saved completion is sufficient for prior clears. Best stage alone leaves the hero locked. Profile v5 and checkpoint v8 retain their formats.
+
+  **Handoff** — In D05b, author `_unlockShardPrice: 0`, `_unlockDeedBossId: boss.buried_king` and `_unlockDeedFinalModeId: mode.sunscar` on the character definition. For D09c, read the run-scoped `ShardWriter.NewlyUnlockedCharacterIds` when `ModeFinished` arrives. It contains Dervish on the first qualifying payout and excludes her on replay or when completion was already on file. The existing Shard and place writers persist the award and completion.
+
+  **Tests** — Unity 6000.3.23f1 Windows batch. Full EditMode 8,660 total, 8,550 passed, 18 failed, 1 inconclusive and 91 ignored. All 8,647 D04 cases matched by full name, result and label, and all 13 additions passed. A temporary file replacement in `AxeMasterRewardTests` failed in the first run and passed in the full rerun. Full PlayMode 144 total, 109 passed and the same 35 failed, with no inconclusive or skipped cases. All 144 D04 outcomes matched and all 40 D03-equivalent cases passed. Case comparisons are in local `Logs/D05a-EditMode.csv` and `Logs/D05a-PlayMode.csv`. The live save file set and SHA-256 matched before and after the suites. The formatting and Git diff checks passed. Next **D05b**.
 
 - [ ] **D05b · Boot and first playable run** — needs D01–D04 and D05a.
 

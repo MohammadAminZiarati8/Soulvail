@@ -117,6 +117,7 @@ public sealed class PlaceWriter : IDisposable
 
         if (_finishedMode.Value is not null)
         {
+            // Final-boss deeds use this completion record. Best stage also includes defeats.
             next = next.WithFinished(_finishedMode);
         }
 

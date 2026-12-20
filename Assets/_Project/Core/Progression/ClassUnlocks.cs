@@ -11,11 +11,7 @@ namespace Soulvail.Core.Progression;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>The starter is unlocked by having no <see cref="UnlockSpec"/>, not by being in the list</b>
-/// (M6-09a rule 3). CH §3's Oathbound cell reads <em>"Free — the starter"</em>, so the gate is
-/// <em>"this class authors a price"</em> rather than <em>"this id is in the profile"</em> — which is
-/// what makes a fresh <see cref="PlayerProfile.Default"/> with an empty list a playable game rather
-/// than one with no classes.
+/// A fresh profile can pick any class that authors no <see cref="UnlockSpec"/>.
 /// </para>
 /// <para>
 /// <b>Static, and not a violation of the no-statics rule</b>, for <c>ShardPayout</c>'s reason and
@@ -33,17 +29,14 @@ public static class ClassUnlocks
 {
     /// <summary>
     /// Whether <paramref name="characterId"/> may be picked. True for any class with no
-    /// <see cref="UnlockSpec"/>, and for any id in <see cref="PlayerProfile.UnlockedCharacterIds"/>.
+    /// <see cref="UnlockSpec"/>, any id in <see cref="PlayerProfile.UnlockedCharacterIds"/>,
+    /// and any final-boss deed satisfied by a recorded campaign completion.
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="catalog"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="characterId"/> is <c>default(ContentId)</c>.</exception>
     /// <exception cref="KeyNotFoundException">The catalog holds no such class.</exception>
-    public static bool IsUnlocked(ContentId characterId, in PlayerProfile profile, ContentCatalog catalog)
-    {
-        CharacterSpec character = Resolve(characterId, catalog);
-
-        return character.Unlock is null || Contains(profile.UnlockedCharacterIds, characterId);
-    }
+    public static bool IsUnlocked(ContentId characterId, in PlayerProfile profile, ContentCatalog catalog) =>
+        IsUnlocked(Resolve(characterId, catalog), profile, catalog);
 
     /// <summary>
     /// Whether it could be bought right now: locked, priced, and affordable — the invariant behind
@@ -62,8 +55,9 @@ public static class ClassUnlocks
         UnlockSpec unlock = character.Unlock;
 
         return unlock is not null
-            && !Contains(profile.UnlockedCharacterIds, characterId)
-            && profile.Shards >= unlock.ShardPrice;
+            && unlock.ShardPrice > 0
+            && profile.Shards >= unlock.ShardPrice
+            && !IsUnlocked(character, profile, catalog);
     }
 
     /// <summary>
@@ -133,7 +127,7 @@ public static class ClassUnlocks
 
             if (unlock is null
                 || !unlock.HasDeed
-                || Contains(profile.UnlockedCharacterIds, character.Id)
+                || IsUnlocked(character, profile, catalog)
                 || !DeedDone(unlock, deepestStage, mode))
             {
                 continue;
@@ -153,8 +147,24 @@ public static class ClassUnlocks
         return written;
     }
 
+    private static bool IsUnlocked(CharacterSpec character, in PlayerProfile profile, ContentCatalog catalog)
+    {
+        UnlockSpec unlock = character.Unlock;
+        return unlock is null
+            || Contains(profile.UnlockedCharacterIds, character.Id)
+            || (unlock.DeedFinalModeId.Value is not null
+                && PlaceUnlocks.IsFinished(unlock.DeedFinalModeId, profile)
+                && catalog.TryGetMode(unlock.DeedFinalModeId, out ModeSpec mode)
+                && MatchesFinalBoss(unlock, mode));
+    }
+
     private static bool DeedDone(UnlockSpec unlock, int deepestStage, ModeSpec mode)
     {
+        if (unlock.DeedFinalModeId.Value is not null)
+        {
+            return deepestStage > mode.FinalStage && MatchesFinalBoss(unlock, mode);
+        }
+
         if (unlock.DeedStage > 0)
         {
             return deepestStage >= unlock.DeedStage;
@@ -170,6 +180,12 @@ public static class ClassUnlocks
 
         return false;
     }
+
+    private static bool MatchesFinalBoss(UnlockSpec unlock, ModeSpec mode) =>
+        mode.Id == unlock.DeedFinalModeId
+        && !mode.IsEndless
+        && mode.TryGetBossFor(mode.FinalStage, out ContentId bossId)
+        && bossId == unlock.DeedBossId;
 
     private static CharacterSpec Resolve(ContentId characterId, ContentCatalog catalog)
     {

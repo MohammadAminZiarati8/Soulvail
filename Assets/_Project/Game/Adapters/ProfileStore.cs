@@ -128,7 +128,7 @@ public sealed class ProfileStore
     /// <param name="catalog">What the class costs.</param>
     /// <exception cref="ArgumentNullException"><paramref name="catalog"/> is null.</exception>
     /// <exception cref="InvalidOperationException">
-    /// <c>ClassUnlocks.CanBuy</c> is false — the class is owned, free, or unaffordable. A throw
+    /// <c>ClassUnlocks.CanBuy</c> is false — the class is owned, unavailable for purchase, or unaffordable. A throw
     /// rather than a no-op, for <c>SplashFlow.Choose</c>'s reason (M5-08a): the predicate is the
     /// gate a screen asks before it offers the button, and this is the invariant behind it. No
     /// screen asks it yet; M6-09b's card is the first.
@@ -150,8 +150,8 @@ public sealed class ProfileStore
         if (!ClassUnlocks.CanBuy(characterId, current, catalog))
         {
             throw new InvalidOperationException(
-                $"'{characterId}' cannot be bought: it is owned, free, or costs more than the " +
-                $"{current.Shards} Shards banked. Ask ClassUnlocks.CanBuy before offering it.");
+                $"'{characterId}' cannot be bought with the current profile. " +
+                "Ask ClassUnlocks.CanBuy before offering it.");
         }
 
         int price = catalog.Character(characterId).Unlock.ShardPrice;

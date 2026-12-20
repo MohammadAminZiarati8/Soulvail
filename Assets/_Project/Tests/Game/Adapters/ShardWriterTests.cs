@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -220,6 +221,39 @@ public sealed class ShardWriterTests
         Assert.That(written.MetArchetypeIds, Is.EqualTo(new[] { Husk, Spitter, Bloater }), "the set, in meeting order.");
         Assert.That(written.UnlockedCharacterIds, Is.EqualTo(new[] { Emberwright }), "the deed.");
         Assert.That(_store.ProfileWrites, Is.EqualTo(1), "and one save for all three.");
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ModeFinished_SeesOnlyNewOwnership(bool completedBefore)
+    {
+        ContentId sunscar = DervishUnlockTests.Sunscar;
+        ContentId dervish = DervishUnlockTests.Dervish;
+        ContentId beastmaster = new("character.beastmaster");
+        PlayerProfile profile = PlayerProfile.Default.WithUnlocked(new[] { beastmaster });
+        _profiles.Adopt(completedBefore ? profile.WithFinished(sunscar) : profile);
+        using var shards = new ShardWriter(_profiles, _hub, DervishUnlockTests.TestCatalog());
+        using var places = new PlaceWriter(_profiles, _hub);
+        var notices = new List<ContentId>();
+        using var subscription = _hub.Subscribe<ModeFinished>(_ => notices.AddRange(shards.NewlyUnlockedCharacterIds));
+
+        _hub.Publish(new ShardsAwarded(100, 31, 1, null, sunscar));
+        Assert.That(_store.ProfileWrites, Is.EqualTo(1));
+        _hub.Publish(new ModeFinished(sunscar, 30));
+        _hub.Publish(new RunEnded(10f));
+
+        Assert.That(notices, Is.EqualTo(completedBefore ? Array.Empty<ContentId>() : new[] { dervish }));
+
+        _hub.Publish(new ShardsAwarded(100, 31, 1, null, sunscar));
+        _hub.Publish(new ModeFinished(sunscar, 30));
+        _hub.Publish(new RunEnded(10f));
+
+        Assert.That(shards.NewlyUnlockedCharacterIds, Is.Empty);
+        Assert.That(notices, Is.EqualTo(completedBefore ? Array.Empty<ContentId>() : new[] { dervish }));
+        Assert.That(_profiles.Current.UnlockedCharacterIds,
+            Is.EqualTo(completedBefore ? new[] { beastmaster } : new[] { beastmaster, dervish }));
+        Assert.That(_profiles.Current.FinishedModeIds, Is.EqualTo(new[] { sunscar }));
+        Assert.That(_profiles.Current.Shards, Is.EqualTo(200), "Repeat clears still pay ordinary Shards.");
     }
 
     [Test]

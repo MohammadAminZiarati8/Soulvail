@@ -4,6 +4,7 @@ using NUnit.Framework;
 using Soulvail.Core.Content;
 using Soulvail.Core.Events;
 using Soulvail.Core.Ports;
+using Soulvail.Core.Progression;
 using Soulvail.Core.Save;
 using Soulvail.Game.Adapters;
 
@@ -74,6 +75,27 @@ public sealed class PlaceWriterTests
 
         Assert.That(_profiles.Current.FinishedModeIds, Is.EqualTo(new[] { Jungle }));
         Assert.That(_profiles.Current.BestStage(Jungle), Is.EqualTo(30));
+    }
+
+    [Test]
+    public void SunscarCompletion_RecordsTheEvidenceForFutureCatalogs()
+    {
+        ContentId sunscar = DervishUnlockTests.Sunscar;
+        ContentId dervish = DervishUnlockTests.Dervish;
+        ContentCatalog catalog = DervishUnlockTests.TestCatalog();
+        using var writer = new PlaceWriter(_profiles, _hub);
+
+        EndRunAt(sunscar, 30);
+        _hub.Publish(new RunEnded(10f));
+        Assert.That(_profiles.Current.BestStage(sunscar), Is.EqualTo(30));
+        Assert.That(_profiles.Current.FinishedModeIds, Is.Empty);
+        Assert.That(ClassUnlocks.IsUnlocked(dervish, _profiles.Current, catalog), Is.False);
+
+        FinishRun(sunscar, 30);
+        FinishRun(sunscar, 30);
+        Assert.That(_profiles.Current.FinishedModeIds, Is.EqualTo(new[] { sunscar }));
+        Assert.That(_profiles.Current.UnlockedCharacterIds, Is.Empty);
+        Assert.That(ClassUnlocks.IsUnlocked(dervish, _profiles.Current, catalog), Is.True);
     }
 
     [Test]

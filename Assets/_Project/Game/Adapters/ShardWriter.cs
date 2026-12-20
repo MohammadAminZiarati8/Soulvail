@@ -107,6 +107,11 @@ public sealed class ShardWriter : IDisposable
     /// </summary>
     public IReadOnlyList<ContentId> ArchetypesAlreadyMet => _profiles.Current.MetArchetypeIds;
 
+    /// <summary>
+    /// Classes newly granted by this run's payout. Available when ModeFinished is published.
+    /// </summary>
+    public IReadOnlyList<ContentId> NewlyUnlockedCharacterIds { get; private set; } = Array.Empty<ContentId>();
+
     /// <summary>Drops the subscription. A disposed writer banks nothing.</summary>
     public void Dispose()
     {
@@ -147,14 +152,20 @@ public sealed class ShardWriter : IDisposable
         // The deeds. A mode the catalog cannot resolve — only a publisher that is not a run leaves
         // it unstated — proves nothing rather than throwing out of an event callback on the frame
         // the player died.
+        NewlyUnlockedCharacterIds = Array.Empty<ContentId>();
         if (_catalog.TryGetMode(evt.ModeId, out ModeSpec mode) && evt.DeepestStage >= 1)
         {
             var earned = new ContentId[_catalog.Characters.Count];
-            int count = ClassUnlocks.Earned(evt.DeepestStage, mode, next, _catalog, earned);
+            int count = ClassUnlocks.Earned(evt.DeepestStage, mode, current, _catalog, earned);
 
             for (int i = 0; i < count; i++)
             {
                 next = next.WithUnlocked(ProfileStore.Appended(next.UnlockedCharacterIds, earned[i]));
+            }
+
+            if (count > 0)
+            {
+                NewlyUnlockedCharacterIds = Array.AsReadOnly(earned.AsSpan(0, count).ToArray());
             }
         }
 

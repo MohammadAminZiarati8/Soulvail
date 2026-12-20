@@ -296,6 +296,14 @@ public enum PlayerStat
     WhirlingAxesExtraHits,
     AxeStormExtraSeconds,
     AxeStormDamageBonus,
+
+    FlowThreshold,
+    TranceShots,
+    GrandFinaleDamage,
+    GrandFinaleRadius,
+    GrandFinalePush,
+    WindBarrierFraction,
+    WindBarrierSeconds,
 }
 
 /// <summary>
@@ -518,6 +526,13 @@ public sealed class PlayerStats : IStatBlock
             PlayerStat.WhirlingAxesExtraHits => WhirlingAxesExtraHits,
             PlayerStat.AxeStormExtraSeconds => AxeStormExtraSeconds,
             PlayerStat.AxeStormDamageBonus => AxeStormDamageBonus,
+            PlayerStat.FlowThreshold => RequireDervish(stat).Flow.RequiredHits,
+            PlayerStat.TranceShots => RequireDervish(stat).Flow.Shots,
+            PlayerStat.GrandFinaleDamage => RequireDervish(stat).Finale.Damage,
+            PlayerStat.GrandFinaleRadius => RequireDervish(stat).Finale.Radius,
+            PlayerStat.GrandFinalePush => RequireDervish(stat).Finale.Push,
+            PlayerStat.WindBarrierFraction => RequireDervish(stat).Barrier.Fraction,
+            PlayerStat.WindBarrierSeconds => RequireDervish(stat).Barrier.Seconds,
             PlayerStat.StormRunSeconds => StormRunSeconds,
             PlayerStat.StormRunDamage => StormRunDamage,
             PlayerStat.VolleyEvery => RequireVolley(stat).Every,
@@ -628,6 +643,10 @@ public sealed class PlayerStats : IStatBlock
             PlayerStat.WhirlingAxesExtraHits => true,
             PlayerStat.AxeStormExtraSeconds => true,
             PlayerStat.AxeStormDamageBonus => true,
+            PlayerStat.FlowThreshold or PlayerStat.TranceShots or PlayerStat.GrandFinaleDamage
+                or PlayerStat.GrandFinaleRadius or PlayerStat.GrandFinalePush => _combat.Dervish != null,
+            PlayerStat.WindBarrierFraction or PlayerStat.WindBarrierSeconds =>
+                _combat.Dervish != null && _combat.Charge.IsWindGlide,
             PlayerStat.StormRunSeconds => true,
             PlayerStat.StormRunDamage => true,
             PlayerStat.VolleyEvery => _combat.Volley is not null,
@@ -638,6 +657,9 @@ public sealed class PlayerStats : IStatBlock
     }
 
     /// <summary>This run's Kindling, or the refusal that says the class has none.</summary>
+    private DervishCombat RequireDervish(PlayerStat stat) => Has(stat) ? _combat.Dervish
+        : throw new ArgumentOutOfRangeException(nameof(stat), stat, "This run lacks the required Dervish skill.");
+
     private Kindling RequireKindling(PlayerStat stat)
     {
         return _combat.Kindling ?? throw new ArgumentOutOfRangeException(

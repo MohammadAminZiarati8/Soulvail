@@ -444,7 +444,7 @@ public sealed class HierophantBehaviour : IEnemyBehaviour, IBossPhaseListener
         if (!(along >= rear && along <= front && MathF.Abs(across) <= _armed.HalfWidth))
             return false;
 
-        ctx.Player.ApplyDamage(_damage, ctx.Now);
+        ctx.Player.ApplyDamageFrom(_damage, ctx.Now, _armed.Origin);
         return true;
     }
 

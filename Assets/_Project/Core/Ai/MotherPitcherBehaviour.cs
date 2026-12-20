@@ -191,7 +191,7 @@ public sealed class MotherPitcherBehaviour : IEnemyBehaviour, IBossPhaseListener
                     >= MathF.Cos(SprayHalfAngleDeg * (MathF.PI / 180f)));
             if (hit)
             {
-                ctx.Player.ApplyDamage(_agent.ContactDamage.Value * SprayDamageScale, ctx.Now);
+                ctx.Player.ApplyDamageFrom(_agent.ContactDamage.Value * SprayDamageScale, ctx.Now, _agent.Position);
             }
 
             _sprayEvents = null;

@@ -378,7 +378,7 @@ public sealed class BuriedKingBehaviour : IEnemyBehaviour
             float radius = _spinRadius.Value;
             if (Ground(hero - board.SelfPosition).LengthSquared() <= radius * radius)
             {
-                ctx.Player.ApplyDamage(_spinDamage.Value, ctx.Now);
+                ctx.Player.ApplyDamageFrom(_spinDamage.Value, ctx.Now, board.SelfPosition);
             }
 
             PublishSpin(ctx.Events, BuriedKingPose.SpinPulse, board.SelfPosition, 0f);
@@ -419,7 +419,7 @@ public sealed class BuriedKingBehaviour : IEnemyBehaviour
         {
             if (IsInLungeLane(hero))
             {
-                ctx.Player.ApplyDamage(_lungeDamage.Value, ctx.Now);
+                ctx.Player.ApplyDamageFrom(_lungeDamage.Value, ctx.Now, _start);
             }
 
             StartSlam(ctx, position);
@@ -496,7 +496,7 @@ public sealed class BuriedKingBehaviour : IEnemyBehaviour
         float edge = MathF.Cos(_sweepDegrees.Value * (MathF.PI / 360f));
         if (distance <= _sweepReach.Value && Vector2.Dot(offset, _facing) >= distance * edge)
         {
-            ctx.Player.ApplyDamage(_sweepDamage.Value, ctx.Now);
+            ctx.Player.ApplyDamageFrom(_sweepDamage.Value, ctx.Now, _start);
         }
 
         Recover(ctx, _sweepRecovery.Value, BuriedKingPose.SweepImpact);
@@ -519,7 +519,7 @@ public sealed class BuriedKingBehaviour : IEnemyBehaviour
         if (!_hit && next > _distanceTravelled && IsInLane(hero, lane / length, _distanceTravelled, next))
         {
             _hit = true;
-            ctx.Player.ApplyDamage(returning ? _returnDamage.Value : _outboundDamage.Value, ctx.Now);
+            ctx.Player.ApplyDamageFrom(returning ? _returnDamage.Value : _outboundDamage.Value, ctx.Now, _start);
         }
 
         _distanceTravelled = next;
@@ -546,7 +546,7 @@ public sealed class BuriedKingBehaviour : IEnemyBehaviour
             float radius = _landingRadius.Value;
             if (!_hit && Ground(hero - _end).LengthSquared() <= radius * radius)
             {
-                ctx.Player.ApplyDamage(_outboundDamage.Value, ctx.Now);
+                ctx.Player.ApplyDamageFrom(_outboundDamage.Value, ctx.Now, _end);
             }
 
             _state = State.Embedded;
@@ -572,7 +572,7 @@ public sealed class BuriedKingBehaviour : IEnemyBehaviour
         float length = lane.Length();
         if (length > 0f && IsInLane(hero, lane / length, 0f, length))
         {
-            ctx.Player.ApplyDamage(_returnDamage.Value, ctx.Now);
+            ctx.Player.ApplyDamageFrom(_returnDamage.Value, ctx.Now, _start);
         }
 
         Recover(ctx, _shatteredRecovery.Value);
@@ -586,7 +586,7 @@ public sealed class BuriedKingBehaviour : IEnemyBehaviour
         float radius = _slamRadius.Value;
         if (Ground(hero - _start).LengthSquared() <= radius * radius)
         {
-            ctx.Player.ApplyDamage(_slamDamage.Value, ctx.Now);
+            ctx.Player.ApplyDamageFrom(_slamDamage.Value, ctx.Now, _start);
         }
 
         Recover(ctx, _slamRecovery.Value, BuriedKingPose.SlamImpact);

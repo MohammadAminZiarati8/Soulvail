@@ -74,7 +74,7 @@ public sealed class LaneSystem
     private readonly int[] _fired = new int[Capacity];
 
     private readonly Receiver[] _firedReceivers = new Receiver[Capacity];
-    private readonly float[] _firedDamage = new float[Capacity];
+    private readonly (float Damage, Vector3 Origin)[] _hits = new (float, Vector3)[Capacity];
 
     private readonly int[] _closed = new int[Capacity];
 
@@ -265,7 +265,7 @@ public sealed class LaneSystem
                 Vector3 position = playerPosition;
                 bool present = !receiver.Target.IsPet || receiver.Target.TryPet(receiver.Pets, out position);
                 _firedReceivers[firedCount] = receiver;
-                _firedDamage[firedCount] = present && Contains(read, position) ? _damages[read] : 0f;
+                _hits[firedCount] = (present && Contains(read, position) ? _damages[read] : 0f, _origins[read]);
 
                 firedCount++;
             }
@@ -305,13 +305,13 @@ public sealed class LaneSystem
         {
             Receiver receiver = _firedReceivers[i];
             _firedReceivers[i] = default;
-            if (_firedDamage[i] > 0f && receiver.Target.IsPet)
+            if (_hits[i].Damage > 0f && receiver.Target.IsPet)
             {
-                receiver.Pets.ApplyDamage(receiver.Target.PetId, _firedDamage[i], now, receiver.EnemyId);
+                receiver.Pets.ApplyDamage(receiver.Target.PetId, _hits[i].Damage, now, receiver.EnemyId);
             }
-            else if (_firedDamage[i] > 0f)
+            else if (_hits[i].Damage > 0f)
             {
-                player.ApplyDamage(_firedDamage[i], now);
+                player.ApplyDamageFrom(_hits[i].Damage, now, _hits[i].Origin);
             }
 
             _events.Publish(new LaneFired(_fired[i]));

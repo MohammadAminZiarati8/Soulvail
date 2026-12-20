@@ -27,6 +27,49 @@ public readonly struct WindGlideProtectionEnded { }
 
 public readonly struct WindGlideLanded { }
 
+public readonly struct WindBarrierGranted
+{
+    public readonly float Amount;
+    public readonly float Seconds;
+    public WindBarrierGranted(float amount, float seconds) => (Amount, Seconds) = (amount, seconds);
+}
+
+public readonly struct WindBarrierHit
+{
+    public readonly float Absorbed;
+    public readonly float Remaining;
+    public readonly Vector3? TowardSource;
+    public bool Broke => Remaining == 0f;
+    public bool Subdued => !TowardSource.HasValue;
+
+    public WindBarrierHit(float absorbed, float remaining, Vector3? towardSource) =>
+        (Absorbed, Remaining, TowardSource) = (absorbed, remaining, towardSource);
+}
+
+public readonly struct WindBarrierExpired { }
+
+public readonly struct GrandFinaleStarted
+{
+    public readonly FinaleRing Ring;
+    public GrandFinaleStarted(in FinaleRing ring) => Ring = ring;
+}
+
+public readonly struct GrandFinaleHit
+{
+    public readonly int ReleaseId;
+    public readonly int EnemyId;
+    public readonly Vector3 Position;
+    public readonly DamageResult Damage;
+    public GrandFinaleHit(int releaseId, int enemyId, Vector3 position, DamageResult damage) =>
+        (ReleaseId, EnemyId, Position, Damage) = (releaseId, enemyId, position, damage);
+}
+
+public readonly struct GrandFinaleEnded
+{
+    public readonly int ReleaseId;
+    public GrandFinaleEnded(int releaseId) => ReleaseId = releaseId;
+}
+
 public readonly struct FlowGained
 {
     public readonly int ReleaseId;

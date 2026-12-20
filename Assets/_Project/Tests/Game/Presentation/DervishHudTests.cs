@@ -1,5 +1,6 @@
 using System.Reflection;
 using NUnit.Framework;
+using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
 using Soulvail.Core.Run;
 using Soulvail.Game.Adapters;
@@ -106,6 +107,25 @@ public sealed class DervishHudTests
         Assert.That(_count.isTextOverflowing, Is.False);
         Assert.That(_count.raycastTarget || _fill.raycastTarget || _track.GetComponent<Image>().raycastTarget
             || _badge.GetComponent<Image>().raycastTarget, Is.False);
+    }
+
+    [Test]
+    public void GrantSegmentTracksPartialAbsorptionWithoutAnHpHit()
+    {
+        Open();
+        var combat = (PlayerCombat)typeof(RunState).GetProperty("Combat",
+            BindingFlags.Instance | BindingFlags.NonPublic).GetValue(_run.State);
+        var shield = (RectTransform)_hp.transform.Find("Well/ShieldSegment");
+        combat.Health.GrantShield(15f, this);
+        Advance(1);
+        Assert.That(shield.anchorMax.x - shield.anchorMin.x, Is.EqualTo(0.15f).Within(1e-5f));
+        combat.ApplyPulse(5f, _run.State.Time);
+        Advance(1);
+        Assert.That(shield.anchorMax.x - shield.anchorMin.x, Is.EqualTo(0.1f).Within(1e-5f));
+        combat.Health.RemoveGrantedShield(this);
+        Advance(1);
+        Assert.That(shield.GetComponent<Image>().enabled, Is.False);
+        Assert.That(_run.State.PlayerHp, Is.EqualTo(100f));
     }
 
     [Test]

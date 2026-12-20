@@ -1100,6 +1100,9 @@ public sealed class RunState
     public int FlowThreshold => Combat.Dervish?.Flow.Threshold ?? 0;
     public int FlowPoints => Combat.Dervish?.Flow.Points ?? 0;
     public int TranceRemaining => Combat.Dervish?.Flow.Remaining ?? 0;
+    public ReadOnlySpan<FinaleRing> InFlightFinales =>
+        Combat.Dervish is DervishCombat dervish ? dervish.Finale.InFlight : default;
+    public float WindBarrierRemaining => Combat.Dervish?.Barrier.Remaining ?? 0f;
     public WhirlingAxesChanged WhirlingAxes => Combat.AxeMaster?.Spin ?? default;
     public AxeStormChanged AxeStorm => Combat.AxeMaster?.Storm ?? default;
     public int AxesInHand => Combat.Axes?.InHand ?? 0;

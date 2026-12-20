@@ -17,7 +17,7 @@ namespace Soulvail.Tests.Core.Combat;
 [TestFixture]
 public sealed class WindGlideTests
 {
-    private static MovementSkillSpec Glide(float opening = 0.125f, float trail = 0f, float damage = 0f) =>
+    internal static MovementSkillSpec Glide(float opening = 0.125f, float trail = 0f, float damage = 0f) =>
         new(MovementSkillKind.WindGlide, 6f, 0.5f, 2f, 0.15f, damage, 0f, trail, openingProtection: opening);
 
     private static T Service<T>(RunSession run, string name) =>

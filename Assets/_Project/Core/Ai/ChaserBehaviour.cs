@@ -745,7 +745,7 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
         }
         else
         {
-            _player.ApplyDamage(damage, _now);
+            _player.ApplyDamageFrom(damage, _now, _agent.Position);
         }
     }
 

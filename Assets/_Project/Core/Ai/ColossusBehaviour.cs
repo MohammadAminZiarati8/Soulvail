@@ -203,12 +203,12 @@ public sealed class ColossusBehaviour : IEnemyBehaviour, IBossPhaseListener
         {
             // A defended hit still spends this pass's attempt.
             _attemptedHit = true;
-            ctx.Player.ApplyDamage(Tuning(move switch
+            ctx.Player.ApplyDamageFrom(Tuning(move switch
             {
                 ColossusMove.Stomp => _stats.StompDamage,
                 ColossusMove.SundialRay => _stats.RayDamage,
                 _ => _stats.SweepDamage
-            }), ctx.Now);
+            }), ctx.Now, _armed.Origin);
         }
 
         bool lastSector = move switch

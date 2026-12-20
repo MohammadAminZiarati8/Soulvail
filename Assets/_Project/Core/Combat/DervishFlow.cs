@@ -9,23 +9,26 @@ namespace Soulvail.Core.Combat;
 internal sealed class DervishFlow
 {
     private readonly IDomainEvents _events;
-    private readonly Stat _threshold;
-    private readonly Stat _shots;
+    private readonly Weapon _weapon;
     private int _lastTranceRelease;
 
-    internal DervishFlow(WeaponSpec spec, IDomainEvents events)
+    internal DervishFlow(WeaponSpec spec, Weapon weapon, IDomainEvents events)
     {
         _events = events;
-        _threshold = new Stat(spec.FlowThreshold);
-        _shots = new Stat(spec.TranceShots);
+        _weapon = weapon;
+        RequiredHits = new Stat(spec.FlowThreshold);
+        Shots = new Stat(spec.TranceShots);
+        RequiredHits.Changed += OnThresholdChanged;
     }
 
-    internal int Threshold => Math.Max(1, (int)_threshold.Value);
+    internal Stat RequiredHits { get; }
+    internal Stat Shots { get; }
+    internal int Threshold => Math.Max(1, (int)RequiredHits.Value);
     internal int Points { get; private set; }
     internal int Remaining { get; private set; }
     internal CrescentStroke Next { get; private set; }
 
-    internal void FirstHit(in CrescentWave wave, bool drawing)
+    internal void FirstHit(in CrescentWave wave)
     {
         // A slow normal wave can outlive an entire Trance, even without hitting during it.
         if (wave.Source != CrescentSource.Basic || Remaining > 0 || wave.ReleaseId <= _lastTranceRelease)
@@ -35,12 +38,20 @@ internal sealed class DervishFlow
 
         Points++;
         _events.Publish(new FlowGained(wave.ReleaseId, Points));
+        CheckThreshold();
+    }
+
+    // Buying Inner Rhythm can fill the bar during a draw. Charge count locks at entry.
+    private void OnThresholdChanged(Stat _) => CheckThreshold();
+
+    private void CheckThreshold()
+    {
         if (Points >= Threshold)
         {
             Points = 0;
-            Remaining = Math.Max(1, (int)_shots.Value);
+            Remaining = Math.Max(1, (int)Shots.Value);
             Next = CrescentStroke.Twin;
-            _events.Publish(new TranceStarted(Remaining, drawing ? Next : null));
+            _events.Publish(new TranceStarted(Remaining, _weapon.IsDrawing ? Next : null));
         }
     }
 

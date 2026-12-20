@@ -204,7 +204,7 @@ public sealed class CrescentWaveSystem
                 start + wave.Direction * contact.Distance, result, wave.Hits == 1));
             if (wave.Hits == 1)
             {
-                player.Dervish.Flow.FirstHit(wave, player.Weapon.IsDrawing);
+                player.Dervish.Flow.FirstHit(wave);
             }
             if (wave.Hits == wave.HitLimit)
             {

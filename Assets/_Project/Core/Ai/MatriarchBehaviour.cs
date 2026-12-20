@@ -316,7 +316,7 @@ public sealed class MatriarchBehaviour : IEnemyBehaviour, IBossPhaseListener, IB
         _state = State.Flight;
         if (GroundDelta(hero, target).LengthSquared() <= _armed.Radius * _armed.Radius)
         {
-            ctx.Player.ApplyDamage(_stats.FeatherDamage.Value, ctx.Now);
+            ctx.Player.ApplyDamageFrom(_stats.FeatherDamage.Value, ctx.Now, target);
         }
 
         ctx.Events.Publish(new MatriarchImpact(_agent.Id, MatriarchMove.FeatherRain, target));
@@ -377,7 +377,7 @@ public sealed class MatriarchBehaviour : IEnemyBehaviour, IBossPhaseListener, IB
         Land();
         if (GroundDelta(hero, target).LengthSquared() <= _armed.Radius * _armed.Radius)
         {
-            ctx.Player.ApplyDamage(_stats.DiveDamage.Value, ctx.Now);
+            ctx.Player.ApplyDamageFrom(_stats.DiveDamage.Value, ctx.Now, target);
         }
 
         ctx.Events.Publish(new MatriarchImpact(_agent.Id, MatriarchMove.CarrionDive, target));
@@ -427,7 +427,7 @@ public sealed class MatriarchBehaviour : IEnemyBehaviour, IBossPhaseListener, IB
         Vector3 target = _armed.Target;
         if (shove ? InShoveLane(hero) : GroundDelta(hero, target).LengthSquared() <= _armed.Radius * _armed.Radius)
         {
-            ctx.Player.ApplyDamage((shove ? _stats.ShoveDamage : _stats.PounceDamage).Value, ctx.Now);
+            ctx.Player.ApplyDamageFrom((shove ? _stats.ShoveDamage : _stats.PounceDamage).Value, ctx.Now, shove ? origin : target);
         }
 
         ctx.Events.Publish(new MatriarchImpact(_agent.Id, _armed.Move, target));

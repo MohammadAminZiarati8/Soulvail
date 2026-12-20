@@ -449,7 +449,7 @@ public sealed class PlayerCombat
         Weapon = new Weapon(spec.Weapon);
         if (spec.Weapon.Kind == WeaponKind.CrescentWave)
         {
-            Dervish = new DervishCombat(spec.Weapon, Weapon, events, enemyCapacity);
+            Dervish = new DervishCombat(spec.Weapon, Weapon, Health, events, intents, enemyCapacity);
         }
 
         // Built after the weapon and handed its fire rate, which is the whole of the coupling: the
@@ -890,7 +890,16 @@ public sealed class PlayerCombat
         return ApplyDamage(amount, now, ref impact);
     }
 
+    internal DamageResult ApplyDamageFrom(float amount, float now, Vector3 source)
+    {
+        RideImpact impact = default;
+        return ResolveDamage(amount, now, ref impact, 0, source);
+    }
+
     public DamageResult ApplyDamage(float amount, float now, ref RideImpact impact, int enemyId = 0)
+        => ResolveDamage(amount, now, ref impact, enemyId, null);
+
+    private DamageResult ResolveDamage(float amount, float now, ref RideImpact impact, int enemyId, Vector3? source)
     {
         if (Redirect(amount, now, enemyId, ref impact, out DamageResult redirected))
         {
@@ -898,6 +907,7 @@ public sealed class PlayerCombat
         }
 
         amount *= SteadyAim.IncomingMultiplier;
+        float windBefore = Dervish?.Barrier.BeforeDamage(now) ?? 0f;
         float barrierBefore = BondBarrier;
         bool guarded = false;
         if (amount > 0f && !IsDead && Charge.IsGuardingAt(now))
@@ -914,6 +924,7 @@ public sealed class PlayerCombat
         DamageResult result = guarded
             ? new DamageResult(0f, 0f, blocked: true, killed: false)
             : Health.ApplyDamage(amount, now);
+        Dervish?.Barrier.AfterDamage(windBefore, source - Blackboard.PlayerPosition);
 
         // BT-08 rule 4. Read here because a hit the granted pool took whole reports Applied 0 and
         // leaves below, and that hit breaks the barrier as surely as one that bled through.
@@ -1024,8 +1035,10 @@ public sealed class PlayerCombat
             return redirected;
         }
 
+        float windBefore = Dervish?.Barrier.BeforeDamage(now) ?? 0f;
         float barrierBefore = BondBarrier;
         DamageResult result = Health.ApplyPulse(amount, now);
+        Dervish?.Barrier.AfterDamage(windBefore, null);
         if (result.Blocked || !(result.Applied > 0f))
         {
             return result;
@@ -1581,6 +1594,7 @@ public sealed class PlayerCombat
                 pets.ExpireApex(now);
             }
         }
+        Dervish?.Barrier.Expire(now);
         _stormRun?.ExpireBeforeRoll(now);
         bool rollEnded = TickCharge(dt, now, snapshot.MoveInput, bodyFacing, snapshot.PlayerPosition, lures, zones, pets);
         ExpireBondBarrier(now);

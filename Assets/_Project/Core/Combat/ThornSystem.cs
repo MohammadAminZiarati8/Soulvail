@@ -51,7 +51,7 @@ public sealed class ThornSystem
     // What a tick or a sweep decided, so the callouts happen after the table is consistent.
     private readonly int[] _rose = new int[Capacity];
     private readonly bool[] _roseInside = new bool[Capacity];
-    private readonly float[] _roseDamage = new float[Capacity];
+    private readonly (float Damage, Vector3 Origin)[] _hits = new (float, Vector3)[Capacity];
     private readonly int[] _withered = new int[Capacity];
 
     // Its own buffer, so a sweep a listener starts from inside Tick's callouts cannot overwrite them.
@@ -328,7 +328,7 @@ public sealed class ThornSystem
 
                 _rose[roseCount] = _ids[read];
                 _roseInside[roseCount] = Contains(read, playerPosition);
-                _roseDamage[roseCount] = _damages[read];
+                _hits[roseCount] = (_damages[read], _origins[read]);
 
                 roseCount++;
             }
@@ -356,9 +356,9 @@ public sealed class ThornSystem
             bool hit = _roseInside[i];
 
             // Through the player's own door, so a roll's i-frames answer it (rule 2).
-            if (hit && _roseDamage[i] > 0f)
+            if (hit && _hits[i].Damage > 0f)
             {
-                hit = !player.ApplyDamage(_roseDamage[i], now).Blocked;
+                hit = !player.ApplyDamageFrom(_hits[i].Damage, now, _hits[i].Origin).Blocked;
             }
 
             _events.Publish(new ThornRose(_rose[i], hit));

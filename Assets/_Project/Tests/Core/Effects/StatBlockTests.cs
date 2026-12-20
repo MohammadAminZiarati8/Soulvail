@@ -105,6 +105,13 @@ public sealed class StatBlockTests
         PlayerStat.VolleyEvery,
         PlayerStat.VolleyArrows,
         PlayerStat.VolleyDamage,
+        PlayerStat.FlowThreshold,
+        PlayerStat.TranceShots,
+        PlayerStat.GrandFinaleDamage,
+        PlayerStat.GrandFinaleRadius,
+        PlayerStat.GrandFinalePush,
+        PlayerStat.WindBarrierFraction,
+        PlayerStat.WindBarrierSeconds,
     };
 
     private SilentEvents _events;
@@ -374,7 +381,7 @@ public sealed class StatBlockTests
         }
 
         Assert.That(answered, Is.EqualTo(3), "MaxHp, MoveSpeed and ContactDamage, and no fourth.");
-        Assert.That(refused, Is.EqualTo(92), "Only three addresses are shared by these bodies.");
+        Assert.That(refused, Is.EqualTo(99), "Only three addresses are shared by these bodies.");
     }
 
     [Test]
@@ -540,6 +547,13 @@ public sealed class StatBlockTests
             nameof(PlayerStat.WhirlingAxesExtraHits),
             nameof(PlayerStat.AxeStormExtraSeconds),
             nameof(PlayerStat.AxeStormDamageBonus),
+            nameof(PlayerStat.FlowThreshold),
+            nameof(PlayerStat.TranceShots),
+            nameof(PlayerStat.GrandFinaleDamage),
+            nameof(PlayerStat.GrandFinaleRadius),
+            nameof(PlayerStat.GrandFinalePush),
+            nameof(PlayerStat.WindBarrierFraction),
+            nameof(PlayerStat.WindBarrierSeconds),
         }), "Serialized stat ordinals are append-only, including retired addresses.");
     }
 

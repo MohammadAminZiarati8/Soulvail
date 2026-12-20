@@ -229,7 +229,7 @@ public sealed class ShardbackBehaviour : IEnemyBehaviour, IBossPhaseListener, IS
             || InStrip(point, _plus, _stops[2]) || InStrip(point, _minus, _stops[3])
             : point.Length() <= _armed.Reach;
         if (hit && !_agent.Blackboard.QuarryIsADecoy)
-            ctx.Player.ApplyDamage(_damage, ctx.Now);
+            ctx.Player.ApplyDamageFrom(_damage, ctx.Now, _armed.Origin);
         Finish(ctx, fan && _phase >= 2 ? 0f : _recovery);
         return Vector3.Zero;
     }
@@ -252,7 +252,7 @@ public sealed class ShardbackBehaviour : IEnemyBehaviour, IBossPhaseListener, IS
             && InStrip(point, _armed.Facing, stop, _progress, contact))
         {
             _chargeAttemptedHit = true;
-            ctx.Player.ApplyDamage(_damage, ctx.Now);
+            ctx.Player.ApplyDamageFrom(_damage, ctx.Now, _armed.Origin);
         }
 
         if (observed > _progress)

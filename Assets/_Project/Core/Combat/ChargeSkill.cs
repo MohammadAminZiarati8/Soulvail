@@ -213,6 +213,7 @@ public sealed class ChargeSkill
     internal Stat GlideSpeed { get; }
     internal float GlideOffset { get; private set; }
     internal float GlideSeconds { get; private set; }
+    internal float GlideEndsAt => _activeUntil;
 
     /// <summary>The dash is in flight: started, and not yet finished.</summary>
     /// <remarks>

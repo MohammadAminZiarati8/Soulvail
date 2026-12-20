@@ -339,8 +339,8 @@ public sealed class GravemawBehaviour : IEnemyBehaviour, IBossPhaseListener, IBo
         if (!board.QuarryIsADecoy
             && !(FlatDistanceSquared(board.PlayerPosition, RingCentre) > radius * radius))
         {
-            DamageResult bite = ctx.Player.ApplyDamage(
-                _agent.ContactDamage.Value * _stats.RingDamageScale.Value, ctx.Now);
+            DamageResult bite = ctx.Player.ApplyDamageFrom(
+                _agent.ContactDamage.Value * _stats.RingDamageScale.Value, ctx.Now, RingCentre);
             hit = !bite.Blocked;
 
             if (hit && !ctx.Player.Health.IsDead)

@@ -1315,7 +1315,7 @@ public sealed class EnemySystem
         }
         else if (caught)
         {
-            player.ApplyDamage(agent.ContactDamage.Value, now);
+            player.ApplyDamageFrom(agent.ContactDamage.Value, now, centre);
         }
 
         _events.Publish(new EnemyExploded(agent.Id, agent.Spec.Id, centre, radius, caught && !target.IsPet));

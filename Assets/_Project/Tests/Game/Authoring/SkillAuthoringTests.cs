@@ -133,7 +133,7 @@ public sealed class SkillAuthoringTests
         ModifyStatDefinition definition = NewEffect(
             "StaleAddress", PlayerStat.MaxHp, ModifierKind.Flat, 2f);
 
-        SetEnum(definition, "_stat", 99);
+        SetEnum(definition, "_stat", int.MaxValue);
 
         var thrown = Assert.Throws<ArgumentException>(() => definition.ToEffect());
 
@@ -152,7 +152,7 @@ public sealed class SkillAuthoringTests
         // does not fail a test on its own (M0-11).
         LogAssert.Expect(LogType.Warning, new Regex(Regex.Escape("WarnsOnStaleAddress")));
 
-        SetEnum(definition, "_stat", 99);
+        SetEnum(definition, "_stat", int.MaxValue);
     }
 
     [Test]

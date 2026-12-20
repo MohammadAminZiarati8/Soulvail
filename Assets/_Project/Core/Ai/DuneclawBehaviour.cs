@@ -110,7 +110,7 @@ public sealed class DuneclawBehaviour : IEnemyBehaviour, IBossPhaseListener
         }
         if (inside && !_agent.Blackboard.QuarryIsADecoy)
         {
-            ctx.Player.ApplyDamage(sweep ? _stats.SweepDamage.Value : _stats.SlamDamage.Value, ctx.Now);
+            ctx.Player.ApplyDamageFrom(sweep ? _stats.SweepDamage.Value : _stats.SlamDamage.Value, ctx.Now, sweep ? _armed.Origin : _armed.Target);
         }
 
         // In phase 2 the short stationary gap replaces the sweep's ordinary recovery.

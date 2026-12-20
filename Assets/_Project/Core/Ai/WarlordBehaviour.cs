@@ -301,7 +301,7 @@ public sealed class WarlordBehaviour : IEnemyBehaviour, IBossPhaseListener, ILan
             && InArc(_aim, flat, SweepHalfAngleDeg);
         if (hit)
         {
-            ctx.Player.ApplyDamage(_agent.ContactDamage.Value * SweepDamageScale, ctx.Now);
+            ctx.Player.ApplyDamageFrom(_agent.ContactDamage.Value * SweepDamageScale, ctx.Now, _agent.Position);
         }
 
         _coneEvents = null;

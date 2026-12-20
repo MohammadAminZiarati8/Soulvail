@@ -82,7 +82,7 @@ public sealed class FissureSystem
     /// </summary>
     private readonly int[] _fired = new int[Capacity];
 
-    private readonly float[] _firedDamage = new float[Capacity];
+    private readonly (float Damage, Vector3 Origin)[] _hits = new (float, Vector3)[Capacity];
 
     private readonly int[] _closed = new int[Capacity];
 
@@ -254,7 +254,7 @@ public sealed class FissureSystem
 
                 // Zero for a fissure nobody was standing in, which is still a fissure that fired:
                 // the event goes out either way and the damage does not.
-                _firedDamage[firedCount] = Contains(read, playerPosition) ? _damages[read] : 0f;
+                _hits[firedCount] = (Contains(read, playerPosition) ? _damages[read] : 0f, _positions[read]);
 
                 firedCount++;
             }
@@ -285,11 +285,11 @@ public sealed class FissureSystem
 
         for (int i = 0; i < firedCount; i++)
         {
-            if (_firedDamage[i] > 0f)
+            if (_hits[i].Damage > 0f)
             {
                 // The direct call ledger row 7 settles, and its result is deliberately not read:
                 // what the damage did is PlayerCombat's to announce.
-                player.ApplyDamage(_firedDamage[i], now);
+                player.ApplyDamageFrom(_hits[i].Damage, now, _hits[i].Origin);
             }
 
             // After the damage, so a listener handling this has already seen the PlayerDamaged —

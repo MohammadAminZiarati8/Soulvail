@@ -23,7 +23,8 @@ internal sealed class DervishCombat
     private readonly Stat _twinHits;
     private int _releaseId;
 
-    internal DervishCombat(WeaponSpec spec, Weapon weapon, IDomainEvents events, int enemyCapacity)
+    internal DervishCombat(WeaponSpec spec, Weapon weapon, Health health, IDomainEvents events,
+        IIntentSink intents, int enemyCapacity)
     {
         _events = events;
         _weapon = weapon;
@@ -33,13 +34,17 @@ internal sealed class DervishCombat
         _twinDamage = new Stat(spec.TwinDamageMultiplier);
         _hits = new Stat(spec.WaveHits);
         _twinHits = new Stat(spec.TwinHits);
-        Flow = new DervishFlow(spec, events);
+        Flow = new DervishFlow(spec, weapon, events);
+        Finale = new GrandFinale(spec, events, intents, enemyCapacity);
+        Barrier = new WindBarrier(health, events);
         Waves = new CrescentWaveSystem(spec, events, enemyCapacity);
     }
 
     internal CrescentWaveSystem Waves { get; }
     internal DervishCast Cast { get; set; }
     internal DervishFlow Flow { get; }
+    internal GrandFinale Finale { get; }
+    internal WindBarrier Barrier { get; }
     internal bool InPassage { get; set; }
 
     internal void TickWeapon(WeaponTick tick, Vector3 origin, Vector3 facing, EnemyAgent target)
@@ -61,6 +66,7 @@ internal sealed class DervishCombat
                 (int)(twin ? _twinHits.Value : _hits.Value)));
             if (source == CrescentSource.Trance && Flow.Remaining == 0)
             {
+                Finale.Release(id, origin, _weapon.Damage.Value);
                 _events.Publish(new TranceEnded(id));
             }
         }
@@ -80,6 +86,8 @@ internal sealed class DervishCombat
     internal void Clear()
     {
         Cast?.Clear();
+        Finale.Clear();
+        Barrier.Clear();
         Waves.Clear();
         _weapon.Reset();
         Flow.Clear();

@@ -31,21 +31,21 @@ public sealed class CrescentDanceTests
             new FocusSpec(0.4f, 1f, 1f),
             skill ?? new MovementSkillSpec(MovementSkillKind.None, 6f, 0.3f, 3f, 0.15f, 0f, 0f, 0.05f));
 
-    internal static EnemySpec Body(float hp = 10000f) =>
+    internal static EnemySpec Body(float hp = 10000f, bool light = false) =>
         new(Enemy, new LocKey("enemy.target"), hp, 2f, 1, 4, 12f, false, 8f, 1.2f, 0.4f, 0.6f,
-            30f, EnemyBehaviourKind.Static, bodyRadius: 0.5f);
+            30f, EnemyBehaviourKind.Static, bodyRadius: 0.5f, isLight: light);
 
     public static (RunSession Run, WorldSnapshot World, RecordingEvents Events) Start(
         Vector3[] positions, float rate = 2f, float speed = 16f, float hp = 10000f, float acquire = 12f,
         bool silent = false, int stages = 0, RecordingIntents intents = null, MovementSkillSpec skill = null,
-        CharacterSpec hero = null)
+        CharacterSpec hero = null, bool light = false)
     {
         var mode = new ModeSpec(Mode, new LocKey("mode.name"), 1, stages == 0, stages,
             Scalings.Design(), Scalings.Xp(), stages == 0 ? Array.Empty<RosterEntry>() : new[] { new RosterEntry(Enemy, 1) },
             new[] { new ArenaEntry(new ContentId("arena.test")) }, hasFreePick: true, hasSanctum: false,
             scriptedStages: stages == 0 ? null : new[] { new ScriptedStage(1, new[] { new ScriptedSpawn(1, Enemy, 1) }) });
         hero ??= Character(rate, speed, acquire, skill);
-        var catalog = new ContentCatalog(new[] { hero }, new[] { Body(hp) }, new[] { mode });
+        var catalog = new ContentCatalog(new[] { hero }, new[] { Body(hp, light) }, new[] { mode });
         var log = new RecordingEvents();
         IDomainEvents events = silent ? new SilentEvents() : log;
         var random = new FixedRandom(1, new float[1024]);

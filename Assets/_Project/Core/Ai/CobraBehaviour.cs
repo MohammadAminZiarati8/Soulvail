@@ -175,7 +175,7 @@ public sealed class CobraBehaviour : IEnemyBehaviour
         }
         else if (hit)
         {
-            DamageResult result = ctx.Player.ApplyDamage(Spec.SpitDamage, ctx.Now);
+            DamageResult result = ctx.Player.ApplyDamageFrom(Spec.SpitDamage, ctx.Now, _apex);
             if (!result.Blocked)
             {
                 ctx.Player.ApplyPoison(Spec.PoisonFractionPerSecond, Spec.PoisonSeconds, Spec.PoisonMaxStacks);

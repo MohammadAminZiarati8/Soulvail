@@ -112,7 +112,7 @@ public sealed class AntlionBehaviour : IEnemyBehaviour
                         }
                         else
                         {
-                            ctx.Player.ApplyDamage(Spec.EruptionDamage, ctx.Now);
+                            ctx.Player.ApplyDamageFrom(Spec.EruptionDamage, ctx.Now, _ringCentre);
                         }
                     }
 

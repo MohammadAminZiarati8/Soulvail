@@ -103,7 +103,7 @@ public sealed class ShockwaveSystem
     /// <c>ProjectileSystem.Tick</c>'s shape, and its reason: a handler that emits a ring from
     /// inside <c>ShockwavePassed</c> must not be able to write into the table being compacted.
     /// </summary>
-    private readonly float[] _biting = new float[Capacity];
+    private readonly (float Damage, Vector3 Origin)[] _biting = new (float, Vector3)[Capacity];
 
     private readonly int[] _retired = new int[Capacity];
 
@@ -273,7 +273,7 @@ public sealed class ShockwaveSystem
             {
                 _bitten[read] = true;
 
-                _biting[bitingCount] = _damages[read];
+                _biting[bitingCount] = (_damages[read], _origins[read]);
                 bitingCount++;
             }
 
@@ -309,7 +309,7 @@ public sealed class ShockwaveSystem
             // The direct call ledger row 7 settles, and its result is deliberately not read: what
             // the damage did is PlayerCombat's to announce, and a ring turned away by i-frames is
             // still a ring that passed.
-            player.ApplyDamage(_biting[i], now);
+            player.ApplyDamageFrom(_biting[i].Damage, now, _biting[i].Origin);
         }
 
         for (int i = 0; i < retiredCount; i++)

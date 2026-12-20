@@ -713,7 +713,7 @@ public sealed class ProjectileSystem
             // The direct call ledger row 7 settles. Its result is deliberately not read: what the
             // damage did is PlayerCombat's to announce, and a shot that was blocked by i-frames is
             // still a shot that arrived.
-            player.ApplyDamage(shot.Damage, now);
+            player.ApplyDamageFrom(shot.Damage, now, shot.Origin);
         }
 
         return hit;

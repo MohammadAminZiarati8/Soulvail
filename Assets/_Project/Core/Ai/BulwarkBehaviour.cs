@@ -153,7 +153,7 @@ public sealed class BulwarkBehaviour : IEnemyBehaviour, IFrontalGuard
         }
         else
         {
-            _player.ApplyDamage(_agent.ContactDamage.Value, _now);
+            _player.ApplyDamageFrom(_agent.ContactDamage.Value, _now, _agent.Position);
         }
     }
 

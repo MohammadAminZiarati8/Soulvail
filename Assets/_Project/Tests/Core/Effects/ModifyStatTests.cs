@@ -87,7 +87,7 @@ public sealed class ModifyStatTests
     public void Stats_ResolveEveryMember()
     {
         // **Against an Emberwright since M6-08** (rule 8): it is the one class with a Kindling and a
-        // Blink, and here it carries RS-03b's volley as well, so it answers every player address.
+        // Blink, and here it carries RS-03b's volley as well. DervishPassiveTests covers War Fans.
         // The Oathbound's four refusals are
         // Stats_HasIsFalseForAClassWithoutTheObject's; the volley's three are asserted at the end.
         PlayerCombat combat = Ember(withVolley: true);
@@ -99,8 +99,11 @@ public sealed class ModifyStatTests
 
         foreach (PlayerStat member in Enum.GetValues(typeof(PlayerStat)))
         {
-            // These addresses are reserved for other combatants.
+            // These addresses are reserved for other combatants or the Dervish kit.
             if (member is PlayerStat.ContactDamage
+                or PlayerStat.FlowThreshold or PlayerStat.TranceShots or PlayerStat.GrandFinaleDamage
+                or PlayerStat.GrandFinaleRadius or PlayerStat.GrandFinalePush
+                or PlayerStat.WindBarrierFraction or PlayerStat.WindBarrierSeconds
                 or PlayerStat.PetHeelRegen or PlayerStat.PetReturnAt or PlayerStat.PetRescueSeconds
                 or PlayerStat.PetBiteStunEvery or PlayerStat.PetBiteStunSeconds or PlayerStat.SwapRoarSlow
                 or PlayerStat.PackHounds or PlayerStat.PackShare
@@ -110,7 +113,7 @@ public sealed class ModifyStatTests
                 Assert.That(
                     () => stats.Resolve(member),
                     Throws.TypeOf<ArgumentOutOfRangeException>(),
-                    "This address belongs to another combatant.");
+                    "This address is unavailable on Emberwright.");
 
                 Assert.That(stats.Has(member), Is.False, "Has must agree with the refusal.");
 
@@ -239,7 +242,7 @@ public sealed class ModifyStatTests
             answered++;
         }
 
-        Assert.That(answered, Is.EqualTo(80), "95 members, fifteen of them reserved for other combatants.");
+        Assert.That(answered, Is.EqualTo(80), "Fifteen reserved for other combatants and seven for Dervish.");
 
         // RS-03b rule 8: a class without a volley has none of the three, and says so both ways.
         var plain = new PlayerStats(Ember(), motor, progression);
@@ -329,7 +332,7 @@ public sealed class ModifyStatTests
         var stats = new PlayerStats(Combat(), Motor(), Progression());
 
         Assert.That(
-            () => stats.Resolve((PlayerStat)99),
+            () => stats.Resolve((PlayerStat)int.MaxValue),
             Throws.TypeOf<ArgumentOutOfRangeException>(),
             "Stat.Pool's shape: a loud default, so a member with no line here fails rather than "
                 + "being silently dropped from every effect that names it.");

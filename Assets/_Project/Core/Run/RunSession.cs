@@ -1319,6 +1319,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         State.Pets?.Ingest(snapshot);
         State.Pets?.ExpireApex(State.Time);
         State.Combat.Crescents?.BeforeIngest(State.Enemies.Registry.Alive);
+        State.Combat.Dervish?.Finale.BeforeIngest(State.Enemies.Registry.Alive);
         State.Enemies.Ingest(snapshot, State.Lures, State.Pets, State.Time);
         State.Projectiles.TraceCover = snapshot.TraceCover;
 
@@ -1411,6 +1412,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
 
         State.Combat.AxeMaster?.Tick(snapshot);
         State.Combat.Crescents?.Tick(snapshot, State.Time, State.Enemies, State.Combat);
+        State.Combat.Dervish?.Finale.Tick(snapshot, State.Time, State.Enemies, State.Combat);
         _shades.Tick(State.Time, State.Enemies, State.Combat);
 
         // **After combat and before the enemy behaviours — which puts it above the projectile step
@@ -2496,6 +2498,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             if (!charge.IsActive)
             {
                 _events.Publish(new WindGlideLanded());
+                State.Combat.Dervish?.Barrier.Land(charge.GlideEndsAt, State.Time);
             }
             return;
         }

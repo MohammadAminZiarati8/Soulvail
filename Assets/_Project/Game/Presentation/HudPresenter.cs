@@ -339,6 +339,7 @@ namespace Soulvail.Game.Presentation
         private IDisposable _transitionSubscription;
         private IDisposable _leveledSubscription;
         private IDisposable _grantedSubscription;
+        private float _shownGrant;
         private IDisposable _grantExpiredSubscription;
         private IDisposable _bossPhaseSubscription;
         private IDisposable _bossBeatStartedSubscription;
@@ -610,6 +611,12 @@ namespace Soulvail.Game.Presentation
             if (_showFlow)
             {
                 DrawFlow(_session.State);
+                // Partial absorption and silent stage cleanup can both change this segment.
+                float grant = _session.State.PlayerGrantedShield;
+                if (grant != _shownGrant)
+                {
+                    WriteGrantedShield(grant);
+                }
             }
         }
 
@@ -1031,6 +1038,7 @@ namespace Soulvail.Game.Presentation
 
             float max = state.PlayerMaxHp;
 
+            _shownGrant = points;
             _hp.SetGrantedShield(max > 0f ? points / max : 0f);
         }
 

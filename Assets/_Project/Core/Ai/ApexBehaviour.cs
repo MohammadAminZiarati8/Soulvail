@@ -212,7 +212,7 @@ public sealed class ApexBehaviour : IEnemyBehaviour, IBossPhaseListener, ILaneSt
         float radius = _stats.PounceRadius.Value;
         if (!_agent.Blackboard.QuarryIsADecoy && delta.X * delta.X + delta.Z * delta.Z <= radius * radius)
         {
-            ctx.Player.ApplyDamage(_agent.ContactDamage.Value * _stats.PounceDamageScale.Value, ctx.Now);
+            ctx.Player.ApplyDamageFrom(_agent.ContactDamage.Value * _stats.PounceDamageScale.Value, ctx.Now, _landing);
         }
 
         ctx.Events.Publish(new ApexLanded(_agent.Id, _landing, _remaining));
@@ -396,7 +396,7 @@ public sealed class ApexBehaviour : IEnemyBehaviour, IBossPhaseListener, ILaneSt
         if (!_agent.Blackboard.QuarryIsADecoy && flat.LengthSquared() <= reach * reach
             && InArc(_aim, flat, _stats.RakeHalfAngleDeg.Value))
         {
-            ctx.Player.ApplyDamage(_agent.ContactDamage.Value * _stats.RakeDamageScale.Value, ctx.Now);
+            ctx.Player.ApplyDamageFrom(_agent.ContactDamage.Value * _stats.RakeDamageScale.Value, ctx.Now, _agent.Position);
         }
     }
 

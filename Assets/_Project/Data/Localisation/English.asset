@@ -926,6 +926,48 @@ MonoBehaviour:
     _text: Wind Glide
   - _key: character.dervish.space.description
     _text: Steer through enemies while attacking. Only takeoff protects you.
+  - _key: tree.dervish.crosswind
+    _text: Crosswind
+  - _key: tree.dervish.flow
+    _text: Flow
+  - _key: tree.dervish.wind
+    _text: Wind
+  - _key: skill.dervish.crosswind.name
+    _text: Crosswind
+  - _key: skill.dervish.crosswind.description
+    _text: Fire two crossing waves. Each deals 150% weapon damage and can hit the same target. Cooldown 8 s.
+  - _key: skill.dervish.crosswind-2.name
+    _text: Crosswind 2
+  - _key: skill.dervish.crosswind-2.description
+    _text: Each wave grows from 1.5 m to 2.5 m wide and deals 200% weapon damage.
+  - _key: skill.dervish.crosswind-3.name
+    _text: Crosswind 3
+  - _key: skill.dervish.crosswind-3.description
+    _text: Add a straight centre wave. Cooldown drops from 8 s to 6 s.
+  - _key: skill.dervish.flow.name
+    _text: Inner Rhythm
+  - _key: skill.dervish.flow.description
+    _text: Enter Trance after 4 successful basic attacks instead of 5.
+  - _key: skill.dervish.flow-2.name
+    _text: Deep Trance
+  - _key: skill.dervish.flow-2.description
+    _text: Each Trance grants 4 Twin Slashes instead of 3.
+  - _key: skill.dervish.flow-3.name
+    _text: Grand Finale
+  - _key: skill.dervish.flow-3.description
+    _text: The last Twin Slash also hits enemies within 4 m for 100% weapon damage and pushes light enemies back 1.5 m.
+  - _key: skill.dervish.wind.name
+    _text: Featherstep
+  - _key: skill.dervish.wind.description
+    _text: Move 10% faster. Wind Glide keeps its speed.
+  - _key: skill.dervish.wind-2.name
+    _text: Second Breath
+  - _key: skill.dervish.wind-2.description
+    _text: Wind Glide cooldown drops from 2 s to 1.5 s.
+  - _key: skill.dervish.wind-3.name
+    _text: Wind Barrier
+  - _key: skill.dervish.wind-3.description
+    _text: Land a Wind Glide to gain a shield worth 15% of max HP for 2 s. A new shield replaces the old one.
   - _key: ui.classselect.locked.sunscarKing
     _text: Defeat the Buried King in stage 30 of The Sunscar.
   - _key: character.beastmaster.name

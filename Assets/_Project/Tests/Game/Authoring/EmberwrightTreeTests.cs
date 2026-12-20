@@ -609,7 +609,7 @@ public sealed class EmberwrightTreeTests
         // PlayerStat's own rule: every shipped asset stores `_stat` as a raw ordinal, so each one
         // must still name the member it named before M6-08 appended four. The Ranger's effects
         // (RS-03c) were written after M6-08, and three name RS-03b's VolleyEvery, so they are skipped
-        // with the Emberwright's. Ranger path effects likewise postdate this ordinal snapshot.
+        // with the Emberwright's. Path effects and Dervish likewise postdate this ordinal snapshot.
         for (int i = 0; i < OrdinalsBeforeM608.Length; i++)
         {
             Assert.That(((PlayerStat)i).ToString(), Is.EqualTo(OrdinalsBeforeM608[i]), $"ordinal {i} moved.");
@@ -625,6 +625,7 @@ public sealed class EmberwrightTreeTests
                 || path.StartsWith("Assets/_Project/Data/Skills/Skirmisher/", StringComparison.Ordinal)
                 || path.StartsWith("Assets/_Project/Data/Skills/EchoArcher/", StringComparison.Ordinal)
                 || path.StartsWith(AxeMasterDir, StringComparison.Ordinal)
+                || path.StartsWith("Assets/_Project/Data/Skills/Dervish/", StringComparison.Ordinal)
                 || path.StartsWith("Assets/_Project/Data/Effects/Beastmaster/", StringComparison.Ordinal)
                 || path.StartsWith("Assets/_Project/Data/Effects/Packleader/", StringComparison.Ordinal))
             {
@@ -844,8 +845,8 @@ public sealed class EmberwrightTreeTests
         SerializedProperty skills = serialized.FindProperty("_skills");
         SerializedProperty trees = serialized.FindProperty("_trees");
 
-        Assert.That(skills.arraySize, Is.EqualTo(54), "Thirty-six since M6-08, plus nine each for Ranger and Beastmaster.");
-        Assert.That(trees.arraySize, Is.EqualTo(5));
+        Assert.That(skills.arraySize, Is.EqualTo(63), "Thirty-six since M6-08, plus nine each for Ranger, Beastmaster and Dervish.");
+        Assert.That(trees.arraySize, Is.EqualTo(6));
 
         var ids = new HashSet<string>(StringComparer.Ordinal);
 
@@ -1121,7 +1122,7 @@ public sealed class EmberwrightTreeTests
     {
         using var boot = PackleaderPathTests.Boot();
         var live = boot.Resolve<ContentCatalog>();
-        Assert.That(live.Skills.Count, Is.EqualTo(174), "54 base, 60 Ranger, 20 Packleader, 20 Axe Master and 20 Soul Bond.");
+        Assert.That(live.Skills.Count, Is.EqualTo(183), "63 base, 60 Ranger, 20 Packleader, 20 Axe Master and 20 Soul Bond.");
         var ids = new HashSet<ContentId>();
         foreach (SkillSpec skill in live.Skills)
         {
@@ -1136,7 +1137,7 @@ public sealed class EmberwrightTreeTests
                 Assert.That(ids.Contains(rank.ToSpec().Id), Is.True, rank.Id);
             }
         }
-        Assert.That(ids.Count, Is.EqualTo(174));
+        Assert.That(ids.Count, Is.EqualTo(183));
         Assert.That(LoadCatalogSkills().Select(skill => skill.Id), Is.EquivalentTo(ids));
     }
 
@@ -1151,7 +1152,7 @@ public sealed class EmberwrightTreeTests
             skills.Add(Load<SkillDefinition>(path).ToSpec());
         }
 
-        Assert.That(skills.Count, Is.EqualTo(174), "All published skills including the 20 Soul Bond ranks.");
+        Assert.That(skills.Count, Is.EqualTo(183), "All published skills including the nine Dervish ranks.");
         return skills;
     }
 

@@ -416,13 +416,6 @@ public sealed class SkillTreeValidationTests
 
             CharacterSpec spec = definition.ToSpec();
 
-            // D05b exposes the level-one kit before the nine ranks. Remove this branch in D09a.
-            if (spec.Id.Value == "character.dervish")
-            {
-                Assert.That(catalog.TryGetTreeFor(spec.Id, out _), Is.False, "D09a must join the normal tree sweep.");
-                continue;
-            }
-
             if (!catalog.TryGetTreeFor(spec.Id, out SkillTreeSpec _))
             {
                 problems.Add(
@@ -738,6 +731,8 @@ public sealed class SkillTreeValidationTests
         // 5): Emberfall and Cinder Nova cast a SpawnBurnZone, and the starve walks went red on it.
         registry.Register<SpawnBurnZone>(new Ignoring<SpawnBurnZone>());
         registry.Register<Pounce>(new Ignoring<Pounce>());
+        registry.Register<Crosswind>(new Ignoring<Crosswind>());
+        registry.Register<CrosswindUpgrade>(new Ignoring<CrosswindUpgrade>());
 
         return registry;
     }

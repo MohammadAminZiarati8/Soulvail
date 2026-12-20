@@ -958,6 +958,14 @@ public sealed class ContentValidationTests
             for (int i = 0; i < clauses.Count; i++)
             {
                 authored++;
+                if (clauses[i].IsGroupOrBoss)
+                {
+                    // DervishCast.RefreshTargets writes both readings before SkillRunner.Tick.
+                    if (active.OnCast.Count != 1 || active.OnCast[0] is not Crosswind)
+                        problems.Add($"{path}: the group-or-boss trigger needs the Dervish cast handler.");
+                    continue;
+                }
+
                 if (clauses[i].Bond != BondTrigger.None)
                 {
                     if (Array.IndexOf(writtenBond, clauses[i].Bond) < 0)

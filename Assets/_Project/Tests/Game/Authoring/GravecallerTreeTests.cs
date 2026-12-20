@@ -700,8 +700,8 @@ public sealed class GravecallerTreeTests
         SerializedProperty skills = serialized.FindProperty("_skills");
         SerializedProperty trees = serialized.FindProperty("_trees");
 
-        Assert.That(skills.arraySize, Is.EqualTo(54), "Twelve nodes for each of three classes, plus nine each for Ranger and Beastmaster.");
-        Assert.That(trees.arraySize, Is.EqualTo(5));
+        Assert.That(skills.arraySize, Is.EqualTo(63), "Twelve nodes for each of three classes, plus nine each for Ranger, Beastmaster and Dervish.");
+        Assert.That(trees.arraySize, Is.EqualTo(6));
 
         var ids = new HashSet<string>(StringComparer.Ordinal);
 
@@ -728,7 +728,7 @@ public sealed class GravecallerTreeTests
             treeIds.Add(tree.Id);
         }
 
-        Assert.That(treeIds, Is.EquivalentTo(new[] { "tree.oathbound", "tree.gravecaller", "tree.emberwright", "tree.ranger", "tree.beastmaster" }));
+        Assert.That(treeIds, Is.EquivalentTo(new[] { "tree.oathbound", "tree.gravecaller", "tree.emberwright", "tree.ranger", "tree.beastmaster", "tree.dervish" }));
 
         // And the answer that has been false for every Gravecaller since M5-02.
         ContentCatalog catalog = Catalog();

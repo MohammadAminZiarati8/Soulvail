@@ -174,7 +174,11 @@ public sealed class BootSmokeTests
         RunState state = game.State;
         Assert.That(state.ModeId, Is.EqualTo(place));
         Assert.That(state.Level, Is.EqualTo(1));
-        Assert.That(state.TreeNodeCount, Is.Zero);
+        Assert.That(state.TreeNodeCount, Is.EqualTo(9));
+        Assert.That(state.TakenNodeCount, Is.Zero);
+        Assert.That(state.OwnedActiveCount, Is.Zero);
+        Assert.That(state.SkillPoints, Is.Zero);
+        Assert.That(state.PathCandidates, Is.Empty);
         var player = game.Resolve<PlayerView>();
         Transform body = player.transform.Find("Dervish");
         Assert.That(body, Is.Not.Null);

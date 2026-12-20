@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 11f96711bcbe82a42abe9278aaa8aad3, type: 3}
+  m_Name: Crosswind3
+  m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Authoring.SkillDefinition
+  _id: skill.dervish.crosswind-3
+  _nameKey: skill.dervish.crosswind-3.name
+  _descriptionKey: skill.dervish.crosswind-3.description
+  _kind: 2
+  _effects:
+  - {fileID: 11400001}
+  - {fileID: 11400002}
+  _cooldown: 8
+  _trigger: []
+  _onCast: []
+  _parent: {fileID: 11400000, guid: 7b8f3e4922e543b8a52fe3d5e22eeeb5, type: 2}
+  _icon: {fileID: 0}
+  _hasPact: 0
+  _pactEffects: []
+  _pactVeilrot: 15
+  _pactDescriptionKey: skill.new.pact.description
+--- !u!114 &11400001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6ad5b9228ab542ceb506e1d58f09fae9, type: 3}
+  m_Name: Crosswind3Effect
+  m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Authoring.CrosswindDefinition
+  _rank: 3
+  _rankTwoDamageOfWeapon: 0.5
+  _rankTwoHalfWidthBonus: 0.5
+--- !u!114 &11400002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86a427447e44e884fb3fa2cb124bde09, type: 3}
+  m_Name: CrosswindCooldown
+  m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Authoring.ModifySkillCooldownDefinition
+  _skillId: skill.dervish.crosswind
+  _kind: 0
+  _value: -2

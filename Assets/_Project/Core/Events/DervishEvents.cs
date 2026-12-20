@@ -3,6 +3,16 @@ using Soulvail.Core.Combat;
 
 namespace Soulvail.Core.Events;
 
+public readonly struct WindGlideStarted
+{
+    public readonly Vector2 Direction;
+    public WindGlideStarted(Vector2 direction) => Direction = direction;
+}
+
+public readonly struct WindGlideProtectionEnded { }
+
+public readonly struct WindGlideLanded { }
+
 public readonly struct CrescentStarted
 {
     public readonly CrescentStroke Stroke;

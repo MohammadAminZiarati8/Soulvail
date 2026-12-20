@@ -67,6 +67,9 @@ public enum MovementSkillKind
 
     /// <summary>Wild Swap trades places with the lead pet.</summary>
     Swap,
+
+    /// <summary>Steerable travel with protection only at takeoff.</summary>
+    WindGlide,
 }
 
 /// <summary>
@@ -170,6 +173,7 @@ public sealed class MovementSkillSpec
     /// Seconds the barrier stands after the swap lands, zero or more — 3. Exactly zero on every
     /// other kind.
     /// </param>
+    /// <param name="openingProtection">Wind Glide's protected seconds, strictly inside travel. Zero otherwise.</param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="distance"/>, <paramref name="duration"/> or <paramref name="cooldown"/> is
     /// not a finite number greater than zero; <paramref name="inputBuffer"/>,
@@ -191,7 +195,8 @@ public sealed class MovementSkillSpec
         float poolDuration = 0f,
         float poolDamagePerPulse = 0f,
         float barrierFraction = 0f,
-        float barrierSeconds = 0f)
+        float barrierSeconds = 0f,
+        float openingProtection = 0f)
     {
         Kind = kind;
         Distance = Positive(distance, nameof(distance));
@@ -201,6 +206,24 @@ public sealed class MovementSkillSpec
         Damage = NonNegative(damage, nameof(damage));
         Knockback = NonNegative(knockback, nameof(knockback));
         IFrameTrail = NonNegative(iFrameTrail, nameof(iFrameTrail));
+        if (kind == MovementSkillKind.WindGlide)
+        {
+            if (!(openingProtection > 0f && openingProtection < duration))
+            {
+                throw new ArgumentOutOfRangeException(nameof(openingProtection));
+            }
+
+            if (iFrameTrail != 0f || damage != 0f || knockback != 0f)
+            {
+                throw new ArgumentException("Wind Glide has no trailing protection, sweep damage or knockback.");
+            }
+        }
+        else if (openingProtection != 0f)
+        {
+            throw new ArgumentOutOfRangeException(nameof(openingProtection));
+        }
+
+        OpeningProtection = openingProtection;
         DecoyDuration = Decoy(kind, decoyDuration);
         PoolRadius = Pool(kind, poolRadius, nameof(poolRadius));
         PoolDuration = Pool(kind, poolDuration, nameof(poolDuration));
@@ -241,6 +264,8 @@ public sealed class MovementSkillSpec
 
     /// <summary>Extra seconds of invulnerability after the dash ends. 0.05.</summary>
     public float IFrameTrail { get; }
+
+    public float OpeningProtection { get; }
 
     /// <summary>
     /// Seconds a Shroudstep's decoy stands. Zero on a movement skill that leaves none.

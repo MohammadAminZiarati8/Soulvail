@@ -89,6 +89,7 @@ namespace Soulvail.Game.Views
         private readonly int _baseColorId = Shader.PropertyToID("_BaseColor");
 
         private CharacterController _controller;
+        private int _enemyMask;
         private Vector3 _velocity;
         private float _fallSpeed;
 
@@ -132,10 +133,38 @@ namespace Soulvail.Game.Views
 
             _fallSpeed = _controller.isGrounded ? GroundedFallSpeed : _fallSpeed + (Gravity * dt);
 
-            // One Move per frame, with both components together. Two calls would resolve collision
-            // twice and let a horizontal push climb what a vertical one had just settled onto.
             Vector3 before = transform.position;
-            _controller.Move((horizontal + new Vector3(0f, _fallSpeed, 0f)) * dt);
+            Vector3 fall = new Vector3(0f, _fallSpeed, 0f);
+            if (intent.GlideSeconds > 0f)
+            {
+                // Split only at collision changes. Never carry the override into a throw or a paused frame.
+                Vector3 walk = intent.WalkVelocity.ToUnity() + fall;
+                if (intent.GlideOffset > 0f)
+                {
+                    _controller.Move(walk * intent.GlideOffset);
+                }
+
+                LayerMask previous = _controller.excludeLayers;
+                try
+                {
+                    _controller.excludeLayers = previous.value | _enemyMask;
+                    _controller.Move((intent.GlideVelocity.ToUnity() + fall) * intent.GlideSeconds);
+                }
+                finally
+                {
+                    _controller.excludeLayers = previous;
+                }
+
+                float remaining = dt - intent.GlideOffset - intent.GlideSeconds;
+                if (remaining > 0f)
+                {
+                    _controller.Move(walk * remaining);
+                }
+            }
+            else
+            {
+                _controller.Move((horizontal + fall) * dt);
+            }
             Vector3 travel = transform.position - before;
             ResolvedVelocity = dt > 0f ? new Vector3(travel.x, 0f, travel.z) / dt : Vector3.zero;
 
@@ -232,6 +261,7 @@ namespace Soulvail.Game.Views
         {
             // Cached once. Rule: never GetComponent in a per-frame path.
             _controller = GetComponent<CharacterController>();
+            _enemyMask = LayerMask.GetMask("Enemy");
 
             if (_swingCone == null)
             {

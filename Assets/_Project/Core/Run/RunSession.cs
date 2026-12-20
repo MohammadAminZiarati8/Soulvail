@@ -1693,7 +1693,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
                 State.Pets?.EndApex(ApexExitReason.Stage);
                 State.Projectiles.ClearRicochets();
                 State.Combat.AxeMaster?.Clear();
-                State.Combat.Dervish?.Clear();
+                State.Combat.ClearDervish();
                 _whirlwind.Clear();
                 _shades.Clear();
                 State.Combat.ResetDecoy();
@@ -1715,7 +1715,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
                 _hawk.Clear();
                 State.Projectiles.ClearRicochets();
                 State.Combat.AxeMaster?.Clear();
-                State.Combat.Dervish?.Clear();
+                State.Combat.ClearDervish();
                 _whirlwind.Clear();
                 _shades.Clear();
                 State.Combat.EndStormRun();
@@ -2357,7 +2357,11 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         _shades.Clear();
         _hawk.Clear();
         State.Combat.AxeMaster?.Clear();
-        State.Combat.Dervish?.Clear();
+        State.Combat.ClearDervish();
+        if (State.Combat.Charge.IsWindGlide)
+        {
+            State.Motor.Stop();
+        }
         State.Combat.EndStormRun();
         State.Combat.ClearEchoes();
         State.Combat.ResetDecoy();
@@ -2431,7 +2435,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
     }
 
     /// <summary>
-    /// Moves the player — or deliberately does not, while a dash is doing it instead.
+    /// Moves the player each frame, including steerable Glide. Fixed dashes own the body separately.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -2463,6 +2467,12 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
     /// </remarks>
     private void TickBody(WorldSnapshot snapshot, bool stageArrived)
     {
+        ChargeSkill charge = State.Combat.Charge;
+        if (charge.IsWindGlide && (State.Motor.IsHeld || State.Combat.IsHeld))
+        {
+            State.Combat.CancelGlide();
+        }
+
         if (State.Combat.IsHeld)
         {
             State.Motor.Stop();
@@ -2470,7 +2480,18 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             return;
         }
 
-        if (State.Combat.Charge.IsActive)
+        if (charge.GlideSeconds > 0f)
+        {
+            _intents.PlayerMove(State.Motor.TickGlide(snapshot.Dt, snapshot.MoveInput,
+                State.Combat.FaceDirection, charge));
+            if (!charge.IsActive)
+            {
+                _events.Publish(new WindGlideLanded());
+            }
+            return;
+        }
+
+        if (charge.IsActive && !charge.IsWindGlide)
         {
             _wasCharging = true;
             return;

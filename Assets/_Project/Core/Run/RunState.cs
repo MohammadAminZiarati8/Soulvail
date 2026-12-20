@@ -1254,6 +1254,9 @@ public sealed class RunState
     public float MovementSkillCooldownFraction => Pets?.Ride is { Mounted: true } ride
         ? ride.Cooldown(Time) : Combat.Charge.CooldownFraction;
 
+    public bool IsGliding => Combat.Charge.IsGliding;
+    public bool HasGlideProtection => IsGliding && Combat.Charge.IsInvulnerable;
+
     /// <summary>The movement skill's current charge capacity.</summary>
     public int MovementSkillMaxCharges => RidePhase == RidePhase.Mounted ? 1 : Combat.Charge.MaxCharges;
 

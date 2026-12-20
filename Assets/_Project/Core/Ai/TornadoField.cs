@@ -234,7 +234,8 @@ public sealed class TornadoField
         slot.Position += velocity * step;
         slot.Life -= activeSeconds;
 
-        bool spaceMove = ctx.Player.Charge.IsActive;
+        // Glide stays grounded. Health filters its protected pulses and the motor still receives drift.
+        bool spaceMove = ctx.Player.Charge.IsActive && !ctx.Player.Charge.IsGliding;
         double pulseAt = PulseSeconds - slot.PulseTime;
         slot.PulseTime += activeSeconds;
         while (slot.PulseTime >= PulseSeconds)

@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using Soulvail.Core.Ai;
 using Soulvail.Core.Content;
+using Soulvail.Core.Run;
 
 namespace Soulvail.Core.Combat;
 
@@ -42,6 +43,7 @@ public sealed class PlayerMotor
     private readonly MovementSpec _spec;
 
     private Vector3 _velocity;
+    private Vector3? _glideVelocity;
     private Vector2 _pendingDrift;
     private Vector3 _appliedDrift;
     private Vector3 _facing;
@@ -96,7 +98,7 @@ public sealed class PlayerMotor
     public Stat Speed { get; }
 
     /// <summary>Current velocity in metres per second. Always on the ground plane: <c>Y == 0</c>.</summary>
-    public Vector3 Velocity => _velocity + _appliedDrift;
+    public Vector3 Velocity => (_glideVelocity ?? _velocity) + _appliedDrift;
 
     /// <summary>Adds an external XZ velocity for the next motor tick.</summary>
     public void AddDrift(Vector2 velocityXZ) => _pendingDrift += velocityXZ;
@@ -137,6 +139,7 @@ public sealed class PlayerMotor
             return;
         }
 
+        _glideVelocity = null;
         if (IsHeld)
         {
             _holdRemaining = MathF.Max(0f, _holdRemaining - dt);
@@ -164,8 +167,24 @@ public sealed class PlayerMotor
     /// </remarks>
     public void Stop()
     {
+        _glideVelocity = null;
         _velocity = Vector3.Zero;
         ClearDrift();
+    }
+
+    internal PlayerMoveIntent TickGlide(float dt, Vector2 input, Vector3? aim, ChargeSkill glide)
+    {
+        // Keep ordinary acceleration live underneath the boost so landing needs no stop or restart.
+        var heading = new Vector3(glide.Direction.X, 0f, glide.Direction.Y);
+        Tick(dt, input, aim ?? heading);
+        Vector3 travel = heading * MathF.Max(0f, glide.GlideSpeed.Value);
+        if (glide.IsGliding)
+        {
+            _glideVelocity = travel;
+        }
+
+        return new PlayerMoveIntent(Velocity, Facing, _velocity + _appliedDrift, travel + _appliedDrift,
+            glide.GlideOffset, glide.GlideSeconds);
     }
 
     public void TickMounted(float dt, float now, Vector2 moveInput, RideState ride)

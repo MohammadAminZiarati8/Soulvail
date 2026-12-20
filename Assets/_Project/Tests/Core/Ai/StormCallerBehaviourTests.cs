@@ -179,10 +179,10 @@ public sealed class StormCallerBehaviourTests
         private readonly IDomainEvents _events;
         private readonly ProjectileSystem _projectiles;
 
-        internal Arena(bool silent = false)
+        internal Arena(bool silent = false, CharacterSpec hero = null)
         {
             _events = silent ? new SilentEvents() : Events;
-            var hero = new CharacterSpec(new ContentId("character.test"), new LocKey("character.test.name"),
+            hero ??= new CharacterSpec(new ContentId("character.test"), new LocKey("character.test.name"),
                 new LocKey("character.test.description"), 100f, Movement,
                 new TargetingSpec(12f, 3f, 2f, 1f, 1.5f, 0.1f),
                 new WeaponSpec(WeaponKind.Cone, 13f, 3f, 8f, 60f, 0.4f),

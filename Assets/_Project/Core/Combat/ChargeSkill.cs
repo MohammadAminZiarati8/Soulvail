@@ -27,9 +27,8 @@ public readonly struct ChargeAim
 }
 
 /// <summary>
-/// The Oathbound's Charge as a clock: when a press counts, when the dash starts, how long it lasts,
-/// how long it protects, and when the button lights up again. CC §5 entire, with no idea where the
-/// character is or what it hits.
+/// Shared movement clock. Wind Glide uses the same buffer and recharge rules as a dash,
+/// with independent protection and a steerable travel interval each step.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -108,6 +107,10 @@ public sealed class ChargeSkill
         // tree nodes and a future Pact apply a modifier to (ADR-0008). The spec stays what a
         // designer typed.
         Cooldown = new Stat(spec.Cooldown);
+        if (IsWindGlide)
+        {
+            GlideSpeed = new Stat(spec.Distance / spec.Duration);
+        }
 
         // The second of them, as of M3-12a rule 3. Damage is here rather than on the spec because
         // a node moves it; Knockback deliberately stays authored — 4 m is a positioning number,
@@ -199,13 +202,17 @@ public sealed class ChargeSkill
     /// in XZ. Zero before the first dash of a run and after <see cref="Reset"/>.
     /// </summary>
     /// <remarks>
-    /// Fixed at the moment the dash starts and never steered afterwards, which is CC §5's whole
-    /// bargain: the dash is a commitment made with the stick where it was, so a player who
-    /// mis-aimed one has to live in it for 0.22 s rather than curving out of the mistake.
+    /// Fixed at launch except for Wind Glide, which retains the last non-neutral stick heading.
     /// </remarks>
     public Vector2 Direction { get; private set; }
 
     internal float Distance { get; private set; }
+
+    internal bool IsWindGlide => _spec.Kind == MovementSkillKind.WindGlide;
+    internal bool IsGliding => IsWindGlide && IsActive;
+    internal Stat GlideSpeed { get; }
+    internal float GlideOffset { get; private set; }
+    internal float GlideSeconds { get; private set; }
 
     /// <summary>The dash is in flight: started, and not yet finished.</summary>
     /// <remarks>
@@ -216,13 +223,8 @@ public sealed class ChargeSkill
     public bool IsActive => _now < _activeUntil;
 
     /// <summary>
-    /// Damage is being ignored: the whole of the dash plus <see cref="MovementSkillSpec.IFrameTrail"/>.
+    /// Damage is ignored during Glide's opening or the whole dash plus its trail.
     /// </summary>
-    /// <remarks>
-    /// Wider than <see cref="IsActive"/> on purpose and by exactly the trail. The two are separate
-    /// properties rather than one because they answer different questions — where am I, versus can I
-    /// be hurt — and M1-15 reads them at different places.
-    /// </remarks>
     public bool IsInvulnerable => _now < _invulnUntil;
 
     /// <summary>The button is live when a charge is ready and no dash is in flight.</summary>
@@ -314,10 +316,7 @@ public sealed class ChargeSkill
     /// </para>
     /// </remarks>
     /// <param name="dt">
-    /// Seconds since the previous tick. Deliberately unread, for the reason <c>Weapon.Tick</c> gives:
-    /// every schedule here is an absolute time against <paramref name="now"/>, which is the same
-    /// clock and cannot drift the way a summed accumulator can. It stays in the signature because
-    /// every <c>Tick</c> in core takes one.
+    /// Seconds since the previous tick. Clips Glide travel to this frame.
     /// </param>
     /// <param name="now">Simulated run time, in seconds.</param>
     /// <param name="stickXZ">
@@ -335,8 +334,25 @@ public sealed class ChargeSkill
 
     public bool Tick(float dt, float now, Vector2 stickXZ, Vector2 facingXZ, bool allowStart, in ChargeAim aim)
     {
+        float previous = _now;
+        bool continuing = IsGliding;
+        float readyAt = ReadyCharges == 0 ? _readyAt : 0f;
         _now = now;
         RefillCharges(now);
+        if (IsWindGlide)
+        {
+            GlideOffset = GlideSeconds = 0f;
+            if (continuing)
+            {
+                GlideSeconds = IsActive ? dt : Math.Clamp(_activeUntil - previous, 0f, dt);
+                if (TryNormalise(stickXZ, out Vector2 heading))
+                {
+                    Direction = heading;
+                }
+                return false;
+            }
+        }
+
         if (_guardPending && !IsActive)
         {
             _guardPending = false;
@@ -357,11 +373,21 @@ public sealed class ChargeSkill
             return false;
         }
 
-        // Negated rather than `now - _pressAt > InputBuffer`, so a press whose age is unreadable is
-        // discarded rather than held forever: every comparison against NaN is false, and the
-        // positive spelling would keep such a press pending for the rest of the run and fire it at
-        // the first opportunity.
-        if (!(now - _pressAt <= _spec.InputBuffer))
+        // A buffered Glide can become ready inside this frame. Test the buffer at that instant.
+        float start = now;
+        if (IsWindGlide)
+        {
+            // A restored session can begin with a nonzero clock. Never backdate a press before this step.
+            float frameStart = previous + dt == now ? previous : now - dt;
+            start = MathF.Max(frameStart, _pressAt);
+            if (readyAt > start)
+            {
+                start = MathF.Min(readyAt, now);
+            }
+        }
+
+        bool fresh = IsWindGlide ? start <= _pressAt + _spec.InputBuffer : now - _pressAt <= _spec.InputBuffer;
+        if (!fresh)
         {
             _hasPress = false;
 
@@ -375,21 +401,27 @@ public sealed class ChargeSkill
             return false;
         }
 
-        Vector2 direction = aim.HasAim ? aim.DirectionXZ : stickXZ;
+        bool useAim = aim.HasAim && !IsWindGlide;
+        Vector2 direction = useAim ? aim.DirectionXZ : stickXZ;
         Direction = TryNormalise(direction, out Vector2 aimed) ? aimed : facingXZ;
-        Distance = aim.HasAim ? aim.Distance : _spec.Distance;
+        Distance = useAim ? aim.Distance : _spec.Distance;
 
-        _activeUntil = now + _spec.Duration;
-        _invulnUntil = _activeUntil + _spec.IFrameTrail;
+        _activeUntil = start + _spec.Duration;
+        _invulnUntil = IsWindGlide ? start + _spec.OpeningProtection : _activeUntil + _spec.IFrameTrail;
+        if (IsWindGlide)
+        {
+            GlideOffset = start == previous ? 0f : Math.Clamp(dt - (now - start), 0f, dt);
+            GlideSeconds = MathF.Min(dt - GlideOffset, _spec.Duration);
+        }
 
         if (_spentCharges == 0)
         {
-            _readyAt = now + RechargeSeconds();
+            _readyAt = start + RechargeSeconds();
         }
 
         _spentCharges++;
         _guardUntil = 0f;
-        _guardPending = true;
+        _guardPending = !IsWindGlide;
         _hasPress = false;
         PublishChargesChanged();
 
@@ -413,14 +445,21 @@ public sealed class ChargeSkill
     /// </remarks>
     public void Reset()
     {
+        CancelTravel();
+        ResetSecondWind();
+    }
+
+    internal void CancelTravel()
+    {
         _activeUntil = 0f;
         _invulnUntil = 0f;
+        GlideOffset = 0f;
+        GlideSeconds = 0f;
         _pressAt = 0f;
         _hasPress = false;
 
         Direction = Vector2.Zero;
         Distance = 0f;
-        ResetSecondWind();
     }
 
     internal void ResetSecondWind()

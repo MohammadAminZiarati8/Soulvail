@@ -18,11 +18,6 @@ namespace Soulvail.Core.Run;
 /// A <c>readonly struct</c>, taken by <c>in</c> at the port, so crossing the boundary costs no
 /// copy and no box. It crosses 60 times a second.
 /// </para>
-/// <para>
-/// The two public fields are readonly on an immutable value, which is the shape a carrier of
-/// exactly two numbers should have; properties would hide nothing and add a call per read per
-/// frame. Same reasoning as <see cref="EnemySense"/>, one step safer.
-/// </para>
 /// </remarks>
 public readonly struct PlayerMoveIntent
 {
@@ -39,9 +34,23 @@ public readonly struct PlayerMoveIntent
     /// </remarks>
     public readonly Vector3 Facing;
 
+    /// <summary>Only this interval of the step can pass through enemies. Walking fills the rest.</summary>
+    public readonly float GlideOffset;
+    public readonly float GlideSeconds;
+    public readonly Vector3 GlideVelocity;
+    public readonly Vector3 WalkVelocity;
+
     public PlayerMoveIntent(Vector3 velocity, Vector3 facing)
+        : this(velocity, facing, velocity, default, 0f, 0f) { }
+
+    public PlayerMoveIntent(Vector3 velocity, Vector3 facing, Vector3 walkVelocity,
+        Vector3 glideVelocity, float glideOffset, float glideSeconds)
     {
         Velocity = velocity;
         Facing = facing;
+        WalkVelocity = walkVelocity;
+        GlideVelocity = glideVelocity;
+        GlideOffset = glideOffset;
+        GlideSeconds = glideSeconds;
     }
 }

@@ -48,6 +48,26 @@ public sealed class InputAdapterTests : InputTestFixture
     }
 
     [Test]
+    public void MovementSkill_SpacePressIsAvailableImmediately()
+    {
+        var keyboard = InputSystem.AddDevice<Keyboard>();
+        _adapter.Enable();
+        Press(keyboard.spaceKey);
+        Assert.That(_adapter.MovementSkillPressedThisFrame, Is.True);
+    }
+
+    [Test]
+    public void MovementSkill_HudButtonPressIsAvailableWhileSteering()
+    {
+        _adapter.Enable();
+        Set(_gamepad.leftStick, Vector2.right);
+        // The HUD's OnScreenButton drives the virtual gamepad's south button.
+        Press(_gamepad.buttonSouth);
+        Assert.That(_adapter.MovementSkillPressedThisFrame, Is.True);
+        Assert.That(_adapter.Move.x, Is.EqualTo(1f).Within(1e-3f));
+    }
+
+    [Test]
     public void Move_ReflectsGamepadLeftStick()
     {
         _adapter.Enable();

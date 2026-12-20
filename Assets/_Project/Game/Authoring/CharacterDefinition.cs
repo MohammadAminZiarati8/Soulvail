@@ -145,6 +145,9 @@ namespace Soulvail.Game.Authoring
         [Tooltip("Extra seconds of invulnerability after the dash ends — 0.05.")]
         [SerializeField, Min(0f)] private float _movementSkillIFrameTrail = 0.05f;
 
+        [Tooltip("Wind Glide only. Protected seconds at takeoff, shorter than travel. Set the trail to zero.")]
+        [SerializeField, Min(0f)] private float _movementSkillOpeningProtection;
+
         [Tooltip("Seconds a Shroudstep's corpse decoy stands and taunts — 3 (CH §3.2). It is " +
                  "validated against the kind above: a Shroudstep must be above 0, and every " +
                  "other kind must be exactly 0. A Charge with a duration here is a forgotten " +
@@ -426,7 +429,8 @@ namespace Soulvail.Game.Authoring
                         _movementSkillPoolDuration,
                         _movementSkillPoolDamagePerPulse,
                         _movementSkillBarrierFraction,
-                        _movementSkillBarrierSeconds),
+                        _movementSkillBarrierSeconds,
+                        _movementSkillOpeningProtection),
                     _shieldMax > 0f
                         ? new ShieldSpec(_shieldMax, _shieldRechargeDelay, _shieldRefillPerSecond)
                         : null,

@@ -603,6 +603,10 @@ public sealed class PlayerCombat
         {
             ride.RequestDash(now);
         }
+        else if (Charge.IsWindGlide && (Dervish?.InPassage == true || IsDead))
+        {
+            return;
+        }
         else if (_movementSkill.Kind != MovementSkillKind.Swap || (pets is not null && !pets.Pets.IsEmpty))
         {
             Charge.Request(now);
@@ -1125,7 +1129,7 @@ public sealed class PlayerCombat
         }
 
         _deathAnnounced = true;
-        Dervish?.Clear();
+        ClearDervish();
         ClearPoison();
         ClearEchoes();
         ResetDecoy();
@@ -1368,7 +1372,7 @@ public sealed class PlayerCombat
         // Negated rather than `now > _chargeHitWindowUntil`, so a report stamped with a clock that
         // has gone non-finite is refused rather than believed. The same direction every comparison
         // in this class takes.
-        if (!(now <= _chargeHitWindowUntil))
+        if (Charge.IsWindGlide || !(now <= _chargeHitWindowUntil))
         {
             return;
         }
@@ -1848,6 +1852,24 @@ public sealed class PlayerCombat
 
         bool canStart = !IsHeld && pets?.Ride?.Mounted != true && pets?.EnteringApex != true;
         bool started = Charge.Tick(dt, now, stickXZ, new Vector2(bodyFacing.X, bodyFacing.Z), canStart, aim);
+        if (Charge.IsWindGlide)
+        {
+            bool protectedNow = Charge.IsInvulnerable;
+            Health.SetExternalInvulnerable(IsHeld || protectedNow);
+            if (started)
+            {
+                _events.Publish(new WindGlideStarted(Charge.Direction));
+            }
+
+            if ((started || _wasChargeInvulnerable) && !protectedNow)
+            {
+                _events.Publish(new WindGlideProtectionEnded());
+            }
+
+            _wasChargeInvulnerable = protectedNow;
+            return false;
+        }
+
         if (wasGuarding != Charge.IsGuarding)
         {
             SyncSecondWindStatus();
@@ -2042,6 +2064,22 @@ public sealed class PlayerCombat
 
         _nextDecoyAt = now + DecoyInterval.Value;
         _shades.Spawn(ShadeKind.Decoy, position, now, seconds, 0f);
+    }
+
+    internal void ClearDervish()
+    {
+        Dervish?.Clear();
+        CancelGlide();
+    }
+
+    internal void CancelGlide()
+    {
+        if (Charge.IsWindGlide)
+        {
+            Charge.CancelTravel();
+            _wasChargeInvulnerable = false;
+            Health.SetExternalInvulnerable(IsHeld);
+        }
     }
 
     internal void ResetSecondWind()

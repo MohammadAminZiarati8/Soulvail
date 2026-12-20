@@ -137,8 +137,26 @@ public readonly struct TriggerClause
     private readonly TriggerField _field;
     public BondTrigger Bond { get; }
     internal LocKey BondText { get; }
+    public bool IsGroupOrBoss { get; }
 
-    public TriggerClause(BondTrigger condition, LocKey text)
+    /// <summary>One condition, so an optional second clause still applies to both alternatives.</summary>
+    public static TriggerClause GroupOrBoss(float minimum)
+    {
+        if (!(minimum >= 2f && minimum < int.MaxValue) || minimum != MathF.Truncate(minimum))
+        {
+            throw new ArgumentOutOfRangeException(nameof(minimum), "A group needs at least two whole targets.");
+        }
+        return new TriggerClause((int)minimum);
+    }
+
+    private TriggerClause(int minimum) : this()
+    {
+        IsGroupOrBoss = true;
+        Comparison = TriggerComparison.AtLeast;
+        Threshold = minimum;
+    }
+
+    public TriggerClause(BondTrigger condition, LocKey text) : this()
     {
         if (text.Equals(default(LocKey)))
         {
@@ -172,7 +190,7 @@ public readonly struct TriggerClause
     /// one is the same fault with a direction: <c>AtLeast +∞</c> never holds and
     /// <c>Below +∞</c> always does.
     /// </exception>
-    public TriggerClause(TriggerField field, TriggerComparison comparison, float threshold)
+    public TriggerClause(TriggerField field, TriggerComparison comparison, float threshold) : this()
     {
         // Asked as "is it NaN or infinite?" rather than as a range comparison, for the reason
         // AR §18.3 gives: every comparison against NaN is false, so a range check waves it through.
@@ -193,8 +211,8 @@ public readonly struct TriggerClause
     }
 
     /// <summary>Which blackboard field this reads.</summary>
-    public TriggerField Field => Bond == BondTrigger.None ? _field
-        : throw new InvalidOperationException("Use Bond for a Soul Bond condition.");
+    public TriggerField Field => Bond == BondTrigger.None && !IsGroupOrBoss ? _field
+        : throw new InvalidOperationException("Only a numeric condition has a single field.");
 
     /// <summary>Which way round it reads.</summary>
     public TriggerComparison Comparison { get; }
@@ -244,6 +262,11 @@ public readonly struct TriggerClause
         if (blackboard is null)
         {
             throw new ArgumentNullException(nameof(blackboard));
+        }
+
+        if (IsGroupOrBoss)
+        {
+            return blackboard.HasEligibleWaveBoss || blackboard.WaveGroupSize >= Threshold;
         }
 
         if (Bond != BondTrigger.None)

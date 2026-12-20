@@ -38,6 +38,7 @@ internal sealed class DervishCombat
     }
 
     internal CrescentWaveSystem Waves { get; }
+    internal DervishCast Cast { get; set; }
     internal DervishFlow Flow { get; }
     internal bool InPassage { get; set; }
 
@@ -69,8 +70,16 @@ internal sealed class DervishCombat
         }
     }
 
+    internal void ReleaseCrosswind(Vector3 origin, Vector3 direction, CrescentSource source,
+        CrescentStroke stroke, float damage, float halfWidth, float reach)
+    {
+        Waves.Release(new CrescentWave(++_releaseId, source, stroke, origin, direction,
+            PlayerCombat.ShotDamage(_weapon.Damage.Value * damage), reach, _speed.Value, halfWidth, (int)_twinHits.Value));
+    }
+
     internal void Clear()
     {
+        Cast?.Clear();
         Waves.Clear();
         _weapon.Reset();
         Flow.Clear();

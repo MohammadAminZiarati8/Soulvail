@@ -80,6 +80,10 @@ public sealed class CombatBlackboard
     /// <summary>Eligible targets within Whirling Axes' 2.5 m trigger radius.</summary>
     public int EligibleEnemiesWithin2_5m;
 
+    /// <summary>Largest reachable cluster and the independent boss alternative for wave skills.</summary>
+    public int WaveGroupSize;
+    public bool HasEligibleWaveBoss;
+
     /// <summary>Closest living enemy in XZ metres; infinity when the census is empty.</summary>
     public float NearestEnemyDistance = float.PositiveInfinity;
 
@@ -220,6 +224,8 @@ public sealed class CombatBlackboard
         EnemiesInAcquireRange = 0;
         EligibleEnemiesInAxeRange = 0;
         EligibleEnemiesWithin2_5m = 0;
+        WaveGroupSize = 0;
+        HasEligibleWaveBoss = false;
         NearestEnemyDistance = float.PositiveInfinity;
         MarkedInPounceReach = 0;
         Bond = default;

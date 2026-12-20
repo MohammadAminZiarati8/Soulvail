@@ -3,6 +3,20 @@ using Soulvail.Core.Combat;
 
 namespace Soulvail.Core.Events;
 
+public readonly struct CrosswindStarted
+{
+    public readonly Vector3 Target;
+    public readonly float Duration;
+    public CrosswindStarted(Vector3 target, float duration) => (Target, Duration) = (target, duration);
+}
+
+public readonly struct CrosswindEnded
+{
+    public readonly bool Released;
+    public readonly Vector3 Target;
+    public CrosswindEnded(bool released, Vector3 target) => (Released, Target) = (released, target);
+}
+
 public readonly struct WindGlideStarted
 {
     public readonly Vector2 Direction;

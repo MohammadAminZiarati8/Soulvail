@@ -1657,6 +1657,7 @@ public sealed class PlayerCombat
 
         UpdateBlackboard(count, snapshot.PlayerPosition, minions?.Count ?? 0, axes);
         UpdateFaceDirection(snapshot.PlayerPosition, enemies);
+        Dervish?.Cast?.Tick(snapshot.TraceWaveCover);
 
         // Rule 4: a class that holds fire faces where it runs while the stick is pushed. The stick,
         // not the hold, so the turn back to the target starts the tick the stick is let go, while
@@ -2187,7 +2188,7 @@ public sealed class PlayerCombat
     {
         if (Dervish != null)
         {
-            if (IsDead || Dervish.InPassage)
+            if (IsDead || Dervish.InPassage || Dervish.Cast?.IsCasting == true)
             {
                 return;
             }

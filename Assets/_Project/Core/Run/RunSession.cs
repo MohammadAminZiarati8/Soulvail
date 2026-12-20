@@ -661,6 +661,10 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         if (combat.Dervish != null)
         {
             combat.Dervish.InPassage = plan is not null;
+            var cast = new DervishCast(combat, enemies.Registry, _clock, _events);
+            combat.Dervish.Cast = cast;
+            effects.Register<Crosswind>(cast);
+            effects.Register<CrosswindUpgrade>(cast);
         }
         if (character.Weapon.Kind == WeaponKind.ReturningAxe)
         {
@@ -1429,6 +1433,11 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         if (State.Combat.AxeMaster is not null && State.OwnedActiveCount > 0)
         {
             State.Combat.RefreshAxeEligibility(State.Enemies.Registry.Alive);
+        }
+
+        if (State.Combat.Dervish != null && State.Skills.MayAutoCast(State.Time))
+        {
+            State.Combat.Dervish.Cast.RefreshTargets();
         }
 
         State.Combat.Blackboard.MarkedInPounceReach = State.Pets?.CountMarkedInPounceReach(State.Enemies) ?? 0;

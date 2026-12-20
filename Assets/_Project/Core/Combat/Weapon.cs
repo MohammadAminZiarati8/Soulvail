@@ -225,6 +225,17 @@ public sealed class Weapon
         return new WeaponTick(swingStarted, damageFrame);
     }
 
+    // A foreground cast suspends both the unreleased draw and any remaining recovery.
+    internal void DelaySwing(float seconds)
+    {
+        if (IsSwinging)
+        {
+            _damageFrameAt += seconds;
+            _swingEndsAt += seconds;
+            _nextSwingAt += seconds;
+        }
+    }
+
     /// <summary>
     /// Back to rest: no swing in progress, and ready to start one on the next tick that has
     /// something in range.

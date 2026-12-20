@@ -1207,6 +1207,8 @@ MonoBehaviour:
     _text: Eligible enemies within 2.5 m below
   - _key: trigger.eligibleEnemiesWithin2_5m.atLeast
     _text: Eligible enemies within 2.5 m at least
+  - _key: trigger.groupOrBoss
+    _text: A group of {0}+ enemies or a targetable boss in range
   - _key: path.soul-bond.name
     _text: "Soul Bond"
   - _key: path.soul-bond.description

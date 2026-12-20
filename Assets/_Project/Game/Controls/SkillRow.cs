@@ -404,7 +404,13 @@ namespace Soulvail.Game.Controls
                     line.Append(" + ");
                 }
 
-                line.Append(localizer.Get(TriggerText.KeyFor(clause)));
+                LocKey key = TriggerText.KeyFor(clause);
+                if (clause.IsGroupOrBoss)
+                {
+                    line.Append(localizer.Format(key, (int)clause.Threshold));
+                    continue;
+                }
+                line.Append(localizer.Get(key));
                 if (clause.Bond == BondTrigger.None)
                 {
                     line.Append(' ').Append(Threshold(clause));

@@ -8,7 +8,7 @@ using Soulvail.Core.Run;
 
 namespace Soulvail.Core.Combat;
 
-public enum CrescentSource { Other, Basic, Trance }
+public enum CrescentSource { Other, Basic, Trance, Crosswind, CrosswindCentre }
 
 public struct CrescentWave
 {
@@ -59,7 +59,8 @@ public sealed class CrescentWaveSystem
 
     // Prewarm the same bound in the view. Include a release before this step's expiry.
     public static int CapacityFor(WeaponSpec spec) =>
-        1 + (int)MathF.Ceiling(MathF.Max(20f, spec.SwingsPerSecond) * spec.Range / spec.ShotSpeed);
+        1 + (int)MathF.Ceiling(MathF.Max(20f, spec.SwingsPerSecond) * spec.Range / spec.ShotSpeed)
+        + DervishCast.FlightCapacity(spec);
 
     internal CrescentWaveSystem(WeaponSpec spec, IDomainEvents events, int enemyCapacity)
     {

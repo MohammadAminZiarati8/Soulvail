@@ -340,6 +340,8 @@ namespace Soulvail.Game.Authoring
     {
         [Tooltip("A Bond condition uses its own text key and replaces the numeric comparison below.")]
         [SerializeField] private BondTrigger _bond;
+        [Tooltip("Auto casts on a group of at least Threshold targets or one eligible boss in range.")]
+        [SerializeField] private bool _groupOrBoss;
         [SerializeField] private string _triggerKey;
 
         [Tooltip("Which CombatBlackboard field to read. These are code, not content — every " +
@@ -357,8 +359,17 @@ namespace Soulvail.Game.Authoring
         /// <summary>
         /// Converts this row, letting <see cref="TriggerClause"/> refuse a bad threshold.
         /// </summary>
-        public TriggerClause ToClause() => _bond == BondTrigger.None
-            ? new TriggerClause(_field, _comparison, _threshold)
-            : new TriggerClause(_bond, new LocKey(_triggerKey));
+        public TriggerClause ToClause()
+        {
+            if (_groupOrBoss)
+            {
+                if (_bond != BondTrigger.None)
+                    throw new ArgumentException("A trigger cannot specify both a group and a Bond condition.");
+                return TriggerClause.GroupOrBoss(_threshold);
+            }
+            return _bond == BondTrigger.None
+                ? new TriggerClause(_field, _comparison, _threshold)
+                : new TriggerClause(_bond, new LocKey(_triggerKey));
+        }
     }
 }

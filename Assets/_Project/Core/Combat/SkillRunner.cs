@@ -237,6 +237,20 @@ public sealed class SkillRunner
     /// <summary>How many actives the player owns.</summary>
     public int Count => _count;
 
+    // Let expensive target queries sleep between Auto decisions. The new clock has not
+    // reached Tick yet, so IsReady would be one frame late at the cooldown boundary.
+    internal bool MayAutoCast(float now)
+    {
+        if (now - _lastCastAt < AutoCastGap)
+            return false;
+        for (int i = 0; i < _count; i++)
+        {
+            if (_isAuto[i] && (now >= _readyAt[i] || _veilrot?.InstantCastCost > 0f))
+                return true;
+        }
+        return false;
+    }
+
     /// <summary>
     /// How many casts this run has bought through a cooldown. Zero for every run of two of the
     /// three shipped classes, and the one number a playtest reads to know the mechanic fired.

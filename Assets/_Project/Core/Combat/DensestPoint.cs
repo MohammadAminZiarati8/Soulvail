@@ -8,8 +8,13 @@ public static class DensestPoint
 {
     public static bool TryPick(
         ReadOnlySpan<EnemyPoint> enemies, Vector3 player, float range, float radius, out Vector3 centre)
+        => TryPick(enemies, player, range, radius, out centre, out _);
+
+    internal static bool TryPick(ReadOnlySpan<EnemyPoint> enemies, Vector3 player, float range,
+        float radius, out Vector3 centre, out int groupSize)
     {
         centre = default;
+        groupSize = 0;
         if (!(range > 0f) || float.IsInfinity(range) || !(radius > 0f) || float.IsInfinity(radius))
         {
             return false;
@@ -52,6 +57,7 @@ public static class DensestPoint
         }
 
         centre = enemies[best].Position;
+        groupSize = bestCount + 1;
         return true;
     }
 

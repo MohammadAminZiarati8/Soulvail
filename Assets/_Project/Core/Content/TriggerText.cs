@@ -69,10 +69,11 @@ public enum TriggerUnit
 /// </remarks>
 public static class TriggerText
 {
-    public static LocKey KeyFor(TriggerClause clause) => clause.Bond == BondTrigger.None
-        ? KeyFor(clause.Field, clause.Comparison) : clause.BondText;
+    public static LocKey KeyFor(TriggerClause clause) => clause.IsGroupOrBoss
+        ? new LocKey("trigger.groupOrBoss")
+        : clause.Bond == BondTrigger.None ? KeyFor(clause.Field, clause.Comparison) : clause.BondText;
 
-    public static TriggerUnit UnitOf(TriggerClause clause) => clause.Bond == BondTrigger.None
+    public static TriggerUnit UnitOf(TriggerClause clause) => !clause.IsGroupOrBoss && clause.Bond == BondTrigger.None
         ? UnitOf(clause.Field) : TriggerUnit.Count;
 
     /// <summary>

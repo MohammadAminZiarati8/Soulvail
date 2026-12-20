@@ -12,7 +12,10 @@ namespace Soulvail.Game.Views
     public sealed class DervishAnimatorView : MonoBehaviour
     {
         public const string UpperBodyLayer = "Upper Body";
+        public const string GlideLayer = "Wind Glide";
         public const string StrikeLayer = "Fan Strikes";
+        public const string CastLayer = "Crosswind";
+        private const float CastRelease = 22f / 30f;
         // Frame 15 of each 60-frame take passes through the middle of the sweep.
         private const float ReleasePhase = 0.25f;
 
@@ -24,16 +27,23 @@ namespace Soulvail.Game.Views
         private const float LowerSeconds = 0.26f;
 
         [SerializeField] private Animator _animator;
+        [SerializeField] private Sprite _shadowSprite;
+        [SerializeField] private Material _shadowMaterial;
 
         private readonly int _moveX = Animator.StringToHash("MoveX");
         private readonly int _moveZ = Animator.StringToHash("MoveZ");
         private readonly int _moveSpeed = Animator.StringToHash("MoveSpeed");
         private readonly int _guard = Animator.StringToHash("Guard");
+        private readonly int _glideX = Animator.StringToHash("GlideX");
+        private readonly int _glideZ = Animator.StringToHash("GlideZ");
+        private readonly int _glideTime = Animator.StringToHash("Wind Glide Time");
+        private readonly int _castTime = Animator.StringToHash("Crosswind Time");
         private readonly Take _right = new("Right Slash");
         private readonly Take _left = new("Left Slash");
         private readonly Take _twinA = new("Twin Slash A");
         private readonly Take _twinB = new("Twin Slash B");
         private readonly Take _opening = new("Trance Opening");
+        private readonly Take _finale = new("Grand Finale");
         private PlayerView _player;
         private IRunSession _session;
         private IDisposable _target;
@@ -46,6 +56,20 @@ namespace Soulvail.Game.Views
         private IDisposable _release;
         private IDisposable _trance;
         private IDisposable _cast;
+        private IDisposable _castEnd;
+        private IDisposable _ring;
+        private SpriteRenderer _shadow;
+        private int _glide;
+        private int _crosswind;
+        private float _glideWeight;
+        private float _castDuration;
+        private float _castEndedAt;
+        private float _castRecovery;
+        private float _castWeight;
+        private bool _casting;
+        private bool _cut;
+        private float _turnStart;
+        private float _turnSeconds;
         private int _upper;
         private int _strikes;
         private bool _hasTarget;
@@ -81,6 +105,18 @@ namespace Soulvail.Game.Views
             _session = session;
             _upper = _animator.GetLayerIndex(UpperBodyLayer);
             _strikes = _animator.GetLayerIndex(StrikeLayer);
+            _glide = _animator.GetLayerIndex(GlideLayer);
+            _crosswind = _animator.GetLayerIndex(CastLayer);
+            // Only hips and their descendants rise. Keep the soft contact
+            // shadow centred on the capsule, just clear of the arena floor.
+            _shadow = new GameObject("Glide Shadow").AddComponent<SpriteRenderer>();
+            _shadow.transform.SetParent(transform, false);
+            _shadow.transform.localPosition = Vector3.up * (GroundLift.Height / transform.lossyScale.y);
+            _shadow.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            _shadow.transform.localScale = Vector3.one * (1.8f / _shadowSprite.bounds.size.x);
+            _shadow.sprite = _shadowSprite;
+            _shadow.sharedMaterial = _shadowMaterial;
+            _shadow.enabled = false;
             _target = hub.Subscribe<TargetChanged>(e => _hasTarget = e.Id >= 0);
             _clear = hub.Subscribe<StageCleared>(_ => ResetPose());
             _transition = hub.Subscribe<StageTransitionStarted>(_ => ResetPose());
@@ -99,6 +135,26 @@ namespace Soulvail.Game.Views
             {
                 _startedAt += e.Duration;
                 _heldUntil = _session.State.Time + e.Duration;
+                _castDuration = e.Duration;
+                _casting = true;
+                _cut = false;
+            });
+            _castEnd = hub.Subscribe<CrosswindEnded>(e =>
+            {
+                _casting = false;
+                _cut = e.Released;
+                _castEndedAt = _session.State.Time;
+                float untilStrike = _startedAt + _draw - _castEndedAt;
+                _castRecovery = _duration > 0f && !_fired && untilStrike > 0f
+                    ? Mathf.Min(0.1f, untilStrike) : 0.1f;
+            });
+            _ring = hub.Subscribe<GrandFinaleStarted>(_ =>
+            {
+                // Core emits the ring immediately after the forward Twin.
+                // Turn only in recovery, even when the draw was interrupted.
+                _released = _swing = _finale;
+                _turnStart = _session.State.Time;
+                _turnSeconds = Mathf.Max(0f, _startedAt + _duration - _turnStart);
             });
         }
 
@@ -114,6 +170,8 @@ namespace Soulvail.Game.Views
             _release?.Dispose();
             _trance?.Dispose();
             _cast?.Dispose();
+            _castEnd?.Dispose();
+            _ring?.Dispose();
         }
 
         private void ResetPose()
@@ -121,8 +179,16 @@ namespace Soulvail.Game.Views
             _hasTarget = _firstTwin = false;
             _swing = _playing = _released = default;
             _duration = _heldUntil = _weight = 0f;
+            _glideWeight = _castWeight = _turnSeconds = 0f;
+            _casting = _cut = false;
+            transform.localRotation = Quaternion.identity;
+            _shadow.enabled = false;
             if (_animator != null)
+            {
                 _animator.SetLayerWeight(_strikes, 0f);
+                _animator.SetLayerWeight(_glide, 0f);
+                _animator.SetLayerWeight(_crosswind, 0f);
+            }
         }
 
         private void StartSwing(CrescentStarted e)
@@ -187,6 +253,54 @@ namespace Soulvail.Game.Views
                 _duration = 0f;
         }
 
+        private void StepGlide(Vector3 local, bool gliding, float dt)
+        {
+            if (!gliding && _glideWeight == 0f)
+                return;
+
+            float phase = gliding ? _session.State.GlideProgress : 1f;
+            if (gliding)
+            {
+                Vector3 line = local.normalized;
+                float damp = _glideWeight > 0f ? 0.045f : 0f;
+                _animator.SetFloat(_glideX, line.x, damp, dt);
+                _animator.SetFloat(_glideZ, line.z, damp, dt);
+            }
+            _glideWeight = gliding ? Mathf.Clamp01(phase / 0.1f)
+                : Mathf.MoveTowards(_glideWeight, 0f, dt / 0.09f);
+            _animator.SetFloat(_glideTime, phase);
+            _animator.SetLayerWeight(_glide, Mathf.SmoothStep(0f, 1f, _glideWeight));
+            _shadow.enabled = _glideWeight > 0f;
+            _shadow.color = new Color(0.025f, 0.035f, 0.045f, 0.48f * _glideWeight);
+        }
+
+        private void StepCast(float dt)
+        {
+            if (!_casting && _castWeight == 0f && !_cut)
+                return;
+
+            if (_casting)
+            {
+                float remaining = _heldUntil - _session.State.Time;
+                _animator.SetFloat(_castTime, CastRelease * Mathf.Clamp01(1f - remaining / _castDuration));
+                _castWeight = Mathf.MoveTowards(_castWeight, 1f, dt / 0.09f);
+            }
+            else
+            {
+                float recovery = Mathf.Clamp01((_session.State.Time - _castEndedAt) / _castRecovery);
+                if (_cut)
+                    _animator.SetFloat(_castTime, Mathf.Lerp(CastRelease, 1f, recovery));
+                _castWeight = 1f - recovery;
+            }
+            // A lost target unwinds the preparation. Always yield to the
+            // exact release frame of a resumed basic, even at maximum rate.
+            if (_released.State != 0)
+                _castWeight = 0f;
+            if (!_casting && _castWeight == 0f)
+                _cut = false;
+            _animator.SetLayerWeight(_crosswind, Mathf.SmoothStep(0f, 1f, _castWeight));
+        }
+
         private void Update() => Step(Time.deltaTime);
 
         public void Step(float dt)
@@ -194,18 +308,25 @@ namespace Soulvail.Game.Views
             if (!(dt > 0f) || _player == null)
                 return;
 
-            // PlayerView already carries Core's turn and acceleration. Preserve the
-            // stationary leg pose during Glide until its own motion takes over.
-            Vector3 local = _session?.State?.IsGliding == true
-                ? Vector3.zero
-                : transform.InverseTransformDirection(_player.Velocity);
+            // Aim space belongs to PlayerView. The Finale pivot never feeds
+            // back into steering, stride inputs or the next wave direction.
+            Vector3 local = _player.transform.InverseTransformDirection(_player.Velocity);
             local.y = 0f;
+            if (_turnSeconds > 0f)
+            {
+                float turn = (_session.State.Time - _turnStart) / _turnSeconds;
+                transform.localRotation = Quaternion.AngleAxis(Mathf.SmoothStep(0f, 360f, turn), Vector3.up);
+                if (turn >= 1f)
+                    _turnSeconds = 0f;
+            }
+            bool gliding = _session?.State?.IsGliding == true;
+            StepGlide(local, gliding, dt);
             _raise = Mathf.MoveTowards(_raise, _hasTarget ? 1f : 0f, dt / (_hasTarget ? RaiseSeconds : LowerSeconds));
             float guard = Mathf.SmoothStep(0f, 1f, _raise);
 
             // At half stick, shorten the step and slow its cadence. The centre
             // of the tree blends the two longer idle loops into the cycle.
-            float pace = local.magnitude / (StrideSpeed * transform.lossyScale.y);
+            float pace = gliding ? 1f : local.magnitude / (StrideSpeed * transform.lossyScale.y);
             float travel = Mathf.Clamp01(Mathf.Sqrt(pace));
             float idleSeconds = Mathf.Lerp(3.2f, 2.4f, guard);
             float cycle = Mathf.Lerp(idleSeconds, StrideSeconds, travel);
@@ -216,6 +337,7 @@ namespace Soulvail.Game.Views
             _animator.SetFloat(_moveSpeed, cycle * cadence);
             _animator.SetFloat(_guard, guard);
             _animator.SetLayerWeight(_upper, guard);
+            StepCast(dt);
             StepStrike(dt);
         }
     }

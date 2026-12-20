@@ -5,6 +5,7 @@ using NUnit.Framework;
 using Soulvail.Core.Ai;
 using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
+using Soulvail.Core.Effects;
 using Soulvail.Core.Events;
 using Soulvail.Core.Run;
 using Soulvail.Core.Save;
@@ -30,6 +31,8 @@ public sealed class DervishMotionTests
     private readonly List<CrescentWave> _shots = new();
     private DomainEventHub _hub;
     private RunSession _run;
+    private EffectRegistry _effects;
+    private int _finaleId;
     private PlayerCombat _combat;
     private WorldSnapshot _world;
     private IntentBuffer _intents;
@@ -61,13 +64,20 @@ public sealed class DervishMotionTests
         var target = new SpawnPlan.Entry(new ContentId("enemy.frog"), V3.UnitZ);
         _run.Start(new RunConfig(AxeMasterCampaignDriver.Jungle, _hero, 17, 1, new SpawnPlan(new[] { target }), null));
         _combat = game.Read<RunState, PlayerCombat>(_run.State, "Combat", true);
+        _effects = game.Read<RunState, EffectRegistry>(_run.State, "Effects", true);
+        _finaleId = -1;
+        _hub.Subscribe<GrandFinaleStarted>(e => _finaleId = e.Ring.ReleaseId);
         var enemies = game.Read<RunState, EnemySystem>(_run.State, "Enemies", true);
         _hub.Subscribe<CrescentHit>(e =>
         {
             if (enemies.Registry.TryGet(e.EnemyId, out var enemy))
                 enemy.Health.Heal(e.Damage.ToHp);
         });
-        _hub.Subscribe<CrescentReleased>(e => _shots.Add(e.Wave));
+        _hub.Subscribe<CrescentReleased>(e =>
+        {
+            if (e.Wave.Source is CrescentSource.Basic or CrescentSource.Trance)
+                _shots.Add(e.Wave);
+        });
         _world = new WorldSnapshot(64);
         _world.AddEnemy() = new EnemySense { Id = 1, HasLineOfSight = true, Position = V3.UnitZ };
 
@@ -114,6 +124,7 @@ public sealed class DervishMotionTests
         var shot = _shots[before];
         string take = shot.Stroke switch
         {
+            _ when shot.ReleaseId == _finaleId => "Grand Finale",
             CrescentStroke.Right => "Right Slash",
             CrescentStroke.Left => "Left Slash",
             CrescentStroke.TwinB => "Twin Slash B",
@@ -128,6 +139,210 @@ public sealed class DervishMotionTests
         foreach (string bone in new[] { "spine", "chest", "upperarm.l", "upperarm.r", "hand.l", "hand.r", "Ponytail2", "Longsash1" })
             Assert.That(Quaternion.Angle(_bones[bone].localRotation, _sample[bone].localRotation),
                 Is.LessThan(0.2f), $"release {before + 1}, {take}, {bone}");
+    }
+
+    [Test]
+    public void TakeoffFlightAndLanding_EachReleaseOverSteerableLegs()
+    {
+        BeginDraw();
+        _combat.Weapon.FireRate.Add(new Modifier(ModifierKind.Flat, 3f, this));
+        // Start on a fresh five-per-second beat after the original swing.
+        for (int i = 0; i < 50; i++)
+            Frame(0.01f);
+        int first = _shots.Count;
+        var phases = new List<float>();
+        _run.MovementSkill();
+        for (int i = 0; i < 64; i++)
+        {
+            _world.MoveInput = i < 17 || i >= 35 ? V2.UnitX : -V2.UnitX;
+            int before = _shots.Count;
+            Frame(0.01f);
+            if (_shots.Count != before)
+                phases.Add(_run.State.GlideProgress);
+            if (_run.State.IsGliding)
+                Assert.That(_player.Velocity.x, Is.EqualTo(12f * _world.MoveInput.X).Within(0.001f));
+            Assert.That(_animator.GetFloat("MoveX"), Is.Not.Zero, $"frame {i}");
+            Assert.That(_animator.GetLayerWeight(_layer), Is.EqualTo(1f), $"frame {i}");
+        }
+        Assert.That(phases.Count, Is.EqualTo(3));
+        Assert.That(phases[0], Is.InRange(0.01f, 0.25f));
+        Assert.That(phases[1], Is.InRange(0.35f, 0.65f));
+        Assert.That(phases[2], Is.InRange(0.8f, 0.99f));
+        Assert.That(_shots.Skip(first).Select(s => s.Stroke), Is.EqualTo(new[]
+            { CrescentStroke.Left, CrescentStroke.Twin, CrescentStroke.Right }));
+        Assert.That(_animator.GetLayerWeight(_animator.GetLayerIndex(DervishAnimatorView.GlideLayer)), Is.Zero);
+        Assert.That(_player.Velocity.x, Is.EqualTo(3.1f).Within(0.001f));
+    }
+
+    [Test]
+    public void Glide_DipsSpreadsAndSettlesOverGroundShadow()
+    {
+        BeginDraw();
+        _world.Enemies[0].BehindCover = true;
+        for (int i = 0; i < 60; i++)
+            Frame(0.01f);
+        var shadow = _bones["Glide Shadow"].GetComponent<SpriteRenderer>();
+        float Height(string name) => _bones[name].position.y - _player.Position.y;
+        float standing = Height("hips");
+        _world.MoveInput = V2.UnitY;
+        _run.MovementSkill();
+        for (int i = 1; i <= 65; i++)
+        {
+            if (i == 36)
+                _world.MoveInput = V2.Zero;
+            Frame(0.01f);
+            if (i < 50)
+            {
+                Assert.That(shadow.enabled, Is.True);
+                Assert.That(shadow.sprite, Is.Not.Null);
+                Assert.That(shadow.sharedMaterial, Is.Not.Null);
+                Assert.That(Vector3.Distance(shadow.transform.position, _player.Position + Vector3.up * GroundLift.Height),
+                    Is.LessThan(0.001f));
+            }
+            if (i == 5 || i == 48)
+                Assert.That(Height("hips"), Is.LessThan(standing - 0.04f));
+            if (i != 25)
+                continue;
+            Assert.That(Height("hips") - standing, Is.InRange(0.2f, 0.3f));
+            Assert.That(Height("foot.r") - Height("foot.l"), Is.GreaterThan(0.05f));
+            foreach (string side in new[] { ".l", ".r" })
+            {
+                Assert.That(_player.transform.InverseTransformPoint(_bones["foot" + side].position).z, Is.LessThan(-0.2f));
+                Assert.That(Height("hand" + side), Is.GreaterThan(Height("chest")));
+            }
+        }
+        Assert.That(shadow.enabled, Is.False);
+        Assert.That(Height("hips"), Is.EqualTo(standing).Within(0.025f));
+        Assert.That(_animator.GetFloat("MoveZ"), Is.Zero);
+    }
+
+    [Test]
+    public void MidGlideCrosswind_CrossesThenSweepsAndRestoresPendingRight()
+    {
+        BeginDraw();
+        float start = _run.State.Time;
+        _world.MoveInput = V2.UnitX;
+        _run.MovementSkill();
+        for (int i = 0; i < 9; i++)
+            Frame(0.01f);
+        int layer = _animator.GetLayerIndex(DervishAnimatorView.CastLayer);
+        int waves = 0;
+        _hub.Subscribe<CrescentReleased>(e =>
+        {
+            if (e.Wave.Source == CrescentSource.Crosswind)
+                waves++;
+        });
+        _effects.Apply(new Crosswind(), this);
+        for (int i = 0; i < 42 && waves == 0; i++)
+        {
+            _world.MoveInput = i < 18 ? V2.UnitX : -V2.UnitX;
+            Frame(0.01f);
+            Assert.That(_shots, Is.Empty);
+            Assert.That(_player.Velocity.x, Is.EqualTo(12f * _world.MoveInput.X).Within(0.001f));
+            if (i == 24)
+            {
+                Assert.That(_animator.GetLayerWeight(layer), Is.EqualTo(1f));
+                Assert.That(_bones["handslot.r"].position.x, Is.LessThan(_bones["handslot.l"].position.x));
+                Assert.That(_bones["handslot.l"].position.y, Is.EqualTo(_bones["chest"].position.y).Within(0.2f));
+            }
+        }
+        Assert.That(waves, Is.EqualTo(2));
+        Assert.That(_animator.GetFloat("Crosswind Time"), Is.EqualTo(22f / 30f).Within(0.001f));
+        Assert.That(_run.State.IsGliding, Is.True);
+        Assert.That(_animator.GetLayerWeight(layer), Is.EqualTo(1f));
+        Assert.That(_bones["handslot.r"].position.x - _bones["handslot.l"].position.x, Is.GreaterThan(0.5f));
+        for (int i = 0; i < 10 && _shots.Count == 0; i++)
+            Frame(0.01f);
+        Assert.That(_animator.GetLayerWeight(layer), Is.Zero);
+        Assert.That(_shots.Single().Stroke, Is.EqualTo(CrescentStroke.Right));
+        Assert.That(_run.State.Time - start, Is.EqualTo(0.5f).Within(0.011f));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void LastTwin_OnlyFinaleTurnsThenRightOnBeat(bool finale)
+    {
+        _effects.Apply(new ModifyStat(PlayerStat.FlowThreshold, ModifierKind.Flat, -1f), this);
+        _effects.Apply(new ModifyStat(PlayerStat.TranceShots, ModifierKind.Flat, 1f), this);
+        if (finale)
+            _effects.Apply(new ModifyStat(PlayerStat.GrandFinaleDamage, ModifierKind.Flat, 1f), this);
+        BeginDraw();
+        float turn = 0f;
+        float last = 0f;
+        for (int i = 0; i < 520 && _shots.Count < 9; i++)
+        {
+            _world.MoveInput = i % 40 < 20 ? V2.UnitX : V2.UnitY;
+            float previous = _view.transform.localEulerAngles.y;
+            int before = _shots.Count;
+            Frame(0.01f);
+            float yaw = _view.transform.localEulerAngles.y;
+            if (before < 8)
+                Assert.That(Mathf.DeltaAngle(0f, yaw), Is.EqualTo(0f).Within(0.01f));
+            if (_shots.Count == 8 && before == 7)
+                last = _run.State.Time;
+            turn += Mathf.DeltaAngle(previous, yaw);
+            Assert.That(_player.transform.forward.z, Is.EqualTo(1f).Within(0.001f));
+            if (before >= 8)
+            {
+                Assert.That(_animator.GetLayerWeight(_layer), Is.EqualTo(1f));
+                Assert.That(_player.Velocity.magnitude, Is.Positive);
+            }
+        }
+        Assert.That(_shots.Count, Is.EqualTo(9));
+        Assert.That(_shots[7].Source, Is.EqualTo(CrescentSource.Trance));
+        Assert.That(_shots[7].Stroke, Is.EqualTo(CrescentStroke.TwinB));
+        Assert.That(_shots[7].Direction, Is.EqualTo(V3.UnitZ));
+        Assert.That(_finaleId, Is.EqualTo(finale ? _shots[7].ReleaseId : -1));
+        Assert.That(turn, Is.EqualTo(finale ? 360f : 0f).Within(0.1f));
+        Assert.That(_shots[8].Stroke, Is.EqualTo(CrescentStroke.Right));
+        Assert.That(_run.State.Time - last, Is.EqualTo(0.5f).Within(0.011f));
+    }
+
+    [Test]
+    public void CrosswindWithoutTarget_UnwindsWithoutAReleaseOrAFalseCut()
+    {
+        BeginDraw();
+        _effects.Apply(new Crosswind(), this);
+        _world.Enemies[0].BehindCover = true;
+        int layer = _animator.GetLayerIndex(DervishAnimatorView.CastLayer);
+        bool? fired = null;
+        _hub.Subscribe<CrosswindEnded>(e => fired = e.Released);
+        for (int i = 0; i < 60; i++)
+        {
+            Frame(0.01f);
+            Assert.That(_animator.GetFloat("Crosswind Time"), Is.LessThan(22f / 30f));
+            if (i == 25)
+                Assert.That(_animator.GetLayerWeight(layer), Is.EqualTo(1f));
+        }
+        Assert.That(fired, Is.False);
+        Assert.That(_animator.GetLayerWeight(layer), Is.Zero);
+        Assert.That(_shots, Is.Empty);
+    }
+
+    [Test]
+    public void FinaleDuringGlide_PauseFreezesAndClearResetsBoth()
+    {
+        _effects.Apply(new ModifyStat(PlayerStat.GrandFinaleDamage, ModifierKind.Flat, 1f), this);
+        BeginDraw();
+        for (int i = 0; i < 420 && _finaleId < 0; i++)
+            Frame(0.01f);
+        Assert.That(_finaleId, Is.Positive);
+        _world.MoveInput = V2.UnitX;
+        _run.MovementSkill();
+        for (int i = 0; i < 18; i++)
+            Frame(0.01f);
+        Assert.That(_view.transform.localEulerAngles.y, Is.InRange(140f, 210f));
+        Assert.That(_player.Velocity.x, Is.EqualTo(12f));
+        var hand = _bones["hand.l"].position;
+        var shadow = _bones["Glide Shadow"].GetComponent<SpriteRenderer>();
+        Assert.That(shadow.enabled, Is.True);
+        _view.Step(0f);
+        _animator.Update(0f);
+        Assert.That(Vector3.Distance(hand, _bones["hand.l"].position), Is.LessThan(0.001f));
+        _hub.Publish(new StageCleared(1, V3.Zero, default));
+        Assert.That(_animator.GetLayerWeight(_animator.GetLayerIndex(DervishAnimatorView.GlideLayer)), Is.Zero);
+        Assert.That(shadow.enabled, Is.False);
+        Assert.That(_view.transform.localRotation, Is.EqualTo(Quaternion.identity));
     }
 
     [TestCase(2f, 0.01f)]

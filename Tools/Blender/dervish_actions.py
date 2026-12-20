@@ -36,9 +36,10 @@ DIRECTIONS = {
     'Run Forward Left': (1, 1), 'Run Forward Right': (-1, 1),
     'Run Back Left': (1, -1), 'Run Back Right': (-1, -1),
 }
-STRIKES = ('Right Slash', 'Left Slash', 'Twin Slash A', 'Twin Slash B', 'Trance Opening')
+STRIKES = ('Right Slash', 'Left Slash', 'Twin Slash A', 'Twin Slash B', 'Trance Opening', 'Grand Finale')
+GLIDES = {'Wind Glide': (0, 1), 'Glide Left': (1, 0), 'Glide Right': (-1, 0), 'Glide Back': (0, -1)}
 TAKES = {'Peaceful Idle': 192, 'Combat Idle': 144, **dict.fromkeys(DIRECTIONS, 36),
-         **dict.fromkeys(STRIKES, 60)}
+         **dict.fromkeys(STRIKES, 60), **dict.fromkeys(GLIDES, 30), 'Crosswind': 30}
 
 
 def turn(axis, degrees):
@@ -191,12 +192,72 @@ class Pose:
                 trail = (10*running + swing)*i*.55
                 self.rotation[chain+str(i)] = self.rotation.get(parent, Quaternion()) @ pitch(trail)
 
+    def glide(self, name, t):
+        # Four samples in aim space. Bend into the push, float 25 cm above
+        # standing height at 0.66 scale, then absorb the landing on both knees.
+        x, z = GLIDES[name]
+        travel = Vector((x, 0, z))
+        bank = Vector((z, 0, -x))
+        dip = smooth(0, .10, t) - smooth(.10, .25, t)
+        air = smooth(.10, .34, t) - smooth(.70, .92, t)
+        land = smooth(.78, .95, t)
+        self.shift = UP*(-.04 - .12*dip + .37*air - .11*land)
+        for side, s in SIDES:
+            tuck = .5 if s == 1 else 1
+            ankle = Vector((s*.214, .1452, -.06*s))
+            ankle += air*(UP*(.34+.23*tuck) - travel*(.29+.17*tuck))
+            self.leg(side, ankle, pitch(24*air*tuck))
+
+        lean = turn(bank, 14*air) @ pitch(8*(dip+land))
+        self.rotation.update(spine=lean, chest=lean, head=turn(bank, 4*air))
+        spread = smooth(.10, .32, t) - smooth(.73, 1, t)
+        for side, s in SIDES:
+            lift = 7 - 29*dip + 28*spread - 10*land
+            wing = turn(UP, s*(12+9*spread)) @ turn(FORWARD, s*lift)
+            palm = turn(UP, s*12) @ turn(FORWARD, s*(lift-26))
+            for joint in ('upperarm', 'lowerarm', 'wrist', 'hand'):
+                n = joint+side
+                self.rotation[n] = (palm if joint == 'hand' else wing) @ self.rotation[n]
+
+        for chain in ('Ponytail', 'Upperribbon', 'Lowerribbon', 'Longsash'):
+            for i in range(1, 4 if chain == 'Ponytail' else 3):
+                u = t - i*.035
+                lag = smooth(.04, .27, u) - smooth(.69, .97, u)
+                root = turn(FORWARD, 16*lag) if chain == 'Longsash' else pitch(10*lag)
+                self.rotation[chain+str(i)] = turn(bank, i*9*lag) @ root
+
+    def crosswind(self, t):
+        # Cross at different heights so the blades clear each other. Frame
+        # 22 is the outward cut. The remaining frames carry the wrists apart.
+        draw = smooth(0, .45, t)
+        cut = smooth(.56, .81, t)
+        lean = pitch(3-15*draw+20*cut)
+        self.rotation.update(spine=lean, chest=lean, head=pitch(-3*draw+6*cut))
+        for side, s in SIDES:
+            arc = 20 + 81*draw - 110*cut
+            cross = draw-cut
+            height = 16 + 25*draw - 11*cut + s*(7*draw-34*cut)
+            shoulder = turn(UP, -s*(arc-15-17*cross)) @ turn(FORWARD, s*(height-8-34*cross))
+            elbow = turn(UP, -s*(arc+40*cross)) @ turn(FORWARD, s*(height+6+13*cross))
+            palm = turn(UP, -s*(arc+40*cross)) @ turn(FORWARD, s*(height-19+18*cross))
+            for joint, q in [('upperarm', shoulder), ('lowerarm', elbow),
+                             ('wrist', elbow), ('hand', palm)]:
+                self.rotation[joint+side] = q @ self.rotation[joint+side]
+        for chain in ('Ponytail', 'Upperribbon', 'Lowerribbon', 'Longsash'):
+            for i in range(1, 4 if chain == 'Ponytail' else 3):
+                u = t-i*.04
+                self.rotation[chain+str(i)] = pitch(i*(12*smooth(.58, .92, u)-5*draw))
+
     def strike(self, name, t):
         # All takes pass the cutting edge at frame 15. The opposite hand
         # prepares during recovery, so consecutive takes need no idle bridge.
         single = {'Right Slash': -1, 'Left Slash': 1}.get(name)
         opening = name == 'Trance Opening'
-        reverse = name == 'Twin Slash B'
+        finale = name == 'Grand Finale'
+        reverse = name == 'Twin Slash B' or finale
+        # The view pivots the visual body after the forward release. Carry
+        # the fan span through the turn like Melee_2H_Attack_Spin, then fold in.
+        spin = (smooth(.25, .48, t) - smooth(.71, .98, t)) if finale else 0
         gather = smooth(0, .11, t)
         cut = smooth(.10, .40, t)
         recover = smooth(.43, .96, t)
@@ -226,6 +287,9 @@ class Pose:
                 arc = -16 + 78*inward + (1 if reverse else -1)*(11*recover+5*settle)
                 height = 20 + 7*gather - 8*cut - 11*settle + 17*lift
                 blade = arc*.76 - 3
+                height += (10+s*9)*spin
+                arc -= s*15*spin
+                blade -= s*21*spin
             shoulder = turn(UP, -s*(arc-9)) @ turn(FORWARD, s*height)
             elbow = turn(UP, -s*(arc+6)) @ turn(FORWARD, s*(height+3))
             palm = turn(UP, -s*blade) @ turn(FORWARD, s*(height-23))
@@ -245,7 +309,7 @@ class Pose:
                     q = turn(FORWARD, i*(3*pull+13*rise)) @ pitch(6*i*pull)
                 else:
                     q = turn(UP, drift) @ pitch(i*(4*pull+10*rise))
-                self.rotation[chain+str(i)] = q
+                self.rotation[chain+str(i)] = turn(UP, i*13*spin) @ q
 
     def bake(self, arm, frame, previous):
         posed = {}
@@ -307,10 +371,15 @@ def build():
             pose = Pose(arm)
             phase = tau*(i % count)/count
             guard = name == 'Combat Idle'
-            pose.legs(phase, guard, samples, name, i % count)
-            if name in STRIKES:
-                pose.strike(name, i/count)
+            if name in GLIDES:
+                pose.glide(name, i/count)
             else:
+                pose.legs(phase, guard, samples, name, i % count)
+            if name == 'Crosswind':
+                pose.crosswind(i/count)
+            elif name in STRIKES:
+                pose.strike(name, i/count)
+            elif name not in GLIDES:
                 pose.torso(phase, guard, name in DIRECTIONS)
             pose.bake(arm, i, previous)
         action.frame_range = (0, count)

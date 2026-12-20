@@ -59,8 +59,18 @@ public sealed class DervishAnimatorTests
         var strikes = controller.layers.Single(l => l.name == DervishAnimatorView.StrikeLayer);
         var actions = strikes.stateMachine.states.Select(s => s.state).ToArray();
         Assert.That(actions.Select(s => s.name), Is.EquivalentTo(new[]
-            { "Right Slash", "Left Slash", "Twin Slash A", "Twin Slash B", "Trance Opening" }));
-        foreach (var action in actions)
+            { "Right Slash", "Left Slash", "Twin Slash A", "Twin Slash B", "Trance Opening", "Grand Finale" }));
+        var glide = controller.layers.Single(l => l.name == DervishAnimatorView.GlideLayer);
+        var cast = controller.layers.Single(l => l.name == DervishAnimatorView.CastLayer);
+        var wings = glide.stateMachine.defaultState;
+        var tree = (BlendTree)wings.motion;
+        Assert.That(tree.children.Select(c => c.motion.name), Is.EquivalentTo(new[]
+            { "Wind Glide", "Glide Left", "Glide Right", "Glide Back" }));
+        Assert.That(wings.timeParameterActive, Is.True);
+        Assert.That(wings.timeParameter, Is.EqualTo("Wind Glide Time"));
+        Assert.That(cast.avatarMask, Is.EqualTo(strikes.avatarMask));
+        Assert.That(cast.stateMachine.defaultState.name, Is.EqualTo("Crosswind"));
+        foreach (var action in actions.Append(cast.stateMachine.defaultState))
         {
             Assert.That(action.motion.name, Is.EqualTo(action.name));
             Assert.That(action.iKOnFeet, Is.False);
@@ -70,7 +80,9 @@ public sealed class DervishAnimatorTests
         foreach (AnimationClip clip in controller.animationClips.Distinct())
         {
             Assert.That(clip.events, Is.Empty, clip.name);
-            Assert.That(clip.isLooping, Is.EqualTo(!actions.Any(a => a.motion == clip)), clip.name);
+            bool oneShot = actions.Any(a => a.motion == clip) || tree.children.Any(c => c.motion == clip)
+                || cast.stateMachine.defaultState.motion == clip;
+            Assert.That(clip.isLooping, Is.EqualTo(!oneShot), clip.name);
             foreach (string path in AnimationUtility.GetCurveBindings(clip).Select(b => b.path).Distinct())
             {
                 if (path.Length > 0)

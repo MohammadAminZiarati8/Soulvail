@@ -1261,6 +1261,7 @@ public sealed class RunState
         ? ride.Cooldown(Time) : Combat.Charge.CooldownFraction;
 
     public bool IsGliding => Combat.Charge.IsGliding;
+    public float GlideProgress => IsGliding ? 1f - (Combat.Charge.GlideEndsAt - Time) / Character.MovementSkill.Duration : 0f;
     public bool HasGlideProtection => IsGliding && Combat.Charge.IsInvulnerable;
 
     /// <summary>The movement skill's current charge capacity.</summary>

@@ -404,6 +404,8 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Views.DervishAnimatorView
   _animator: {fileID: 1851906066435556697}
+  _shadowSprite: {fileID: 21300000, guid: 96ab1576a72eeb742a240e329f90897a, type: 3}
+  _shadowMaterial: {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
 --- !u!4 &8912024612032055500 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -5515783359193845756, guid: 6ca7df9b974375b418dd00052dc91724, type: 3}

@@ -10,7 +10,7 @@ only the skeleton. Rebuilds leave the model, grips and Unity importer alone.
 import datetime
 import os
 import sys
-from math import cos, sin, tau, sqrt, radians
+from math import cos, sin, tau, sqrt, radians, asin, degrees
 from pathlib import Path
 
 import bpy
@@ -39,7 +39,8 @@ DIRECTIONS = {
 STRIKES = ('Right Slash', 'Left Slash', 'Twin Slash A', 'Twin Slash B', 'Trance Opening', 'Grand Finale')
 GLIDES = {'Wind Glide': (0, 1), 'Glide Left': (1, 0), 'Glide Right': (-1, 0), 'Glide Back': (0, -1)}
 TAKES = {'Peaceful Idle': 192, 'Combat Idle': 144, **dict.fromkeys(DIRECTIONS, 36),
-         **dict.fromkeys(STRIKES, 60), **dict.fromkeys(GLIDES, 30), 'Crosswind': 30}
+         **dict.fromkeys(STRIKES, 60), **dict.fromkeys(GLIDES, 30), 'Crosswind': 30,
+         'Flinch': 15, 'Death': 108}
 
 
 def turn(axis, degrees):
@@ -84,6 +85,28 @@ def movement():
                     frame[side] = ankle, delta('foot')
                 frames.append(frame)
             samples[name] = frames
+    return samples
+
+
+def recoil():
+    # Hit_A folds forward into the cut. Use Hit_B's backward shoulder
+    # check, reducing the much larger head snap and discarding its step.
+    bpy.ops.import_scene.fbx(filepath=str(MOVES/'Rig_Medium_General.fbx'))
+    rig = next(o for o in bpy.context.selected_objects if o.type == 'ARMATURE')
+    action = next(a for a in bpy.data.actions if a.name.endswith('|Hit_B'))
+    rig.animation_data.action = action
+    first, last = action.frame_range
+    bpy.context.scene.frame_set(int(first))
+    rest = {n: rig.pose.bones[n].matrix.to_quaternion().inverted() for n in ('chest', 'head')}
+    samples = []
+    for i in range(TAKES['Flinch']+1):
+        t = first + (last-first)*min(1, i/12)
+        bpy.context.scene.frame_set(int(t), subframe=t-int(t))
+        pose = {}
+        for joint, scale in [('chest', .85), ('head', .43)]:
+            delta = rig.pose.bones[joint].matrix.to_quaternion() @ rest[joint]
+            pose[joint] = Quaternion().slerp(delta, scale)
+        samples.append(pose)
     return samples
 
 
@@ -311,6 +334,79 @@ class Pose:
                     q = turn(UP, drift) @ pitch(i*(4*pull+10*rise))
                 self.rotation[chain+str(i)] = turn(UP, i*13*spin) @ q
 
+    def flinch(self, samples, frame):
+        self.rotation.update(samples[frame])
+        for chain in ('Ponytail', 'Upperribbon', 'Lowerribbon', 'Longsash'):
+            for i in range(1, 4 if chain == 'Ponytail' else 3):
+                u = max(0, frame-i)
+                pull = smooth(0, 3, u) - smooth(3, 10, u)
+                follow = smooth(4, 8, u) - smooth(8, 12, u)
+                lag = pitch(i*(6*pull-3*follow))
+                parent = Quaternion() if chain == 'Longsash' else self.rotation['head']
+                self.rotation[chain+str(i)] = parent @ lag
+
+    def death(self, f):
+        # Frames 0-9 receive the landing from any heading. Knees take
+        # the weight before the bow, then the left shoulder goes down.
+        lower = smooth(9, 28, f)
+        kneel = smooth(19, 42, f)
+        bow = smooth(38, 59, f)
+        fall = smooth(63, 90, f)
+        impact = smooth(85, 90, f) - smooth(90, 97, f)
+        roll = turn(FORWARD, -97*fall)
+        hips = turn(FORWARD, -76*fall)
+        self.rotation['hips'] = hips
+        # The toe rolls under the shin before weight transfers to the knee.
+        toe = kneel*(1-kneel)*(.62-.31*kneel+.66*kneel*(1-kneel))
+        pivot = .012*(smooth(63, 69, f)-smooth(69, 77, f))
+        self.shift = Vector((.21*fall, -.06-.49*kneel-.045*bow-.085*fall+toe+pivot, -.12*kneel))
+        for side, s in SIDES:
+            thigh = pitch(-17-10*kneel-10*bow-32*fall)
+            shin = turn(FORWARD, -(84+4*s)*fall)
+            self.rotation['upperleg'+side] = turn(FORWARD, -(76+40*s-20*fall*sin(tau*.5*fall))*fall) @ thigh
+            self.rotation['lowerleg'+side] = shin @ pitch(21+71*kneel-36*fall**5+67*fall*(1-fall))
+            self.rotation['foot'+side] = shin @ pitch(108*kneel-27*fall**4)
+
+        spine = roll @ pitch(6+10*kneel+46*bow-41*fall)
+        chest = roll @ pitch(6+10*kneel+52*bow-48*fall)
+        head = turn(FORWARD, -122*fall) @ pitch(6+10*kneel+63*bow-63*fall+4*impact)
+        self.rotation.update(spine=spine, chest=chest, head=head)
+        for side, s in SIDES:
+            # Keep both open blades clear of the legs. Slide the lower
+            # forearm forward and let the far hand trail the falling torso.
+            arc = 10 + (38 if s > 0 else 45)*fall
+            down = 13+48*lower+11*bow-(81 if s > 0 else 41)*fall
+            shoulder = turn(UP, -s*arc) @ turn(FORWARD, -s*down)
+            elbow = turn(UP, -s*(arc+12)) @ turn(FORWARD, -s*(down+7))
+            self.rotation['upperarm'+side] = shoulder
+            self.rotation['lowerarm'+side] = self.rotation['wrist'+side] = elbow
+
+            # At shallow angles the raised ridge touches before the tip.
+            # Use both radii and their offsets about D04's wrist pivot.
+            height = self.rest['hips'].translation.y + .58 + self.shift.y + (hips @ (UP*.192)).y
+            height += (spine @ (UP*.375)).y + (chest @ Vector((s*.212, .1342, 0))).y
+            height += (shoulder @ Vector((s*.2415, 0, -.0139))).y
+            height += (elbow @ Vector((s*.3335, 0, .0139))).y
+            tip = degrees(asin(min(1, height/.635)))-5.25
+            ridge = degrees(asin(min(1, height/.506)))-11.2
+            angle = 3+14*lower
+            angle += (min(tip, ridge)-angle)*smooth(40, 59, f)
+            normal = Vector((-s*.097, .955, .281))
+            level = turn(UP, s*16) @ normal.rotation_difference(UP)
+            palm = turn(UP, -s*arc) @ turn(FORWARD, -s*angle) @ level
+            self.rotation['hand'+side] = palm @ self.rotation['hand'+side]
+
+        for chain in ('Ponytail', 'Upperribbon', 'Lowerribbon', 'Longsash'):
+            for i in range(1, 4 if chain == 'Ponytail' else 3):
+                u = f-i*2
+                settle = smooth(76, 91, u)-smooth(91, 102, u)
+                lag = smooth(18, 35, u)-smooth(35, 54, u)
+                if chain == 'Longsash':
+                    q = pitch(73*kneel+8*lag+12*fall) @ turn(FORWARD, 7*fall+13*settle)
+                else:
+                    q = turn(FORWARD, -84*fall) @ pitch(36*bow-17*fall+10*lag+13*settle)
+                self.rotation[chain+str(i)] = q
+
     def bake(self, arm, frame, previous):
         posed = {}
         for bone in arm.pose.bones:
@@ -352,6 +448,7 @@ def build():
         raise RuntimeError('Set PYTHONHASHSEED=0 for stable FBX node ids.')
     dervish.fresh()
     samples = movement()
+    hits = recoil()
     dervish.fresh()
     bpy.context.scene.render.fps = FPS
     bpy.ops.import_scene.fbx(filepath=str(dervish.ADVENTURERS/'Characters/Ranger.fbx'), use_anim=False)
@@ -371,7 +468,11 @@ def build():
             pose = Pose(arm)
             phase = tau*(i % count)/count
             guard = name == 'Combat Idle'
-            if name in GLIDES:
+            if name == 'Death':
+                pose.death(i)
+            elif name == 'Flinch':
+                pose.flinch(hits, i)
+            elif name in GLIDES:
                 pose.glide(name, i/count)
             else:
                 pose.legs(phase, guard, samples, name, i % count)
@@ -379,7 +480,7 @@ def build():
                 pose.crosswind(i/count)
             elif name in STRIKES:
                 pose.strike(name, i/count)
-            elif name not in GLIDES:
+            elif name not in GLIDES and name not in ('Death', 'Flinch'):
                 pose.torso(phase, guard, name in DIRECTIONS)
             pose.bake(arm, i, previous)
         action.frame_range = (0, count)

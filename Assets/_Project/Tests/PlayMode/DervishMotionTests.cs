@@ -113,8 +113,11 @@ public sealed class DervishMotionTests
         _world.Dt = dt;
         _intents.Clear();
         int before = _shots.Count;
-        _run.Tick(_world);
-        _player.Apply(_intents.PlayerMove, dt);
+        if (_run.IsRunning)
+        {
+            _run.Tick(_world);
+            _player.Apply(_intents.PlayerMove, dt);
+        }
         _view.Step(dt);
         _animator.Update(dt);
         Assert.That(Vector3.Distance(_bones["root"].position, _player.transform.position), Is.LessThan(0.001f));
@@ -136,9 +139,158 @@ public sealed class DervishMotionTests
         // Check the actual blended skeleton against the authored cutting frame.
         var clip = _animator.runtimeAnimatorController.animationClips.First(c => c.name == take);
         clip.SampleAnimation(_reference, 0.25f * clip.length);
+        bool recoiling = _animator.GetLayerWeight(_animator.GetLayerIndex(DervishAnimatorView.FlinchLayer)) > 0f;
         foreach (string bone in new[] { "spine", "chest", "upperarm.l", "upperarm.r", "hand.l", "hand.r", "Ponytail2", "Longsash1" })
+        {
+            if (recoiling && bone is "chest" or "Ponytail2" or "Longsash1")
+                continue;
             Assert.That(Quaternion.Angle(_bones[bone].localRotation, _sample[bone].localRotation),
                 Is.LessThan(0.2f), $"release {before + 1}, {take}, {bone}");
+        }
+    }
+
+    private float PendingStrike(int releases, bool glide, bool protectedOpening = false)
+    {
+        // Keep the frog outside melee range so only the test hit can start i-frames.
+        _world.Enemies[0].Position = V3.UnitZ * 5f;
+        BeginDraw();
+        for (int i = 0; i < 300 && _shots.Count < releases; i++)
+            Frame(0.01f);
+        Assert.That(_shots.Count, Is.EqualTo(releases));
+        float last = _run.State.Time;
+        _world.MoveInput = V2.UnitX;
+        for (int i = 0; i < 44; i++)
+        {
+            if (glide && i == (protectedOpening ? 40 : 22))
+                _run.MovementSkill();
+            Frame(0.01f);
+        }
+        Assert.That(_run.State.IsGliding, Is.EqualTo(glide));
+        Assert.That(_combat.Weapon.IsSwinging, Is.True);
+        return last;
+    }
+
+    [TestCase("Direct", false)]
+    [TestCase("Direct", true)]
+    [TestCase("Blocked", false)]
+    [TestCase("Blocked", true)]
+    [TestCase("Shield", false)]
+    [TestCase("Shield", true)]
+    [TestCase("Pulse", false)]
+    [TestCase("Pulse", true)]
+    public void MidDrawDamage_OnlyDirectHpLossFlinchesAndTheNextCutStaysOnBeat(string hit, bool glide)
+    {
+        int releases = glide ? 5 : 1;
+        float last = PendingStrike(releases, glide, hit == "Blocked");
+        int flow = _run.State.FlowPoints;
+        int charges = _run.State.TranceRemaining;
+        Assert.That(glide ? charges : flow, Is.EqualTo(glide ? 3 : 1));
+        if (hit == "Shield")
+            _combat.Health.GrantShield(10f, this);
+        if (hit == "Blocked" && !glide)
+            _combat.Health.SetExternalInvulnerable(true);
+        float now = _run.State.Time;
+        DamageResult damage = hit == "Pulse" ? _combat.ApplyPulse(5f, now) : _combat.ApplyDamage(5f, now);
+        Assert.That(damage.Blocked, Is.EqualTo(hit == "Blocked"));
+        Assert.That(damage.ToHp, Is.EqualTo(hit is "Pulse" or "Direct" ? 5f : 0f));
+        if (hit == "Shield")
+            Assert.That(_combat.Health.GrantedShieldOf(this), Is.EqualTo(5f));
+        int flinch = _animator.GetLayerIndex(DervishAnimatorView.FlinchLayer);
+        _world.MoveInput = -V2.UnitX;
+        float released = 0f;
+        for (int i = 1; i <= 27; i++)
+        {
+            Frame(0.01f);
+            Assert.That(_animator.GetLayerWeight(flinch), Is.EqualTo(hit == "Direct" && i < 25 ? 1f : 0f));
+            // Walking reverses through two 60 ms ramps. Glide steers immediately.
+            float expected = glide ? -12f : Mathf.Lerp(3.1f, -3.1f, i / 12f);
+            Assert.That(_player.Velocity.x, Is.EqualTo(expected).Within(0.001f));
+            if (_shots.Count == releases)
+            {
+                Assert.That(_run.State.FlowPoints, Is.EqualTo(flow));
+                Assert.That(_run.State.TranceRemaining, Is.EqualTo(charges));
+            }
+            else if (released == 0f)
+                released = _run.State.Time;
+        }
+        Assert.That(released - last, Is.EqualTo(0.5f).Within(0.011f));
+        Assert.That(_shots[releases].Stroke, Is.EqualTo(glide ? CrescentStroke.Twin : CrescentStroke.Left));
+        Assert.That(_run.State.TranceRemaining, Is.EqualTo(glide ? charges - 1 : 0));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void WindBarrier_OnlyOverflowRecoilsAndClearDropsThePausedPose(bool overflow)
+    {
+        _effects.Apply(new ModifyStat(PlayerStat.WindBarrierFraction, ModifierKind.Flat, 0.15f), this);
+        PendingStrike(1, true);
+        for (int i = 0; i < 30; i++)
+            Frame(0.01f);
+        float barrier = _run.State.WindBarrierRemaining;
+        Assert.That(barrier, Is.Positive);
+        float excess = overflow ? 3f : 0f;
+        var damage = _combat.ApplyDamage(barrier + excess, _run.State.Time);
+        Assert.That(damage.ToHp, Is.EqualTo(excess).Within(0.001f));
+        Assert.That(_run.State.WindBarrierRemaining, Is.Zero);
+        Frame(0.03f);
+        int layer = _animator.GetLayerIndex(DervishAnimatorView.FlinchLayer);
+        Assert.That(_animator.GetLayerWeight(layer), Is.EqualTo(overflow ? 1f : 0f));
+        var head = _bones["head"].localRotation;
+        _view.Step(0f);
+        _animator.Update(0f);
+        Assert.That(Quaternion.Angle(head, _bones["head"].localRotation), Is.LessThan(0.1f));
+        _hub.Publish(new StageCleared(1, V3.Zero, default));
+        _view.Step(0.01f);
+        Assert.That(_animator.GetLayerWeight(layer), Is.Zero);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void LethalMidDraw_LandsKneelsBowsAndHoldsBothFansAfterRunEnd(bool glide)
+    {
+        PendingStrike(5, glide);
+        Assert.That(_run.State.TranceRemaining, Is.EqualTo(3));
+        Assert.That(_combat.ApplyDamage(10000f, _run.State.Time).Killed, Is.True);
+        int death = _animator.GetLayerIndex(DervishAnimatorView.DeathLayer);
+        int flinch = _animator.GetLayerIndex(DervishAnimatorView.FlinchLayer);
+        float Height(string name) => _bones[name].position.y - _player.Position.y;
+        for (int i = 1; i <= 190; i++)
+        {
+            Frame(0.01f);
+            Assert.That(_animator.GetLayerWeight(flinch), Is.Zero);
+            if (i == 16)
+            {
+                Assert.That(_animator.GetLayerWeight(death), Is.EqualTo(1f));
+                Assert.That(_animator.GetLayerWeight(_layer), Is.Zero);
+                Assert.That(_bones["Glide Shadow"].GetComponent<SpriteRenderer>().enabled, Is.False);
+                Assert.That(Height("foot.l"), Is.InRange(0.08f, 0.12f));
+                Assert.That(Height("hand.l"), Is.GreaterThan(0.85f));
+            }
+            if (i == 70)
+            {
+                Assert.That(Height("lowerleg.l"), Is.LessThan(0.13f));
+                Assert.That(Height("lowerleg.r"), Is.LessThan(0.13f));
+                Assert.That(Height("head"), Is.GreaterThan(0.75f));
+            }
+            if (i == 100)
+                Assert.That(Height("head"), Is.InRange(0.5f, 0.6f));
+        }
+        Assert.That(_run.IsRunning, Is.False);
+        Assert.That(_shots.Count, Is.EqualTo(5));
+        Assert.That(_run.State.TranceRemaining, Is.Zero);
+        Assert.That(_run.State.InFlightCrescents.Length, Is.Zero);
+        Assert.That(Height("head"), Is.LessThan(0.2f));
+        Assert.That(Mathf.Abs(_player.transform.InverseTransformPoint(_bones["head"].position).x), Is.GreaterThan(0.6f));
+        foreach (string side in new[] { ".l", ".r" })
+        {
+            var fan = _bones["WarFan" + side];
+            Assert.That(fan.parent, Is.EqualTo(_bones["handslot" + side]));
+            Assert.That(Height(fan.name), Is.InRange(0.03f, 0.08f));
+        }
+        var final = _bones.ToDictionary(p => p.Key, p => p.Value.position);
+        Frame(2f);
+        foreach (var bone in _bones)
+            Assert.That(Vector3.Distance(bone.Value.position, final[bone.Key]), Is.LessThan(0.001f), bone.Key);
     }
 
     [Test]

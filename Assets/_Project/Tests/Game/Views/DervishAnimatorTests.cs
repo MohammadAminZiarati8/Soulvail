@@ -62,6 +62,10 @@ public sealed class DervishAnimatorTests
             { "Right Slash", "Left Slash", "Twin Slash A", "Twin Slash B", "Trance Opening", "Grand Finale" }));
         var glide = controller.layers.Single(l => l.name == DervishAnimatorView.GlideLayer);
         var cast = controller.layers.Single(l => l.name == DervishAnimatorView.CastLayer);
+        var flinch = controller.layers.Single(l => l.name == DervishAnimatorView.FlinchLayer);
+        var death = controller.layers.Single(l => l.name == DervishAnimatorView.DeathLayer);
+        Assert.That(flinch.blendingMode, Is.EqualTo(AnimatorLayerBlendingMode.Additive));
+        Assert.That(death.avatarMask, Is.Null);
         var wings = glide.stateMachine.defaultState;
         var tree = (BlendTree)wings.motion;
         Assert.That(tree.children.Select(c => c.motion.name), Is.EquivalentTo(new[]
@@ -70,7 +74,9 @@ public sealed class DervishAnimatorTests
         Assert.That(wings.timeParameter, Is.EqualTo("Wind Glide Time"));
         Assert.That(cast.avatarMask, Is.EqualTo(strikes.avatarMask));
         Assert.That(cast.stateMachine.defaultState.name, Is.EqualTo("Crosswind"));
-        foreach (var action in actions.Append(cast.stateMachine.defaultState))
+        var singles = actions.Append(cast.stateMachine.defaultState).Append(flinch.stateMachine.defaultState)
+            .Append(death.stateMachine.defaultState).ToArray();
+        foreach (var action in singles)
         {
             Assert.That(action.motion.name, Is.EqualTo(action.name));
             Assert.That(action.iKOnFeet, Is.False);
@@ -80,13 +86,83 @@ public sealed class DervishAnimatorTests
         foreach (AnimationClip clip in controller.animationClips.Distinct())
         {
             Assert.That(clip.events, Is.Empty, clip.name);
-            bool oneShot = actions.Any(a => a.motion == clip) || tree.children.Any(c => c.motion == clip)
-                || cast.stateMachine.defaultState.motion == clip;
+            bool oneShot = singles.Any(a => a.motion == clip) || tree.children.Any(c => c.motion == clip);
             Assert.That(clip.isLooping, Is.EqualTo(!oneShot), clip.name);
             foreach (string path in AnimationUtility.GetCurveBindings(clip).Select(b => b.path).Distinct())
             {
                 if (path.Length > 0)
                     Assert.That(_view.transform.Find(path), Is.Not.Null, path);
+            }
+        }
+    }
+
+    [Test]
+    public void DirectHpLoss_RecoilsAboveTheStrideAndGivesBackEveryBone()
+    {
+        var control = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Prefab), _player.transform);
+        using var events = new DomainEventHub();
+        var view = control.GetComponent<DervishAnimatorView>();
+        var animator = control.GetComponent<Animator>();
+        view.Construct(events, _player, null);
+        animator.cullingMode = _animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        animator.Rebind();
+        animator.Update(0f);
+        var expected = control.GetComponentsInChildren<Transform>().ToDictionary(t => t.name);
+        var actual = _view.GetComponentsInChildren<Transform>().Where(t => t != _view.transform).ToArray();
+        Target(1);
+        events.Publish(new TargetChanged(1, false, false, -1));
+        float head = 0f, chest = 0f, hair = 0f, sash = 0f;
+        for (int i = 0; i < 80; i++)
+        {
+            Move(Vector3.right * Speed, Vector3.forward);
+            if (i == 25)
+                _hub.Publish(new PlayerDamaged(2f, 4f, 0.96f, 0f, false));
+            const float dt = 1f / 60f;
+            view.Step(dt);
+            animator.Update(dt);
+            _view.Step(dt);
+            _animator.Update(dt);
+            foreach (Transform bone in actual)
+            {
+                float delta = Quaternion.Angle(bone.localRotation, expected[bone.name].localRotation);
+                if (i < 25 || i >= 40)
+                    Assert.That(delta, Is.LessThan(0.1f), $"{bone.name} frame {i}");
+                else if (bone.name == "head")
+                    head = Mathf.Max(head, delta);
+                else if (bone.name == "chest")
+                    chest = Mathf.Max(chest, delta);
+                else if (bone.name.StartsWith("Ponytail"))
+                    hair = Mathf.Max(hair, delta);
+                else if (bone.name.StartsWith("Longsash"))
+                    sash = Mathf.Max(sash, delta);
+                else if (!bone.name.Contains("ribbon"))
+                    Assert.That(delta, Is.LessThan(0.1f), bone.name);
+            }
+        }
+        Assert.That(head, Is.InRange(9f, 25f));
+        Assert.That(chest, Is.InRange(7f, 15f));
+        Assert.That(hair, Is.GreaterThan(4f));
+        Assert.That(sash, Is.GreaterThan(4f));
+    }
+
+    [Test]
+    public void Death_BothOpenEdgesMeetTheFloorBeforeTheFallAndStayInHand()
+    {
+        var fans = new[] { Bone("WarFan.l"), Bone("WarFan.r") };
+        var blades = fans.Select(f => f.GetComponentInChildren<MeshFilter>()).ToArray();
+        var vertices = blades.Select(b => b.sharedMesh.vertices).ToArray();
+        _hub.Publish(new PlayerDied(0f));
+        _hub.Publish(new RunEnded(0f));
+        for (int frame = 1; frame <= 120; frame++)
+        {
+            Advance(1f / 60f);
+            for (int i = 0; i < fans.Length; i++)
+            {
+                Assert.That(fans[i].localPosition.sqrMagnitude, Is.LessThan(0.000001f));
+                float tip = vertices[i].Min(v => blades[i].transform.TransformPoint(v).y);
+                Assert.That(tip, Is.GreaterThan(-0.005f), $"fan {i}, frame {frame}");
+                if (frame >= 60)
+                    Assert.That(tip, Is.LessThan(0.01f), $"fan {i}, frame {frame}");
             }
         }
     }

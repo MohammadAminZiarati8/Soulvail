@@ -15,6 +15,11 @@ namespace Soulvail.Game.Views
         public const string GlideLayer = "Wind Glide";
         public const string StrikeLayer = "Fan Strikes";
         public const string CastLayer = "Crosswind";
+        public const string FlinchLayer = "Flinch";
+        public const string DeathLayer = "Death";
+        private const float FlinchSeconds = 15f / 60f;
+        private const float DeathSeconds = 108f / 60f;
+        private const float LandingSeconds = 9f / 60f;
         private const float CastRelease = 22f / 30f;
         // Frame 15 of each 60-frame take passes through the middle of the sweep.
         private const float ReleasePhase = 0.25f;
@@ -38,6 +43,8 @@ namespace Soulvail.Game.Views
         private readonly int _glideZ = Animator.StringToHash("GlideZ");
         private readonly int _glideTime = Animator.StringToHash("Wind Glide Time");
         private readonly int _castTime = Animator.StringToHash("Crosswind Time");
+        private readonly int _flinchTime = Animator.StringToHash("Flinch Time");
+        private readonly int _deathTime = Animator.StringToHash("Death Time");
         private readonly Take _right = new("Right Slash");
         private readonly Take _left = new("Left Slash");
         private readonly Take _twinA = new("Twin Slash A");
@@ -50,6 +57,7 @@ namespace Soulvail.Game.Views
         private IDisposable _clear;
         private IDisposable _arrived;
         private IDisposable _death;
+        private IDisposable _damage;
         private IDisposable _ended;
         private IDisposable _transition;
         private IDisposable _start;
@@ -61,6 +69,11 @@ namespace Soulvail.Game.Views
         private SpriteRenderer _shadow;
         private int _glide;
         private int _crosswind;
+        private int _flinch;
+        private int _fall;
+        private float _flinchAge = FlinchSeconds;
+        private float _deathAge;
+        private bool _dead;
         private float _glideWeight;
         private float _castDuration;
         private float _castEndedAt;
@@ -107,6 +120,8 @@ namespace Soulvail.Game.Views
             _strikes = _animator.GetLayerIndex(StrikeLayer);
             _glide = _animator.GetLayerIndex(GlideLayer);
             _crosswind = _animator.GetLayerIndex(CastLayer);
+            _flinch = _animator.GetLayerIndex(FlinchLayer);
+            _fall = _animator.GetLayerIndex(DeathLayer);
             // Only hips and their descendants rise. Keep the soft contact
             // shadow centred on the capsule, just clear of the arena floor.
             _shadow = new GameObject("Glide Shadow").AddComponent<SpriteRenderer>();
@@ -121,8 +136,23 @@ namespace Soulvail.Game.Views
             _clear = hub.Subscribe<StageCleared>(_ => ResetPose());
             _transition = hub.Subscribe<StageTransitionStarted>(_ => ResetPose());
             _arrived = hub.Subscribe<StageArrived>(_ => ResetPose());
-            _death = hub.Subscribe<PlayerDied>(_ => ResetPose());
-            _ended = hub.Subscribe<RunEnded>(_ => ResetPose());
+            _damage = hub.Subscribe<PlayerDamaged>(e =>
+            {
+                if (!_dead && !e.Blocked && !e.IsPulse && e.ToHp > 0f && e.HpFraction > 0f)
+                    _flinchAge = 0f;
+            });
+            _death = hub.Subscribe<PlayerDied>(_ =>
+            {
+                _dead = true;
+                _deathAge = 0f;
+                _flinchAge = FlinchSeconds;
+                _animator.SetLayerWeight(_flinch, 0f);
+            });
+            _ended = hub.Subscribe<RunEnded>(_ =>
+            {
+                if (!_dead)
+                    ResetPose();
+            });
             _start = hub.Subscribe<CrescentStarted>(StartSwing);
             _release = hub.Subscribe<CrescentReleased>(Release);
             _trance = hub.Subscribe<TranceStarted>(e =>
@@ -164,6 +194,7 @@ namespace Soulvail.Game.Views
             _clear?.Dispose();
             _arrived?.Dispose();
             _death?.Dispose();
+            _damage?.Dispose();
             _ended?.Dispose();
             _transition?.Dispose();
             _start?.Dispose();
@@ -176,12 +207,21 @@ namespace Soulvail.Game.Views
 
         private void ResetPose()
         {
+            _dead = false;
+            _flinchAge = FlinchSeconds;
+            transform.localRotation = Quaternion.identity;
+            _animator.SetLayerWeight(_flinch, 0f);
+            _animator.SetLayerWeight(_fall, 0f);
+            ClearActions();
+        }
+
+        private void ClearActions()
+        {
             _hasTarget = _firstTwin = false;
             _swing = _playing = _released = default;
             _duration = _heldUntil = _weight = 0f;
             _glideWeight = _castWeight = _turnSeconds = 0f;
             _casting = _cut = false;
-            transform.localRotation = Quaternion.identity;
             _shadow.enabled = false;
             if (_animator != null)
             {
@@ -303,10 +343,45 @@ namespace Soulvail.Game.Views
 
         private void Update() => Step(Time.deltaTime);
 
+        // RunEnded follows PlayerDied on the same tick. The simulation clock
+        // stops there, so finish the fall on the view clock and hold frame 108.
+        private void StepDeath(float dt)
+        {
+            if (_deathAge >= DeathSeconds)
+                return;
+
+            float previous = _deathAge;
+            _deathAge = Mathf.Min(DeathSeconds, _deathAge + dt);
+            _animator.SetFloat(_deathTime, _deathAge / DeathSeconds);
+            if (previous < LandingSeconds)
+            {
+                // Blend from the last evaluated stroke and airborne legs.
+                // No further strike, cast or glide phase advances underneath.
+                _animator.SetLayerWeight(_fall, Mathf.SmoothStep(0f, 1f, _deathAge / LandingSeconds));
+                if (_deathAge >= LandingSeconds)
+                {
+                    _animator.SetLayerWeight(_upper, 0f);
+                    ClearActions();
+                }
+            }
+        }
+
         public void Step(float dt)
         {
             if (!(dt > 0f) || _player == null)
                 return;
+
+            if (_dead)
+            {
+                StepDeath(dt);
+                return;
+            }
+            if (_flinchAge < FlinchSeconds)
+            {
+                _flinchAge += dt;
+                _animator.SetFloat(_flinchTime, Mathf.Clamp01(_flinchAge / FlinchSeconds));
+                _animator.SetLayerWeight(_flinch, _flinchAge < FlinchSeconds ? 1f : 0f);
+            }
 
             // Aim space belongs to PlayerView. The Finale pivot never feeds
             // back into steering, stride inputs or the next wave direction.

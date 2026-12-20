@@ -57,9 +57,7 @@ public readonly struct CharacterLook
         ProjectileView volleyProjectile = null,
         PetView pet = null,
         PetView boar = null,
-        MeshFilter crescent = null,
-        AnimationClip stride = null,
-        GameObject strideRig = null)
+        MeshFilter crescent = null)
     {
         Body = body;
         Projectile = projectile;
@@ -75,13 +73,9 @@ public readonly struct CharacterLook
         Pet = pet;
         Boar = boar;
         Crescent = crescent;
-        Stride = stride;
-        StrideRig = strideRig;
     }
 
     public MeshFilter Crescent { get; }
-    public AnimationClip Stride { get; }
-    public GameObject StrideRig { get; }
 
     /// <summary>The body prefab, or null for the run's default body.</summary>
     /// <remarks>

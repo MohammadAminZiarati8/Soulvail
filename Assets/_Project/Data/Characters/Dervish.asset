@@ -93,8 +93,6 @@ MonoBehaviour:
   _unlockDeedFinalModeId: mode.sunscar
   _body: {fileID: 4906872701593175449, guid: efb023d5b2139b5408acc434c103e780, type: 3}
   _crescent: {fileID: 3300000, guid: 3cedeb16df684aa79469f36608d0b522, type: 3}
-  _stride: {fileID: 3543698089625107784, guid: 78188bd097779fc4e987712a97ffaa28, type: 3}
-  _strideRig: {fileID: 919132149155446097, guid: 6ca7df9b974375b418dd00052dc91724, type: 3}
   _projectile: {fileID: 0}
   _volleyProjectile: {fileID: 0}
   _volleyNode: {fileID: 0}

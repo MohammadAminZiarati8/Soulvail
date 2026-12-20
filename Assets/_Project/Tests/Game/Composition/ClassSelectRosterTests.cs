@@ -4,6 +4,7 @@ using NUnit.Framework;
 using Soulvail.Core.Content;
 using Soulvail.Game.Authoring;
 using Soulvail.Game.Composition;
+using Soulvail.Game.Views;
 using UnityEditor;
 using UnityEngine;
 
@@ -116,8 +117,8 @@ public sealed class ClassSelectRosterTests
         Assert.That(hero.Pet, Is.Null);
         CharacterLook look = definition.ToLook();
         Assert.That(AssetDatabase.GetAssetPath(look.Body), Is.EqualTo("Assets/_Project/Prefabs/Characters/Dervish.prefab"));
-        Assert.That(look.Stride.name, Is.EqualTo("Running_A"));
-        Assert.That(look.StrideRig.name, Is.EqualTo("Dervish"));
+        Assert.That(look.Body.GetComponent<DervishAnimatorView>(), Is.Not.Null);
+        Assert.That(look.Body.GetComponent<Animator>().runtimeAnimatorController.name, Is.EqualTo("AC_Dervish"));
         Assert.That(look.Crescent.name, Is.EqualTo("VFX_Crescent"));
         Assert.That(look.Portrait, Is.Null, "D09c must include Dervish in PortraitBakerTests.");
         Assert.That(look.Projectile, Is.Null);

@@ -1,0 +1,225 @@
+using System.Linq;
+using NUnit.Framework;
+using Soulvail.Core.Events;
+using Soulvail.Core.Run;
+using Soulvail.Game.Adapters;
+using Soulvail.Game.Views;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEngine;
+using V3 = System.Numerics.Vector3;
+
+namespace Soulvail.Tests.Game.Views;
+
+[TestFixture]
+public sealed class DervishAnimatorTests
+{
+    private const float Speed = 3.1f;
+    private const string Prefab = "Assets/_Project/Prefabs/Characters/Dervish.prefab";
+    private PlayerView _player;
+    private Animator _animator;
+    private DervishAnimatorView _view;
+    private DomainEventHub _hub;
+    private int _upper;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _player = new GameObject("Dervish footwork").AddComponent<PlayerView>();
+        _player.Teleport(Vector3.zero);
+        var body = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Prefab), _player.transform);
+        _animator = body.GetComponent<Animator>();
+        _view = body.GetComponent<DervishAnimatorView>();
+        _hub = new DomainEventHub();
+        _view.Construct(_hub, _player, null);
+        _animator.Rebind();
+        _animator.Update(0f);
+        _upper = _animator.GetLayerIndex(DervishAnimatorView.UpperBodyLayer);
+        Assert.That(_upper, Is.GreaterThan(0));
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        Object.DestroyImmediate(_player.gameObject);
+        _hub.Dispose();
+    }
+
+    [Test]
+    public void GenericTakes_BindToTheApprovedHierarchyWithoutEventsOrIK()
+    {
+        var controller = (AnimatorController)_animator.runtimeAnimatorController;
+        Assert.That(_animator.applyRootMotion, Is.False);
+        Assert.That(_animator.isHuman, Is.False);
+        foreach (var layer in controller.layers)
+        {
+            Assert.That(layer.iKPass, Is.False);
+            Assert.That(layer.stateMachine.defaultState.iKOnFeet, Is.False);
+        }
+        foreach (AnimationClip clip in controller.animationClips.Distinct())
+        {
+            Assert.That(clip.events, Is.Empty, clip.name);
+            Assert.That(clip.isLooping, Is.True, clip.name);
+            foreach (string path in AnimationUtility.GetCurveBindings(clip).Select(b => b.path).Distinct())
+            {
+                if (path.Length > 0)
+                    Assert.That(_view.transform.Find(path), Is.Not.Null, path);
+            }
+        }
+    }
+
+    [Test]
+    public void Mask_OnlySpineAndDescendantsIncludingBothSlots()
+    {
+        var controller = (AnimatorController)_animator.runtimeAnimatorController;
+        AvatarMask mask = controller.layers[_upper].avatarMask;
+        var paths = Enumerable.Range(0, mask.transformCount).ToDictionary(mask.GetTransformPath, mask.GetTransformActive);
+        Transform spine = Bone("spine");
+        foreach (Transform bone in Bone("Rig_Medium").GetComponentsInChildren<Transform>())
+        {
+            if (bone.name.StartsWith("WarFan."))
+                continue;
+
+            string path = AnimationUtility.CalculateTransformPath(bone, _view.transform);
+            Assert.That(paths[path], Is.EqualTo(bone.IsChildOf(spine)), path);
+        }
+    }
+
+    [TestCase(0, "Running_A", 1)]
+    [TestCase(180, "Running_A", -1)]
+    [TestCase(90, "Running_Strafe_Right", 1)]
+    [TestCase(-90, "Running_Strafe_Left", 1)]
+    [TestCase(45, "Run Forward Right", 1)]
+    [TestCase(-45, "Run Forward Left", 1)]
+    [TestCase(135, "Run Back Right", 1)]
+    [TestCase(-135, "Run Back Left", 1)]
+    public void LocalStride_AlternatesPlantedFeetAtHeroSpeed(int yaw, string name, int playback)
+    {
+        // Face +X so that world velocity and controller inputs differ.
+        Vector3 velocity = Quaternion.Euler(0, 90 + yaw, 0) * Vector3.forward * Speed;
+        Move(velocity, Vector3.right);
+        Target(3);
+        Advance(0.2f);
+        var direction = new Vector2(_animator.GetFloat("MoveX"), _animator.GetFloat("MoveZ"));
+        var tree = (BlendTree)((AnimatorController)_animator.runtimeAnimatorController).layers[0].stateMachine.defaultState.motion;
+        var child = tree.children.Single(c => Vector2.Distance(c.position, direction) < 0.001f);
+        Assert.That(child.motion.name, Is.EqualTo(name));
+        Assert.That(child.timeScale, Is.EqualTo(playback));
+
+        // Measure the actual controller, including reverse playback and the upper layer.
+        // Over the middle of support the ankle stays level and cancels capsule travel.
+        float cycle = _animator.GetCurrentAnimatorStateInfo(0).length;
+        foreach (string side in new[] { ".l", ".r" })
+        {
+            Transform foot = Bone("foot" + side);
+            _animator.Play("Base Layer.Locomotion", 0, side == ".l" ? 0.95f : 0.45f);
+            _animator.Update(0f);
+            Vector3 start = foot.position;
+            Assert.That(start.y - _player.transform.position.y, Is.EqualTo(0.096f).Within(0.003f));
+            float dt = cycle * 0.1f;
+            Advance(dt);
+            Assert.That((foot.position - start + velocity * dt).magnitude, Is.LessThan(0.006f), side);
+        }
+    }
+
+    [Test]
+    public void Idle_BreathesAndLowersTheHipsIntoAnAsymmetricGuard()
+    {
+        Transform hips = Bone("hips");
+        Transform left = Bone("handslot.l");
+        Transform right = Bone("handslot.r");
+        float standing = hips.position.y;
+        Vector3 chest = Bone("chest").position;
+        Assert.That(left.position.y, Is.LessThan(0.82f));
+        Assert.That(right.position.y, Is.LessThan(0.82f));
+        Advance(0.8f);
+        Assert.That(Mathf.Abs(hips.position.x), Is.GreaterThan(0.015f));
+        Assert.That(Vector3.Distance(Bone("chest").position, chest), Is.GreaterThan(0.01f));
+
+        Target(0);
+        Advance(0.25f);
+        Assert.That(hips.position.y, Is.LessThan(standing - 0.03f));
+        Assert.That(right.position.y, Is.GreaterThan(Bone("head").position.y - 0.12f));
+        Assert.That(left.position.y, Is.LessThan(right.position.y - 0.2f));
+        Target(-1);
+        Advance(0.3f);
+        Assert.That(right.position.y, Is.LessThan(0.82f));
+    }
+
+    [Test]
+    public void MovingTargetChange_RaisesBothFansWithoutRestartingOrOverridingTheStride()
+    {
+        Move(Vector3.left * Speed, Vector3.forward);
+        Advance(0.25f);
+        Transform left = Bone("handslot.l");
+        Transform right = Bone("handslot.r");
+        Transform hips = Bone("hips");
+        Vector3 lowLeft = left.position - hips.position;
+        Vector3 lowRight = right.position - hips.position;
+        Assert.That(Mathf.Max(lowLeft.z, lowRight.z), Is.LessThan(-0.08f));
+
+        float phase = _animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
+        Target(4);
+        Advance(0.09f);
+        Assert.That(_animator.GetLayerWeight(_upper), Is.InRange(0.4f, 0.6f));
+        float halfRaised = right.position.y - hips.position.y;
+        Target(7);
+        Advance(0.1f);
+        Assert.That(_animator.GetLayerWeight(_upper), Is.EqualTo(1f));
+        Assert.That(left.position.y - hips.position.y, Is.GreaterThan(lowLeft.y + 0.05f));
+        Assert.That(halfRaised, Is.InRange(lowRight.y + 0.05f, right.position.y - hips.position.y - 0.05f));
+        Assert.That(_animator.GetCurrentAnimatorStateInfo(0).normalizedTime, Is.GreaterThan(phase + 0.3f));
+
+        Transform foot = Bone("foot.l");
+        Vector3 planted = foot.position;
+        _animator.SetLayerWeight(_upper, 0f);
+        _animator.Update(0f);
+        Assert.That(Vector3.Distance(foot.position, planted), Is.LessThan(0.001f));
+        Assert.That(right.position.y - hips.position.y, Is.LessThan(halfRaised));
+        _hub.Publish(new StageCleared(1, V3.Zero, default));
+        Advance(0.3f);
+        Assert.That(_animator.GetLayerWeight(_upper), Is.Zero);
+    }
+
+    [Test]
+    public void TurnAtCoreLimit_KeepsTheRootStillAndBothGripsContinuousAtRunPitch()
+    {
+        Transform root = Bone("root");
+        Transform[] slots = { Bone("handslot.l"), Bone("handslot.r") };
+        Transform[] fans = { Bone("WarFan.l"), Bone("WarFan.r") };
+        Quaternion camera = Quaternion.Inverse(Quaternion.Euler(57f, 0f, 0f));
+        var previous = new Vector2[2];
+        Target(2);
+        for (int i = 0; i <= 30; i++)
+        {
+            Move(Vector3.forward * Speed, Quaternion.Euler(0f, i * 12f, 0f) * Vector3.forward);
+            Advance(1f / 60f);
+            Vector3 origin = _player.transform.position;
+            Assert.That(Vector3.Distance(root.position, origin), Is.LessThan(0.001f));
+            Assert.That(Quaternion.Angle(_view.transform.localRotation, Quaternion.identity), Is.LessThan(0.01f));
+            for (int hand = 0; hand < slots.Length; hand++)
+            {
+                Assert.That(fans[hand].parent, Is.EqualTo(slots[hand]));
+                Assert.That(Vector3.Distance(fans[hand].position, slots[hand].position), Is.LessThan(0.001f));
+                Vector2 projected = camera * (fans[hand].position - origin);
+                if (i > 0)
+                    Assert.That(Vector2.Distance(projected, previous[hand]), Is.LessThan(0.17f), $"frame {i}");
+                previous[hand] = projected;
+            }
+        }
+    }
+
+    private Transform Bone(string name) => _view.GetComponentsInChildren<Transform>().Single(t => t.name == name);
+
+    private void Target(int id) => _hub.Publish(new TargetChanged(id, false, false, -1));
+
+    private void Move(Vector3 velocity, Vector3 facing) => _player.Apply(new PlayerMoveIntent(
+        new V3(velocity.x, 0f, velocity.z), new V3(facing.x, 0f, facing.z)), 1f / 60f);
+
+    private void Advance(float dt)
+    {
+        _view.Step(dt);
+        _animator.Update(0f);
+        _animator.Update(dt);
+    }
+}

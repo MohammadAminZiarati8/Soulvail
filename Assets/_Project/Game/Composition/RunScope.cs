@@ -1331,7 +1331,6 @@ namespace Soulvail.Game.Composition
             if (weapon.Kind == WeaponKind.CrescentWave)
             {
                 var session = container.Resolve<IRunSession>();
-                body.AddComponent<DervishStride>().Construct(session, look.Stride, look.StrideRig);
                 gameObject.AddComponent<CrescentWaveViews>().Construct(session, look.Crescent,
                     CrescentWaveSystem.CapacityFor(weapon));
             }

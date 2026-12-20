@@ -271,8 +271,6 @@ namespace Soulvail.Game.Authoring
         [SerializeField] private ProjectileView _volleyProjectile;
 
         [SerializeField] private MeshFilter _crescent;
-        [SerializeField] private AnimationClip _stride;
-        [SerializeField] private GameObject _strideRig;
 
         [Header("Pet")]
         [SerializeField] private string _petId;
@@ -536,7 +534,7 @@ namespace Soulvail.Game.Authoring
             _portrait,
             string.IsNullOrEmpty(_attackNameKey) ? default : new LocKey(_attackNameKey),
             string.IsNullOrEmpty(_attackDescriptionKey) ? default : new LocKey(_attackDescriptionKey),
-            _volleyProjectile, _petPrefab, _boarPrefab, _crescent, _stride, _strideRig);
+            _volleyProjectile, _petPrefab, _boarPrefab, _crescent);
 
         /// <summary>Only filled cards cross into core as available paths.</summary>
         private IReadOnlyList<ContentId> PathIds()

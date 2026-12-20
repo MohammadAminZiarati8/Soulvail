@@ -1,0 +1,274 @@
+"""D08a | Bake the D04 Generic rig's in-place animation takes with Blender 4.1.
+
+$env:PYTHONHASHSEED='0'
+& 'C:/Program Files/Blender Foundation/Blender 4.1/blender.exe' -b --factory-startup --python-exit-code 1 -P Tools/Blender/dervish_actions.py
+
+Coordinates below are armature space (left, up, forward). The FBX contains
+only the skeleton. Rebuilds leave the model, grips and Unity importer alone.
+"""
+
+import datetime
+import os
+import sys
+from math import cos, sin, tau, sqrt, radians
+from pathlib import Path
+
+import bpy
+from io_scene_fbx import export_fbx_bin
+from mathutils import Matrix, Quaternion, Vector
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).parent))
+import dervish
+
+MOVES = dervish.ADVENTURERS.parent / 'Animations/Rig_Medium'
+OUT = dervish.ROOT / 'Assets/_Project/Animation/Clips/A_Dervish.fbx'
+FPS = 60
+STRIDE = 2.8  # metres per cycle before the prefab's 0.66 scale
+UP = Vector((0, 1, 0))
+FORWARD = Vector((0, 0, 1))
+SIDES = (('.l', 1), ('.r', -1))
+RUN = 'Running_A'
+LEFT = 'Running_Strafe_Left'
+RIGHT = 'Running_Strafe_Right'
+DIRECTIONS = {
+    RUN: (0, 1), LEFT: (1, 0), RIGHT: (-1, 0),
+    'Run Forward Left': (1, 1), 'Run Forward Right': (-1, 1),
+    'Run Back Left': (1, -1), 'Run Back Right': (-1, -1),
+}
+TAKES = {'Peaceful Idle': 192, 'Combat Idle': 144, **dict.fromkeys(DIRECTIONS, 36)}
+
+
+def turn(axis, degrees):
+    return Quaternion(Vector(axis), radians(degrees))
+
+
+def pitch(degrees):
+    return turn((1, 0, 0), degrees)
+
+
+def smooth(a, b, x):
+    u = min(1, max(0, (x-a)/(b-a)))
+    return u*u*(3-2*u)
+
+
+def movement():
+    # Keep the source armatures separate so the exported skeleton never
+    # acquires KayKit animation data or a numbered name.
+    samples = {}
+    for pack, names in [('Basic', [RUN]), ('Advanced', [LEFT, RIGHT])]:
+        path = MOVES / f'Rig_Medium_Movement{pack}.fbx'
+        bpy.ops.import_scene.fbx(filepath=str(path))
+        rig = next(o for o in bpy.context.selected_objects if o.type == 'ARMATURE')
+        for name in names:
+            action = next(a for a in bpy.data.actions if a.name.endswith('|'+name))
+            rig.animation_data.action = action
+            first, last = action.frame_range
+            frames = []
+            for i in range(TAKES[name]):
+                # Centre left support at phase zero, also the pivot of the
+                # reversed take. Both strafe clips plant a little later.
+                t = first + (last-first) * ((i/TAKES[name] + (3 if name == RUN else 4)/24) % 1)
+                bpy.context.scene.frame_set(int(t), subframe=t-int(t))
+                frame = {}
+                for side, _ in SIDES:
+                    def delta(joint):
+                        b = rig.pose.bones[joint+side]
+                        return b.matrix.to_quaternion() @ b.bone.matrix_local.to_quaternion().inverted()
+
+                    ankle = rig.pose.bones['foot'+side].matrix.translation.copy()
+                    ankle += UP*.58 - delta('upperleg') @ (UP*.20) - delta('lowerleg') @ (UP*.38)
+                    frame[side] = ankle, delta('foot')
+                frames.append(frame)
+            samples[name] = frames
+    return samples
+
+
+class Pose:
+    """Absolute joint deltas from bind, resolved in parent order at bake time."""
+
+    def __init__(self, arm):
+        self.rest = {b.name: b.matrix_local for b in arm.data.bones}
+        self.rotation = {}
+        self.shift = Vector()
+        # D04's mirrored grip, expressed in the rig's local coordinates.
+        for side, s in SIDES:
+            q = Quaternion((.360392, -.628019, -s*.324950, -s*.608373))
+            for joint, local in [('upperarm', q),
+                                 ('lowerarm', Quaternion((.982229, .000148, s*.073750, -s*.172592))),
+                                 ('wrist', Quaternion()),
+                                 ('hand', Quaternion((.956305, .281046, s*.068342, s*.042700)))]:
+                if joint != 'upperarm':
+                    q = q @ local
+                self.rotation[joint+side] = q @ self.rest[joint+side].to_quaternion().inverted()
+
+    def leg(self, side, goal, tilt):
+        # Offline two-link solve. The joint lengths include D04's prefab
+        # translations. Keep the two skinned end bones on those same pivots.
+        a, b, c = [self.rest[n+side].translation + UP*offset for n, offset in
+                   [('upperleg', .58), ('lowerleg', .38), ('foot', 0)]]
+        ray = goal - (a + self.shift)
+        d = ray.length
+        u, v = b-a, c-b
+        assert d < u.length + v.length, (side, goal, d)
+        reach = (u.length_squared - v.length_squared + d*d)/(2*d)
+        pole = FORWARD - FORWARD.project(ray)
+        knee = ray.normalized()*reach + pole.normalized()*sqrt(u.length_squared-reach*reach)
+        self.rotation['upperleg'+side] = u.rotation_difference(knee)
+        self.rotation['lowerleg'+side] = v.rotation_difference(ray-knee)
+        self.rotation['foot'+side] = tilt
+
+    def legs(self, phase, guard, samples, name, frame):
+        if name not in DIRECTIONS:
+            self.shift = Vector((.035*sin(phase), -.028-.068*guard+.009*cos(phase*2), 0))
+            for side, s in SIDES:
+                self.leg(side, Vector((s*(.202+.074*guard), .1452, -.018-s*.117*guard)), turn(UP, s*9))
+            return
+
+        # Resolve the diagonals before solving the knees. Blending the four
+        # cardinal poses alone pushes the planted boot below the floor.
+        lateral, forward = DIRECTIONS[name]
+        line = Vector((lateral, 0, forward)).normalized()
+        self.shift = Vector((.025*cos(phase), -.114-.039*cos(2*phase), 0))
+        for side, s in SIDES:
+            t = ((phase/tau + (0 if s == 1 else .5) + .5) % 1) - .5
+            free = smooth(.108, .252, abs(t))
+            # Remove slip during support. Keep the KayKit swing and toe
+            # roll, compressing its reach to suit the longer legs.
+            base = Vector((s*.18, .1452, -.01-s*line.x*.133))
+            if forward:
+                ankle, rotation = samples[RUN][forward*frame][side]
+                travel = ankle.z*.51*forward
+                lift = ankle.y
+            if lateral:
+                foot, tilt = samples[LEFT if lateral > 0 else RIGHT][frame][side]
+                reach = (foot.x - s*.17)*lateral*.47
+                if forward:
+                    lift = (lift+foot.y)*.5
+                    travel = (travel+reach)*.5
+                    rotation = rotation.slerp(tilt, .5)
+                else:
+                    lift, travel, rotation = foot.y, reach, tilt
+            distance = -STRIDE*t*(1-free) + travel*free
+            height = (.43*max(0, lift-.145) + .032)*free
+            roll = .60-.25*abs(line.x)
+            self.leg(side, base + line*distance + UP*height, Quaternion().slerp(rotation, roll*free))
+
+    def torso(self, phase, guard, running):
+        breath = sin(phase)
+        lean = 9 if running else 3*guard
+        spine = pitch(lean + 1.8*breath)
+        chest = spine @ turn(UP, -12*guard + (4 if running else 2)*cos(phase))
+        self.rotation.update(spine=spine, chest=chest, head=pitch(1.2*breath+guard*3))
+        for side, s in SIDES:
+            # Relax the elbows below the belt on the run, trailing the
+            # blades. Keep the grip open through the raised right guard.
+            raised = guard and s < 0
+            lift = (4 if guard else -14) - 4*running + s*2*breath
+            sweep = (-39 if running else -8) + s*4*cos(phase)
+            shoulder = chest @ turn(UP, -s*sweep) @ turn(FORWARD, s*lift)
+            elbow = shoulder
+            if raised:
+                shoulder = chest @ turn(UP, 24) @ turn(FORWARD, 10)
+                elbow = turn(UP, 16) @ turn(FORWARD, -99+3*breath)
+            for joint in ('upperarm', 'lowerarm', 'wrist', 'hand'):
+                n = joint+side
+                q = shoulder if joint == 'upperarm' else elbow
+                if joint == 'hand':
+                    q = (turn(UP, 24) @ turn(FORWARD, -16)) if raised else (
+                        turn(UP, -s*sweep) @ turn(FORWARD, s*(lift*.42+5*guard)))
+                self.rotation[n] = q @ self.rotation[n]
+
+        # A small delayed arc down each chain. The tabs follow the thighs.
+        for chain, parent in [('Ponytail', 'head'), ('Upperribbon', 'head'),
+                              ('Lowerribbon', 'head'), ('Longsash', None)]:
+            for i in range(1, 4 if chain == 'Ponytail' else 3):
+                lag = sin(phase - .52*i)
+                swing = (3+running*6)*lag
+                trail = (10*running + swing)*i*.55
+                self.rotation[chain+str(i)] = self.rotation.get(parent, Quaternion()) @ pitch(trail)
+
+    def bake(self, arm, frame, previous):
+        posed = {}
+        for bone in arm.pose.bones:
+            name = bone.name
+            rest = self.rest[name]
+            parent = bone.parent
+            delta = self.rotation.get(name, Quaternion())
+            if parent:
+                p = parent.name
+                inherited = posed[p] @ self.rest[p].inverted()
+                delta = self.rotation.get(name, inherited.to_quaternion())
+                pos = inherited @ rest.translation
+                if name == 'hips':
+                    pos += self.shift + UP*.58
+                elif name.startswith(('lowerleg.', 'ThighEnd.')):
+                    pos -= inherited.to_quaternion() @ (UP*.20)
+                elif name.startswith(('foot.', 'ShinEnd.')):
+                    pos -= inherited.to_quaternion() @ (UP*.38)
+                bind = inherited @ rest
+            else:
+                pos, bind = rest.translation, rest
+            posed[name] = Matrix.LocRotScale(pos, delta @ rest.to_quaternion(), None)
+            basis = bind.inverted() @ posed[name]
+            q = basis.to_quaternion()
+            if name in previous and previous[name].dot(q) < 0:
+                q.negate()
+            previous[name] = q
+            bone.rotation_mode = 'QUATERNION'
+            bone.location = basis.translation
+            bone.rotation_quaternion = q
+            bone.keyframe_insert('location', frame=frame, group=name)
+            bone.keyframe_insert('rotation_quaternion', frame=frame, group=name)
+
+
+def build():
+    if os.environ.get('PYTHONHASHSEED') != '0':
+        raise RuntimeError('Set PYTHONHASHSEED=0 for stable FBX node ids.')
+    dervish.fresh()
+    samples = movement()
+    dervish.fresh()
+    bpy.context.scene.render.fps = FPS
+    bpy.ops.import_scene.fbx(filepath=str(dervish.ADVENTURERS/'Characters/Ranger.fbx'), use_anim=False)
+    arm = next(o for o in bpy.context.scene.objects if o.type == 'ARMATURE')
+    dervish.extend(arm)
+    bpy.ops.object.mode_set(mode='EDIT')
+    for b in arm.data.edit_bones:
+        b.use_connect = False  # allow the D04 position channels
+    bpy.ops.object.mode_set(mode='OBJECT')
+    arm.animation_data_create()
+    for name, count in TAKES.items():
+        action = bpy.data.actions.new(name)
+        action.use_fake_user = True
+        arm.animation_data.action = action
+        previous = {}
+        for i in range(count+1):
+            pose = Pose(arm)
+            phase = tau*(i % count)/count
+            guard = name == 'Combat Idle'
+            pose.legs(phase, guard, samples, name, i % count)
+            pose.torso(phase, guard, name in DIRECTIONS)
+            pose.bake(arm, i, previous)
+        action.frame_range = (0, count)
+        action.use_frame_range = True
+    arm.animation_data.action = None
+    for bone in arm.pose.bones:
+        bone.matrix_basis = Matrix.Identity(4)
+    bpy.context.view_layer.update()
+    bpy.ops.object.select_all(action='DESELECT')
+    arm.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    header = export_fbx_bin.fbx_header_elements
+    export_fbx_bin.fbx_header_elements = lambda root, scene: header(root, scene, datetime.datetime(2026, 1, 1))
+    try:
+        bpy.ops.export_scene.fbx(filepath=str(OUT), use_selection=True, object_types={'ARMATURE'},
+            apply_scale_options='FBX_SCALE_ALL', add_leaf_bones=False, use_armature_deform_only=False,
+            armature_nodetype='NULL', bake_anim=True, bake_anim_use_all_bones=True,
+            bake_anim_use_nla_strips=False, bake_anim_use_all_actions=True, bake_anim_step=1.0,
+            bake_anim_force_startend_keying=True, bake_anim_simplify_factor=0.0, path_mode='STRIP')
+    finally:
+        export_fbx_bin.fbx_header_elements = header
+
+
+if __name__ == '__main__':
+    build()

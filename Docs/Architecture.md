@@ -32,7 +32,7 @@ Five sentences that decide most arguments before they start:
                          │  └────────────┘         └─────────────┘   │
                          │                                           │
                          │  modules: Run · Combat · Ai · Director ·  │
-                         │           Progression · Economy · Content │
+                         │           Progression · Stage · Content   │
                          └───────────────────────────────────────────┘
                                              ▲
                                    Tests (NUnit, no scene)
@@ -156,26 +156,19 @@ Modules are folders (and namespaces) inside `Soulvail.Core`. Split into separate
 
 | Module | Owns | Key types |
 |---|---|---|
-| `Run` | Run lifecycle, stage flow, mode rules | `RunSession` (the inbound façade), `RunState`, `RunConfig`, `StageFlow` (FSM) |
+| `Run` | Run lifecycle and orchestration | `RunSession`, `RunState`, `ShardPayout` |
 | `Combat` | Health, shields, damage, i-frames, targeting, weapons, skills | `Health`, `Stat`, `Targeter`, `TargetScorer`, `Weapon`, `SkillRunner`, `CooldownRules`, `CombatBlackboard` |
 | `Ai` | Enemy and boss behaviour | `EnemyAgent`, `EnemyBlackboard`, `StateMachine<T>`, per-archetype behaviours, boss phases |
 | `Director` | Spawn budget and composition | `ThreatBudget`, `SpawnDirector`, `WaveComposer` |
-| `Progression` | XP, levels, tree, offers, Veilrot | `LevelTracker`, `SkillTree`, `OfferGenerator`, `Veilrot` |
-| `Economy` | Essence, Shards, Sanctum services, unlocks | `Wallet`, `Sanctum`, `Unlocks` |
+| `Progression` | XP, levels, tree, paths, unlocks and shop | `LevelTracker`, `SkillTree`, `PathFlow`, `ClassUnlocks`, `PlaceUnlocks`, `SanctumShop` |
+| `Stage` | Encounter phases, waves, gates and completion | `StageFlow`, `StageFlowTuning` |
 | `Content` | Immutable spec records + lookup | `ContentCatalog`, `CharacterSpec`, `EnemySpec`, `ModeSpec`, `SkillSpec`, `ContentId`, `TagSet` |
 | `Effects` | Composable effect primitives | `IEffect`, `EffectRegistry`, primitives |
-| `Persistence` | DTOs, versioning, migrations | `PlayerProfile`, `RunSnapshot`, `IMigration` |
+| `Save` | Profile, checkpoints and migrations | `PlayerProfile`, `RunSnapshot`, `SaveMigrations` |
 | `Ports` | Every interface the outside implements or calls | see §6 |
 | `Events` | Domain event records | `readonly struct` per event |
 
-`XpCurve` moved from `Progression` to `Content` at M3-01a, and for the reason below rather than
-by analogy: it is authored data on the *mode*, the same kind of thing as GD §12's five curves, so
-`ModeSpec` has to name it — and `ModeSpec` is `Content`. Leaving it here would have made `Content`
-depend on `Progression` while `Progression` already depends on `Content` for M3-02a's skill specs.
-`LevelTracker` is what `Progression` actually owns: the live level, the banked picks, and the
-`XpGain` stat.
-
-`ModeSpec` moved from `Run` to `Content` at M2-02. `Run` owns the *rules* a mode implies — stage flow, what a run does when a stage is cleared — but the mode itself is an immutable spec resolved from a `ContentId`, and §10.1 has always drawn it in the catalog beside `CharacterSpec` and `EnemySpec`. The two sections disagreed; §10.1 was right, and this row was the sketch.
+[ModeSpec](../Assets/_Project/Core/Content/ModeSpec.cs) and [XpCurve](../Assets/_Project/Core/Content/XpCurve.cs) belong to Content. Progression owns live levels, banked points, specialization choices and hero and place unlocks. Stage advances encounters using the mode data.
 
 ---
 
@@ -183,19 +176,17 @@ depend on `Progression` while `Progression` already depends on `Content` for M3-
 
 | Direction | Port | Purpose | Implemented by |
 |---|---|---|---|
-| Inbound | `IRunSession` | `Start(RunConfig)`, `Tick(WorldSnapshot)`, `End()`, plus `IsRunning` / `State`, and the two facts: `ReportConeHits` (M1-11) and `ReportChargeHits` (M1-15). **It gains no member in M2** — ledger row 7 was settled at M2-07a: core decides every enemy outcome and calls `ApplyDamage` directly, so contact, blast and projectile impact are all core-side calls, and the `ReportContact` / `ReportProjectileHit` this row used to promise are gone rather than deferred (§18.2) | Core |
-| Inbound | `IPlayerCommands` | `FocusTarget(worldPoint)`, `ClearFocus()` (M1-09), `MovementSkill()` (M1-15), `CastSkill(slot)` and `SetAutoCast(skillId, bool)` (M3-07a) | Core |
-| Inbound | `IProgressionCommands` | **Written at M3-08a with four members and none of M6's**: `OpenLevelUp()` and `ChooseOffer(index)`, plus the two reads the frame loop asks above its own decision — `IsLevelUpPending` and `HasOffer`. The reads are on the port rather than only on `RunState` because `RunTicker` decides *when* a level-up opens, and `RunState`'s constructor is `internal` with no `InternalsVisibleTo` (§18.2), so the fixture that owns the frame order cannot build one; `RunState` carries the same reads for the screens that draw them. `Reroll()`, `Banish(skillId)`, `BuyHeal()` and `BuyCleanse()` arrived together at **M6-02b**, as `Buy(SanctumService)` and `Banish(skillId)` with `PriceOf`, `CanBuy` and `BanishableInto` beside them — a port grows a member when the mechanic lands | Core |
+| Inbound | [IRunSession](../Assets/_Project/Core/Ports/IRunSession.cs) | Start, tick and end a run. Report combat and movement facts. | `RunSession` |
+| Inbound | [IPlayerCommands](../Assets/_Project/Core/Ports/IPlayerCommands.cs) | Focus, movement skill, riding, direct casts and Auto/Manual settings | `RunSession` |
+| Inbound | [IProgressionCommands](../Assets/_Project/Core/Ports/IProgressionCommands.cs) | Banked points, free choice, specialization paths and legacy offers and shop commands | `RunSession` |
 | Outbound | `IClock` | `UtcNow` (wall-clock, `DateTimeOffset`) — **and nothing else** (M2-01). Never simulated time: that is the sum of each tick's `Dt` (§18.2) | `UnityClock` |
 | Outbound | `IRandom` | Named streams: `Spawn`, `Offers`, `Affixes`, `Drops`, `Misc`, plus `Capture()` / `Restore(in RandomState)` — where every stream stands, so a resumed run carries on instead of restarting each stream at draw 0 (M2-13a). On the port, never on `IRandomStream` | `SeededRandom` (xorshift/PCG, seedable) |
 | Outbound | `IDomainEvents` | `Publish<T>(in T evt)` | `DomainEventHub` (scoped, typed fan-out) |
-| Outbound | `ISaveStore` | Async load/save of profile and run snapshot | `LocalJsonSaveStore` now, `SyncingSaveStore` later |
+| Outbound | `ISaveStore` | Async load/save of profile and run snapshot | `LocalJsonSaveStore` |
 | Outbound | `ILocalizer` | `string Get(LocKey key)` and `string Format(LocKey key, params object[] args)` — **two members, and this row has been corrected rather than obeyed twice.** M3-14a cut the `params` it carried from M0 (rule 5), because a `params object[]` allocates on every call from `HudPresenter` and `AutoCastRow`. **M6-10 brought the substitution back as `Format`, a second member rather than the overload this row promised** (rule 4): an overload of `Get` is one accidental argument away from those two callers, and `Localizer_TheFrameAdjacentCallersDoNotFormat` asserts neither reaches `Format`. `Format` writes a number in the reader's culture and returns the row whole on a placeholder its arguments cannot fill. A miss in either returns the key's own text, never empty and never a throw — `Port_HasTwoMembers` is the row | `TableLocalizer` (over every `LocalizationTable`, built at boot: one read, English behind it, two deep; the profile's locale applied once by `BootFlow`) |
 | Outbound | `IIntentSink` | Where core writes per-tick intents | `IntentBuffer` (preallocated) |
 
 Ports are the *only* things in core that mention the outside world. If a core class needs something not on this list, the answer is a new port or a new snapshot field — never a Unity reference.
-
-**A port grows a member when the mechanic that needs it lands, not before.** `IRunSession` is `Start` / `Tick` / `End` through M0 because movement arrives on the snapshot and needs no facts; the `Report*` methods are listed above so the shape is known, but each one is added by the task that produces the fact it carries. A port written ahead of its callers is a guess, and an unused method is one nobody can test.
 
 ---
 
@@ -203,17 +194,13 @@ Ports are the *only* things in core that mention the outside world. If a core cl
 
 No statics, no service locator, no `FindObjectOfType`. Everything is constructed by a `LifetimeScope` and injected. See [ADR-0002](adr/0002-vcontainer-no-service-locator.md).
 
-```
-BootScope (root, DontDestroyOnLoad)          RunScope (child, per run)
-├── IClock          → UnityClock              ├── RunSession, RunState
-├── IRandom         → SeededRandom            ├── IDomainEvents → DomainEventHub
-├── ISaveStore      → LocalJsonSaveStore      ├── IIntentSink   → IntentBuffer
-├── ILocalizer      → TableLocalizer          ├── SpawnDirector, pools
-├── ContentCatalog  (built from SOs, §10.1)   ├── RunTicker : ITickable
-├── Settings, DeviceTier                      ├── SnapshotBuilder
-└── SceneLoader                               ├── Presenters (HUD, LevelUp, Sanctum)
-                                              └── Views registered for [Inject]
-```
+| Scope | Responsibilities |
+|---|---|
+| [BootScope](../Assets/_Project/Game/Composition/BootScope.cs) | Root services, catalog, profile, scene loading and boot flow. |
+| [MenuScope](../Assets/_Project/Game/Composition/MenuScope.cs) | Menu navigation, hero and place selection, Play and Continue. |
+| [RunScope](../Assets/_Project/Game/Composition/RunScope.cs) | Run session, scoped event hub, input, snapshots, arena, presenters, views and tick order. |
+
+See [composition](../Assets/_Project/Game/Composition/) for the installers and exact registrations.
 
 - **Core classes use constructor injection.** `new RunSession(catalog, random, events, intents)`. No attributes in core.
 - **No `IClock` in the session.** Simulated run time is the sum of each tick's `Dt`, which rides in on the snapshot (§4.2), so a clock there would be a second answer to "how much time has passed" — and the wrong one, since wall-clock keeps running while the game is paused or backgrounded. `IClock` (M2-01) is for persistence: when a save was written, how long the app was away. Different question, different code. Same rule as §6's: **a dependency arrives when the mechanic that needs it lands, not before.**
@@ -308,10 +295,10 @@ public interface ISaveStore
 - **Async from day one**, even though the local adapter is a synchronous file write — a server adapter must not change a signature.
 - **The two `?`s are `Nullable<T>`, not nullable references.** Both DTOs are `readonly struct`s, which is what makes these signatures compile as written: this project enables nullable reference types nowhere, so reading them as nullable references would mean switching the language feature on for one file on the strength of two return types (M2-13a).
 - **No parameter is taken by `in`, deliberately, though both DTOs are structs.** An `async` method cannot have a by-ref parameter, so `SaveRun(in RunSnapshot)` would compile only while the adapter stays synchronous and would refuse the first `async` one — which is the one this ADR says is coming. `IRandom.Restore` *is* `in`: it is a core call with no async implementation imaginable (M2-13a).
-- `PlayerProfile` (settings now; Shards and unlocks when the mechanics that own them land — M4-06, M6-08) and `RunSnapshot` (written at every stage boundary, deleted on death — Android kills backgrounded apps).
+- [SaveDtos.cs](../Assets/_Project/Core/Save/SaveDtos.cs) defines `PlayerProfile` v5 (including settings, Shards and unlocks) and `RunSnapshot` v8 (campaign checkpoint). Preserve existing saves through migrations.
 - **A run snapshot carries the seed *and* `RandomState`** — five stream positions, one per stream in index order. The seed selects each stream's sequence and the state says how far along it is; a resume needs both, and restoring position onto a generator built from the same seed is a complete restore. `IRandom.Capture()` / `Restore(in RandomState)` are the only door to it, deliberately not a settable position on `IRandomStream` (M2-13a, §11.4).
 - **Every DTO carries `int Version`.** Migrations are pure core functions with a fixture test per version. `CurrentVersion` starts at 1, so `default(T)`'s version 0 is the value no writer can produce and every reader refuses — which is how §18.3's both-ends problem is closed here without a second concept (M2-13a).
-- Server later: **local-first with sync.** Write locally (instant, offline-safe), push in the background, reconcile on launch. That is `SyncingSaveStore` wrapping `LocalJsonSaveStore`; core never learns it happened.
+- The current adapter stores local JSON. Cloud recovery is an open product decision.
 
 ---
 
@@ -372,8 +359,8 @@ Covered in §10.3. A launched game's saves are a contract that cannot be broken;
 ```
 Assets/_Project/
 ├── Core/                          Soulvail.Core.asmdef   (noEngineReferences: true)
-│   ├── Run/  Combat/  Ai/  Director/  Progression/  Economy/
-│   ├── Content/  Effects/  Persistence/  Ports/  Events/
+│   ├── Run/  Combat/  Ai/  Director/  Progression/  Stage/
+│   ├── Common/  Content/  Effects/  Save/  Ports/  Events/
 ├── Game/                          Soulvail.Game.asmdef   (→ Core, VContainer, InputSystem, uGUI, TMP, AI.Navigation)
 │   ├── Composition/               BootScope, RunScope, installers
 │   ├── Adapters/                  UnityClock, SeededRandom, LocalJsonSaveStore, TableLocalizer,
@@ -382,16 +369,16 @@ Assets/_Project/
 │   ├── Views/                     PlayerView, EnemyView, projectiles, VFX, reticles
 │   ├── Presentation/              HUD, LevelUp, Sanctum, Menu presenters
 │   ├── Controls/                  FloatingStick, skill buttons
-│   └── Pooling/
+│   ├── Arena/  Input/  Pooling/  Sandbox/
 ├── Editor/                        Soulvail.Editor.asmdef (validation, tooling)
 ├── Tests/Core/                    Soulvail.Tests.Core.asmdef (EditMode, NUnit, → Core only)
 ├── Tests/Game/                    Soulvail.Tests.Game.asmdef (EditMode; adapters, authoring, installers — no scene)
-├── Tests/PlayMode/                Soulvail.Tests.PlayMode.asmdef (smoke tests only: Boot reaches Menu, Descend starts a run)
-├── Data/                          SO instances: Characters/ Enemies/ Skills/ Modes/ Tuning/
+├── Tests/PlayMode/                Soulvail.Tests.PlayMode.asmdef (Boot, campaigns, checkpoints, controls and visuals)
+├── Data/                          Characters, Effects, Enemies, Localisation, Modes, Ordeals, Paths, Skills, Trees
 ├── Prefabs/  Scenes/  Art/  Audio/  Materials/
 ```
 
-- `Core` under `Assets/` with an asmdef is the pragmatic choice; a separate .NET class library would give better tooling but needs a `dotnet` toolchain that isn't installed. Revisit if wanted.
+- The Core assembly definition keeps the rules engine-independent. See the [verification guide](Workflow.md#2-verifying-in-the-editor) for testing this project.
 - Third-party packages (VContainer) come through the Package Manager, never inside `_Project`.
 
 ---
@@ -439,8 +426,8 @@ Assets/_Project/
 ## 15. Testing
 
 - **`Tests/Core`** — NUnit over `Soulvail.Core`. Fake `IClock`, seeded `IRandom`, `RecordingEvents`. Target: every rule has a test. *"A Lunger telegraphs 0.9 s then commits to a straight line"* is a unit test. *"A level-1 Oathbound kills a Husk in 3 swings"* is a unit test. *"Migrating a v1 profile yields a valid v2"* is a unit test with a fixture.
-- **PlayMode tests** — near zero. Feel, touch, and GPU are tested on a phone.
-- A PR that changes core logic without touching its tests is incomplete.
+- **[PlayMode tests](../Assets/_Project/Tests/PlayMode/)** exercise scene integration, hero paths, checkpoints and presentation. Physical touch, thermal behaviour and phone frame time still require [device checks](plan/ROADMAP.md#physical-android-checks).
+- Pair core changes with coverage of the affected rules. Use the [local verification procedure](Workflow.md#2-verifying-in-the-editor).
 
 ---
 

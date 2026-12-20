@@ -16,7 +16,7 @@ One short file per significant decision: context, decision, consequences. **Why*
 | [0010](0010-stable-content-ids-and-tags.md) | Stable content IDs and a tag set |
 | [0011](0011-random-streams.md) | `IRandom` with independent named streams |
 | [0012](0012-localization-keys-from-day-one.md) | Localisation keys from the first string |
-| [0013](0013-git-flow-owner-commits.md) | Git-flow with PR review; the owner makes every commit |
+| [0013](0013-git-flow-owner-commits.md) | Historical Git-flow decision. Current work follows the [main-based workflow](../Workflow.md#1-git). |
 
 Template for new ones:
 

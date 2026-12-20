@@ -257,7 +257,7 @@ call. A PlayMode run clears the Console — sweep right after the run you mean t
   fixture uses `IgnoreFocus` and disables `Keyboard`/`Pointer` for the row. It still fails when
   `isApplicationActive` is false (BlueStacks/VS Code steal focus). Queue the final pass from an
   `EditorApplication.update` handler that waits for `isApplicationActive`, while the owner clicks
-  into Unity. If it fails, bisect against `dev` — passing alone proves nothing.
+  into Unity. If it fails, compare the same suite on the last known good revision of `main`.
 
 ---
 

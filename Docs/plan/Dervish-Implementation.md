@@ -99,11 +99,17 @@ Paths in code spans below are relative to [Assets/_Project](../../Assets/_Projec
 
   **Tests** — Unity 6000.3.23f1 Windows batch. Full EditMode 8,660 total, 8,550 passed, 18 failed, 1 inconclusive and 91 ignored. All 8,647 D04 cases matched by full name, result and label, and all 13 additions passed. A temporary file replacement in `AxeMasterRewardTests` failed in the first run and passed in the full rerun. Full PlayMode 144 total, 109 passed and the same 35 failed, with no inconclusive or skipped cases. All 144 D04 outcomes matched and all 40 D03-equivalent cases passed. Case comparisons are in local `Logs/D05a-EditMode.csv` and `Logs/D05a-PlayMode.csv`. The live save file set and SHA-256 matched before and after the suites. The formatting and Git diff checks passed. Next **D05b**.
 
-- [ ] **D05b · Boot and first playable run** — needs D01–D04 and D05a.
+- [x] **D05b · Boot and first playable run** — needs D01–D04 and D05a.
 
   **Connect** new `Data/Characters/Dervish.asset` (`character.dervish`) through `Game/Authoring/CharacterDefinition.cs`, `CharacterLook`, `Prefabs/Composition/BootScope.prefab` and `RunScope`. Add localized identity, attack and movement data. Supply a peaceful default pose and a pooled, accurately sized silver wave in new `Game/Views/CrescentWaveViews.cs` and `Prefabs/Vfx/VFX_Crescent.prefab`. Wire the real body and controls before animation polish. Sample an existing Rig_Medium run loop for this first pass. Keep the tree absent until D09a. Use the existing three empty path slots and gate 0 in this intermediate build. Include the exact localized lock condition in Heroes.
 
   **Prove** with `ClassSelectRosterTests`, `HeroesTabTests` and `BootSmokeTests`. Check locked inspection and a genuine clear separately from a sheltered already-owned profile. From Boot → Heroes → Places → Play run a level-1 moving combo, enter Trance and steer Glide in both campaigns. Confirm no default body, bow, axe, Hound or Focus disc. Keep this early pass independent of a stage-30 playthrough.
+
+  **Evidence · 5dfcd725** — Boot adds `character.dervish` after Beastmaster, retaining Ranger as fallback and the Oathbound test. Heroes shows the D04 body with both open fans and the English and Pseudo deed. A sheltered Beastmaster Test Start at Sunscar 30 defeated the spawned Buried King with accelerated damage. The normal payout persisted Dervish once and enabled selection after Home. Fixed disposal when Home unloads the King's rig before RunScope.
+
+  **Playable pass** — Separate owned profiles used Boot → Heroes → Places → Play at stage 1 in Jungle and The Sunscar. The HUD stick and movement button drove Right → Left → Twin, a mid-Glide turn and Trance after five successful basics. Tests restored enemy HP after actual hits to stay at level 1. Reviewed 720p Editor captures in local `Logs/D05b-Captures/`. The pooled silver edges span 2 m and 3 m. Running_A preserves the D04 leg offsets and fan pose. Three empty slots and gate 0 remain. Remove the Dervish-only tree and portrait test exceptions in D09a and D09c respectively.
+
+  **Tests** — Unity 6000.3.23f1 Windows batch. Focused BootSmokeTests and SaveShelterTests passed 16/16. Full EditMode 8,664 total, 8,554 passed, 18 failed, 1 inconclusive and 91 ignored. Full PlayMode 147 total, 112 passed, 35 failed, none inconclusive or skipped. All 8,660 EditMode and 144 PlayMode D05a outcomes matched by full name, result and label. All seven new cases passed. Local comparisons are in `Logs/D05b-EditMode.csv` and `Logs/D05b-PlayMode.csv`. Save file set and SHA-256 unchanged. Format and diff checks passed. No device claim or D05b blockers. Next **D06**.
 
 ### D06–D11 · Finished base kit
 

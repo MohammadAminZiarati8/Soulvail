@@ -7,7 +7,8 @@ using Soulvail.Core.Ports;
 
 namespace Soulvail.Core.Combat;
 
-public enum CrescentStroke { Right, Left, Twin }
+// Twin is the normal combo's third stroke and Twin A during Trance.
+public enum CrescentStroke { Right, Left, Twin, TwinB }
 
 /// <summary>One run's War Fans. A preparation reserves no combo progress.</summary>
 internal sealed class DervishCombat
@@ -20,7 +21,6 @@ internal sealed class DervishCombat
     private readonly Stat _twinDamage;
     private readonly Stat _hits;
     private readonly Stat _twinHits;
-    private CrescentStroke _next;
     private int _releaseId;
 
     internal DervishCombat(WeaponSpec spec, Weapon weapon, IDomainEvents events, int enemyCapacity)
@@ -33,10 +33,12 @@ internal sealed class DervishCombat
         _twinDamage = new Stat(spec.TwinDamageMultiplier);
         _hits = new Stat(spec.WaveHits);
         _twinHits = new Stat(spec.TwinHits);
+        Flow = new DervishFlow(spec, events);
         Waves = new CrescentWaveSystem(spec, events, enemyCapacity);
     }
 
     internal CrescentWaveSystem Waves { get; }
+    internal DervishFlow Flow { get; }
     internal bool InPassage { get; set; }
 
     internal void TickWeapon(WeaponTick tick, Vector3 origin, Vector3 facing, EnemyAgent target)
@@ -47,21 +49,23 @@ internal sealed class DervishCombat
             Vector3 aim = ProjectileLead.Solve(origin, target.Position, target.Velocity, _speed.Value);
             Vector3 delta = new(aim.X - origin.X, 0f, aim.Z - origin.Z);
             Vector3 direction = delta.LengthSquared() > 0f ? Vector3.Normalize(delta) : facing;
-            bool twin = _next == CrescentStroke.Twin;
-            Waves.Release(new CrescentWave(++_releaseId, _next, origin, direction,
+            CrescentStroke stroke = Flow.Next;
+            bool twin = stroke is CrescentStroke.Twin or CrescentStroke.TwinB;
+            var source = Flow.Remaining > 0 ? CrescentSource.Trance : CrescentSource.Basic;
+            int id = ++_releaseId;
+            Flow.Release(id);
+            Waves.Release(new CrescentWave(id, source, stroke, origin, direction,
                 PlayerCombat.ShotDamage(_weapon.Damage.Value * (twin ? _twinDamage.Value : 1f)),
                 _weapon.Range.Value, _speed.Value, twin ? _twinHalfWidth.Value : _halfWidth.Value,
                 (int)(twin ? _twinHits.Value : _hits.Value)));
-            _next = _next switch
+            if (source == CrescentSource.Trance && Flow.Remaining == 0)
             {
-                CrescentStroke.Right => CrescentStroke.Left,
-                CrescentStroke.Left => CrescentStroke.Twin,
-                _ => CrescentStroke.Right,
-            };
+                _events.Publish(new TranceEnded(id));
+            }
         }
         if (tick.SwingStarted)
         {
-            _events.Publish(new CrescentStarted(_next, facing, _weapon.DrawSeconds, _weapon.SwingSeconds));
+            _events.Publish(new CrescentStarted(Flow.Next, facing, _weapon.DrawSeconds, _weapon.SwingSeconds));
         }
     }
 
@@ -69,6 +73,6 @@ internal sealed class DervishCombat
     {
         Waves.Clear();
         _weapon.Reset();
-        _next = CrescentStroke.Right;
+        Flow.Clear();
     }
 }

@@ -8,9 +8,12 @@ using Soulvail.Core.Run;
 
 namespace Soulvail.Core.Combat;
 
+public enum CrescentSource { Other, Basic, Trance }
+
 public struct CrescentWave
 {
     public readonly int ReleaseId;
+    public readonly CrescentSource Source;
     public readonly CrescentStroke Stroke;
     public readonly Vector3 Origin;
     public readonly Vector3 Direction;
@@ -24,10 +27,11 @@ public struct CrescentWave
     internal int ContactCount { get; set; }
     public Vector3 Position => Origin + Direction * Travelled;
 
-    internal CrescentWave(int releaseId, CrescentStroke stroke, Vector3 origin, Vector3 direction,
+    internal CrescentWave(int releaseId, CrescentSource source, CrescentStroke stroke, Vector3 origin, Vector3 direction,
         float damage, float range, float speed, float halfWidth, int hitLimit)
     {
         ReleaseId = releaseId;
+        Source = source;
         Stroke = stroke;
         Origin = origin;
         Direction = direction;
@@ -192,8 +196,12 @@ public sealed class CrescentWaveSystem
                 continue;
             }
             wave.Hits++;
-            _events.Publish(new CrescentHit(wave.ReleaseId, contact.Id,
+            _events.Publish(new CrescentHit(wave.ReleaseId, wave.Source, contact.Id,
                 start + wave.Direction * contact.Distance, result, wave.Hits == 1));
+            if (wave.Hits == 1)
+            {
+                player.Dervish.Flow.FirstHit(wave, player.Weapon.IsDrawing);
+            }
             if (wave.Hits == wave.HitLimit)
             {
                 wave.Travelled += contact.Distance;

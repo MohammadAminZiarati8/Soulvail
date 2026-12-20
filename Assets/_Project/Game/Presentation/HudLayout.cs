@@ -173,6 +173,12 @@ public static class HudLayout
     /// <summary>The health bar's height, centred on the star's centre line.</summary>
     public const float BarHeightDp = 22f;
 
+    // Inside the eight dp between health and the status row, with a clear pixel at either edge.
+    public const float FlowHeightDp = 6f;
+    public const float FlowGapDp = 1f;
+    public const float TranceBadgeDp = 28f;
+    public const float TranceNumberDp = 19f;
+
     /// <summary>The health bar's left edge: one gap past the star. The skill row's left edge too.</summary>
     public const float BarLeftDp = MarginDp + StarSizeDp + GapDp;
 

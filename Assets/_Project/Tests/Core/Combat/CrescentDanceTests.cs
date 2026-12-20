@@ -22,11 +22,12 @@ public sealed class CrescentDanceTests
     private const int Capacity = 16;
 
     internal static CharacterSpec Character(float rate = 2f, float speed = 16f, float acquire = 12f,
-        MovementSkillSpec skill = null) =>
+        MovementSkillSpec skill = null, int flowThreshold = 5, int tranceShots = 3) =>
         new(Hero, new LocKey("hero.name"), new LocKey("hero.desc"), 100f,
             new MovementSpec(3.1f, 0.06f, 0.08f, 720f), new TargetingSpec(acquire, 3f, 2f, 1f, 1.5f, 0.1f),
             new WeaponSpec(WeaponKind.CrescentWave, 10f, rate, 12f, 360f, 0.25f, speed, 1f,
-                waveHits: 3, twinHits: 5, twinHalfWidth: 1.5f, twinDamageMultiplier: 1.5f),
+                waveHits: 3, twinHits: 5, twinHalfWidth: 1.5f, twinDamageMultiplier: 1.5f,
+                flowThreshold: flowThreshold, tranceShots: tranceShots),
             new FocusSpec(0.4f, 1f, 1f),
             skill ?? new MovementSkillSpec(MovementSkillKind.None, 6f, 0.3f, 3f, 0.15f, 0f, 0f, 0.05f));
 
@@ -34,15 +35,17 @@ public sealed class CrescentDanceTests
         new(Enemy, new LocKey("enemy.target"), hp, 2f, 1, 4, 12f, false, 8f, 1.2f, 0.4f, 0.6f,
             30f, EnemyBehaviourKind.Static, bodyRadius: 0.5f);
 
-    internal static (RunSession Run, WorldSnapshot World, RecordingEvents Events) Start(
+    public static (RunSession Run, WorldSnapshot World, RecordingEvents Events) Start(
         Vector3[] positions, float rate = 2f, float speed = 16f, float hp = 10000f, float acquire = 12f,
-        bool silent = false, int stages = 0, RecordingIntents intents = null, MovementSkillSpec skill = null)
+        bool silent = false, int stages = 0, RecordingIntents intents = null, MovementSkillSpec skill = null,
+        CharacterSpec hero = null)
     {
         var mode = new ModeSpec(Mode, new LocKey("mode.name"), 1, stages == 0, stages,
             Scalings.Design(), Scalings.Xp(), stages == 0 ? Array.Empty<RosterEntry>() : new[] { new RosterEntry(Enemy, 1) },
             new[] { new ArenaEntry(new ContentId("arena.test")) }, hasFreePick: true, hasSanctum: false,
             scriptedStages: stages == 0 ? null : new[] { new ScriptedStage(1, new[] { new ScriptedSpawn(1, Enemy, 1) }) });
-        var catalog = new ContentCatalog(new[] { Character(rate, speed, acquire, skill) }, new[] { Body(hp) }, new[] { mode });
+        hero ??= Character(rate, speed, acquire, skill);
+        var catalog = new ContentCatalog(new[] { hero }, new[] { Body(hp) }, new[] { mode });
         var log = new RecordingEvents();
         IDomainEvents events = silent ? new SilentEvents() : log;
         var random = new FixedRandom(1, new float[1024]);
@@ -55,7 +58,7 @@ public sealed class CrescentDanceTests
             initial[i] = new SpawnPlan.Entry(Enemy, positions[i]);
             world.AddEnemy() = new EnemySense { Id = i + 1, Position = positions[i], HasLineOfSight = true };
         }
-        run.Start(new RunConfig(Mode, Hero, 1, 1, new SpawnPlan(initial), null));
+        run.Start(new RunConfig(Mode, hero.Id, 1, 1, new SpawnPlan(initial), null));
         return (run, world, log);
     }
 
@@ -152,7 +155,8 @@ public sealed class CrescentDanceTests
 
     private static List<(float Time, CrescentWave Wave)> Releases(bool moving)
     {
-        var (run, world, log) = Start(new[] { Vector3.UnitZ * 8f });
+        // Isolate the ordinary three-stroke cycle across the whole movement trace.
+        var (run, world, log) = Start(new[] { Vector3.UnitZ * 8f }, hero: Character(flowThreshold: 20));
         var releases = new List<(float, CrescentWave)>();
         float[] frames = { 0.016f, 0.05f, 0.01f, 0.031f };
         Vector2[] steps = { Vector2.Zero, Vector2.UnitX, -Vector2.UnitX, Vector2.UnitY, -Vector2.UnitY };

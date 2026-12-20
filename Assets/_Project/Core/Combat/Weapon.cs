@@ -133,6 +133,7 @@ public sealed class Weapon
 
     /// <summary>A swing is in progress: started, and not yet finished.</summary>
     public bool IsSwinging { get; private set; }
+    internal bool IsDrawing => IsSwinging && !_damageFrameFired;
 
     /// <summary>
     /// Seconds from the current swing's start to its damage frame: the spec's <c>DamageFrame</c>

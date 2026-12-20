@@ -13,6 +13,28 @@ public readonly struct WindGlideProtectionEnded { }
 
 public readonly struct WindGlideLanded { }
 
+public readonly struct FlowGained
+{
+    public readonly int ReleaseId;
+    public readonly int Points;
+    public FlowGained(int releaseId, int points) => (ReleaseId, Points) = (releaseId, points);
+}
+
+public readonly struct TranceStarted
+{
+    public readonly int Shots;
+    // Replace the current draw with Twin A at its existing playback position. No second swing starts.
+    public readonly CrescentStroke? ReplacementStroke;
+    public TranceStarted(int shots, CrescentStroke? replacementStroke) =>
+        (Shots, ReplacementStroke) = (shots, replacementStroke);
+}
+
+public readonly struct TranceEnded
+{
+    public readonly int ReleaseId;
+    public TranceEnded(int releaseId) => ReleaseId = releaseId;
+}
+
 public readonly struct CrescentStarted
 {
     public readonly CrescentStroke Stroke;
@@ -38,14 +60,16 @@ public readonly struct CrescentReleased
 public readonly struct CrescentHit
 {
     public readonly int ReleaseId;
+    public readonly CrescentSource Source;
     public readonly int EnemyId;
     public readonly Vector3 Position;
     public readonly DamageResult Damage;
     public readonly bool FirstHit;
 
-    public CrescentHit(int releaseId, int enemyId, Vector3 position, DamageResult damage, bool firstHit)
+    public CrescentHit(int releaseId, CrescentSource source, int enemyId, Vector3 position, DamageResult damage, bool firstHit)
     {
         ReleaseId = releaseId;
+        Source = source;
         EnemyId = enemyId;
         Position = position;
         Damage = damage;

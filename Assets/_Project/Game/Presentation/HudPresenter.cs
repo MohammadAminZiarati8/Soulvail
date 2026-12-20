@@ -221,6 +221,14 @@ namespace Soulvail.Game.Presentation
         [Tooltip("The current/max readout beside the bar.")]
         [SerializeField] private TMP_Text _hpText;
 
+        [SerializeField] private RectTransform _flowTrack;
+        [SerializeField] private Image _flowFill;
+        [SerializeField] private RectTransform _tranceBadge;
+        [SerializeField] private TMP_Text _tranceCount;
+
+        private int _shownCharges = -1;
+        private bool _showFlow;
+
         [Tooltip("GD §16.2's segmented boss band, across the top of the screen under the XP strip. " +
                  "Optional on the same terms as the fade: a HUD without one plays exactly the same " +
                  "boss fight, the player just cannot see a phase transition coming.")]
@@ -580,7 +588,7 @@ namespace Soulvail.Game.Presentation
         /// <b>One call, and that is M4-06 rule 2 seen from the cheapest angle.</b> This method read
         /// the Input System every frame of every run so that the death overlay could take a tap; the
         /// overlay is <c>RunEndPresenter</c>'s now and takes a <c>Button</c>, so all that is left is
-        /// the stage cover. Everything else on this HUD is driven by events.
+        /// the stage cover. Flow reads the completed simulation step in LateUpdate.
         /// </remarks>
         private void Update()
         {
@@ -589,7 +597,35 @@ namespace Soulvail.Game.Presentation
 
         private void OnRunStarted(RunStarted evt)
         {
+            if (_showFlow != (_session?.State?.FlowThreshold > 0))
+            {
+                Place();
+            }
             Redraw();
+        }
+
+        // Read after RunTicker, including silent cancellation on passage, death or disposal.
+        private void LateUpdate()
+        {
+            if (_showFlow)
+            {
+                DrawFlow(_session.State);
+            }
+        }
+
+        private void DrawFlow(RunState state)
+        {
+            int shots = state.TranceRemaining;
+            _flowFill.fillAmount = shots > 0 ? 1f : (float)state.FlowPoints / state.FlowThreshold;
+            if (_shownCharges != shots)
+            {
+                _shownCharges = shots;
+                _tranceBadge.gameObject.SetActive(shots > 0);
+                if (shots > 0)
+                {
+                    _tranceCount.SetText(LevelFormat, shots);
+                }
+            }
         }
 
         /// <summary>
@@ -1025,6 +1061,10 @@ namespace Soulvail.Game.Presentation
             // already been published depends on an order Unity does not give — so that the HUD never
             // has to know which of those two facts is keeping it correct.
             WriteGrantedShield(state.PlayerGrantedShield);
+            if (_showFlow)
+            {
+                DrawFlow(state);
+            }
 
             // M6-03b rule 2: the wallet and the meter are restored silently on a resume, so this is
             // the only way a resumed run's 317 Essence and 78 Veilrot ever reach the screen.
@@ -1112,6 +1152,20 @@ namespace Soulvail.Game.Presentation
         private void Place()
         {
             float pxPerDp = PixelsPerDp();
+            _showFlow = _session?.State?.FlowThreshold > 0;
+            if (_showFlow && (_flowTrack == null || _flowFill == null || _tranceBadge == null || _tranceCount == null))
+            {
+                throw new MissingReferenceException("Dervish requires the Flow track, fill, Trance badge and count.");
+            }
+            if (_flowTrack != null)
+            {
+                _flowTrack.gameObject.SetActive(_showFlow);
+            }
+            if (!_showFlow && _tranceBadge != null)
+            {
+                _shownCharges = -1;
+                _tranceBadge.gameObject.SetActive(false);
+            }
 
             bool marginUsable = IsUsableInset(_marginDp);
             bool starUsable = marginUsable && IsUsableLength(_starSizeDp);
@@ -1149,7 +1203,8 @@ namespace Soulvail.Game.Presentation
             if (starUsable && IsUsableGap(_gapDp) && IsUsableSize(_barSizeDp) && float.IsFinite(_rightReserveDp))
             {
                 float left = _marginDp.x + _starSizeDp + _gapDp;
-                float width = HudLayout.BarWidth(SafeWidthDp(pxPerDp), left, _barSizeDp.x, _rightReserveDp);
+                float reserve = _rightReserveDp + (_showFlow ? HudLayout.TranceBadgeDp + HudLayout.GapDp : 0f);
+                float width = HudLayout.BarWidth(SafeWidthDp(pxPerDp), left, _barSizeDp.x, reserve);
 
                 // On the star's centre line, so the two read as one badge-and-bar rather than as a bar
                 // hanging off the star's top.
@@ -1160,6 +1215,16 @@ namespace Soulvail.Game.Presentation
                 PlaceRect(_hpText.transform as RectTransform, left, top, bar, pxPerDp);
 
                 SizeText(_hpText, _barSizeDp.y * NumberScale * pxPerDp);
+
+                if (_showFlow)
+                {
+                    float flowTop = top + bar.y + HudLayout.FlowGapDp;
+                    PlaceRect(_flowTrack, left, flowTop, new Vector2(width, HudLayout.FlowHeightDp), pxPerDp);
+                    PlaceRect(_tranceBadge, left + width + HudLayout.GapDp, top,
+                        Vector2.one * HudLayout.TranceBadgeDp, pxPerDp);
+                    SizeText(_tranceCount, HudLayout.TranceNumberDp * pxPerDp);
+                    Paint(_tranceCount);
+                }
 
                 _hp.Fit();
             }

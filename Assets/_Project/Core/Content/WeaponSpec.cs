@@ -132,7 +132,9 @@ public sealed class WeaponSpec
         int waveHits = 0,
         int twinHits = 0,
         float twinHalfWidth = 0f,
-        float twinDamageMultiplier = 0f)
+        float twinDamageMultiplier = 0f,
+        int flowThreshold = 5,
+        int tranceShots = 3)
     {
         // `!(x > 0f)` throughout rather than `x <= 0f`, so NaN is refused with everything else —
         // the spelling every spec in this folder uses, for the reason TargetingSpec.Positive gives.
@@ -192,6 +194,16 @@ public sealed class WeaponSpec
             {
                 throw new ArgumentOutOfRangeException(nameof(twinDamageMultiplier));
             }
+            if (flowThreshold < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(flowThreshold));
+            }
+            if (tranceShots < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(tranceShots));
+            }
+            FlowThreshold = flowThreshold;
+            TranceShots = tranceShots;
         }
         else if (waveHits != 0 || twinHits != 0 || twinHalfWidth != 0f || twinDamageMultiplier != 0f)
         {
@@ -274,6 +286,8 @@ public sealed class WeaponSpec
 
     public int WaveHits { get; }
     public int TwinHits { get; }
+    public int FlowThreshold { get; }
+    public int TranceShots { get; }
     public float TwinHalfWidth { get; }
     public float TwinDamageMultiplier { get; }
 

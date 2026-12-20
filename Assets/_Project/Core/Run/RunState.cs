@@ -1097,6 +1097,9 @@ public sealed class RunState
     public HurlFlight HurlFlight => Combat.AxeMaster?.Flight ?? default;
     public ReadOnlySpan<CrescentWave> InFlightCrescents =>
         Combat.Dervish is DervishCombat dervish ? dervish.Waves.InFlight : default;
+    public int FlowThreshold => Combat.Dervish?.Flow.Threshold ?? 0;
+    public int FlowPoints => Combat.Dervish?.Flow.Points ?? 0;
+    public int TranceRemaining => Combat.Dervish?.Flow.Remaining ?? 0;
     public WhirlingAxesChanged WhirlingAxes => Combat.AxeMaster?.Spin ?? default;
     public AxeStormChanged AxeStorm => Combat.AxeMaster?.Storm ?? default;
     public int AxesInHand => Combat.Axes?.InHand ?? 0;

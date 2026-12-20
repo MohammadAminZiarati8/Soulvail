@@ -113,13 +113,19 @@ Paths in code spans below are relative to [Assets/_Project](../../Assets/_Projec
 
 ### D06–D11 · Finished base kit
 
-- [ ] **D06 · Crosswind and the casting window** — needs D05b.
+- [x] **D06 · Crosswind and the casting window** — needs D05b.
 
   **Build** new `Core/Effects/Crosswind.cs`, corresponding `Game/Authoring/CrosswindDefinition.cs` and a Dervish cast state. Register a typed handler and `IEffectCastGuard` through `EffectRegistry`. Extend `CombatBlackboard`, `Core/Content/TriggerSpec.cs`, `TriggerText.cs`, `SkillDefinition.cs` and `Game/Controls/SkillRow.cs`. Current clauses are ANDed. Express **group OR eligible boss** as one typed condition with localized text and a tunable threshold. Use filtered live targets and `DensestPoint` when selecting a group. Share eligibility with Manual, which can cast on a single legal target below the Auto count. Reject unusable casts before spending the cooldown.
 
   **Resolve timing** by preserving the pending stroke and shifting its deadlines through the short cast. Skipping ticks alone lets absolute deadlines elapse. Test a 0.3–0.4 s starting pause from [Core Combat §6](../CoreCombat.md#6-skill-casting--auto-cast-per-skill). Keep steering, Glide and existing flights live. Aim two trajectories from separated release points through the same target position at release and continue beyond it. Each pierces and stops independently at cover. No separate X hit.
 
   **Prove** all three cumulative ranks in new `CrosswindTests` and trigger tests. R1 gives two diagonal hits even on one enemy. R2 increases damage and width. R3 keeps those gains, shortens cooldown and adds a distinct straight centre wave. Check near-zero distance, one obstructed side, target loss, Manual before combat vs Auto after it, an in-progress draw, last Trance shot, no Flow gain, no lost charge, no double release and no cooldown reset on upgrade.
+
+  **Evidence · 78abc827** — Crosswind holds the pending stroke and recovery for 0.375 s while steering, Glide and earlier waves continue. Auto checks a tunable group (three targets within 3 m of a centre in tests) or a targetable boss. Both modes prefer an eligible boss, otherwise the densest legal group. A tap can use one target. Refusal costs nothing. Release reacquires from live positions. Losing every target after acceptance spends the cooldown without firing. At four attacks per second over two seconds against one enemy, R1 raised damage from 95 to 110 and from 120 to 135 during Trance.
+
+  **D09a handoff** — Use `CrosswindDefinition` rank 1 on cast, ranks 2 and 3 on purchase, plus `ModifySkillCooldown` at rank 3. Test values are 1.5× weapon damage and 0.75 m half-width per diagonal, then 2× and 1.25 m, then the same values with a straight centre wave and an 8 → 6 s cooldown. Set `_groupOrBoss` and `_threshold` on one trigger clause. English and Pseudo both format the threshold. D06 supplies test skills only. Boot and the save schema are unchanged.
+
+  **Tests** — Unity 6000.3.23f1 Windows batch. Focused EditMode 209/209 including CrosswindTests, CrosswindTriggerTests, CrosswindDefinitionTests and warmed allocation checks. Focused PlayMode 43/43 (SaveShelterTests, BootSmokeTests, FrameOrderTests and WindGlideMotionTests). Full EditMode 8,696 total, 8,586 passed, 18 failed, 1 inconclusive and 91 ignored. Full PlayMode 147 total, 112 passed, 35 failed, none inconclusive or skipped. All 8,664 EditMode and 147 PlayMode D05b cases matched by full name, result and label. All 32 additions passed. Local comparisons and failing names are in `Logs/D06-EditMode.csv`, `Logs/D06-PlayMode.csv` and `Logs/D06-Results.md`. Save file set and SHA-256 unchanged. Format and diff checks passed. No device claim or D06 blockers. Next **D07**.
 
 - [ ] **D07 · Passive ranks and defensive feedback** — needs D05b. Independent of D06.
 

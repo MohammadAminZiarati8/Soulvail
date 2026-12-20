@@ -56,15 +56,41 @@ public sealed class DervishAnimatorTests
             Assert.That(layer.iKPass, Is.False);
             Assert.That(layer.stateMachine.defaultState.iKOnFeet, Is.False);
         }
+        var strikes = controller.layers.Single(l => l.name == DervishAnimatorView.StrikeLayer);
+        var actions = strikes.stateMachine.states.Select(s => s.state).ToArray();
+        Assert.That(actions.Select(s => s.name), Is.EquivalentTo(new[]
+            { "Right Slash", "Left Slash", "Twin Slash A", "Twin Slash B", "Trance Opening" }));
+        foreach (var action in actions)
+        {
+            Assert.That(action.motion.name, Is.EqualTo(action.name));
+            Assert.That(action.iKOnFeet, Is.False);
+            Assert.That(action.timeParameterActive, Is.True);
+            Assert.That(action.timeParameter, Is.EqualTo(action.name + " Time"));
+        }
         foreach (AnimationClip clip in controller.animationClips.Distinct())
         {
             Assert.That(clip.events, Is.Empty, clip.name);
-            Assert.That(clip.isLooping, Is.True, clip.name);
+            Assert.That(clip.isLooping, Is.EqualTo(!actions.Any(a => a.motion == clip)), clip.name);
             foreach (string path in AnimationUtility.GetCurveBindings(clip).Select(b => b.path).Distinct())
             {
                 if (path.Length > 0)
                     Assert.That(_view.transform.Find(path), Is.Not.Null, path);
             }
+        }
+    }
+
+    [Test]
+    public void StrikeMask_AddsOnlyTheFreeSashToTheGuard()
+    {
+        var layers = ((AnimatorController)_animator.runtimeAnimatorController).layers;
+        var mask = layers.Single(l => l.name == DervishAnimatorView.StrikeLayer).avatarMask;
+        var guard = layers[_upper].avatarMask;
+        Assert.That(mask.transformCount, Is.EqualTo(guard.transformCount));
+        for (int i = 0; i < mask.transformCount; i++)
+        {
+            string path = guard.GetTransformPath(i);
+            Assert.That(mask.GetTransformPath(i), Is.EqualTo(path));
+            Assert.That(mask.GetTransformActive(i), Is.EqualTo(guard.GetTransformActive(i) || path.Contains("/Longsash")), path);
         }
     }
 

@@ -1,4 +1,4 @@
-"""D08a | Bake the D04 Generic rig's in-place animation takes with Blender 4.1.
+"""Bake Dervish's in-place locomotion and War Fan takes with Blender 4.1.
 
 $env:PYTHONHASHSEED='0'
 & 'C:/Program Files/Blender Foundation/Blender 4.1/blender.exe' -b --factory-startup --python-exit-code 1 -P Tools/Blender/dervish_actions.py
@@ -36,7 +36,9 @@ DIRECTIONS = {
     'Run Forward Left': (1, 1), 'Run Forward Right': (-1, 1),
     'Run Back Left': (1, -1), 'Run Back Right': (-1, -1),
 }
-TAKES = {'Peaceful Idle': 192, 'Combat Idle': 144, **dict.fromkeys(DIRECTIONS, 36)}
+STRIKES = ('Right Slash', 'Left Slash', 'Twin Slash A', 'Twin Slash B', 'Trance Opening')
+TAKES = {'Peaceful Idle': 192, 'Combat Idle': 144, **dict.fromkeys(DIRECTIONS, 36),
+         **dict.fromkeys(STRIKES, 60)}
 
 
 def turn(axis, degrees):
@@ -91,6 +93,7 @@ class Pose:
         self.rest = {b.name: b.matrix_local for b in arm.data.bones}
         self.rotation = {}
         self.shift = Vector()
+        self.rise = 0
         # D04's mirrored grip, expressed in the rig's local coordinates.
         for side, s in SIDES:
             q = Quaternion((.360392, -.628019, -s*.324950, -s*.608373))
@@ -188,6 +191,62 @@ class Pose:
                 trail = (10*running + swing)*i*.55
                 self.rotation[chain+str(i)] = self.rotation.get(parent, Quaternion()) @ pitch(trail)
 
+    def strike(self, name, t):
+        # All takes pass the cutting edge at frame 15. The opposite hand
+        # prepares during recovery, so consecutive takes need no idle bridge.
+        single = {'Right Slash': -1, 'Left Slash': 1}.get(name)
+        opening = name == 'Trance Opening'
+        reverse = name == 'Twin Slash B'
+        gather = smooth(0, .11, t)
+        cut = smooth(.10, .40, t)
+        recover = smooth(.43, .96, t)
+        lift = (gather - smooth(.15, .41, t)) if opening else 0
+        self.rise = .047*lift
+        twist = -single*(-12 - 12*gather + 56*cut - 20*recover) if single else 0
+        lean = 3 + 6*(cut-recover) - 7*lift
+        self.rotation.update(spine=pitch(lean) @ turn(UP, twist*.36),
+                             chest=turn(UP, twist) @ pitch(lean),
+                             head=pitch(2+2*(cut-recover)) @ turn(UP, twist*.12))
+        for side, s in SIDES:
+            if single:
+                # Sweep through the centre line with the arm extended. Draw
+                # the free elbow back in counterpoint, ready for the next beat.
+                if s == single:
+                    arc = 8 - 16*gather + 136*cut - 107*recover
+                    height = 12 + 19*gather - 4*cut - 20*recover
+                    blade = arc - 10 + 8*recover
+                else:
+                    arc = 23 - 28*cut + 12*recover
+                    height = 7 + 7*cut - 2*recover
+                    blade = arc - 6
+            else:
+                # Leave room between the two inner edges even at full reach.
+                inward = 1-cut if reverse else cut
+                settle = smooth(.40, .72, t) - smooth(.72, 1, t)
+                arc = -16 + 78*inward + (1 if reverse else -1)*(11*recover+5*settle)
+                height = 20 + 7*gather - 8*cut - 11*settle + 17*lift
+                blade = arc*.76 - 3
+            shoulder = turn(UP, -s*(arc-9)) @ turn(FORWARD, s*height)
+            elbow = turn(UP, -s*(arc+6)) @ turn(FORWARD, s*(height+3))
+            palm = turn(UP, -s*blade) @ turn(FORWARD, s*(height-23))
+            for joint, q in [('upperarm', shoulder), ('lowerarm', elbow),
+                             ('wrist', elbow), ('hand', palm)]:
+                self.rotation[joint+side] = q @ self.rotation[joint+side]
+
+        # Offset each tip behind its root. Only the free sash chain joins
+        # the upper-body action. The thigh tabs follow the planted legs.
+        for chain in ('Ponytail', 'Upperribbon', 'Lowerribbon', 'Longsash'):
+            for i in range(1, 4 if chain == 'Ponytail' else 3):
+                u = t - i*.046
+                pull = smooth(.08, .36, u) - smooth(.36, .86, u)
+                rise = (smooth(0, .15, u) - smooth(.15, .55, u)) if opening else 0
+                drift = (single or (-1 if reverse else 1))*pull*i*6
+                if chain == 'Longsash':
+                    q = turn(FORWARD, i*(3*pull+13*rise)) @ pitch(6*i*pull)
+                else:
+                    q = turn(UP, drift) @ pitch(i*(4*pull+10*rise))
+                self.rotation[chain+str(i)] = q
+
     def bake(self, arm, frame, previous):
         posed = {}
         for bone in arm.pose.bones:
@@ -202,6 +261,8 @@ class Pose:
                 pos = inherited @ rest.translation
                 if name == 'hips':
                     pos += self.shift + UP*.58
+                elif name == 'spine':
+                    pos += UP*self.rise
                 elif name.startswith(('lowerleg.', 'ThighEnd.')):
                     pos -= inherited.to_quaternion() @ (UP*.20)
                 elif name.startswith(('foot.', 'ShinEnd.')):
@@ -247,7 +308,10 @@ def build():
             phase = tau*(i % count)/count
             guard = name == 'Combat Idle'
             pose.legs(phase, guard, samples, name, i % count)
-            pose.torso(phase, guard, name in DIRECTIONS)
+            if name in STRIKES:
+                pose.strike(name, i/count)
+            else:
+                pose.torso(phase, guard, name in DIRECTIONS)
             pose.bake(arm, i, previous)
         action.frame_range = (0, count)
         action.use_frame_range = True

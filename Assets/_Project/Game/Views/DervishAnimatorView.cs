@@ -1,4 +1,5 @@
 using System;
+using Soulvail.Core.Combat;
 using Soulvail.Core.Events;
 using Soulvail.Core.Ports;
 using Soulvail.Game.Adapters;
@@ -11,6 +12,9 @@ namespace Soulvail.Game.Views
     public sealed class DervishAnimatorView : MonoBehaviour
     {
         public const string UpperBodyLayer = "Upper Body";
+        public const string StrikeLayer = "Fan Strikes";
+        // Frame 15 of each 60-frame take passes through the middle of the sweep.
+        private const float ReleasePhase = 0.25f;
 
         // dervish_actions.py centres support on the same foot in every direction.
         // Each 0.6 s cycle travels 2.8 m before the prefab's uniform scale.
@@ -25,6 +29,11 @@ namespace Soulvail.Game.Views
         private readonly int _moveZ = Animator.StringToHash("MoveZ");
         private readonly int _moveSpeed = Animator.StringToHash("MoveSpeed");
         private readonly int _guard = Animator.StringToHash("Guard");
+        private readonly Take _right = new("Right Slash");
+        private readonly Take _left = new("Left Slash");
+        private readonly Take _twinA = new("Twin Slash A");
+        private readonly Take _twinB = new("Twin Slash B");
+        private readonly Take _opening = new("Trance Opening");
         private PlayerView _player;
         private IRunSession _session;
         private IDisposable _target;
@@ -32,9 +41,38 @@ namespace Soulvail.Game.Views
         private IDisposable _arrived;
         private IDisposable _death;
         private IDisposable _ended;
+        private IDisposable _transition;
+        private IDisposable _start;
+        private IDisposable _release;
+        private IDisposable _trance;
+        private IDisposable _cast;
         private int _upper;
+        private int _strikes;
         private bool _hasTarget;
         private float _raise;
+        private bool _firstTwin;
+        private bool _fired;
+        private Take _swing;
+        private Take _released;
+        private Take _playing;
+        private float _startedAt;
+        private float _heldUntil;
+        private float _draw;
+        private float _duration;
+        private float _weight;
+
+        // Separate motion clocks keep the outgoing hands in their last pose
+        // while the incoming take blends in at the new weapon rate.
+        private readonly struct Take
+        {
+            public readonly int State;
+            public readonly int Time;
+            public Take(string name)
+            {
+                State = Animator.StringToHash(StrikeLayer + "." + name);
+                Time = Animator.StringToHash(name + " Time");
+            }
+        }
 
         [Inject]
         public void Construct(DomainEventHub hub, PlayerView player, IRunSession session)
@@ -42,11 +80,26 @@ namespace Soulvail.Game.Views
             _player = player;
             _session = session;
             _upper = _animator.GetLayerIndex(UpperBodyLayer);
+            _strikes = _animator.GetLayerIndex(StrikeLayer);
             _target = hub.Subscribe<TargetChanged>(e => _hasTarget = e.Id >= 0);
-            _clear = hub.Subscribe<StageCleared>(_ => _hasTarget = false);
-            _arrived = hub.Subscribe<StageArrived>(_ => _hasTarget = false);
-            _death = hub.Subscribe<PlayerDied>(_ => _hasTarget = false);
-            _ended = hub.Subscribe<RunEnded>(_ => _hasTarget = false);
+            _clear = hub.Subscribe<StageCleared>(_ => ResetPose());
+            _transition = hub.Subscribe<StageTransitionStarted>(_ => ResetPose());
+            _arrived = hub.Subscribe<StageArrived>(_ => ResetPose());
+            _death = hub.Subscribe<PlayerDied>(_ => ResetPose());
+            _ended = hub.Subscribe<RunEnded>(_ => ResetPose());
+            _start = hub.Subscribe<CrescentStarted>(StartSwing);
+            _release = hub.Subscribe<CrescentReleased>(Release);
+            _trance = hub.Subscribe<TranceStarted>(e =>
+            {
+                _firstTwin = true;
+                if (e.ReplacementStroke.HasValue)
+                    _swing = _opening;
+            });
+            _cast = hub.Subscribe<CrosswindStarted>(e =>
+            {
+                _startedAt += e.Duration;
+                _heldUntil = _session.State.Time + e.Duration;
+            });
         }
 
         private void OnDestroy()
@@ -56,6 +109,82 @@ namespace Soulvail.Game.Views
             _arrived?.Dispose();
             _death?.Dispose();
             _ended?.Dispose();
+            _transition?.Dispose();
+            _start?.Dispose();
+            _release?.Dispose();
+            _trance?.Dispose();
+            _cast?.Dispose();
+        }
+
+        private void ResetPose()
+        {
+            _hasTarget = _firstTwin = false;
+            _swing = _playing = _released = default;
+            _duration = _heldUntil = _weight = 0f;
+            if (_animator != null)
+                _animator.SetLayerWeight(_strikes, 0f);
+        }
+
+        private void StartSwing(CrescentStarted e)
+        {
+            _fired = false;
+            _startedAt = _session.State.Time;
+            _draw = e.DrawSeconds;
+            _duration = e.SwingSeconds;
+            _swing = e.Stroke switch
+            {
+                CrescentStroke.Right => _right,
+                CrescentStroke.Left => _left,
+                CrescentStroke.TwinB => _twinB,
+                _ => _firstTwin ? _opening : _twinA,
+            };
+        }
+
+        private void Release(CrescentReleased e)
+        {
+            if (e.Wave.Source is not (CrescentSource.Basic or CrescentSource.Trance))
+                return;
+
+            // A late tick may also start the next draw. Keep the release pose
+            // for this frame alone, without moving the next draw's deadline.
+            _released = _swing;
+            _fired = true;
+            _firstTwin = false;
+        }
+
+        private void StepStrike(float dt)
+        {
+            if (_duration <= 0f)
+                return;
+
+            float now = Mathf.Max(_session.State.Time, _heldUntil);
+            float age = now - _startedAt;
+            bool release = _released.State != 0;
+            Take take = release ? _released : _swing;
+            _released = default;
+            // A draw that lost its target has no wave. Ease out of the
+            // preparation instead of playing a cut through empty space.
+            bool cancelled = !_fired && now >= _startedAt + _draw;
+            float phase = release ? ReleasePhase : age < _draw
+                ? ReleasePhase * Mathf.InverseLerp(0f, _draw, age)
+                : Mathf.Lerp(ReleasePhase, 1f, Mathf.InverseLerp(_draw, _duration, age));
+            float blend = Mathf.Min(0.075f, _draw * 0.6f);
+            if (take.State != _playing.State)
+            {
+                if (_weight == 0f || release || age + dt >= _draw)
+                    _animator.Play(take.State, _strikes, 0f);
+                else
+                    _animator.CrossFadeInFixedTime(take.State, Mathf.Min(blend, _draw - age), _strikes, 0f);
+                _playing = take;
+            }
+            if (release || !cancelled)
+                _animator.SetFloat(take.Time, phase);
+            bool active = !cancelled && age < _duration;
+            _weight = release ? 1f : Mathf.MoveTowards(_weight, active ? 1f : 0f,
+                dt / (active ? Mathf.Max(blend, dt) : LowerSeconds));
+            _animator.SetLayerWeight(_strikes, Mathf.SmoothStep(0f, 1f, _weight));
+            if (_weight == 0f)
+                _duration = 0f;
         }
 
         private void Update() => Step(Time.deltaTime);
@@ -87,6 +216,7 @@ namespace Soulvail.Game.Views
             _animator.SetFloat(_moveSpeed, cycle * cadence);
             _animator.SetFloat(_guard, guard);
             _animator.SetLayerWeight(_upper, guard);
+            StepStrike(dt);
         }
     }
 }

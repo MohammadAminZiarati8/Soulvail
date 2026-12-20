@@ -1,0 +1,234 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using Soulvail.Core.Ai;
+using Soulvail.Core.Combat;
+using Soulvail.Core.Content;
+using Soulvail.Core.Events;
+using Soulvail.Core.Run;
+using Soulvail.Core.Save;
+using Soulvail.Game.Adapters;
+using Soulvail.Game.Authoring;
+using Soulvail.Game.Composition;
+using Soulvail.Game.Views;
+using Soulvail.Tests.PlayMode.Support;
+using UnityEngine;
+using UnityEngine.TestTools;
+using VContainer;
+using VContainer.Unity;
+using V2 = System.Numerics.Vector2;
+using V3 = System.Numerics.Vector3;
+
+namespace Soulvail.Tests.PlayMode;
+
+[PrebuildSetup(typeof(SaveShelter))]
+[PostBuildCleanup(typeof(SaveShelter))]
+public sealed class DervishMotionTests
+{
+    private readonly ContentId _hero = new("character.dervish");
+    private readonly List<CrescentWave> _shots = new();
+    private DomainEventHub _hub;
+    private RunSession _run;
+    private PlayerCombat _combat;
+    private WorldSnapshot _world;
+    private IntentBuffer _intents;
+    private PlayerView _player;
+    private Animator _animator;
+    private DervishAnimatorView _view;
+    private GameObject _reference;
+    private Dictionary<string, Transform> _bones;
+    private Dictionary<string, Transform> _sample;
+    private int _layer;
+    private float _timeScale;
+
+    [UnitySetUp]
+    public IEnumerator SetUp()
+    {
+        _timeScale = Time.timeScale;
+        VContainerSettings.Instance.GetOrCreateRootLifetimeScopeInstance();
+        var game = new AxeMasterCampaignDriver();
+        yield return game.Boot(AxeMasterCampaignDriver.Jungle, _hero);
+
+        // A separate run lets us deliver one exact snapshot per Animator evaluation,
+        // including sub-frame draws and the tick that releases and starts together.
+        _shots.Clear();
+        _hub = new DomainEventHub();
+        var random = new SeededRandom(17);
+        _intents = new IntentBuffer();
+        _run = new RunSession(game.Catalog, random, _hub, _intents,
+            new RunRecorder(random, new UnityClock(), _hub), 64, 28, 32);
+        var target = new SpawnPlan.Entry(new ContentId("enemy.frog"), V3.UnitZ);
+        _run.Start(new RunConfig(AxeMasterCampaignDriver.Jungle, _hero, 17, 1, new SpawnPlan(new[] { target }), null));
+        _combat = game.Read<RunState, PlayerCombat>(_run.State, "Combat", true);
+        var enemies = game.Read<RunState, EnemySystem>(_run.State, "Enemies", true);
+        _hub.Subscribe<CrescentHit>(e =>
+        {
+            if (enemies.Registry.TryGet(e.EnemyId, out var enemy))
+                enemy.Health.Heal(e.Damage.ToHp);
+        });
+        _hub.Subscribe<CrescentReleased>(e => _shots.Add(e.Wave));
+        _world = new WorldSnapshot(64);
+        _world.AddEnemy() = new EnemySense { Id = 1, HasLineOfSight = true, Position = V3.UnitZ };
+
+        var body = LifetimeScope.Find<BootScope>().Container.Resolve<CharacterLookBook>().For(_hero).Body;
+        _player = new GameObject("Fan motion").AddComponent<PlayerView>();
+        _player.Teleport(Vector3.zero);
+        _view = Object.Instantiate(body, _player.transform).GetComponent<DervishAnimatorView>();
+        _view.Construct(_hub, _player, _run);
+        _animator = _view.GetComponent<Animator>();
+        _animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        _animator.Rebind();
+        _animator.Update(0f);
+        _layer = _animator.GetLayerIndex(DervishAnimatorView.StrikeLayer);
+        _bones = _view.GetComponentsInChildren<Transform>().ToDictionary(t => t.name);
+        _reference = Object.Instantiate(body);
+        _reference.SetActive(false);
+        _sample = _reference.GetComponentsInChildren<Transform>(true).ToDictionary(t => t.name);
+    }
+
+    [UnityTearDown]
+    public IEnumerator TearDown()
+    {
+        _run?.End();
+        if (_player != null)
+            Object.DestroyImmediate(_player.gameObject);
+        Object.DestroyImmediate(_reference);
+        _hub?.Dispose();
+        yield return BootSmokeTests.RestoreMenu(_timeScale);
+    }
+
+    private void Frame(float dt)
+    {
+        _world.Dt = dt;
+        _intents.Clear();
+        int before = _shots.Count;
+        _run.Tick(_world);
+        _player.Apply(_intents.PlayerMove, dt);
+        _view.Step(dt);
+        _animator.Update(dt);
+        Assert.That(Vector3.Distance(_bones["root"].position, _player.transform.position), Is.LessThan(0.001f));
+        if (before == _shots.Count)
+            return;
+
+        var shot = _shots[before];
+        string take = shot.Stroke switch
+        {
+            CrescentStroke.Right => "Right Slash",
+            CrescentStroke.Left => "Left Slash",
+            CrescentStroke.TwinB => "Twin Slash B",
+            _ => shot.Source == CrescentSource.Trance && (before == 0 || _shots[before - 1].Source != CrescentSource.Trance)
+                ? "Trance Opening" : "Twin Slash A",
+        };
+        Assert.That(_animator.GetLayerWeight(_layer), Is.EqualTo(1f), take);
+        Assert.That(_animator.GetFloat(take + " Time"), Is.EqualTo(0.25f), take);
+        // Check the actual blended skeleton against the authored cutting frame.
+        var clip = _animator.runtimeAnimatorController.animationClips.First(c => c.name == take);
+        clip.SampleAnimation(_reference, 0.25f * clip.length);
+        foreach (string bone in new[] { "spine", "chest", "upperarm.l", "upperarm.r", "hand.l", "hand.r", "Ponytail2", "Longsash1" })
+            Assert.That(Quaternion.Angle(_bones[bone].localRotation, _sample[bone].localRotation),
+                Is.LessThan(0.2f), $"release {before + 1}, {take}, {bone}");
+    }
+
+    [TestCase(2f, 0.01f)]
+    [TestCase(20f, 0.005f)]
+    [TestCase(20f, 0.05f)]
+    public void SteeringAndPointBlankReversals_MatchEveryRelease(float rate, float dt)
+    {
+        _combat.Weapon.FireRate.Add(new Modifier(ModifierKind.Flat, rate - 2f, this));
+        float firstPhase = _animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
+        bool blended = false;
+        // At one whole swing per tick, the sixth normal release precedes
+        // contact from the fifth wave. Trance then replaces draw seven.
+        int firstTwin = dt >= 1f / rate ? 6 : 5;
+        for (int i = 0; i < 1000 && _shots.Count < firstTwin + 4; i++)
+        {
+            _world.MoveInput = i % 36 < 18 ? V2.UnitX : -V2.UnitX;
+            _world.Enemies[0].Position = (_shots.Count % 2 == 0 ? 0.1f : -0.1f) * V3.UnitZ;
+            Frame(dt);
+            blended |= _animator.IsInTransition(_layer);
+            if (_shots.Count > 0)
+                Assert.That(_animator.GetLayerWeight(_layer), Is.EqualTo(1f), $"frame {i}");
+        }
+        Assert.That(_shots.Take(3).Select(s => s.Stroke), Is.EqualTo(new[]
+            { CrescentStroke.Right, CrescentStroke.Left, CrescentStroke.Twin }));
+        Assert.That(_shots.Skip(firstTwin).Select(s => s.Stroke), Is.EqualTo(new[]
+        {
+            CrescentStroke.Twin, CrescentStroke.TwinB, CrescentStroke.Twin, CrescentStroke.Right,
+        }));
+        Assert.That(_shots.Skip(firstTwin).Take(3).Select(s => s.Source), Is.All.EqualTo(CrescentSource.Trance));
+        var a = _shots[firstTwin];
+        var b = _shots[firstTwin + 1];
+        Assert.That(b.Damage, Is.EqualTo(a.Damage));
+        Assert.That(b.HalfWidth, Is.EqualTo(a.HalfWidth));
+        Assert.That(b.Speed, Is.EqualTo(a.Speed));
+        Assert.That(_animator.GetCurrentAnimatorStateInfo(0).normalizedTime, Is.GreaterThan(firstPhase));
+        if (dt < 0.25f / rate)
+            Assert.That(blended, Is.True);
+    }
+
+    [Test]
+    public void LateContact_ReplacesDrawWithoutRestartingIt()
+    {
+        _world.Enemies[0].Position = V3.UnitZ * 7.5f;
+        bool replaced = false;
+        float start = 0f;
+        _hub.Subscribe<CrescentStarted>(_ => start = _run.State.Time);
+        _hub.Subscribe<TranceStarted>(e => replaced = e.ReplacementStroke.HasValue);
+        for (int i = 0; i < 550 && _shots.Count < 6; i++)
+            Frame(0.01f);
+        Assert.That(replaced, Is.True);
+        Assert.That(_shots[5].Source, Is.EqualTo(CrescentSource.Trance));
+        Assert.That(_run.State.Time - start, Is.InRange(0.125f, 0.136f));
+    }
+
+    private void BeginDraw()
+    {
+        for (int i = 0; i < 250 && !_combat.Weapon.IsSwinging; i++)
+            Frame(0.01f);
+        Assert.That(_combat.Weapon.IsSwinging, Is.True);
+    }
+
+    [Test]
+    public void LostTarget_LowersTheDrawAndRetriesRightAtTheNewRate()
+    {
+        BeginDraw();
+        _world.Enemies[0].BehindCover = true;
+        _combat.Weapon.FireRate.Add(new Modifier(ModifierKind.Flat, 6f, this));
+        for (int i = 0; i < 60; i++)
+        {
+            Frame(0.01f);
+            Assert.That(_animator.GetFloat("Right Slash Time"), Is.LessThan(0.25f));
+        }
+        Assert.That(_shots, Is.Empty);
+        Assert.That(_animator.GetLayerWeight(_layer), Is.Zero);
+        _world.Enemies[0].BehindCover = false;
+        BeginDraw();
+        Assert.That(_combat.Weapon.SwingSeconds, Is.EqualTo(0.125f));
+        for (int i = 0; i < 20; i++)
+            Frame(0.01f);
+        Assert.That(_shots.Select(s => s.Stroke), Is.EqualTo(new[] { CrescentStroke.Right, CrescentStroke.Left }));
+    }
+
+    [Test]
+    public void PauseAndClear_FreezeThenDropSecondaryMotionAndPendingDraw()
+    {
+        BeginDraw();
+        for (int i = 0; i < 9; i++)
+            Frame(0.01f);
+        Assert.That(_animator.GetLayerWeight(_layer), Is.EqualTo(1f));
+        var hair = _bones["Ponytail2"].localRotation;
+        var sash = _bones["Longsash1"].localRotation;
+        var hand = _bones["hand.r"].localRotation;
+        _view.Step(0f);
+        _animator.Update(0f);
+        Assert.That(Quaternion.Angle(hair, _bones["Ponytail2"].localRotation), Is.LessThan(0.1f));
+        Assert.That(Quaternion.Angle(sash, _bones["Longsash1"].localRotation), Is.LessThan(0.1f));
+        Assert.That(Quaternion.Angle(hand, _bones["hand.r"].localRotation), Is.LessThan(0.1f));
+        _hub.Publish(new StageCleared(1, V3.Zero, default));
+        _view.Step(0.01f);
+        _animator.Update(0.01f);
+        Assert.That(_animator.GetLayerWeight(_layer), Is.Zero);
+        Assert.That(_shots, Is.Empty);
+    }
+}

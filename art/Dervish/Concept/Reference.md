@@ -1,6 +1,6 @@
 # Dervish concept references
 
-**Approved base appearance · 2026-12-20.** Use the high ponytail design on the left of the [original three-outfit lineup](Outfit-Lineup.png) for [Dervish](../../../Docs/Characters.md#38-dervish). The centre and right outfits are exploratory alternatives. Specialization looks are still open.
+**Approved base appearance · 2026-12-20.** Use the high ponytail design on the left of the [original three-outfit lineup](Outfit-Lineup.png) for [Dervish](../../../Docs/Characters.md#38-dervish). The centre and right outfits are exploratory alternatives. See the [approved Bladedancer appearance](#bladedancer) below.
 
 - [Front, profile and back](Dervish-Turnaround.png) shows the clothing and silhouette with empty hands. Use this sheet for the placement of the sash, headband, veil and ponytail.
 - [Combat views](Dervish-Gameplay-Views.png) shows the two fans in hand. The camera target comes from the 57° pitch in the [Run scene](../../../Assets/_Project/Scenes/Run.unity). These enlarged illustrations approximate the angle. Check silhouette and contrast at actual phone scale in Unity during implementation.
@@ -23,9 +23,29 @@
 
 **Approved blade count.** Model each base War Fan with seven silver blades, one central blade and three mirrored pairs. Follow this count wherever the illustrations differ. Keep the blades broad enough to read from the gameplay camera at phone scale.
 
-## Bladedancer appearance · draft
+<a id="bladedancer"></a>
 
-The [comparison](Bladedancer-Draft.png) shows the proposed specialization on the right. The silver diadem, layered armour and larger crescent fans are exploratory. Review the appearance with the owner immediately before [Bladedancer implementation](../../../Docs/Characters.md#391-bladedancer). The approved base turnaround remains the reference for Dervish.
+## Bladedancer appearance · approved 2026-12-21
+
+The owner approved the lighter design on the **right** of the [three-way comparison](Bladedancer-Comparison.png). Base Dervish stands on the left. The middle figure interprets the [original provisional draft](Bladedancer-Draft.png), retained for history. Its wide crown, paired shoulder and hip plates, skirt, pointed boots and oversized hooked fans would crowd the arm sweeps and obscure the narrow footwork. Keep the arms, moving legs and space around the body legible during [Bladedancer's faster combinations](../../../Docs/Characters.md#391-bladedancer).
+
+| Reference | What governs production |
+|---|---|
+| [Turnaround](Bladedancer-Turnaround.png) | Front, profile and rear clothing placement. Keep D13 anatomy, proportions, hair volume and joint positions. |
+| [Three-quarter comparison](Bladedancer-Three-Quarter.png) | Base on the left, approved look on the right. Use for overall balance with both fans held. |
+| [War Fan detail](Bladedancer-War-Fan.png) | Authoritative blade count, symmetry and finish for **both** hands. Ignore extra points and variations in blade colour on the full figures. The D13 prop determines dimensions and grip. |
+| [Overhead concepts](Bladedancer-Gameplay-Views.png) | Base, draft and approved design from left to right at approximately 57°. Use the silver hair cuff, single shoulder cap and contrasting blades as small-scale cues. |
+| [Scale comparison](Bladedancer-Scale.png) | Only the first column contains native D13 Unity crops from Jungle and Sunscar. The three generated studies are matched by approximate height in this pose (66 px at 720p, 99 px at 1080p). These sizes describe the captures, not runtime targets. |
+
+The concept sheets are ImageGen illustrations. For real camera, stride, threat rings and effects use the D13 [Jungle](../Review/D13-Jungle.png), [Sunscar](../Review/D13-Sunscar.png) and [eight-direction](../Review/D13-Stride.png) captures. Bladedancer still needs in-engine verification after separate production authorization.
+
+**Head and torso.** Preserve the face, brown eyes, skin tone, burgundy veil, high black ponytail and two wine ribbons. Frame the round slit sundial with a close silver diadem with two short swept vanes at each temple. A silver cuff encircles the ponytail root. Keep the charcoal sleeveless top and ivory diagonal sash with burgundy stepped trim. Fit one low two-layer silver cap to her anatomical left shoulder. Leave the right shoulder bare with a wine upper-arm band. Pair silver chevron bracers with dark leather and fingerless gloves.
+
+**Waist and legs.** Set the silver sundial in a diamond frame on the left hip of the wine wrap belt. Keep the short panels close to the thighs and the longer divided sash on the left hip with ivory stepped ends. Follow the existing tab, sash and ribbon chains. Keep loose tapered charcoal trousers, dark shin wraps, silver V-shaped cuffs and flat brown boots with the existing sole and ankle clearances.
+
+**Paired War Fans.** One shared, permanently open prop with mirrored grips. Preserve the pivot, radius, thickness envelope, seven tip positions and the two bevel paths per blade. Use one bright silver centre blade with a dark slit and three mirrored pairs of graphite blades with broad crescent silver bevels. Carry the pleated wine web, stepped ivory sundial arc and round pivot on both faces. Keep the curved accents inside the existing blade envelope. The physical count stays seven across all ranks. Fan of Blades, Razor Dance and Dancing Blades use separate energy effects.
+
+**Materials and motion.** Use the D13 opaque atlas palette, including wine `#721D33`, ivory `#FFE6C6`, charcoal `#352D34`, silver `#B9AEB0` and polished edges `#F7EEEB`. Concentrate silver on head, left shoulder, forearms, clasp, shin cuffs and cutting edges. Preserve the dark gaps between them. Keep physical surfaces free of cyan, glow, gold, violet and red-orange. Reserve the cyan rim for friendly effects. Reuse keyed secondary motion, shared opaque material and at most two skin influences per vertex. Compare against D13's 8,210 body triangles and two instances of one 834-triangle fan. Record actual costs and clipping checks under [B02](../../../Docs/plan/Dervish-Implementation.md#b02).
 
 ## ImageGen prompts
 

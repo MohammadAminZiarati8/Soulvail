@@ -1,13 +1,13 @@
 # Dervish and Bladedancer implementation plan
 
-**Approved plan · baseline main at `ee35c516` · 2026-12-20.** **D13 is the current gameplay baseline. B01 requires explicit owner approval after the D13 playtest.** The checkboxes below are the task list. Keep the IDs stable. Finish and playtest base Dervish before starting Bladedancer.
+**Approved plan · baseline main at `ee35c516` · 2026-12-20.** **The owner approved D13 as the final base gameplay baseline and approved B01. Stop until the owner explicitly authorizes B02 production.** The checkboxes below are the task list. Keep the IDs stable. Preserve the accepted base throughout specialization work.
 
 ## Scope and decisions
 
 - Follow [Characters §§3.8–3.9.1](../Characters.md#38-dervish), [progression and Continue](../Characters.md#5-tree-structure), [Core Combat §§2–6](../CoreCombat.md#24-acceleration-and-facing), [the visual brief](../../art/Dervish/Concept/Reference.md) and [the launch scope](../GameDesign.md#google-play-10). The owner has approved the base appearance, animations, effects and both skill tables. Dervish is a working display name. Keep the IDs stable if it changes.
 - **Owner decision in this planning session** — clear both Flow and remaining Trance charges at the end of each stage. Live arrival and Continue start equally empty. Within a stage, idle time, movement, damage, menus and pausing never drain them. **Every completed Trance returns to Right Slash**, including a Grand Finale.
 - Release roster position three belongs to Dervish. Keep the Oathbound melee test, existing heroes, hidden content, campaigns, early unlocks and saves intact. Dervish unlocks permanently by defeating the Buried King at stage 30 of The Sunscar. No price, extra condition or claim. Removing the existing Beastmaster purchase shortcut belongs to launch progression work.
-- Deliver only Bladedancer here. Reserve the two other path slots. Sandweaver and Windwalker await gameplay review of this build. No skills, ranks, art or fake purchases for either. **The owner must approve the specialization appearance immediately before its art begins** (B01 → B02).
+- Deliver only Bladedancer here. Reserve the two other path slots. Sandweaver and Windwalker await gameplay review of this build. No skills, ranks, art or fake purchases for either. **Appearance approval and permission to start production are separate decisions** (B01 → B02).
 - [Arena and Relics](../GameDesign.md#google-play-10) belong to 1.0. Keep run state scoped and modifiers removable by source. Defer their implementation, the wider UI rework, campaign recovery, tutorial, revive, audio production, monetization and economy tuning to their own workstreams. [Future proposals](../GameDesign.md#proposals-for-future-review) carry no dependencies here.
 
 ## What main actually does
@@ -26,7 +26,7 @@ Paths in code spans below are relative to [Assets/_Project](../../Assets/_Projec
 
 ## Execution order and shared contracts
 
-**Shortest route to play** — D01 proves one complete attack loop with collision in tests. D02–D03 make the level-1 kit work. D04 can start from the approved art before combat is ready. Model review comes before final rigging. D05b joins them in Boot for a real playable pass before the full tree or final animation polish. D06–D10 finish base combat, presentation and progression. D11 records the original base acceptance. D12 preserves the first refinement. D13 responds to the second playtest. Stop for owner review before B01–B07. Dependencies below indicate what must already work. Keep each change buildable.
+**Shortest route to play** — D01 proves one complete attack loop with collision in tests. D02–D03 make the level-1 kit work. D04 can start from the approved art before combat is ready. Model review comes before final rigging. D05b joins them in Boot for a real playable pass before the full tree or final animation polish. D06–D10 finish base combat, presentation and progression. D11 records the original base acceptance. D12 preserves the first refinement. D13 responds to the second playtest. The owner completed the D13 replay and B01 appearance review. B02 requires a separate go-ahead. Dependencies below indicate what must already work. Keep each change buildable.
 
 **30 tasks · 19 base and 11 specialization.** D05, D08, D09, B06 and B07 are group IDs. Each lettered checkbox is a separate task with its own tests. A group is complete when all its letters are checked. After the required project instructions, read the current checkbox, the shared contract and the relevant dependency results. Reuse earlier fixtures and captures. Run the full verification matrix at base acceptance, D12, D13 and final path acceptance.
 
@@ -263,7 +263,7 @@ Paths in code spans below are relative to [Assets/_Project](../../Assets/_Projec
 
 <a id="d13"></a>
 
-- [x] **D13 · Second Base Gameplay Refinement** — needs D12. Approved by the owner after playing D12. Stop for explicit gameplay approval before B01.
+- [x] **D13 · Second Base Gameplay Refinement** — needs D12. Approved by the owner after playing D12 and accepted after the D13 replay.
 
   **Owner feedback.** In actual play Dervish still looked slightly small. Strikes followed each other too quickly and the crescents passed too fast to appreciate each sweep. Keep her agile through mobile combat and light footwork. Give each release and impact time to read and leave room for Blade Mastery and Perfect Rhythm.
 
@@ -288,21 +288,33 @@ Paths in code spans below are relative to [Assets/_Project](../../Assets/_Projec
   | Moving Apex first Trance | 2.44 s | 2.84 s | 3.22 s |
   | Moving Apex Trance uptime | 31.3% | 40.9% | 36.3% |
 
-  Moving level 10 cleared the group in 9.38 s Manual and killed 8/10 with Crosswind held. Standing Auto left just 1.50 HP across the group. Moving Apex damage fell 9.1% from D12, with two Crosswind casts still contributing 141.60. Moving level 1 killed eight frogs and dealt 185 against Apex. The separate Glide trials avoided damage in 65/65 and 38/38 opening windows. Level 1 reached the 180 s limit with 35.52 HP and level 10 fell at 108.62 s. A separate constant-velocity test at 5, 8 and 10 m with lateral speeds of ±2, ±4 and ±6 m/s hit 18/18 at each historical rate/speed pair despite retargeting. Abrupt enemy turns can still evade a released wave. Keep the approved settings pending owner replay.
+  Moving level 10 cleared the group in 9.38 s Manual and killed 8/10 with Crosswind held. Standing Auto left just 1.50 HP across the group. Moving Apex damage fell 9.1% from D12, with two Crosswind casts still contributing 141.60. Moving level 1 killed eight frogs and dealt 185 against Apex. The separate Glide trials avoided damage in 65/65 and 38/38 opening windows. Level 1 reached the 180 s limit with 35.52 HP and level 10 fell at 108.62 s. A separate constant-velocity test at 5, 8 and 10 m with lateral speeds of ±2, ±4 and ±6 m/s hit 18/18 at each historical rate/speed pair despite retargeting. Abrupt enemy turns can still evade a released wave.
 
-  **Evidence · 1dbbcb12** — [Verification, run times and failing names](Dervish-D13-Verification.md). Unity 6000.3.23f1 on Windows. Focused EditMode 1,288/1,288 and PlayMode motion and capture 35/35. Full batch EditMode 8,818 total, 8,708 passed, 18 failed, 1 inconclusive, 91 ignored. All D12 results matched. Full live PlayMode 190 total, 155 passed, 35 failed, no inconclusive or skipped cases. All 35 failures predate D13. Both 30-stage assisted campaigns, checkpoints, repeated Continue and compatibility checks passed. No reproducible new regression. Physical Android checks remain open. **Stop for owner gameplay review. B01 is blocked until explicit approval of D13.**
+  **Evidence · 1dbbcb12** — [Verification, run times and failing names](Dervish-D13-Verification.md). Unity 6000.3.23f1 on Windows. Focused EditMode 1,288/1,288 and PlayMode motion and capture 35/35. Full batch EditMode 8,818 total, 8,708 passed, 18 failed, 1 inconclusive, 91 ignored. All D12 results matched. Full live PlayMode 190 total, 155 passed, 35 failed, no inconclusive or skipped cases. All 35 failures predate D13. Both 30-stage assisted campaigns, checkpoints, repeated Continue and compatibility checks passed. No reproducible new regression. Physical Android checks remain open.
+
+  **Owner acceptance · 2026-12-21.** After personally playing D13 the owner accepted gameplay, character size, movement, cadence and projectile speed as final for the base and authorized B01. Preserve Run scale 0.87, movement speed 3.1 m/s, 1.4 attacks/s, damage 10, range 12 m, projectile speed 12 m/s, Flow threshold 5 and three Trance shots before upgrades.
 
 ## Bladedancer
 
-- [ ] **B01 · Owner appearance approval** — needs completed D13 **and explicit owner go-ahead after replaying D13**. No production art in this task.
+- [x] **B01 · Owner appearance approval** — completed after the D13 replay. Concept art and documentation only.
 
-  Show the [provisional comparison](../../art/Dervish/Concept/Bladedancer-Draft.png) beside the D13 base as actually played, from the same camera at phone scale. Review the right-hand silhouette, headpiece, armour, cloth, fan scale and physical blade arrangement as one visual decision. The draft's larger fans could obscure warnings and clip the ponytail. Record the owner's chosen appearance here. **Wait for explicit approval immediately before B02.** Approval of this plan does not approve the draft.
+  **Owner decision · 2026-12-21.** The owner approved the lighter [right-hand design](../../art/Dervish/Concept/Bladedancer-Comparison.png) after reviewing it alongside base Dervish and the [historical draft](../../art/Dervish/Concept/Bladedancer-Draft.png). Keep the swept diadem, silver ponytail cuff, left shoulder cap, chevron bracers, left hip sash and flat boots. Use two D13-sized seven-blade fans with graphite faces, bright crescent bevels and a slotted silver centre blade. Preserve the open leg silhouette and visible ground around the feet.
 
-- [ ] **B02 · Approved specialization assets** — needs B01 approval. Keep D13's 0.87 root, socket scale, revised eight-direction footwork, controller, 1.4/s base timing and collision sizes. Verify that applying and restoring a look never scales the body twice or replaces the D13 clips. Preserve 0.66 Heroes framing, the 1.71072 m ground cycle and the 12 m/s wave alignment.
+  **Evidence · base 6dcc38a1.** Reviewed the [concept set](../../art/Dervish/Concept/Reference.md#bladedancer) and [720p and 1080p comparison](../../art/Dervish/Concept/Bladedancer-Scale.png) against D13 Jungle, Sunscar, stride and Heroes captures. Only the base has Unity evidence. B03–B07c retain six skills and twenty ranks, separate energy blades, reversible appearance, D13 timing and device checks. Full batch EditMode (Unity 6000.3.23f1, 16:54:25 UTC) matched all D13 case names, results and labels. Of 8,818 total, 8,708 passed, [18 failed, 1 inconclusive](Dervish-D13-Verification.md#batchedit) and 91 were ignored. No new PlayMode or device run for this documentation and art review. **Stop here. B02 requires separate explicit owner authorization.**
 
-  **Build** the approved variant from D04 sources, new `Data/Paths/BladedancerLook.asset`, shared materials and required prop or mesh variants. Reuse `Game/Authoring/PathLook.cs` and `Game/Views/PathLookView.cs`. It swaps skinned meshes and socket props. Its rigid mesh replacement is currently axe-specific. If the approved fans change, support a reversible fan mesh swap with the original grips and trail anchors. Check for duplicate props, material leaks and cyan tint baked into equipment.
+<a id="b02"></a>
 
-  **Prove** with new `BladedancerLookTests` using direct look application, restore and reapply. Compare idle, strafe, all strokes, spin, Glide, Barrier and death with base at identical angles. Defer real `PathChosen` wiring to B06a. No new gameplay modifiers from the appearance.
+- [ ] **B02 · Approved specialization assets** — B01 complete. **Await owner authorization before starting production.**
+
+  **References.** Follow the [approved visual brief](../../art/Dervish/Concept/Reference.md#bladedancer), [turnaround](../../art/Dervish/Concept/Bladedancer-Turnaround.png), [three-quarter comparison](../../art/Dervish/Concept/Bladedancer-Three-Quarter.png) and [overhead study](../../art/Dervish/Concept/Bladedancer-Gameplay-Views.png). The [fan detail](../../art/Dervish/Concept/Bladedancer-War-Fan.png) governs finish and blade count on both hands wherever illustrations differ. Use D13 geometry for proportions, grips and tip locations.
+
+  **Build** the variant from D04 Blender sources with the same Generic Rig_Medium hierarchy, bind poses, auxiliary bones and opaque atlas. Keep the 0.87 visual root, socket scale, camera, capsule, hitboxes, D13 clips, controller and masks. Preserve the 0.16632 m forward ankle spacing, 1.71072 m eight-direction gait cycle, 1.4/s base timing and 12 m/s wave alignment. Keep Heroes at 0.66. No gameplay modifiers or cloth simulation.
+
+  **Swap** through new `Data/Paths/BladedancerLook.asset`, `Game/Authoring/PathLook.cs` and `Game/Views/PathLookView.cs`. Reuse the skinned mesh swap. Extend rigid mesh restoration beyond axes for `WarFan.l` and `WarFan.r` under the original `handslot.l` and `handslot.r`. Share one replacement mesh. Preserve both transforms, bounds radius and both bevel paths on each of seven blades. [FanWind](../../Assets/_Project/Game/Views/FanWind.cs) caches the radius on construction and traces fixed tip angles. Check glints and trails before and after each swap. Keep existing axe behaviour intact.
+
+  **Prove** with new `BladedancerLookTests` using direct apply, restore and reapply. Verify original meshes and materials return, with no duplicate props, material leaks, extra scaling, clip replacement or baked cyan. Defer real `PathChosen` wiring to B06a. Compare to D13 in all four Heroes rotations and at 57° over both terrains at 720p and 1080p. Record triangle, material and draw counts against base. Leave device performance for B07b.
+
+  **Inspect clearance** in both idles, all eight bearings and reversals. Check hair, ribbons and diadem against both fans in Right and Left Slash, Twin A/B and Trance opening. Check shoulder and wrist clearance through Crosswind, flinch and the full Grand Finale spin. Inspect sash, boots, grounded shadow and trails during turning Wind Glide and landing. Check Barrier, forward wave and enemy warning visibility. Inspect kneeling, fan contact and left-side death hold with both fans still gripped.
 
 - [ ] **B03 · Blade Mastery, Razor Dance and Perfect Rhythm** — needs B02 and the base combat pipeline.
 
@@ -415,4 +427,4 @@ Use the task checkboxes above as the only progress ledger for this plan. In the 
 | Visual and platform risk | Wide fans, the full turn and overlapping white cuts can conceal threats. Prioritize readable warnings, ground shadow and precise protection cues. Review the final path effects at phone scale before polishing. A successful Editor run cannot establish Android thermal or touch performance. |
 | Other launch work | Supply stable attack, cast, damage, death and landing events for sound and optional haptics, and expose moving-fire rules to future tutorial copy. Keep the standard health, revive and run-end hooks available. Arena must later isolate Continue. Relic effects need their own owner review. Final display naming remains open. |
 
-**Remaining visual approvals.** D04 requires owner approval of the modeled base hero before final rigging. B01 separately covers Bladedancer’s appearance.
+**Visual approvals.** D04 base model and B01 Bladedancer appearance are approved. B02 production remains on hold until the owner explicitly authorizes it.

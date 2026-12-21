@@ -395,7 +395,7 @@ Sandweaver's magic belongs to the hero and works in every place. Sunscar weather
 
 #### 3.9.1 Bladedancer
 
-**Appearance · draft.** The [comparison image](../art/Dervish/Concept/Bladedancer-Draft.png) shows base Dervish on the left and the proposed Bladedancer on the right. Keep the specialization appearance provisional until the owner reviews it immediately before Bladedancer implementation begins.
+**Approved appearance · 2026-12-21.** The [right-hand design](../art/Dervish/Concept/Bladedancer-Three-Quarter.png) keeps Dervish's veil, high ponytail, ivory sash and light footwork. A swept silver diadem and hair cuff, single left shoulder guard and paired chevron bracers frame the moving arms. Both [War Fans](../art/Dervish/Concept/Bladedancer-War-Fan.png) keep D13 dimensions and seven tips. One silver centre blade sits between three mirrored pairs of graphite blades with silver edges. See the [approved visual brief](../art/Dervish/Concept/Reference.md#bladedancer). Physical blade count stays independent of skill ranks and summoned blades.
 
 **Approved skills · 2026-12-20.** Six skills, twenty cumulative ranks. Blade counts below are starting points for playtesting. Tune damage, timing, hit limits, stack limits and Auto thresholds in play.
 
@@ -473,4 +473,4 @@ Show skills, specialization paths and the unlock condition for each hero, includ
 
 ## 8. Open questions
 
-The [Dervish](#38-dervish) still needs a final name, skills and ranks for [Sandweaver and Windwalker](#39-dervish-paths--levels-11-to-30), and specialization appearances and effects. The [base combat effects](#383-combat-effects) are approved. Review the three exclusive Relics for each hero together with the universal set before implementing the [Relic system](GameDesign.md#143-relics).
+The [Dervish](#38-dervish) still needs a final name, skills, ranks and appearances for [Sandweaver and Windwalker](#39-dervish-paths--levels-11-to-30), and specialization effects. The [base combat effects](#383-combat-effects) and [Bladedancer appearance](#391-bladedancer) are approved. Review the three exclusive Relics for each hero together with the universal set before implementing the [Relic system](GameDesign.md#143-relics).

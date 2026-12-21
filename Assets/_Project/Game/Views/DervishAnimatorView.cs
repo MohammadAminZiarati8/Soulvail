@@ -19,6 +19,9 @@ namespace Soulvail.Game.Views
         public const string DeathLayer = "Death";
         private const float FlinchSeconds = 15f / 60f;
         private const float DeathSeconds = 108f / 60f;
+        private const float HoldSeconds = 0.25f;
+        public float DeathAge => _deathAge;
+        public bool PresentingDeath => _dead && _deathAge < DeathSeconds + HoldSeconds;
         private const float LandingSeconds = 9f / 60f;
         private const float CastRelease = 22f / 30f;
         // Frame 15 of each 60-frame take passes through the middle of the sweep.
@@ -208,6 +211,7 @@ namespace Soulvail.Game.Views
         private void ResetPose()
         {
             _dead = false;
+            _deathAge = 0f;
             _flinchAge = FlinchSeconds;
             transform.localRotation = Quaternion.identity;
             _animator.SetLayerWeight(_flinch, 0f);
@@ -348,7 +352,10 @@ namespace Soulvail.Game.Views
         private void StepDeath(float dt)
         {
             if (_deathAge >= DeathSeconds)
+            {
+                _deathAge = Mathf.Min(DeathSeconds + HoldSeconds, _deathAge + dt);
                 return;
+            }
 
             float previous = _deathAge;
             _deathAge = Mathf.Min(DeathSeconds, _deathAge + dt);

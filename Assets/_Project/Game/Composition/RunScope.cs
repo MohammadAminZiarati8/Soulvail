@@ -219,6 +219,7 @@ namespace Soulvail.Game.Composition
         [SerializeField] private GameObject _petGlobPrefab;
         [SerializeField] private HawkView _hawkPrefab;
         [SerializeField] private AxeView _axePrefab;
+        [SerializeField] private DervishEffectsView _dervishEffectsPrefab;
         [SerializeField] private RescueRingView _rescueRingPrefab;
         [SerializeField] private SpriteRenderer _markGlyphPrefab;
         [SerializeField] private HallOfMirrorsView _hallRingPrefab;
@@ -1331,8 +1332,12 @@ namespace Soulvail.Game.Composition
             if (weapon.Kind == WeaponKind.CrescentWave)
             {
                 var session = container.Resolve<IRunSession>();
-                gameObject.AddComponent<CrescentWaveViews>().Construct(session, look.Crescent,
-                    CrescentWaveSystem.CapacityFor(weapon));
+                int capacity = CrescentWaveSystem.CapacityFor(weapon);
+                gameObject.AddComponent<CrescentWaveViews>().Construct(session, look.Crescent, capacity);
+                var wind = Instantiate(_dervishEffectsPrefab, transform, false);
+                wind.Construct(session, container.Resolve<DomainEventHub>(), _playerView,
+                    container.Resolve<EnemyViews>(), _camera, _coverLayer, capacity);
+                _runEndPresenter.BindFall(body.GetComponent<DervishAnimatorView>());
             }
 
             if (body.TryGetComponent<BeastmasterAnimatorView>(out var beastmaster))

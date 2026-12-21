@@ -41,4 +41,4 @@ MeshRenderer:
   m_ReflectionProbeUsage: 0
   m_RenderingLayerMask: 1
   m_Materials:
-  - {fileID: 2100000, guid: 8c98b626af6463147882735e2c1c412a, type: 2}
+  - {fileID: 2100000, guid: 8a4752f3c5ac4ae1a6b9976f56dacbee, type: 2}

@@ -6,6 +6,7 @@ using Soulvail.Core.Ports;
 using Soulvail.Game.Adapters;
 using Soulvail.Game.Composition;
 using Soulvail.Game.Controls;
+using Soulvail.Game.Views;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -267,6 +268,19 @@ namespace Soulvail.Game.Presentation
         /// come back from a death.
         /// </remarks>
         private bool _leaving;
+        private DervishAnimatorView _fall;
+        private bool _waitingForPose;
+
+        internal void BindFall(DervishAnimatorView fall) => _fall = fall;
+
+        private void LateUpdate()
+        {
+            if (_waitingForPose && (_fall == null || !_fall.PresentingDeath))
+            {
+                _waitingForPose = false;
+                Show();
+            }
+        }
 
         /// <summary>Canvas units to the dp when set above 0, else read from the screen (UI-08e).</summary>
         private float _pxPerDpOverride;
@@ -448,6 +462,15 @@ namespace Soulvail.Game.Presentation
                 _return.interactable = true;
             }
 
+            // Payout and checkpoint retirement stay synchronous. Cover input immediately,
+            // but keep the centred results panel off the falling hero until the pose settles.
+            _waitingForPose = _fall != null && _fall.PresentingDeath;
+            if (_waitingForPose)
+            {
+                _root.blocksRaycasts = true;
+                _root.interactable = false;
+                return;
+            }
             Show();
         }
 

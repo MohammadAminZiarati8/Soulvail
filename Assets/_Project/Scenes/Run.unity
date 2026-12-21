@@ -997,6 +997,7 @@ MonoBehaviour:
   _howlPulsePrefab: {fileID: 4588413256516038720, guid: 79aba92814b3b8e438b6e4f6973a4139, type: 3}
   _petGlobPrefab: {fileID: 6267037587791837781, guid: d77fb6b1161f0524ea898c70bd7f61df, type: 3}
   _hawkPrefab: {fileID: 2468470314381489920, guid: 9c4c4d1ba07e3614fa6e727752115aac, type: 3}
+  _dervishEffectsPrefab: {fileID: 11400000, guid: ff1f5c6b1b7540db930fc168477d6144, type: 3}
   _axePrefab: {fileID: 216999579305513603, guid: 5650f5d006d9be74b9bd7f8d12a4d4f1, type: 3}
   _rescueRingPrefab: {fileID: 11400000, guid: 4917564711fd4da29bd87e271e0a4747, type: 3}
   _markGlyphPrefab: {fileID: 4593902581434423630, guid: d1e3a0485f76d7946bb92ca0eafa818f, type: 3}

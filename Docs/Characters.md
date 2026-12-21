@@ -259,11 +259,13 @@ Defeating the Buried King in stage 30 unlocks her permanently.
 
 **Approved base appearance · 2026-12-20.** Use the [front, side and back views](../art/Dervish/Concept/Dervish-Turnaround.png) for the high black ponytail with burgundy ribbons, ivory headband, burgundy face veil, diagonal ivory sash, charcoal trousers and wrapped waist. Silver sundial discs on the forehead and belt echo The Sunscar. Keep cyan off the base outfit and physical fans.
 
+Use the D12 body scale of 0.792 for the hero, clothing and both socket props in Run. Keep the capsule, wave geometry and camera unchanged. Frame the full body separately on the Heroes pedestal.
+
 The [combat views](../art/Dervish/Concept/Dervish-Gameplay-Views.png) show the silhouette with both fans open from above. Each [base War Fan](../art/Dervish/Concept/Reference.md) has seven silver blades arranged symmetrically around a burgundy centre with an ivory sundial arc. One blade sits in the middle with three on each side. The blade count is purely visual and has no effect on attacks. See [Game Design §16.4](GameDesign.md#164-color-language-p1) for combat colours.
 
 **Weapon — War Fans.** She wields a pair of bladed metal fans, one in each hand. Both fans stay fully open at all times. They remain in her hands as she sends [silver-white crescent waves](#383-combat-effects) toward the automatically selected target.
 
-**Basic attack — Crescent Dance.** The attack repeats automatically in three beats.
+**Basic attack — Crescent Dance.** The [D12 baseline](plan/Dervish-Implementation.md#d06d12--finished-base-kit) is 10 damage at 1.6 attacks per second, moving or stationary. Each 625 ms stroke releases at 25% (156.25 ms before frame rounding). Crosswind suspends the pending stroke for 375 ms. The attack repeats automatically in three beats.
 
 1. **Right Slash.** The right fan releases a crescent wave.
 2. **Left Slash.** The left fan mirrors the first stroke with the same damage and wave speed.
@@ -275,7 +277,7 @@ The waves have medium-to-long range and travel more slowly than Ranger arrows. A
 
 **Signature — Flow.** Dervish has Flow from level 1. Each basic attack that hits at least one enemy builds Flow once, regardless of how many enemies the wave hits. Misses grant nothing. Movement, elapsed time and taking damage never reduce Flow. Skills grant Flow only when an upgrade explicitly allows it. Flow requires no button or skill point. Its passive upgrades are part of the base tree.
 
-**Trance.** Full Flow automatically triggers Trance. For a set number of basic attacks, every strike becomes Twin Slash at the usual attack cadence. Each wave fired consumes one charge, even if it misses. Time spent without firing consumes no charges. Dervish cannot build Flow during Trance. Firing the last Twin Slash ends Trance and lets her build Flow again. The next basic attack always starts a fresh combo with Right Slash, regardless of the previous combo step or whether Grand Finale triggered. Tune the Flow threshold and Trance attack count in playtests.
+**Trance.** Full Flow automatically triggers Trance. For a set number of basic attacks, every strike becomes Twin Slash at the usual attack cadence. Each wave fired consumes one charge, even if it misses. Time spent without firing consumes no charges. Dervish cannot build Flow during Trance. Firing the last Twin Slash ends Trance and lets her build Flow again. The next basic attack always starts a fresh combo with Right Slash, regardless of the previous combo step or whether Grand Finale triggered. Five successful basics grant three Trance attacks before upgrades.
 
 **Movement skill — Wind Glide.** Tap the movement button or press Space. Dervish spreads both fans and glides just above the ground at high speed. Steer freely throughout the glide. She can pass through enemies, while walls and cover stay solid. Only the opening of the glide grants invulnerability. Crescent Dance continues throughout, with the usual combo, Flow and Trance rules. See [Core Combat §5](CoreCombat.md#5-movement-skill).
 
@@ -299,8 +301,8 @@ Dervish has three base skills with three cumulative ranks each. Crosswind is act
 |---|---|
 | Peaceful Idle | When stationary with no enemy in range, hold the open fans low at the sides. Breathe slowly and shift weight gently. |
 | Combat Idle | When stationary with an enemy in range, soften the knees and raise one fan near the face. Keep the other at the side. Use this stance between attacks without delaying a strike. |
-| Running outside combat | Lean slightly forward with light, quick steps. Carry the open fans low on either side, angled back. Let the ponytail and sash tails follow changes in speed and direction. |
-| Moving in combat | Raise the fans as Dervish acquires a target. Turn her upper body smoothly toward the target while her feet follow the stick, including lateral steps and retreats. Changing direction preserves the attack rhythm. |
+| Running outside combat | Use the D12 gait with a soft knee, small hip lift and counter-rotating shoulders. Keep forward ankle tracks about 16.6 cm apart, with 85.5 cm steps at 3.1 m/s. Carry the open fans low on either side, angled back. Let the ponytail and sash tails follow changes in speed and direction. |
+| Moving in combat | Keep the lateral shuffle, diagonals and reversed retreat in phase. Raise the fans as Dervish acquires a target. Turn her upper body smoothly toward the target while her feet follow the stick, including lateral steps and retreats. Changing direction preserves the attack rhythm. |
 | Right Slash | Draw the right fan back with a slight turn of the shoulders. Sweep horizontally from right to left, releasing the wave at mid-stroke as the left hand prepares. |
 | Left Slash | Mirror the first stroke from left to right. Release at mid-stroke and carry both arms into the opening of Twin Slash. |
 | Twin Slash A | Spread both arms and sweep both fans forward from outside to inside. Use this stroke for the third beat of the normal combo and the first attack of Trance. |

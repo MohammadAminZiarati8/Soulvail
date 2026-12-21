@@ -5,6 +5,8 @@
 - [Front, profile and back](Dervish-Turnaround.png) shows the clothing and silhouette with empty hands. Use this sheet for the placement of the sash, headband, veil and ponytail.
 - [Combat views](Dervish-Gameplay-Views.png) shows the two fans in hand. The camera target comes from the 57° pitch in the [Run scene](../../../Assets/_Project/Scenes/Run.unity). These enlarged illustrations approximate the angle. Check silhouette and contrast at actual phone scale in Unity during implementation.
 
+**D12 in-game scale.** Use 0.792 on the visible root, including both open fans. Keep the mesh in rig units. [Model studies](../../../Tools/Blender/dervish.py) use the same scale. Regenerate the narrower running stance, shorter steps and Glide take from [dervish_actions.py](../../../Tools/Blender/dervish_actions.py). Keep the 2.16 rig-unit stride in sync with [DervishAnimatorView](../../../Assets/_Project/Game/Views/DervishAnimatorView.cs). The original concept sheets describe costume and proportions.
+
 **Palette and props.** Use pomegranate burgundy, ivory, charcoal and silver. Keep cyan off the base outfit and the two physical War Fans. Each fan is a separate prop with silver blades, a burgundy centre and an ivory sundial arc. Both stay fully open. The [movement poses](../../../Docs/Characters.md#382-animation-plan) change how Dervish carries them. [Combat colours](../../../Docs/GameDesign.md#164-color-language-p1) still apply to health and friendly effects.
 
 **Magic.** Use silver-white with a narrow cyan rim for [Dervish's combat effects](../../../Docs/Characters.md#383-combat-effects). Keep this rim separate from the metal fan blades.

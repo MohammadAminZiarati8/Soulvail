@@ -129,7 +129,8 @@ namespace Soulvail.Game.Presentation
                 animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                 if (look.Crescent != null)
                 {
-                    // Sample the controller's relaxed grip before the first preview render.
+                    // Keep the full silhouette inside the original Heroes pedestal framing.
+                    Body.transform.localScale = Vector3.one * 0.66f;
                     animator.Update(0f);
                 }
             }

@@ -24,7 +24,7 @@ import dervish
 MOVES = dervish.ADVENTURERS.parent / 'Animations/Rig_Medium'
 OUT = dervish.ROOT / 'Assets/_Project/Animation/Clips/A_Dervish.fbx'
 FPS = 60
-STRIDE = 2.8  # metres per cycle before the prefab's 0.66 scale
+STRIDE = 2.16  # 1.71072 m per cycle at the D12 prefab scale
 UP = Vector((0, 1, 0))
 FORWARD = Vector((0, 0, 1))
 SIDES = (('.l', 1), ('.r', -1))
@@ -156,36 +156,35 @@ class Pose:
         # cardinal poses alone pushes the planted boot below the floor.
         lateral, forward = DIRECTIONS[name]
         line = Vector((lateral, 0, forward)).normalized()
-        self.shift = Vector((.025*cos(phase), -.114-.039*cos(2*phase), 0))
+        # Transfer weight over the supporting leg, yielding at the knee.
+        self.shift = Vector((.020*cos(phase-.16), -.083-.023*cos(2*phase-.20), 0))
+        # A chasse closes and opens on each half beat. Keep the two boots
+        # on separate tracks even where a diagonal blends into a strafe.
+        half = (phase/tau) % .5
+        sideways = STRIDE*(.5*smooth(.093, .407, half) - half)*line.x
         for side, s in SIDES:
             t = ((phase/tau + (0 if s == 1 else .5) + .5) % 1) - .5
-            free = smooth(.108, .252, abs(t))
-            # Remove slip during support. Keep the KayKit swing and toe
-            # roll, compressing its reach to suit the longer legs.
-            base = Vector((s*.18, .1452, -.01-s*line.x*.133))
-            if forward:
-                ankle, rotation = samples[RUN][forward*frame][side]
-                travel = ankle.z*.51*forward
-                lift = ankle.y
+            # Match ground speed through support. Ease into the recovery
+            # arc with the original toe roll and a lighter heel lift.
+            free = smooth(.093, .295, abs(t))
+            ankle, rotation = samples[RUN][forward*frame][side]
             if lateral:
                 foot, tilt = samples[LEFT if lateral > 0 else RIGHT][frame][side]
-                reach = (foot.x - s*.17)*lateral*.47
-                if forward:
-                    lift = (lift+foot.y)*.5
-                    travel = (travel+reach)*.5
-                    rotation = rotation.slerp(tilt, .5)
-                else:
-                    lift, travel, rotation = foot.y, reach, tilt
-            distance = -STRIDE*t*(1-free) + travel*free
-            height = (.43*max(0, lift-.145) + .032)*free
-            roll = .60-.25*abs(line.x)
-            self.leg(side, base + line*distance + UP*height, Quaternion().slerp(rotation, roll*free))
+                ankle = ankle.lerp(foot, abs(line.x))
+                rotation = rotation.slerp(tilt, abs(line.x))
+            reach = -STRIDE*t*(1-free) - .30*sin(t*tau)*free
+            spread = .105 + .055*free*abs(line.x)
+            lift = (.046 + .25*max(0, ankle.y-.145))*free
+            # Allow the sole to settle through compression and blends between bearings.
+            goal = Vector((s*spread + sideways, .151 + lift, -.01 + line.z*reach - s*line.x*.065))
+            roll = .41-.19*abs(line.x)
+            self.leg(side, goal, Quaternion().slerp(rotation, roll*free))
 
     def torso(self, phase, guard, running):
         breath = sin(phase)
-        lean = 9 if running else 3*guard
+        lean = 6 if running else 3*guard
         spine = pitch(lean + 1.8*breath)
-        chest = spine @ turn(UP, -12*guard + (4 if running else 2)*cos(phase))
+        chest = spine @ turn(UP, -12*guard + (5*sin(phase-.18) if running else 2*cos(phase)))
         self.rotation.update(spine=spine, chest=chest, head=pitch(1.2*breath+guard*3))
         for side, s in SIDES:
             # Relax the elbows below the belt on the run, trailing the
@@ -217,14 +216,14 @@ class Pose:
 
     def glide(self, name, t):
         # Four samples in aim space. Bend into the push, float 25 cm above
-        # standing height at 0.66 scale, then absorb the landing on both knees.
+        # standing height at 0.792 scale, then absorb the landing on both knees.
         x, z = GLIDES[name]
         travel = Vector((x, 0, z))
         bank = Vector((z, 0, -x))
         dip = smooth(0, .10, t) - smooth(.10, .25, t)
         air = smooth(.10, .34, t) - smooth(.70, .92, t)
         land = smooth(.78, .95, t)
-        self.shift = UP*(-.04 - .12*dip + .37*air - .11*land)
+        self.shift = UP*(-.04 - .12*dip + .31*air - .11*land)
         for side, s in SIDES:
             tuck = .5 if s == 1 else 1
             ankle = Vector((s*.214, .1452, -.06*s))

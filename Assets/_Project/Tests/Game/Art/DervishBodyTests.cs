@@ -210,6 +210,7 @@ public sealed class DervishBodyTests
     public void Prefab_StandsOnFloorWithinHeroHeightAndCullingBounds()
     {
         GameObject hero = Keep(Object.Instantiate(Asset(Prefab)));
+        Assert.That(hero.transform.localScale, Is.EqualTo(Vector3.one * 0.792f));
         float scale = hero.transform.localScale.y;
         hero.transform.localScale = Vector3.one;
         var skin = hero.GetComponentInChildren<SkinnedMeshRenderer>();
@@ -217,7 +218,7 @@ public sealed class DervishBodyTests
         skin.BakeMesh(baked);
         Vector3[] points = baked.vertices.Select(skin.transform.TransformPoint).ToArray();
         Assert.That(points.Min(p => p.y), Is.EqualTo(0f).Within(0.003f));
-        Assert.That(points.Max(p => p.y) * scale, Is.InRange(1.50f, 1.61f));
+        Assert.That(points.Max(p => p.y) * scale, Is.InRange(1.80f, 1.932f));
         Assert.That(points.All(skin.bounds.Contains), Is.True);
         foreach (string side in new[] { ".l", ".r" })
         {

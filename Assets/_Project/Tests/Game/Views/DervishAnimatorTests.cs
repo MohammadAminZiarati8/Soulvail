@@ -223,16 +223,64 @@ public sealed class DervishAnimatorTests
         // Measure the actual controller, including reverse playback and the upper layer.
         // Over the middle of support the ankle stays level and cancels capsule travel.
         float cycle = _animator.GetCurrentAnimatorStateInfo(0).length;
+        Assert.That(cycle * Speed, Is.EqualTo(1.71072f).Within(0.001f));
         foreach (string side in new[] { ".l", ".r" })
         {
             Transform foot = Bone("foot" + side);
             _animator.Play("Base Layer.Locomotion", 0, side == ".l" ? 0.95f : 0.45f);
             _animator.Update(0f);
             Vector3 start = foot.position;
-            Assert.That(start.y - _player.transform.position.y, Is.EqualTo(0.096f).Within(0.003f));
+            Assert.That(start.y - _player.transform.position.y, Is.EqualTo(0.1196f).Within(0.002f));
             float dt = cycle * 0.1f;
             Advance(dt);
             Assert.That((foot.position - start + velocity * dt).magnitude, Is.LessThan(0.006f), side);
+        }
+    }
+
+    [Test]
+    public void Running_BootsStaySeparateAndClearTheFloorThroughTurns()
+    {
+        Transform left = Bone("foot.l");
+        Transform right = Bone("foot.r");
+        var skin = _view.GetComponentInChildren<SkinnedMeshRenderer>();
+        var bones = skin.bones;
+        var weights = skin.sharedMesh.boneWeights;
+        int[] boots = Enumerable.Range(0, weights.Length)
+            .Where(i => bones[weights[i].boneIndex0].name.StartsWith("foot.") ||
+                bones[weights[i].boneIndex0].name.StartsWith("toes.")).ToArray();
+        int[] leftBoot = boots.Where(i => bones[weights[i].boneIndex0].name.EndsWith(".l")).ToArray();
+        int[] rightBoot = boots.Except(leftBoot).ToArray();
+        var mesh = new Mesh();
+        float floor = float.MaxValue;
+        float gap = float.MaxValue;
+        try
+        {
+            // One cycle on each bearing, then turn at the motor's 720 degrees/s limit.
+            for (int i = 0; i < 8 * 36 + 60; i++)
+            {
+                bool turning = i >= 8 * 36;
+                float angle = turning ? (i - 8 * 36) * 12f : i / 36 * 45f;
+                Move(Quaternion.Euler(0, angle, 0) * Vector3.forward * Speed, Vector3.forward);
+                Advance(turning ? 1f / 60f : 1.71072f / Speed / 36f);
+                if (i < 36)
+                    Assert.That(right.position.x - left.position.x, Is.EqualTo(0.16632f).Within(0.003f));
+
+                skin.BakeMesh(mesh, false);
+                Vector3[] points = mesh.vertices;
+                foreach (int j in boots)
+                {
+                    points[j] = skin.transform.TransformPoint(points[j]) - _player.Position;
+                    floor = Mathf.Min(floor, points[j].y);
+                }
+                gap = Mathf.Min(gap, rightBoot.Min(j => points[j].x) - leftBoot.Max(j => points[j].x));
+            }
+            TestContext.WriteLine($"Minimum sole height {floor:F5} m, boot gap {gap:F5} m");
+            Assert.That(floor, Is.GreaterThanOrEqualTo(0f));
+            Assert.That(gap, Is.Positive);
+        }
+        finally
+        {
+            Object.DestroyImmediate(mesh);
         }
     }
 
@@ -244,8 +292,8 @@ public sealed class DervishAnimatorTests
         Transform right = Bone("handslot.r");
         float standing = hips.position.y;
         Vector3 chest = Bone("chest").position;
-        Assert.That(left.position.y, Is.LessThan(0.82f));
-        Assert.That(right.position.y, Is.LessThan(0.82f));
+        Assert.That(left.position.y, Is.LessThan(0.984f));
+        Assert.That(right.position.y, Is.LessThan(0.984f));
         Advance(0.8f);
         Assert.That(Mathf.Abs(hips.position.x), Is.GreaterThan(0.015f));
         Assert.That(Vector3.Distance(Bone("chest").position, chest), Is.GreaterThan(0.01f));
@@ -257,7 +305,7 @@ public sealed class DervishAnimatorTests
         Assert.That(left.position.y, Is.LessThan(right.position.y - 0.2f));
         Target(-1);
         Advance(0.3f);
-        Assert.That(right.position.y, Is.LessThan(0.82f));
+        Assert.That(right.position.y, Is.LessThan(0.984f));
     }
 
     [Test]
@@ -317,7 +365,7 @@ public sealed class DervishAnimatorTests
                 Assert.That(Vector3.Distance(fans[hand].position, slots[hand].position), Is.LessThan(0.001f));
                 Vector2 projected = camera * (fans[hand].position - origin);
                 if (i > 0)
-                    Assert.That(Vector2.Distance(projected, previous[hand]), Is.LessThan(0.17f), $"frame {i}");
+                    Assert.That(Vector2.Distance(projected, previous[hand]), Is.LessThan(0.204f), $"frame {i}");
                 previous[hand] = projected;
             }
         }

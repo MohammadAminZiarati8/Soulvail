@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'Builds' / 'D04'
 ADVENTURERS = ROOT / 'Assets/ThirdParty/KayKit/Adventurers'
 UNIT = 0.0025
-SCALE = 0.66
+SCALE = 0.792  # Unity body root, including both socket props
 PALETTE = {
     'skin': 'AE694A', 'cheek': '91442C', 'ear': '743721',
     'hair': '201A20', 'lock': '30262C', 'black': '160F15',

@@ -14,6 +14,7 @@ namespace Soulvail.Tests.Core.Combat;
 
 public sealed class DervishAllocationTests
 {
+    [TestCase(1.6f, 8f)]
     [TestCase(2f, 8f)]
     [TestCase(20f, 2.5f)]
     public void MovingRankedKitRecyclesDuringRepeatedCastsAndLandings(float rate, float cooldown)

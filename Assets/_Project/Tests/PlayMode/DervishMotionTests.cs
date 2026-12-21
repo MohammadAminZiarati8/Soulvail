@@ -27,6 +27,9 @@ namespace Soulvail.Tests.PlayMode;
 [PostBuildCleanup(typeof(SaveShelter))]
 public sealed class DervishMotionTests
 {
+    private const float BaseRate = 1.6f;
+    private const float Period = 1f / BaseRate;
+    private const float Draw = Period * 0.25f;
     private readonly ContentId _hero = new("character.dervish");
     private readonly List<CrescentWave> _shots = new();
     private DomainEventHub _hub;
@@ -159,9 +162,9 @@ public sealed class DervishMotionTests
         Assert.That(_shots.Count, Is.EqualTo(releases));
         float last = _run.State.Time;
         _world.MoveInput = V2.UnitX;
-        for (int i = 0; i < 44; i++)
+        for (int i = 0; i < 55; i++)
         {
-            if (glide && i == (protectedOpening ? 40 : 22))
+            if (glide && i == (protectedOpening ? 51 : 33))
                 _run.MovementSkill();
             Frame(0.01f);
         }
@@ -213,7 +216,7 @@ public sealed class DervishMotionTests
             else if (released == 0f)
                 released = _run.State.Time;
         }
-        Assert.That(released - last, Is.EqualTo(0.5f).Within(0.011f));
+        Assert.That(released - last, Is.EqualTo(Period).Within(0.011f));
         Assert.That(_shots[releases].Stroke, Is.EqualTo(glide ? CrescentStroke.Twin : CrescentStroke.Left));
         Assert.That(_run.State.TranceRemaining, Is.EqualTo(glide ? charges - 1 : 0));
     }
@@ -268,24 +271,24 @@ public sealed class DervishMotionTests
             }
             if (i == 70)
             {
-                Assert.That(Height("lowerleg.l"), Is.LessThan(0.13f));
-                Assert.That(Height("lowerleg.r"), Is.LessThan(0.13f));
+                Assert.That(Height("lowerleg.l"), Is.LessThan(0.156f));
+                Assert.That(Height("lowerleg.r"), Is.LessThan(0.156f));
                 Assert.That(Height("head"), Is.GreaterThan(0.75f));
             }
             if (i == 100)
-                Assert.That(Height("head"), Is.InRange(0.5f, 0.6f));
+                Assert.That(Height("head"), Is.InRange(0.6f, 0.72f));
         }
         Assert.That(_run.IsRunning, Is.False);
         Assert.That(_shots.Count, Is.EqualTo(5));
         Assert.That(_run.State.TranceRemaining, Is.Zero);
         Assert.That(_run.State.InFlightCrescents.Length, Is.Zero);
-        Assert.That(Height("head"), Is.LessThan(0.2f));
+        Assert.That(Height("head"), Is.LessThan(0.24f));
         Assert.That(Mathf.Abs(_player.transform.InverseTransformPoint(_bones["head"].position).x), Is.GreaterThan(0.6f));
         foreach (string side in new[] { ".l", ".r" })
         {
             var fan = _bones["WarFan" + side];
             Assert.That(fan.parent, Is.EqualTo(_bones["handslot" + side]));
-            Assert.That(Height(fan.name), Is.InRange(0.03f, 0.08f));
+            Assert.That(Height(fan.name), Is.InRange(0.036f, 0.096f));
         }
         var final = _bones.ToDictionary(p => p.Key, p => p.Value.position);
         Frame(2f);
@@ -297,9 +300,9 @@ public sealed class DervishMotionTests
     public void TakeoffFlightAndLanding_EachReleaseOverSteerableLegs()
     {
         BeginDraw();
-        _combat.Weapon.FireRate.Add(new Modifier(ModifierKind.Flat, 3f, this));
+        _combat.Weapon.FireRate.Add(new Modifier(ModifierKind.Flat, 5f - BaseRate, this));
         // Start on a fresh five-per-second beat after the original swing.
-        for (int i = 0; i < 50; i++)
+        for (int i = 0; i < 62; i++)
             Frame(0.01f);
         int first = _shots.Count;
         var phases = new List<float>();
@@ -407,7 +410,7 @@ public sealed class DervishMotionTests
             Frame(0.01f);
         Assert.That(_animator.GetLayerWeight(layer), Is.Zero);
         Assert.That(_shots.Single().Stroke, Is.EqualTo(CrescentStroke.Right));
-        Assert.That(_run.State.Time - start, Is.EqualTo(0.5f).Within(0.011f));
+        Assert.That(_run.State.Time - start, Is.EqualTo(Draw + 0.375f).Within(0.011f));
     }
 
     [TestCase(false)]
@@ -421,7 +424,7 @@ public sealed class DervishMotionTests
         BeginDraw();
         float turn = 0f;
         float last = 0f;
-        for (int i = 0; i < 520 && _shots.Count < 9; i++)
+        for (int i = 0; i < 560 && _shots.Count < 9; i++)
         {
             _world.MoveInput = i % 40 < 20 ? V2.UnitX : V2.UnitY;
             float previous = _view.transform.localEulerAngles.y;
@@ -447,7 +450,7 @@ public sealed class DervishMotionTests
         Assert.That(_finaleId, Is.EqualTo(finale ? _shots[7].ReleaseId : -1));
         Assert.That(turn, Is.EqualTo(finale ? 360f : 0f).Within(0.1f));
         Assert.That(_shots[8].Stroke, Is.EqualTo(CrescentStroke.Right));
-        Assert.That(_run.State.Time - last, Is.EqualTo(0.5f).Within(0.011f));
+        Assert.That(_run.State.Time - last, Is.EqualTo(Period).Within(0.011f));
     }
 
     [Test]
@@ -476,12 +479,12 @@ public sealed class DervishMotionTests
     {
         _effects.Apply(new ModifyStat(PlayerStat.GrandFinaleDamage, ModifierKind.Flat, 1f), this);
         BeginDraw();
-        for (int i = 0; i < 420 && _finaleId < 0; i++)
+        for (int i = 0; i < 500 && _finaleId < 0; i++)
             Frame(0.01f);
         Assert.That(_finaleId, Is.Positive);
         _world.MoveInput = V2.UnitX;
         _run.MovementSkill();
-        for (int i = 0; i < 18; i++)
+        for (int i = 0; i < 23; i++)
             Frame(0.01f);
         Assert.That(_view.transform.localEulerAngles.y, Is.InRange(140f, 210f));
         Assert.That(_player.Velocity.x, Is.EqualTo(12f));
@@ -497,12 +500,13 @@ public sealed class DervishMotionTests
         Assert.That(_view.transform.localRotation, Is.EqualTo(Quaternion.identity));
     }
 
+    [TestCase(BaseRate, 0.01f)]
     [TestCase(2f, 0.01f)]
     [TestCase(20f, 0.005f)]
     [TestCase(20f, 0.05f)]
     public void SteeringAndPointBlankReversals_MatchEveryRelease(float rate, float dt)
     {
-        _combat.Weapon.FireRate.Add(new Modifier(ModifierKind.Flat, rate - 2f, this));
+        _combat.Weapon.FireRate.Add(new Modifier(ModifierKind.Flat, rate - BaseRate, this));
         float firstPhase = _animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
         bool blended = false;
         // At one whole swing per tick, the sixth normal release precedes
@@ -537,7 +541,7 @@ public sealed class DervishMotionTests
     [Test]
     public void LateContact_ReplacesDrawWithoutRestartingIt()
     {
-        _world.Enemies[0].Position = V3.UnitZ * 7.5f;
+        _world.Enemies[0].Position = V3.UnitZ * 9.5f;
         bool replaced = false;
         float start = 0f;
         _hub.Subscribe<CrescentStarted>(_ => start = _run.State.Time);
@@ -546,7 +550,7 @@ public sealed class DervishMotionTests
             Frame(0.01f);
         Assert.That(replaced, Is.True);
         Assert.That(_shots[5].Source, Is.EqualTo(CrescentSource.Trance));
-        Assert.That(_run.State.Time - start, Is.InRange(0.125f, 0.136f));
+        Assert.That(_run.State.Time - start, Is.InRange(Draw, Draw + 0.011f));
     }
 
     private void BeginDraw()
@@ -561,8 +565,8 @@ public sealed class DervishMotionTests
     {
         BeginDraw();
         _world.Enemies[0].BehindCover = true;
-        _combat.Weapon.FireRate.Add(new Modifier(ModifierKind.Flat, 6f, this));
-        for (int i = 0; i < 60; i++)
+        _combat.Weapon.FireRate.Add(new Modifier(ModifierKind.Flat, 8f - BaseRate, this));
+        for (int i = 0; i < 70; i++)
         {
             Frame(0.01f);
             Assert.That(_animator.GetFloat("Right Slash Time"), Is.LessThan(0.25f));

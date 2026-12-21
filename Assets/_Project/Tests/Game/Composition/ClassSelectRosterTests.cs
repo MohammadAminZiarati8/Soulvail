@@ -113,6 +113,11 @@ public sealed class ClassSelectRosterTests
         Assert.That(definition.PathSlots, Is.All.Null);
         Assert.That(hero.PathOpensAtLevel, Is.Zero);
         Assert.That(hero.Weapon.Kind, Is.EqualTo(WeaponKind.CrescentWave));
+        Assert.That(hero.Weapon.SwingsPerSecond, Is.EqualTo(1.6f));
+        Assert.That(hero.Weapon.Damage, Is.EqualTo(10f));
+        Assert.That(hero.Weapon.DamageFrame, Is.EqualTo(0.25f));
+        Assert.That((hero.Weapon.FlowThreshold, hero.Weapon.TranceShots), Is.EqualTo((5, 3)));
+        Assert.That((hero.Weapon.Range, hero.Weapon.ShotRadius, hero.Weapon.TwinHalfWidth), Is.EqualTo((12f, 1f, 1.5f)));
         Assert.That(hero.MovementSkill.Kind, Is.EqualTo(MovementSkillKind.WindGlide));
         Assert.That(hero.Pet, Is.Null);
         CharacterLook look = definition.ToLook();

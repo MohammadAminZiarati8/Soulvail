@@ -65,7 +65,9 @@ Without this, a player who drags 200dp right must drag 200dp back before they st
 | No target, moving | Rotate toward movement direction |
 | No target, idle | Hold last facing |
 
-[Ranger](../Assets/_Project/Game/Views/RangerAnimatorView.cs) blends forward, backward and lateral movement from local velocity. A masked upper-body layer plays bow actions over the footwork, and a separate layer handles flinches. [Beastmaster](../Assets/_Project/Game/Views/BeastmasterAnimatorView.cs) layers throws over locomotion. The [Dervish animation plan](Characters.md#382-animation-plan) follows Ranger's approach. Core controls movement and attack timing. Keep root motion and aim IK off.
+[Ranger](../Assets/_Project/Game/Views/RangerAnimatorView.cs) blends forward, backward and lateral movement from local velocity. A masked upper-body layer plays bow actions over the footwork, and a separate layer handles flinches. [Beastmaster](../Assets/_Project/Game/Views/BeastmasterAnimatorView.cs) layers throws over locomotion. Dervish layers guard, Glide, strikes, casts, additive flinch and death over directional locomotion. Core controls movement and attack timing. Keep root motion and aim IK off.
+
+During [Dervish art alignment](plan/Dervish-Implementation.md#constraints-and-rig-decision), fit visual stride and fan arcs to the existing velocity and release. A grip, blade tip or larger head never changes targeting, player collision, protection, projectile origin or damage area. Preserve her [movement and attack contract](Characters.md#382-animation-plan) through turns, moving casts and visual-only spins.
 
 ### 2.5 Oathbound movement values
 

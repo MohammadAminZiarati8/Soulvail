@@ -1,11 +1,21 @@
 # Dervish concept references
 
+## Art style alignment
+
+**Direction approved for exploration · 2026-12-21.** The owner selected the [three-hero study](Art-Style-Exploration.png) for the broad head, compact limbs and overall family resemblance. The middle figure is a starting point for the new Dervish. Compare with the real [Ranger](../../../Assets/_Project/Prefabs/Player/Bodies/Ranger.prefab) and [Beastmaster](../../../Assets/_Project/Prefabs/Characters/Beastmaster.prefab) first. Use the [measured guide](../../../Docs/Character-Art-Guide.md) for shared proportions and colour law. Disregard conflicting blade detail and the illustrated bear's scar colour. Keep both reference heroes unchanged.
+
+This is the owner's previous exploratory image, preserved byte for byte from `exec-5fd4ba5d-7f18-42ca-8b92-18029ddd7087.png`, SHA-256 `00f4654d3ec31ba19f04a626960886f5796f0aac9c4b64362f312019f25c58f2`. It is an illustration, without production approval, mesh dimensions or in-engine evidence.
+
+**Review order.** [DA02](../../../Docs/plan/Dervish-Implementation.md#da02) awaits authorization. Obtain separate approvals for the new base and the translated B01 costume before modelling. DA03 needs approval of the unrigged coloured base. Compare apparent size at the original 0.87 Run and 0.66 preview first. Obtain approval before finalizing any significant size change or change to scale, stride, fan dimensions or framing. DA10 requires a personal gameplay review. B02 needs subsequent explicit authorization.
+
+## Original base design and current production
+
 **Approved base appearance · 2026-12-20.** Use the high ponytail design on the left of the [original three-outfit lineup](Outfit-Lineup.png) for [Dervish](../../../Docs/Characters.md#38-dervish). The centre and right outfits are exploratory alternatives. See the [approved Bladedancer appearance](#bladedancer) below.
 
 - [Front, profile and back](Dervish-Turnaround.png) shows the clothing and silhouette with empty hands. Use this sheet for the placement of the sash, headband, veil and ponytail.
 - [Combat views](Dervish-Gameplay-Views.png) shows the two fans in hand. The camera target comes from the 57° pitch in the [Run scene](../../../Assets/_Project/Scenes/Run.unity). These enlarged illustrations approximate the angle. Check silhouette and contrast at actual phone scale in Unity during implementation.
 
-**D13 in-game scale.** Use 0.87 on the visible root, including both open fans. Keep the mesh in rig units. [Model studies](../../../Tools/Blender/dervish.py) use the same scale. Regenerate the narrower running stance, shorter steps and Glide take from [dervish_actions.py](../../../Tools/Blender/dervish_actions.py). Keep the 1.71072 m world stride (divide by the authored scale for rig units) and 0.16632 m forward ankle spacing in sync with [DervishAnimatorView](../../../Assets/_Project/Game/Views/DervishAnimatorView.cs). Keep the Heroes clone at 0.66. The original concept sheets describe costume and proportions.
+**D13 in-game scale.** Use 0.87 on the visible root, including both open fans. Keep the mesh in rig units. [Model studies](../../../Tools/Blender/dervish.py) use the same scale. Regenerate the narrower running stance, shorter steps and Glide take from [dervish_actions.py](../../../Tools/Blender/dervish_actions.py). Keep the 1.71072 m world stride (divide by the authored scale for rig units) and 0.16632 m forward ankle spacing in sync with [DervishAnimatorView](../../../Assets/_Project/Game/Views/DervishAnimatorView.cs). Keep the Heroes clone at 0.66. These instructions reproduce the accepted D13 build. The original concepts govern costume and identity. Their long-limbed proportions and the D04 leg compensation are historical inputs for the redesign.
 
 **Palette and props.** Use pomegranate burgundy, ivory, charcoal and silver. Keep cyan off the base outfit and the two physical War Fans. Each fan is a separate prop with silver blades, a burgundy centre and an ivory sundial arc. Both stay fully open. The [movement poses](../../../Docs/Characters.md#382-animation-plan) change how Dervish carries them. [Combat colours](../../../Docs/GameDesign.md#164-color-language-p1) still apply to health and friendly effects.
 
@@ -27,27 +37,31 @@
 
 ## Bladedancer appearance · approved 2026-12-21
 
-The owner approved the lighter design on the **right** of the [three-way comparison](Bladedancer-Comparison.png). Base Dervish stands on the left. The middle figure interprets the [original provisional draft](Bladedancer-Draft.png), retained for history. Its wide crown, paired shoulder and hip plates, skirt, pointed boots and oversized hooked fans would crowd the arm sweeps and obscure the narrow footwork. Keep the arms, moving legs and space around the body legible during [Bladedancer's faster combinations](../../../Docs/Characters.md#391-bladedancer).
+**B01 · `07be643a`.** The owner approved the lighter design on the **right** of the [three-way comparison](Bladedancer-Comparison.png). Base Dervish stands on the left. The middle figure interprets the [original provisional draft](Bladedancer-Draft.png), retained for history. Its wide crown, paired shoulder and hip plates, skirt, pointed boots and oversized hooked fans would crowd the arm sweeps and obscure the narrow footwork. Keep the arms, moving legs and space around the body legible during [Bladedancer's faster combinations](../../../Docs/Characters.md#391-bladedancer).
 
-| Reference | What governs production |
+**What carries forward.** Costume, colour placement, handedness, weapon finish and combat identity remain approved. The sheets below describe the D13 version. For DA02 reduce the diadem and cuff to clear silver masses against black hair, leave a gap between the veil and single left shoulder cap, use one strong chevron read per bracer and a short ivory diagonal across the compact chest. Retain the diamond-framed left sundial, short wine accessories, clear charcoal legs, silver shin accents and flat soles. Keep graphite pairs and wide silver crescent edges around a silver central blade. Check the seven tips at native size. Preserve the agile adult silhouette. The new proportions and placement require an independent owner decision. B02 will use the accepted DA10 rig and envelope.
+
+| Reference | B01 evidence and translation priority |
 |---|---|
-| [Turnaround](Bladedancer-Turnaround.png) | Front, profile and rear clothing placement. Keep D13 anatomy, proportions, hair volume and joint positions. |
+| [Turnaround](Bladedancer-Turnaround.png) | Front, profile and rear clothing placement. Use the approved DA02 anatomy and hair mass for the new translation. |
 | [Three-quarter comparison](Bladedancer-Three-Quarter.png) | Base on the left, approved look on the right. Use for overall balance with both fans held. |
-| [War Fan detail](Bladedancer-War-Fan.png) | Authoritative blade count, symmetry and finish for **both** hands. Ignore extra points and variations in blade colour on the full figures. The D13 prop determines dimensions and grip. |
+| [War Fan detail](Bladedancer-War-Fan.png) | Authoritative blade count, symmetry and finish for **both** hands. Ignore extra points and variations in blade colour on the full figures. Start from the D13 dimensions and grip. Inherit the accepted DA base prop. |
 | [Overhead concepts](Bladedancer-Gameplay-Views.png) | Base, draft and approved design from left to right at approximately 57°. Use the silver hair cuff, single shoulder cap and contrasting blades as small-scale cues. |
 | [Scale comparison](Bladedancer-Scale.png) | Only the first column contains native D13 Unity crops from Jungle and Sunscar. The three generated studies are matched by approximate height in this pose (66 px at 720p, 99 px at 1080p). These sizes describe the captures, not runtime targets. |
 
-The concept sheets are ImageGen illustrations. For real camera, stride, threat rings and effects use the D13 [Jungle](../Review/D13-Jungle.png), [Sunscar](../Review/D13-Sunscar.png) and [eight-direction](../Review/D13-Stride.png) captures. Bladedancer still needs in-engine verification after separate production authorization.
+The concept sheets are ImageGen illustrations. For real camera, stride, threat rings and effects use the D13 [Jungle](../Review/D13-Jungle.png), [Sunscar](../Review/D13-Sunscar.png) and [eight-direction](../Review/D13-Stride.png) captures. Only the base has Unity evidence. Bladedancer still needs in-engine verification after DA10 and separate production authorization.
 
 **Head and torso.** Preserve the face, brown eyes, skin tone, burgundy veil, high black ponytail and two wine ribbons. Frame the round slit sundial with a close silver diadem with two short swept vanes at each temple. A silver cuff encircles the ponytail root. Keep the charcoal sleeveless top and ivory diagonal sash with burgundy stepped trim. Fit one low two-layer silver cap to her anatomical left shoulder. Leave the right shoulder bare with a wine upper-arm band. Pair silver chevron bracers with dark leather and fingerless gloves.
 
 **Waist and legs.** Set the silver sundial in a diamond frame on the left hip of the wine wrap belt. Keep the short panels close to the thighs and the longer divided sash on the left hip with ivory stepped ends. Follow the existing tab, sash and ribbon chains. Keep loose tapered charcoal trousers, dark shin wraps, silver V-shaped cuffs and flat brown boots with the existing sole and ankle clearances.
 
-**Paired War Fans.** One shared, permanently open prop with mirrored grips. Preserve the pivot, radius, thickness envelope, seven tip positions and the two bevel paths per blade. Use one bright silver centre blade with a dark slit and three mirrored pairs of graphite blades with broad crescent silver bevels. Carry the pleated wine web, stepped ivory sundial arc and round pivot on both faces. Keep the curved accents inside the existing blade envelope. The physical count stays seven across all ranks. Fan of Blades, Razor Dance and Dancing Blades use separate energy effects.
+**Paired War Fans.** One shared, permanently open prop with mirrored grips. Preserve the pivot, radius, thickness envelope, seven tip positions and the two bevel paths per blade. Use one bright silver centre blade with a dark slit and three mirrored pairs of graphite blades with broad crescent silver bevels. Carry the pleated wine web, stepped ivory sundial arc and round pivot on both faces. Keep the curved accents inside the accepted base blade envelope. The physical count stays seven across all ranks. Fan of Blades, Razor Dance and Dancing Blades use separate energy effects.
 
 **Materials and motion.** Use the D13 opaque atlas palette, including wine `#721D33`, ivory `#FFE6C6`, charcoal `#352D34`, silver `#B9AEB0` and polished edges `#F7EEEB`. Concentrate silver on head, left shoulder, forearms, clasp, shin cuffs and cutting edges. Preserve the dark gaps between them. Keep physical surfaces free of cyan, glow, gold, violet and red-orange. Reserve the cyan rim for friendly effects. Reuse keyed secondary motion, shared opaque material and at most two skin influences per vertex. Compare against D13's 8,210 body triangles and two instances of one 834-triangle fan. Record actual costs and clipping checks under [B02](../../../Docs/plan/Dervish-Implementation.md#b02).
 
-## ImageGen prompts
+## Historical ImageGen prompts
+
+These reproduce the original base studies. Their proportions do not direct DA02.
 
 ### Turnaround
 

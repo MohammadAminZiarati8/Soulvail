@@ -1,6 +1,8 @@
 # Image-to-3D source workflow
 
-Use this workflow for future generated characters and props. Mossguard's repaired source was
+For playable heroes and specializations, begin with the [shared character art guide](../../Docs/Character-Art-Guide.md). Compare production models, approve the coloured unrigged study, and verify socket, animation, lighting and import contracts. [Dervish](../../Docs/plan/Dervish-Implementation.md#dervish-art-style-alignment) has a direct procedural workflow in [dervish.py](dervish.py) and [dervish_actions.py](dervish_actions.py). Their current build commands write production outputs. Use read-only FBX inspection for measurement. Stage the coordinated changes to geometry, prefab offsets and animation before replacing them.
+
+Use this workflow for future image-generated characters and props. Mossguard's repaired source was
 approved by the owner on 2026-10-31. CLI/MCP only; keep the running TRELLIS server alone when idle.
 
 ## Generate and choose

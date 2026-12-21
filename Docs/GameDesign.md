@@ -964,9 +964,11 @@ Families are a design and code idea, not UI text. Each status also has a **prior
 
 ### 17.1 Art
 
+Playable heroes and their specializations share the [character art guide](Character-Art-Guide.md). Use the production Ranger and Beastmaster as primary references for head and limb proportions, facial simplicity, silhouette and shading. Preserve each hero’s identity, equipment, movement and [colour rules](#164-color-language-p1).
+
 Use KayKit packs and generated models on compatible KayKit rigs. Keep weapons as separate props. Favour low-poly shapes with strong silhouettes. See the [Blender workflow](../Tools/Blender/README.md) and [asset versions](../Assets/ThirdParty/KayKit/VERSIONS.md).
 
-- Characters: **400–2,500 tris** for the crowd, **one shared material and atlas across all enemies** for instancing. Smooth shells cost triangles but not vertices, and skinning is paid per vertex: M7-05n's Frog is 2,300 triangles on fewer vertices than the 1,200-triangle faceted one it replaced. A player body may match its KayKit counterpart (the Ranger's 8,900, RS-01b)
+- Characters: **400–2,500 tris** for the crowd, **one shared material and atlas across all enemies** for instancing. Smooth shells cost triangles but not vertices, and skinning is paid per vertex: M7-05n's Frog is 2,300 triangles on fewer vertices than the 1,200-triangle faceted one it replaced. A player body may match its KayKit counterpart (Ranger has 8,900 body triangles including the disabled quiver, 8,645 visible before the bow)
 - No normal maps, no per-enemy Animator where a simple skinned or vertex-animated loop will do
 - Environment: modular kit per biome, 6–10 pieces, all sharing one atlas
 - **Enemy silhouettes must be distinguishable as pure black shapes at phone scale.** Confusable in silhouette means one gets redesigned.
@@ -1009,7 +1011,7 @@ These are design decisions. Implementation and release verification are separate
 | Progression | [21 Relics](#143-relics), achievements and hero challenges. Review each Relic with the owner before implementation. |
 | Economy | [Soul Shards and the Relic shop](#15-economy-summary), optional rewarded ads and the Supporter Pack. [Balance the economy](#economy-playtest) once all three heroes, Arena and Relics are playable. |
 
-**Dervish design.** [Bladedancer](Characters.md#391-bladedancer) has six skills and twenty ranks ready for playtest tuning once implemented. Sandweaver and Windwalker still need their skills and ranks.
+**Dervish design.** D13 gameplay and the B01 costume are approved. Complete [art style alignment](plan/Dervish-Implementation.md#dervish-art-style-alignment) and obtain separate owner authorization before specialization production. [Bladedancer](Characters.md#391-bladedancer) has six skills and twenty ranks ready for playtest tuning once implemented. Sandweaver and Windwalker still need their skills and ranks.
 
 **Deferred.** The Rift, Boss Rush, events, premium heroes, paid skins and paid animations are outside the launch scope. Revisit them after release.
 

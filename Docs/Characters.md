@@ -257,9 +257,11 @@ During Apex Form, **Ride** calls Fenrir. **Cancel** stops the call and **Exit** 
 
 Defeating the Buried King in stage 30 unlocks her permanently.
 
-**Approved base appearance · 2026-12-20.** Use the [front, side and back views](../art/Dervish/Concept/Dervish-Turnaround.png) for the high black ponytail with burgundy ribbons, ivory headband, burgundy face veil, diagonal ivory sash, charcoal trousers and wrapped waist. Silver sundial discs on the forehead and belt echo The Sunscar. Keep cyan off the base outfit and physical fans.
+**Current status · 2026-12-21.** The owner accepted [D13 gameplay](plan/Dervish-Implementation.md#d13) and approved B01. [Dervish Art Style Alignment](plan/Dervish-Implementation.md#dervish-art-style-alignment) precedes B02. DA01 records the [shared character guide](Character-Art-Guide.md). The [exploration](../art/Dervish/Concept/Art-Style-Exploration.png) sets a direction. The owner still needs to authorize DA02 and approve both new concepts. Retain her adult identity, warm brown skin, dark brown eyes and poised expression. Give her the broad head, simple eyes, expressive brows, compact limbs and substantial hands and boots of the production heroes. Keep her stance light, precise and dangerous.
 
-Use the D13 visual root scale of 0.87 for the hero, clothing and both socket props in Run. Keep the capsule, wave geometry and camera unchanged. Keep the Heroes pedestal clone at 0.66.
+**Original base appearance · approved 2026-12-20, still in production.** Use the [front, side and back views](../art/Dervish/Concept/Dervish-Turnaround.png) for the high black ponytail with burgundy ribbons, ivory headband, burgundy face veil, diagonal ivory sash, charcoal trousers and wrapped waist. Silver sundial discs on the forehead and belt echo The Sunscar. Keep cyan off the base outfit and physical fans.
+
+Start the redesign with D13’s 0.87 visual root for the body, clothing and both socket props in Run and 0.66 on the Heroes pedestal clone. Keep the capsule, wave geometry and camera unchanged. Compare at the unchanged 57° camera and seek visual approval before finalizing significant size changes or different scales, gait dimensions, fan dimensions or framing.
 
 The [combat views](../art/Dervish/Concept/Dervish-Gameplay-Views.png) show the silhouette with both fans open from above. Each [base War Fan](../art/Dervish/Concept/Reference.md) has seven silver blades arranged symmetrically around a burgundy centre with an ivory sundial arc. One blade sits in the middle with three on each side. The blade count is purely visual and has no effect on attacks. See [Game Design §16.4](GameDesign.md#164-color-language-p1) for combat colours.
 
@@ -295,7 +297,7 @@ Dervish has three base skills with three cumulative ranks each. Crosswind is act
 
 #### 3.8.2 Animation plan
 
-**Approved direction · 2026-12-20.** Use the [KayKit Generic Rig_Medium](../Assets/ThirdParty/KayKit/VERSIONS.md) skeleton. Preserve its bone paths and attach the fans to `handslot.l` and `handslot.r`. Use a few auxiliary bones for the ponytail and sash tails. Follow [Ranger's animation layering](CoreCombat.md#24-acceleration-and-facing) so attacks and hit reactions can play while the legs follow movement.
+**Motion direction · approved 2026-12-20.** Use the [KayKit Generic Rig_Medium](../Assets/ThirdParty/KayKit/VERSIONS.md) skeleton. Preserve its bone paths and attach the fans to `handslot.l` and `handslot.r`. Use a few auxiliary bones for the ponytail and sash tails. Follow [Ranger's animation layering](CoreCombat.md#24-acceleration-and-facing) so attacks and hit reactions can play while the legs follow movement.
 
 | Action | Direction |
 |---|---|
@@ -310,14 +312,14 @@ Dervish has three base skills with three cumulative ranks each. Crosswind is act
 | Grand Finale (Flow rank 3) | Reserve the full 360° turn for the last Twin Slash of Trance when Grand Finale is learned. Keep the forward wave aimed at the target and add the circular wave. The visual spin preserves steering and attack timing. |
 | Wind Glide | Blend takeoff, glide and landing into continuous movement. Attacks take priority over the arm poses in all three phases. |
 | Crosswind | Lean back slightly and cross the forearms in an X at chest height. Sweep the open fans apart sharply on opposing diagonals as the waves launch. Blend back into the next attack or combat stance without a full turn. |
-| Hit reaction | Test KayKit `Hit_A` and `Hit_B` on the upper body. Briefly recoil through the shoulders and head, let the ponytail and sash follow, then blend back into the current action. |
-| Death | Test KayKit `Death_A` and `Death_B` on the finished body. Adapt the closer fit as needed for a controlled fall without ragdoll physics. |
+| Hit reaction | Retarget the D08d additive reaction derived from `Hit_B`. Briefly recoil through the shoulders and head, let the ponytail and sash follow, then blend back into the current action. |
+| Death | Rebuild the D08d keyed side fall and fan contacts for the larger head and shorter legs. Keep the final pose held. |
 
 **Combo timing.** Chain the three strokes without a forced idle pose between them. Match playback to attack speed and align each fan sweep with the wave release determined by Core. Keep footwork independent so the player can change direction mid-combo.
 
 **Hit reaction.** Flinch when a direct hit costs health. Skip the flinch for hits prevented by invulnerability, hits fully absorbed by Wind Barrier and periodic damage such as poison or tornado pulses. A nonlethal reaction preserves movement, attack timing, the combo step, Flow and Trance charges. A hit during the vulnerable part of Wind Glide leaves steering and the glide intact. Use the shared [damage feedback](GameDesign.md#163-game-feel-checklist) with optional haptics.
 
-**Death animation.** On a lethal hit, stop attacking and clear active Trance and skill effects. If Wind Glide is active, bring the body back to ground level first. Dervish lowers her arms, drops to her knees and bows her head. Both open fans touch the ground at her sides and stay in her hands as she falls to one side. Let the ponytail and sash settle. Hold the final pose while the [Campaign revive](GameDesign.md#launch-monetization) is available. Death ends an [Arena run](GameDesign.md#46-arena) without a revive.
+**Death animation.** On a lethal hit, stop attacking and clear active Trance and skill effects. If Wind Glide is active, bring the body back to ground level first. Dervish lowers her arms, drops to her knees and bows her head. Both open fans touch the ground at her sides and stay in her hands as she falls to one side. Let the ponytail and sash settle. D13 holds the final pose under the results panel. Preserve this hold for the planned [Campaign revive](GameDesign.md#launch-monetization). Death ends an [Arena run](GameDesign.md#46-arena) without a revive.
 
 **Trance animation.** As the first Twin Slash A begins, spread both fans quickly and lift the torso slightly. Let the ponytail and sash tails rise briefly. Blend this gesture into the attack without delaying release. Alternate A and B on successive Trance shots. With Grand Finale learned, incorporate the full turn into the last shot while preserving its forward wave. The turn consumes no additional charge. Transition to Right Slash on the next basic attack at the usual cadence.
 
@@ -327,7 +329,7 @@ Dervish has three base skills with three cumulative ranks each. Crosswind is act
 2. **Glide.** Lean slightly into travel with both legs trailing and one knee more bent than the other. Between strikes, extend the arms like wings. Let the ponytail and sash follow direction changes while the upper body can still aim and attack.
 3. **Landing.** Touch down with a soft knee bend. Blend straight into running if moving or the appropriate idle if stationary. Preserve steering and attack cadence throughout.
 
-Plan for two idle poses, six dedicated action clips (Right Slash, Left Slash, Twin Slash A, Twin Slash B, Wind Glide and Crosswind) and the Grand Finale spin variation. For the legs, test KayKit `Running_A` and `Running_B` forward, the selected clip in reverse for retreat, and `Running_Strafe_Left` and `Running_Strafe_Right` for lateral steps. Verify foot contact and fan clearance on the finished model from the gameplay camera, especially during direction changes.
+**Production and translation.** D13 has 22 takes, including seven directional runs with reversed forward for retreat, four Glide directions, the Trance opening and keyed secondary motion. D04 lengthens the legs in the prefab and position channels. [The redesign](plan/Dervish-Implementation.md#animation-disposition) retains the 23 stock rest transforms and named extensions, returns to stock leg lengths and rebakes the takes around the new silhouette. Preserve timing, narrow footwork and controlled follow-through. Validate at gameplay size before replacing the current set.
 
 #### 3.8.3 Combat effects
 
@@ -375,7 +377,7 @@ Check that the visible cutting edge matches the damage area and that overlapping
 - **Break.** When damage exhausts the shield, break the strands apart into small silver particles that quickly disperse.
 - **Expiry.** When the timer runs out, gently fade the strands without a burst.
 
-**Death · approved effects.** Clear active magic on the lethal hit. As Dervish lowers her arms in the [death animation](#382-animation-plan), let a few fine silver-white wisps drift off the fan edges and fade gently in the air. Raise a small puff of dust where she falls to the ground. Keep her body and both open fans visible in the final pose while the Campaign revive is available.
+**Death · approved effects.** Clear active magic on the lethal hit. As Dervish lowers her arms in the [death animation](#382-animation-plan), let a few fine silver-white wisps drift off the fan edges and fade gently in the air. Raise a small puff of dust where she falls to the ground. Keep her body and both open fans visible in the final pose before the results panel and during any future Campaign revive offer.
 
 **Shared effects.** Use the same visual feedback as the other heroes for hit reactions, level-ups and Campaign revives.
 
@@ -383,7 +385,7 @@ Check that the visible cutting edge matches the damage area and that overlapping
 
 ### 3.9 Dervish paths — levels 11 to 30
 
-At level 11, choose one of three paths for free. Each path adds six skills with twenty ranks in total and gives Dervish a distinct appearance. Crescent Dance, Flow, Wind Glide and all three base skills remain available. Skills open at levels 11, 14, 17 and 20.
+**Planned.** The current base has three empty slots and gate 0. Only Bladedancer is specified for publication after alignment. At level 11 the player will choose a path for free. Each developed path adds six skills with twenty ranks in total and gives Dervish a distinct appearance. Crescent Dance, Flow, Wind Glide and all three base skills remain available. Skills open at levels 11, 14, 17 and 20.
 
 | Path | Combat identity | What the player does |
 |---|---|---|
@@ -395,7 +397,9 @@ Sandweaver's magic belongs to the hero and works in every place. Sunscar weather
 
 #### 3.9.1 Bladedancer
 
-**Approved appearance · 2026-12-21.** The [right-hand design](../art/Dervish/Concept/Bladedancer-Three-Quarter.png) keeps Dervish's veil, high ponytail, ivory sash and light footwork. A swept silver diadem and hair cuff, single left shoulder guard and paired chevron bracers frame the moving arms. Both [War Fans](../art/Dervish/Concept/Bladedancer-War-Fan.png) keep D13 dimensions and seven tips. One silver centre blade sits between three mirrored pairs of graphite blades with silver edges. See the [approved visual brief](../art/Dervish/Concept/Reference.md#bladedancer). Physical blade count stays independent of skill ranks and summoned blades.
+**B01 costume approved · 2026-12-21, `07be643a`.** The [right-hand design](../art/Dervish/Concept/Bladedancer-Three-Quarter.png) keeps Dervish's veil, high ponytail, ivory sash and light footwork. A swept silver diadem and hair cuff, single left shoulder guard and paired chevron bracers frame the moving arms. Both [War Fans](../art/Dervish/Concept/Bladedancer-War-Fan.png) start from D13 dimensions and retain seven tips. One silver centre blade sits between three mirrored pairs of graphite blades with silver edges. See the [approved visual brief](../art/Dervish/Concept/Reference.md#bladedancer). Physical blade count stays independent of skill ranks and summoned blades.
+
+**Separate visual gate.** Translate the silver accents, burgundy veil and waist pieces, diamond-framed hip sundial, charcoal trousers, silver shin details and flat boots onto the compact body. Preserve the ivory and burgundy fan details and crescent cutting edges. B01 remains complete. [DA02](plan/Dervish-Implementation.md#da02) requires approval of this translated concept. B02 inherits the accepted DA10 body, weapon envelope and motion after separate authorization.
 
 **Approved skills · 2026-12-20.** Six skills, twenty cumulative ranks. Blade counts below are starting points for playtesting. Tune damage, timing, hit limits, stack limits and Auto thresholds in play.
 
@@ -410,7 +414,7 @@ Sandweaver's magic belongs to the hero and works in every place. Sunscar weather
 
 **Auto triggers.** Fan of Blades requires a group or a targetable boss in range. Dancing Blades responds to a nearby threat. Thousand Cuts requires a large group or a vulnerable boss in range. All three support Manual casting. With Crosswind, the path uses four active buttons plus Wind Glide.
 
-**Animation plan.** Adapt Crosswind for Fan of Blades. Use a short summoning gesture for Dancing Blades and a dedicated moving attack sequence for Thousand Cuts. Razor Dance uses Twin Slash with extra blade effects. Blade Mastery and Perfect Rhythm need no separate clips.
+**Animation plan.** Adapt the aligned Crosswind for Fan of Blades. Test the larger head, hair cuff, left guard and shorter reach with Blade Mastery and Perfect Rhythm stacked during Glide. Use a short summoning gesture for Dancing Blades and a dedicated moving attack sequence for Thousand Cuts. Razor Dance uses Twin Slash with extra blade effects. Blade Mastery and Perfect Rhythm need no separate clips.
 
 **Playtest priorities.** Check whether auto-aim misses make Perfect Rhythm feel unfair. Compare attack speed stacking, Trance uptime and Razor Dance damage against groups and lone bosses. Check that enemy warnings stay visible on a phone when blade effects overlap.
 
@@ -473,4 +477,4 @@ Show skills, specialization paths and the unlock condition for each hero, includ
 
 ## 8. Open questions
 
-The [Dervish](#38-dervish) still needs a final name, skills, ranks and appearances for [Sandweaver and Windwalker](#39-dervish-paths--levels-11-to-30), and specialization effects. The [base combat effects](#383-combat-effects) and [Bladedancer appearance](#391-bladedancer) are approved. Review the three exclusive Relics for each hero together with the universal set before implementing the [Relic system](GameDesign.md#143-relics).
+The [Dervish](#38-dervish) still needs a final name, skills, ranks and appearances for [Sandweaver and Windwalker](#39-dervish-paths--levels-11-to-30), and specialization effects. The [base combat effects](#383-combat-effects) and [Bladedancer costume](#391-bladedancer) are approved. Updated concepts, model and final in-game presentation remain subject to the alignment gates. Review the three exclusive Relics for each hero together with the universal set before implementing the [Relic system](GameDesign.md#143-relics).

@@ -1,6 +1,6 @@
 # Dervish and Bladedancer implementation plan
 
-**Approved plan · baseline main at `ee35c516` · 2026-12-20.** Start with **D01** in the first implementation session. The checkboxes below are the task list. Keep the IDs stable. Finish and playtest base Dervish before starting Bladedancer.
+**Approved plan · baseline main at `ee35c516` · 2026-12-20.** **D13 is the current gameplay baseline. B01 requires explicit owner approval after the D13 playtest.** The checkboxes below are the task list. Keep the IDs stable. Finish and playtest base Dervish before starting Bladedancer.
 
 ## Scope and decisions
 
@@ -26,9 +26,9 @@ Paths in code spans below are relative to [Assets/_Project](../../Assets/_Projec
 
 ## Execution order and shared contracts
 
-**Shortest route to play** — D01 proves one complete attack loop with collision in tests. D02–D03 make the level-1 kit work. D04 can start from the approved art before combat is ready. Model review comes before final rigging. D05b joins them in Boot for a real playable pass before the full tree or final animation polish. D06–D10 finish base combat, presentation and progression. D11 records the original base acceptance. D12 refines the base after owner playtesting. Stop for another owner playtest before B01–B07. Dependencies below indicate what must already work. Keep each change buildable.
+**Shortest route to play** — D01 proves one complete attack loop with collision in tests. D02–D03 make the level-1 kit work. D04 can start from the approved art before combat is ready. Model review comes before final rigging. D05b joins them in Boot for a real playable pass before the full tree or final animation polish. D06–D10 finish base combat, presentation and progression. D11 records the original base acceptance. D12 preserves the first refinement. D13 responds to the second playtest. Stop for owner review before B01–B07. Dependencies below indicate what must already work. Keep each change buildable.
 
-**29 tasks · 18 base and 11 specialization.** D05, D08, D09, B06 and B07 are group IDs. Each lettered checkbox is a separate task with its own tests. A group is complete when all its letters are checked. After the required project instructions, read the current checkbox, the shared contract and the relevant dependency results. Reuse earlier fixtures and captures. Run the full verification matrix at base acceptance, D12 and final path acceptance.
+**30 tasks · 19 base and 11 specialization.** D05, D08, D09, B06 and B07 are group IDs. Each lettered checkbox is a separate task with its own tests. A group is complete when all its letters are checked. After the required project instructions, read the current checkbox, the shared contract and the relevant dependency results. Reuse earlier fixtures and captures. Run the full verification matrix at base acceptance, D12, D13 and final path acceptance.
 
 **Frame contract.** Work in pure C# 10 and System.Numerics in Core. Extend `WeaponKind`, `MovementSkillKind`, `PlayerStat` and trigger choices by appending only where needed. Preserve Unity's serialized enum values. Use `ContentId` for identity, `Stat` for tuning and source-owned modifiers, `LocKey` for player strings. Instantiate the Dervish coordinator and its buffers only for the new wave weapon. Follow the existing Core and Game assembly boundaries. Use the existing scoped clock, `DomainEventHub`, snapshot, intent and view lifetimes.
 
@@ -111,7 +111,7 @@ Paths in code spans below are relative to [Assets/_Project](../../Assets/_Projec
 
   **Tests** — Unity 6000.3.23f1 Windows batch. Focused BootSmokeTests and SaveShelterTests passed 16/16. Full EditMode 8,664 total, 8,554 passed, 18 failed, 1 inconclusive and 91 ignored. Full PlayMode 147 total, 112 passed, 35 failed, none inconclusive or skipped. All 8,660 EditMode and 144 PlayMode D05a outcomes matched by full name, result and label. All seven new cases passed. Local comparisons are in `Logs/D05b-EditMode.csv` and `Logs/D05b-PlayMode.csv`. Save file set and SHA-256 unchanged. Format and diff checks passed. No device claim or D05b blockers. Next **D06**.
 
-### D06–D12 · Finished base kit
+### D06–D13 · Finished base kit
 
 - [x] **D06 · Crosswind and the casting window** — needs D05b.
 
@@ -261,13 +261,44 @@ Paths in code spans below are relative to [Assets/_Project](../../Assets/_Projec
 
   **Evidence · a65df763** — Unity 6000.3.23f1 Windows batch. Focused EditMode 1,279/1,279 and PlayMode motion/visual review 34/34 including two temporary capture cases. Full EditMode 8,809 total, 8,699 passed, 18 failed, 1 inconclusive, 91 ignored. All 8,807 earlier results and labels matched and both additions passed. Full PlayMode 189 total, 153 passed, 36 failed, none inconclusive or skipped. The D11 PlayMode fixture set passed 85/85 including the new base-rate case and all campaign rehearsals. The same 35 D11 failures remained. The additional `AxeMasterVisualTests.Wave_OverlappingEffectsFreezeAndReuseThenPackleaderStartsClean` failed at line 145, identical to the first D10 run. Both Axe Master visual tests passed on isolated rerun without edits. No new reproducible regression. Local XML, failing names and comparisons in `Logs/D12/` (`Results.md`, `AxeCheck.xml`). Save set and SHA-256, formatting, links and diff checks passed. Physical device and GPU checks remain open. **Stop for owner playtest. B01 is blocked until explicit approval.**
 
+<a id="d13"></a>
+
+- [x] **D13 · Second Base Gameplay Refinement** — needs D12. Approved by the owner after playing D12. Stop for explicit gameplay approval before B01.
+
+  **Owner feedback.** In actual play Dervish still looked slightly small. Strikes followed each other too quickly and the crescents passed too fast to appreciate each sweep. Keep her agile through mobile combat and light footwork. Give each release and impact time to read and leave room for Blade Mastery and Perfect Rhythm.
+
+  **Authoritative baseline.** The visual root grows from 0.792 to 0.87 (+9.85%) with all clothing, equipment and both fans. Keep Heroes at 0.66. Preserve D12's 16.632 cm forward ankle spacing and 85.536 cm step by converting world distances to rig units at the new scale. The full 1.71072 m cycle takes 0.552 s at 3.1 m/s. No change to the player capsule, hitboxes, camera, attack widths, damage, ranks or progression.
+
+  **Timing.** Basic rate 1.6 → 1.4/s, interval 625 → 714.29 ms, quarter-cycle release 156.25 → 178.57 ms. Right, Left, normal Twin and both Trance Twins travel at 16 → 12 m/s for 12 m (0.75 → 1 s). Damage 10, Twin multiplier 1.5, five Flow and three Trance charges remain. Crosswind continues to inherit speed on every blade, keeps 14 m reach (0.875 → 1.167 s), release-point aim and a 375 ms hold. It never grants Flow. Keep the two-iteration lead for basics.
+
+  **Flight correction.** At 30, 50, 60 and 100 Hz, summing float strides could keep a full-range wave alive for an extra frame. [CrescentWaveSystem](../../Assets/_Project/Core/Combat/CrescentWaveSystem.cs) accumulates distance in double precision and sweeps between the same float positions used for display. [CrescentWaveTests](../../Assets/_Project/Tests/Core/Combat/CrescentWaveTests.cs) now verify expiry at one second at those rates and 120 Hz, an inclusive last contact, exclusion 1 mm beyond range, a second wave still in flight and one Flow credit. The existing capacity calculation and matching view pool grow from 28 to 36 slots. The ranked kit peaked at 5 at 1.4/s and 16 at 20/s with overlapping Finale and Crosswind. All four warmed 4,096-tick allocation checks passed.
+
+  **Visual review.** [Jungle](../../art/Dervish/Review/D13-Jungle.png) and [The Sunscar](../../art/Dervish/Review/D13-Sunscar.png) compare D12 and D13 at the same 57° Run camera, matched stride phases, attack poses and elapsed flight times. The larger silhouette and both fans remain readable against the lineup and warning rings. At 200 ms the new wave is still approaching the frog while the old one has hit. The [eight-direction review](../../art/Dervish/Review/D13-Stride.png) and measured stance confirm the narrow tracks. Both boots clear the floor during turns, with 1.43 mm minimum sole clearance and 11.89 cm minimum boot gap. Support drift stayed below 6 mm. Glide stayed in its 20–30 cm lift band with grounded shadow. All four Heroes angles matched D12 pixel for pixel. Two Blender 4.1 builds with PYTHONHASHSEED=0 produced identical FBX hashes.
+
+  **Matched openings.** Repeat D12’s 48 seed-7 Jungle openings at 20 ms per tick, unchanged targets, inputs and ranks. The [comparison record](Dervish-Baseline.csv) combines the 32 unchanged Ranger and Beastmaster rows. Peak simultaneous waves were added in D13 for Dervish. Blank cells have no corresponding measurement. “Moving” denotes player movement. Shots count successful releases over total releases by the cutoff, including any still airborne in the denominator.
+
+  | Level 10 Auto | D11 | D12 | D13 |
+  |---|---:|---:|---:|
+  | Group clear, still | 8.48 s | 9.62 s | 9/10 at 12 s |
+  | Group clear, moving | 6.84 s | 8.34 s | 9.40 s |
+  | Apex damage, still (5.70 s) | 218.30 | 194.70 | 177.00 |
+  | Apex damage, moving (10.86 s) | 430.70 | 389.40 | 354.00 |
+  | Moving Apex hits / shots | 19/20 | 16/16 | 14/14 |
+  | Moving Apex Flow gains | 11 | 8 | 8 |
+  | Moving Apex first Trance | 2.44 s | 2.84 s | 3.22 s |
+  | Moving Apex Trance uptime | 31.3% | 40.9% | 36.3% |
+
+  Moving level 10 cleared the group in 9.38 s Manual and killed 8/10 with Crosswind held. Standing Auto left just 1.50 HP across the group. Moving Apex damage fell 9.1% from D12, with two Crosswind casts still contributing 141.60. Moving level 1 killed eight frogs and dealt 185 against Apex. The separate Glide trials avoided damage in 65/65 and 38/38 opening windows. Level 1 reached the 180 s limit with 35.52 HP and level 10 fell at 108.62 s. A separate constant-velocity test at 5, 8 and 10 m with lateral speeds of ±2, ±4 and ±6 m/s hit 18/18 at each historical rate/speed pair despite retargeting. Abrupt enemy turns can still evade a released wave. Keep the approved settings pending owner replay.
+
+  **Evidence · 1dbbcb12** — [Verification, run times and failing names](Dervish-D13-Verification.md). Unity 6000.3.23f1 on Windows. Focused EditMode 1,288/1,288 and PlayMode motion and capture 35/35. Full batch EditMode 8,818 total, 8,708 passed, 18 failed, 1 inconclusive, 91 ignored. All D12 results matched. Full live PlayMode 190 total, 155 passed, 35 failed, no inconclusive or skipped cases. All 35 failures predate D13. Both 30-stage assisted campaigns, checkpoints, repeated Continue and compatibility checks passed. No reproducible new regression. Physical Android checks remain open. **Stop for owner gameplay review. B01 is blocked until explicit approval of D13.**
+
 ## Bladedancer
 
-- [ ] **B01 · Owner appearance approval** — needs D12 **and explicit owner go-ahead after replaying D12**. No production art in this task.
+- [ ] **B01 · Owner appearance approval** — needs completed D13 **and explicit owner go-ahead after replaying D13**. No production art in this task.
 
-  Show the [provisional comparison](../../art/Dervish/Concept/Bladedancer-Draft.png) beside the D12 base as actually played, from the same camera at phone scale. Review the right-hand silhouette, headpiece, armour, cloth, fan scale and physical blade arrangement as one visual decision. The draft's larger fans could obscure warnings and clip the ponytail. Record the owner's chosen appearance here. **Wait for explicit approval immediately before B02.** Approval of this plan does not approve the draft.
+  Show the [provisional comparison](../../art/Dervish/Concept/Bladedancer-Draft.png) beside the D13 base as actually played, from the same camera at phone scale. Review the right-hand silhouette, headpiece, armour, cloth, fan scale and physical blade arrangement as one visual decision. The draft's larger fans could obscure warnings and clip the ponytail. Record the owner's chosen appearance here. **Wait for explicit approval immediately before B02.** Approval of this plan does not approve the draft.
 
-- [ ] **B02 · Approved specialization assets** — needs B01 approval. Keep D12's 0.792 root, socket scale, revised eight-direction footwork, controller, 1.6/s base timing and collision sizes. Verify that applying and restoring a look never scales the body twice or replaces the D12 clips.
+- [ ] **B02 · Approved specialization assets** — needs B01 approval. Keep D13's 0.87 root, socket scale, revised eight-direction footwork, controller, 1.4/s base timing and collision sizes. Verify that applying and restoring a look never scales the body twice or replaces the D13 clips. Preserve 0.66 Heroes framing, the 1.71072 m ground cycle and the 12 m/s wave alignment.
 
   **Build** the approved variant from D04 sources, new `Data/Paths/BladedancerLook.asset`, shared materials and required prop or mesh variants. Reuse `Game/Authoring/PathLook.cs` and `Game/Views/PathLookView.cs`. It swaps skinned meshes and socket props. Its rigid mesh replacement is currently axe-specific. If the approved fans change, support a reversible fan mesh swap with the original grips and trail anchors. Check for duplicate props, material leaks and cyan tint baked into equipment.
 
@@ -275,7 +306,7 @@ Paths in code spans below are relative to [Assets/_Project](../../Assets/_Projec
 
 - [ ] **B03 · Blade Mastery, Razor Dance and Perfect Rhythm** — needs B02 and the base combat pipeline.
 
-  **Baseline** — verify unmodified 1.6/s, 10 damage, five Flow and three Trance charges before ranks. Apply Mastery and Rhythm to the live rate and test removal back to the unmodified or remaining ranked value. Keep D12 stride playback independent of attack speed.
+  **Baseline** — verify unmodified 1.4/s, 10 damage, 12 m range at 12 m/s, five Flow and three Trance charges before ranks. Apply Mastery and Rhythm to the live rate and test removal back to the unmodified or remaining ranked value. Keep D13 stride playback independent of attack speed. Use the live range divided by wave speed for flight lifetime after Mastery. Keep overlapping flights and late Flow credit independent of the current draw.
 
   **Build** on `DervishCombat`, `CrescentWaveSystem`, `PlayerStat.cs`, `Targeter.cs`, `StatusBoard.cs` and new `Core/Combat/PerfectRhythm.cs`. Exercise all ten passive ranks through test effects before publishing the path.
 
@@ -289,7 +320,7 @@ Paths in code spans below are relative to [Assets/_Project](../../Assets/_Projec
 
 - [ ] **B04 · Fan of Blades and Dancing Blades** — needs B03.
 
-  **Build** new `Core/Effects/FanOfBlades.cs`, `DancingBlades.cs`, matching authoring definitions and an orbit state owned by Dervish. Reuse D06 cast guards and eligibility, D01 flights and D08 layer priorities. Add a short adapted Crosswind release for Fan and a moving summoning gesture for Dancing Blades.
+  **Build** new `Core/Effects/FanOfBlades.cs`, `DancingBlades.cs`, matching authoring definitions and an orbit state owned by Dervish. Reuse D06 cast guards and eligibility, D01 flights and D08 layer priorities. Use D13's 12 m/s for inherited flights and document any independent blade speeds. Keep Crosswind's 14 m reach separate from the 12 m basic reach. Test overlapping volleys against the actual lifetime of each blade. Add a short adapted Crosswind release for Fan and a moving summoning gesture for Dancing Blades.
 
   | Gate | Skill | Cumulative changes in rank order | Auto |
   |---|---|---|---|
@@ -300,7 +331,7 @@ Paths in code spans below are relative to [Assets/_Project](../../Assets/_Projec
 
 - [ ] **B05 · Thousand Cuts and overlapping skills** — needs B04. High visual and timing risk.
 
-  **Build** new `Core/Effects/ThousandCuts.cs`, `Game/Authoring/ThousandCutsDefinition.cs`, a bounded schedule in Dervish combat and pooled cut effects. At **20**, R1 delivers rapid multi-angle cuts distributed across a group or concentrated on a lone boss. R2 increases count and area. R3 adds one heavy X-shaped finish. Auto needs a large group or vulnerable boss in range. Support Manual for all three path actives using D06's tap and guard rules. Keep a dedicated moving sequence on the action layer. Never teleport or hold the motor.
+  **Build** new `Core/Effects/ThousandCuts.cs`, `Game/Authoring/ThousandCutsDefinition.cs`, a bounded schedule in Dervish combat and pooled cut effects. At **20**, R1 delivers rapid multi-angle cuts distributed across a group or concentrated on a lone boss. R2 increases count and area. R3 adds one heavy X-shaped finish. Auto needs a large group or vulnerable boss in range. Support Manual for all three path actives using D06's tap and guard rules. Keep a dedicated moving sequence on the action layer. Check D13's 0.87 body and sockets during Glide, both at 1.4/s and under stacked modifiers. Preserve pending releases and in-flight 12 m/s crescents through the sequence. Never teleport or hold the motor.
 
   **Prove** in new `ThousandCutsTests` and PlayMode `BladedancerMotionTests`. Check moving player, Glide, front guard, dying group, boss alone, exiting range, invulnerability, untargetable phases and no valid target. Re-evaluate each cut using eligible enemies within the cast area and deterministic ties. Skip invalid victims. Test exact counts, heavy finish once, no bonus Flow, no duplicate rewards and no pending strike after Clear. Capture all three actives with accelerated Twins, visible forward Finale, continuing orbit and enemy warnings. Mastery and Rhythm use no new action clips. Razor rides either Twin.
 
@@ -337,15 +368,15 @@ Paths in code spans below are relative to [Assets/_Project](../../Assets/_Projec
 
 - [ ] **B07a · Campaign and regression runs** — needs B06c.
 
-  Run new `BladedancerCampaignTests` and the full local suites. Recheck D12 scale, foot contact in eight directions, moving strikes and 1.6/s before modifiers, including after Continue. Follow the matrix for controls, checkpoints, compatibility and existing heroes. Reuse B06c’s fixtures. Capture the normal and accelerated routes in both places, including repeated Home and Continue. Resolve gameplay, input and readability failures before profiling.
+  Run new `BladedancerCampaignTests` and the full local suites. Recheck D13 scale (0.87), foot contact in eight directions, moving strikes, 12 m in one second and 1.4/s before modifiers, including after Continue. Follow the matrix for controls, checkpoints, compatibility and existing heroes. Reuse B06c’s fixtures. Capture the normal and accelerated routes in both places, including repeated Home and Continue. Resolve gameplay, input and readability failures before profiling.
 
 - [ ] **B07b · Pool capacity and Android performance** — needs B07a.
 
-  Add `BladedancerPoolStressTests` and `BladedancerAllocationTests`. Reproduce the densest B07a encounters with overlapping full-rank effects. Verify bounded occupancy, zero hot-path allocations and clean recycling. Record the physical phone measurements below against the D12 build. D11 and D12 Editor results cannot substitute for phone readings. Keep missing device evidence open.
+  Add `BladedancerPoolStressTests` and `BladedancerAllocationTests`. Reproduce the densest B07a encounters with overlapping full-rank effects. Verify bounded occupancy, zero hot-path allocations and clean recycling. Record the physical phone measurements below against the D13 build. Start from the 36-slot pre-path bound and recompute for longer reach and all overlapping effects. D11–D13 Editor results cannot substitute for phone readings. Keep missing device evidence open.
 
 - [ ] **B07c · Balance and final acceptance** — needs B07a–B07b.
 
-  Use D12 as the pre-path baseline. Repeat its single-target and group runs at 1.6/s before modifiers. Compare partial and full builds across both campaigns with the same seeds and progression. Preserve D12's model scale and stride through the fastest stacked attacks. Use the tuning checks below. Keep revisions to authored values with matching assertions. Preserve the approved effects and rank order. Rerun affected tests and encounters after each adjustment. Verify the final revision against the acceptance matrix and repeat performance checks if load changed.
+  Use D13 as the pre-path baseline. Repeat its single-target, group and moving-target trials at 1.4/s and 12 m/s before modifiers. Compare partial and full builds across both campaigns with the same seeds and progression. Preserve D13's model scale and stride through the fastest stacked attacks. Use the tuning checks below. Keep revisions to authored values with matching assertions. Preserve the approved effects and rank order. Rerun affected tests and encounters after each adjustment. Verify the final revision against the acceptance matrix and repeat performance checks if load changed.
 
   **Bladedancer Definition of Done.** Owner-approved appearance works on choice and Continue. All six skills and twenty cumulative ranks pass independently and together. Four Auto/Manual buttons and Glide remain usable during combat. Both campaign victories, losses, interruptions, stage changes and restore flows work. Base Dervish, existing heroes and profiles pass regression. Visual and device evidence supports the chosen values, with unresolved checks explicitly left open. This completes the first specialization only.
 
@@ -357,7 +388,7 @@ Use the task checkboxes above as the only progress ledger for this plan. In the 
 
 ### Testing and evidence
 
-| Check | Required evidence at D11, D12 and across B07a–B07c |
+| Check | Required evidence at D11, D12, D13 and across B07a–B07c |
 |---|---|
 | Local gates | Follow [Workflow §§2–3](../Workflow.md#2-verifying-in-the-editor), [Traps](../Traps.md) and [the local test guide](../../.amh/context/repo-map.md#local-review-build-and-tests). Format touched C# with `dotnet format whitespace --folder --verify-no-changes --include <files>`. Use Unity 6000.3.23f1, active Editor through MCP when available, batch `Tools/UnityChecks.cs` only in an unlocked worktree. Run focused EditMode and PlayMode fixtures per change and full suites at gates. Confirm fresh XML start times, total/passed/failed/inconclusive, skipped and failing names. Record unavailable checks explicitly. |
 | Safe campaign runs | [SaveShelter](../../Assets/_Project/Tests/PlayMode/Support/SaveShelter.cs) around every PlayMode fixture. [AxeMasterCampaignDriver](../../Assets/_Project/Tests/PlayMode/Support/AxeMasterCampaignDriver.cs) hardcodes Beastmaster in Boot. Parameterize that narrow setup while preserving existing callers. Follow [SoulBondCampaignTests](../../Assets/_Project/Tests/PlayMode/SoulBondCampaignTests.cs) and [Axe Master review](AxeMasterReview.md). Test Start uses the ordinary profile and rewards. Protect the owner's saves for manual review too. Repeat Sunscar starts after Home to check the previously observed stall. |
@@ -370,7 +401,7 @@ Use the task checkboxes above as the only progress ledger for this plan. In the 
 
 ### Performance and balancing
 
-- **Bound the worst case before authoring pools.** Compute maximum concurrent flights from fastest modified cadence × longest flight lifetime, rounded up with same-frame headroom. Include one main plus up to three Razor blades per Twin, both Fan volleys (14), three Crosswind waves, five orbiters, Finale and overlapping cut visuals. Include recast overlap under cooldown reductions. Size per-wave victim history from its hit cap. Prewarm only the selected hero's pools. Assert high-water marks and overflow with maximum-rank tests. Never drop gameplay hits to fit a visual budget.
+- **Bound the worst case before authoring pools.** Compute maximum concurrent flights from fastest modified cadence × longest flight lifetime, rounded up with same-frame headroom. For D13 the primary limit is 21 (20/s stress ceiling × 1 s + 1) and Crosswind reserves 15 (3 × (ceil((14/12) / 0.375) + 1)). Include one main plus up to three Razor blades per Twin, both Fan volleys (14), three Crosswind waves, five orbiters, Finale and overlapping cut visuals. Include recast overlap under cooldown reductions. Size per-wave victim history from its hit cap. Prewarm only the selected hero's pools. Assert high-water marks and overflow with maximum-rank tests. Never drop gameplay hits to fit a visual budget.
 - **Measure hot paths.** Avoid LINQ, boxing, closures, recurring collection growth, repeated component searches and per-frame UI formatting. Use warmed `AllocationAssert.None` with a non-recording event sink on sustained attacks, stack transitions, casts, expiry and recycling. Test Unity CPU/GPU, GC, physics query count, render batches, overdraw, pool reuse and memory after repeated runs. Update TMP only on value changes. No runtime Instantiate during a wave. Prefer a few shared mesh cuts, short trails and capped secondary particles over full transparent layers.
 - **Phone gates** follow [Game Design §11](../GameDesign.md#111-device-tiers). At 18 enemies target 30 FPS, under 50 draws and 100k triangles per frame on low-end devices. At 28 target 60 FPS, under 100 draws and 300k triangles on mid-range. These are whole-frame budgets. Measure frame-time distributions, heat, memory and battery in repeated dense runs including a 20-minute soak. Reduce decorative density first. Keep hit geometry, timing, protection boundaries and warning visibility identical.
 - **Tune after play.** At matched stages and empty Relic loadouts compare Ranger and Beastmaster against moving and stationary Dervish. Log time to clear, damage taken, single-target vs group damage by source, basic success rate, Flow fill and Trance uptime, percentage of shots at max Rhythm, misses after retarget, Crosswind cast cost vs skipped basics and Glide escape rate. Start from the shared basic-enemy 3–5 hit benchmark. Compare each active in Auto, Manual and held back. If speed stacking or Razor dominates, adjust one authored value at a time and repeat the same encounters. Do not nerf moving fire or retune other heroes silently.

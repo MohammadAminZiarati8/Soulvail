@@ -259,19 +259,19 @@ Defeating the Buried King in stage 30 unlocks her permanently.
 
 **Approved base appearance · 2026-12-20.** Use the [front, side and back views](../art/Dervish/Concept/Dervish-Turnaround.png) for the high black ponytail with burgundy ribbons, ivory headband, burgundy face veil, diagonal ivory sash, charcoal trousers and wrapped waist. Silver sundial discs on the forehead and belt echo The Sunscar. Keep cyan off the base outfit and physical fans.
 
-Use the D12 body scale of 0.792 for the hero, clothing and both socket props in Run. Keep the capsule, wave geometry and camera unchanged. Frame the full body separately on the Heroes pedestal.
+Use the D13 visual root scale of 0.87 for the hero, clothing and both socket props in Run. Keep the capsule, wave geometry and camera unchanged. Keep the Heroes pedestal clone at 0.66.
 
 The [combat views](../art/Dervish/Concept/Dervish-Gameplay-Views.png) show the silhouette with both fans open from above. Each [base War Fan](../art/Dervish/Concept/Reference.md) has seven silver blades arranged symmetrically around a burgundy centre with an ivory sundial arc. One blade sits in the middle with three on each side. The blade count is purely visual and has no effect on attacks. See [Game Design §16.4](GameDesign.md#164-color-language-p1) for combat colours.
 
 **Weapon — War Fans.** She wields a pair of bladed metal fans, one in each hand. Both fans stay fully open at all times. They remain in her hands as she sends [silver-white crescent waves](#383-combat-effects) toward the automatically selected target.
 
-**Basic attack — Crescent Dance.** The [D12 baseline](plan/Dervish-Implementation.md#d06d12--finished-base-kit) is 10 damage at 1.6 attacks per second, moving or stationary. Each 625 ms stroke releases at 25% (156.25 ms before frame rounding). Crosswind suspends the pending stroke for 375 ms. The attack repeats automatically in three beats.
+**Basic attack — Crescent Dance.** The [D13 baseline](plan/Dervish-Implementation.md#d13) is 10 damage at 1.4 attacks per second, moving or stationary. Each 714.29 ms stroke releases at 25% (178.57 ms before frame rounding). Crosswind suspends the pending stroke for 375 ms. The attack repeats automatically in three beats.
 
 1. **Right Slash.** The right fan releases a crescent wave.
 2. **Left Slash.** The left fan mirrors the first stroke with the same damage and wave speed.
 3. **Twin Slash.** She spreads both arms and sweeps the fans forward together, releasing one wider, stronger wave that can hit more enemies. The normal combo then returns to Right Slash.
 
-The waves have medium-to-long range and travel more slowly than Ranger arrows. A wave is wider than an arrow or axe, passes through several enemies and dissipates on contact with solid cover. Waves never return. The attack uses no ammunition. Tune damage, timing, range, width and hit limits in playtests.
+All basic waves, including Twin and Trance, travel at 12 m/s for up to 12 m (1 s). Aim leads the target at release. Changing targets leaves earlier waves on their original course. A wave is wider than an arrow or axe, passes through several enemies and dissipates on contact with solid cover. Waves never return. The attack uses no ammunition. Tune damage, timing, range, width and hit limits in playtests.
 
 **Movement.** From level 1, Dervish attacks automatically while moving or standing still. Starting, stopping or turning preserves the combo and its timing. Each strike has the same damage, width, range, wave speed and hit limit in either state. Only an explicit skill can add a movement-based modifier.
 
@@ -287,7 +287,7 @@ Dervish has three base skills with three cumulative ranks each. Crosswind is act
 
 | Skill | Rank 1 | Rank 2 | Rank 3 |
 |---|---|---|---|
-| **Crosswind** · Active | Fire two diagonal waves that cross at the target's position. Both can hit the same enemy. | Increase wave damage and width. | Shorten the cooldown and add a third wave straight down the centre. |
+| **Crosswind** · Active | Fire two diagonal waves at the inherited 12 m/s with 14 m reach. They cross at the target's release-time position. Both can hit the same enemy. | Increase wave damage and width. | Shorten the cooldown and add a third wave straight down the centre. |
 | **Flow** · Passive | **Inner Rhythm** reduces the number of successful basic attacks needed to enter Trance. | **Deep Trance** grants more attacks per Trance. | **Grand Finale** adds a circular wave around Dervish to the last Twin Slash of each Trance. It damages nearby enemies and pushes back light ones. |
 | **Wind** · Passive | **Featherstep** increases ordinary movement speed while preserving Wind Glide speed. | **Second Breath** shortens Wind Glide's cooldown. | **Wind Barrier** grants a temporary, non-stacking shield at the end of Wind Glide. It expires after absorbing a limited amount of damage or when its timer runs out. |
 
@@ -301,7 +301,7 @@ Dervish has three base skills with three cumulative ranks each. Crosswind is act
 |---|---|
 | Peaceful Idle | When stationary with no enemy in range, hold the open fans low at the sides. Breathe slowly and shift weight gently. |
 | Combat Idle | When stationary with an enemy in range, soften the knees and raise one fan near the face. Keep the other at the side. Use this stance between attacks without delaying a strike. |
-| Running outside combat | Use the D12 gait with a soft knee, small hip lift and counter-rotating shoulders. Keep forward ankle tracks about 16.6 cm apart, with 85.5 cm steps at 3.1 m/s. Carry the open fans low on either side, angled back. Let the ponytail and sash tails follow changes in speed and direction. |
+| Running outside combat | The D13 clips retain the D12 gait. Use a soft knee, small hip lift and counter-rotating shoulders. Keep forward ankle tracks about 16.6 cm apart, with 85.5 cm steps at 3.1 m/s. Carry the open fans low on either side, angled back. Let the ponytail and sash tails follow changes in speed and direction. |
 | Moving in combat | Keep the lateral shuffle, diagonals and reversed retreat in phase. Raise the fans as Dervish acquires a target. Turn her upper body smoothly toward the target while her feet follow the stick, including lateral steps and retreats. Changing direction preserves the attack rhythm. |
 | Right Slash | Draw the right fan back with a slight turn of the shoulders. Sweep horizontally from right to left, releasing the wave at mid-stroke as the left hand prepares. |
 | Left Slash | Mirror the first stroke from left to right. Release at mid-stroke and carry both arms into the opening of Twin Slash. |

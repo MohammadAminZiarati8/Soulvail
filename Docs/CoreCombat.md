@@ -6,7 +6,7 @@ Use the [hero reference](Characters.md) for path effects and [character assets](
 
 Movement and targeting run independently. Ranger stops to shoot unless Running Shot is active. Beastmaster stops to throw and can reposition while the axes return. Each hero has a movement skill, and active skills can fire automatically or on demand. See the [landscape controls](GameDesign.md#52-layout-landscape).
 
-**Dervish (launch design).** From level 1, [Crescent Dance](Characters.md#38-dervish) fires automatically while moving or standing still. Movement preserves the combo step, attack cadence and wave properties. A skill may explicitly modify this behaviour.
+**Dervish ([D13](plan/Dervish-Implementation.md#d13)).** From level 1, [Crescent Dance](Characters.md#38-dervish) fires automatically while moving or standing still. Movement preserves the combo step, attack cadence and wave properties. A skill may explicitly modify this behaviour. The unmodified rate is 1.4/s. Lead at release uses the same 12 m/s as the moving edge for all three strokes and Trance. Sweep to the inclusive 12 m limit, at most one second after release. Each pooled view reads the simulated position and fades over the final 16% of range. Resolve the first applied hit once per eligible release, even when another wave is already airborne.
 
 ---
 
@@ -228,7 +228,7 @@ Check Charge timing and input latency on a [physical Android device](plan/ROADMA
 
 Active skills share one arc. Their mode determines whether they can cast automatically.
 
-**Crosswind (Dervish, launch design).** In either mode, casting Crosswind briefly pauses Crescent Dance. Resume at the same combo step. The cast leaves Flow and Trance charges unchanged. Steering and Wind Glide remain available throughout, including when Crosswind starts mid-glide. Core controls the pause and wave release. Start playtests with a 0.3–0.4 s pause. Compare damage output with and without Crosswind at high attack speed and during Trance to check that casting remains worthwhile.
+**Crosswind (Dervish).** In either mode, casting Crosswind briefly pauses Crescent Dance. Resume at the same combo step. The cast leaves Flow and Trance charges unchanged. Steering and Wind Glide remain available throughout, including when Crosswind starts mid-glide. Core controls the pause and wave release. Hold the current stroke for 375 ms. All diagonals and the rank-three centre inherit weapon speed (12 m/s) with 2 m extra range (14 m total, up to 1.167 s). Aim through the selected point at release. The X appears only when both diagonals reach it. Compare damage output with and without Crosswind at high attack speed and during Trance to check that casting remains worthwhile.
 
 ### 6.1 Two states per active skill
 

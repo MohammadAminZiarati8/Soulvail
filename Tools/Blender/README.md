@@ -63,3 +63,34 @@ case-insensitive). The original raw outputs remain in the TRELLIS output directo
 Import a clearly named source preview when requested. Never wire its dense static mesh into enemy
 spawning. JG-14b still requires the unchanged KayKit rig, a 1,200–2,200-triangle body, atlas repaint,
 valid skin weights and clip checks, plus the shield. Preserve the approved master throughout.
+
+## DA03 review
+
+[DA03](../../Docs/plan/Dervish-Implementation.md#da03) is isolated from D04 export. From the project root use Blender 4.1 factory startup. The following PowerShell sequence writes the models and raw renders under ignored `Builds/DA03`. It also lays out the selected boards under `art/Dervish/Review/DA03-*`. Use the existing Windows Python with Pillow for sheet layout only. No package install. Omit `gpu` for CPU rendering on a machine without OptiX.
+
+```powershell
+$env:PYTHONHASHSEED = '0'
+$blender = 'C:/Program Files/Blender Foundation/Blender 4.1/blender.exe'
+function Invoke-DervishReview {
+    & $blender -b --factory-startup --python-exit-code 1 -P Tools/Blender/dervish.py -- da03 @args
+    if ($LASTEXITCODE) { throw 'DA03 review failed' }
+}
+Invoke-DervishReview check
+$first = (Get-FileHash Builds/DA03/metrics.json).Hash
+Invoke-DervishReview render gpu
+if ($first -ne (Get-FileHash Builds/DA03/metrics.json).Hash) { throw 'Mesh manifest changed' }
+Invoke-DervishReview verify
+Invoke-DervishReview refs gpu
+python -B Tools/Blender/dervish_sheets.py
+```
+
+[Review source](dervish_review.py) resets the scene for each construction pose. `check` and `render` each build eight poses. The manifest includes hashes of triangles, normals, UV corners and swatches, plus bounds, counts, links and contacts. Compare that manifest across fresh processes. Blender file headers and GPU noise may vary. `verify` reopens the three saved scenes to check packed colour, geometry, stock fit and support distances. `refs` reads production FBXs with no animation and uses their production albedos. `render gpu only Open Peace` limits a render iteration. Never use `build` for these studies.
+
+[Sheet layout](dervish_sheets.py) reads the original four D13 `mode.{jungle,sunscar}-Lineup-{720,1080}.jpg` frames in `Logs/D13/after` or their byte copies in `Builds/DA03/inputs` from the local review package. Restore the latter if Logs has been cleared. The wide study uses the 1080 source at native pitch with marked side gutters. No additional Unity captures or generated concept images are involved. See [visual index](../../art/Dervish/Concept/Reference.md#da03-model-review).
+
+<a id="da04-review"></a>
+### DA04 staged bind
+
+Run from the root with Blender 4.1 and `PYTHONHASHSEED=0`. Use `-- da04 A render gpu` for the bound review and `-- da04 B` in a fresh factory process for the independent export. The [binding module](dervish_bind.py) regenerates the DA03 manifest before it assembles a single skinned body, a separate rigid fan and a packed review scene in `Builds/DA04/<label>`. The saved armature is posed in peaceful carry. Switch Armature data to Rest Position to inspect the bind. The fans share mesh data and follow their respective hand slots. No actions are written.
+
+Use the [staging and measurement procedure](../DA04/README.md) for all commands, including the candidate-only prefab and tests. The legacy production build writes live paths. Keep the DA04 label explicit. [Visual index](../../art/Dervish/Concept/Reference.md#da04-rig-review).

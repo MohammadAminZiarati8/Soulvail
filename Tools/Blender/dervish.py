@@ -683,7 +683,7 @@ CHAINS = {
 }
 
 
-def extend(arm):
+def extend(arm, anchors=None):
     original = {b.name:b.matrix_local.copy() for b in arm.data.bones}
     assert arm.name == 'Rig_Medium' and len(original) == 23
     bpy.context.view_layer.objects.active = arm
@@ -691,10 +691,12 @@ def extend(arm):
     bones = arm.data.edit_bones
     inv = arm.matrix_world.inverted()
     for name,(parent,points) in CHAINS.items():
+        if anchors:
+            points = anchors[name]
         for i,(a,b) in enumerate(zip(points,points[1:])):
             bone = bones.new(name.replace(' ','')+str(i+1))
             bone.parent = bones[parent]
-            bone.head, bone.tail = [inv @ (world(p)-V((0,0,.58))) for p in (a,b)]
+            bone.head, bone.tail = [inv @ (V(p)*.001 if anchors else world(p)-V((0,0,.58))) for p in (a,b)]
             parent = bone.name
     for side in ('.l','.r'):
         for name,parent,tip in [('ThighEnd','upperleg','lowerleg'),('ShinEnd','lowerleg','foot')]:
@@ -809,12 +811,12 @@ def assemble(name, parts, mat, arm=None):
     return obj
 
 
-def export(name,objects):
+def export(name,objects,folder=None):
     bpy.ops.object.select_all(action='DESELECT')
     bpy.context.view_layer.objects.active = objects[0]
     for obj in objects:
         obj.select_set(True)
-    bpy.ops.export_scene.fbx(filepath=str(ART/'Dervish'/(name+'.fbx')),
+    bpy.ops.export_scene.fbx(filepath=str((folder or ART/'Dervish')/(name+'.fbx')),
         use_selection=True,object_types={'ARMATURE','MESH'},apply_scale_options='FBX_SCALE_ALL',
         mesh_smooth_type='FACE',use_mesh_modifiers=False,add_leaf_bones=False,
         use_armature_deform_only=False,armature_nodetype='NULL',bake_anim=False,
@@ -863,7 +865,17 @@ def build():
     print('D04:',len(rig.data.bones),'bones, triangles',len(body.data.polygons),len(fan.data.polygons))
 
 
-if __name__ == '__main__':
+if __name__ == '__main__' and 'da04' in sys.argv:
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(Path(__file__).parent))
+    import dervish_bind
+    dervish_bind.run()
+elif __name__ == '__main__' and 'da03' in sys.argv:
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(Path(__file__).parent))
+    import dervish_review
+    dervish_review.run()
+elif __name__ == '__main__':
     OUT.mkdir(parents=True,exist_ok=True)
     if 'build' in sys.argv:
         build()

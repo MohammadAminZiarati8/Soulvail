@@ -58,7 +58,7 @@ def smooth(a, b, x):
     return u*u*(3-2*u)
 
 
-def movement():
+def movement(stock=False):
     # Keep the source armatures separate so the exported skeleton never
     # acquires KayKit animation data or a numbered name.
     samples = {}
@@ -83,7 +83,8 @@ def movement():
                         return b.matrix.to_quaternion() @ b.bone.matrix_local.to_quaternion().inverted()
 
                     ankle = rig.pose.bones['foot'+side].matrix.translation.copy()
-                    ankle += UP*.58 - delta('upperleg') @ (UP*.20) - delta('lowerleg') @ (UP*.38)
+                    if not stock:
+                        ankle += UP*.58 - delta('upperleg') @ (UP*.20) - delta('lowerleg') @ (UP*.38)
                     frame[side] = ankle, delta('foot')
                 frames.append(frame)
             samples[name] = frames
@@ -408,7 +409,7 @@ class Pose:
                     q = turn(FORWARD, -84*fall) @ pitch(36*bow-17*fall+10*lag+13*settle)
                 self.rotation[chain+str(i)] = q
 
-    def bake(self, arm, frame, previous):
+    def bake(self, arm, frame, previous, stock=False):
         posed = {}
         for bone in arm.pose.bones:
             name = bone.name
@@ -420,7 +421,10 @@ class Pose:
                 inherited = posed[p] @ self.rest[p].inverted()
                 delta = self.rotation.get(name, inherited.to_quaternion())
                 pos = inherited @ rest.translation
-                if name == 'hips':
+                if stock:
+                    if name == 'hips':
+                        pos += self.shift
+                elif name == 'hips':
                     pos += self.shift + UP*.58
                 elif name == 'spine':
                     pos += UP*self.rise
@@ -438,7 +442,7 @@ class Pose:
                 q.negate()
             previous[name] = q
             bone.rotation_mode = 'QUATERNION'
-            bone.location = basis.translation
+            bone.location = basis.translation if not stock or name == 'hips' else Vector()
             bone.rotation_quaternion = q
             bone.keyframe_insert('location', frame=frame, group=name)
             bone.keyframe_insert('rotation_quaternion', frame=frame, group=name)
@@ -493,10 +497,14 @@ def build():
     bpy.ops.object.select_all(action='DESELECT')
     arm.select_set(True)
     bpy.context.view_layer.objects.active = arm
+    export(OUT)
+
+
+def export(destination):
     header = export_fbx_bin.fbx_header_elements
     export_fbx_bin.fbx_header_elements = lambda root, scene: header(root, scene, datetime.datetime(2026, 1, 1))
     try:
-        bpy.ops.export_scene.fbx(filepath=str(OUT), use_selection=True, object_types={'ARMATURE'},
+        bpy.ops.export_scene.fbx(filepath=str(destination), use_selection=True, object_types={'ARMATURE'},
             apply_scale_options='FBX_SCALE_ALL', add_leaf_bones=False, use_armature_deform_only=False,
             armature_nodetype='NULL', bake_anim=True, bake_anim_use_all_bones=True,
             bake_anim_use_nla_strips=False, bake_anim_use_all_actions=True, bake_anim_step=1.0,
@@ -506,4 +514,12 @@ def build():
 
 
 if __name__ == '__main__':
-    build()
+    if '--' in sys.argv:
+        args = sys.argv[sys.argv.index('--')+1:]
+        if args not in (['da05', 'A'], ['da05', 'B']):
+            raise ValueError('Expected -- da05 A or -- da05 B')
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'DA05'))
+        from motion import generate
+        generate(args[1])
+    else:
+        build()

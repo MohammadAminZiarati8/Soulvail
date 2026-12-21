@@ -14,13 +14,14 @@ namespace Soulvail.Tests.Core.Combat;
 
 public sealed class DervishAllocationTests
 {
+    [TestCase(1.4f, 8f)]
     [TestCase(1.6f, 8f)]
     [TestCase(2f, 8f)]
     [TestCase(20f, 2.5f)]
     public void MovingRankedKitRecyclesDuringRepeatedCastsAndLandings(float rate, float cooldown)
     {
         var intents = new RecordingIntents();
-        var hero = Character(rate: rate, skill: WindGlideTests.Glide());
+        var hero = Character(rate: rate, speed: 12f, skill: WindGlideTests.Glide());
         var (run, world, _) = Start(new[] { Vector3.UnitZ * 2f, Vector3.UnitZ * 3f, Vector3.UnitX * 5f },
             hero: hero, hp: 1000000f, silent: true, intents: intents);
         Learn(run, 3, cooldown: cooldown);
@@ -84,9 +85,9 @@ public sealed class DervishAllocationTests
         Assert.That(casts, Is.GreaterThan(5));
         Assert.That(landings, Is.GreaterThan(10));
         Assert.That(finales, Is.GreaterThan(5));
-        // 20/s for 12 m at 16 m/s, plus one release. Three 14 m blades every 375 ms.
-        Assert.That(CrescentWaveSystem.CapacityFor(hero.Weapon), Is.EqualTo(16 + 3 * 4));
-        Assert.That(flights, Is.InRange(3, 28));
+        // 20/s for 12 m at 12 m/s, plus one release. Three 14 m blades every 375 ms.
+        Assert.That(CrescentWaveSystem.CapacityFor(hero.Weapon), Is.EqualTo(21 + 3 * 5));
+        Assert.That(flights, Is.InRange(3, 36));
         Assert.That(rings, Is.InRange(1, 6));
         Assert.That(overlapping, Is.True);
         run.End();

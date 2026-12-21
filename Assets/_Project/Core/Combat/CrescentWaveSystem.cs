@@ -22,7 +22,8 @@ public struct CrescentWave
     public readonly float Speed;
     public readonly float HalfWidth;
     public readonly int HitLimit;
-    public float Travelled { get; internal set; }
+    internal double Distance { get; set; }
+    public float Travelled => (float)Distance;
     public int Hits { get; internal set; }
     internal int ContactCount { get; set; }
     public Vector3 Position => Origin + Direction * Travelled;
@@ -40,7 +41,7 @@ public struct CrescentWave
         Speed = speed;
         HalfWidth = halfWidth;
         HitLimit = hitLimit;
-        Travelled = 0f;
+        Distance = 0d;
         Hits = 0;
         ContactCount = 0;
     }
@@ -134,7 +135,10 @@ public sealed class CrescentWaveSystem
     private bool Step(ref CrescentWave wave, int[] victims, WorldSnapshot world, float now,
         EnemySystem enemies, PlayerCombat player)
     {
-        float stride = world.Dt * wave.Speed;
+        // Accumulating float strides can leave a one-second wave alive for an extra tick.
+        // Sweep between the same rounded endpoints the view draws, including the last contact.
+        double next = wave.Distance + (double)world.Dt * wave.Speed;
+        float stride = (float)next - wave.Travelled;
         if (!(stride > 0f))
         {
             return false;
@@ -208,7 +212,7 @@ public sealed class CrescentWaveSystem
             }
             if (wave.Hits == wave.HitLimit)
             {
-                wave.Travelled += contact.Distance;
+                wave.Distance = wave.Travelled + contact.Distance;
                 _events.Publish(new CrescentEnded(wave, CrescentEnd.HitLimit));
                 return true;
             }
@@ -216,17 +220,17 @@ public sealed class CrescentWaveSystem
 
         if (wall is float blocked && blocked <= length)
         {
-            wave.Travelled += blocked;
+            wave.Distance = wave.Travelled + blocked;
             _events.Publish(new CrescentEnded(wave, CrescentEnd.Cover));
             return true;
         }
         if (stride >= remaining)
         {
-            wave.Travelled = wave.Range;
+            wave.Distance = wave.Range;
             _events.Publish(new CrescentEnded(wave, CrescentEnd.Range));
             return true;
         }
-        wave.Travelled += stride;
+        wave.Distance = next;
         return false;
     }
 

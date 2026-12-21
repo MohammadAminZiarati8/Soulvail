@@ -24,7 +24,9 @@ import dervish
 MOVES = dervish.ADVENTURERS.parent / 'Animations/Rig_Medium'
 OUT = dervish.ROOT / 'Assets/_Project/Animation/Clips/A_Dervish.fbx'
 FPS = 60
-STRIDE = 2.16  # 1.71072 m per cycle at the D12 prefab scale
+# Keep the D12 ground tracks in metres as the visible body grows.
+STRIDE = 1.71072 / dervish.SCALE
+TRACK = .08316 / dervish.SCALE
 UP = Vector((0, 1, 0))
 FORWARD = Vector((0, 0, 1))
 SIDES = (('.l', 1), ('.r', -1))
@@ -173,7 +175,7 @@ class Pose:
                 ankle = ankle.lerp(foot, abs(line.x))
                 rotation = rotation.slerp(tilt, abs(line.x))
             reach = -STRIDE*t*(1-free) - .30*sin(t*tau)*free
-            spread = .105 + .055*free*abs(line.x)
+            spread = TRACK + .055*free*abs(line.x)
             lift = (.046 + .25*max(0, ankle.y-.145))*free
             # Allow the sole to settle through compression and blends between bearings.
             goal = Vector((s*spread + sideways, .151 + lift, -.01 + line.z*reach - s*line.x*.065))
@@ -215,8 +217,8 @@ class Pose:
                 self.rotation[chain+str(i)] = self.rotation.get(parent, Quaternion()) @ pitch(trail)
 
     def glide(self, name, t):
-        # Four samples in aim space. Bend into the push, float 25 cm above
-        # standing height at 0.792 scale, then absorb the landing on both knees.
+        # Four samples in aim space. Bend into the push, float 27 cm above
+        # standing height at 0.87 scale, then absorb the landing on both knees.
         x, z = GLIDES[name]
         travel = Vector((x, 0, z))
         bank = Vector((z, 0, -x))

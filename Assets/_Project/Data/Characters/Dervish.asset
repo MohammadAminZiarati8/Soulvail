@@ -37,11 +37,11 @@ MonoBehaviour:
   _targetCadence: 0.1
   _weaponKind: 3
   _weaponDamage: 10
-  _weaponSwingsPerSecond: 1.6
+  _weaponSwingsPerSecond: 1.4
   _weaponRange: 12
   _weaponConeAngleDeg: 360
   _weaponDamageFrame: 0.25
-  _weaponShotSpeed: 16
+  _weaponShotSpeed: 12
   _weaponShotRadius: 1
   _weaponShotSpread: 0
   _weaponFiresWhileMoving: 1

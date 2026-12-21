@@ -216,6 +216,7 @@ public sealed class DervishResumeTests
         var released = new HashSet<int>();
         var landed = new HashSet<int>();
         var retargeted = new HashSet<int>();
+        int peakWaves = 0;
         int kills = 0, casts = 0, flow = 0, swaps = 0, tranceFrames = 0;
         float total = 0f, basic = 0f, twin = 0f, wind = 0f, finale = 0f, taken = 0f;
         float firstTrance = -1f;
@@ -332,6 +333,7 @@ public sealed class DervishResumeTests
                     if (state.IsSkillReady(i))
                         run.CastSkillNow(state.SkillIdAt(i));
             run.Tick(world);
+            peakWaves = Math.Max(peakWaves, state.InFlightCrescents.Length);
             if (state.TranceRemaining > 0)
                 tranceFrames++;
             foreach (var move in intents.PetMoves)
@@ -351,7 +353,7 @@ public sealed class DervishResumeTests
             $"other={total - basic - twin - wind - finale:F2}", $"shots={landed.Count}/{released.Count}",
             $"flow={flow}", $"firstTrance={firstTrance:F2}", $"uptime={100f * tranceFrames / frame:F1}",
             $"switches={swaps}", $"missesAfterSwitch={retargeted.Except(landed).Count()}/{retargeted.Count}",
-            $"casts={casts}"
+            $"casts={casts}", $"peakWaves={peakWaves}"
         };
         TestContext.WriteLine(string.Join(" ", output));
         if (hero == _hero)

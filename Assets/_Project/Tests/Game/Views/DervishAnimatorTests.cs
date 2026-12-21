@@ -230,7 +230,7 @@ public sealed class DervishAnimatorTests
             _animator.Play("Base Layer.Locomotion", 0, side == ".l" ? 0.95f : 0.45f);
             _animator.Update(0f);
             Vector3 start = foot.position;
-            Assert.That(start.y - _player.transform.position.y, Is.EqualTo(0.1196f).Within(0.002f));
+            Assert.That(start.y - _player.transform.position.y, Is.EqualTo(0.13137f).Within(0.002f));
             float dt = cycle * 0.1f;
             Advance(dt);
             Assert.That((foot.position - start + velocity * dt).magnitude, Is.LessThan(0.006f), side);
@@ -292,8 +292,8 @@ public sealed class DervishAnimatorTests
         Transform right = Bone("handslot.r");
         float standing = hips.position.y;
         Vector3 chest = Bone("chest").position;
-        Assert.That(left.position.y, Is.LessThan(0.984f));
-        Assert.That(right.position.y, Is.LessThan(0.984f));
+        Assert.That(left.position.y, Is.LessThan(1.081f));
+        Assert.That(right.position.y, Is.LessThan(1.081f));
         Advance(0.8f);
         Assert.That(Mathf.Abs(hips.position.x), Is.GreaterThan(0.015f));
         Assert.That(Vector3.Distance(Bone("chest").position, chest), Is.GreaterThan(0.01f));
@@ -305,7 +305,7 @@ public sealed class DervishAnimatorTests
         Assert.That(left.position.y, Is.LessThan(right.position.y - 0.2f));
         Target(-1);
         Advance(0.3f);
-        Assert.That(right.position.y, Is.LessThan(0.984f));
+        Assert.That(right.position.y, Is.LessThan(1.081f));
     }
 
     [Test]
@@ -365,7 +365,7 @@ public sealed class DervishAnimatorTests
                 Assert.That(Vector3.Distance(fans[hand].position, slots[hand].position), Is.LessThan(0.001f));
                 Vector2 projected = camera * (fans[hand].position - origin);
                 if (i > 0)
-                    Assert.That(Vector2.Distance(projected, previous[hand]), Is.LessThan(0.204f), $"frame {i}");
+                    Assert.That(Vector2.Distance(projected, previous[hand]), Is.LessThan(0.224f), $"frame {i}");
                 previous[hand] = projected;
             }
         }

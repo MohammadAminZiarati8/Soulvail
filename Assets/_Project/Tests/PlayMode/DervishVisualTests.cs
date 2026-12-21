@@ -191,7 +191,12 @@ public sealed class DervishVisualTests
             Assert.That(_shots.Count, Is.EqualTo(i + 1), $"time {State.Time} target {_target.Position} hero {State.PlayerPosition}");
             Frames(12);
             var shot = _shots[i];
+            Assert.That(_pool.Length, Is.EqualTo(36));
+            Assert.That(State.InFlightCrescents[^1].Travelled, Is.EqualTo(1.44f).Within(0.001f));
             MeshFilter edge = _pool.Last(w => w.gameObject.activeSelf);
+            var position = State.InFlightCrescents[^1].Position.ToUnity();
+            Assert.That(Vector2.Distance(new Vector2(edge.transform.position.x, edge.transform.position.z),
+                new Vector2(position.x, position.z)), Is.LessThan(0.001f));
             Assert.That(Mathf.Abs(edge.transform.localScale.x) * edge.sharedMesh.bounds.size.x,
                 Is.EqualTo(2f * shot.HalfWidth).Within(0.001f));
             if (i < 3 || i == 5 || i == 7)
@@ -207,7 +212,7 @@ public sealed class DervishVisualTests
                 yield return Capture("Fragments");
                 break;
             }
-            Frames(9);
+            Frames(15);
             Assert.That(contacts, Is.EqualTo(i + 1));
             Assert.That(grants, Is.EqualTo(Mathf.Min(i + 1, 5)));
             Assert.That(_batch.vertexCount, Is.Positive);
@@ -250,6 +255,7 @@ public sealed class DervishVisualTests
                 yield return Capture("Preparation");
             Frames(19);
             Assert.That(_shots.Count(w => w.Source == CrescentSource.Crosswind), Is.EqualTo(2));
+            Assert.That(_shots.Select(w => (w.Speed, w.Range)), Is.All.EqualTo((12f, 14f)));
             Assert.That(_shots[0].HalfWidth, Is.EqualTo(rank == 1 ? 0.75f : 1.25f));
             Assert.That(_shots.Count(w => w.Source == CrescentSource.CrosswindCentre), Is.EqualTo(rank >= 3 ? 1 : 0));
             _blocked = rank == 4;
@@ -262,7 +268,7 @@ public sealed class DervishVisualTests
                 Assert.That(State.InFlightCrescents.Length, Is.EqualTo(2));
                 yield return Capture("Wall");
             }
-            Frames(17);
+            Frames(25);
             if (!_blocked)
             {
                 Assert.That(_batch.vertexCount, Is.Positive);
@@ -272,14 +278,14 @@ public sealed class DervishVisualTests
                 Assert.That(_batch.vertexCount, Is.Zero, "A single diagonal cannot produce a crossing flash.");
             Frames(16);
             Assert.That(_batch.vertexCount, Is.Zero);
-            Frames(43);
+            Frames(61);
             var edge = _pool.First(w => w.gameObject.activeSelf);
             var props = new MaterialPropertyBlock();
             edge.GetComponent<MeshRenderer>().GetPropertyBlock(props);
             Assert.That(props.GetFloat("_Opacity"), Is.InRange(0.01f, 0.98f));
             if (rank == 1)
                 yield return Capture("RangeFade");
-            Frames(12);
+            Frames(14);
             Assert.That(_batch.vertexCount, Is.Zero);
             Assert.That(State.InFlightCrescents.Length, Is.Zero);
 

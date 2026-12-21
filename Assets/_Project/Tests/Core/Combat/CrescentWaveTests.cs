@@ -27,6 +27,73 @@ public sealed class CrescentWaveTests
         return (run, world, log);
     }
 
+    [TestCase(30)]
+    [TestCase(50)]
+    [TestCase(60)]
+    [TestCase(100)]
+    [TestCase(120)]
+    public void FullRangeFlight_EndsOnTheOneSecondTick(int ticks)
+    {
+        var (run, world, log) = Start(new[] { At(8f), At(12.5f), At(12.501f) }, rate: 1.4f, speed: 12f);
+        Tick(run, world, 0.01f);
+        Tick(run, world, 0.18f);
+        Assert.That(log.Single<CrescentReleased>().Wave.Travelled, Is.Zero);
+        for (int i = 1; i < ticks; i++)
+            Tick(run, world, 1f / ticks);
+        Assert.That(log.Count<CrescentEnded>(), Is.Zero);
+        Assert.That(run.State.InFlightCrescents.Length, Is.EqualTo(2));
+        Tick(run, world, 1f / ticks);
+        var end = log.Single<CrescentEnded>();
+        Assert.That(end.Reason, Is.EqualTo(CrescentEnd.Range));
+        Assert.That(end.Wave.Position, Is.EqualTo(At(12f)));
+        Assert.That(end.Wave.Hits, Is.EqualTo(2));
+        Assert.That(log.Of<CrescentHit>()[1].EnemyId, Is.EqualTo(2));
+        Assert.That(run.State.InFlightCrescents.Length, Is.EqualTo(1));
+        Assert.That(run.State.FlowPoints, Is.EqualTo(1));
+    }
+
+    [TestCase(2f, 16f)]
+    [TestCase(1.6f, 16f)]
+    [TestCase(1.4f, 12f)]
+    public void CrossingTargets_LeadAtReleaseAndKeepHeadingAfterRetarget(float rate, float speed)
+    {
+        const float dt = 0.01f;
+        int hits = 0, trials = 0;
+        foreach (float z in new[] { 5f, 8f, 10f })
+        {
+            foreach (float vx in new[] { -6f, -4f, -2f, 2f, 4f, 6f })
+            {
+                var velocity = Vector3.UnitX * vx;
+                var (run, world, log) = Start(new[] { At(z), At(-9f) }, rate: rate, speed: speed);
+                run.FocusTarget(At(z));
+                world.Enemies[0].Velocity = velocity;
+                for (int frame = 0; frame < 25 && log.Count<CrescentReleased>() == 0; frame++)
+                {
+                    world.Enemies[0].Position = At(z, vx * (frame * dt - 0.25f / rate));
+                    Tick(run, world, dt);
+                }
+                var shot = log.Single<CrescentReleased>().Wave;
+                Assert.That(shot.Direction.X * vx, Is.Positive);
+                run.FocusTarget(At(-9f));
+                for (int frame = 0; frame < 105; frame++)
+                {
+                    world.Enemies[0].Position += velocity * dt;
+                    Tick(run, world, dt);
+                }
+                Assert.That(log.Of<CrescentReleased>()[1].Wave.Direction.Z, Is.Negative);
+                Assert.That(log.Of<CrescentEnded>()[0].Wave.Direction, Is.EqualTo(shot.Direction));
+                foreach (var hit in log.Of<CrescentHit>())
+                    if (hit.ReleaseId == shot.ReleaseId && hit.EnemyId == 1)
+                        hits++;
+                trials++;
+                run.End();
+            }
+        }
+        TestContext.WriteLine($"Crossing rate={rate} speed={speed} hits={hits}/{trials}");
+        Assert.That(hits, Is.EqualTo(trials));
+    }
+
+
     [Test]
     public void OneStep_OrdersByEdgeEntryThenId_StopsAtThirdAppliedHit()
     {

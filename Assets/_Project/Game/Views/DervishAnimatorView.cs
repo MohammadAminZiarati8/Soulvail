@@ -28,9 +28,9 @@ namespace Soulvail.Game.Views
         private const float ReleasePhase = 0.25f;
 
         // dervish_actions.py centres support on the same foot in every direction.
-        // Each 0.6 s cycle travels 2.16 m before the prefab's uniform scale.
+        // Match the 1.71072 m ground cycle baked in dervish_actions.py at the authored scale.
         private const float StrideSeconds = 0.6f;
-        private const float StrideSpeed = 2.16f / StrideSeconds;
+        private const float StrideSpeed = 1.71072f / (0.87f * StrideSeconds);
         private const float RaiseSeconds = 0.18f;
         private const float LowerSeconds = 0.26f;
 

@@ -158,7 +158,7 @@ public sealed class CharacterPreviewTests
         _preview.Show(look);
         GameObject body = _preview.Body;
         Assert.That(body.transform.localScale, Is.EqualTo(Vector3.one * 0.66f));
-        Assert.That(look.Body.transform.localScale, Is.EqualTo(Vector3.one * 0.792f));
+        Assert.That(look.Body.transform.localScale, Is.EqualTo(Vector3.one * 0.87f));
         var animator = body.GetComponent<Animator>();
         Assert.That(body.GetComponentsInChildren<MonoBehaviour>(true).All(view => !view.enabled), Is.True);
         Assert.That(animator.GetCurrentAnimatorStateInfo(0).IsName("Base Layer.Locomotion"), Is.True);

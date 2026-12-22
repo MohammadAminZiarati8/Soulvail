@@ -11,6 +11,7 @@ using Soulvail.Core.Events;
 using Soulvail.Core.Run;
 using Soulvail.Core.Save;
 using Soulvail.Game.Adapters;
+using Soulvail.Game.Authoring;
 using Soulvail.Game.Composition;
 using Soulvail.Game.Presentation;
 using Soulvail.Game.Views;
@@ -397,6 +398,109 @@ public sealed class DervishVisualTests
         {
             Assert.That(fans[i].enabled, Is.True);
             Assert.That(Vector3.Distance(held[i], fans[i].transform.position), Is.LessThan(0.001f));
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator GlidePearl_FollowsTemporarySkinAndRestoration()
+    {
+        yield return Start("mode.jungle");
+        var skin = _outline.transform.parent.GetComponent<SkinnedMeshRenderer>();
+        var original = skin.sharedMesh;
+        var paint = skin.sharedMaterial;
+        var rim = _outline.sharedMaterial;
+        var replacement = Object.Instantiate(original);
+        var alternate = Object.Instantiate(paint);
+        var look = ScriptableObject.CreateInstance<PathLook>();
+        var swap = new PathLook.MaterialSwap();
+        void Set(object target, string field, object value) =>
+            target.GetType().GetField(field, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(target, value);
+        Set(swap, "_renderer", skin.name);
+        Set(swap, "_material", alternate);
+        Set(swap, "_mesh", replacement);
+        Set(look, "_materials", new[] { swap });
+        var view = _pose.gameObject.AddComponent<PathLookView>();
+        void Check(Mesh mesh, Material material)
+        {
+            _wind.Draw();
+            Assert.That(skin.sharedMesh, Is.SameAs(mesh));
+            Assert.That(skin.sharedMaterial, Is.SameAs(material));
+            Assert.That(_outline.sharedMesh, Is.SameAs(mesh));
+            Assert.That(_outline.sharedMaterial, Is.SameAs(rim));
+            Assert.That(_outline.rootBone, Is.SameAs(skin.rootBone));
+            Assert.That(_outline.bones, Is.EqualTo(skin.bones));
+            Assert.That(_outline.localBounds, Is.EqualTo(skin.localBounds));
+            Assert.That(_outline.enabled, Is.EqualTo(State.HasGlideProtection));
+        }
+        try
+        {
+            Check(original, paint);
+            view.Apply(look, false);
+            _world.MoveInput = V2.UnitX;
+            _game.Run.MovementSkill();
+            Frames(1);
+            Assert.That(State.HasGlideProtection, Is.True);
+            Check(replacement, alternate);
+            view.Apply(null, false);
+            Check(original, paint);
+            view.Apply(look, true);
+            Check(replacement, alternate);
+            Frames(15);
+            Assert.That(State.HasGlideProtection, Is.False);
+            view.Dispose();
+            Check(original, paint);
+        }
+        finally
+        {
+            view.Dispose();
+            Object.DestroyImmediate(view);
+            Object.DestroyImmediate(look);
+            Object.DestroyImmediate(alternate);
+            Object.DestroyImmediate(replacement);
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator GlidePearl_DisableAndReset([Values(false, true)] bool disable)
+    {
+        yield return Start("mode.jungle");
+        var skin = _outline.transform.parent.GetComponent<SkinnedMeshRenderer>();
+        var original = skin.sharedMesh;
+        var replacement = Object.Instantiate(original);
+        try
+        {
+            _game.Run.MovementSkill();
+            Frames(1);
+            Assert.That(State.HasGlideProtection && _outline.enabled, Is.True);
+            if (disable)
+            {
+                _wind.enabled = false;
+                Assert.That(_outline.enabled, Is.False, "Pearl still visible while wind is disabled");
+                skin.sharedMesh = replacement;
+                _wind.enabled = true;
+                Assert.That(_outline.enabled, Is.EqualTo(State.HasGlideProtection));
+                Assert.That(_outline.sharedMesh, Is.SameAs(replacement), "Activation retained old mesh");
+                _wind.Draw();
+                Assert.That(_outline.enabled, Is.EqualTo(State.HasGlideProtection));
+            }
+            else
+            {
+                skin.sharedMesh = replacement;
+                _wind.Draw();
+                Assert.That(_outline.sharedMesh, Is.SameAs(replacement));
+            }
+            skin.sharedMesh = original;
+            _game.Run.End();
+            Assert.That(_outline.enabled, Is.False);
+            Assert.That(_outline.sharedMesh, Is.SameAs(original), "Reset retained the temporary mesh");
+            Assert.That(_outline.localBounds, Is.EqualTo(skin.localBounds));
+            Assert.That(_batch.vertexCount, Is.Zero);
+        }
+        finally
+        {
+            skin.sharedMesh = original;
+            _wind.enabled = true;
+            Object.DestroyImmediate(replacement);
         }
     }
 }

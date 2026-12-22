@@ -129,7 +129,7 @@ public sealed class DervishBodyTests
             Assert.That(grip.GetComponent<MeshRenderer>().enabled, Is.True);
             Vector3 outward = grip.TransformVector(prop.bounds.center);
             Assert.That(outward.x * Mathf.Sign(slot.position.x), Is.GreaterThan(0.12f));
-            Assert.That(Mathf.Abs(grip.up.y), Is.GreaterThan(0.85f));
+            Assert.That(Mathf.Abs(grip.up.y), Is.EqualTo(0.148f).Within(0.008f));
         }
 
         Transform left = Bone(hero, "WarFan.l");
@@ -171,7 +171,7 @@ public sealed class DervishBodyTests
                 }
             }
 
-            Assert.That(baseWidths.Max() - baseWidths.Min(), Is.GreaterThan(0.14f));
+            Assert.That(baseWidths.Max() - baseWidths.Min(), Is.EqualTo(2 * 0.13f * 0.5375f).Within(0.00001f));
         }
     }
 
@@ -218,7 +218,7 @@ public sealed class DervishBodyTests
         skin.BakeMesh(baked);
         Vector3[] points = baked.vertices.Select(skin.transform.TransformPoint).ToArray();
         Assert.That(points.Min(p => p.y), Is.EqualTo(0f).Within(0.003f));
-        Assert.That(points.Max(p => p.y) * scale, Is.InRange(1.98f, 2.122f));
+        Assert.That(points.Max(p => p.y) * scale, Is.EqualTo(2.0542f).Within(0.001f));
         Assert.That(points.All(skin.bounds.Contains), Is.True);
         foreach (string side in new[] { ".l", ".r" })
         {
@@ -257,7 +257,7 @@ public sealed class DervishBodyTests
     }
 
     [Test]
-    public void KayKitStride_BindsAndBendsBothLegsAtDervishLength()
+    public void KayKitStride_BindsAndBendsBothLegsAtStockLength()
     {
         const string movement = "Assets/ThirdParty/KayKit/Animations/Rig_Medium/Rig_Medium_MovementBasic.fbx";
         AnimationClip stride = AssetDatabase.LoadAllAssetsAtPath(movement).OfType<AnimationClip>()
@@ -269,21 +269,20 @@ public sealed class DervishBodyTests
             Assert.That(binding.path.Length == 0 || hero.transform.Find(binding.path) != null, Is.True, binding.path);
         }
 
-        // Generic clips key translations too. Preserve the prefab's leg lengths while sampling rotations.
+        // Every stock path must bind directly, including translations.
         Transform[] joints = { Bone(hero, "hips"), Bone(hero, "lowerleg.l"), Bone(hero, "lowerleg.r"),
             Bone(hero, "foot.l"), Bone(hero, "foot.r") };
-        Vector3[] offsets = joints.Select(t => t.localPosition - Bone(Asset(Model), t.name).localPosition).ToArray();
+        foreach (Transform t in Asset(Model).transform.Find("Rig_Medium").GetComponentsInChildren<Transform>())
+        {
+            Assert.That(Vector3.Distance(Bone(hero, t.name).localPosition, t.localPosition), Is.LessThan(0.00001f), t.name);
+        }
+
         var skin = hero.GetComponentInChildren<SkinnedMeshRenderer>();
         var baked = Keep(new Mesh());
         var separation = new List<float>();
         for (int i = 0; i < 12; i++)
         {
             stride.SampleAnimation(hero, stride.length * i / 12);
-            for (int j = 0; j < joints.Length; j++)
-            {
-                joints[j].localPosition += offsets[j];
-            }
-
             skin.BakeMesh(baked);
             Vector3[] points = baked.vertices.Select(skin.transform.TransformPoint).ToArray();
             Assert.That(points.All(skin.bounds.Contains), Is.True, $"Frame {i}");
@@ -297,6 +296,26 @@ public sealed class DervishBodyTests
 
         Assert.That(separation.Min(), Is.LessThan(-0.2f));
         Assert.That(separation.Max(), Is.GreaterThan(0.2f));
+    }
+
+    [Test]
+    public void StockPivotProbe_RejectsMisalignment()
+    {
+        GameObject hero = Keep(Object.Instantiate(Asset(Prefab)));
+        foreach (string side in new[] { ".l", ".r" })
+        {
+            Transform slot = Bone(hero, "handslot" + side);
+            Transform fan = slot.Find("WarFan" + side);
+            bool Centered() => Vector3.Distance(slot.position, fan.position) < 0.00001f;
+            Assert.That(Centered(), Is.True);
+            fan.localPosition += Vector3.up * 0.002f;
+            Assert.That(Centered(), Is.False);
+            foreach (var pair in new[] { ("ThighEnd", "lowerleg"), ("ShinEnd", "foot") })
+            {
+                Assert.That(Vector3.Distance(Bone(hero, pair.Item1 + side).position,
+                    Bone(hero, pair.Item2 + side).position), Is.LessThan(0.00001f));
+            }
+        }
     }
 
     private T Keep<T>(T obj) where T : Object

@@ -189,6 +189,8 @@ namespace Soulvail.Game.Presentation
 
         private void OnDisable()
         {
+            if (_preview != null)
+                _preview.RestoreFraming();
             if (!_wired)
             {
                 return;
@@ -411,7 +413,7 @@ namespace Soulvail.Game.Presentation
                 usable ? Mathf.RoundToInt(size.y) : FallbackPreviewPx);
             _stagePreview.texture = _preview.Texture;
             CharacterLook look = _looks.For(characterId);
-            _preview.Show(look);
+            _preview.ShowInHeroes(look);
             SetRotateHint(look.Body != null);
         }
 

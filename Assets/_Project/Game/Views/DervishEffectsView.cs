@@ -21,6 +21,7 @@ namespace Soulvail.Game.Views
         private WindMesh _wind;
         private Mesh _mesh;
         private SkinnedMeshRenderer _outline;
+        private SkinnedMeshRenderer _skin;
         private IRunSession _session;
         private DervishAnimatorView _pose;
         private Transform _player;
@@ -66,13 +67,12 @@ namespace Soulvail.Game.Views
                 if (bone.name == "head")
                     _head = bone;
             }
-            var skin = _pose.GetComponentInChildren<SkinnedMeshRenderer>();
+            _skin = _pose.GetComponentInChildren<SkinnedMeshRenderer>();
             _outline = new GameObject("Glide Pearl").AddComponent<SkinnedMeshRenderer>();
-            _outline.transform.SetParent(skin.transform, false);
-            _outline.sharedMesh = skin.sharedMesh;
-            _outline.bones = skin.bones;
-            _outline.rootBone = skin.rootBone;
-            _outline.localBounds = skin.localBounds;
+            _outline.transform.SetParent(_skin.transform, false);
+            _outline.bones = _skin.bones;
+            _outline.rootBone = _skin.rootBone;
+            SyncOutline();
             _outline.sharedMaterial = _pearl;
             _outline.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             ResetEffects();
@@ -136,12 +136,41 @@ namespace Soulvail.Game.Views
             }));
         }
 
+        private void SyncOutline()
+        {
+            // A compatible look replaces the mesh on the same bones. Keep the Pearl material.
+            Mesh mesh = _skin.sharedMesh;
+            if (_outline.sharedMesh == mesh)
+                return;
+            _outline.sharedMesh = mesh;
+            _outline.localBounds = _skin.localBounds;
+        }
+
+        private void OnDisable()
+        {
+            // The Pearl lives on the player, outside the wind object's active hierarchy.
+            if (_outline != null)
+                _outline.enabled = false;
+        }
+
+        private void OnEnable()
+        {
+            if (_outline == null || _skin == null)
+                return;
+            SyncOutline();
+            _outline.enabled = !_dead && _session.IsRunning && _session.State.HasGlideProtection;
+        }
+
         private void ResetEffects()
         {
             _dead = _wisps = _dust = false;
             // Scene unload can destroy the player's skeleton before RunScope publishes RunEnded.
             if (_outline != null)
+            {
                 _outline.enabled = false;
+                if (_skin != null)
+                    SyncOutline();
+            }
             _takeoff = _landing = _pulse = _flow = _meeting = _last = float.NegativeInfinity;
             _bursts.Clear();
             _barrier.Clear();
@@ -200,6 +229,7 @@ namespace Soulvail.Game.Views
                 }
             }
 
+            SyncOutline();
             _outline.enabled = state.HasGlideProtection;
             Ripple(_launch, (now - _takeoff) / 0.24f, 0.94f);
             Ripple(_landed, (now - _landing) / 0.27f, 0.53f);

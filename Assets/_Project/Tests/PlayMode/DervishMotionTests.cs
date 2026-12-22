@@ -69,6 +69,14 @@ public sealed class DervishMotionTests
         _combat = game.Read<RunState, PlayerCombat>(_run.State, "Combat", true);
         _effects = game.Read<RunState, EffectRegistry>(_run.State, "Effects", true);
         _finaleId = -1;
+        _lastId = 0;
+        _deadline = 0;
+        _hub.Subscribe<CrescentStarted>(e => _deadline = _run.State.Time + e.DrawSeconds);
+        _hub.Subscribe<CrosswindStarted>(e => _deadline += e.Duration);
+        _hub.Subscribe<CrescentReleased>(e =>
+        {
+            Assert.That(e.Wave.ReleaseId, Is.EqualTo(++_lastId));
+        });
         _hub.Subscribe<GrandFinaleStarted>(e => _finaleId = e.Ring.ReleaseId);
         var enemies = game.Read<RunState, EnemySystem>(_run.State, "Enemies", true);
         _hub.Subscribe<CrescentHit>(e =>
@@ -110,6 +118,262 @@ public sealed class DervishMotionTests
         _hub?.Dispose();
         yield return BootSmokeTests.RestoreMenu(_timeScale);
     }
+
+    private float _deadline;
+    private int _lastId;
+
+    [TestCase(1, 0.08f)]
+    [TestCase(2, 0.25f)]
+    [TestCase(3, 0.12f)]
+    public void MovingCast_RestoresPendingPhaseAndReleasesOnce(int rank, float delay)
+    {
+        BeginDraw();
+        float start = _run.State.Time;
+        _world.MoveInput = V2.UnitX;
+        const float dt = 0.005f;
+        for (int i = 0; i < Mathf.RoundToInt(delay / dt); i++)
+            Frame(dt);
+        if (rank >= 2)
+            _effects.Apply(new CrosswindUpgrade(0.5f, 0.5f, false), this);
+        if (rank == 3)
+            _effects.Apply(new CrosswindUpgrade(0f, 0f, true), this);
+        var waves = new List<CrescentWave>();
+        _hub.Subscribe<CrescentReleased>(e =>
+        {
+            if (e.Wave.Source is CrescentSource.Crosswind or CrescentSource.CrosswindCentre)
+                waves.Add(e.Wave);
+        });
+        int layer = _animator.GetLayerIndex(DervishAnimatorView.CastLayer);
+        float phase = _animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
+        float held = _run.State.Time;
+        _effects.Apply(new Crosswind(), this);
+        for (int i = 0; i < 80 && waves.Count == 0; i++)
+        {
+            Frame(dt);
+            if (i == 39)
+            {
+                Assert.That(_bones["handslot.r"].position.x, Is.LessThan(_bones["handslot.l"].position.x));
+                Assert.That(_animator.GetLayerWeight(layer), Is.EqualTo(1f));
+                var wrist = _bones["wrist.r"].position;
+                _view.Step(0);
+                _animator.Update(0);
+                Assert.That(Vector3.Distance(_bones["wrist.r"].position, wrist), Is.LessThan(0.0001f));
+            }
+        }
+        Assert.That(_run.State.Time - held, Is.EqualTo(0.375f).Within(dt + 0.0001f));
+        Assert.That(waves.Count, Is.EqualTo(rank == 3 ? 3 : 2));
+        Assert.That(waves.Count(w => w.Source == CrescentSource.Crosswind), Is.EqualTo(2));
+        Assert.That(waves.Select(w => w.HalfWidth), Is.All.EqualTo(rank == 1 ? 0.75f : 1.25f));
+        Assert.That(waves.Select(w => (w.Range, w.Speed)), Is.All.EqualTo((14f, 12f)));
+        Assert.That(_animator.GetFloat("Crosswind Time"), Is.EqualTo(22f / 30).Within(0.001f));
+        Assert.That(_animator.GetLayerWeight(layer), Is.EqualTo(1));
+        float reaction = _animator.GetLayerWeight(5);
+        var combined = _bones["head"].localRotation;
+        _animator.SetLayerWeight(5, 0);
+        _animator.Update(0);
+        var clip = _animator.runtimeAnimatorController.animationClips.Single(c => c.name == "Crosswind");
+        clip.SampleAnimation(_reference, clip.length * 22f / 30);
+        foreach (string bone in new[] { "wrist.l", "wrist.r", "Longsash1", "chest", "Ponytail2" })
+            Assert.That(Quaternion.Angle(_bones[bone].localRotation, _sample[bone].localRotation), Is.LessThan(0.2f));
+        Assert.That(_bones["handslot.r"].position.x - _bones["handslot.l"].position.x, Is.GreaterThan(0.5f));
+        _animator.SetLayerWeight(5, reaction);
+        _animator.Update(0);
+        Assert.That(Quaternion.Angle(combined, _bones["head"].localRotation), Is.LessThan(0.1f));
+        while (_shots.Count == 0 && _run.State.Time - start < 0.6f)
+            Frame(dt);
+        if (delay < Draw)
+            Assert.That(_run.State.Time - start, Is.EqualTo(Draw + 0.375f).Within(0.006f));
+        Assert.That(_shots.Single().Stroke, Is.EqualTo(CrescentStroke.Right));
+        for (int i = 0; i < 22; i++)
+            Frame(dt);
+        Assert.That(_animator.GetLayerWeight(layer), Is.Zero);
+        Assert.That(_animator.GetCurrentAnimatorStateInfo(0).normalizedTime, Is.GreaterThan(phase));
+    }
+
+    [Test]
+    public void ThresholdDuringDraw_ChargesSnapshotAndSpendOnlyOnRelease()
+    {
+        BeginDraw();
+        for (int i = 0; i < 700 && !(_run.State.FlowPoints == 4 && _deadline > _run.State.Time); i++)
+            Frame(0.005f);
+        Assert.That(_shots.Count, Is.EqualTo(4));
+        _effects.Apply(new ModifyStat(PlayerStat.FlowThreshold, ModifierKind.Flat, -1), this);
+        Assert.That(_run.State.TranceRemaining, Is.EqualTo(3));
+        _world.Enemies[0].BehindCover = true;
+        for (int i = 0; i < 160; i++)
+            Frame(0.005f);
+        Assert.That(_run.State.TranceRemaining, Is.EqualTo(3));
+        _world.Enemies[0].BehindCover = false;
+        _combat.Weapon.FireRate.Base = 2;
+        for (int i = 0; i < 450 && _shots.Count < 8; i++)
+            Frame(0.005f);
+        Assert.That(_shots.Skip(4).Select(s => s.Stroke), Is.EqualTo(new[]
+            { CrescentStroke.Twin, CrescentStroke.TwinB, CrescentStroke.Twin, CrescentStroke.Right }));
+        Assert.That(_run.State.TranceRemaining, Is.Zero);
+    }
+
+    [Test]
+    public void LiveSweep_MaskedComboWithCastAndRetarget()
+    {
+        var skin = _view.GetComponentInChildren<SkinnedMeshRenderer>();
+        var verts = new List<Vector3>();
+        var source = _bones["WarFan.l"].GetComponent<MeshFilter>().sharedMesh;
+        Assert.That(_bones["WarFan.r"].GetComponent<MeshFilter>().sharedMesh, Is.EqualTo(source));
+        var mesh = new Mesh();
+        try
+        {
+            BeginDraw();
+            const float delta = 1f / 120;
+            for (int i = 0; i < 980; i++)
+            {
+                if (i == 9 || i == 417)
+                    _effects.Apply(new Crosswind(), this);
+                _world.MoveInput = i < 35 || i >= 890 ? V2.Zero : i % 60 < 30 ? V2.UnitX : -V2.UnitX;
+                _world.Enemies[0].Position = i % 160 < 80 ? V3.UnitZ : -V3.UnitZ;
+                _world.Enemies[0].BehindCover = i >= 870;
+                Frame(delta);
+                skin.BakeMesh(mesh, true);
+                mesh.GetVertices(verts);
+                var bounds = skin.localBounds;
+                foreach (var vertex in verts)
+                    if (!bounds.Contains(vertex))
+                        Assert.Fail($"Skin escaped bounds at sample {i}, {vertex}");
+            }
+            Assert.That(_shots.Count, Is.GreaterThanOrEqualTo(9));
+            Assert.That(_animator.GetLayerWeight(4), Is.Zero);
+            Assert.That(_animator.GetLayerWeight(_layer), Is.Zero);
+        }
+        finally
+        {
+            Object.DestroyImmediate(mesh);
+        }
+    }
+
+    [Test]
+    public void LiveSweep_FourChargesReturnToRight() => LastTwin_OnlyFinaleTurnsThenRightOnBeat(false);
+
+    [Test]
+    public void DestroyDuringCast_DetachesClearFromSurvivingAnimator()
+    {
+        BeginDraw();
+        _effects.Apply(new Crosswind(), this);
+        for (int i = 0; i < 16; i++)
+            Frame(0.01f);
+        int layer = _animator.GetLayerIndex(DervishAnimatorView.CastLayer);
+        Assert.That(_animator.GetLayerWeight(layer), Is.EqualTo(1f));
+        Object.DestroyImmediate(_view);
+        // A leaked StageCleared subscription would reset both sentinel weights.
+        _animator.SetLayerWeight(layer, 0.75f);
+        _animator.SetLayerWeight(_layer, 0.25f);
+        _hub.Publish(new StageCleared(1, V3.Zero, default));
+        Assert.That(_animator.GetLayerWeight(layer), Is.EqualTo(0.75f));
+        Assert.That(_animator.GetLayerWeight(_layer), Is.EqualTo(0.25f));
+        Assert.That(_shots, Is.Empty);
+    }
+
+    [Test]
+    public void ReactionFilter([Values("idle", "run", "draw", "cut", "cast", "glide", "finale")] string phase,
+        [Values("direct", "blocked", "shield", "overflow", "periodic")] string kind)
+    {
+        _world.Enemies[0].Position = V3.UnitZ * 4;
+        if (phase == "finale")
+            _effects.Apply(new ModifyStat(PlayerStat.GrandFinaleDamage, ModifierKind.Flat, 1f), this);
+        BeginDraw();
+        if (phase == "idle" || phase == "run")
+        {
+            _world.Enemies[0].BehindCover = true;
+            if (phase == "run")
+                _world.MoveInput = V2.UnitX;
+            for (int i = 0; i < 80; i++)
+                Frame(0.01f);
+        }
+        if (phase == "cast")
+        {
+            _effects.Apply(new Crosswind(), this);
+            for (int i = 0; i < 16; i++)
+                Frame(0.01f);
+            Assert.That(_animator.GetLayerWeight(4), Is.Positive);
+        }
+        if (phase == "cut")
+            for (int i = 0; i < 16; i++)
+                Frame(0.01f);
+        if (phase == "glide")
+        {
+            _world.MoveInput = V2.UnitX;
+            _run.MovementSkill();
+            for (int i = 0; i < 18; i++)
+                Frame(0.01f);
+            Assert.That(_run.State.IsGliding && !_run.State.HasGlideProtection, Is.True);
+        }
+        if (phase == "finale")
+        {
+            for (int i = 0; i < 560 && _finaleId < 0; i++)
+                Frame(0.01f);
+            Assert.That(_finaleId, Is.Positive);
+        }
+        if (kind == "shield" || kind == "overflow")
+            _combat.Health.GrantShield(kind == "shield" ? 6f : 2f, this);
+        if (kind == "blocked")
+            _combat.Health.SetExternalInvulnerable(true);
+        var hit = kind == "periodic" ? _combat.ApplyPulse(5, _run.State.Time) : _combat.ApplyDamage(5, _run.State.Time);
+        Assert.That(hit.ToHp, Is.EqualTo(kind is "shield" or "blocked" ? 0f : kind == "overflow" ? 3f : 5f));
+        for (int i = 1; i <= 27; i++)
+        {
+            Frame(0.01f);
+            bool recoil = i < 25 && (kind is "direct" or "overflow");
+            Assert.That(_animator.GetLayerWeight(5), Is.EqualTo(recoil ? 1f : 0f));
+            if (i == 6)
+            {
+                var before = _bones["head"].position;
+                _view.Step(0);
+                _animator.Update(0);
+                Assert.That(Vector3.Distance(before, _bones["head"].position), Is.LessThan(0.001f));
+            }
+        }
+        if (kind == "direct")
+        {
+            for (int i = 0; i < 50; i++)
+                Frame(0.01f);
+            Assert.That(_combat.ApplyDamage(2, _run.State.Time).ToHp, Is.Positive);
+            Frame(0.01f);
+            Assert.That(_animator.GetLayerWeight(5), Is.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public void ChargePairs([Values(3, 4)] int charges, [Values(false, true)] bool finale)
+    {
+        if (charges == 4)
+            _effects.Apply(new ModifyStat(PlayerStat.TranceShots, ModifierKind.Flat, 1f), this);
+        if (finale)
+            _effects.Apply(new ModifyStat(PlayerStat.GrandFinaleDamage, ModifierKind.Flat, 1f), this);
+        int rings = 0;
+        _hub.Subscribe<GrandFinaleStarted>(_ => rings++);
+        BeginDraw();
+        int last = 5 + charges;
+        float fired = 0;
+        for (int i = 0; i < 850 && _shots.Count <= last; i++)
+        {
+            int before = _shots.Count;
+            Frame(0.01f);
+            if (before == last - 1 && _shots.Count == last)
+            {
+                fired = _run.State.Time;
+                Assert.That(_run.State.TranceRemaining, Is.Zero);
+                Assert.That(_shots[^1].Source, Is.EqualTo(CrescentSource.Trance));
+                Assert.That(_shots[^1].Stroke, Is.EqualTo(charges == 3 ? CrescentStroke.Twin : CrescentStroke.TwinB));
+                Assert.That(_finaleId, Is.EqualTo(finale ? _shots[^1].ReleaseId : -1));
+                // Remove the target from this wave's path after the real cut.
+                _world.Enemies[0].Position = V3.UnitX * 5;
+            }
+        }
+        Assert.That(rings, Is.EqualTo(finale ? 1 : 0));
+        Assert.That(_shots.Count, Is.EqualTo(last + 1));
+        Assert.That(_shots[^1].Stroke, Is.EqualTo(CrescentStroke.Right));
+        Assert.That(_run.State.Time - fired, Is.EqualTo(Period).Within(0.011f));
+        Assert.That(Mathf.DeltaAngle(_view.transform.localEulerAngles.y, 0), Is.EqualTo(0f).Within(.01f));
+    }
+
 
     private void Frame(float dt)
     {
@@ -283,13 +547,13 @@ public sealed class DervishMotionTests
         Assert.That(_shots.Count, Is.EqualTo(5));
         Assert.That(_run.State.TranceRemaining, Is.Zero);
         Assert.That(_run.State.InFlightCrescents.Length, Is.Zero);
-        Assert.That(Height("head"), Is.LessThan(0.264f));
+        Assert.That(Height("head"), Is.EqualTo(0.38347f).Within(0.002f));
         Assert.That(Mathf.Abs(_player.transform.InverseTransformPoint(_bones["head"].position).x), Is.GreaterThan(0.6f));
         foreach (string side in new[] { ".l", ".r" })
         {
             var fan = _bones["WarFan" + side];
             Assert.That(fan.parent, Is.EqualTo(_bones["handslot" + side]));
-            Assert.That(Height(fan.name), Is.InRange(0.04f, 0.1055f));
+            Assert.That(Height(fan.name), Is.EqualTo(side == ".l" ? 0.12986f : 0.29676f).Within(0.002f));
         }
         var final = _bones.ToDictionary(p => p.Key, p => p.Value.position);
         Frame(2f);
@@ -395,7 +659,7 @@ public sealed class DervishMotionTests
             Frame(0.01f);
             Assert.That(_shots, Is.Empty);
             Assert.That(_player.Velocity.x, Is.EqualTo(12f * _world.MoveInput.X).Within(0.001f));
-            if (i == 24)
+            if (i == 19)
             {
                 Assert.That(_animator.GetLayerWeight(layer), Is.EqualTo(1f));
                 Assert.That(_bones["handslot.r"].position.x, Is.LessThan(_bones["handslot.l"].position.x));

@@ -32,6 +32,7 @@ public sealed class DervishAnimatorTests
         _view = body.GetComponent<DervishAnimatorView>();
         _hub = new DomainEventHub();
         _view.Construct(_hub, _player, null);
+        _animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         _animator.Rebind();
         _animator.Update(0f);
         _upper = _animator.GetLayerIndex(DervishAnimatorView.UpperBodyLayer);
@@ -56,6 +57,10 @@ public sealed class DervishAnimatorTests
             Assert.That(layer.iKPass, Is.False);
             Assert.That(layer.stateMachine.defaultState.iKOnFeet, Is.False);
         }
+        Assert.That(controller.animationClips.Distinct().Count(), Is.EqualTo(30));
+        Assert.That(controller.layers.Length, Is.EqualTo(7));
+        Assert.That(controller.layers[3].avatarMask.name, Is.EqualTo("AM_DervishStrike"));
+        Assert.That(controller.layers[5].avatarMask.name, Is.EqualTo("AM_DervishFlinch"));
         var strikes = controller.layers.Single(l => l.name == DervishAnimatorView.StrikeLayer);
         var actions = strikes.stateMachine.states.Select(s => s.state).ToArray();
         Assert.That(actions.Select(s => s.name), Is.EquivalentTo(new[]
@@ -85,6 +90,21 @@ public sealed class DervishAnimatorTests
         }
         foreach (AnimationClip clip in controller.animationClips.Distinct())
         {
+            float frames = clip.name switch
+            {
+                "Flinch" => 15,
+                "Death" => 108,
+                "Crosswind" => 30,
+                "Peaceful Idle" => 192,
+                "Combat Idle" => 144,
+                _ when clip.name.Contains("Glide") => 30,
+                _ when clip.name.StartsWith("Run") => 36,
+                _ => 60,
+            };
+            Assert.That(clip.length * 60, Is.EqualTo(frames).Within(0.001f));
+            Assert.That(clip.frameRate, Is.EqualTo(60));
+            if (!clip.name.Contains("Glide") && clip.name != "Flinch" && clip.name != "Death")
+                Assert.That(AnimationUtility.GetCurveBindings(clip).Length, Is.EqualTo(401));
             Assert.That(clip.events, Is.Empty, clip.name);
             bool oneShot = singles.Any(a => a.motion == clip) || tree.children.Any(c => c.motion == clip);
             Assert.That(clip.isLooping, Is.EqualTo(!oneShot), clip.name);
@@ -207,7 +227,15 @@ public sealed class DervishAnimatorTests
     [TestCase(-45, "Run Forward Left", 1)]
     [TestCase(135, "Run Back Right", 1)]
     [TestCase(-135, "Run Back Left", 1)]
-    public void LocalStride_AlternatesPlantedFeetAtHeroSpeed(int yaw, string name, int playback)
+    [TestCase(22.5f, "Run Bearing 0225", 1)]
+    [TestCase(67.5f, "Run Bearing 0675", 1)]
+    [TestCase(112.5f, "Run Bearing 1125", 1)]
+    [TestCase(157.5f, "Run Bearing 1575", 1)]
+    [TestCase(202.5f, "Run Bearing 2025", 1)]
+    [TestCase(247.5f, "Run Bearing 2475", 1)]
+    [TestCase(292.5f, "Run Bearing 2925", 1)]
+    [TestCase(337.5f, "Run Bearing 3375", 1)]
+    public void LocalStride_AlternatesPlantedFeetAtHeroSpeed(float yaw, string name, int playback)
     {
         // Face +X so that world velocity and controller inputs differ.
         Vector3 velocity = Quaternion.Euler(0, 90 + yaw, 0) * Vector3.forward * Speed;
@@ -230,7 +258,7 @@ public sealed class DervishAnimatorTests
             _animator.Play("Base Layer.Locomotion", 0, side == ".l" ? 0.95f : 0.45f);
             _animator.Update(0f);
             Vector3 start = foot.position;
-            Assert.That(start.y - _player.transform.position.y, Is.EqualTo(0.13137f).Within(0.002f));
+            Assert.That(start.y - _player.transform.position.y, Is.EqualTo(0.13050f).Within(0.002f));
             float dt = cycle * 0.1f;
             Advance(dt);
             Assert.That((foot.position - start + velocity * dt).magnitude, Is.LessThan(0.006f), side);
@@ -292,8 +320,8 @@ public sealed class DervishAnimatorTests
         Transform right = Bone("handslot.r");
         float standing = hips.position.y;
         Vector3 chest = Bone("chest").position;
-        Assert.That(left.position.y, Is.LessThan(1.081f));
-        Assert.That(right.position.y, Is.LessThan(1.081f));
+        Assert.That(left.position.y, Is.LessThan(0.62f));
+        Assert.That(right.position.y, Is.LessThan(0.62f));
         Advance(0.8f);
         Assert.That(Mathf.Abs(hips.position.x), Is.GreaterThan(0.015f));
         Assert.That(Vector3.Distance(Bone("chest").position, chest), Is.GreaterThan(0.01f));
@@ -305,7 +333,7 @@ public sealed class DervishAnimatorTests
         Assert.That(left.position.y, Is.LessThan(right.position.y - 0.2f));
         Target(-1);
         Advance(0.3f);
-        Assert.That(right.position.y, Is.LessThan(1.081f));
+        Assert.That(right.position.y, Is.LessThan(0.62f));
     }
 
     [Test]

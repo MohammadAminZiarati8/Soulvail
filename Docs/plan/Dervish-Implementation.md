@@ -1,6 +1,6 @@
 # Dervish and Bladedancer implementation plan
 
-**Current on main · 2026-12-22 · DA06 motion accepted for now.** The owner accepted [D13](#d13) as final base gameplay and approved the B01 costume at `07be643a`. [Dervish Art Style Alignment](#dervish-art-style-alignment) now precedes specialization production. **The owner gave final approval to both [DA02 concepts](#da02). The owner approved the [DA03 coloured unrigged model](#da03). The owner approved the [DA04 bound base](#da04), both grips and apparent size at the existing scales.** D13 stays live. The owner approved [DA05 motion](#da05) with 16 directions. The owner accepted [DA06](#da06) for now with the recorded floor and warning concerns. [DA07](#da07) is next and requires separate authorization. B02 requires completed DA10 and a separate go-ahead. Earlier “next” and stop statements are historical.
+**Current on main · 2026-12-22 · DA07 motion conditionally approved.** The owner accepted [D13](#d13) as final base gameplay and approved the B01 costume at `07be643a`. [Dervish Art Style Alignment](#dervish-art-style-alignment) now precedes specialization production. **The owner gave final approval to both [DA02 concepts](#da02). The owner approved the [DA03 coloured unrigged model](#da03). The owner approved the [DA04 bound base](#da04), both grips and apparent size at the existing scales.** D13 stays live. The owner approved [DA05 motion](#da05) with 16 directions. The owner accepted [DA06](#da06) for now with the recorded floor and warning concerns. The owner conditionally approved [DA07 motion](#da07). [DA08](#da08) is next and requires separate authorization. B02 requires completed DA10 and a separate go-ahead. Earlier “next” and stop statements are historical.
 
 ## Scope and decisions
 
@@ -476,11 +476,23 @@ The following table describes the pre-D01 project at `ee35c516`. For current pro
 
   **Pass.** V3–V6 require front, side and Run samples before/at/after release for each stroke, moving transitions, maximum-rate retarget, Trance entry, sustained A/B and interrupted/resumed draws against D13. Check the future shoulder cap space with a diagram. No piercing, double release, frozen layer or gait restart. Apply size stop for equipment edits. Hand off the verified release poses and Crosswind interval to DA07.
 
-- [ ] **DA07 · Glide, Finale, hit and death** — needs DA06. High multi-layer and ground-contact risk.
+<a id="da07"></a>
+
+- [x] **DA07 · Glide, Finale, hit and death** — needs DA06. High multi-layer and ground-contact risk.
+
+  **Owner decision · 2026-12-22.** The owner accepted the DA07 motion recommendation with the recorded conditions and requested the DA08 prompt. Preserve the 30-take candidate in `Builds/DA07/B-staging.zip` at SHA-256 `7e318db25f4df2680e018d129a7eab7e8feff11c56cff0ccf77a80508348afd1`. This supersedes pending review language in the DA07 report and archive. Keep the floor, warning, Flinch binding and intermittent save findings visible. Motion approval does not authorize promotion, contract changes or DA08 execution.
+
+  **Staged evidence, 2026-12-22.** [Technical report and reproduction](../../Tools/DA07/README.md) · [D13 and DA07](../../art/Dervish/Review/DA07-Cues.png) · [grips](../../art/Dervish/Review/DA07-Grips.png) · [clearance](../../art/Dervish/Review/DA07-Clearance.png) · [Jungle](../../art/Dervish/Review/DA07-jungle.png) · [The Sunscar](../../art/Dervish/Review/DA07-sunscar.png) · [effects and hold](../../art/Dervish/Review/DA07-Effects.png). Open `Builds/DA07/Review.html` for motion or extract `Builds/DA07/DA07-Review.zip`. D13 stays live. The 30 takes include the unchanged 23 earlier motions. Six extra unit scale bindings remain on the two masked front panel links in Flinch versus D13. Both FBX builds and both imported audits agree.
+
+  **Measured.** The 6,060-pose Animator survey, 1,463 local refinements and 7,563-pose gait grid cleared the floor and bounds. The ear reached 0.798 mm during the fall. The smallest left cuff margin was 2.815 mm. Support drift stayed at 2.818 mm over all 512 windows, sole at 0.852 mm and boot separation at 8.055 mm on the gait grid. Preserve the DA06 failures separately. The same 69 negative floor samples remain, including 9/32 strict stop phases and −2.059 mm at 463.333 ms. Twin A still covers 54.50% of the warning on The Sunscar. No change to gait, scale, camera or effects. Full EditMode 8,832 total, 8,717 passed, 19 failed, one inconclusive and 95 skipped. Eighteen failures were shared with all three controls. AxeMasterRewardTests logged intermittent file replacement failures. Retest 321/321, Persistence 64/65, isolated reward rerun 1/1, motion and visual PlayMode 84 passed with one opt-in skipped, Live 2/2, map review 6/6 and campaign 10/10.
+
+  **Cue record.** Glide protects for 125 ms and travels 6 m in 500 ms. Finale cuts at f15, 178.571 ms at 1.4/s. The view owns the turn. Flinch lasts 250 ms. Death grounds at 150 ms, wisps at 340 ms, bow at f59, dust at 1,420 ms, hold at 1,800 ms and panel target at 2,050 ms. The owner approved motion only. D13 remains playable.
 
   **Work.** Finish the remaining seven takes for 30 total in the staged action source/export. Keep `AM_DervishFlinch.mask`, Glide blend tree, visual recovery turn and `RunEndPresenter` contract. Rebuild aerial leg goals and grounded fall, adapt additive reaction and final Twin. Extend staged motion and animator tests. No collision, protection, payout or animation-event edits.
 
   **Pass.** V3–V6 require D13 pairs with and without Finale, each Glide direction and attack phase, mid-air Crosswind, direct vs periodic hits, lethal ground and air starts, kneel, bow, both edges touching, side fall and held pose. Include the lowest point of boots, hair, head and both fan ridges. Recheck all earlier keys and transitions. Use the size stop if needed. Hand the complete matched body/action set and cue times to DA08.
+
+<a id="da08"></a>
 
 - [ ] **DA08 · Effects, Heroes, portrait and coordinated replacement** — needs DA07. High integration risk.
 

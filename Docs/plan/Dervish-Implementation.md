@@ -1,6 +1,6 @@
 # Dervish and Bladedancer implementation plan
 
-**Current on main · 2026-12-21 · DA05 complete.** The owner accepted [D13](#d13) as final base gameplay and approved the B01 costume at `07be643a`. [Dervish Art Style Alignment](#dervish-art-style-alignment) now precedes specialization production. **The owner gave final approval to both [DA02 concepts](#da02). The owner approved the [DA03 coloured unrigged model](#da03). The owner approved the [DA04 bound base](#da04), both grips and apparent size at the existing scales.** D13 stays live. The owner approved [DA05 motion](#da05) with 16 directions. [DA06](#da06) is next and requires separate authorization. B02 requires completed DA10 and a separate go-ahead. Earlier “next” and stop statements are historical.
+**Current on main · 2026-12-22 · DA06 motion accepted for now.** The owner accepted [D13](#d13) as final base gameplay and approved the B01 costume at `07be643a`. [Dervish Art Style Alignment](#dervish-art-style-alignment) now precedes specialization production. **The owner gave final approval to both [DA02 concepts](#da02). The owner approved the [DA03 coloured unrigged model](#da03). The owner approved the [DA04 bound base](#da04), both grips and apparent size at the existing scales.** D13 stays live. The owner approved [DA05 motion](#da05) with 16 directions. The owner accepted [DA06](#da06) for now with the recorded floor and warning concerns. [DA07](#da07) is next and requires separate authorization. B02 requires completed DA10 and a separate go-ahead. Earlier “next” and stop statements are historical.
 
 ## Scope and decisions
 
@@ -462,7 +462,15 @@ The following table describes the pre-D01 project at `ee35c516`. For current pro
 
 <a id="da06"></a>
 
-- [ ] **DA06 · Singles, Twins, Trance and Crosswind** — needs DA05. High head and weapon clearance risk.
+- [x] **DA06 · Singles, Twins, Trance and Crosswind** — needs DA05. High head and weapon clearance risk.
+
+  **Owner decision · 2026-12-22.** The owner accepted the six staged motions for now and requested the DA07 prompt. Preserve the 23-take candidate in `Builds/DA06/B-staging.zip` over DA04 and DA05 Sixteen. Its SHA-256 is `74936096250b6192ce4be889035ce994dbf2271948e05a3bafd4529bec5a618d`. This decision supersedes the pending status in the review ZIP. Retain the strict floor test and the warning visibility comparison. Neither risk is resolved. No gait change, promotion or DA07 execution was authorized.
+
+  **Staged review on main at `37b3fc2b`, 2026-12-22.** [Technical report and reproduction](../../Tools/DA06/README.md), [six releases](../../art/Dervish/Review/DA06-Releases.png), [both grips](../../art/Dervish/Review/DA06-Grips.png) and [timing and clearance](../../art/Dervish/Review/DA06-Timing.png). The two builds preserve all 17 approved loops and add the six shots in the same FBX. Singles, both Twins and Opening cut at 15/60, nominally 178.571 ms at 1.4/s. Crosswind reverses pivot order by 9.5 through 13.5, crosses at the 198.75 ms glint (11.66), releases at 375 ms (22/30) and recovers within 100 ms. Keep D13 live.
+
+  **Known floor failure.** The corrected Animator reproduced all 512 support windows, worst drift 2.818 mm, and the 7,563 locomotion bakes matched Sixteen. [The rapid stop](../../art/Dervish/Review/DA06-Phase.png) fails for 9 of 32 initial phases. The left heel reached -2.059 mm at 463.333 ms with cast weight on or off. Changing only start phase from 3/32 to 2/32 gave +2.732 mm. [The fixed-phase control](../../art/Dervish/Review/DA06-Stop-Unity.png) reached -1.608 mm. Live PlayMode reached -0.848 mm on a right heel. No gait edits. The 7,577 new geometry samples show no unexpected hand, blade or body contact. The zero-floor test remains failed.
+
+  **Verification.** Final PlayMode 17/17, camera 2/2 on [Jungle](../../art/Dervish/Review/DA06-Run-jungle.png) and [The Sunscar](../../art/Dervish/Review/DA06-Run-sunscar.png), Core sweep 2/2. Twin A covers up to 54.50% of the warning from the front against a 44.13% DA05 moving peak. Probe 36/37. Full EditMode 8,829 total, 8,715 passed, 19 failed, 1 inconclusive, 94 skipped. Eighteen failures match both earlier sets. The additional AxeMaster resume failure logged a stage 2 file replacement error. Focus62 62/62, focused rerun 256/256 and persistence rerun 54/54. See `Builds/DA06/DA06-Review.zip` and `results.txt`. Carry both measurements into DA07 as paired controls. Stop before changing any approved contract.
 
   **Work.** Extend the same staged generator and take file. Reuse `AM_DervishStrike.mask`, strike and cast parameters and the view's timing reconciliation. Repose upper-body arcs and secondary lag per the table. Extend staged `DervishAnimatorTests` and `DervishMotionTests`. Keep wave origin, cast duration, charge accounting, layer priority, base clips and deadlines stable. No path actions.
 

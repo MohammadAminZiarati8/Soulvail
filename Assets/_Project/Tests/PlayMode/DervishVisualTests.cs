@@ -193,9 +193,11 @@ public sealed class DervishVisualTests
             Frames(12);
             var shot = _shots[i];
             Assert.That(_pool.Length, Is.EqualTo(36));
+            Assert.That(_pool.Count(w => w.gameObject.activeSelf), Is.EqualTo(State.InFlightCrescents.Length));
             Assert.That(State.InFlightCrescents[^1].Travelled, Is.EqualTo(1.44f).Within(0.001f));
             MeshFilter edge = _pool.Last(w => w.gameObject.activeSelf);
             var position = State.InFlightCrescents[^1].Position.ToUnity();
+            Assert.That(edge.transform.position.y, Is.EqualTo(position.y + 0.72f).Within(0.001f));
             Assert.That(Vector2.Distance(new Vector2(edge.transform.position.x, edge.transform.position.z),
                 new Vector2(position.x, position.z)), Is.LessThan(0.001f));
             Assert.That(Mathf.Abs(edge.transform.localScale.x) * edge.sharedMesh.bounds.size.x,
@@ -289,6 +291,7 @@ public sealed class DervishVisualTests
             Frames(14);
             Assert.That(_batch.vertexCount, Is.Zero);
             Assert.That(State.InFlightCrescents.Length, Is.Zero);
+            Assert.That(_pool.Any(w => w.gameObject.activeSelf), Is.False);
 
             _body.transform.position = aim;
             Frames(1);
@@ -408,6 +411,9 @@ public sealed class DervishVisualTests
         var skin = _outline.transform.parent.GetComponent<SkinnedMeshRenderer>();
         var original = skin.sharedMesh;
         var paint = skin.sharedMaterial;
+        var rig = skin.bones;
+        var root = skin.rootBone;
+        var controller = _animator.runtimeAnimatorController;
         var rim = _outline.sharedMaterial;
         var replacement = Object.Instantiate(original);
         var alternate = Object.Instantiate(paint);
@@ -425,6 +431,10 @@ public sealed class DervishVisualTests
             _wind.Draw();
             Assert.That(skin.sharedMesh, Is.SameAs(mesh));
             Assert.That(skin.sharedMaterial, Is.SameAs(material));
+            Assert.That(skin.bones, Is.EqualTo(rig));
+            Assert.That(skin.rootBone, Is.SameAs(root));
+            Assert.That(_animator.runtimeAnimatorController, Is.SameAs(controller));
+            Assert.That(_animator.layerCount, Is.EqualTo(7));
             Assert.That(_outline.sharedMesh, Is.SameAs(mesh));
             Assert.That(_outline.sharedMaterial, Is.SameAs(rim));
             Assert.That(_outline.rootBone, Is.SameAs(skin.rootBone));

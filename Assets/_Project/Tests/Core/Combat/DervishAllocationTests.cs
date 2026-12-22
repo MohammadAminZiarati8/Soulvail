@@ -88,6 +88,7 @@ public sealed class DervishAllocationTests
         // 20/s for 12 m at 12 m/s, plus one release. Three 14 m blades every 375 ms.
         Assert.That(CrescentWaveSystem.CapacityFor(hero.Weapon), Is.EqualTo(21 + 3 * 5));
         Assert.That(flights, Is.InRange(3, 36));
+        Assert.That(flights, Is.EqualTo(rate == 20f ? 16 : 5), "D13 warmed window peak");
         Assert.That(rings, Is.InRange(1, 6));
         Assert.That(overlapping, Is.True);
         run.End();

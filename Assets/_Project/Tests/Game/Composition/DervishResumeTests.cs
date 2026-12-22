@@ -99,11 +99,20 @@ public sealed class DervishResumeTests
         Assert.That(last.StageIndex, Is.EqualTo(26));
         Assert.That(last.ModeId, Is.EqualTo(mode));
         Assert.That(last.Seed, Is.EqualTo(17));
+        Assert.That(last.CharacterId, Is.EqualTo(_hero));
+        Assert.That(last.TakenNodeIds, Is.EqualTo(order));
+        Assert.That(last.PendingLevelUps, Is.EqualTo(29 - order.Length));
         using var fresh = ResumeScope(_boot, last);
         var replay = fresh.Resolve<RunSession>();
         Assert.That(fresh.Resolve<IRandom>().Capture(), Is.EqualTo(streams));
         Start(replay, last);
         var state = replay.State;
+        Assert.That(state.PlayerShield, Is.EqualTo(last.PlayerShield));
+        Assert.That(state.PlayerGrantedShield, Is.Zero);
+        Assert.That(state.HasGlideProtection, Is.False);
+        Assert.That(state.FlowPoints, Is.Zero);
+        Assert.That(state.TranceRemaining, Is.Zero);
+        Assert.That(state.InFlightFinales.IsEmpty && state.InFlightCrescents.IsEmpty, Is.True);
         Assert.That(state.PathCandidates, Is.Empty);
         Assert.That(state.Level, Is.EqualTo(30));
         Assert.That(state.SkillPoints, Is.EqualTo(29 - order.Length));
@@ -139,12 +148,16 @@ public sealed class DervishResumeTests
                 run.Tick(world);
             }
             Assert.That(run.State.PlayerGrantedShield, Is.Positive);
+            Assert.That(run.State.WindBarrierRemaining, Is.Positive);
+            Assert.That(run.State.PlayerShield, Is.Zero);
             Assert.That(run.State.InFlightCrescents.IsEmpty, Is.False);
             using var writer = new SaveWriter(disk, scope.Resolve<DomainEventHub>(), new SavedRun());
             scope.Resolve<RunRecorder>().Take(run.State, 2);
             run.End();
         }
         var saved = disk.LoadRun().GetAwaiter().GetResult().Value;
+        Assert.That(saved.Version, Is.EqualTo(8));
+        Assert.That(saved.StageIndex, Is.EqualTo(2));
         Assert.That(saved.PlayerShield, Is.Zero);
         Assert.That(saved.PlayerHp, Is.EqualTo(73.5f));
         Assert.That(saved.Xp, Is.EqualTo(1.25f));
@@ -156,6 +169,8 @@ public sealed class DervishResumeTests
         Assert.That(restored.State.Xp, Is.EqualTo(saved.Xp));
         Assert.That(restored.State.PlayerGrantedShield, Is.Zero);
         Assert.That(restored.State.WindBarrierRemaining, Is.Zero);
+        Assert.That(restored.State.PlayerShield, Is.EqualTo(saved.PlayerShield));
+        Assert.That(restored.State.IsGliding || restored.State.HasGlideProtection, Is.False);
         Assert.That(restored.State.InFlightCrescents.IsEmpty, Is.True);
         restored.End();
     }
@@ -461,6 +476,8 @@ public sealed class DervishResumeTests
             $"damage={dealt:F2} taken={hit:F2} glides={glides} cleanWindows={escapes}/{attempts}");
         Assert.That(glides, Is.Positive);
         Assert.That(escapes, Is.Positive);
+        Assert.That(escapes, Is.EqualTo(attempts), "A protected opening took damage.");
+        Assert.That(attempts, Is.EqualTo(level == 1 ? 65 : 38), "D13 seed-7 Glide windows");
         Assert.That(dealt, Is.Positive);
         if (run.IsRunning)
             run.End();

@@ -404,6 +404,7 @@ public sealed class ResumeFlowTests
         Assert.That(config.Restore.HasValue, Is.True);
         Assert.That(config.Restore.Value.StageIndex, Is.EqualTo(9));
         Assert.That(config.Restore.Value.PlayerHp, Is.EqualTo(snapshot.PlayerHp));
+        Assert.That(config.Restore.Value.PlayerShield, Is.EqualTo(9f));
     }
 
     [Test]
@@ -502,6 +503,7 @@ public sealed class ResumeFlowTests
         Assert.That(second.Restore.HasValue, Is.True);
         Assert.That(second.Restore.Value.StageIndex, Is.EqualTo(9));
         Assert.That(second.Restore.Value.PlayerHp, Is.EqualTo(saved.Value.PlayerHp));
+        Assert.That(second.Restore.Value.PlayerShield, Is.EqualTo(9f));
     }
 
     // ---- Continue offers the run last written, not the one read at boot (M6-11a) ----------------

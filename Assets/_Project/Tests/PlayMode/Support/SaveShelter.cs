@@ -1,138 +1,199 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Soulvail.Game.Adapters;
 using UnityEngine;
 using UnityEngine.TestTools;
+using Process = System.Diagnostics.Process;
 
 namespace Soulvail.Tests.PlayMode.Support;
 
 /// <summary>
-/// Moves the machine's saves out of the way before a PlayMode run enters Play and puts them back
-/// after it leaves, so the suite plays a fresh install and leaves <c>run.json</c> and
-/// <c>profile.json</c> byte-identical to what was there before (RS-03g).
+/// Park the machine's saves before Boot constructs its store and restore them after leaving Play.
+/// Unity constructs separate setup and cleanup instances across a domain reload. Its process
+/// survives that reload, so a second setup must refuse a live owner, even from another Editor.
 /// </summary>
 /// <remarks>
-/// <para>
-/// <b>The files move, not the store.</b> The runner builds boot's root on its own first scene, before
-/// any row runs, so its <see cref="LocalJsonSaveStore"/> over <c>persistentDataPath</c> is the one
-/// every run and every profile write goes through. The framework calls <see cref="Setup"/> before it
-/// enters Play and <see cref="Cleanup"/> after it leaves, the second even when the run fails, and no
-/// store exists at either moment.
-/// </para>
-/// <para>
-/// <b>Named on every fixture rather than on the assembly</b> (rule 1). The framework reads an
-/// assembly-level <c>[PrebuildSetup]</c> only from an assembly whose compiled references include
-/// <c>UnityEditor.TestRunner</c>, and this one's do not, so the attribute would compile and do
-/// nothing. <c>SaveShelterTests.EveryFixture_SheltersTheSaves</c> keeps the next fixture honest.
-/// </para>
-/// <para>
-/// <b>Absence is recorded, not inferred</b>, which is what makes a killed Editor safe at every step.
-/// A file with neither a copy nor a marker in the shelter is one <see cref="Setup"/> never reached,
-/// and it is still the player's.
-/// </para>
+/// Keep both attributes on every fixture. Assembly attributes need a UnityEditor.TestRunner
+/// reference that this assembly does not have. SaveShelterTests checks the fixture list.
 /// </remarks>
 public sealed class SaveShelter : IPrebuildSetup, IPostBuildCleanup
 {
-    /// <summary>The folder, under the save directory, that holds the saves while a run plays.</summary>
     public const string FolderName = "PlayModeShelter";
-
-    /// <summary>What marks a save that was not there, beside the name it would have had.</summary>
     private const string AbsentSuffix = ".absent";
+    private const string OwnerFile = "owner.pid";
 
     private readonly string _directory;
     private readonly string _shelter;
-    private readonly string[] _names = { LocalJsonSaveStore.RunFileName, LocalJsonSaveStore.ProfileFileName };
+    private readonly string _owner;
+    private readonly string[] _names =
+    {
+        LocalJsonSaveStore.RunFileName, LocalJsonSaveStore.ProfileFileName, "arena.json",
+    };
+    private readonly string[] _suffixes = { "", ".tmp", ".bak", ".backup" };
+    private bool _canCleanActive;
 
-    /// <summary>Over <see cref="Application.persistentDataPath"/>: the constructor the runner calls.</summary>
     public SaveShelter()
         : this(Application.persistentDataPath)
     {
+        _canCleanActive = true; // Unity's separate post-build instance.
     }
 
-    /// <param name="directory">
-    /// Where the saves live. Taken rather than read, for <see cref="LocalJsonSaveStore"/>'s reason: a
-    /// row that sheltered <c>persistentDataPath</c> would move the owner's files (rule 6).
-    /// </param>
-    /// <exception cref="ArgumentException"><paramref name="directory"/> is null, empty or blank.</exception>
+    /// <summary>Failure simulations always supply a disposable directory.</summary>
     public SaveShelter(string directory)
     {
         if (string.IsNullOrWhiteSpace(directory))
-        {
-            throw new ArgumentException(
-                "A shelter needs the save directory — Application.persistentDataPath for the runner, " +
-                "a temporary folder in a test.",
-                nameof(directory));
-        }
+            throw new ArgumentException("A shelter needs the save directory.", nameof(directory));
 
         _directory = directory;
         _shelter = Path.Combine(directory, FolderName);
+        _owner = Path.Combine(_shelter, OwnerFile);
     }
 
-    /// <summary>
-    /// Moves each save that exists into the shelter and marks each that does not, leaving a fresh
-    /// install (rule 2). A shelter an earlier run left behind is restored first (rule 5).
-    /// </summary>
+    private IEnumerable<string> Paths()
+    {
+        foreach (string name in _names)
+            foreach (string suffix in _suffixes)
+                yield return name + suffix;
+    }
+
     public void Setup()
     {
         if (Directory.Exists(_shelter))
         {
-            Debug.LogWarning(
-                $"A PlayMode run left the saves sheltered in {_shelter} and never put them back. " +
-                "Restoring them before this run shelters them again.");
+            if (HasLiveOwner())
+                throw new InvalidOperationException($"A PlayMode run already owns {_shelter}.");
 
-            Cleanup();
+            Debug.LogWarning($"A PlayMode run left the saves sheltered in {_shelter}. Recovering before setup.");
+            Restore(recovering: true);
         }
 
         Directory.CreateDirectory(_shelter);
+        using var process = Process.GetCurrentProcess();
+        using (var stream = File.Open(_owner, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            stream.Write(BitConverter.GetBytes(process.Id), 0, sizeof(int));
+        _canCleanActive = true;
 
-        foreach (string name in _names)
+        try
         {
-            string live = Path.Combine(_directory, name);
-            string kept = Path.Combine(_shelter, name);
-
-            if (File.Exists(live))
+            foreach (string name in Paths())
             {
-                File.Move(live, kept);
+                string live = Path.Combine(_directory, name);
+                string kept = Path.Combine(_shelter, name);
+                if (IsFile(live))
+                    File.Move(live, kept);
+                else
+                    File.Create(kept + AbsentSuffix).Dispose();
             }
-            else
-            {
-                File.WriteAllBytes(kept + AbsentSuffix, Array.Empty<byte>());
-            }
+        }
+        catch
+        {
+            // A failed setup may never receive Unity's post-build callback.
+            Restore(recovering: true);
+            throw;
         }
     }
 
-    /// <summary>
-    /// Puts back what <see cref="Setup"/> recorded over whatever the run wrote, then removes the
-    /// shelter (rules 3 and 4). Does nothing when there is no shelter.
-    /// </summary>
     public void Cleanup()
     {
         if (!Directory.Exists(_shelter))
-        {
             return;
+
+        bool active = HasLiveOwner();
+        if (active && !_canCleanActive)
+            throw new InvalidOperationException($"Another shelter owns {_shelter}.");
+
+        Restore(recovering: !active);
+    }
+
+    private bool HasLiveOwner()
+    {
+        if ((File.GetAttributes(_shelter) & FileAttributes.ReparsePoint) != 0)
+            throw new IOException($"Refusing to follow a linked shelter: {_shelter}.");
+
+        if (!IsFile(_owner))
+            return false; // Legacy shelter or interruption before the first move.
+
+        byte[] bytes = File.ReadAllBytes(_owner);
+        if (bytes.Length < sizeof(int))
+            return false; // Interrupted claim, before any move.
+        if (bytes.Length != sizeof(int) || BitConverter.ToInt32(bytes, 0) <= 0)
+            throw new IOException($"Invalid shelter owner in {_owner}.");
+
+        int pid = BitConverter.ToInt32(bytes, 0);
+        using var current = Process.GetCurrentProcess();
+        if (pid == current.Id)
+            return true;
+
+        try
+        {
+            using var other = Process.GetProcessById(pid);
+            if (!other.HasExited)
+                throw new InvalidOperationException($"Process {pid} still owns {_shelter}.");
+        }
+        catch (ArgumentException)
+        {
+            // The previous Editor exited without cleanup.
         }
 
-        foreach (string name in _names)
+        return false;
+    }
+
+    private void Restore(bool recovering)
+    {
+        string conflicts = null;
+        foreach (string name in Paths())
         {
-            string live = Path.Combine(_directory, name);
             string kept = Path.Combine(_shelter, name);
             string absent = kept + AbsentSuffix;
+            bool present = IsFile(kept);
+            bool missing = IsFile(absent);
+            if (!present && !missing)
+                continue; // Never moved, or already restored before interruption.
+            if (present && missing || missing && new FileInfo(absent).Length != 0)
+                throw new IOException($"Ambiguous shelter record for {name}.");
 
-            if (File.Exists(kept))
+            string live = Path.Combine(_directory, name);
+            if (IsFile(live))
             {
-                File.Delete(live);
+                if (recovering)
+                {
+                    // Ordinary Play may have written progress after an Editor crash.
+                    if (conflicts == null)
+                    {
+                        conflicts = Directory.CreateDirectory(_shelter + "-recovered-" + Guid.NewGuid().ToString("N")).FullName;
+                        Debug.LogWarning($"Preserving conflicting live files in {conflicts}.");
+                    }
+                    File.Move(live, Path.Combine(conflicts, name));
+                }
+                else
+                    File.Delete(live);
+            }
+
+            // Consume each record last. A retry can finish even after removing a test file.
+            if (present)
                 File.Move(kept, live);
-            }
-            else if (File.Exists(absent))
-            {
-                File.Delete(live);
+            else
                 File.Delete(absent);
-            }
-
-            // Neither: Setup stopped before this file, so the one in place was never moved.
         }
 
-        // Not recursive: anything else in here is not the shelter's to delete, and says so loudly.
-        Directory.Delete(_shelter);
+        File.Delete(_owner);
+        _canCleanActive = false;
+        Directory.Delete(_shelter); // Never recursively remove unknown entries.
+    }
+
+    private static bool IsFile(string path)
+    {
+        // File.Exists also returns false for access errors. Never record those as absence.
+        try
+        {
+            if ((File.GetAttributes(path) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+                throw new IOException($"Expected a regular file at {path}.");
+            return true;
+        }
+        catch (FileNotFoundException)
+        {
+            return false;
+        }
     }
 }

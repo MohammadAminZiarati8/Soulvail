@@ -196,8 +196,10 @@ public sealed class SaveShelterTests
 
         new SaveShelter(_directory).Setup();
         WriteOverBoth();
+        SimulateEditorExit();
 
         LogAssert.Expect(LogType.Warning, new Regex("left the saves sheltered"));
+        LogAssert.Expect(LogType.Warning, new Regex("Preserving conflicting live files"));
 
         var next = new SaveShelter(_directory);
 
@@ -211,7 +213,153 @@ public sealed class SaveShelterTests
         Assert.That(File.ReadAllBytes(_run), Is.EqualTo(run), "The killed run's run.json replaced the original.");
         Assert.That(File.ReadAllBytes(_profile), Is.EqualTo(profile), "The killed run's profile replaced the original.");
         Assert.That(Directory.Exists(ShelterPath), Is.False);
+        string recovered = Directory.GetDirectories(_directory).Single();
+        Assert.That(File.ReadAllText(Path.Combine(recovered, "profile.json")), Is.EqualTo(Written));
+        Assert.That(File.ReadAllText(Path.Combine(recovered, "run.json")), Is.EqualTo(Written));
     }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void RepeatedRunsRestoreEveryOriginalAndRemoveOnlyTestFiles(bool originals)
+    {
+        string[] paths = new[] { "profile.json", "run.json", "arena.json" }
+            .SelectMany(name => new[] { "", ".tmp", ".bak", ".backup" }, (name, suffix) => Path.Combine(_directory, name + suffix))
+            .ToArray();
+        byte[][] bytes = paths.Select((_, i) => new byte[] { 0, (byte)i, 255, 13, 10 }).ToArray();
+        if (originals)
+            for (int i = 0; i < paths.Length; i++)
+                File.WriteAllBytes(paths[i], bytes[i]);
+
+        string unrelated = Path.Combine(_directory, "arena.json.notes");
+        File.WriteAllText(unrelated, Profile);
+        var shelter = new SaveShelter(_directory);
+        for (int cycle = 0; cycle < 2; cycle++)
+        {
+            shelter.Setup();
+            foreach (string path in paths)
+            {
+                Assert.That(File.Exists(path), Is.False, path);
+                File.WriteAllText(path, Written);
+            }
+            Assert.That(File.ReadAllText(unrelated), Is.EqualTo(Profile));
+            shelter.Cleanup();
+            shelter.Cleanup();
+            Assert.That(Directory.Exists(ShelterPath), Is.False);
+            Assert.That(File.ReadAllText(unrelated), Is.EqualTo(Profile));
+            for (int i = 0; i < paths.Length; i++)
+            {
+                Assert.That(File.Exists(paths[i]), Is.EqualTo(originals), paths[i]);
+                if (originals)
+                    Assert.That(File.ReadAllBytes(paths[i]), Is.EqualTo(bytes[i]), paths[i]);
+            }
+        }
+    }
+
+    [Test]
+    public void NestedSetupCannotRestoreOrReplaceAnActiveShelter()
+    {
+        WriteBothSaves();
+        byte[] original = File.ReadAllBytes(_profile);
+        var outer = new SaveShelter(_directory);
+        var nested = new SaveShelter(_directory);
+        outer.Setup();
+        WriteOverBoth();
+        Assert.Throws<InvalidOperationException>(outer.Setup);
+        Assert.Throws<InvalidOperationException>(nested.Setup);
+        Assert.Throws<InvalidOperationException>(nested.Cleanup);
+        Assert.That(File.ReadAllText(_profile), Is.EqualTo(Written));
+        Assert.That(File.ReadAllBytes(Path.Combine(ShelterPath, "profile.json")), Is.EqualTo(original));
+        outer.Cleanup();
+        Assert.That(File.ReadAllBytes(_profile), Is.EqualTo(original));
+    }
+
+    [Test]
+    public void SetupFailureAfterMovingBothSavesRollsBackWithoutTouchingLaterFiles()
+    {
+        WriteBothSaves();
+        byte[] run = File.ReadAllBytes(_run);
+        byte[] profile = File.ReadAllBytes(_profile);
+        string obstacle = Directory.CreateDirectory(Path.Combine(_directory, "arena.json")).FullName;
+        string backup = Path.Combine(_directory, "arena.json.bak");
+        File.WriteAllText(backup, Written);
+        Assert.Throws<IOException>(new SaveShelter(_directory).Setup);
+        Assert.That(Directory.Exists(ShelterPath), Is.False);
+        Assert.That(Directory.Exists(obstacle), Is.True);
+        Assert.That(File.ReadAllText(backup), Is.EqualTo(Written));
+        Assert.That(File.ReadAllBytes(_run), Is.EqualTo(run));
+        Assert.That(File.ReadAllBytes(_profile), Is.EqualTo(profile));
+    }
+
+    [Test]
+    public void ExceptionDuringPlayRestoresOrphanedStagingFileAndMissingMain()
+    {
+        string staging = Path.Combine(_directory, "arena.json.tmp");
+        byte[] original = { 0, 255, 128 };
+        File.WriteAllBytes(staging, original);
+        var shelter = new SaveShelter(_directory);
+        shelter.Setup();
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            try
+            {
+                File.WriteAllText(staging, Written);
+                File.WriteAllText(Path.Combine(_directory, "arena.json"), Written);
+                throw new InvalidOperationException("Simulated test failure");
+            }
+            finally
+            {
+                shelter.Cleanup();
+            }
+        });
+        Assert.That(File.ReadAllBytes(staging), Is.EqualTo(original));
+        Assert.That(File.Exists(Path.Combine(_directory, "arena.json")), Is.False);
+    }
+
+    [Test]
+    public void InterruptedCleanupResumesAfterLastMoveAndBeforeNextRestore()
+    {
+        WriteBothSaves();
+        byte[] run = File.ReadAllBytes(_run);
+        byte[] profile = File.ReadAllBytes(_profile);
+        var shelter = new SaveShelter(_directory);
+        shelter.Setup();
+        File.WriteAllText(_run, Written);
+        Directory.CreateDirectory(_profile);
+        Assert.Throws<IOException>(shelter.Cleanup);
+        Assert.That(File.ReadAllBytes(_run), Is.EqualTo(run));
+        Assert.That(File.ReadAllBytes(Path.Combine(ShelterPath, "profile.json")), Is.EqualTo(profile));
+
+        Directory.Delete(_profile);
+        SimulateEditorExit();
+        var next = new SaveShelter(_directory);
+        LogAssert.Expect(LogType.Warning, new Regex("left the saves sheltered"));
+        next.Setup();
+        WriteOverBoth();
+        next.Cleanup();
+        Assert.That(File.ReadAllBytes(_run), Is.EqualTo(run));
+        Assert.That(File.ReadAllBytes(_profile), Is.EqualTo(profile));
+        Assert.That(Directory.Exists(ShelterPath), Is.False);
+    }
+
+    [Test]
+    public void ConflictingRecordsPreserveBothCopiesUntilResolved()
+    {
+        WriteBothSaves();
+        var shelter = new SaveShelter(_directory);
+        shelter.Setup();
+        WriteOverBoth();
+        string kept = Path.Combine(ShelterPath, "run.json");
+        File.Create(kept + ".absent").Dispose();
+        Assert.Throws<IOException>(shelter.Cleanup);
+        Assert.That(File.ReadAllText(kept), Is.EqualTo(Run));
+        Assert.That(File.ReadAllText(_run), Is.EqualTo(Written));
+        File.Delete(kept + ".absent");
+        shelter.Cleanup();
+        Assert.That(File.ReadAllText(_run), Is.EqualTo(Run));
+    }
+
+    private void SimulateEditorExit() =>
+        File.WriteAllBytes(Path.Combine(ShelterPath, "owner.pid"), BitConverter.GetBytes(int.MaxValue));
 
     [TestCase((string)null)]
     [TestCase("")]

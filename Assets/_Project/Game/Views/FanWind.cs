@@ -6,7 +6,9 @@ namespace Soulvail.Game.Views;
 internal sealed class FanWind
 {
     private readonly Transform _fan;
-    private readonly float _radius;
+    private readonly MeshFilter _filter;
+    private Mesh _mesh;
+    private float _radius;
     private readonly Vector3[] _tips = new Vector3[32];
     private readonly Vector3[] _hands = new Vector3[32];
     private readonly float[] _times = new float[32];
@@ -20,7 +22,16 @@ internal sealed class FanWind
     internal FanWind(Transform fan)
     {
         _fan = fan;
-        _radius = -fan.GetComponent<MeshFilter>().sharedMesh.bounds.min.x;
+        _filter = fan.GetComponent<MeshFilter>();
+        SyncMesh();
+    }
+
+    internal void SyncMesh()
+    {
+        if (_filter == null || _mesh == _filter.sharedMesh)
+            return;
+        _mesh = _filter.sharedMesh;
+        _radius = -_mesh.bounds.min.x;
         Clear();
     }
 

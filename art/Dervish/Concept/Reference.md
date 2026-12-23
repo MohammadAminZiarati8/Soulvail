@@ -6,7 +6,7 @@
 
 This is the owner's previous exploratory image, preserved byte for byte from `exec-5fd4ba5d-7f18-42ca-8b92-18029ddd7087.png`, SHA-256 `00f4654d3ec31ba19f04a626960886f5796f0aac9c4b64362f312019f25c58f2`. It is an illustration, without production approval, mesh dimensions or in-engine evidence.
 
-**Review order.** The owner approved the complete base package and then the [Bladedancer translation](#da02-bladedancer-review) on 2026-12-21, completing [DA02](../../../Docs/plan/Dervish-Implementation.md#da02). The owner approved the coloured unrigged base for [DA03](../../../Docs/plan/Dervish-Implementation.md#da03). The owner approved the [DA04 rigged base](#da04-rig-review), completing DA04. The [16-direction motion review](#da05-motion-review) completes DA05. Compare apparent size at the original 0.87 Run and 0.66 preview first. Obtain approval before finalizing any significant size change or change to scale, stride, fan dimensions or framing. The owner completed the [DA10 Unity playtest](#da10-owner-acceptance) and approved the integrated base. B02 needs separate explicit authorization.
+**Review order.** The owner approved the complete base package and then the [Bladedancer translation](#da02-bladedancer-review) on 2026-12-21, completing [DA02](../../../Docs/plan/Dervish-Implementation.md#da02). The owner approved the coloured unrigged base for [DA03](../../../Docs/plan/Dervish-Implementation.md#da03). The owner approved the [DA04 rigged base](#da04-rig-review), completing DA04. The [16-direction motion review](#da05-motion-review) completes DA05. Compare apparent size at the original 0.87 Run and 0.66 preview first. Obtain approval before finalizing any significant size change or change to scale, stride, fan dimensions or framing. The owner completed the [DA10 Unity playtest](#da10-owner-acceptance) and approved the integrated base. The owner subsequently authorized B02 and approved the [Unity appearance](#b02-owner-acceptance).
 
 ### DA02 lineup study
 
@@ -125,6 +125,10 @@ Read the front turnaround as roughly 35% ear span and 32% veil-to-crown height r
 **Approved in Unity · 2026-12-22.** The owner personally playtested and accepted the integrated Dervish. Use [DA10](../../../Docs/plan/Dervish-Implementation.md#da10) at `d58be80a` as the base visual reference. Preserve Run 0.87, Heroes 0.66 with framing B, the 2.022 m standing skin height at Run scale, both open seven-blade fans and their socket grips, the rig and masks, 16-direction movement, releases and effects.
 
 Use the [armed studio views](../Review/DA09-armed.png) and [Run lineup](../Review/DA09-Lineup.png) for proportions. Compare [warning overlap](../Review/DA09-Warning.png), [crowds](../Review/DA09-Crowd.png) and [bosses](../Review/DA09-Bosses.png) with the [DA09 measurements and limitations](../../../Docs/plan/Dervish-DA09-Verification.md). B02 remains subject to separate authorization.
+
+## B02 owner acceptance
+
+**Approved · 2026-12-23.** The owner explicitly approved the Bladedancer appearance shown in the Unity review. Use the [DA10 comparison](../Review/B02-Pair.png), [armed turnaround](../Review/B02-armed.png), [costume](../Review/B02-Costume.png), [both fan faces and grips](../Review/B02-Fans.png), [Heroes rotations](../Review/B02-Heroes.png) and [Run comparison](../Review/B02-Run.png) as the production references. Preserve the final compact temple vanes, left shoulder guard, original grips and open seven-blade spacing. The [verification report](../../../Docs/plan/Dervish-B02-Verification.md) records the exact build and remaining limitations. This completes [B02](../../../Docs/plan/Dervish-Implementation.md#b02).
 
 ## Original base design
 

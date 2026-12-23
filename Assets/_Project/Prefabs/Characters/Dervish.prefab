@@ -267,6 +267,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 6ca7df9b974375b418dd00052dc91724, type: 3}
       insertIndex: -1
       addedObject: {fileID: 7774375887317128515}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 6ca7df9b974375b418dd00052dc91724, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7774375887317128516}
   m_SourcePrefab: {fileID: 100100000, guid: 6ca7df9b974375b418dd00052dc91724, type: 3}
 --- !u!95 &1851906066435556697 stripped
 Animator:
@@ -298,6 +301,19 @@ MonoBehaviour:
   _animator: {fileID: 1851906066435556697}
   _shadowSprite: {fileID: 21300000, guid: 96ab1576a72eeb742a240e329f90897a, type: 3}
   _shadowMaterial: {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
+--- !u!114 &7774375887317128516
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4906872701593175449}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0210707c6f3fab945af2a91e8cb11f75, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Views.PathLookView
+  _character: {fileID: 11400000, guid: 683e02f92b434de692da912fe39e826a, type: 2}
 --- !u!4 &8912024612032055500 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -5515783359193845756, guid: 6ca7df9b974375b418dd00052dc91724, type: 3}

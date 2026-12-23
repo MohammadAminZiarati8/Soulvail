@@ -23,6 +23,7 @@ namespace Soulvail.Game.Views
         private ProjectileViews _projectiles;
         private PetViews _pets;
         private AxeViews _axes;
+        private DervishEffectsView _wind;
         private float _shimmer;
 
         public PathLook Look { get; private set; }
@@ -30,13 +31,14 @@ namespace Soulvail.Game.Views
 
         // RunScope constructs this after raising and injecting the body, before RunTicker.Start.
         public void Construct(DomainEventHub hub, IRunSession session, ProjectileViews projectiles,
-            PetViews pets = null, AxeViews axes = null)
+            PetViews pets = null, AxeViews axes = null, DervishEffectsView wind = null)
         {
             Dispose();
             _session = session;
             _projectiles = projectiles;
             _pets = pets;
             _axes = axes;
+            _wind = wind;
             if (_pets != null)
             {
                 _pets.Spawned += DressPet;
@@ -64,6 +66,12 @@ namespace Soulvail.Game.Views
 
         public void Apply(PathLook look, bool shimmer)
         {
+            if (look != null && Look == look && _wind != null)
+            {
+                if (!shimmer && IsShimmering)
+                    Step(ShimmerDuration);
+                return;
+            }
             Restore();
             Look = look;
             _axes?.Apply(look);
@@ -78,6 +86,8 @@ namespace Soulvail.Game.Views
 
             Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
             Swap(renderers, look.Materials, look);
+            if (_wind != null)
+                _wind.SyncLook();
             if (look.HasAxeEdge)
             {
                 // Include either hand while the animator has hidden its prop for a flight.
@@ -135,7 +145,8 @@ namespace Soulvail.Game.Views
             {
                 foreach (Renderer renderer in GetComponentsInChildren<Renderer>(true))
                 {
-                    Remember(renderer);
+                    if (renderer.name != "Glide Pearl")
+                        Remember(renderer);
                 }
                 _shimmer = ShimmerDuration;
                 Step(0f);
@@ -162,7 +173,7 @@ namespace Soulvail.Game.Views
                 }
                 foreach (Renderer renderer in renderers)
                 {
-                    if (renderer.name != swap.Renderer)
+                    if (renderer.name != swap.Renderer || renderer.name == "Glide Pearl")
                     {
                         continue;
                     }
@@ -171,6 +182,16 @@ namespace Soulvail.Game.Views
                     if (swap.Mesh != null && skin != null)
                     {
                         skin.sharedMesh = swap.Mesh;
+                        skin.localBounds = original.Bounds;
+                    }
+                    else if (swap.Mesh != null && renderer.TryGetComponent(out MeshFilter filter))
+                    {
+                        if (original.Filter == null)
+                        {
+                            original.Filter = filter;
+                            original.Mesh = filter.sharedMesh;
+                        }
+                        filter.sharedMesh = swap.Mesh;
                     }
                     Material[] materials = renderer.sharedMaterials;
                     if (swap.Slot >= materials.Length)
@@ -235,6 +256,8 @@ namespace Soulvail.Game.Views
             var saved = new Original { Renderer = renderer, Materials = renderer.sharedMaterials };
             var skin = renderer as SkinnedMeshRenderer;
             saved.Mesh = skin != null ? skin.sharedMesh : null;
+            if (skin != null)
+                saved.Bounds = skin.localBounds;
             renderer.GetPropertyBlock(saved.Block);
             _originals.Add(saved);
             return saved;
@@ -262,10 +285,13 @@ namespace Soulvail.Game.Views
                 if (skin != null)
                 {
                     skin.sharedMesh = original.Mesh;
+                    skin.localBounds = original.Bounds;
                 }
                 original.Renderer.SetPropertyBlock(original.Block);
             }
             _originals.Clear();
+            if (_wind != null)
+                _wind.SyncLook();
             foreach (GameObject prop in _props)
             {
                 if (prop != null)
@@ -296,6 +322,7 @@ namespace Soulvail.Game.Views
                 _pets = null;
             }
             Restore();
+            _wind = null;
             _axes?.Apply(null);
             _axes = null;
             if (_projectiles != null)
@@ -313,6 +340,7 @@ namespace Soulvail.Game.Views
             public Renderer Renderer;
             public Material[] Materials;
             public Mesh Mesh;
+            public Bounds Bounds;
             public MeshFilter Filter;
             public readonly MaterialPropertyBlock Block = new();
             public readonly MaterialPropertyBlock Shimmer = new();

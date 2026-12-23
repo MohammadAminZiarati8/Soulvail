@@ -70,8 +70,6 @@ namespace Soulvail.Game.Views
             _skin = _pose.GetComponentInChildren<SkinnedMeshRenderer>();
             _outline = new GameObject("Glide Pearl").AddComponent<SkinnedMeshRenderer>();
             _outline.transform.SetParent(_skin.transform, false);
-            _outline.bones = _skin.bones;
-            _outline.rootBone = _skin.rootBone;
             SyncOutline();
             _outline.sharedMaterial = _pearl;
             _outline.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -136,6 +134,14 @@ namespace Soulvail.Game.Views
             }));
         }
 
+        internal void SyncLook()
+        {
+            if (_outline != null && _skin != null)
+                SyncOutline();
+            _left?.SyncMesh();
+            _right?.SyncMesh();
+        }
+
         private void SyncOutline()
         {
             // A compatible look replaces the mesh on the same bones. Keep the Pearl material.
@@ -143,6 +149,8 @@ namespace Soulvail.Game.Views
             if (_outline.sharedMesh == mesh)
                 return;
             _outline.sharedMesh = mesh;
+            _outline.bones = _skin.bones;
+            _outline.rootBone = _skin.rootBone;
             _outline.localBounds = _skin.localBounds;
         }
 

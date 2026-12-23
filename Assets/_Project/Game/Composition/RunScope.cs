@@ -1329,12 +1329,13 @@ namespace Soulvail.Game.Composition
             container.InjectGameObject(body);
 
             WeaponSpec weapon = catalog.Character(characterId).Weapon;
+            DervishEffectsView wind = null;
             if (weapon.Kind == WeaponKind.CrescentWave)
             {
                 var session = container.Resolve<IRunSession>();
                 int capacity = CrescentWaveSystem.CapacityFor(weapon);
                 gameObject.AddComponent<CrescentWaveViews>().Construct(session, look.Crescent, capacity);
-                var wind = Instantiate(_dervishEffectsPrefab, transform, false);
+                wind = Instantiate(_dervishEffectsPrefab, transform, false);
                 wind.Construct(session, container.Resolve<DomainEventHub>(), _playerView,
                     container.Resolve<EnemyViews>(), _camera, _coverLayer, capacity);
                 _runEndPresenter.BindFall(body.GetComponent<DervishAnimatorView>());
@@ -1348,7 +1349,7 @@ namespace Soulvail.Game.Composition
             {
                 pathLook.Construct(container.Resolve<DomainEventHub>(), container.Resolve<IRunSession>(),
                     container.Resolve<ProjectileViews>(), container.Resolve<PetViews>(),
-                    _axePrefab != null ? container.Resolve<AxeViews>() : null);
+                    _axePrefab != null ? container.Resolve<AxeViews>() : null, wind);
             }
         }
 

@@ -38,7 +38,7 @@ namespace Soulvail.Game.Authoring
             [SerializeField] private string _renderer;
             [SerializeField, Min(0)] private int _slot;
             [SerializeField] private Material _material;
-            [Tooltip("Optional atlas mesh with split material slots, preserving face, trim and blend shapes.")]
+            [Tooltip("Optional compatible skin or rigid MeshFilter replacement on this renderer.")]
             [SerializeField] private Mesh _mesh;
             [SerializeField] private bool _bowTint;
 

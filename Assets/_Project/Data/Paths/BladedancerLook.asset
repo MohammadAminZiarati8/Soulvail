@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c78695c9d0d49d249b913e5b153bce11, type: 3}
+  m_Name: BladedancerLook
+  m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Authoring.PathLook
+  _materials:
+  - _renderer: Dervish_Body
+    _slot: 0
+    _material: {fileID: 2100000, guid: 6994e94dada0482c89818a4618777f4d, type: 2}
+    _mesh: {fileID: 2870210681466097796, guid: 444f306747ee49efba9ea8042b9409e7, type: 3}
+    _bowTint: 0
+  - _renderer: WarFan.l
+    _slot: 0
+    _material: {fileID: 2100000, guid: 6994e94dada0482c89818a4618777f4d, type: 2}
+    _mesh: {fileID: 2399246525651213520, guid: 1743cdf4bc4148b1ac32292dd1678594, type: 3}
+    _bowTint: 0
+  - _renderer: WarFan.r
+    _slot: 0
+    _material: {fileID: 2100000, guid: 6994e94dada0482c89818a4618777f4d, type: 2}
+    _mesh: {fileID: 2399246525651213520, guid: 1743cdf4bc4148b1ac32292dd1678594, type: 3}
+    _bowTint: 0
+  _petMaterials: []
+  _props: []
+  _bowTint: {r: 0, g: 0, b: 0, a: 0}
+  _arrowTrailTint: {r: 0, g: 0, b: 0, a: 0}
+  _axeMesh: {fileID: 0}
+  _axeEdge: {fileID: 0}
+  _axeSpinTrail: {fileID: 0}
+  _axeSpinSeconds: 0

@@ -34,16 +34,33 @@ with fully qualified names and output only through `result.Log`. Read
 [Traps §4](Docs/Traps.md#4-the-unity-mcp) before your first one: it lists what gets refused and the
 namespaces that shadow names.
 
-**The test loop, every task:**
+**Choose checks by risk**
+
+Use the task's acceptance criteria and the behavior that could break to choose checks.
+Explain the choice briefly. Keep any checks explicitly required by the task.
+
+- For documentation alone, review the diff and run `git diff --check`. Skip Unity.
+- For art or UI, verify import and compilation as applicable, inspect the result in Unity
+  and exercise affected interactions.
+- For gameplay, run focused EditMode tests for the changed behavior and its callers.
+  Add relevant PlayMode tests for scene wiring, timing and in-game behavior. Expand coverage
+  across affected classes when shared systems change.
+- Run full EditMode and PlayMode suites when completing a major feature or making a high-risk
+  change such as a save migration or a broad change to shared combat logic. Expand testing
+  sooner if focused results suggest wider breakage.
+
+**Running the selected tests through MCP**
 
 1. `RunCommand`: `UnityEditor.AssetDatabase.Refresh();` (picks up your files and compiles).
-2. `RunCommand`: probe a new type, e.g. `System.Type.GetType("Soulvail.Tests.Core.Ai.FooTests, Soulvail.Tests.Core")`.
+2. `RunCommand`: verify compilation, e.g. probe a newly added type with
+   `System.Type.GetType("Soulvail.Tests.Core.Ai.FooTests, Soulvail.Tests.Core")`.
    If it is null, the Editor has not compiled your code yet. `GetConsoleLogs` shows why.
 3. `RunCommand` (a separate call, never in the same one as a refresh): create a `TestRunnerApi`, set
    `hideFlags = HideAndDontSave`, keep it in a `static` field, and `Execute` with
-   `new Filter { testMode = TestMode.EditMode }`.
-4. Wait about 90 s, then read `%USERPROFILE%/AppData/LocalLow/Soulvail/Soulvail/TestResults.xml`
-   from the shell. Check that its `start-time` (UTC) is after your submit, then report
+   a `Filter` for the selected mode. Set `testNames` to fully qualified fixture or test names
+   for focused runs. Omit name filters for a full suite.
+4. When the run finishes, read `%USERPROFILE%/AppData/LocalLow/Soulvail/Soulvail/TestResults.xml`
+   from the shell. Check that its `start-time` (UTC) is after your submit, then report the scope,
    `total/passed/failed/inconclusive` and the names of any failed `test-case`.
 
 **CLI: `%LOCALAPPDATA%/Unity/bin/unity.exe`.** `unity status` must show the project as `ready`.
@@ -57,8 +74,8 @@ Editor calls go through `unity command <name>` (`unity command` alone lists them
 **Never `unity command run_tests`**: it wedges the Editor's pipeline server. Never `package_add` or
 `package_remove`, because packages are the owner's call (CLAUDE.md › Ask before).
 
-If neither route answers, stop and tell the owner that the Editor is unreachable. Report "EditMode
-suite not run" in the report and the *As built* footer. **Never claim a pass you did not see.**
+If a required Editor check is blocked because neither route answers, tell the owner that the
+Editor is unreachable and list the checks that could not run. **Never claim a pass you did not see.**
 
 ## Tooling
 

@@ -3,6 +3,40 @@ using Soulvail.Core.Combat;
 
 namespace Soulvail.Core.Events;
 
+public enum BladeGesture { Fan, Summon }
+
+public readonly struct BladeCastStarted
+{
+    public readonly BladeGesture Gesture;
+    public readonly float Duration;
+    public readonly int Count;
+    public readonly Vector3 Target;
+    public readonly float StepRadians;
+    public readonly float Radius;
+
+    public BladeCastStarted(BladeGesture gesture, float duration, int count, Vector3 target, float stepRadians, float radius) =>
+        (Gesture, Duration, Count, Target, StepRadians, Radius) = (gesture, duration, count, target, stepRadians, radius);
+}
+
+public readonly struct BladeCastEnded
+{
+    public readonly BladeGesture Gesture;
+    public readonly bool Released;
+    public BladeCastEnded(BladeGesture gesture, bool released) => (Gesture, Released) = (gesture, released);
+}
+
+public readonly struct OrbitHit
+{
+    public readonly int Blade;
+    public readonly int EnemyId;
+    public readonly Vector3 Position;
+    public readonly DamageResult Damage;
+    public OrbitHit(int blade, int enemyId, Vector3 position, DamageResult damage) =>
+        (Blade, EnemyId, Position, Damage) = (blade, enemyId, position, damage);
+}
+
+public readonly struct OrbitEnded { }
+
 public readonly struct CrosswindStarted
 {
     public readonly Vector3 Target;

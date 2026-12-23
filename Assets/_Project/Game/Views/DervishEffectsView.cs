@@ -39,6 +39,8 @@ namespace Soulvail.Game.Views
         private float _pulse;
         private float _last;
         private float _meeting;
+        private BladeCastStarted _charging;
+        private float _chargeAt;
         private bool _dead;
         private bool _wisps;
         private bool _dust;
@@ -84,6 +86,20 @@ namespace Soulvail.Game.Views
                 _meeting = float.NegativeInfinity;
                 _contacts.Crosswind(e);
             }));
+            _subscriptions.Add(hub.Subscribe<BladeCastStarted>(e =>
+            {
+                _charging = e;
+                _chargeAt = Now;
+                if (e.Gesture == BladeGesture.Fan)
+                    _meeting = Now + e.Duration * 0.59f;
+            }));
+            _subscriptions.Add(hub.Subscribe<BladeCastEnded>(_ =>
+            {
+                _charging = default;
+                _meeting = float.NegativeInfinity;
+            }));
+            _subscriptions.Add(hub.Subscribe<OrbitHit>(e =>
+                _bursts.Emit(Kind.Slash, e.Position.ToUnity() + Vector3.up * CrescentWaveViews.Height, Now)));
             _subscriptions.Add(hub.Subscribe<FlowGained>(e =>
             {
                 _flow = Now;
@@ -180,6 +196,7 @@ namespace Soulvail.Game.Views
                     SyncOutline();
             }
             _takeoff = _landing = _pulse = _flow = _meeting = _last = float.NegativeInfinity;
+            _charging = default;
             _bursts.Clear();
             _barrier.Clear();
             _contacts.Clear();
@@ -256,6 +273,10 @@ namespace Soulvail.Game.Views
                             0.38f, -1.3f, 2.8f, 0.024f, 1f - rise, 10);
                 }
             }
+            if (_charging.Count > 0)
+                Charge(now);
+            if (state.Orbit.Count > 0)
+                DrawOrbit(state.Orbit);
             float glint = _strength * Mathf.Clamp01(1f - (now - _flow) / 0.16f);
             float meeting = Mathf.Clamp01(1f - Mathf.Abs(now - _meeting) / 0.115f);
             if (meeting > 0f)
@@ -266,6 +287,53 @@ namespace Soulvail.Game.Views
             _right.Draw(_wind, now, state.IsGliding, trance, light);
             _barrier.Draw(_wind, Feet, _wind.Eye, now);
             _bursts.Draw(_wind, now);
+        }
+
+        private void Charge(float now)
+        {
+            float t = Mathf.Clamp01((now - _chargeAt) / _charging.Duration);
+            bool summon = _charging.Gesture == BladeGesture.Summon;
+            Vector3 line = _charging.Target.ToUnity() - Feet;
+            line.y = 0f;
+            line = line.sqrMagnitude > 0f ? line.normalized : _player.forward;
+            Vector3 side = Vector3.Cross(Vector3.up, line);
+            for (int i = 0; i < _charging.Count; i++)
+            {
+                float a = summon ? _charging.StepRadians * i - (1f - t) * 1.4f
+                    : (i - _charging.Count / 2) * _charging.StepRadians;
+                Vector3 radial = line * Mathf.Cos(a) + side * Mathf.Sin(a);
+                Vector3 tangent = Vector3.Cross(Vector3.up, radial);
+                float radius = Mathf.Lerp(1.45f, summon ? _charging.Radius : 1.98f, t);
+                Vector3 point = Feet + radial * radius + Vector3.up * (0.36f + 0.36f * t);
+                _wind.Streak(point, (summon ? tangent : radial) * 0.23f, 0.045f, t);
+                _wind.Star(point, 0.11f, t);
+            }
+        }
+
+        // All five curved knives and their twin wakes reuse the single prewarmed wind batch.
+        private void DrawOrbit(BladeOrbit orbit)
+        {
+            Vector3 centre = orbit.Centre.ToUnity() + Vector3.up * CrescentWaveViews.Height;
+            float alpha = Mathf.Lerp(0.48f, 1f, Mathf.Clamp01(orbit.Remaining / 0.18f));
+            for (int i = 0; i < orbit.Count; i++)
+            {
+                Vector3 radial = orbit.Radial(i).ToUnity();
+                Vector3 tangent = Vector3.Cross(Vector3.up, radial);
+                float width = orbit.HalfWidth;
+                for (int j = 0; j <= 10; j++)
+                {
+                    float t = j / 10f;
+                    float a = (t - 0.5f) * 1.06f / orbit.Radius;
+                    Vector3 rim = radial * Mathf.Cos(a) + tangent * Mathf.Sin(a);
+                    float taper = Mathf.Sin(t * Mathf.PI);
+                    Vector3 lip = centre + rim * (orbit.Radius + width * (0.2f + 0.8f * taper));
+                    _wind.Edge(lip, -rim * (width * 2f * taper), alpha, j > 0);
+                }
+                _wind.Arc(centre, radial, tangent, orbit.Radius + width * 0.4f, -0.68f, 0.68f,
+                    0.044f, alpha * 0.84f, 12);
+                _wind.Arc(centre, radial, tangent, orbit.Radius - width * 0.34f, -0.48f, 0.58f,
+                    0.022f, alpha * 0.73f, 10);
+            }
         }
 
         private void Ripple(Vector3 centre, float phase, float strength)

@@ -38,6 +38,7 @@ internal sealed class DervishCombat
         Flow = new DervishFlow(spec, weapon, events);
         Finale = new GrandFinale(spec, events, intents, enemyCapacity);
         Barrier = new WindBarrier(health, events);
+        Orbit = new DancingOrbit(events, enemyCapacity);
         Waves = new CrescentWaveSystem(spec, events, enemyCapacity);
     }
 
@@ -55,6 +56,7 @@ internal sealed class DervishCombat
     private readonly Stat _spreadDegrees = new(14f);
 
     internal CrescentWaveSystem Waves { get; }
+    internal DancingOrbit Orbit { get; }
     internal DervishCast Cast { get; set; }
     internal DervishFlow Flow { get; }
     internal GrandFinale Finale { get; }
@@ -113,6 +115,12 @@ internal sealed class DervishCombat
             _speed.Value * _razorSpeed.Value, _razorHalfWidth.Value, Math.Max(1, (int)RazorHits.Value)));
     }
 
+    internal void ReleaseFan(Vector3 origin, Vector3 direction, float damage, float halfWidth, int hits)
+    {
+        Waves.Release(new CrescentWave(++_releaseId, CrescentSource.Fan, CrescentStroke.Right, origin, direction,
+            PlayerCombat.ShotDamage(_weapon.Damage.Value * damage), _weapon.Range.Value, _speed.Value, halfWidth, hits));
+    }
+
     internal void ReleaseCrosswind(Vector3 origin, Vector3 direction, CrescentSource source,
         CrescentStroke stroke, float damage, float halfWidth, float reach)
     {
@@ -123,6 +131,7 @@ internal sealed class DervishCombat
     internal void Clear()
     {
         Cast?.Clear();
+        Orbit.Clear();
         Finale.Clear();
         Barrier.Clear();
         Waves.Clear();

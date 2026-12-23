@@ -663,6 +663,10 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             combat.Dervish.InPassage = plan is not null;
             var cast = new DervishCast(combat, enemies.Registry, _clock, _events);
             combat.Dervish.Cast = cast;
+            effects.Register<FanOfBlades>(cast);
+            effects.Register<FanOfBladesUpgrade>(cast);
+            effects.Register<DancingBlades>(cast);
+            effects.Register<DancingBladesUpgrade>(combat.Dervish.Orbit);
             effects.Register<Crosswind>(cast);
             effects.Register<CrosswindUpgrade>(cast);
         }
@@ -1319,6 +1323,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         State.Pets?.Ingest(snapshot);
         State.Pets?.ExpireApex(State.Time);
         State.Combat.Crescents?.BeforeIngest(State.Enemies.Registry.Alive);
+        State.Combat.Dervish?.Orbit.BeforeIngest(State.Enemies.Registry.Alive);
         State.Combat.Dervish?.Finale.BeforeIngest(State.Enemies.Registry.Alive);
         State.Enemies.Ingest(snapshot, State.Lures, State.Pets, State.Time);
         State.Projectiles.TraceCover = snapshot.TraceCover;
@@ -1412,6 +1417,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
 
         State.Combat.AxeMaster?.Tick(snapshot);
         State.Combat.Crescents?.Tick(snapshot, State.Time, State.Enemies, State.Combat);
+        State.Combat.Dervish?.Orbit.Tick(snapshot, State.Time, State.Enemies, State.Combat);
         State.Combat.Dervish?.Finale.Tick(snapshot, State.Time, State.Enemies, State.Combat);
         _shades.Tick(State.Time, State.Enemies, State.Combat);
 
@@ -1439,7 +1445,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
 
         if (State.Combat.Dervish != null && State.Skills.MayAutoCast(State.Time))
         {
-            State.Combat.Dervish.Cast.RefreshTargets();
+            State.Combat.Dervish.Cast.RefreshTargets(State.Skills);
         }
 
         State.Combat.Blackboard.MarkedInPounceReach = State.Pets?.CountMarkedInPounceReach(State.Enemies) ?? 0;

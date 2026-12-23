@@ -342,6 +342,8 @@ namespace Soulvail.Game.Authoring
         [SerializeField] private BondTrigger _bond;
         [Tooltip("Auto casts on a group of at least Threshold targets or one eligible boss in range.")]
         [SerializeField] private bool _groupOrBoss;
+        [Tooltip("For Group Or Boss, trace the Fan of Blades centre line instead of Crosswind diagonals.")]
+        [SerializeField] private bool _fanOfBlades;
         [SerializeField] private string _triggerKey;
 
         [Tooltip("Which CombatBlackboard field to read. These are code, not content — every " +
@@ -365,7 +367,7 @@ namespace Soulvail.Game.Authoring
             {
                 if (_bond != BondTrigger.None)
                     throw new ArgumentException("A trigger cannot specify both a group and a Bond condition.");
-                return TriggerClause.GroupOrBoss(_threshold);
+                return TriggerClause.GroupOrBoss(_threshold, _fanOfBlades);
             }
             return _bond == BondTrigger.None
                 ? new TriggerClause(_field, _comparison, _threshold)

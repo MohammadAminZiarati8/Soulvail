@@ -73,6 +73,7 @@ public sealed class DervishMotionTests
         _deadline = 0;
         _hub.Subscribe<CrescentStarted>(e => _deadline = _run.State.Time + e.DrawSeconds);
         _hub.Subscribe<CrosswindStarted>(e => _deadline += e.Duration);
+        _hub.Subscribe<BladeCastStarted>(e => _deadline += e.Duration);
         _hub.Subscribe<CrescentReleased>(e =>
         {
             Assert.That(e.Wave.ReleaseId, Is.EqualTo(++_lastId));
@@ -211,6 +212,118 @@ public sealed class DervishMotionTests
             { CrescentStroke.Twin, CrescentStroke.TwinB, CrescentStroke.Twin, CrescentStroke.Right }));
         Assert.That(_run.State.TranceRemaining, Is.Zero);
     }
+
+#if UNITY_EDITOR
+    [TestCase(true, 1)]
+    [TestCase(true, 2)]
+    [TestCase(true, 3)]
+    [TestCase(true, 4)]
+    [TestCase(false, 1)]
+    [TestCase(false, 2)]
+    [TestCase(false, 3)]
+    public void BladeTiming_PreservesReleasesThroughRateChangesAndGlide(bool fan, int rank)
+    {
+        _view.GetComponent<PathLookView>().Apply(UnityEditor.AssetDatabase.LoadAssetAtPath<PathLook>(
+            "Assets/_Project/Data/Paths/BladedancerLook.asset"), false);
+        var game = new AxeMasterCampaignDriver();
+        var target = game.Read<RunState, EnemySystem>(_run.State, "Enemies", true).Registry.Alive[0];
+        target.Health.MaxHp.Base = 100000;
+        target.Health.Heal(100000);
+        for (int i = 2; i <= rank; i++)
+            _effects.Apply(fan ? new FanOfBladesUpgrade(i) : new DancingBladesUpgrade(i), new object());
+        IEffect skill = fan ? new FanOfBlades() : new DancingBlades();
+        int layer = _animator.GetLayerIndex(DervishAnimatorView.CastLayer);
+        int releases = 0, projectiles = 0, dropped = 0, mixed = 0;
+        float start = 0f, duration = 0f;
+        _hub.Subscribe<BladeCastStarted>(e =>
+        {
+            start = _run.State.Time;
+            duration = e.Duration;
+        });
+        _hub.Subscribe<BladeCastEnded>(e =>
+        {
+            if (e.Released)
+                releases++;
+            else
+                dropped++;
+        });
+        _hub.Subscribe<CrescentReleased>(e =>
+        {
+            if (e.Wave.Source == CrescentSource.Fan)
+            {
+                projectiles++;
+                Assert.That((e.Wave.Speed, e.Wave.Range, e.Wave.HalfWidth), Is.EqualTo((12f, 12f, 0.24f)));
+            }
+        });
+        BeginDraw(); // Wait for stage arrival before requesting the first Glide.
+        int scenario = 0;
+        foreach (float rate in new[] { BaseRate, 1.6f, 2f, 20f })
+        {
+            _combat.Weapon.FireRate.Base = rate;
+            foreach (float dt in new[] { 0.005f, 0.01f, 0.025f, 0.05f })
+            {
+                _world.Enemies[0].Position = V3.UnitZ * 2.15f;
+                _world.MoveInput = V2.UnitX;
+                _run.MovementSkill();
+                float offset = scenario % 3 == 0 ? 0.06f : scenario % 3 == 1 ? 0.27f : 0.48f;
+                // Split the last approach frame so 480 ms cannot round to the landing at 500 ms.
+                for (float elapsed = 0; elapsed < offset - 0.00001f; elapsed += dt)
+                    Frame(Mathf.Min(dt, offset - elapsed));
+                Assert.That(_run.State.IsGliding, Is.True, $"scenario {scenario}");
+                Assert.That(_run.State.GlideProgress, Is.EqualTo(offset * 2f).Within(0.001f));
+                int shots = _shots.Count;
+                int left = _run.State.TranceRemaining;
+                _effects.Apply(skill, this);
+                Assert.That(start, Is.EqualTo(_run.State.Time));
+                for (int i = 0; i < 80; i++)
+                {
+                    if (i == 1)
+                    {
+                        _world.Enemies[0].Position *= -1;
+                        _world.MoveInput *= -1;
+                    }
+                    Frame(dt);
+                    if (releases > scenario)
+                        break;
+                    Assert.That(_shots.Count, Is.EqualTo(shots));
+                    if (left > 0)
+                        Assert.That(_run.State.TranceRemaining, Is.EqualTo(left));
+                    var frozen = _bones["hand.r"].position;
+                    _view.Step(0);
+                    _animator.Update(0);
+                    Assert.That(Vector3.Distance(_bones["hand.r"].position, frozen), Is.LessThan(0.0001f));
+                }
+                Assert.That(releases, Is.EqualTo(++scenario));
+                Assert.That(_run.State.Time - start, Is.EqualTo(duration).Within(dt + 0.0001f));
+                Assert.That(_animator.GetFloat("Crosswind Time"), Is.EqualTo(fan ? 22f / 30f : 0.13f).Within(0.001f));
+                if (_shots.Count > shots)
+                    mixed++;
+                else
+                    Assert.That(_animator.GetLayerWeight(layer), Is.EqualTo(1f));
+                Assert.That(_run.State.Orbit.Count, Is.EqualTo(fan ? 0 : rank == 1 ? 3 : 5));
+                for (int i = 0; i < Mathf.CeilToInt(0.85f / dt); i++)
+                    Frame(dt);
+                Assert.That(_shots.Count, Is.GreaterThan(shots));
+                Assert.That(_animator.GetLayerWeight(layer), Is.Zero);
+                Assert.That(projectiles, Is.EqualTo(scenario * (!fan ? 0 : rank == 1 ? 5 : rank == 4 ? 14 : 7)));
+                // Advance the actual Glide recharge and active lifetime before the next sample.
+                for (int i = 0; i < 100 && (_run.State.Orbit.Count > 0 || _run.State.MovementSkillCooldownFraction > 0); i++)
+                    Frame(0.05f);
+                Assert.That(_run.State.Orbit.Count, Is.Zero);
+                Assert.That(_run.State.MovementSkillCooldownFraction, Is.Zero);
+            }
+        }
+        _effects.Apply(skill, this);
+        _world.Enemies[0].BehindCover = true;
+        for (int i = 0; i < 12; i++)
+            Frame(0.05f);
+        Assert.That(dropped, Is.EqualTo(1));
+        Assert.That(_animator.GetLayerWeight(layer), Is.Zero);
+        _hub.Publish(new StageCleared(1, V3.Zero, default));
+        Assert.That(_animator.GetLayerWeight(_layer), Is.Zero);
+        TestContext.WriteLine($"fan={fan} rank={rank} casts={releases} sameFrame={mixed} primary={_shots.Count} flights={projectiles}");
+    }
+#endif
 
     [Test]
     public void LiveSweep_MaskedComboWithCastAndRetarget()

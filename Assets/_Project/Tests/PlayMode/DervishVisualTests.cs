@@ -97,13 +97,13 @@ public sealed class DervishVisualTests
 
     // Advance the paused Run scope one snapshot at a time. Fixed senses keep the
     // target still while Core drives contact, piercing, ranks, charge spend and retirement.
-    private void Frames(int count, Dictionary<int, EnemyView> crowd = null)
+    private void Frames(int count, Dictionary<int, EnemyView> crowd = null, float dt = Step)
     {
         for (int i = 0; i < count; i++)
         {
             if (_game.Run.IsRunning)
             {
-                _world.Dt = Step;
+                _world.Dt = dt;
                 _world.PlayerPosition = _player.Position.ToNum();
                 _world.PlayerVelocity = _player.Velocity.ToNum();
                 _world.EnemyCount = 0;
@@ -122,10 +122,10 @@ public sealed class DervishVisualTests
                 _intents.Clear();
                 _game.Run.Tick(_world);
                 if (_intents.HasPlayerMove)
-                    _player.Apply(_intents.PlayerMove, Step);
+                    _player.Apply(_intents.PlayerMove, dt);
             }
-            _pose.Step(Step);
-            _animator.Update(Step);
+            _pose.Step(dt);
+            _animator.Update(dt);
             _waves.Draw();
             _wind.Draw();
             Assert.That(_outline.enabled, Is.EqualTo(State.HasGlideProtection));
@@ -188,20 +188,7 @@ public sealed class DervishVisualTests
         var fans = _pose.GetComponentsInChildren<MeshFilter>().Where(f => f.name.StartsWith("WarFan.")).ToArray();
         Assert.That(fans.Length, Is.EqualTo(2));
         var grips = fans.Select(f => (f.transform.parent, f.transform.localPosition, f.transform.localRotation)).ToArray();
-        void Add(PlayerStat stat, float value, ModifierKind kind = ModifierKind.Flat) =>
-            _effects.Apply(new ModifyStat(stat, kind, value), this);
-        Add(PlayerStat.BladeDamage, 0.12f, ModifierKind.PercentAdd);
-        Add(PlayerStat.FireRate, 0.10f, ModifierKind.PercentAdd);
-        Add(PlayerStat.BladeExtraHits, 1);
-        Add(PlayerStat.BladeWidth, 0.15f, ModifierKind.PercentAdd);
-        Add(PlayerStat.BladeReach, 2);
-        Add(PlayerStat.RazorDamage, 0.35f);
-        Add(PlayerStat.RazorSides, 1);
-        Add(PlayerStat.RazorHits, 1);
-        Add(PlayerStat.PerfectRhythmLimit, 5);
-        Add(PlayerStat.PerfectRhythmBonus, 0.08f);
-        Add(PlayerStat.GrandFinaleDamage, 1);
-        Add(PlayerStat.WindBarrierFraction, 0.15f);
+        ApplyPassives();
 
         var crowd = new Dictionary<int, EnemyView>();
         var ring = new EnemyAgent[16];
@@ -349,7 +336,177 @@ public sealed class DervishVisualTests
         Assert.That(_batch.vertexCount, Is.Zero);
     }
 
-    private void StepFlashes(EnemyViews views, Dictionary<EnemyHitFeedback, System.Action<float>> clocks, MethodInfo tick)
+    // A sheltered, clocked preview. Only the ordinary run, look and effect registry are needed.
+    [UnityTest, Timeout(600000)]
+    public IEnumerator BladedancerActives([Values("mode.jungle", "mode.sunscar")] string mode)
+    {
+        yield return Start(mode);
+        var look = UnityEditor.AssetDatabase.LoadAssetAtPath<PathLook>("Assets/_Project/Data/Paths/BladedancerLook.asset");
+        _pose.GetComponent<PathLookView>().Apply(look, false);
+        var fans = _pose.GetComponentsInChildren<MeshFilter>().Where(f => f.name.StartsWith("WarFan."))
+            .OrderBy(f => f.name).ToArray();
+        Assert.That(fans.Length, Is.EqualTo(2));
+        var grips = fans.Select(f => (f.transform.parent, f.transform.localPosition, f.transform.localRotation)).ToArray();
+        ApplyPassives();
+        Aim();
+        var skills = _game.Read<RunState, SkillRunner>(State, "Skills", true);
+        var views = _game.Resolve<EnemyViews>();
+        var flashes = new Dictionary<EnemyHitFeedback, System.Action<float>>();
+        var tick = typeof(EnemyHitFeedback).GetMethod("Tick", BindingFlags.NonPublic | BindingFlags.Instance);
+        var origin = _player.Position + Vector3.forward * (mode == "mode.jungle" ? 5.5f : 0f);
+        bool capture = !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("SOULVAIL_CAPTURE"));
+        var cast = _animator.GetLayerIndex(DervishAnimatorView.CastLayer);
+        const float dt = 1f / 120f;
+        int ends = 0, contacts = 0;
+        using var ended = _game.Hub.Subscribe<BladeCastEnded>(e => { if (e.Released) ends++; });
+        using var hits = _game.Hub.Subscribe<OrbitHit>(_ => contacts++);
+        using var bake = new BladePoseSamples(_pose, fans, mode);
+        for (int skill = 0; skill < 2; skill++)
+        {
+            bool fan = skill == 0;
+            var id = new ContentId(fan ? "skill.bladedancer.fanofblades" : "skill.bladedancer.dancingblades");
+            var active = fan ? new FanOfBlades().Active() : new DancingBlades().Active();
+            skills.Add(new SkillSpec(id, new LocKey("skill.name"), new LocKey("skill.desc"),
+                SkillKind.Active, System.Array.Empty<IEffect>(), active));
+            _game.Run.SetAutoCast(id, false);
+            for (int rank = 1; rank <= (fan ? 4 : 3); rank++)
+            {
+                if (rank > 1)
+                    _effects.Apply(fan ? new FanOfBladesUpgrade(rank) : new DancingBladesUpgrade(rank), new object());
+                for (int motion = 0; motion < 3; motion++)
+                {
+                    string label = $"{(fan ? "Fan" : "Dance")}{rank}-{motion}";
+                    _world.MoveInput = V2.Zero;
+                    _player.Teleport(origin - Vector3.right * (motion == 0 ? 0f : motion == 1 ? 1.4f : 2f));
+                    _body.transform.position = origin + Vector3.forward * (fan ? 4.8f : rank == 3 ? 2.85f : 2.15f);
+                    Frames(30, dt: dt);
+                    skills.Reset(); // Independent preview takes. EditMode checks real cooldowns.
+                    _shots.Clear();
+                    int before = ends;
+                    bool glided = false;
+                    for (int frame = 0; frame < 180; frame++)
+                    {
+                        if (frame == 0 && motion == 1)
+                            _world.MoveInput = V2.UnitX;
+                        if (frame == 18)
+                            _game.Run.CastSkillNow(id);
+                        if (frame == 32 && motion == 2)
+                        {
+                            _world.MoveInput = V2.UnitX;
+                            _game.Run.MovementSkill();
+                        }
+                        if (frame == 92 && motion == 2)
+                            _world.MoveInput = V2.Zero;
+                        StepFlashes(views, flashes, tick, dt);
+                        Frames(1, dt: dt);
+                        if (frame >= 18 && frame <= 55)
+                            glided |= State.IsGliding;
+                        if (frame == 42)
+                        {
+                            Assert.That(_animator.GetLayerWeight(cast), Is.EqualTo(1f), label);
+                            Assert.That(_animator.GetCurrentAnimatorStateInfo(cast).IsName(
+                                fan ? "Crosswind" : "Dancing Blades"), Is.True, label);
+                        }
+                        if (frame >= 12 && frame < 108)
+                            bake.Sample(label, frame, State);
+                        if (frame == 80)
+                        {
+                            Assert.That(ends, Is.EqualTo(before + 1), label);
+                            Assert.That(State.Orbit.Count, Is.EqualTo(fan ? 0 : rank == 1 ? 3 : 5), label);
+                            Assert.That(_shots.Count(w => w.Source == CrescentSource.Fan),
+                                Is.EqualTo(!fan ? 0 : rank == 1 ? 5 : rank == 4 ? 14 : 7), label);
+                            Assert.That(glided, Is.EqualTo(motion == 2), label);
+                            var frozen = (State.Time, State.Orbit.Angle, State.InFlightCrescents.Length);
+                            yield return null;
+                            Assert.That((State.Time, State.Orbit.Angle, State.InFlightCrescents.Length), Is.EqualTo(frozen));
+                        }
+                        for (int i = 0; i < State.InFlightCrescents.Length; i++)
+                        {
+                            var wave = State.InFlightCrescents[i];
+                            Assert.That(_pool[i].sharedMesh.name == "Fan of Blades", Is.EqualTo(wave.Source == CrescentSource.Fan));
+                            Assert.That(Vector3.Distance(_pool[i].transform.position,
+                                wave.Position.ToUnity() + Vector3.up * 0.72f), Is.LessThan(0.001f));
+                        }
+                        if (frame % 5 == 0)
+                        {
+                            if (capture)
+                            {
+                                yield return Capture($"{label}-{frame / 5:D2}");
+                                if (mode == "mode.sunscar" && frame < 100)
+                                {
+                                    var camera = Camera.main;
+                                    float fov = camera.fieldOfView;
+                                    var position = camera.transform.position;
+                                    var rotation = camera.transform.rotation;
+                                    try
+                                    {
+                                        camera.fieldOfView = fov * 0.32f;
+                                        BondG5Tests.Capture(_game.InScene<SkillArc>(), $"Detail-{label}-{frame / 5:D2}", State, true);
+                                        if (frame >= 15 && frame < 85)
+                                        {
+                                            camera.transform.rotation = Quaternion.Euler(12, 90, 0);
+                                            camera.transform.position = _player.Position + Vector3.up * 0.95f
+                                                - camera.transform.forward * 10f;
+                                            BondG5Tests.Capture(_game.InScene<SkillArc>(), $"Side-{label}-{frame / 5:D2}", State, true);
+                                        }
+                                    }
+                                    finally
+                                    {
+                                        camera.transform.SetPositionAndRotation(position, rotation);
+                                        camera.fieldOfView = fov;
+                                    }
+                                }
+                            }
+                            else if (!Application.isBatchMode)
+                            {
+                                _warning.Bind(_player.Position + new Vector3(0.74f, 0f, 1.62f), 1.94f, 1f, true, Palette.Danger);
+                                _warning.Step(0.82f);
+                                yield return new WaitForSecondsRealtime(5f * dt);
+                            }
+                        }
+                    }
+                    Assert.That(_animator.GetLayerWeight(cast), Is.Zero);
+                    for (int i = 0; i < fans.Length; i++)
+                    {
+                        var grip = fans[i].transform;
+                        Assert.That((grip.parent, grip.localPosition, grip.localRotation), Is.EqualTo(grips[i]));
+                        Assert.That(fans[i].sharedMesh, Is.SameAs(look.Materials[1].Mesh));
+                    }
+                    _world.MoveInput = V2.Zero;
+                    Frames(fan ? 60 : 220, dt: 1f / 50f);
+                    Assert.That(State.Orbit.Count, Is.Zero);
+                }
+            }
+        }
+        TestContext.WriteLine($"{mode} releases={ends} orbit hits={contacts}");
+        Assert.That(contacts, Is.Positive);
+        Assert.That(ends, Is.EqualTo(21));
+        Assert.That(_game.Read<CrescentWaveViews, MeshFilter[]>(_waves, "_pool"), Is.SameAs(_pool));
+        _game.Run.End();
+        Frames(1);
+        Assert.That(_pool.Any(w => w.gameObject.activeSelf), Is.False);
+        Assert.That(_batch.vertexCount, Is.Zero);
+    }
+
+    private void ApplyPassives()
+    {
+        void Add(PlayerStat stat, float value, ModifierKind kind = ModifierKind.Flat) =>
+            _effects.Apply(new ModifyStat(stat, kind, value), this);
+        Add(PlayerStat.BladeDamage, 0.12f, ModifierKind.PercentAdd);
+        Add(PlayerStat.FireRate, 0.10f, ModifierKind.PercentAdd);
+        Add(PlayerStat.BladeExtraHits, 1);
+        Add(PlayerStat.BladeWidth, 0.15f, ModifierKind.PercentAdd);
+        Add(PlayerStat.BladeReach, 2);
+        Add(PlayerStat.RazorDamage, 0.35f);
+        Add(PlayerStat.RazorSides, 1);
+        Add(PlayerStat.RazorHits, 1);
+        Add(PlayerStat.PerfectRhythmLimit, 5);
+        Add(PlayerStat.PerfectRhythmBonus, 0.08f);
+        Add(PlayerStat.GrandFinaleDamage, 1);
+        Add(PlayerStat.WindBarrierFraction, 0.15f);
+    }
+
+    private void StepFlashes(EnemyViews views, Dictionary<EnemyHitFeedback, System.Action<float>> clocks, MethodInfo tick, float dt = Step)
     {
         foreach (var enemy in _game.Enemies.Registry.Alive)
         {
@@ -361,7 +518,7 @@ public sealed class DervishVisualTests
                 flash = (System.Action<float>)tick.CreateDelegate(typeof(System.Action<float>), feedback);
                 clocks.Add(feedback, flash);
             }
-            flash(Step);
+            flash(dt);
         }
     }
 #endif
@@ -383,7 +540,7 @@ public sealed class DervishVisualTests
             Assert.That(_shots.Count, Is.EqualTo(i + 1), $"time {State.Time} target {_target.Position} hero {State.PlayerPosition}");
             Frames(12);
             var shot = _shots[i];
-            Assert.That(_pool.Length, Is.EqualTo(115));
+            Assert.That(_pool.Length, Is.EqualTo(CrescentWaveSystem.CapacityFor(State.Character.Weapon)));
             Assert.That(_pool.Count(w => w.gameObject.activeSelf), Is.EqualTo(State.InFlightCrescents.Length));
             Assert.That(State.InFlightCrescents[^1].Travelled, Is.EqualTo(1.44f).Within(0.001f));
             MeshFilter edge = _pool.Last(w => w.gameObject.activeSelf);

@@ -399,6 +399,71 @@ public sealed class DervishAnimatorTests
         }
     }
 
+    [TestCase(true, 1)]
+    [TestCase(true, 2)]
+    [TestCase(true, 3)]
+    [TestCase(true, 4)]
+    [TestCase(false, 1)]
+    [TestCase(false, 2)]
+    [TestCase(false, 3)]
+    public void BladeActions_PreserveSupportAtAllHeadings(bool fan, int rank)
+    {
+        _view.GetComponent<PathLookView>().Apply(AssetDatabase.LoadAssetAtPath<Soulvail.Game.Authoring.PathLook>(
+            "Assets/_Project/Data/Paths/BladedancerLook.asset"), false);
+        int layer = _animator.GetLayerIndex(DervishAnimatorView.CastLayer);
+        _animator.Play(fan ? "Crosswind.Crosswind" : "Crosswind.Dancing Blades", layer);
+        _animator.SetLayerWeight(layer, 1f);
+        var feet = new[] { Bone("foot.l"), Bone("foot.r") };
+        float drift = 0f, trackError = 0f;
+        int sample = rank;
+        void Step(Vector3 direction, float speed, float dt)
+        {
+            Move(direction * speed, Vector3.forward);
+            _player.transform.position = Vector3.zero;
+            float t = sample++ % 38 / 37f;
+            _animator.SetFloat("Crosswind Time", fan ? 22f / 30f * t : Mathf.SmoothStep(0.54f, 0.13f, t));
+            Advance(dt);
+        }
+
+        foreach (float speed in new[] { 3.1f, 3.41f })
+        {
+            float cycle = 1.71072f / speed;
+            for (int heading = 0; heading < 128; heading++)
+            {
+                var direction = Quaternion.Euler(0, heading * 360f / 128, 0) * Vector3.forward;
+                Target(heading % 16 < 8 ? 2 : -1);
+                Step(direction, speed, 0.31f);
+                if (heading % 4 == 0)
+                {
+                    _animator.Play("Base Layer.Locomotion", 0, 0);
+                    for (int i = 0; i <= 72; i++)
+                    {
+                        Step(direction, speed, i == 0 ? 0f : cycle / 72);
+                        if (heading == 0)
+                            trackError = Mathf.Max(trackError, Mathf.Abs(feet[1].position.x - feet[0].position.x - 0.16632f));
+                    }
+                }
+                for (int foot = 0; foot < 2; foot++)
+                {
+                    _animator.Play("Base Layer.Locomotion", 0, foot == 0 ? 0.95f : 0.45f);
+                    _animator.Update(0f);
+                    Vector3 start = feet[foot].position;
+                    for (int i = 1; i <= 20; i++)
+                    {
+                        Step(direction, speed, cycle * 0.005f);
+                        Vector3 travel = direction * (speed * cycle * 0.005f * i);
+                        drift = Mathf.Max(drift, (feet[foot].position - start + travel).magnitude);
+                    }
+                }
+            }
+        }
+        for (int i = 0; i < 60; i++)
+            Step(Quaternion.Euler(0, i * 12f, 0) * Vector3.forward, Speed, 1f / 60f);
+        TestContext.WriteLine($"fan={fan} rank={rank} drift={drift:R} trackError={trackError:R}");
+        Assert.That(drift, Is.LessThan(0.006f));
+        Assert.That(trackError, Is.LessThan(0.003f));
+    }
+
     private Transform Bone(string name) => _view.GetComponentsInChildren<Transform>().Single(t => t.name == name);
 
     private void Target(int id) => _hub.Publish(new TargetChanged(id, false, false, -1));

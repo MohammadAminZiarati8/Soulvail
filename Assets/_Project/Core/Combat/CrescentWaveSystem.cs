@@ -8,7 +8,7 @@ using Soulvail.Core.Run;
 
 namespace Soulvail.Core.Combat;
 
-public enum CrescentSource { Other, Basic, Trance, Crosswind, CrosswindCentre, Razor }
+public enum CrescentSource { Other, Basic, Trance, Crosswind, CrosswindCentre, Razor, Fan }
 
 public struct CrescentWave
 {

@@ -68,6 +68,11 @@ namespace Soulvail.Game.Views
         private IDisposable _trance;
         private IDisposable _cast;
         private IDisposable _castEnd;
+        private IDisposable _bladeCast;
+        private IDisposable _bladeEnd;
+        private BladeGesture? _gesture;
+        private readonly int _summon = Animator.StringToHash(CastLayer + ".Dancing Blades");
+        private readonly int _cross = Animator.StringToHash(CastLayer + ".Crosswind");
         private IDisposable _ring;
         private SpriteRenderer _shadow;
         private int _glide;
@@ -164,23 +169,10 @@ namespace Soulvail.Game.Views
                 if (e.ReplacementStroke.HasValue)
                     _swing = _opening;
             });
-            _cast = hub.Subscribe<CrosswindStarted>(e =>
-            {
-                _startedAt += e.Duration;
-                _heldUntil = _session.State.Time + e.Duration;
-                _castDuration = e.Duration;
-                _casting = true;
-                _cut = false;
-            });
-            _castEnd = hub.Subscribe<CrosswindEnded>(e =>
-            {
-                _casting = false;
-                _cut = e.Released;
-                _castEndedAt = _session.State.Time;
-                float untilStrike = _startedAt + _draw - _castEndedAt;
-                _castRecovery = _duration > 0f && !_fired && untilStrike > 0f
-                    ? Mathf.Min(0.1f, untilStrike) : 0.1f;
-            });
+            _cast = hub.Subscribe<CrosswindStarted>(e => BeginCast(e.Duration, null));
+            _castEnd = hub.Subscribe<CrosswindEnded>(e => EndCast(e.Released));
+            _bladeCast = hub.Subscribe<BladeCastStarted>(e => BeginCast(e.Duration, e.Gesture));
+            _bladeEnd = hub.Subscribe<BladeCastEnded>(e => EndCast(e.Released));
             _ring = hub.Subscribe<GrandFinaleStarted>(_ =>
             {
                 // Core emits the ring immediately after the forward Twin.
@@ -205,6 +197,8 @@ namespace Soulvail.Game.Views
             _trance?.Dispose();
             _cast?.Dispose();
             _castEnd?.Dispose();
+            _bladeCast?.Dispose();
+            _bladeEnd?.Dispose();
             _ring?.Dispose();
         }
 
@@ -318,6 +312,40 @@ namespace Soulvail.Game.Views
             _shadow.color = new Color(0.025f, 0.035f, 0.045f, 0.48f * _glideWeight);
         }
 
+        private void BeginCast(float duration, BladeGesture? gesture)
+        {
+            _startedAt += duration;
+            _heldUntil = _session.State.Time + duration;
+            _castDuration = duration;
+            _gesture = gesture;
+            _casting = true;
+            _cut = false;
+            _castWeight = 0f;
+            _animator.Play(gesture == BladeGesture.Summon ? _summon : _cross, _crosswind, 0f);
+        }
+
+        private void EndCast(bool released)
+        {
+            _casting = false;
+            _cut = released;
+            _castEndedAt = _session.State.Time;
+            float untilStrike = _startedAt + _draw - _castEndedAt;
+            _castRecovery = _duration > 0f && !_fired && untilStrike > 0f
+                ? Mathf.Min(0.1f, untilStrike) : 0.1f;
+        }
+
+        private float CastPose(float t)
+        {
+            // Summon gathers low then unfurls to the lifted, open wrists of Trance Opening.
+            // Sample backwards on the masked cast clock, independent of the interrupted Twin.
+            if (_gesture == BladeGesture.Summon)
+                return Mathf.SmoothStep(0.54f, 0.13f, t);
+            // Compress the X hold, leaving the full outward sweep for the Fan release.
+            if (_gesture == BladeGesture.Fan)
+                return t < 0.5f ? t * 0.91f : Mathf.Lerp(0.455f, CastRelease, (t - 0.5f) * 2f);
+            return CastRelease * t;
+        }
+
         private void StepCast(float dt)
         {
             if (!_casting && _castWeight == 0f && !_cut)
@@ -326,14 +354,15 @@ namespace Soulvail.Game.Views
             if (_casting)
             {
                 float remaining = _heldUntil - _session.State.Time;
-                _animator.SetFloat(_castTime, CastRelease * Mathf.Clamp01(1f - remaining / _castDuration));
+                _animator.SetFloat(_castTime, CastPose(Mathf.Clamp01(1f - remaining / _castDuration)));
                 _castWeight = Mathf.MoveTowards(_castWeight, 1f, dt / 0.09f);
             }
             else
             {
                 float recovery = Mathf.Clamp01((_session.State.Time - _castEndedAt) / _castRecovery);
                 if (_cut)
-                    _animator.SetFloat(_castTime, Mathf.Lerp(CastRelease, 1f, recovery));
+                    _animator.SetFloat(_castTime, _gesture == BladeGesture.Summon
+                        ? Mathf.Lerp(0.13f, 0f, recovery) : Mathf.Lerp(CastRelease, 1f, recovery));
                 _castWeight = 1f - recovery;
             }
             // A lost target unwinds the preparation. Always yield to the

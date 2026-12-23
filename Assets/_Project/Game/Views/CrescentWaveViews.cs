@@ -13,6 +13,7 @@ namespace Soulvail.Game.Views
         private MeshFilter[] _pool;
         private MeshRenderer[] _renderers;
         private MaterialPropertyBlock _fade;
+        private Mesh _fan;
         private Mesh _razor;
         private Mesh _single;
         private Mesh _twin;
@@ -31,6 +32,15 @@ namespace Soulvail.Game.Views
             wind.Streak(Vector3.back * 0.54f, Vector3.forward * 0.87f, 0.07f, 0.98f);
             _razor = new Mesh { name = "Razor Dance" };
             wind.Upload(_razor);
+            // A split, swept point and a long tapered wake distinguish the volley from Razor.
+            wind.Edge(new Vector3(-1f, 0f, -0.22f), Vector3.zero, 0.7f, false);
+            wind.Edge(new Vector3(-0.4f, 0f, 0.04f), Vector3.back * 0.38f, 1f, true);
+            wind.Edge(Vector3.forward * 0.32f, Vector3.back * 0.5f, 1f, true);
+            wind.Edge(new Vector3(0.4f, 0f, 0.04f), Vector3.back * 0.38f, 1f, true);
+            wind.Edge(new Vector3(1f, 0f, -0.22f), Vector3.zero, 0.7f, true);
+            wind.Streak(Vector3.back * 0.37f, Vector3.forward * 0.8f, 0.23f, 1f);
+            _fan = new Mesh { name = "Fan of Blades" };
+            wind.Upload(_fan);
             _single = Edge(wind, "Slash");
             _twin = Edge(wind, "Twin Slash", twin: true);
             _trance = Edge(wind, "Trance", twin: true, bright: true);
@@ -57,6 +67,7 @@ namespace Soulvail.Game.Views
                 MeshFilter view = _pool[i];
                 view.sharedMesh = wave.Source switch
                 {
+                    CrescentSource.Fan => _fan,
                     CrescentSource.Razor => _razor,
                     CrescentSource.Crosswind => _diagonal,
                     CrescentSource.CrosswindCentre => _centre,
@@ -64,7 +75,10 @@ namespace Soulvail.Game.Views
                     _ => wave.Stroke is CrescentStroke.Twin or CrescentStroke.TwinB ? _twin : _single
                 };
                 float mirror = wave.Stroke == CrescentStroke.Left ? -1f : 1f;
-                view.transform.localScale = new Vector3(mirror * wave.HalfWidth, 1f, 1f);
+                // Grow only the wake. At release a full-length tail would flare behind both boots.
+                float length = wave.Source == CrescentSource.Fan
+                    ? Mathf.Clamp(wave.Travelled / 1.17f, 0.08f, 1f) : 1f;
+                view.transform.localScale = new Vector3(mirror * wave.HalfWidth, 1f, length);
                 view.transform.SetPositionAndRotation(wave.Position.ToUnity() + Vector3.up * Height,
                     Quaternion.LookRotation(wave.Direction.ToUnity()));
                 float remaining = (wave.Range - wave.Travelled) / wave.Range;
@@ -128,6 +142,7 @@ namespace Soulvail.Game.Views
 
         private void OnDestroy()
         {
+            Destroy(_fan);
             Destroy(_razor);
             Destroy(_single);
             Destroy(_twin);

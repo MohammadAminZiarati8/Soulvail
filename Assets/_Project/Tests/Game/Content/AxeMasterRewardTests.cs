@@ -168,7 +168,8 @@ public sealed class AxeMasterRewardTests
             var met = Ids("enemy.pitcher", "enemy.puffball", "enemy.panther", "enemy.mossguard",
                 "enemy.shaman", "enemy.bullfrog", "enemy.stalker", "enemy.thornweaver");
             var profiles = new ProfileStore(disk);
-            profiles.Save(PlayerProfile.Default.WithShards(100).WithMetArchetypes(met).WithSelection(new("character.ranger"), Jungle));
+            profiles.Adopt(PlayerProfile.Default);
+            profiles.Update(current => current.WithShards(100).WithMetArchetypes(met).WithSelection(new("character.ranger"), Jungle));
             var saved = new SavedRun();
             var checkpoint = Snapshot(Beastmaster, 30, 27, new[] { Rhythm, Whirl }, stage: 30);
             Assert.That(ClassUnlocks.IsUnlocked(Beastmaster, profiles.Current, catalog), Is.False);
@@ -271,7 +272,7 @@ public sealed class AxeMasterRewardTests
         // 31 depth × 10 + 6 bosses × 50, plus 25 only for the first new archetype.
         Assert.That(payout.Total, Is.EqualTo(expectedShards));
         Assert.That(payout.NewArchetypes, Is.EqualTo(newArchetypes));
-        Assert.That(disk.LoadRun().GetAwaiter().GetResult(), Is.Null);
+        Assert.That(disk.LoadRun().GetAwaiter().GetResult().Status, Is.EqualTo(SaveStatus.Missing));
     }
 
     private static int RhythmStacks(RunState state) => Enumerable.Range(0, state.StatusCount).Select(state.StatusAt)

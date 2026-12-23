@@ -93,6 +93,7 @@ public sealed class HeroesTabTests
 
         _preview = FindPreview();
         _profiles = new ProfileStore(new InMemorySaveStore());
+        _profiles.Adopt(PlayerProfile.Default);
         _pending = new PendingRun();
         _saved = new SavedRun();
         _loader = new RecordingLoader();

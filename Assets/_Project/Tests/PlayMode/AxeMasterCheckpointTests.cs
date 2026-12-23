@@ -210,7 +210,7 @@ public sealed class AxeMasterCheckpointTests
         _game.CloseTree();
         _game.Resume();
         Assert.That(_game.Saved.IsPresent, Is.True);
-        Assert.That(_game.Disk.LoadRun().GetAwaiter().GetResult()?.StageIndex, Is.EqualTo(stage));
+        Assert.That(_game.Disk.LoadRun().GetAwaiter().GetResult().Value.StageIndex, Is.EqualTo(stage));
 
         var payouts = new List<ShardsAwarded>();
         var finishes = new List<ModeFinished>();
@@ -253,7 +253,7 @@ public sealed class AxeMasterCheckpointTests
         int reward = payout.Total;
         Assert.That(reward, Is.Positive);
         Assert.That(_game.Saved.IsPresent, Is.False);
-        Assert.That(_game.Disk.LoadRun().GetAwaiter().GetResult(), Is.Null);
+        Assert.That(_game.Disk.LoadRun().GetAwaiter().GetResult().Status, Is.EqualTo(SaveStatus.Missing));
         Assert.That(_game.State.AxeStorm.Active, Is.False);
         yield return _game.Home();
         Assert.That(_game.Profile.Current.Shards, Is.EqualTo(reward));
@@ -276,7 +276,7 @@ public sealed class AxeMasterCheckpointTests
         _game.CloseTree();
         _game.Resume();
         Assert.That(payouts, Has.Count.EqualTo(1));
-        Assert.That(_game.Disk.LoadProfile().GetAwaiter().GetResult()?.Shards, Is.EqualTo(reward));
+        Assert.That(_game.Disk.LoadProfile().GetAwaiter().GetResult().Value.Shards, Is.EqualTo(reward));
     }
 
     private EnemyAgent FindBoss(ContentId id)
@@ -313,7 +313,7 @@ public sealed class AxeMasterCheckpointTests
         AssertClean();
     }
 
-    private static void AssertSnapshot(RunSnapshot? actual, RunSnapshot expected)
+    private static void AssertSnapshot(SaveRead<RunSnapshot> actual, RunSnapshot expected)
     {
         Assert.That(actual.HasValue, Is.True, "Checkpoint is missing from disk.");
         Assert.That(actual.Value.ModeId, Is.EqualTo(expected.ModeId));

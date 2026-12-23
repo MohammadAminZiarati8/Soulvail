@@ -388,6 +388,7 @@ public sealed class AxeMasterControlTests : InputTestFixture
         Mouse mouse = InputSystem.AddDevice<Mouse>();
         var store = new InMemorySaveStore();
         var profile = new ProfileStore(store);
+        profile.Adopt(PlayerProfile.Default);
         FirstActiveHint hint = BuildHint(profile);
         if (fromMenu)
         {

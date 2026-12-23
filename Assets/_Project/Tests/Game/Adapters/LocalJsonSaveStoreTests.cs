@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using Soulvail.Core.Combat;
@@ -8,8 +7,6 @@ using Soulvail.Core.Content;
 using Soulvail.Core.Ports;
 using Soulvail.Core.Save;
 using Soulvail.Game.Adapters;
-using UnityEngine;
-using UnityEngine.TestTools;
 
 namespace Soulvail.Tests.Game.Adapters;
 
@@ -289,7 +286,7 @@ public sealed class LocalJsonSaveStoreTests
         RunSnapshot original = Snapshot();
 
         Await(_store.SaveRun(original));
-        RunSnapshot? loaded = Result(_store.LoadRun());
+        SaveRead<RunSnapshot> loaded = Result(_store.LoadRun());
 
         Assert.That(loaded.HasValue, Is.True);
 
@@ -388,7 +385,7 @@ public sealed class LocalJsonSaveStoreTests
         // the one a caller at a stage boundary is relying on without saying so.
         Assert.That(save.IsCompleted, Is.True);
 
-        Task<RunSnapshot?> load = _store.LoadRun();
+        Task<SaveRead<RunSnapshot>> load = _store.LoadRun();
 
         Assert.That(load.IsCompleted, Is.True);
 
@@ -419,7 +416,7 @@ public sealed class LocalJsonSaveStoreTests
             seenFirstActiveHint: true,
             shards: 220, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default)));
 
-        PlayerProfile? loaded = Result(_store.LoadProfile());
+        SaveRead<PlayerProfile> loaded = Result(_store.LoadProfile());
 
         Assert.That(loaded.HasValue, Is.True);
         Assert.That(loaded.Value.HapticsEnabled, Is.False);
@@ -435,14 +432,25 @@ public sealed class LocalJsonSaveStoreTests
     }
 
     [Test]
-    public void Store_LoadWithNoFile_IsNull()
+    public void Store_LoadWithNoFile_IsMissing()
     {
-        Assert.That(Result(_store.LoadRun()).HasValue, Is.False);
-        Assert.That(Result(_store.LoadProfile()).HasValue, Is.False);
+        Assert.That(Result(_store.LoadRun()).Status, Is.EqualTo(SaveStatus.Missing));
+        Assert.That(Result(_store.LoadProfile()).Status, Is.EqualTo(SaveStatus.Missing));
 
         // Nothing is created by asking: a fresh install that has never saved has no files, which
         // is the truth rather than a default written out to look like one.
         Assert.That(Directory.GetFiles(_directory), Is.Empty);
+    }
+
+    [Test]
+    public void DefaultDtosCannotReplaceProgress()
+    {
+        Await(_store.SaveProfile(PlayerProfile.Default.WithShards(73)));
+        Await(_store.SaveRun(Snapshot(stageIndex: 4)));
+        Assert.Throws<ArgumentException>(() => Await(_store.SaveProfile(default)));
+        Assert.Throws<ArgumentException>(() => Await(_store.SaveRun(default)));
+        Assert.That(Result(_store.LoadProfile()).Value.Shards, Is.EqualTo(73));
+        Assert.That(Result(_store.LoadRun()).Value.StageIndex, Is.EqualTo(4));
     }
 
     [Test]
@@ -538,58 +546,196 @@ public sealed class LocalJsonSaveStoreTests
         Assert.That(Result(_store.LoadRun()).Value.StageIndex, Is.EqualTo(6));
     }
 
-    [Test]
-    public void Store_CorruptJson_DeletesAndReturnsNull()
+    [TestCase("{ not json", SaveStatus.Corrupt)]
+    [TestCase("", SaveStatus.Corrupt)]
+    [TestCase("{\"version\":1", SaveStatus.Corrupt)]
+    [TestCase("{\"version\":1}", SaveStatus.Invalid)]
+    [TestCase("{\"version\":0}", SaveStatus.Unsupported)]
+    [TestCase("{\"version\":99}", SaveStatus.Unsupported)]
+    public void RefusedRunPreservesBytes(string document, SaveStatus expected)
     {
-        string path = Path.Combine(_directory, LocalJsonSaveStore.RunFileName);
-        File.WriteAllText(path, "{ not json");
+        AssertRunFailure(document, expected);
+    }
 
-        LogAssert.Expect(LogType.Error, new Regex("Discarding the save"));
-
-        Assert.That(Result(_store.LoadRun()).HasValue, Is.False);
-        Assert.That(File.Exists(path), Is.False, "An unreadable save is removed, not offered again next launch.");
+    [TestCase("mode.descent", "Not an id")]
+    [TestCase("character.oathbound", "")]
+    [TestCase("\"stageIndex\":4", "\"stageIndex\":0")]
+    [TestCase("\"seed\":-20260912,", "")]
+    [TestCase("\"randomMisc\":18446744073709551615", "\"randomMisc\":-1")]
+    [TestCase("72.5", "-1")]
+    [TestCase("2026-09-12T08:30:00.0000000+00:00", "yesterday")]
+    public void RefusedRunFieldPreservesBytes(string before, string after)
+    {
+        AssertRunFailure(V1Run.Replace(before, after), SaveStatus.Invalid);
     }
 
     [Test]
-    public void Store_UnknownVersion_DeletesAndReturnsNull()
+    public void FailedMigrationCannotRemoveSource()
     {
-        string path = Path.Combine(_directory, LocalJsonSaveStore.RunFileName);
-
-        // Version 0 is what default(RunSnapshot) carries and what `{}` decodes to — the one value
-        // no writer can produce and every reader refuses.
-        File.WriteAllText(path, V1Run.Replace("\"version\":1", "\"version\":0"));
-
-        LogAssert.Expect(LogType.Error, new Regex("Discarding the save"));
-
-        Assert.That(Result(_store.LoadRun()).HasValue, Is.False);
-        Assert.That(File.Exists(path), Is.False);
+        // Unique in v5. The v6 rename collides with the other occupied manual slot.
+        string source = V4Run.Replace("\"version\":4", "\"version\":5")
+            .Replace("skill.oathbound.bulwark", "skill.beastmaster.third-axe")
+            .Replace("skill.oathbound.consecrate", "skill.beastmaster.swift-hands");
+        AssertRunFailure(source, SaveStatus.Invalid);
+        StringAssert.Contains("swift-hands", Result(_store.LoadRun()).Diagnostic);
     }
 
-    [Test]
-    public void Store_NewerVersion_DeletesAndReturnsNull()
+    private void AssertRunFailure(string document, SaveStatus expected)
     {
         string path = Path.Combine(_directory, LocalJsonSaveStore.RunFileName);
-        File.WriteAllText(path, V1Run.Replace("\"version\":1", "\"version\":99"));
-
-        LogAssert.Expect(LogType.Error, new Regex("Discarding the save"));
-
-        // A downgraded build refuses rather than guesses: reading a v99 file as though the fields
-        // it does not know about were absent would resume a run at the wrong place and call it fine.
-        Assert.That(Result(_store.LoadRun()).HasValue, Is.False);
-        Assert.That(File.Exists(path), Is.False);
+        File.WriteAllText(path, document);
+        byte[] before = File.ReadAllBytes(path);
+        SaveRead<RunSnapshot> result = Result(_store.LoadRun());
+        Assert.That(result.Status, Is.EqualTo(expected), result.Diagnostic);
+        Assert.That(result.Resolved, Is.False);
+        Assert.Throws<InvalidOperationException>(() => _ = result.Value);
+        Assert.Catch<IOException>(() => Await(_store.SaveRun(Snapshot())));
+        Assert.Catch<IOException>(() => Await(_store.ClearRun()));
+        Assert.That(File.ReadAllBytes(path), Is.EqualTo(before));
     }
 
-    [Test]
-    public void Store_CorruptProfile_DoesNotTakeTheRunWithIt()
+    [TestCase("{ not json", SaveStatus.Corrupt)]
+    [TestCase("", SaveStatus.Corrupt)]
+    [TestCase("{\"version\":5,", SaveStatus.Corrupt)]
+    [TestCase("{version:1,hapticsEnabled:true}", SaveStatus.Corrupt)]
+    [TestCase("{\"version\":1,\"hapticsEnabled\":true,}", SaveStatus.Corrupt)]
+    [TestCase("{\"version\":01,\"hapticsEnabled\":true}", SaveStatus.Corrupt)]
+    [TestCase("{'version':1,'hapticsEnabled':true}", SaveStatus.Corrupt)]
+    [TestCase("{\"version\":5}", SaveStatus.Invalid)]
+    [TestCase("{\"version\":6}", SaveStatus.Unsupported)]
+    [TestCase("{\"version\":1,\"hapticsEnabled\":1}", SaveStatus.Invalid)]
+    [TestCase("{\"version\":1,\"version\":2}", SaveStatus.Corrupt)]
+    public void Store_CorruptProfile_DoesNotTakeTheRunWithIt(string document, SaveStatus expected)
     {
         Await(_store.SaveRun(Snapshot(stageIndex: 3)));
-        File.WriteAllText(Path.Combine(_directory, LocalJsonSaveStore.ProfileFileName), "{ not json");
-
-        LogAssert.Expect(LogType.Error, new Regex("Discarding the save"));
-
-        Assert.That(Result(_store.LoadProfile()).HasValue, Is.False);
+        AssertProfileFailure(document, expected);
         Assert.That(Result(_store.LoadRun()).Value.StageIndex, Is.EqualTo(3));
     }
+
+    private void AssertProfileFailure(string document, SaveStatus expected)
+    {
+        string path = Path.Combine(_directory, LocalJsonSaveStore.ProfileFileName);
+        File.WriteAllText(path, document);
+        byte[] before = File.ReadAllBytes(path);
+        SaveRead<PlayerProfile> result = Result(_store.LoadProfile());
+        Assert.That(result.Status, Is.EqualTo(expected), result.Diagnostic);
+        Assert.That(result.Diagnostic, Is.Not.Empty);
+        Assert.Catch<IOException>(() => Await(_store.SaveProfile(PlayerProfile.Default)));
+        Assert.That(File.ReadAllBytes(path), Is.EqualTo(before));
+    }
+
+    [Test]
+    public void TemporaryOnlyIsValidatedAndRecoveredOnce()
+    {
+        string path = Path.Combine(_directory, LocalJsonSaveStore.ProfileFileName);
+        File.WriteAllText(path + ".tmp", V3Profile);
+        for (int i = 0; i < 2; i++)
+        {
+            Assert.That(Result(_store.LoadProfile()).Value.Shards, Is.EqualTo(220));
+            Assert.That(File.ReadAllText(path), Is.EqualTo(V3Profile));
+            Assert.That(File.Exists(path + ".tmp"), Is.False);
+        }
+    }
+
+    [TestCase("{", SaveStatus.Corrupt)]
+    [TestCase("{\"version\":88}", SaveStatus.Unsupported)]
+    [TestCase("{}", SaveStatus.Invalid)]
+    public void UnusableTemporaryIsNeverOverwritten(string document, SaveStatus status)
+    {
+        string path = Path.Combine(_directory, LocalJsonSaveStore.RunFileName);
+        File.WriteAllText(path + ".tmp", document);
+        Assert.That(Result(_store.LoadRun()).Status, Is.EqualTo(status));
+        Assert.Catch<IOException>(() => Await(_store.SaveRun(Snapshot())));
+        Assert.That(File.ReadAllText(path + ".tmp"), Is.EqualTo(document));
+        Assert.That(File.Exists(path), Is.False);
+    }
+
+    [TestCase(".bak")]
+    [TestCase(".backup")]
+    public void BackupConflictRequiresRecovery(string suffix)
+    {
+        string path = Path.Combine(_directory, LocalJsonSaveStore.RunFileName);
+        File.WriteAllText(path + suffix, V1Run);
+        File.WriteAllText(path + ".tmp", V2Run);
+        Assert.That(Result(_store.LoadRun()).Status, Is.EqualTo(SaveStatus.RecoveryRequired));
+        Assert.Catch<IOException>(() => Await(_store.ClearRun()));
+        Assert.That(File.ReadAllText(path + suffix), Is.EqualTo(V1Run));
+        Assert.That(File.ReadAllText(path + ".tmp"), Is.EqualTo(V2Run));
+        Assert.That(File.Exists(path), Is.False);
+    }
+
+    [Test]
+    public void UnsupportedTemporaryDoesNotDisplacePrimaryOrGetDeleted()
+    {
+        string path = Path.Combine(_directory, LocalJsonSaveStore.ProfileFileName);
+        File.WriteAllText(path, V5Profile);
+        string future = V5Profile.Replace("\"version\":5", "\"version\":6");
+        File.WriteAllText(path + ".tmp", future);
+        Assert.That(Result(_store.LoadProfile()).Value.Shards, Is.EqualTo(220));
+        Assert.Catch<IOException>(() => Await(_store.SaveProfile(PlayerProfile.Default)));
+        Assert.That(File.ReadAllText(path), Is.EqualTo(V5Profile));
+        Assert.That(File.ReadAllText(path + ".tmp"), Is.EqualTo(future));
+    }
+
+    [Test]
+    public void NewerTempCannotWinOrResurrectRetiredCheckpoint()
+    {
+        string path = Path.Combine(_directory, LocalJsonSaveStore.RunFileName);
+        Await(_store.SaveRun(Snapshot(stageIndex: 8)));
+        File.WriteAllText(path + ".tmp", V1Run);
+        File.SetLastWriteTimeUtc(path + ".tmp", DateTime.UtcNow.AddDays(1));
+        Assert.That(Result(_store.LoadRun()).Value.StageIndex, Is.EqualTo(8));
+        Await(_store.ClearRun());
+        Assert.That(Result(_store.LoadRun()).Status, Is.EqualTo(SaveStatus.Missing));
+    }
+
+    [Test]
+    public void DeniedReadAndStagingFailureAreRetryable()
+    {
+        string path = Path.Combine(_directory, LocalJsonSaveStore.ProfileFileName);
+        Directory.CreateDirectory(path);
+        Assert.That(Result(_store.LoadProfile()).Status, Is.EqualTo(SaveStatus.Unavailable));
+        Directory.Delete(path);
+        File.WriteAllText(path, V5Profile);
+        Directory.CreateDirectory(path + ".tmp");
+        Assert.Catch<Exception>(() => Await(_store.SaveProfile(PlayerProfile.Default)));
+        Assert.That(File.ReadAllText(path), Is.EqualTo(V5Profile));
+        Directory.Delete(path + ".tmp");
+        Await(_store.SaveProfile(PlayerProfile.Default.WithShards(100)));
+        Assert.That(Result(_store.LoadProfile()).Value.Shards, Is.EqualTo(100));
+    }
+
+    [Test]
+    public void ExclusiveLockIsUnavailableThenRetryReadsOriginal()
+    {
+        string path = Path.Combine(_directory, LocalJsonSaveStore.ProfileFileName);
+        File.WriteAllText(path, V5Profile);
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.That(Result(_store.LoadProfile()).Status, Is.EqualTo(SaveStatus.Unavailable));
+            Assert.Catch<IOException>(() => Await(_store.SaveProfile(PlayerProfile.Default)));
+        }
+
+        Assert.That(File.ReadAllText(path), Is.EqualTo(V5Profile));
+        Assert.That(Result(_store.LoadProfile()).Value.Shards, Is.EqualTo(220));
+    }
+
+#if UNITY_EDITOR_WIN
+    [Test]
+    public void ReplacementDeniedAfterStagingPreservesPrimary()
+    {
+        string path = Path.Combine(_directory, LocalJsonSaveStore.ProfileFileName);
+        File.WriteAllText(path, V5Profile);
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            Assert.Catch<IOException>(() => Await(_store.SaveProfile(PlayerProfile.Default)));
+
+        Assert.That(File.Exists(path + ".tmp"), Is.True);
+        Assert.That(File.ReadAllText(path), Is.EqualTo(V5Profile));
+        Assert.That(Result(_store.LoadProfile()).Value.Shards, Is.EqualTo(220));
+        Await(_store.SaveProfile(PlayerProfile.Default.WithShards(221)));
+        Assert.That(Result(_store.LoadProfile()).Value.Shards, Is.EqualTo(221));
+    }
+#endif
 
     /// <summary>
     /// A write the disk refuses faults the returned task, and does not throw out of the call.
@@ -786,23 +932,17 @@ public sealed class LocalJsonSaveStoreTests
         Assert.That(profile.SelectedModeId, Is.EqualTo(default(ContentId)));
     }
 
-    [Test]
-    public void Store_AMalformedBestRowIsDroppedNotFatal()
+    [TestCase("\"bestStages\":[12]", "\"bestStages\":[0]")]
+    [TestCase("\"bestStages\":[12]", "\"bestStages\":[]")]
+    [TestCase("\"bestStages\":[12]", "\"bestStages\":[7,9,0,3]")]
+    [TestCase("\"finishedModeIds\":[\"mode.jungle\"]", "\"finishedModeIds\":[\"mode.jungle\",\"mode.jungle\"]")]
+    [TestCase("character.ranger", "Not An Id")]
+    [TestCase("enemy.husk", "")]
+    [TestCase("220", "-1")]
+    [TestCase("220", "2147483648")]
+    public void MalformedProfileFieldsCannotBeSilentlyDropped(string before, string after)
     {
-        // Stage 0, a repeat, and a stray id: each costs its row, never the Shards beside it.
-        File.WriteAllText(
-            Path.Combine(_directory, LocalJsonSaveStore.ProfileFileName),
-            "{\"version\":5,\"hapticsEnabled\":true,\"seenFirstActiveHint\":false,\"shards\":900," +
-            "\"finishedModeIds\":[\"mode.jungle\",\"mode.jungle\"]," +
-            "\"bestStageModeIds\":[\"mode.jungle\",\"mode.jungle\",\"mode.desert\",\"Not An Id\"]," +
-            "\"bestStages\":[7,9,0,3]}");
-
-        PlayerProfile profile = Result(_store.LoadProfile()).Value;
-
-        Assert.That(profile.Shards, Is.EqualTo(900));
-        Assert.That(profile.FinishedModeIds, Is.EqualTo(new[] { new ContentId("mode.jungle") }));
-        Assert.That(profile.BestStages, Has.Count.EqualTo(1));
-        Assert.That(profile.BestStage(new ContentId("mode.jungle")), Is.EqualTo(7));
+        AssertProfileFailure(V5Profile.Replace(before, after), SaveStatus.Invalid);
     }
 
     [Test]
@@ -823,20 +963,10 @@ public sealed class LocalJsonSaveStoreTests
     }
 
     [Test]
-    public void Store_AnUnparseableIdIsDroppedNotFatal()
+    public void Store_AnUnparseableIdPreservesTheEntireLegacyProfile()
     {
-        // A refused profile is replaced by the default at boot and the next write destroys every
-        // Shard the install banked. So an entry that is not an id costs that entry, not the file.
-        File.WriteAllText(
-            Path.Combine(_directory, LocalJsonSaveStore.ProfileFileName),
-            "{\"version\":4,\"hapticsEnabled\":true,\"seenFirstActiveHint\":false,\"shards\":900," +
-            "\"unlockedCharacterIds\":[\"Not An Id\",\"character.gravecaller\"],\"metArchetypeIds\":[\"\"],\"locale\":\"\"}");
-
-        PlayerProfile profile = Result(_store.LoadProfile()).Value;
-
-        Assert.That(profile.Shards, Is.EqualTo(900));
-        Assert.That(profile.UnlockedCharacterIds, Is.EqualTo(new[] { Gravecaller }));
-        Assert.That(profile.MetArchetypeIds, Is.Empty);
+        AssertProfileFailure(V4Profile.Replace("character.emberwright", "Not An Id\",\"character.gravecaller")
+            .Replace("enemy.husk", string.Empty), SaveStatus.Invalid);
     }
 
     private static readonly ContentId Gravecaller = new ContentId("character.gravecaller");

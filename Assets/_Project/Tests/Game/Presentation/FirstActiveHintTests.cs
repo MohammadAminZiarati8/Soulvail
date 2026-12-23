@@ -130,6 +130,7 @@ public sealed class FirstActiveHintTests : InputTestFixture
 
         _store = new InMemorySaveStore();
         _profiles = new ProfileStore(_store);
+        _profiles.Adopt(PlayerProfile.Default);
 
         _mouse = InputSystem.AddDevice<Mouse>();
 
@@ -528,7 +529,7 @@ public sealed class FirstActiveHintTests : InputTestFixture
         // loads it, and a fresh run with a fresh callout in it.
         var reloaded = new ProfileStore(_store);
 
-        reloaded.Adopt(_store.LoadProfile().GetAwaiter().GetResult() ?? PlayerProfile.Default);
+        reloaded.Adopt(_store.LoadProfile().GetAwaiter().GetResult().Value);
 
         Assert.That(reloaded.Current.SeenFirstActiveHint, Is.True, "the flag came back off the disk.");
 
@@ -840,6 +841,7 @@ public sealed class FirstActiveHintTests : InputTestFixture
 
         _store = new InMemorySaveStore();
         _profiles = new ProfileStore(_store);
+        _profiles.Adopt(PlayerProfile.Default);
     }
 
     /// <summary>A run, a callout, and the first Active taken — the state the dismissal rows start in.</summary>

@@ -208,6 +208,7 @@ public sealed class AxeMasterRosterTests
         Assert.That(PlaceUnlocks.IsUnlocked(Sunscar, PlayerProfile.Default.WithFinished(Jungle), _catalog), Is.True);
 
         var profiles = new ProfileStore(_disk);
+        profiles.Adopt(PlayerProfile.Default);
         profiles.Pick(Oathbound, Jungle);
         var profile = _disk.LoadProfile().GetAwaiter().GetResult().Value;
         Assert.That(profile.SelectedCharacterId, Is.EqualTo(Oathbound));

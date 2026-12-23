@@ -1,4 +1,5 @@
 using Soulvail.Game.Authoring;
+using Soulvail.Game.Presentation;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
@@ -103,7 +104,8 @@ namespace Soulvail.Game.Composition
             // root by whatever child scope asks for it.
             builder.Register<SceneLoader>(Lifetime.Singleton);
 
-            builder.RegisterEntryPoint<BootFlow>();
+            builder.RegisterEntryPoint<BootFlow>().AsSelf();
+            builder.RegisterEntryPoint<SaveFeedback>();
         }
     }
 }

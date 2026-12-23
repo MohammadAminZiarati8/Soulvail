@@ -60,9 +60,9 @@ public sealed class InMemorySaveStore : ISaveStore
     }
 
     /// <inheritdoc />
-    public Task<PlayerProfile?> LoadProfile()
+    public Task<SaveRead<PlayerProfile>> LoadProfile()
     {
-        return Task.FromResult(_profile);
+        return Task.FromResult(_profile.HasValue ? SaveRead<PlayerProfile>.Loaded(_profile.Value) : SaveRead<PlayerProfile>.Missing);
     }
 
     /// <inheritdoc />
@@ -80,9 +80,9 @@ public sealed class InMemorySaveStore : ISaveStore
     }
 
     /// <inheritdoc />
-    public Task<RunSnapshot?> LoadRun()
+    public Task<SaveRead<RunSnapshot>> LoadRun()
     {
-        return Task.FromResult(_run);
+        return Task.FromResult(_run.HasValue ? SaveRead<RunSnapshot>.Loaded(_run.Value) : SaveRead<RunSnapshot>.Missing);
     }
 
     /// <inheritdoc />

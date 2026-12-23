@@ -1099,19 +1099,16 @@ public sealed class SaveDtoTests
     [Test]
     public void Dtos_AreValueTypes()
     {
-        // This is what makes AR §10.3's `Task<RunSnapshot?>` legal as written: both DTOs are
-        // structs, so the `?` is Nullable<T> and needs no nullable-reference switch thrown for
-        // one file on the strength of two return types.
         Assert.That(typeof(RunSnapshot).IsValueType, Is.True);
         Assert.That(typeof(PlayerProfile).IsValueType, Is.True);
 
         Assert.That(
             typeof(ISaveStore).GetMethod(nameof(ISaveStore.LoadRun)).ReturnType,
-            Is.EqualTo(typeof(Task<RunSnapshot?>)));
+            Is.EqualTo(typeof(Task<SaveRead<RunSnapshot>>)));
 
         Assert.That(
             typeof(ISaveStore).GetMethod(nameof(ISaveStore.LoadProfile)).ReturnType,
-            Is.EqualTo(typeof(Task<PlayerProfile?>)));
+            Is.EqualTo(typeof(Task<SaveRead<PlayerProfile>>)));
     }
 
     [Test]

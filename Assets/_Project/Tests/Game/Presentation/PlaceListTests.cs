@@ -76,6 +76,7 @@ public sealed class PlaceListTests
         _pending = new PendingRun();
         _loader = new RecordingLoader();
         _profiles = new ProfileStore(new InMemorySaveStore());
+        _profiles.Adopt(PlayerProfile.Default);
         _words = new TableLocalizer(AssetDatabase.LoadAssetAtPath<LocalizationTable>(EnglishPath));
         _catalog = Catalog(withSecond: false, withUnlisted: false);
     }
@@ -194,6 +195,34 @@ public sealed class PlaceListTests
         Assert.That(tapped, Is.Empty);
         Assert.That(_profiles.Current.SelectedModeId, Is.Not.EqualTo(Sunscar));
         Assert.That(List().gameObject.activeSelf, Is.True);
+    }
+
+    [Test]
+    public void StaleCardsCannotUndoANewerHeroOrPlacePick()
+    {
+        _catalog = Catalog(withSecond: true, withUnlisted: false);
+        _profiles.Adopt(PlayerProfile.Default.WithUnlocked(new[] { Beastmaster })
+            .WithFinished(Jungle).WithSelection(Ranger, Jungle));
+        Enable(Pictures());
+        OpenPlaces();
+        _profiles.Pick(Beastmaster, Jungle);
+        List().Cards[1].Button.onClick.Invoke();
+        Assert.That(_profiles.Persisted.Value.SelectedCharacterId, Is.EqualTo(Beastmaster));
+        Assert.That(_profiles.Persisted.Value.SelectedModeId, Is.EqualTo(Sunscar));
+
+        var select = Field<ClassSelectPresenter>("_classSelect");
+        select.Open(Ranger);
+        _profiles.Pick(Beastmaster, Jungle);
+        typeof(ClassSelectPresenter).GetMethod("OnCardChosen", BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(select, new object[] { Ranger });
+        Assert.That(_profiles.Persisted.Value.SelectedCharacterId, Is.EqualTo(Ranger));
+        Assert.That(_profiles.Persisted.Value.SelectedModeId, Is.EqualTo(Jungle));
+
+        _profiles.Pick(Beastmaster, Sunscar);
+        Field<Button>("_descend").onClick.Invoke();
+        Assert.That(_pending.CharacterId, Is.EqualTo(Beastmaster));
+        Assert.That(_pending.ModeId, Is.EqualTo(Sunscar));
+        Assert.That(_profiles.Persisted.Value.SelectedModeId, Is.EqualTo(Sunscar));
     }
 
     [Test]

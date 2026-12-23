@@ -24,29 +24,15 @@ namespace Soulvail.Core.Ports;
 /// asynchronously costs a signature change on a shipped save format. <see cref="IRandom.Restore"/>
 /// <em>is</em> <c>in</c>, because it is a core call no async implementation is imaginable for.
 /// </para>
-/// <para>
-/// <b>The two <c>Load</c> methods return <see cref="System.Nullable{T}"/>, not nullable
-/// references.</b> Both DTOs are structs, so <c>PlayerProfile?</c> is a value that is there or is
-/// not, and nothing about it depends on the nullable-reference feature this project enables
-/// nowhere. Null means <em>no save</em>; a save that exists but is unreadable is the adapter's
-/// problem and it answers it by refusing, not by returning null.
-/// </para>
 /// </remarks>
 public interface ISaveStore
 {
-    /// <summary>The stored profile, or null when the player has never had one.</summary>
-    /// <remarks>
-    /// Null rather than <see cref="PlayerProfile.Default"/>, so that "no file yet" and "a file
-    /// that says haptics are off" stay different answers. Substituting the default is the
-    /// caller's decision and it is made once, where the profile is first read.
-    /// </remarks>
-    Task<PlayerProfile?> LoadProfile();
+    Task<SaveRead<PlayerProfile>> LoadProfile();
 
     /// <summary>Writes <paramref name="profile"/>, replacing whatever was stored.</summary>
     Task SaveProfile(PlayerProfile profile);
 
-    /// <summary>The run in progress, or null when there is nothing to resume.</summary>
-    Task<RunSnapshot?> LoadRun();
+    Task<SaveRead<RunSnapshot>> LoadRun();
 
     /// <summary>
     /// Writes <paramref name="run"/>, replacing whatever was stored. One run is kept, never a

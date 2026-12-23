@@ -391,9 +391,9 @@ public sealed class ShardWriterTests
             _failNextProfileWrite = true;
         }
 
-        public Task<PlayerProfile?> LoadProfile()
+        public Task<SaveRead<PlayerProfile>> LoadProfile()
         {
-            return Task.FromResult(Saved);
+            return Task.FromResult(Saved.HasValue ? SaveRead<PlayerProfile>.Loaded(Saved.Value) : SaveRead<PlayerProfile>.Missing);
         }
 
         public Task SaveProfile(PlayerProfile profile)
@@ -412,7 +412,7 @@ public sealed class ShardWriterTests
             return Task.CompletedTask;
         }
 
-        public Task<RunSnapshot?> LoadRun() => throw new NotSupportedException();
+        public Task<SaveRead<RunSnapshot>> LoadRun() => throw new NotSupportedException();
 
         public Task SaveRun(RunSnapshot run) => throw new NotSupportedException();
 

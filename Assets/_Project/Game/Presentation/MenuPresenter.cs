@@ -112,6 +112,8 @@ namespace Soulvail.Game.Presentation
         private bool _classSelectWasOpen;
         private bool _draggingStage;
 
+        internal bool CanLaunch => _profile == null || _profile.IsReady;
+
         /// <summary>The place the home screen shows and <c>Play</c> starts, as of the last <see cref="Draw"/>.</summary>
         public ContentId SelectedMode { get; private set; }
 
@@ -213,6 +215,15 @@ namespace Soulvail.Game.Presentation
 
         private void OnEnable()
         {
+            // Direct Editor entry can enable the scene before an asynchronous boot completes.
+            if (!CanLaunch)
+            {
+                _profile.Initialized += OnReady;
+                SetButtons(false);
+                _continue.gameObject.SetActive(false);
+                return;
+            }
+
             if (_descend == null)
             {
                 throw new MissingReferenceException(
@@ -485,7 +496,7 @@ namespace Soulvail.Game.Presentation
 
         private void DressButtons(bool hasSave)
         {
-            hasSave &= !IsArenaCheckpoint;
+            hasSave &= CanLaunch && !IsArenaCheckpoint;
             _continue.gameObject.SetActive(hasSave);
 
             DressButton(_descend, _greenButton, _greenPressed);
@@ -542,8 +553,18 @@ namespace Soulvail.Game.Presentation
             label.text = Localize(key);
         }
 
+        private void OnReady()
+        {
+            _profile.Initialized -= OnReady;
+            SetButtons(true);
+            OnEnable();
+        }
+
         private void OnDisable()
         {
+            if (_profile != null)
+                _profile.Initialized -= OnReady;
+
             if (_descend != null)
             {
                 _descend.onClick.RemoveListener(Play);
@@ -803,14 +824,14 @@ namespace Soulvail.Game.Presentation
                 return;
             }
 
-            _profile.Pick(SelectedCharacter, modeId);
+            _profile.Pick(PickedCharacter(_catalog, _roster, _profile.Current), modeId);
             ShowHome();
             Draw();
         }
 
         private async void Play()
         {
-            if (_starting || _catalog is null || _profile is null)
+            if (_starting || !CanLaunch || _catalog is null || _profile is null)
             {
                 return;
             }
@@ -820,8 +841,11 @@ namespace Soulvail.Game.Presentation
 
             try
             {
-                _profile.Pick(SelectedCharacter, SelectedMode);
-                _pending.Set(SelectedMode, SelectedCharacter, Environment.TickCount);
+                PlayerProfile current = _profile.Current;
+                ContentId character = PickedCharacter(_catalog, _roster, current);
+                ContentId mode = PickedMode(_catalog, current);
+                _ = _profile.Pick(character, mode);
+                _pending.Set(mode, character, Environment.TickCount);
 
                 await _loader.LoadAsync(SceneLoader.Run);
             }
@@ -835,7 +859,7 @@ namespace Soulvail.Game.Presentation
 
         private async void Continue()
         {
-            if (_starting || IsArenaCheckpoint)
+            if (_starting || !CanLaunch || !_saved.IsPresent || IsArenaCheckpoint)
             {
                 return;
             }

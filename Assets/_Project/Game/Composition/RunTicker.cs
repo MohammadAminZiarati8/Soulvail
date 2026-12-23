@@ -139,6 +139,7 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
     private readonly BindProbeAdapter _bindProbe;
     private readonly LaneProbeAdapter _laneProbe;
     private readonly ShardbackProbeAdapter _shardbackProbe;
+    private readonly BootFlow _boot;
     private readonly BindingChainView _bindingChains;
     private readonly ChainLinkViews _chainLinks;
 
@@ -190,8 +191,10 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
         LaneProbeAdapter laneProbe = null,
         ChainLinkViews chainLinks = null,
         PetViews petViews = null,
-        ShardbackProbeAdapter shardbackProbe = null)
+        ShardbackProbeAdapter shardbackProbe = null,
+        BootFlow boot = null)
     {
+        _boot = boot;
         _shardbackProbe = shardbackProbe;
         _chainLinks = chainLinks;
         _petViews = petViews;
@@ -278,6 +281,13 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
     /// </remarks>
     public void Start()
     {
+        // Direct Editor play must not publish the opening snapshot over an unresolved save.
+        if (_boot != null && !_boot.Ready)
+        {
+            _boot.Changed += OnBootChanged;
+            return;
+        }
+
         ContentId modeId = _pending.IsSet ? _pending.ModeId : _catalog.FirstStageMode().Id;
 
         // Asked, not assumed. GD §4.5 forbids any code hard-coding "starts at stage 1", so the
@@ -890,6 +900,9 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
     /// </remarks>
     public void Dispose()
     {
+        if (_boot != null)
+            _boot.Changed -= OnBootChanged;
+
         // Unity's ==: by the time a scene unloads the component may already be destroyed, which is
         // a live reference that only compares equal to null through the engine's operator.
         if (_charge != null)
@@ -905,5 +918,14 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
         _chainLinks?.Dispose();
         _input.Disable();
         Screen.sleepTimeout = SleepTimeout.SystemSetting;
+    }
+
+    private void OnBootChanged()
+    {
+        if (!_boot.Ready)
+            return;
+
+        _boot.Changed -= OnBootChanged;
+        Start();
     }
 }

@@ -171,7 +171,7 @@ public sealed class PlaceWriterTests
     {
         public int ProfileWrites { get; private set; }
 
-        public Task<PlayerProfile?> LoadProfile() => Task.FromResult<PlayerProfile?>(null);
+        public Task<SaveRead<PlayerProfile>> LoadProfile() => Task.FromResult(SaveRead<PlayerProfile>.Missing);
 
         public Task SaveProfile(PlayerProfile profile)
         {
@@ -180,7 +180,7 @@ public sealed class PlaceWriterTests
             return Task.CompletedTask;
         }
 
-        public Task<RunSnapshot?> LoadRun() => throw new NotSupportedException();
+        public Task<SaveRead<RunSnapshot>> LoadRun() => throw new NotSupportedException();
 
         public Task SaveRun(RunSnapshot run) => throw new NotSupportedException();
 

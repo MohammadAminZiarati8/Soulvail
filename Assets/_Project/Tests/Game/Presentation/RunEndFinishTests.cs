@@ -246,7 +246,7 @@ public sealed class RunEndFinishTests
         Assert.That(wins, Is.EqualTo(victory ? 1 : 0));
         Assert.That(store.RunWriteCount, Is.EqualTo(1), "Only the opening checkpoint.");
         Assert.That(store.ClearCount, Is.EqualTo(1));
-        Assert.That(store.LoadRun().Result, Is.Null);
+        Assert.That(store.LoadRun().Result.Status, Is.EqualTo(SaveStatus.Missing));
         Assert.That(saved.IsPresent, Is.False);
         Assert.That(Title().text, Is.EqualTo(victory ? "Jungle cleared!" : "You died"));
         Assert.That(Get("_depth").text, Is.EqualTo(depth.ToString()));
@@ -305,6 +305,7 @@ public sealed class RunEndFinishTests
         using var boot = Boot();
         var catalog = boot.Resolve<ContentCatalog>();
         var profiles = new ProfileStore(new InMemorySaveStore());
+        profiles.Adopt(PlayerProfile.Default);
         using var shards = new ShardWriter(profiles, _hub, catalog);
         _hub.Publish(new ShardsAwarded(10, 30, 5, null, Jungle));
         Assert.That(ClassUnlocks.IsUnlocked(Beastmaster, profiles.Current, catalog), Is.False);

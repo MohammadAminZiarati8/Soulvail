@@ -14,8 +14,7 @@ namespace Soulvail.Game.Adapters;
 /// <b><see cref="ShardWriter"/>'s shape, and a separate writer for the same reason it is separate
 /// from it</b>: it moves two fields with <c>WithBestStage</c> and <c>WithFinished</c> and never
 /// calls the DTO's constructor, so it cannot reset a field it does not know. Two writers on one
-/// profile are safe because each reads <see cref="ProfileStore.Current"/> at the moment it writes
-/// and touches disjoint fields.
+/// profile submit edits through <see cref="ProfileStore.Update"/> in event order.
 /// </para>
 /// <para>
 /// <b>One save per run end</b> (rule 3). <c>ShardsAwarded</c> and <c>ModeFinished</c> arrive in one
@@ -107,8 +106,15 @@ public sealed class PlaceWriter : IDisposable
             return;
         }
 
-        PlayerProfile next = _profiles.Current;
+        _profiles.Update(Apply);
+        _pending = false;
+        _bestMode = default;
+        _bestStage = 0;
+        _finishedMode = default;
+    }
 
+    private PlayerProfile Apply(PlayerProfile next)
+    {
         // A stage below 1 is no stage at all (a run that died on arrival); the row would be refused.
         if (_bestMode.Value is not null && _bestStage >= 1)
         {
@@ -121,11 +127,6 @@ public sealed class PlaceWriter : IDisposable
             next = next.WithFinished(_finishedMode);
         }
 
-        _pending = false;
-        _bestMode = default;
-        _bestStage = 0;
-        _finishedMode = default;
-
-        _profiles.Save(next);
+        return next;
     }
 }

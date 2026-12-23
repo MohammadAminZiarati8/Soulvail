@@ -11,31 +11,7 @@ using UnityEngine;
 
 namespace Soulvail.Game.Adapters;
 
-/// <summary>
-/// ADR-0007's first adapter: one JSON file per DTO under a directory, which is
-/// <c>Application.persistentDataPath</c> in the container and a temporary folder in a test.
-/// </summary>
-/// <remarks>
-/// <para>
-/// <b>Two files, not one.</b> A profile outlives every run and a run snapshot is deleted on death;
-/// one file would mean rewriting the player's settings at every stage boundary and losing them to
-/// a corrupt run. <see cref="ClearRun"/> never touches the profile.
-/// </para>
-/// <para>
-/// <b>The directory is taken rather than read.</b> Reaching for
-/// <c>Application.persistentDataPath</c> in here is what would make this untestable: every row in
-/// <c>LocalJsonSaveStoreTests</c> would write to the machine running the tests, and the second run
-/// would see the first run's files. <c>BootInstaller</c> passes the real path, once, where the
-/// composition is visible.
-/// </para>
-/// <para>
-/// <b>Synchronous inside an async signature, deliberately.</b> <see cref="Task.CompletedTask"/> and
-/// <see cref="Task.FromResult{T}"/>, exactly as ADR-0007 describes. A background write would race
-/// the next stage boundary's write for the same file, and the thing it would buy — not blocking a
-/// frame — is a sub-millisecond local write on a frame that is already swapping an arena. When the
-/// store becomes a network one, that adapter brings its own concurrency and this one is untouched.
-/// </para>
-/// </remarks>
+/// <summary>Versioned local JSON. A failed read never authorizes replacement.</summary>
 public sealed class LocalJsonSaveStore : ISaveStore
 {
     /// <summary>The run snapshot's file name, under the store's directory.</summary>
@@ -76,7 +52,7 @@ public sealed class LocalJsonSaveStore : ISaveStore
     }
 
     /// <inheritdoc />
-    public Task<PlayerProfile?> LoadProfile()
+    public Task<SaveRead<PlayerProfile>> LoadProfile()
     {
         return Task.FromResult(Read<PlayerProfile>(_profilePath, DecodeProfile));
     }
@@ -84,6 +60,9 @@ public sealed class LocalJsonSaveStore : ISaveStore
     /// <inheritdoc />
     public Task SaveProfile(PlayerProfile profile)
     {
+        if (!SaveMigrations.CanReadProfile(profile.Version))
+            return Task.FromException(new ArgumentException("Cannot save an unsupported profile."));
+
         var mirror = new ProfileMirror
         {
             version = profile.Version,
@@ -100,11 +79,11 @@ public sealed class LocalJsonSaveStore : ISaveStore
             selectedModeId = profile.SelectedModeId.Value ?? string.Empty,
         };
 
-        return Write(_profilePath, JsonUtility.ToJson(mirror));
+        return Write(_profilePath, JsonUtility.ToJson(mirror), DecodeProfile);
     }
 
     /// <inheritdoc />
-    public Task<RunSnapshot?> LoadRun()
+    public Task<SaveRead<RunSnapshot>> LoadRun()
     {
         return Task.FromResult(Read<RunSnapshot>(_runPath, DecodeRun));
     }
@@ -112,6 +91,9 @@ public sealed class LocalJsonSaveStore : ISaveStore
     /// <inheritdoc />
     public Task SaveRun(RunSnapshot run)
     {
+        if (!SaveMigrations.CanReadRun(run.Version) || run.ModeId.Value == null || run.CharacterId.Value == null)
+            return Task.FromException(new ArgumentException("Cannot save an unsupported or unidentified checkpoint."));
+
         var mirror = new RunMirror
         {
             version = run.Version,
@@ -152,152 +134,150 @@ public sealed class LocalJsonSaveStore : ISaveStore
             ordealIds = ToStrings(run.OrdealIds),
         };
 
-        return Write(_runPath, JsonUtility.ToJson(mirror));
+        return Write(_runPath, JsonUtility.ToJson(mirror), DecodeRun);
     }
 
-    /// <inheritdoc />
     public Task ClearRun()
     {
         try
         {
-            // Succeeds when there was nothing to forget: File.Delete on a missing path is a no-op,
-            // and neither caller — death, or a completed descent — can know whether a snapshot was
-            // ever written.
+            RequireResolved(Read(_runPath, DecodeRun));
+            // Never leave an older temporary checkpoint eligible for resurrection.
+            RemoveStaleTemporary(_runPath + TempSuffix, DecodeRun);
             File.Delete(_runPath);
+            return Task.CompletedTask;
         }
         catch (Exception exception) when (IsStorageFailure(exception))
         {
             return Task.FromException(exception);
         }
-
-        return Task.CompletedTask;
     }
 
-    /// <summary>
-    /// Writes <paramref name="json"/> to <paramref name="path"/> so that the file on disk is
-    /// either entirely the old content or entirely the new one.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>Temp file first, then a rename.</b> Android kills backgrounded apps mid-anything
-    /// (GD §7.3), and a half-written <c>run.json</c> is worse than no <c>run.json</c> — it is a run
-    /// the player watched being saved and then lost. A rename within one directory is the one file
-    /// operation the OS makes atomic.
-    /// </para>
-    /// <para>
-    /// <b>A stray <c>.tmp</c> is harmless.</b> A kill landing between the write and the rename
-    /// leaves one behind; the next write overwrites it and no read ever looks at it.
-    /// </para>
-    /// <para>
-    /// <b>The task faults, the call does not throw.</b> That is the port's rule read literally:
-    /// real I/O fails at the <c>await</c>, so a caller that guards only the invocation has to fail
-    /// here too rather than on a device with a full disk.
-    /// </para>
-    /// </remarks>
-    private Task Write(string path, string json)
+    private Task Write<T>(string path, string json, Func<string, T> decode) where T : struct
     {
         string temporary = path + TempSuffix;
-
         try
         {
             Directory.CreateDirectory(_directory);
-            File.WriteAllText(temporary, json);
-            Rename(temporary, path);
+            // Also protect direct callers and files changed since boot.
+            SaveRead<T> prior = Read(path, decode);
+            RequireResolved(prior);
+            if (prior.HasValue)
+                RemoveStaleTemporary(temporary, decode);
+
+            byte[] bytes = System.Text.Encoding.UTF8.GetBytes(json);
+            var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            try
+            {
+                using (stream)
+                {
+                    stream.Write(bytes, 0, bytes.Length);
+                    stream.Flush(true);
+                }
+            }
+            catch (Exception error) when (IsStorageFailure(error))
+            {
+                // Only this call's newly created, incomplete staging file can be removed.
+                // Keep complete bytes if flush or close failed after the write.
+                if (new FileInfo(temporary).Length < bytes.Length)
+                    File.Delete(temporary);
+                throw;
+            }
+
+            Rename(temporary, path, prior.HasValue);
+            return Task.CompletedTask;
         }
         catch (Exception exception) when (IsStorageFailure(exception))
         {
             return Task.FromException(exception);
         }
-
-        return Task.CompletedTask;
     }
 
-    /// <summary>
-    /// Reads <paramref name="path"/> and decodes it, or answers null when there is no save there
-    /// to speak of.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>Three reasons, one behaviour, and the behaviour is "there is no save".</b> A malformed
-    /// document, a version this build does not understand, and a decode that threw all end the
-    /// same way: the file is deleted and null comes back. A player whose save is unreadable has
-    /// lost the run either way, and the only difference between this design and an exception into
-    /// the boot path is whether the app also refuses to start.
-    /// </para>
-    /// <para>
-    /// <b>A read that fails for I/O reasons is not a corrupt save, and the file is kept.</b> A
-    /// locked or unreadable file may be perfectly good the next time it is asked for, and deleting
-    /// it on the strength of one failed read would turn a transient fault into a lost run.
-    /// </para>
-    /// </remarks>
-    private T? Read<T>(string path, Func<string, T> decode)
-        where T : struct
+    private static void RemoveStaleTemporary<T>(string temporary, Func<string, T> decode) where T : struct
     {
-        string json;
+        if (!Present(temporary))
+            return;
 
+        // A primary already exists. Stale or torn staging data can be reclaimed, but
+        // never destroy a future writer's format or mistake a read error for stale data.
+        var candidate = DecodeFile(temporary, decode);
+        if (candidate.Status is SaveStatus.Unsupported or SaveStatus.Unavailable)
+            RequireResolved(candidate);
+        File.Delete(temporary);
+    }
+
+    private static void RequireResolved<T>(SaveRead<T> read) where T : struct
+    {
+        if (!read.Resolved)
+            throw new IOException($"Refusing to overwrite an unresolved save ({read.Status}) — {read.Diagnostic}");
+    }
+
+    // File.Exists also returns false for access errors. Only a missing leaf in an
+    // accessible directory means absence. An inaccessible save root is an I/O failure.
+    private static bool Present(string path)
+    {
         try
         {
-            if (!File.Exists(path))
+            File.GetAttributes(path);
+            return true;
+        }
+        catch (FileNotFoundException)
+        {
+            return false;
+        }
+    }
+
+    private static SaveRead<T> Read<T>(string path, Func<string, T> decode) where T : struct
+    {
+        string source = path;
+        try
+        {
+            if (!Present(path))
             {
-                return null;
+                // Older backups may predate a terminal clear. Never guess which one won.
+                if (Present(path + ".bak") || Present(path + ".backup"))
+                    return SaveRead<T>.Failed(SaveStatus.RecoveryRequired, $"Backup without primary at {path}.");
+
+                source += TempSuffix;
+                if (!Present(source))
+                    return SaveRead<T>.Missing;
             }
 
-            json = File.ReadAllText(path);
-        }
-        catch (Exception exception) when (IsStorageFailure(exception))
-        {
-            Debug.LogError($"Could not read the save '{path}': {exception.Message}. Reading it as no save.");
-            return null;
-        }
+            var result = DecodeFile(source, decode);
+            if (source != path && result.HasValue)
+                File.Move(source, path);
 
-        try
-        {
-            return decode(json);
+            return result;
         }
-        catch (Exception exception) when (IsUnreadableSave(exception))
+        catch (Exception error) when (IsStorageFailure(error))
         {
-            Discard(path, exception.Message);
-            return null;
+            return SaveRead<T>.Failed(SaveStatus.Unavailable, $"{source} — {error.Message}");
         }
     }
 
-    /// <summary>
-    /// Deletes an unreadable save and says so once, naming the file and the reason.
-    /// </summary>
-    /// <remarks>
-    /// <c>LogError</c> rather than a warning, and unconditionally rather than only in the Editor.
-    /// In the Editor an unreadable save is nearly always a bug in the format and wants to be loud;
-    /// on a device it is the one line that tells a bug report apart from "the game forgot my run",
-    /// and silencing it would leave the only path that can lose a run untraceable.
-    /// </remarks>
-    private static void Discard(string path, string reason)
+    private static SaveRead<T> DecodeFile<T>(string source, Func<string, T> decode) where T : struct
     {
-        Debug.LogError($"Discarding the save '{path}': {reason}");
-
         try
         {
-            File.Delete(path);
+            string json = new System.Text.UTF8Encoding(false, true).GetString(File.ReadAllBytes(source));
+            return SaveRead<T>.Loaded(decode(json.TrimStart('\uFEFF')));
         }
-        catch (Exception exception) when (IsStorageFailure(exception))
+        catch (Exception error)
         {
-            // Nothing further to do. The file is already unreadable, and throwing from a load would
-            // turn a bad save into a failed launch, which is the whole thing this design avoids.
-            Debug.LogError($"Could not delete the unreadable save '{path}': {exception.Message}");
+            SaveStatus status = error switch
+            {
+                Newtonsoft.Json.JsonException or System.Text.DecoderFallbackException => SaveStatus.Corrupt,
+                NotSupportedException => SaveStatus.Unsupported,
+                _ when IsStorageFailure(error) => SaveStatus.Unavailable,
+                _ => SaveStatus.Invalid
+            };
+            return SaveRead<T>.Failed(status, $"{source} — {error.Message}");
         }
     }
 
-    /// <summary>
-    /// Moves <paramref name="temporary"/> onto <paramref name="path"/>, replacing what is there.
-    /// </summary>
-    /// <remarks>
-    /// Two branches rather than one call because <c>File.Move(source, destination, overwrite)</c>
-    /// is not available at this project's API compatibility level, and <c>File.Replace</c> — which
-    /// is — throws <see cref="FileNotFoundException"/> when the destination does not exist yet.
-    /// Both branches are a rename within one directory, which is the property that matters.
-    /// </remarks>
-    private static void Rename(string temporary, string path)
+    private static void Rename(string temporary, string path, bool replace)
     {
-        if (File.Exists(path))
+        if (replace)
         {
             // Windows can briefly deny removal of the previous checkpoint. Only retry
             // while both names still exist. Never delete the good file to make room.
@@ -319,157 +299,48 @@ public sealed class LocalJsonSaveStore : ISaveStore
         File.Move(temporary, path);
     }
 
-    /// <summary>Decodes a run, refusing a version this build cannot read.</summary>
-    /// <exception cref="ArgumentException">The document is malformed, or a field is out of range.</exception>
-    /// <exception cref="FormatException">The timestamp is not a round-trip one.</exception>
-    /// <exception cref="NotSupportedException">The format version is outside this build's range.</exception>
     private static RunSnapshot DecodeRun(string json)
     {
-        RunMirror mirror = JsonUtility.FromJson<RunMirror>(json);
-
-        if (mirror is null)
-        {
-            throw new FormatException("it decoded to nothing at all.");
-        }
-
-        // A document of `{}` decodes to every field at its default, so version 0 — the value no
-        // writer can produce — is what "this was never a save" looks like after a successful parse.
-        if (!SaveMigrations.CanReadRun(mirror.version))
-        {
-            throw new NotSupportedException(
-                $"format version {mirror.version} is outside the range this build reads " +
-                $"({SaveMigrations.OldestSupportedRunVersion}–{RunSnapshot.CurrentVersion}).");
-        }
-
+        var doc = new SaveDocument(json, RunSnapshot.CurrentVersion);
+        // Pre-v8 fixtures can predate the optional Sanctum and Veilrot fields.
+        int economy = doc.Version < 8 && !doc.Has("essence") && !doc.Has("veilrot") &&
+            !doc.Has("rerollsBought") && !doc.Has("rerollsSpent") ? 8 : 4;
+        int lists = doc.Version < 8 && !doc.Has("banishedNodeIds") &&
+            !doc.Has("pactedNodeIds") && !doc.Has("ordealIds") ? 8 : 4;
         var decoded = new RunSnapshot(
-            mirror.version,
-            ToContentId(mirror.modeId),
-            ToContentId(mirror.characterId),
-            mirror.seed,
-            mirror.stageIndex,
-            new RandomState(
-                mirror.randomSpawn,
-                mirror.randomOffers,
-                mirror.randomAffixes,
-                mirror.randomDrops,
-                mirror.randomMisc),
-            mirror.playerHp,
-            mirror.playerShield,
-            mirror.runTime,
-            ToTimestamp(mirror.writtenAt),
-            mirror.level,
-            mirror.xp,
-            mirror.pendingLevelUps,
-            ToContentIds(mirror.takenNodeIds),
-            ToSlots(mirror.manualSkillIds),
-            new RunEconomy(
-                mirror.essence,
-                mirror.veilrot,
-                mirror.rerollsBought,
-                mirror.rerollsSpent,
-                mirror.claimed),
-            ToContentIds(mirror.banishedNodeIds),
-            ToContentIds(mirror.pactedNodeIds),
-            ToContentIds(mirror.ordealIds));
+            doc.Version, doc.Id("modeId"), doc.Id("characterId"), doc.Integer("seed"),
+            doc.Integer("stageIndex"),
+            new RandomState(doc.Stream("randomSpawn"), doc.Stream("randomOffers"),
+                doc.Stream("randomAffixes"), doc.Stream("randomDrops"), doc.Stream("randomMisc")),
+            doc.Number("playerHp"), doc.Number("playerShield"), doc.Number("runTime"),
+            DateTimeOffset.Parse(doc.Text("writtenAt"), CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind).ToUniversalTime(),
+            doc.Integer("level", 2, 1), doc.Number("xp", 2), doc.Integer("pendingLevelUps", 2),
+            doc.Ids("takenNodeIds", 2),
+            // A missing layout historically means all Auto, even on a v8 checkpoint.
+            !doc.Has("manualSkillIds") || doc.Version < 3
+                ? new ContentId[SkillRunner.MaxManualSlots] : doc.Ids("manualSkillIds", 3, slots: true),
+            new RunEconomy(doc.Integer("essence", economy), doc.Number("veilrot", economy),
+                doc.Integer("rerollsBought", economy), doc.Integer("rerollsSpent", economy),
+                doc.Flag("claimed", doc.Has("claimed") ? 4 : 8)),
+            doc.Ids("banishedNodeIds", lists), doc.Ids("pactedNodeIds", lists), doc.Ids("ordealIds", lists));
 
-        return SaveMigrations.MigrateRun(mirror.version, decoded);
+        return SaveMigrations.MigrateRun(doc.Version, decoded);
     }
 
-    /// <summary>Decodes a profile, refusing a version this build cannot read.</summary>
-    /// <exception cref="ArgumentException">The document is malformed.</exception>
-    /// <exception cref="FormatException">The document decoded to nothing.</exception>
-    /// <exception cref="NotSupportedException">The format version is outside this build's range.</exception>
     private static PlayerProfile DecodeProfile(string json)
     {
-        ProfileMirror mirror = JsonUtility.FromJson<ProfileMirror>(json);
-
-        if (mirror is null)
-        {
-            throw new FormatException("it decoded to nothing at all.");
-        }
-
-        if (!SaveMigrations.CanReadProfile(mirror.version))
-        {
-            throw new NotSupportedException(
-                $"format version {mirror.version} is outside the range this build reads " +
-                $"({SaveMigrations.OldestSupportedProfileVersion}–{PlayerProfile.CurrentVersion}).");
-        }
-
+        var doc = new SaveDocument(json, PlayerProfile.CurrentVersion);
+        int details = doc.Version == 4 && !doc.Has("unlockedCharacterIds") &&
+            !doc.Has("metArchetypeIds") && !doc.Has("locale") ? 5 : 4;
         var decoded = new PlayerProfile(
-            mirror.version,
-            mirror.hapticsEnabled,
-            mirror.seenFirstActiveHint,
-            mirror.shards,
-            ToProfileIds(mirror.unlockedCharacterIds),
-            ToProfileIds(mirror.metArchetypeIds),
-            mirror.locale ?? string.Empty,
-            ToDistinctProfileIds(mirror.finishedModeIds),
-            ToBestRows(mirror.bestStageModeIds, mirror.bestStages),
-            ToContentId(mirror.selectedCharacterId),
-            ToContentId(mirror.selectedModeId));
+            doc.Version, doc.Flag("hapticsEnabled"), doc.Flag("seenFirstActiveHint", 2),
+            doc.Integer("shards", 3), doc.Ids("unlockedCharacterIds", details),
+            doc.Ids("metArchetypeIds", details), doc.Text("locale", details),
+            doc.Ids("finishedModeIds", 5), doc.BestStages(),
+            doc.Selection("selectedCharacterId"), doc.Selection("selectedModeId"));
 
-        return SaveMigrations.MigrateProfile(mirror.version, decoded);
-    }
-
-    /// <summary><see cref="ToProfileIds"/> that also drops a repeat, for the same reason it drops the rest.</summary>
-    private static ContentId[] ToDistinctProfileIds(string[] values)
-    {
-        ContentId[] ids = ToProfileIds(values);
-
-        if (ids.Length < 2)
-        {
-            return ids;
-        }
-
-        var distinct = new List<ContentId>(ids.Length);
-
-        foreach (ContentId id in ids)
-        {
-            if (!distinct.Contains(id))
-            {
-                distinct.Add(id);
-            }
-        }
-
-        return distinct.ToArray();
-    }
-
-    /// <summary>
-    /// The per-place bests a file names. The two parallel arrays are read pairwise; a row whose id
-    /// does not parse, whose stage is below 1, or that repeats a place is dropped — a lost best costs
-    /// one number, a refused profile costs every Shard (<see cref="ToProfileIds"/>' argument).
-    /// </summary>
-    private static ModeBest[] ToBestRows(string[] modeIds, int[] stages)
-    {
-        if (modeIds is null || stages is null)
-        {
-            return Array.Empty<ModeBest>();
-        }
-
-        int count = Math.Min(modeIds.Length, stages.Length);
-        var rows = new List<ModeBest>(count);
-
-        for (int i = 0; i < count; i++)
-        {
-            if (!ContentId.TryParse(modeIds[i], out ContentId id) || stages[i] < 1)
-            {
-                continue;
-            }
-
-            bool seen = false;
-
-            foreach (ModeBest row in rows)
-            {
-                seen |= row.ModeId == id;
-            }
-
-            if (!seen)
-            {
-                rows.Add(new ModeBest(id, stages[i]));
-            }
-        }
-
-        return rows.ToArray();
+        return SaveMigrations.MigrateProfile(doc.Version, decoded);
     }
 
     private static string[] ToBestModeIds(IReadOnlyList<ModeBest> rows)
@@ -496,120 +367,6 @@ public sealed class LocalJsonSaveStore : ISaveStore
         return stages;
     }
 
-    /// <summary>The ids a profile names, as core spells them — dropping any that are not ids.</summary>
-    /// <remarks>
-    /// <b>Dropped, where <see cref="ToContentIds"/> passes a default through to be refused, and the
-    /// difference is what a refusal costs.</b> A run that cannot be read is discarded and the player
-    /// loses one run. A profile that cannot be read is replaced by <c>PlayerProfile.Default</c> at
-    /// boot, and the next write puts that on disk — every Shard the install ever banked, gone,
-    /// because one hand-edited entry in a list did not parse. Dropping the entry loses one unlock or
-    /// one meeting, and a meeting lost over-pays 25 Shards on the next one (M6-09a rule 5). Null
-    /// becomes empty, for <see cref="ToContentIds"/>' reason.
-    /// </remarks>
-    private static ContentId[] ToProfileIds(string[] values)
-    {
-        if (values is null || values.Length == 0)
-        {
-            return Array.Empty<ContentId>();
-        }
-
-        var ids = new List<ContentId>(values.Length);
-
-        foreach (string value in values)
-        {
-            if (ContentId.TryParse(value, out ContentId id))
-            {
-                ids.Add(id);
-            }
-        }
-
-        return ids.ToArray();
-    }
-
-    /// <summary>
-    /// The id a file names, or <c>default</c> when it names nothing this build can parse.
-    /// </summary>
-    /// <remarks>
-    /// Accepted rather than thrown on, because <c>RunSnapshot</c>'s own constructor deliberately
-    /// admits <c>default(ContentId)</c>: a save naming content that no longer exists is content
-    /// validation's answer to give at <c>RunSession.Start</c>, with the diagnostic that already
-    /// names the real problem — not a decode failure that would read as a corrupt file.
-    /// </remarks>
-    private static ContentId ToContentId(string value)
-    {
-        return ContentId.TryParse(value, out ContentId id) ? id : default;
-    }
-
-    /// <summary>The node ids a file names, as core spells them.</summary>
-    /// <remarks>
-    /// <para>
-    /// <b>An unparseable entry becomes <c>default(ContentId)</c> and the constructor refuses it</b>,
-    /// which discards the save. That is deliberately *not* how <see cref="ToContentId"/> treats the
-    /// mode and the character, and the two questions are different: an id that parses but names
-    /// content this build no longer ships is content validation's answer to give at
-    /// <c>RunSession.Start</c>, while an entry that is not an id at all is a document nothing can
-    /// read. Passing it through as a default would put a node named <c>""</c> into a resumed tree.
-    /// </para>
-    /// <para>
-    /// Null-tolerant, for <see cref="RunMirror.takenNodeIds"/>'s initialiser to be a belt rather
-    /// than the only brace: a hand-written <c>"takenNodeIds":null</c> decodes to null, and the
-    /// answer to that is an empty list, not a <see cref="NullReferenceException"/> out of a load.
-    /// </para>
-    /// </remarks>
-    private static ContentId[] ToContentIds(string[] values)
-    {
-        if (values is null || values.Length == 0)
-        {
-            return Array.Empty<ContentId>();
-        }
-
-        var ids = new ContentId[values.Length];
-
-        for (int i = 0; i < values.Length; i++)
-        {
-            ids[i] = ToContentId(values[i]);
-        }
-
-        return ids;
-    }
-
-    /// <summary>The four thumb positions a file names, as core spells them.</summary>
-    /// <remarks>
-    /// <para>
-    /// <b>Its own converter rather than <see cref="ToContentIds"/>, because the two lists disagree
-    /// about <c>default(ContentId)</c></b> (M3-07b rule 3). There an unparseable entry becomes a
-    /// default and the constructor refuses it, which discards the save; here a default <em>is</em>
-    /// the format's way of writing an empty slot, so <c>""</c> round-trips to a hole and an entry
-    /// that is not an id at all becomes one too. That is the same answer <c>SkillRunner.Restore</c>
-    /// gives a slot naming content this build no longer ships, and for the same reason: a lost
-    /// button costs one visit to CC §6.3's screen, where a lost node would cost the player power.
-    /// </para>
-    /// <para>
-    /// <b>The length is passed through rather than corrected</b>, so a hand-edited document naming
-    /// three slots reaches <c>RunSnapshot</c>'s guard and is discarded as the unreadable save it is.
-    /// Null becomes four empties — the belt to <see cref="RunMirror.manualSkillIds"/>'s brace, for
-    /// <see cref="ToContentIds"/>' reason: a hand-written <c>"manualSkillIds":null</c> is a file to
-    /// read, not a <see cref="NullReferenceException"/> out of a load.
-    /// </para>
-    /// </remarks>
-    private static ContentId[] ToSlots(string[] values)
-    {
-        if (values is null)
-        {
-            return new ContentId[SkillRunner.MaxManualSlots];
-        }
-
-        var ids = new ContentId[values.Length];
-
-        for (int i = 0; i < values.Length; i++)
-        {
-            ids[i] = ToContentId(values[i]);
-        }
-
-        return ids;
-    }
-
-    /// <summary>The node ids as a file spells them. The inverse of <see cref="ToContentIds"/>.</summary>
     private static string[] ToStrings(IReadOnlyList<ContentId> ids)
     {
         if (ids.Count == 0)
@@ -627,84 +384,10 @@ public sealed class LocalJsonSaveStore : ISaveStore
         return values;
     }
 
-    /// <summary>The instant a file records, in UTC.</summary>
-    /// <exception cref="FormatException">
-    /// The text is not a round-trip timestamp. A decode failure like any other — the file is
-    /// discarded rather than silently stamped with a zero date, which would make a resumed run
-    /// claim to have been written in year one.
-    /// </exception>
-    private static DateTimeOffset ToTimestamp(string value)
-    {
-        if (!DateTimeOffset.TryParse(
-                value,
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.RoundtripKind,
-                out DateTimeOffset parsed))
-        {
-            throw new FormatException($"'{value}' is not a round-trip timestamp.");
-        }
+    private static bool IsStorageFailure(Exception exception) =>
+        exception is IOException or UnauthorizedAccessException or System.Security.SecurityException;
 
-        return parsed.ToUniversalTime();
-    }
-
-    /// <summary>
-    /// Whether <paramref name="exception"/> is the disk saying no, rather than a bug in here.
-    /// </summary>
-    /// <remarks>
-    /// Named rather than a bare <c>catch</c>, so a <see cref="NullReferenceException"/> in this
-    /// file surfaces as the bug it is instead of reaching a caller as "the save failed".
-    /// </remarks>
-    private static bool IsStorageFailure(Exception exception)
-    {
-        return exception is IOException
-            || exception is UnauthorizedAccessException
-            || exception is System.Security.SecurityException;
-    }
-
-    /// <summary>
-    /// Whether <paramref name="exception"/> means the bytes on disk are not a save this build can
-    /// read — rule 5's three reasons, which share one behaviour.
-    /// </summary>
-    /// <remarks>
-    /// <see cref="ArgumentException"/> is both what <c>JsonUtility</c> throws at malformed JSON and
-    /// what the DTO constructors throw at a hand-edited stage of 0 or a negative hit point total —
-    /// the guards M2-13a put there precisely because these values arrive from a file.
-    /// </remarks>
-    private static bool IsUnreadableSave(Exception exception)
-    {
-        return exception is ArgumentException
-            || exception is FormatException
-            || exception is NotSupportedException;
-    }
-
-    /// <summary>
-    /// <see cref="RunSnapshot"/> as it is spelled on disk, and the on-disk format itself.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>A mirror, because core's DTOs cannot be serialised directly.</b> They are
-    /// <c>readonly struct</c>s with properties and <c>JsonUtility</c> sees only fields — and
-    /// <c>ContentId</c> is a struct whose <c>Value</c> is a property, so a direct write would
-    /// silently produce <c>{}</c>. The mapping between this and the DTO is the whole of what "the
-    /// adapter owns the medium" means (AR §10.3).
-    /// </para>
-    /// <para>
-    /// <b>Public fields, against the project's convention, because here they are the format.</b>
-    /// <c>JsonUtility</c> takes a field's name as its JSON key, so a private one would put a
-    /// leading underscore into every key of every file a player will ever own. Nested and private
-    /// so nothing outside this adapter can hold one; the precedent is <c>SeededRandom.Pcg32</c>.
-    /// </para>
-    /// <para>
-    /// <b>The five stream positions are flattened rather than nested</b>, which keeps the count of
-    /// mirrors at two. The field order here is the key order on disk, and that is what the fixture
-    /// rows in <c>LocalJsonSaveStoreTests</c> pin.
-    /// </para>
-    /// <para>
-    /// <b>Rejected: <c>com.unity.nuget.newtonsoft-json</c>.</b> It is the obvious answer and it is
-    /// a package, which CLAUDE.md's <em>Ask before</em> covers; a mirror per DTO is thirty lines
-    /// and adds no dependency to a shipped save format.
-    /// </para>
-    /// </remarks>
+    // JsonUtility serializes these fields by name and declaration order.
     [Serializable]
     private sealed class RunMirror
     {
@@ -723,145 +406,38 @@ public sealed class LocalJsonSaveStore : ISaveStore
         public float runTime;
         public string writtenAt;
 
-        /// <summary>
-        /// v2's four, appended rather than interleaved: field order is key order on disk, and the
-        /// fixture rows pin it.
-        /// </summary>
-        /// <remarks>
-        /// <b><c>level</c> is initialised to 1 and that is load-bearing</b> (M3-01b rule 3). A v1
-        /// document has no <c>level</c> key, so the field keeps whatever the default constructor
-        /// left — and <c>RunSnapshot</c> refuses a level below 1, which would turn every v1 save on
-        /// every player's device into "Discarding the save" before the migration ever ran.
-        /// <c>takenNodeIds</c> is initialised for the same reason, one step milder: a null would
-        /// reach the constructor's null guard. The migration is still the authority and overwrites
-        /// all four for a v1 document, whatever these held.
-        /// </remarks>
         public int level = 1;
         public float xp;
         public int pendingLevelUps;
         public string[] takenNodeIds = Array.Empty<string>();
 
-        /// <summary>
-        /// v3's one, appended after <see cref="takenNodeIds"/>: field order is key order on disk,
-        /// and the fixture rows pin it.
-        /// </summary>
-        /// <remarks>
-        /// <b>Initialised to four entries and that is load-bearing</b>, harder than
-        /// <see cref="level"/>'s. A v1 or v2 document has no <c>manualSkillIds</c> key, so the field
-        /// keeps what the default constructor left — and <c>RunSnapshot</c> refuses a list that is
-        /// not exactly four, so a zero-length default would turn every pre-v3 save on every player's
-        /// device into "Discarding the save" <em>before</em> the step that fills it ever ran. The
-        /// step is still the authority and overwrites it regardless: a v2 document that somehow
-        /// carried slots is still a v2 document (M3-01b rule 3's reason).
-        /// </remarks>
         public string[] manualSkillIds = new string[SkillRunner.MaxManualSlots];
 
-        /// <summary>
-        /// v4's eight, appended after <see cref="manualSkillIds"/>: field order is key order on
-        /// disk, and the four run fixture rows pin it.
-        /// </summary>
-        /// <remarks>
-        /// <para>
-        /// <b>The economy is five flat fields rather than a nested <c>[Serializable]</c> class</b>
-        /// (M6-01b rule 6). <c>JsonUtility</c> would happily serialise a nested one, and the reason
-        /// not to is the same one the five stream positions above are flattened for: this mirror's
-        /// whole job is to be a flat document a human can read in a bug report.
-        /// </para>
-        /// <para>
-        /// <b>Left at their zeroes rather than initialised</b>, unlike <see cref="level"/> and
-        /// <see cref="manualSkillIds"/>. A pre-v4 document has none of these keys, so each field
-        /// keeps the default constructor's zero — which is also exactly what the v3 → v4 step writes
-        /// unconditionally, and <c>RunEconomy</c> accepts all five zeroes as the legal fresh run
-        /// they describe. There is no value here a wrong initialiser could hide.
-        /// </para>
-        /// <para>
-        /// <b><see cref="claimed"/> is v4 re-cut, not v5</b> (M6-11b), and it sits with the economy
-        /// rather than after the lists because it is <c>RunEconomy</c>'s fifth field and a reader
-        /// of a bug report wants it beside <see cref="veilrot"/>. JsonUtility reads by key, not by
-        /// position, so a v4 file written before the re-cut has no <c>claimed</c> key, keeps the
-        /// default constructor's <see langword="false"/>, and restores exactly as it did — a meter
-        /// at 100 still latches on its own.
-        /// </para>
-        /// </remarks>
         public int essence;
         public float veilrot;
         public int rerollsBought;
         public int rerollsSpent;
         public bool claimed;
 
-        /// <summary>
-        /// v4's three lists, after the four scalars above.
-        /// </summary>
-        /// <remarks>
-        /// <b>Initialised to the empty array and that is load-bearing</b>, exactly as
-        /// <see cref="takenNodeIds"/> is: a pre-v4 document has none of these keys, and a null would
-        /// reach <c>RunSnapshot</c>'s null guard and turn every save on every device into
-        /// "Discarding the save" <em>before</em> the step that fills them ever ran. The step is
-        /// still the authority and overwrites all three regardless — a v3 document that somehow
-        /// carried a Pact is still a v3 document (M3-01b rule 3's reason).
-        /// </remarks>
         public string[] banishedNodeIds = Array.Empty<string>();
         public string[] pactedNodeIds = Array.Empty<string>();
         public string[] ordealIds = Array.Empty<string>();
     }
 
-    /// <summary><see cref="PlayerProfile"/> as it is spelled on disk. See <see cref="RunMirror"/>.</summary>
     [Serializable]
     private sealed class ProfileMirror
     {
         public int version;
         public bool hapticsEnabled;
 
-        /// <summary>
-        /// v2's one, appended after <see cref="hapticsEnabled"/>: field order is key order on disk,
-        /// and the two profile fixture rows pin it.
-        /// </summary>
-        /// <remarks>
-        /// <b>Left at <c>false</c> rather than initialised</b>, unlike <c>RunMirror.level</c> and
-        /// <c>RunMirror.manualSkillIds</c>. A v1 document has no <c>seenFirstActiveHint</c> key, so
-        /// the field keeps the default constructor's <c>false</c> — which is also what the v1 → v2
-        /// step writes, so there is no value here a wrong initialiser could hide. The step is still
-        /// the authority and overwrites it regardless.
-        /// </remarks>
         public bool seenFirstActiveHint;
 
-        /// <summary>
-        /// v3's one, appended after <see cref="seenFirstActiveHint"/> for its reason: field order is
-        /// key order on disk, and the three profile fixture rows pin it.
-        /// </summary>
-        /// <remarks>
-        /// <b>Left at <c>0</c> rather than initialised</b>, for the field above's reason and with
-        /// the same conclusion: a v1 or v2 document has no <c>shards</c> key, so this keeps the
-        /// default constructor's zero — which is also exactly what the v2 → v3 step writes
-        /// unconditionally (M4-05b rule 3). The step is the authority either way; this field is only
-        /// ever the authority for a v3 document, which is the one case where the key is really there.
-        /// </remarks>
         public int shards;
 
-        /// <summary>
-        /// v4's three, appended after <see cref="shards"/>: field order is key order on disk, and the
-        /// profile fixture rows pin it. Flat rather than nested, for <c>RunMirror</c>'s economy's
-        /// reason (M6-09a rule 7): this is a document a human reads in a bug report.
-        /// </summary>
-        /// <remarks>
-        /// <b>Initialised to empty and not left null, and that is load-bearing</b>, for
-        /// <c>RunMirror.takenNodeIds</c>' reason: a pre-v4 document has none of these keys, and a
-        /// null would reach <c>PlayerProfile</c>'s null guard and turn every v3 profile on every
-        /// device into "Discarding the save" <em>before</em> the step that grandfathers it ever ran
-        /// — which is the Shard total destroyed. The step is still the authority for a v3 document
-        /// and overwrites all three regardless.
-        /// </remarks>
         public string[] unlockedCharacterIds = Array.Empty<string>();
         public string[] metArchetypeIds = Array.Empty<string>();
         public string locale = string.Empty;
 
-        /// <summary>
-        /// v5's five, appended after <see cref="locale"/>: field order is key order on disk. The
-        /// bests are two parallel arrays — ids and stages — rather than a nested class, for the
-        /// economy's flat-document reason; the reader pairs them and drops what does not pair.
-        /// Initialised to empty for the lists, <see cref="finishedModeIds"/>' null being the pre-v5
-        /// file that would otherwise reach a null guard; the step is the authority regardless.
-        /// </summary>
         public string[] finishedModeIds = Array.Empty<string>();
         public string[] bestStageModeIds = Array.Empty<string>();
         public int[] bestStages = Array.Empty<int>();

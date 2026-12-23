@@ -131,11 +131,8 @@ public sealed class ResumeFlowTests
 
         RunBootFlow(store, saved);
 
-        // The load landed synchronously, inside Start. That is what rule 6 rests on: LeaveBoot is
-        // the last statement of the same method and the only other caller is a later sceneLoaded,
-        // so a run that is present here cannot fail to be present before the Menu is asked for.
-        // With a future asynchronous store it would land whenever the disk answered, which is the
-        // honest degradation BootFlow's own remarks describe for the profile.
+        // A completed local read still resolves within Start. The delayed cases below
+        // assert the same ordering for stores that resume on a later Unity frame.
         Assert.That(
             saved.IsPresent,
             Is.True,
@@ -158,34 +155,169 @@ public sealed class ResumeFlowTests
     }
 
     [Test]
-    public void Boot_UnreadableSave_IsAbsent()
+    public async Task Boot_DirectMenuCannotLaunchWhileCheckpointIsUnresolved()
     {
-        // What LocalJsonSaveStore does with a corrupt file or a version this build does not
-        // understand: it deletes it and answers "there is no save" (M2-13b rule 5). Null is the
-        // whole vocabulary that reaches here, which is why the Menu has one question to ask and
-        // not three.
-        var store = new StubStore { Run = null };
+        var store = new StubStore();
+        store.Delay();
+        var loader = new RecordingLoader();
+        var profiles = new ProfileStore(store);
         var saved = new SavedRun();
+        var pending = new PendingRun();
+        var catalog = BootCatalog();
+        using var flow = new BootFlow(loader, store, profiles, saved, Localizer(), catalog);
+        flow.Start();
+        store.ProfileSource.SetResult(SaveRead<PlayerProfile>.Missing);
+        var menu = Menu(saved, out Button play, out Button resume, pending, loader);
+        menu.Construct(pending, saved, loader, Passthrough(), catalog, profiles);
+        Enable(menu);
+        Assert.That(play.interactable || resume.gameObject.activeSelf, Is.False);
+        Invoke(menu, "Play");
+        Invoke(menu, "Continue");
+        Assert.That(pending.IsSet, Is.False);
+        Assert.That(loader.Asked, Is.Empty);
+        Assert.That(store.RunWrites + store.ProfileSaves, Is.Zero);
 
-        RunBootFlow(store, saved);
+        store.RunSource.SetResult(SaveRead<RunSnapshot>.Loaded(Snapshot(4)));
+        await flow.Attempt;
+        Assert.That(play.interactable && resume.gameObject.activeSelf, Is.True);
+        Assert.That(saved.Value.StageIndex, Is.EqualTo(4));
+        Assert.That(store.RunWrites + store.ProfileSaves, Is.Zero);
+    }
 
+    private ContentCatalog BootCatalog() =>
+        Track(Authoring.PackleaderPathTests.Boot()).Resolve<ContentCatalog>();
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Boot_JoinsBothReadsBeforePublishing(bool profileFirst)
+    {
+        var store = new StubStore();
+        store.Delay();
+        var loader = new RecordingLoader();
+        var profiles = new ProfileStore(store);
+        var saved = new SavedRun();
+        using var flow = new BootFlow(loader, store, profiles, saved, Localizer(), BootCatalog());
+        flow.Start();
+        flow.Start();
+        var profile = SaveRead<PlayerProfile>.Loaded(PlayerProfile.Default.WithShards(500));
+        var run = SaveRead<RunSnapshot>.Loaded(Snapshot(3));
+        if (profileFirst)
+            store.ProfileSource.SetResult(profile);
+        else
+            store.RunSource.SetResult(run);
+
+        flow.Retry();
+        Assert.That(flow.Loading, Is.True);
+        Assert.That(loader.Asked, Is.Empty);
+        Assert.That(store.RunLoads, Is.EqualTo(1));
+        Assert.That(profiles.IsReady, Is.False);
+        Assert.That(profiles.Persisted, Is.Null);
+        Assert.Throws<InvalidOperationException>(() => profiles.Pick(OathboundId, DescentId));
         Assert.That(saved.IsPresent, Is.False);
+        if (profileFirst)
+            store.RunSource.SetResult(run);
+        else
+            store.ProfileSource.SetResult(profile);
+
+        await flow.Attempt;
+        flow.Retry();
+        Assert.That(flow.Ready, Is.True);
+        Assert.That(profiles.Current.Shards, Is.EqualTo(500));
+        Assert.That(saved.Value.StageIndex, Is.EqualTo(3));
+        Assert.That(store.ProfileSaves, Is.Zero);
+        Assert.That(loader.Asked, Is.EqualTo(new[] { SceneLoader.Menu }));
+    }
+
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public async Task Boot_FailedReadBlocksMenuUntilSuccessfulRetry(bool badProfile, bool badRun)
+    {
+        var store = new StubStore();
+        var loader = new RecordingLoader();
+        var profiles = new ProfileStore(store);
+        var saved = new SavedRun();
+        using var flow = new BootFlow(loader, store, profiles, saved, Localizer(), BootCatalog());
+        for (int i = 0; i < 2; i++)
+        {
+            store.Delay();
+            if (i == 0)
+                flow.Start();
+            else
+                flow.Retry();
+
+            if (badProfile)
+                LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("Could not load the player profile"));
+            if (badRun)
+                LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("Could not load the run"));
+
+            store.ProfileSource.SetResult(badProfile
+                ? SaveRead<PlayerProfile>.Failed(SaveStatus.Unsupported, "future")
+                : SaveRead<PlayerProfile>.Loaded(PlayerProfile.Default.WithShards(75)));
+            store.RunSource.SetResult(badRun
+                ? SaveRead<RunSnapshot>.Failed(SaveStatus.Corrupt, "truncated")
+                : SaveRead<RunSnapshot>.Loaded(Snapshot(5)));
+            await flow.Attempt;
+            Assert.That(flow.Ready || flow.Loading || profiles.IsReady || saved.IsPresent, Is.False);
+            Assert.That(flow.ProfileStatus, Is.EqualTo(badProfile ? SaveStatus.Unsupported : SaveStatus.Loaded));
+            Assert.That(flow.RunStatus, Is.EqualTo(badRun ? SaveStatus.Corrupt : SaveStatus.Loaded));
+            Assert.That(loader.Asked, Is.Empty);
+        }
+
+        var obsolete = store.ProfileSource;
+        store.Delay();
+        flow.Retry();
+        Assert.That(obsolete.TrySetResult(SaveRead<PlayerProfile>.Missing), Is.False);
+        store.RunSource.SetResult(SaveRead<RunSnapshot>.Loaded(Snapshot(6)));
+        store.ProfileSource.SetResult(SaveRead<PlayerProfile>.Loaded(PlayerProfile.Default.WithShards(80)));
+        await flow.Attempt;
+        Assert.That(store.RunLoads, Is.EqualTo(3));
+        Assert.That(profiles.Persisted.Value.Shards, Is.EqualTo(80));
+        Assert.That(saved.Value.StageIndex, Is.EqualTo(6));
+        Assert.That(loader.Asked, Is.EqualTo(new[] { SceneLoader.Menu }));
+        Assert.That(store.ProfileSaves + store.RunWrites, Is.Zero);
     }
 
     [Test]
-    public void Boot_FaultedRunLoad_StillReachesTheMenu()
+    public async Task Boot_DisposedAttemptCannotReplaceLaterBoot()
     {
-        var store = new StubStore { FaultRunLoad = true };
+        var slow = new StubStore();
+        slow.Delay();
+        var loader = new RecordingLoader();
+        var profiles = new ProfileStore(slow);
         var saved = new SavedRun();
+        var obsolete = new BootFlow(loader, slow, profiles, saved, Localizer(), BootCatalog());
+        obsolete.Start();
+        obsolete.Dispose();
 
-        LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex(
-            "Could not load the run in progress"));
-
-        // A save that cannot be read has already cost the player the run. The only thing left to
-        // decide is whether the app also refuses to start, and it does not.
-        Assert.DoesNotThrow(() => RunBootFlow(store, saved));
-
+        using var flow = new BootFlow(loader, new StubStore(), profiles, saved, Localizer(), BootCatalog());
+        flow.Start();
+        await flow.Attempt;
+        slow.ProfileSource.SetResult(SaveRead<PlayerProfile>.Loaded(PlayerProfile.Default.WithShards(75)));
+        slow.RunSource.SetResult(SaveRead<RunSnapshot>.Loaded(Snapshot(3)));
+        await obsolete.Attempt;
+        Assert.That(profiles.Current.Shards, Is.Zero);
+        Assert.That(profiles.Persisted, Is.Null);
+        Assert.That(profiles.IsReady, Is.True);
         Assert.That(saved.IsPresent, Is.False);
+        Assert.That(loader.Asked, Is.EqualTo(new[] { SceneLoader.Menu }));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Boot_FaultOrIncompatibleRunCannotReachMenu(bool fault)
+    {
+        var store = new StubStore { FaultRunLoad = fault, Run = Snapshot(1, mode: new ContentId("mode.unknown")) };
+        var saved = new SavedRun();
+        var loader = new RecordingLoader();
+        var profiles = new ProfileStore(store);
+        using var flow = new BootFlow(loader, store, profiles, saved, Localizer(), BootCatalog());
+        LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("Could not load the run in progress"));
+        flow.Start();
+        Assert.That(flow.RunStatus, Is.EqualTo(fault ? SaveStatus.Unavailable : SaveStatus.Invalid));
+        Assert.That(saved.IsPresent || profiles.IsReady, Is.False);
+        Assert.That(loader.Asked, Is.Empty);
+        Assert.That(store.ProfileSaves + store.RunWrites, Is.Zero);
     }
 
     // ---- The Menu offers it (rule 7) ------------------------------------------------------------
@@ -533,7 +665,7 @@ public sealed class ResumeFlowTests
         Assert.That(session.State, Is.Null);
         Assert.That(random.Capture(), Is.EqualTo(before));
         Assert.That(saved.Value, Is.EqualTo(checkpoint));
-        Assert.That(await store.LoadRun(), Is.EqualTo(checkpoint));
+        Assert.That((await store.LoadRun()).Value, Is.EqualTo(checkpoint));
         Assert.That(store.RunWriteCount, Is.EqualTo(1));
         Assert.That(store.ClearCount, Is.Zero);
         Assert.That(store.ProfileWriteCount, Is.Zero);
@@ -680,11 +812,11 @@ public sealed class ResumeFlowTests
         var saved = new SavedRun();
         TableLocalizer localizer = Localizer();
 
-        Assert.Throws<ArgumentNullException>(() => new BootFlow(null, store, profiles, saved, localizer));
-        Assert.Throws<ArgumentNullException>(() => new BootFlow(loader, null, profiles, saved, localizer));
-        Assert.Throws<ArgumentNullException>(() => new BootFlow(loader, store, null, saved, localizer));
-        Assert.Throws<ArgumentNullException>(() => new BootFlow(loader, store, profiles, null, localizer));
-        Assert.Throws<ArgumentNullException>(() => new BootFlow(loader, store, profiles, saved, null));
+        Assert.Throws<ArgumentNullException>(() => new BootFlow(null, store, profiles, saved, localizer, Catalog()));
+        Assert.Throws<ArgumentNullException>(() => new BootFlow(loader, null, profiles, saved, localizer, Catalog()));
+        Assert.Throws<ArgumentNullException>(() => new BootFlow(loader, store, null, saved, localizer, Catalog()));
+        Assert.Throws<ArgumentNullException>(() => new BootFlow(loader, store, profiles, null, localizer, Catalog()));
+        Assert.Throws<ArgumentNullException>(() => new BootFlow(loader, store, profiles, saved, null, Catalog()));
     }
 
     // ---- Boot reads the profile's language, once (M6-10 rules 6, 7) ----------------------------
@@ -765,7 +897,7 @@ public sealed class ResumeFlowTests
         }
 
         var flow = new BootFlow(
-            new SceneLoader(), store, profiles ?? new ProfileStore(store), saved, localizer ?? Localizer());
+            new SceneLoader(), store, profiles ?? new ProfileStore(store), saved, localizer ?? Localizer(), BootCatalog());
 
         try
         {
@@ -1130,13 +1262,23 @@ public sealed class ResumeFlowTests
         /// <summary>What the disk says about the profile. Null is a fresh install.</summary>
         public PlayerProfile? Profile { get; set; }
 
+        public TaskCompletionSource<SaveRead<PlayerProfile>> ProfileSource { get; private set; }
+        public TaskCompletionSource<SaveRead<RunSnapshot>> RunSource { get; private set; }
+        public int RunWrites { get; private set; }
+
+        public void Delay()
+        {
+            ProfileSource = new();
+            RunSource = new();
+        }
+
         public bool FaultRunLoad { get; set; }
 
         public int RunLoads { get; private set; }
 
         public int ProfileSaves { get; private set; }
 
-        public Task<PlayerProfile?> LoadProfile() => Task.FromResult(Profile);
+        public Task<SaveRead<PlayerProfile>> LoadProfile() => ProfileSource?.Task ?? Task.FromResult(Profile.HasValue ? SaveRead<PlayerProfile>.Loaded(Profile.Value) : SaveRead<PlayerProfile>.Missing);
 
         public Task SaveProfile(PlayerProfile profile)
         {
@@ -1145,18 +1287,25 @@ public sealed class ResumeFlowTests
             return Task.CompletedTask;
         }
 
-        public Task<RunSnapshot?> LoadRun()
+        public Task<SaveRead<RunSnapshot>> LoadRun()
         {
             RunLoads++;
 
             // Faults the *task*, the way real I/O fails — never throwing from the call, which a
             // caller could pass with a try and still crash on a device.
+            if (RunSource != null)
+                return RunSource.Task;
+
             return FaultRunLoad
-                ? Task.FromException<RunSnapshot?>(new System.IO.IOException("The fixture failed this read."))
-                : Task.FromResult(Run);
+                ? Task.FromException<SaveRead<RunSnapshot>>(new System.IO.IOException("The fixture failed this read."))
+                : Task.FromResult(Run.HasValue ? SaveRead<RunSnapshot>.Loaded(Run.Value) : SaveRead<RunSnapshot>.Missing);
         }
 
-        public Task SaveRun(RunSnapshot run) => Task.CompletedTask;
+        public Task SaveRun(RunSnapshot run)
+        {
+            RunWrites++;
+            return Task.CompletedTask;
+        }
 
         public Task ClearRun() => Task.CompletedTask;
     }
@@ -1164,6 +1313,7 @@ public sealed class ResumeFlowTests
     /// <summary>A loader that records rather than loading — <c>PausePresenterTests</c>' shape.</summary>
     private sealed class RecordingLoader : SceneLoader
     {
+        public override string Active => Boot;
         public List<string> Asked { get; } = new List<string>();
 
         public override Task LoadAsync(string sceneName)

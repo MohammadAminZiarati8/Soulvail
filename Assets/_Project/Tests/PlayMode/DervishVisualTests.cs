@@ -526,7 +526,7 @@ public sealed class DervishVisualTests : DervishVisualFixture
             new SeededRandom(17).Capture(), 1);
         _game.Hub.Publish(new RunSnapshotTaken(snapshot));
         Assert.That(_game.Saved.IsPresent, Is.True);
-        Assert.That(_game.Disk.LoadRun().GetAwaiter().GetResult(), Is.Not.Null);
+        Assert.That(_game.Disk.LoadRun().GetAwaiter().GetResult().Status, Is.EqualTo(SaveStatus.Loaded));
         _world.MoveInput = V2.UnitX;
         _game.Run.MovementSkill();
         Frames(22);
@@ -537,7 +537,7 @@ public sealed class DervishVisualTests : DervishVisualFixture
         Assert.That(_game.Run.IsRunning, Is.False);
         Assert.That(paid, Is.True);
         Assert.That(_game.Saved.IsPresent, Is.False);
-        Assert.That(_game.Disk.LoadRun().GetAwaiter().GetResult(), Is.Null);
+        Assert.That(_game.Disk.LoadRun().GetAwaiter().GetResult().Status, Is.EqualTo(SaveStatus.Missing));
         Assert.That(results.IsShown, Is.False);
         Assert.That(_batch.vertexCount, Is.Zero);
         Assert.That(_pool.Any(w => w.gameObject.activeSelf), Is.False);

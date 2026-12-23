@@ -1455,3 +1455,21 @@ MonoBehaviour:
     _text: "{0}+ enemies in the strike area or a vulnerable boss"
   - _key: trigger.dancingBlades
     _text: "A targetable enemy closer than {0} m"
+  - _key: ui.save.loading
+    _text: "Loading saved progress..."
+  - _key: ui.save.profile
+    _text: "Could not load your profile. Check storage and retry."
+  - _key: ui.save.checkpoint
+    _text: "Could not load your checkpoint. Check storage and retry."
+  - _key: ui.save.both
+    _text: "Could not load your profile or checkpoint. Check storage and retry."
+  - _key: ui.save.pending
+    _text: "Changes are only in memory. Retry saving before closing the game."
+  - _key: ui.save.retry
+    _text: "Retry"
+  - _key: ui.save.profileVersion
+    _text: "This profile needs a compatible game version. The file is unchanged."
+  - _key: ui.save.runVersion
+    _text: "This checkpoint needs a compatible game version. The file is unchanged."
+  - _key: ui.save.recovery
+    _text: "Found backup data without its save. Restore the correct file and retry."

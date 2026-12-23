@@ -1,4 +1,5 @@
 using System;
+using Soulvail.Core.Content;
 using Soulvail.Core.Ports;
 using Soulvail.Core.Run;
 using Soulvail.Core.Save;
@@ -31,6 +32,25 @@ namespace Soulvail.Game.Composition;
 /// </remarks>
 public static class RunInstaller
 {
+    // Exercise the same restore guards (including path ranks, retired skills, pacts and
+    // legacy levels) once at boot. Private streams and a hub with no subscribers ensure
+    // the probe cannot write, pay, consume the pending launch or change live RNG.
+    internal static void ValidateCheckpoint(ContentCatalog catalog, RunSnapshot snapshot)
+    {
+        if (snapshot.Version != RunSnapshot.CurrentVersion)
+            throw new ArgumentException("Expected a migrated checkpoint.");
+
+        using var hub = new DomainEventHub();
+        var random = new SeededRandom(snapshot.Seed);
+        random.Restore(snapshot.Random);
+        var session = new RunSession(catalog, random, hub, new IntentBuffer(),
+            new RunRecorder(random, new UnityClock(), hub), BootInstaller.SnapshotEnemyCapacity,
+            BootInstaller.DeviceEnemyCap, BootInstaller.ProjectileCapacity);
+        session.Start(new RunConfig(snapshot.ModeId, snapshot.CharacterId, snapshot.Seed,
+            snapshot.StageIndex, SpawnPlan.Empty, snapshot));
+        session.End();
+    }
+
     /// <param name="builder">The run scope being built.</param>
     /// <exception cref="ArgumentNullException"><paramref name="builder"/> is null.</exception>
     public static void Install(IContainerBuilder builder)

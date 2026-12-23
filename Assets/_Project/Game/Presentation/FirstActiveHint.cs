@@ -376,7 +376,7 @@ namespace Soulvail.Game.Presentation
             }
 
             _text.text = _localizer.Get(HintKey);
-            _profiles.Save(_profiles.Current.WithSeenFirstActiveHint(true));
+            _profiles.Update(current => current.WithSeenFirstActiveHint(true));
 
             _elapsed = 0f;
             _ticksShown = 0;

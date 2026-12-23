@@ -284,16 +284,17 @@ Core defines the DTOs and the port; the adapter owns the medium. See [ADR-0007](
 ```csharp
 public interface ISaveStore
 {
-    Task<PlayerProfile?> LoadProfile();   // Nullable<PlayerProfile> — null means "no save"
+    Task<SaveRead<PlayerProfile>> LoadProfile();
     Task SaveProfile(PlayerProfile profile);
-    Task<RunSnapshot?>  LoadRun();        // Nullable<RunSnapshot>
+    Task<SaveRead<RunSnapshot>> LoadRun();
     Task SaveRun(RunSnapshot run);
     Task ClearRun();
 }
 ```
 
 - **Async from day one**, even though the local adapter is a synchronous file write — a server adapter must not change a signature.
-- **The two `?`s are `Nullable<T>`, not nullable references.** Both DTOs are `readonly struct`s, which is what makes these signatures compile as written: this project enables nullable reference types nowhere, so reading them as nullable references would mean switching the language feature on for one file on the strength of two return types (M2-13a).
+- **Read outcomes.** [SaveRead](../Assets/_Project/Core/Save/SaveRead.cs) supplies a DTO only for Loaded. Only Missing permits initialization. Invalid, Corrupt, Unsupported, Unavailable and RecoveryRequired preserve evidence and block launch. Boot joins both reads and checks checkpoint compatibility before enabling Menu.
+- **Profile writes.** [ProfileStore](../Assets/_Project/Game/Adapters/ProfileStore.cs) applies each edit to Current on the Unity thread and serializes immutable snapshots across scenes. Persisted advances only after acknowledgement. A failed edit stays in Current for retry or inclusion in the next write. See [local recovery](plan/Arena-AR03-Verification.md#6-file-replacement-and-recovery-policy).
 - **No parameter is taken by `in`, deliberately, though both DTOs are structs.** An `async` method cannot have a by-ref parameter, so `SaveRun(in RunSnapshot)` would compile only while the adapter stays synchronous and would refuse the first `async` one — which is the one this ADR says is coming. `IRandom.Restore` *is* `in`: it is a core call with no async implementation imaginable (M2-13a).
 - [SaveDtos.cs](../Assets/_Project/Core/Save/SaveDtos.cs) defines `PlayerProfile` v5 (including settings, Shards and unlocks) and `RunSnapshot` v8 (campaign checkpoint). Preserve existing saves through migrations.
 - **A run snapshot carries the seed *and* `RandomState`** — five stream positions, one per stream in index order. The seed selects each stream's sequence and the state says how far along it is; a resume needs both, and restoring position onto a generator built from the same seed is a complete restore. `IRandom.Capture()` / `Restore(in RandomState)` are the only door to it, deliberately not a settable position on `IRandomStream` (M2-13a, §11.4).

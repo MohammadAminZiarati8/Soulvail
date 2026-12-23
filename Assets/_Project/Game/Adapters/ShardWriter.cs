@@ -55,11 +55,8 @@ namespace Soulvail.Game.Adapters;
 /// the failure mode this wants.
 /// </para>
 /// <para>
-/// <b>A failed write is logged and swallowed, and this class adds no second policy for it</b>
-/// (M4-05b rule 7). <see cref="ProfileStore.Save"/> already observes the fault, logs it, and leaves
-/// <see cref="ProfileStore.Current"/> moved. The worst consequence available is a player losing one
-/// run's Shards to a full disk, and that must not throw out of an event callback on the frame the
-/// player died.
+/// <see cref="ProfileStore"/> keeps the accepted award after a failed write and owns
+/// retry. The event is never replayed to repair a disk failure.
 /// </para>
 /// </remarks>
 public sealed class ShardWriter : IDisposable
@@ -127,7 +124,11 @@ public sealed class ShardWriter : IDisposable
 
     private void OnShardsAwarded(ShardsAwarded evt)
     {
-        PlayerProfile current = _profiles.Current;
+        _profiles.Update(current => Award(current, evt));
+    }
+
+    private PlayerProfile Award(PlayerProfile current, ShardsAwarded evt)
+    {
 
         // Read, add, hand back. Never `WithShards(evt.Total)` — that is the assignment rule 5
         // refuses, and it would silently cap every player's lifetime total at whatever their last
@@ -169,7 +170,7 @@ public sealed class ShardWriter : IDisposable
             }
         }
 
-        _profiles.Save(next);
+        return next;
     }
 
     private static bool Contains(IReadOnlyList<ContentId> ids, ContentId id)

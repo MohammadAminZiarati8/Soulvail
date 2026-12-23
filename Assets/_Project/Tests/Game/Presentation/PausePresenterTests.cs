@@ -756,7 +756,7 @@ public sealed class PausePresenterTests
         Assert.That(store.RunWriteCount, Is.EqualTo(1), "Quit wrote a save of its own.");
         Assert.That(File.Exists(runPath), Is.True, "the run file is gone after a Quit.");
 
-        RunSnapshot? reread = store.LoadRun().GetAwaiter().GetResult();
+        SaveRead<RunSnapshot> reread = store.LoadRun().GetAwaiter().GetResult();
 
         Assert.That(reread.HasValue, Is.True, "the file no longer decodes.");
         Assert.That(reread.Value.StageIndex, Is.EqualTo(3));
@@ -1541,11 +1541,11 @@ public sealed class PausePresenterTests
 
         public int ClearCount { get; private set; }
 
-        public Task<PlayerProfile?> LoadProfile() => _inner.LoadProfile();
+        public Task<SaveRead<PlayerProfile>> LoadProfile() => _inner.LoadProfile();
 
         public Task SaveProfile(PlayerProfile profile) => _inner.SaveProfile(profile);
 
-        public Task<RunSnapshot?> LoadRun() => _inner.LoadRun();
+        public Task<SaveRead<RunSnapshot>> LoadRun() => _inner.LoadRun();
 
         public Task SaveRun(RunSnapshot run)
         {

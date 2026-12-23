@@ -44,6 +44,136 @@ public sealed class BootSmokeTests
     public IEnumerator CleanUp() => RestoreMenu(_timeScale);
 
     [UnityTest]
+    public IEnumerator FreshInstallDoesNotWriteUntilSettingsChange()
+    {
+        yield return LoadBoot(PlayerProfile.Default);
+        yield return RestartRoot();
+        yield return WaitFor(MenuReady, "first launch");
+        var profile = Root().Resolve<ProfileStore>();
+        Assert.That(profile.IsReady, Is.True);
+        Assert.That(profile.Persisted, Is.Null);
+        Assert.That(File.Exists(SavePath(true)), Is.False);
+        Assert.That(File.Exists(SavePath(false)), Is.False);
+        Assert.That(Field<Button>(Menu(), "_continue").gameObject.activeSelf, Is.False);
+        Root().Resolve<HapticsSettings>().Enabled = false;
+        Assert.That(profile.Persisted.Value.HapticsEnabled, Is.False);
+        yield return RestartRoot();
+        yield return WaitFor(MenuReady, "reopen settings");
+        Assert.That(Root().Resolve<HapticsSettings>().Enabled, Is.False);
+    }
+
+    [UnityTest]
+    public IEnumerator RecoverProfileAtBoot() => RecoverAtBoot(true);
+
+    [UnityTest]
+    public IEnumerator RecoverCheckpointAtBoot() => RecoverAtBoot(false);
+
+    private static IEnumerator RecoverAtBoot(bool profileFailure)
+    {
+        yield return LoadBoot(PlayerProfile.Default);
+        var ranger = new ContentId("character.ranger");
+        var jungle = new ContentId("mode.jungle");
+        var disk = new LocalJsonSaveStore(Application.persistentDataPath);
+        var profile = PlayerProfile.Default.WithSelection(ranger, jungle).WithShards(456);
+        var checkpoint = new TestStart(Root().Resolve<ContentCatalog>())
+            .At(jungle, ranger, 30317, new SeededRandom(30317).Capture(), 3);
+        disk.SaveProfile(profile).GetAwaiter().GetResult();
+        disk.SaveRun(checkpoint).GetAwaiter().GetResult();
+        string path = SavePath(profileFailure);
+        byte[] valid = File.ReadAllBytes(path);
+        byte[] other = File.ReadAllBytes(SavePath(!profileFailure));
+        File.WriteAllText(path, profileFailure ? "{\"version\":99}" : "{");
+        byte[] broken = File.ReadAllBytes(path);
+
+        ExpectFailure();
+        yield return RestartRoot();
+        yield return WaitFor(() => RetryButton() != null, "recovery feedback");
+        Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo(SceneLoader.Boot));
+        Assert.That(Menu(), Is.Null);
+        Assert.That(Root().Resolve<ProfileStore>().IsReady, Is.False);
+        Assert.That(Root().Resolve<PendingRun>().IsSet, Is.False);
+        Assert.That(Root().Resolve<SavedRun>().IsPresent, Is.False);
+        Assert.That(EventSystem.current, Is.Not.Null);
+        string label = profileFailure ? "Profile" : "Checkpoint";
+        BondG5Tests.CapturePanel(RetryButton(), "AR03-" + label, null, false);
+        ExpectFailure();
+        Tap(RetryButton());
+        yield return null;
+        Assert.That(File.ReadAllBytes(path), Is.EqualTo(broken));
+        Assert.That(File.ReadAllBytes(SavePath(!profileFailure)), Is.EqualTo(other));
+        Assert.That(Menu(), Is.Null);
+
+        File.WriteAllBytes(path, valid);
+        Tap(RetryButton());
+        yield return WaitFor(MenuReady, "retry to Menu");
+        Assert.That(RetryButton(), Is.Null);
+        Assert.That(Root().Resolve<ProfileStore>().Current.Shards, Is.EqualTo(456));
+        Assert.That(Root().Resolve<SavedRun>().Value.StageIndex, Is.EqualTo(3));
+        Assert.That(File.ReadAllBytes(path), Is.EqualTo(valid));
+        Assert.That(File.ReadAllBytes(SavePath(!profileFailure)), Is.EqualTo(other));
+        var resume = Field<Button>(Menu(), "_continue");
+        yield return null;
+        BondG5Tests.CapturePanel(resume, "AR03-" + label + "-Menu", null, true, () =>
+        {
+            var preview = Field<CharacterPreview>(Menu(), "_preview");
+            var image = Field<RawImage>(Menu(), "_classPreview");
+            Vector2 size = image.rectTransform.rect.size * image.canvas.scaleFactor;
+            preview.Resize(Mathf.RoundToInt(size.x), Mathf.RoundToInt(size.y));
+            image.texture = preview.Texture;
+            Field<Camera>(preview, "_camera").Render();
+        });
+        Tap(resume);
+        yield return WaitFor(RunReady, "resume recovered checkpoint");
+        Assert.That(Object.FindAnyObjectByType<RunScope>().Container.Resolve<RunSession>().State.StageIndex,
+            Is.EqualTo(3));
+
+        void ExpectFailure() => LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex(
+            profileFailure ? "Could not load the player profile" : "Could not load the run in progress"));
+    }
+
+    [UnityTest]
+    public IEnumerator ProfileRetryButtonPersistsExactlyOnceAfterSharingViolation()
+    {
+        yield return LoadBoot(PlayerProfile.Default);
+        var profiles = Root().Resolve<ProfileStore>();
+        profiles.Update(current => current.WithShards(42));
+        using (File.Open(SavePath(true), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("Could not save the player profile"));
+            profiles.Update(current => current.WithShards(current.Shards + 10));
+            yield return WaitFor(() => RetryButton() != null, "pending save notice");
+            Assert.That(profiles.Persisted.Value.Shards, Is.EqualTo(42));
+            Assert.That(profiles.Current.Shards, Is.EqualTo(52));
+            BondG5Tests.CapturePanel(RetryButton(), "AR03-Pending", null, true);
+        }
+
+        Tap(RetryButton());
+        yield return null;
+        Assert.That(RetryButton(), Is.Null);
+        Assert.That(profiles.IsDirty, Is.False);
+        Assert.That(new LocalJsonSaveStore(Application.persistentDataPath).LoadProfile().Result.Value.Shards,
+            Is.EqualTo(52));
+    }
+
+    private static Button RetryButton() =>
+        GameObject.Find("Save feedback/Notice/Retry save")?.GetComponent<Button>();
+
+    private static string SavePath(bool profile) => Path.Combine(Application.persistentDataPath,
+        profile ? LocalJsonSaveStore.ProfileFileName : LocalJsonSaveStore.RunFileName);
+
+    private static IEnumerator RestartRoot()
+    {
+        RequireShelter();
+        var previous = SceneManager.GetActiveScene();
+        SceneManager.SetActiveScene(SceneManager.CreateScene("AR03 restart"));
+        yield return SceneManager.UnloadSceneAsync(previous);
+        Object.Destroy(LifetimeScope.Find<BootScope>().gameObject);
+        yield return null;
+        VContainerSettings.Instance.GetOrCreateRootLifetimeScopeInstance();
+        yield return SceneManager.LoadSceneAsync(SceneLoader.Boot);
+    }
+
+    [UnityTest]
     public IEnumerator Boot_ReachesMenu_WithinFiveSeconds()
     {
         yield return LoadBoot(PlayerProfile.Default);

@@ -55,7 +55,7 @@ public class SceneLoader
     public const string Run = "Run";
 
     /// <summary>The name of the scene currently active.</summary>
-    public string Active => SceneManager.GetActiveScene().name;
+    public virtual string Active => SceneManager.GetActiveScene().name;
 
     /// <summary>
     /// Loads <paramref name="sceneName"/> in <see cref="LoadSceneMode.Single"/>, replacing

@@ -362,7 +362,7 @@ public sealed class BondG10Tests
         Assert.That(deaths, Is.EqualTo(victory ? 0 : 1));
         Assert.That(finishes, Is.EqualTo(victory ? 1 : 0));
         Assert.That(_game.Resolve<PetViews>().Active, Is.Empty);
-        Assert.That(_game.Disk.LoadRun().GetAwaiter().GetResult(), Is.Null);
+        Assert.That(_game.Disk.LoadRun().GetAwaiter().GetResult().Status, Is.EqualTo(SaveStatus.Missing));
         yield return _game.Home();
         Assert.That(payments.Single().Total, Is.Positive);
         Assert.That(_game.Profile.Current.Shards, Is.EqualTo(payments.Single().Total));

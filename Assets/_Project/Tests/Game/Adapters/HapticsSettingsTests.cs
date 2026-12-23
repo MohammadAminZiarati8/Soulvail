@@ -98,13 +98,14 @@ public sealed class HapticsSettingsTests
     {
         var store = new InMemorySaveStore();
         var profiles = new ProfileStore(store);
+        profiles.Adopt(PlayerProfile.Default);
         HapticsSettings settings = HapticsSettings.FromStore(profiles);
 
         settings.Enabled = false;
 
         Assert.That(store.ProfileWriteCount, Is.EqualTo(1));
 
-        PlayerProfile? stored = store.LoadProfile().GetAwaiter().GetResult();
+        SaveRead<PlayerProfile> stored = store.LoadProfile().GetAwaiter().GetResult();
 
         Assert.That(stored.HasValue, Is.True);
         Assert.That(stored.Value.HapticsEnabled, Is.False);
@@ -116,6 +117,7 @@ public sealed class HapticsSettingsTests
     {
         var store = new InMemorySaveStore();
         var profiles = new ProfileStore(store);
+        profiles.Adopt(PlayerProfile.Default);
         HapticsSettings settings = HapticsSettings.FromStore(profiles);
 
         settings.Enabled = true;
@@ -170,6 +172,7 @@ public sealed class HapticsSettingsTests
     {
         var store = new InMemorySaveStore();
         var profiles = new ProfileStore(store);
+        profiles.Adopt(PlayerProfile.Default);
         HapticsSettings settings = HapticsSettings.FromStore(profiles);
 
         store.FailNextWrite();

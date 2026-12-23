@@ -99,7 +99,7 @@ public sealed class SaveWriterTests
 
         _hub.Publish(new RunSnapshotTaken(Snapshot(stage: 1, hp: 100f)));
 
-        RunSnapshot? loaded = store.LoadRun().Result;
+        SaveRead<RunSnapshot> loaded = store.LoadRun().Result;
 
         Assert.That(loaded.HasValue, Is.True);
         Assert.That(
@@ -123,7 +123,7 @@ public sealed class SaveWriterTests
 
         Assert.That(store.Cleared, Is.EqualTo(1));
         Assert.That(store.Saved, Is.Empty, "A death writes nothing; it forgets.");
-        Assert.That(store.LoadRun().Result.HasValue, Is.False);
+        Assert.That(store.LoadRun().Result.Status, Is.EqualTo(SaveStatus.Missing));
     }
 
     [Test]
@@ -172,7 +172,7 @@ public sealed class SaveWriterTests
             _hub.Publish(new RunEnded(120f));
 
             var reopened = new LocalJsonSaveStore(directory);
-            Assert.That(reopened.LoadRun().Result, Is.Null);
+            Assert.That(reopened.LoadRun().Result.Status, Is.EqualTo(SaveStatus.Missing));
             Assert.That(reopened.LoadProfile().Result.Value.Shards, Is.EqualTo(42));
         }
         finally
@@ -195,7 +195,7 @@ public sealed class SaveWriterTests
 
         Assert.That(store.Cleared, Is.Zero);
         Assert.That(_saved.Value, Is.EqualTo(snapshot));
-        Assert.That(store.LoadRun().Result, Is.EqualTo(snapshot));
+        Assert.That(store.LoadRun().Result.Value, Is.EqualTo(snapshot));
     }
 
     [Test]
@@ -242,7 +242,7 @@ public sealed class SaveWriterTests
         Assert.That(store.PresentWhenCleared, Is.False);
         Assert.That(_saved.IsPresent, Is.False);
         Assert.That(writer.IsWriting, Is.False);
-        Assert.That(store.LoadRun().Result, Is.EqualTo(snapshot), "The failed delete was not retried.");
+        Assert.That(store.LoadRun().Result.Value, Is.EqualTo(snapshot), "The failed delete was not retried.");
     }
 
     [Test]
@@ -496,11 +496,11 @@ public sealed class SaveWriterTests
         /// <summary>Puts a run in the store without it having been written through this object.</summary>
         public void Preload(RunSnapshot run) => _run = run;
 
-        public Task<PlayerProfile?> LoadProfile() => Task.FromResult<PlayerProfile?>(null);
+        public Task<SaveRead<PlayerProfile>> LoadProfile() => Task.FromResult(SaveRead<PlayerProfile>.Missing);
 
         public Task SaveProfile(PlayerProfile profile) => Task.CompletedTask;
 
-        public Task<RunSnapshot?> LoadRun() => Task.FromResult(_run);
+        public Task<SaveRead<RunSnapshot>> LoadRun() => Task.FromResult(_run.HasValue ? SaveRead<RunSnapshot>.Loaded(_run.Value) : SaveRead<RunSnapshot>.Missing);
 
         public Task SaveRun(RunSnapshot run)
         {
@@ -567,11 +567,11 @@ public sealed class SaveWriterTests
 
         public void CompleteFirst() => _first.SetResult(true);
 
-        public Task<PlayerProfile?> LoadProfile() => Task.FromResult<PlayerProfile?>(null);
+        public Task<SaveRead<PlayerProfile>> LoadProfile() => Task.FromResult(SaveRead<PlayerProfile>.Missing);
 
         public Task SaveProfile(PlayerProfile profile) => Task.CompletedTask;
 
-        public Task<RunSnapshot?> LoadRun() => Task.FromResult<RunSnapshot?>(null);
+        public Task<SaveRead<RunSnapshot>> LoadRun() => Task.FromResult(SaveRead<RunSnapshot>.Missing);
 
         public Task SaveRun(RunSnapshot run)
         {
@@ -591,11 +591,11 @@ public sealed class SaveWriterTests
     /// <summary>A store that throws from the call rather than faulting the task it returns.</summary>
     private sealed class ThrowingStore : ISaveStore
     {
-        public Task<PlayerProfile?> LoadProfile() => Task.FromResult<PlayerProfile?>(null);
+        public Task<SaveRead<PlayerProfile>> LoadProfile() => Task.FromResult(SaveRead<PlayerProfile>.Missing);
 
         public Task SaveProfile(PlayerProfile profile) => Task.CompletedTask;
 
-        public Task<RunSnapshot?> LoadRun() => Task.FromResult<RunSnapshot?>(null);
+        public Task<SaveRead<RunSnapshot>> LoadRun() => Task.FromResult(SaveRead<RunSnapshot>.Missing);
 
         public Task SaveRun(RunSnapshot run) =>
             throw new InvalidOperationException("This store refuses at the call.");

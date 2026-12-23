@@ -139,7 +139,7 @@ namespace Soulvail.Game.Presentation
         // arrow is pressed. Editing the stage alone leaves the place linked to Menu.
         private bool SyncSelection()
         {
-            if (!IsShown || _start is null || !_catalog.TryGetCharacter(_menu.SelectedCharacter, out _))
+            if (!IsShown || _start is null || !_menu.CanLaunch || !_catalog.TryGetCharacter(_menu.SelectedCharacter, out _))
             {
                 return false;
             }

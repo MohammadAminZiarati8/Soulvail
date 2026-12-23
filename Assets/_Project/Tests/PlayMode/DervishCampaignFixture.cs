@@ -131,7 +131,7 @@ public abstract class DervishCampaignFixture
         var results = _game.InScene<RunEndPresenter>();
         yield return _game.Until(() => !_game.Run.IsRunning && results.IsShown, "show results");
         Assert.That(_game.Saved.IsPresent, Is.False);
-        Assert.That(_game.Disk.LoadRun().GetAwaiter().GetResult(), Is.Null);
+        Assert.That(_game.Disk.LoadRun().GetAwaiter().GetResult().Status, Is.EqualTo(SaveStatus.Missing));
         if (Capturing)
             BondG5Tests.CapturePanel(results, $"B07a-{State.ModeId}-results-{State.StageIndex}", State, true);
         yield return _game.Home();

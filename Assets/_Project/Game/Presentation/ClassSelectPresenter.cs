@@ -552,7 +552,7 @@ namespace Soulvail.Game.Presentation
                 return;
             }
 
-            _profile.Pick(characterId, MenuPresenter.PickedMode(_catalog, _drawn));
+            _profile.Pick(characterId, MenuPresenter.PickedMode(_catalog, _profile.Current));
 
             Close();
 

@@ -21,7 +21,7 @@ namespace Soulvail.Game.Adapters;
 /// Writing <c>new PlayerProfile(CurrentVersion, value)</c> was correct while the profile had one
 /// field in it and became silently destructive at v2, when a haptics toggle would have reset the
 /// one-time hint's flag. The value now lives in exactly one place, is written through exactly one
-/// call — <c>ProfileStore.Save</c> — and this class moves one field with <c>WithHaptics</c> and
+/// call — <c>ProfileStore.Update</c> — and this class moves one field with <c>WithHaptics</c> and
 /// hands the profile back.
 /// </para>
 /// <para>
@@ -72,7 +72,7 @@ public sealed class HapticsSettings
     /// <para>
     /// <b>One field moved, never a struct authored</b> (M3-09c rule 3): <c>WithHaptics</c> carries
     /// every other field through untouched, which is what stops a toggle erasing a flag this class
-    /// has never heard of. <c>ProfileStore.Save</c> owns the fire-and-forget write and the logged
+    /// has never heard of. <c>ProfileStore.Update</c> owns the queued write and the logged
     /// fault, so a setting that fails to persist still never throws out of a UI callback.
     /// </para>
     /// </remarks>
@@ -93,7 +93,7 @@ public sealed class HapticsSettings
                 return;
             }
 
-            _store.Save(_store.Current.WithHaptics(value));
+            _store.Update(current => current.WithHaptics(value));
         }
     }
 

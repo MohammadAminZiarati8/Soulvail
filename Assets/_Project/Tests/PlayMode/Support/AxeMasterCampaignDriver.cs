@@ -72,8 +72,9 @@ internal sealed class AxeMasterCampaignDriver
         var eligible = PlayerProfile.Default.WithUnlocked(new[] { hero });
         if (place == Sunscar)
             eligible = eligible.WithFinished(Jungle);
-        Profile.Save(eligible);
-        Assert.That(Disk.LoadProfile().GetAwaiter().GetResult()?.UnlockedCharacterIds, Does.Contain(hero));
+        Profile.Adopt(eligible);
+        Profile.Update(current => current);
+        Assert.That(Disk.LoadProfile().GetAwaiter().GetResult().Value.UnlockedCharacterIds, Does.Contain(hero));
 
         var bootLoad = SceneManager.LoadSceneAsync(SceneLoader.Boot);
         yield return Until(() => bootLoad.isDone, "reload Boot from the previous case");
@@ -195,7 +196,7 @@ internal sealed class AxeMasterCampaignDriver
         Assert.That(Read<MenuPresenter, Button>(InScene<MenuPresenter>(), "_continue").gameObject.activeInHierarchy,
             Is.False, $"An attempt is still offered on Play. {Context}");
         Assert.That(Saved.IsPresent, Is.False);
-        Assert.That(Disk.LoadRun().GetAwaiter().GetResult(), Is.Null);
+        Assert.That(Disk.LoadRun().GetAwaiter().GetResult().Status, Is.EqualTo(SaveStatus.Missing));
     }
 
     internal void OpenTree()

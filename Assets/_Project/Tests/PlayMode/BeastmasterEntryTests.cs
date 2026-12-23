@@ -139,7 +139,7 @@ public sealed class BeastmasterEntryTests
         yield return WaitFor(() => !run.Resolve<SaveWriter>().IsWriting, "the opening checkpoint write");
         var read = root.Resolve<ISaveStore>().LoadRun();
         yield return WaitFor(() => read.IsCompleted, "the opening checkpoint read");
-        RunSnapshot? saved = read.GetAwaiter().GetResult();
+        SaveRead<RunSnapshot> saved = read.GetAwaiter().GetResult();
         Assert.That(saved.HasValue, Is.True, "The start did not write a checkpoint.");
         Assert.That(saved.Value.ModeId, Is.EqualTo(mode));
         Assert.That(saved.Value.CharacterId, Is.EqualTo(Beastmaster));

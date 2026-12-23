@@ -1754,11 +1754,11 @@ public sealed class SkillsPresenterTests
 
         public int ClearCount { get; private set; }
 
-        public Task<PlayerProfile?> LoadProfile() => _inner.LoadProfile();
+        public Task<SaveRead<PlayerProfile>> LoadProfile() => _inner.LoadProfile();
 
         public Task SaveProfile(PlayerProfile profile) => _inner.SaveProfile(profile);
 
-        public Task<RunSnapshot?> LoadRun() => _inner.LoadRun();
+        public Task<SaveRead<RunSnapshot>> LoadRun() => _inner.LoadRun();
 
         public Task SaveRun(RunSnapshot run)
         {

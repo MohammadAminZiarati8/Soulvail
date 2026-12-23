@@ -80,6 +80,7 @@ public sealed class HomeScreenTests
         _pending = new PendingRun();
         _loader = new RecordingLoader();
         _profiles = new ProfileStore(new InMemorySaveStore());
+        _profiles.Adopt(PlayerProfile.Default);
         _saved = new SavedRun();
         _catalog = Catalog();
         _roster = new ClassSelectRoster(new[] { Ranger });

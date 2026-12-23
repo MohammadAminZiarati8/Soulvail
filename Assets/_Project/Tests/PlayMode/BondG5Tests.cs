@@ -282,8 +282,9 @@ public sealed class BondG5Tests
                 RenderTexture.active = target;
                 shot.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 File.WriteAllBytes(Path.Combine(path, $"{name}-{height}.jpg"), shot.EncodeToJPG(96));
-                File.AppendAllText(Path.Combine(path, "frames.csv"),
-                    $"{name},{height},{Time.frameCount},{state.Time},{state.RidePhase},{state.ApexRemaining},{state.MovementSkillCooldownFraction}\n");
+                if (state != null)
+                    File.AppendAllText(Path.Combine(path, "frames.csv"),
+                        $"{name},{height},{Time.frameCount},{state.Time},{state.RidePhase},{state.ApexRemaining},{state.MovementSkillCooldownFraction}\n");
             }
             finally
             {

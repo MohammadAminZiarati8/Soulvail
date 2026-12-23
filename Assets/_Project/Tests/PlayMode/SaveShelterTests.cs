@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using System;
 using System.IO;
 using System.Linq;
@@ -120,8 +121,8 @@ public sealed class SaveShelterTests
 
         Assert.That(File.Exists(_run), Is.False, "run.json stayed where the suite would read it.");
         Assert.That(File.Exists(_profile), Is.False, "profile.json stayed where the suite would read it.");
-        Assert.That(store.LoadProfile().Result.HasValue, Is.False, "The suite would play the machine's profile.");
-        Assert.That(store.LoadRun().Result.HasValue, Is.False, "The suite would be offered the machine's run.");
+        Assert.That(store.LoadProfile().Result.Status, Is.EqualTo(SaveStatus.Missing), "The suite would play the machine's profile.");
+        Assert.That(store.LoadRun().Result.Status, Is.EqualTo(SaveStatus.Missing), "The suite would be offered the machine's run.");
     }
 
     [Test]

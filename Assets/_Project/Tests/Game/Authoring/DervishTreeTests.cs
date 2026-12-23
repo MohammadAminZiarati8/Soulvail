@@ -46,8 +46,10 @@ public sealed class DervishTreeTests
 
     [TestCase(true, 11, 4)]
     [TestCase(false, 14, 3)]
+    [TestCase(false, 20, 3)]
     public void UnpublishedBladeBranch_ConvertsEachDefinitionAndEnforcesItsGate(bool fan, int gate, int count)
     {
+        bool cuts = gate == 20;
         Assert.That(_catalog.TryGetTreeFor(Hero, out var spec), Is.True);
         Assert.That(_catalog.TryGetPath(new ContentId("path.bladedancer"), out _), Is.False);
         var run = Start(new RunConfig(new ContentId("mode.jungle"), Hero, 7, 1, SpawnPlan.Empty, null));
@@ -57,8 +59,9 @@ public sealed class DervishTreeTests
             typeof(SkillTree).GetMethod("SyncLevel", BindingFlags.Instance | BindingFlags.NonPublic));
         var nodes = new SkillSpec[count];
         var tiers = new ContentId[count][];
-        string stem = fan ? "skill.bladedancer.fanofblades" : "skill.bladedancer.dancingblades";
-        EffectDefinition definition = fan ? UnityEngine.ScriptableObject.CreateInstance<FanOfBladesDefinition>()
+        string stem = cuts ? "skill.bladedancer.thousandcuts" : fan ? "skill.bladedancer.fanofblades" : "skill.bladedancer.dancingblades";
+        EffectDefinition definition = cuts ? UnityEngine.ScriptableObject.CreateInstance<ThousandCutsDefinition>()
+            : fan ? UnityEngine.ScriptableObject.CreateInstance<FanOfBladesDefinition>()
             : UnityEngine.ScriptableObject.CreateInstance<DancingBladesDefinition>();
         try
         {
@@ -70,7 +73,7 @@ public sealed class DervishTreeTests
                 tiers[i] = new[] { id };
                 nodes[i] = new SkillSpec(id, new LocKey(stem + ".name"), new LocKey(stem + ".desc"),
                     i == 0 ? SkillKind.Active : SkillKind.Upgrade, i == 0 ? Array.Empty<IEffect>() : new[] { effect },
-                    i != 0 ? null : fan ? ((FanOfBlades)effect).Active() : ((DancingBlades)effect).Active(),
+                    i != 0 ? null : cuts ? ((ThousandCuts)effect).Active() : fan ? ((FanOfBlades)effect).Active() : ((DancingBlades)effect).Active(),
                     i == 0 ? default : nodes[i - 1].Id);
             }
         }
@@ -79,7 +82,7 @@ public sealed class DervishTreeTests
             UnityEngine.Object.DestroyImmediate(definition);
         }
         var branch = new PathSkillSpec(new SkillBranchSpec(nodes[0].NameKey, tiers),
-            fan ? FanOfBlades.UnlockLevel : DancingBlades.UnlockLevel);
+            cuts ? ThousandCuts.UnlockLevel : fan ? FanOfBlades.UnlockLevel : DancingBlades.UnlockLevel);
         var path = new PathSpec(new ContentId("path.bladedancer"), Hero, nodes[0].NameKey,
             new LocKey("path.bladedancer.desc"), new[] { branch });
         rules.InstallPath(path, new ContentCatalog(Array.Empty<CharacterSpec>(), skills: nodes));

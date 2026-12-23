@@ -158,6 +158,24 @@ public sealed class EnemyHitFeedbackTests
     }
 
     [Test]
+    public void RapidCut_RestoresTheLiveWarningAndLeavesTheNextFlashIntact()
+    {
+        _feedback.SetArchetypeLook(BloaterTint, 1f);
+        _hub.Publish(new EnemyTelegraph(Id, 0.4f));
+        Tick(0.2f);
+        Color warning = Glowing();
+        Assert.That(warning.r, Is.Positive);
+        Damage(0.5f);
+        Invoke("EndFlash");
+        AssertColour(BloaterTint, Painted());
+        AssertColour(warning, Glowing());
+        Damage(0.5f);
+        AssertColour(Palette.HitFlash, Painted());
+        Tick(1f);
+        AssertColour(BloaterTint, Painted());
+    }
+
+    [Test]
     public void Colour_DissolveFadesFromTheArchetype()
     {
         _feedback.SetArchetypeLook(BloaterTint, 1f);

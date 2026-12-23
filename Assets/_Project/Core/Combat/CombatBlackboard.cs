@@ -81,6 +81,8 @@ public sealed class CombatBlackboard
     public int EligibleEnemiesWithin2_5m;
 
     /// <summary>Largest reachable cluster and the independent boss alternative for wave skills.</summary>
+    public int CutGroupSize;
+    public bool HasEligibleCutBoss;
     public int FanGroupSize;
     public bool HasEligibleFanBoss;
     public int WaveGroupSize;
@@ -226,6 +228,8 @@ public sealed class CombatBlackboard
         EnemiesInAcquireRange = 0;
         EligibleEnemiesInAxeRange = 0;
         EligibleEnemiesWithin2_5m = 0;
+        CutGroupSize = 0;
+        HasEligibleCutBoss = false;
         FanGroupSize = 0;
         HasEligibleFanBoss = false;
         WaveGroupSize = 0;

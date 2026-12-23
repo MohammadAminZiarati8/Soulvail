@@ -3,7 +3,20 @@ using Soulvail.Core.Combat;
 
 namespace Soulvail.Core.Events;
 
-public enum BladeGesture { Fan, Summon }
+public enum BladeGesture { Fan, Summon, Cuts }
+
+public readonly struct BladeCut
+{
+    public readonly int Index;
+    public readonly bool Finisher;
+    public readonly int EnemyId;
+    public readonly Vector3 Position;
+    public readonly Vector3 Direction;
+    public readonly DamageResult Damage;
+
+    public BladeCut(int index, bool finisher, int enemyId, Vector3 position, Vector3 direction, DamageResult damage) =>
+        (Index, Finisher, EnemyId, Position, Direction, Damage) = (index, finisher, enemyId, position, direction, damage);
+}
 
 public readonly struct BladeCastStarted
 {

@@ -10,7 +10,8 @@ import numpy as np
 sys.path.insert(0, "Tools/B02")
 from refit import refit
 
-folder = Path("Builds/B04/Geometry")
+# B05 uses the same labelled skin, grips and measurement kernel.
+folder = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("Builds/B04/Geometry")
 d = json.loads(Path("Builds/B02/AuditB04/Dervish_Body.json").read_text())
 with (folder / "B.body").open("rb") as f:
     n, m = np.fromfile(f, "i", 2)
@@ -56,16 +57,19 @@ with (folder / "clearance.csv").open() as f:
     reader = csv.reader(f)
     header = next(reader)
     data = list(reader)
-assert len(data) == 21 * 96
+steps = int(sys.argv[2]) if len(sys.argv) > 2 else 96
+takes = int(sys.argv[3]) if len(sys.argv) > 3 else 21
+assert len(data) == takes * steps
+assert all(data[i][0] == data[i // steps * steps][0] for i in range(len(data)))
 mm = np.array([row[6:] for row in data], dtype=float) * 870
 assert np.isfinite(mm).all()
 keys = header[6:]
 with (folder / "minima.csv").open("w", newline="") as out:
     table = csv.writer(out)
     table.writerow(["study", "surfaces", "frame", "time", "mm"])
-    for first in range(0, len(data), 96):
+    for first in range(0, len(data), steps):
         for i, key in enumerate(keys):
-            j = first + mm[first:first + 96, i].argmin()
+            j = first + mm[first:first + steps, i].argmin()
             table.writerow([data[j][0], key, *data[j][1:3], mm[j, i]])
 for i, key in enumerate(keys):
     j = mm[:, i].argmin()

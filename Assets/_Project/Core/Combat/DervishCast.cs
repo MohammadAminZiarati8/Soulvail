@@ -11,7 +11,8 @@ namespace Soulvail.Core.Combat;
 /// <summary>One foreground gesture per Dervish. The motor, Glide and released waves keep ticking.</summary>
 internal sealed class DervishCast : IEffectHandler<Crosswind>, IEffectCastGuard<Crosswind>,
     IEffectHandler<CrosswindUpgrade>, IEffectHandler<FanOfBlades>, IEffectCastGuard<FanOfBlades>,
-    IEffectHandler<FanOfBladesUpgrade>, IEffectHandler<DancingBlades>, IEffectCastGuard<DancingBlades>
+    IEffectHandler<FanOfBladesUpgrade>, IEffectHandler<DancingBlades>, IEffectCastGuard<DancingBlades>,
+    IEffectHandler<ThousandCuts>, IEffectCastGuard<ThousandCuts>
 {
     private const float BladeWindow = 0.3125f;
     private const float EchoDelay = 0.15f;
@@ -46,11 +47,14 @@ internal sealed class DervishCast : IEffectHandler<Crosswind>, IEffectCastGuard<
     private Func<Vector3, Vector3, float, float?> _cover;
     private float _releaseAt;
 
-    internal DervishCast(PlayerCombat player, EnemyRegistry enemies, SimulatedClock clock, IDomainEvents events)
+    internal CutSequence Cuts { get; }
+
+    internal DervishCast(PlayerCombat player, EnemySystem enemies, SimulatedClock clock, IDomainEvents events)
     {
         _player = player;
-        _enemies = enemies;
-        _points = new EnemyPoint[enemies.Capacity];
+        _enemies = enemies.Registry;
+        Cuts = new CutSequence(player, enemies, events);
+        _points = new EnemyPoint[_enemies.Capacity];
         _clock = clock;
         _events = events;
     }
@@ -65,16 +69,19 @@ internal sealed class DervishCast : IEffectHandler<Crosswind>, IEffectCastGuard<
     internal void RefreshTargets(SkillRunner skills)
     {
         CombatBlackboard board = _player.Blackboard;
-        bool fan = false, crosswind = false;
+        bool fan = false, crosswind = false, cuts = false;
         for (int i = 0; i < skills.Count; i++)
         {
             var clauses = skills.SpecAt(i).Active.Trigger.Clauses;
             for (int j = 0; j < clauses.Count; j++)
             {
                 fan |= clauses[j].IsFanGroup;
-                crosswind |= clauses[j].IsGroupOrBoss && !clauses[j].IsFanGroup;
+                cuts |= clauses[j].IsCutGroup;
+                crosswind |= clauses[j].IsGroupOrBoss && !clauses[j].IsFanGroup && !clauses[j].IsCutGroup;
             }
         }
+        if (cuts)
+            TryPick(out _, out board.CutGroupSize, out board.HasEligibleCutBoss, cuts: true);
         if (crosswind)
             TryPick(out _, out board.WaveGroupSize, out board.HasEligibleWaveBoss);
         if (fan)
@@ -127,6 +134,17 @@ internal sealed class DervishCast : IEffectHandler<Crosswind>, IEffectCastGuard<
         _halfWidth.RemoveAll(source);
     }
 
+    public bool CanCast(ThousandCuts effect) =>
+        !IsCasting && !Cuts.Active && TryPick(out _, out _, out _, cuts: true);
+
+    public void Apply(ThousandCuts effect, object source)
+    {
+        if (!IsCasting && !Cuts.Active && TryPick(out var target, out _, out _, cuts: true))
+            Begin(BladeGesture.Cuts, Cuts.Count, target);
+    }
+
+    public void Remove(ThousandCuts effect, object source) { }
+
     public bool CanCast(FanOfBlades effect) =>
         !IsCasting && TryPick(out _, out _, out _, fan: true);
 
@@ -153,8 +171,9 @@ internal sealed class DervishCast : IEffectHandler<Crosswind>, IEffectCastGuard<
         _releaseAt = _clock.Now + duration;
         _player.Weapon.DelaySwing(duration);
         bool fan = gesture == BladeGesture.Fan;
+        float radius = gesture == BladeGesture.Cuts ? Cuts.Radius : fan ? 0f : _player.Dervish.Orbit.Radius;
         _events.Publish(new BladeCastStarted(gesture, duration, count, target,
-            fan ? FanStep : 2f * MathF.PI / count, fan ? 0f : _player.Dervish.Orbit.Radius));
+            fan ? FanStep : 2f * MathF.PI / count, radius));
     }
 
     public void Remove(FanOfBlades effect, object source) { }
@@ -225,6 +244,8 @@ internal sealed class DervishCast : IEffectHandler<Crosswind>, IEffectCastGuard<
     internal void Tick(Func<Vector3, Vector3, float, float?> cover)
     {
         _cover = cover;
+        if (Cuts.Active)
+            Cuts.Tick(_clock.Now, this);
         // Already committed. Translate with the caster but keep the first volley's bearing.
         if (_echoAt > 0f && _clock.Now >= _echoAt)
         {
@@ -236,6 +257,14 @@ internal sealed class DervishCast : IEffectHandler<Crosswind>, IEffectCastGuard<
 
         IsCasting = false;
         // Reacquire from the release snapshot. Losing every target consumes the accepted cast only.
+        if (_gesture == BladeGesture.Cuts)
+        {
+            bool ready = TryPick(out var centre, out _, out _, cuts: true);
+            _events.Publish(new BladeCastEnded(BladeGesture.Cuts, ready));
+            if (ready)
+                Cuts.Start(centre, _releaseAt, _clock.Now, this);
+            return;
+        }
         if (_gesture == BladeGesture.Summon)
         {
             bool nearby = Nearby(out var threat);
@@ -275,6 +304,9 @@ internal sealed class DervishCast : IEffectHandler<Crosswind>, IEffectCastGuard<
         _cover = null;
         _gesture = null;
         _echoAt = 0f;
+        Cuts.Clear();
+        _player.Blackboard.CutGroupSize = 0;
+        _player.Blackboard.HasEligibleCutBoss = false;
         _player.Blackboard.FanGroupSize = 0;
         _player.Blackboard.HasEligibleFanBoss = false;
         _player.Blackboard.WaveGroupSize = 0;
@@ -297,7 +329,10 @@ internal sealed class DervishCast : IEffectHandler<Crosswind>, IEffectCastGuard<
             || wall > MathF.Max(0f, Vector3.Distance(origin, point) - enemy.Spec.BodyRadius);
     }
 
-    private bool TryPick(out Vector3 target, out int groupSize, out bool hasBoss, bool fan = false)
+    internal bool CanCut(EnemyAgent enemy) => CanAct &&
+        Eligible(enemy, new AxeTargeting(_player.Weapon.Range.Value), out _, straight: true);
+
+    private bool TryPick(out Vector3 target, out int groupSize, out bool hasBoss, bool fan = false, bool cuts = false)
     {
         target = default;
         groupSize = 0;
@@ -312,7 +347,7 @@ internal sealed class DervishCast : IEffectHandler<Crosswind>, IEffectCastGuard<
         float nearest = float.PositiveInfinity;
         foreach (EnemyAgent enemy in _enemies.Alive)
         {
-            if (!Eligible(enemy, reach, out Vector3 point, fan))
+            if (!Eligible(enemy, reach, out Vector3 point, fan || cuts))
                 continue;
 
             bool boss = enemy.Spec.Behaviour == EnemyBehaviourKind.Boss;
@@ -330,7 +365,7 @@ internal sealed class DervishCast : IEffectHandler<Crosswind>, IEffectCastGuard<
             }
         }
 
-        if (!DensestPoint.TryPick(_points.AsSpan(0, count), origin, reach.Reach, _groupRadius.Value,
+        if (!DensestPoint.TryPick(_points.AsSpan(0, count), origin, reach.Reach, cuts ? Cuts.Radius : _groupRadius.Value,
             out Vector3 group, out groupSize))
             return false;
         if (!hasBoss)

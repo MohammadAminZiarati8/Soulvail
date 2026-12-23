@@ -38,14 +38,14 @@ public sealed class CrescentDanceTests
     public static (RunSession Run, WorldSnapshot World, RecordingEvents Events) Start(
         Vector3[] positions, float rate = 2f, float speed = 16f, float hp = 10000f, float acquire = 12f,
         bool silent = false, int stages = 0, RecordingIntents intents = null, MovementSkillSpec skill = null,
-        CharacterSpec hero = null, bool light = false)
+        CharacterSpec hero = null, bool light = false, EnemySpec body = null)
     {
         var mode = new ModeSpec(Mode, new LocKey("mode.name"), 1, stages == 0, stages,
             Scalings.Design(), Scalings.Xp(), stages == 0 ? Array.Empty<RosterEntry>() : new[] { new RosterEntry(Enemy, 1) },
             new[] { new ArenaEntry(new ContentId("arena.test")) }, hasFreePick: true, hasSanctum: false,
             scriptedStages: stages == 0 ? null : new[] { new ScriptedStage(1, new[] { new ScriptedSpawn(1, Enemy, 1) }) });
         hero ??= Character(rate, speed, acquire, skill);
-        var catalog = new ContentCatalog(new[] { hero }, new[] { Body(hp, light) }, new[] { mode });
+        var catalog = new ContentCatalog(new[] { hero }, new[] { body ?? Body(hp, light) }, new[] { mode });
         var log = new RecordingEvents();
         IDomainEvents events = silent ? new SilentEvents() : log;
         var random = new FixedRandom(1, new float[1024]);

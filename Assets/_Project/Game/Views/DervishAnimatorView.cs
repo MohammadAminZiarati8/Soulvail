@@ -71,6 +71,8 @@ namespace Soulvail.Game.Views
         private IDisposable _bladeCast;
         private IDisposable _bladeEnd;
         private BladeGesture? _gesture;
+        private const float CutsRelease = 19f / 25f;
+        private readonly int _cuts = Animator.StringToHash(CastLayer + ".Thousand Cuts");
         private readonly int _summon = Animator.StringToHash(CastLayer + ".Dancing Blades");
         private readonly int _cross = Animator.StringToHash(CastLayer + ".Crosswind");
         private IDisposable _ring;
@@ -321,7 +323,7 @@ namespace Soulvail.Game.Views
             _casting = true;
             _cut = false;
             _castWeight = 0f;
-            _animator.Play(gesture == BladeGesture.Summon ? _summon : _cross, _crosswind, 0f);
+            _animator.Play(gesture == BladeGesture.Cuts ? _cuts : gesture == BladeGesture.Summon ? _summon : _cross, _crosswind, 0f);
         }
 
         private void EndCast(bool released)
@@ -336,6 +338,8 @@ namespace Soulvail.Game.Views
 
         private float CastPose(float t)
         {
+            if (_gesture == BladeGesture.Cuts)
+                return CutsRelease * t;
             // Summon gathers low then unfurls to the lifted, open wrists of Trance Opening.
             // Sample backwards on the masked cast clock, independent of the interrupted Twin.
             if (_gesture == BladeGesture.Summon)
@@ -362,7 +366,7 @@ namespace Soulvail.Game.Views
                 float recovery = Mathf.Clamp01((_session.State.Time - _castEndedAt) / _castRecovery);
                 if (_cut)
                     _animator.SetFloat(_castTime, _gesture == BladeGesture.Summon
-                        ? Mathf.Lerp(0.13f, 0f, recovery) : Mathf.Lerp(CastRelease, 1f, recovery));
+                        ? Mathf.Lerp(0.13f, 0f, recovery) : Mathf.Lerp(_gesture == BladeGesture.Cuts ? CutsRelease : CastRelease, 1f, recovery));
                 _castWeight = 1f - recovery;
             }
             // A lost target unwinds the preparation. Always yield to the

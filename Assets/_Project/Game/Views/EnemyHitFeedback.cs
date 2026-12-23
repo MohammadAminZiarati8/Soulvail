@@ -427,11 +427,18 @@ namespace Soulvail.Game.Views
             _flashRemaining -= dt;
 
             if (_flashRemaining <= 0f)
-            {
-                _flashRemaining = 0f;
-                SetColour(BodyColour());
-                SetEmission(TelegraphGlow());
-            }
+                EndFlash();
+        }
+
+        // Rapid follow-up hits can supply their own cue. Restore the live warning
+        // immediately, using the same colours as the normal end of a flash.
+        internal void EndFlash()
+        {
+            if (_dissolving)
+                return;
+            _flashRemaining = 0f;
+            SetColour(BodyColour());
+            SetEmission(TelegraphGlow());
         }
 
         private void OnDamaged(EnemyDamaged evt)

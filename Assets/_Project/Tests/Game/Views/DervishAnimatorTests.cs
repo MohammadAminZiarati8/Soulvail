@@ -57,7 +57,12 @@ public sealed class DervishAnimatorTests
             Assert.That(layer.iKPass, Is.False);
             Assert.That(layer.stateMachine.defaultState.iKOnFeet, Is.False);
         }
-        Assert.That(controller.animationClips.Distinct().Count(), Is.EqualTo(30));
+        var cuts = controller.layers.Single(l => l.name == DervishAnimatorView.CastLayer)
+            .stateMachine.states.Single(s => s.state.name == "Thousand Cuts").state;
+        Assert.That(cuts.motion, Is.EqualTo(AssetDatabase.LoadAssetAtPath<AnimationClip>(
+            "Assets/_Project/Animation/Clips/A_ThousandCuts.fbx")));
+        Assert.That(cuts.motion.name, Is.EqualTo("Thousand Cuts"));
+        Assert.That(controller.animationClips.Distinct().Count(), Is.EqualTo(31));
         Assert.That(controller.layers.Length, Is.EqualTo(7));
         Assert.That(controller.layers[3].avatarMask.name, Is.EqualTo("AM_DervishStrike"));
         Assert.That(controller.layers[5].avatarMask.name, Is.EqualTo("AM_DervishFlinch"));
@@ -95,6 +100,7 @@ public sealed class DervishAnimatorTests
                 "Flinch" => 15,
                 "Death" => 108,
                 "Crosswind" => 30,
+                "Thousand Cuts" => 25,
                 "Peaceful Idle" => 192,
                 "Combat Idle" => 144,
                 _ when clip.name.Contains("Glide") => 30,
@@ -103,10 +109,24 @@ public sealed class DervishAnimatorTests
             };
             Assert.That(clip.length * 60, Is.EqualTo(frames).Within(0.001f));
             Assert.That(clip.frameRate, Is.EqualTo(60));
-            if (!clip.name.Contains("Glide") && clip.name != "Flinch" && clip.name != "Death")
+            if (clip == cuts.motion)
+            {
+                var curves = AnimationUtility.GetCurveBindings(clip);
+                TestContext.WriteLine($"Thousand Cuts bindings={curves.Length}");
+                var mask = cast.avatarMask;
+                for (int i = 0; i < mask.transformCount; i++)
+                {
+                    if (!mask.GetTransformActive(i))
+                        continue;
+                    string path = mask.GetTransformPath(i);
+                    Assert.That(curves.Count(c => c.path == path && c.propertyName.StartsWith("m_LocalRotation.")),
+                        Is.EqualTo(4), path);
+                }
+            }
+            else if (!clip.name.Contains("Glide") && clip.name != "Flinch" && clip.name != "Death")
                 Assert.That(AnimationUtility.GetCurveBindings(clip).Length, Is.EqualTo(401));
             Assert.That(clip.events, Is.Empty, clip.name);
-            bool oneShot = singles.Any(a => a.motion == clip) || tree.children.Any(c => c.motion == clip);
+            bool oneShot = clip == cuts.motion || singles.Any(a => a.motion == clip) || tree.children.Any(c => c.motion == clip);
             Assert.That(clip.isLooping, Is.EqualTo(!oneShot), clip.name);
             foreach (string path in AnimationUtility.GetCurveBindings(clip).Select(b => b.path).Distinct())
             {
@@ -399,19 +419,24 @@ public sealed class DervishAnimatorTests
         }
     }
 
-    [TestCase(true, 1)]
-    [TestCase(true, 2)]
-    [TestCase(true, 3)]
-    [TestCase(true, 4)]
-    [TestCase(false, 1)]
-    [TestCase(false, 2)]
-    [TestCase(false, 3)]
-    public void BladeActions_PreserveSupportAtAllHeadings(bool fan, int rank)
+    [TestCase(BladeGesture.Fan, 1)]
+    [TestCase(BladeGesture.Fan, 2)]
+    [TestCase(BladeGesture.Fan, 3)]
+    [TestCase(BladeGesture.Fan, 4)]
+    [TestCase(BladeGesture.Summon, 1)]
+    [TestCase(BladeGesture.Summon, 2)]
+    [TestCase(BladeGesture.Summon, 3)]
+    [TestCase(BladeGesture.Cuts, 1)]
+    [TestCase(BladeGesture.Cuts, 2)]
+    [TestCase(BladeGesture.Cuts, 3)]
+    public void BladeActions_PreserveSupportAtAllHeadings(BladeGesture gesture, int rank)
     {
+        bool fan = gesture == BladeGesture.Fan;
+        bool cuts = gesture == BladeGesture.Cuts;
         _view.GetComponent<PathLookView>().Apply(AssetDatabase.LoadAssetAtPath<Soulvail.Game.Authoring.PathLook>(
             "Assets/_Project/Data/Paths/BladedancerLook.asset"), false);
         int layer = _animator.GetLayerIndex(DervishAnimatorView.CastLayer);
-        _animator.Play(fan ? "Crosswind.Crosswind" : "Crosswind.Dancing Blades", layer);
+        _animator.Play(cuts ? "Crosswind.Thousand Cuts" : fan ? "Crosswind.Crosswind" : "Crosswind.Dancing Blades", layer);
         _animator.SetLayerWeight(layer, 1f);
         var feet = new[] { Bone("foot.l"), Bone("foot.r") };
         float drift = 0f, trackError = 0f;
@@ -421,7 +446,7 @@ public sealed class DervishAnimatorTests
             Move(direction * speed, Vector3.forward);
             _player.transform.position = Vector3.zero;
             float t = sample++ % 38 / 37f;
-            _animator.SetFloat("Crosswind Time", fan ? 22f / 30f * t : Mathf.SmoothStep(0.54f, 0.13f, t));
+            _animator.SetFloat("Crosswind Time", cuts ? 19f / 25f * t : fan ? 22f / 30f * t : Mathf.SmoothStep(0.54f, 0.13f, t));
             Advance(dt);
         }
 
@@ -459,7 +484,7 @@ public sealed class DervishAnimatorTests
         }
         for (int i = 0; i < 60; i++)
             Step(Quaternion.Euler(0, i * 12f, 0) * Vector3.forward, Speed, 1f / 60f);
-        TestContext.WriteLine($"fan={fan} rank={rank} drift={drift:R} trackError={trackError:R}");
+        TestContext.WriteLine($"gesture={gesture} rank={rank} drift={drift:R} trackError={trackError:R}");
         Assert.That(drift, Is.LessThan(0.006f));
         Assert.That(trackError, Is.LessThan(0.003f));
     }

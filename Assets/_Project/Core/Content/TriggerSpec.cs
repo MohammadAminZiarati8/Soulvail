@@ -138,22 +138,26 @@ public readonly struct TriggerClause
     public BondTrigger Bond { get; }
     internal LocKey BondText { get; }
     public bool IsGroupOrBoss { get; }
+    internal bool IsCutGroup { get; }
     internal bool IsFanGroup { get; }
 
     /// <summary>One condition, so an optional second clause still applies to both alternatives.</summary>
-    public static TriggerClause GroupOrBoss(float minimum, bool fan = false)
+    public static TriggerClause GroupOrBoss(float minimum, bool fan = false, bool cuts = false)
     {
         if (!(minimum >= 2f && minimum < int.MaxValue) || minimum != MathF.Truncate(minimum))
         {
             throw new ArgumentOutOfRangeException(nameof(minimum), "A group needs at least two whole targets.");
         }
-        return new TriggerClause((int)minimum, fan);
+        if (fan && cuts)
+            throw new ArgumentException("Choose a single blade pattern.");
+        return new TriggerClause((int)minimum, fan, cuts);
     }
 
-    private TriggerClause(int minimum, bool fan) : this()
+    private TriggerClause(int minimum, bool fan, bool cuts) : this()
     {
         IsGroupOrBoss = true;
         IsFanGroup = fan;
+        IsCutGroup = cuts;
         Comparison = TriggerComparison.AtLeast;
         Threshold = minimum;
     }
@@ -268,6 +272,8 @@ public readonly struct TriggerClause
 
         if (IsGroupOrBoss)
         {
+            if (IsCutGroup)
+                return blackboard.HasEligibleCutBoss || blackboard.CutGroupSize >= Threshold;
             if (IsFanGroup)
                 return blackboard.HasEligibleFanBoss || blackboard.FanGroupSize >= Threshold;
             return blackboard.HasEligibleWaveBoss || blackboard.WaveGroupSize >= Threshold;

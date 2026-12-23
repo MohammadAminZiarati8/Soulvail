@@ -214,15 +214,20 @@ public sealed class DervishMotionTests
     }
 
 #if UNITY_EDITOR
-    [TestCase(true, 1)]
-    [TestCase(true, 2)]
-    [TestCase(true, 3)]
-    [TestCase(true, 4)]
-    [TestCase(false, 1)]
-    [TestCase(false, 2)]
-    [TestCase(false, 3)]
-    public void BladeTiming_PreservesReleasesThroughRateChangesAndGlide(bool fan, int rank)
+    [TestCase(BladeGesture.Fan, 1)]
+    [TestCase(BladeGesture.Fan, 2)]
+    [TestCase(BladeGesture.Fan, 3)]
+    [TestCase(BladeGesture.Fan, 4)]
+    [TestCase(BladeGesture.Summon, 1)]
+    [TestCase(BladeGesture.Summon, 2)]
+    [TestCase(BladeGesture.Summon, 3)]
+    [TestCase(BladeGesture.Cuts, 1)]
+    [TestCase(BladeGesture.Cuts, 2)]
+    [TestCase(BladeGesture.Cuts, 3)]
+    public void BladeTiming_PreservesReleasesThroughRateChangesAndGlide(BladeGesture gesture, int rank)
     {
+        bool fan = gesture == BladeGesture.Fan;
+        bool cuts = gesture == BladeGesture.Cuts;
         _view.GetComponent<PathLookView>().Apply(UnityEditor.AssetDatabase.LoadAssetAtPath<PathLook>(
             "Assets/_Project/Data/Paths/BladedancerLook.asset"), false);
         var game = new AxeMasterCampaignDriver();
@@ -230,8 +235,8 @@ public sealed class DervishMotionTests
         target.Health.MaxHp.Base = 100000;
         target.Health.Heal(100000);
         for (int i = 2; i <= rank; i++)
-            _effects.Apply(fan ? new FanOfBladesUpgrade(i) : new DancingBladesUpgrade(i), new object());
-        IEffect skill = fan ? new FanOfBlades() : new DancingBlades();
+            _effects.Apply(cuts ? new ThousandCutsUpgrade(i) : fan ? new FanOfBladesUpgrade(i) : new DancingBladesUpgrade(i), new object());
+        IEffect skill = cuts ? new ThousandCuts() : fan ? new FanOfBlades() : new DancingBlades();
         int layer = _animator.GetLayerIndex(DervishAnimatorView.CastLayer);
         int releases = 0, projectiles = 0, dropped = 0, mixed = 0;
         float start = 0f, duration = 0f;
@@ -295,12 +300,12 @@ public sealed class DervishMotionTests
                 }
                 Assert.That(releases, Is.EqualTo(++scenario));
                 Assert.That(_run.State.Time - start, Is.EqualTo(duration).Within(dt + 0.0001f));
-                Assert.That(_animator.GetFloat("Crosswind Time"), Is.EqualTo(fan ? 22f / 30f : 0.13f).Within(0.001f));
+                Assert.That(_animator.GetFloat("Crosswind Time"), Is.EqualTo(cuts ? 19f / 25f : fan ? 22f / 30f : 0.13f).Within(0.001f));
                 if (_shots.Count > shots)
                     mixed++;
                 else
                     Assert.That(_animator.GetLayerWeight(layer), Is.EqualTo(1f));
-                Assert.That(_run.State.Orbit.Count, Is.EqualTo(fan ? 0 : rank == 1 ? 3 : 5));
+                Assert.That(_run.State.Orbit.Count, Is.EqualTo(fan || cuts ? 0 : rank == 1 ? 3 : 5));
                 for (int i = 0; i < Mathf.CeilToInt(0.85f / dt); i++)
                     Frame(dt);
                 Assert.That(_shots.Count, Is.GreaterThan(shots));
@@ -321,7 +326,7 @@ public sealed class DervishMotionTests
         Assert.That(_animator.GetLayerWeight(layer), Is.Zero);
         _hub.Publish(new StageCleared(1, V3.Zero, default));
         Assert.That(_animator.GetLayerWeight(_layer), Is.Zero);
-        TestContext.WriteLine($"fan={fan} rank={rank} casts={releases} sameFrame={mixed} primary={_shots.Count} flights={projectiles}");
+        TestContext.WriteLine($"gesture={gesture} rank={rank} casts={releases} sameFrame={mixed} primary={_shots.Count} flights={projectiles}");
     }
 #endif
 

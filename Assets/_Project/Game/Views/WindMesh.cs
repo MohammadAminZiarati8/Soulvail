@@ -55,6 +55,17 @@ internal sealed class WindMesh
         Vertex(point + back * 2.45f, Color.white, 0f, 6, join);
     }
 
+    // A dark teal lip keeps the intersecting edges legible over white hit flashes.
+    internal void CutEdge(Vector3 point, Vector3 back, float alpha, bool join)
+    {
+        Vertex(point - back * 0.26f, new Color(0.01f, 0.12f, 0.19f), alpha * 0.9f, 6, false);
+        Vertex(point, Palette.Player, alpha, 6, join);
+        Vertex(point + back * 0.28f, Color.white, alpha, 6, join);
+        Vertex(point + back * 0.64f, Color.white, alpha, 6, join);
+        Vertex(point + back, Palette.Player, alpha, 6, join);
+        Vertex(point + back * 2.1f, Palette.Player, 0f, 6, join);
+    }
+
     internal void Thread(Vector3 point, Vector3 tangent, float width, float alpha, bool join)
     {
         Vector3 side = Vector3.Cross(tangent, Eye).normalized * width;

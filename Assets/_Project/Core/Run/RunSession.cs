@@ -661,8 +661,10 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         if (combat.Dervish != null)
         {
             combat.Dervish.InPassage = plan is not null;
-            var cast = new DervishCast(combat, enemies.Registry, _clock, _events);
+            var cast = new DervishCast(combat, enemies, _clock, _events);
             combat.Dervish.Cast = cast;
+            effects.Register<ThousandCuts>(cast);
+            effects.Register<ThousandCutsUpgrade>(cast.Cuts);
             effects.Register<FanOfBlades>(cast);
             effects.Register<FanOfBladesUpgrade>(cast);
             effects.Register<DancingBlades>(cast);

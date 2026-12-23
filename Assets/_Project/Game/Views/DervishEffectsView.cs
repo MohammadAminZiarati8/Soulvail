@@ -15,6 +15,7 @@ namespace Soulvail.Game.Views
         [SerializeField] private MeshFilter _filter;
         [SerializeField] private Material _pearl;
         private readonly List<IDisposable> _subscriptions = new();
+        private readonly BladeCutViews _cuts = new();
         private readonly WindBursts _bursts = new();
         private readonly WindBarrierView _barrier = new();
         private WindContacts _contacts;
@@ -97,6 +98,13 @@ namespace Soulvail.Game.Views
             {
                 _charging = default;
                 _meeting = float.NegativeInfinity;
+            }));
+            _subscriptions.Add(hub.Subscribe<BladeCut>(e =>
+            {
+                // A fresh white flash every 75 ms would hide the victim for the entire flurry.
+                if (e.Index > 0 && !e.Finisher && !e.Damage.Killed && enemies.TryGet(e.EnemyId, out var view))
+                    view.Feedback?.EndFlash();
+                _cuts.Emit(e, Now);
             }));
             _subscriptions.Add(hub.Subscribe<OrbitHit>(e =>
                 _bursts.Emit(Kind.Slash, e.Position.ToUnity() + Vector3.up * CrescentWaveViews.Height, Now)));
@@ -197,6 +205,7 @@ namespace Soulvail.Game.Views
             }
             _takeoff = _landing = _pulse = _flow = _meeting = _last = float.NegativeInfinity;
             _charging = default;
+            _cuts.Clear();
             _bursts.Clear();
             _barrier.Clear();
             _contacts.Clear();
@@ -285,6 +294,7 @@ namespace Soulvail.Game.Views
             float light = Mathf.Max(Mathf.Max(glint, meeting), 0.84f * trance);
             _left.Draw(_wind, now, state.IsGliding, trance, light);
             _right.Draw(_wind, now, state.IsGliding, trance, light);
+            _cuts.Draw(_wind, now);
             _barrier.Draw(_wind, Feet, _wind.Eye, now);
             _bursts.Draw(_wind, now);
         }
@@ -292,6 +302,17 @@ namespace Soulvail.Game.Views
         private void Charge(float now)
         {
             float t = Mathf.Clamp01((now - _chargeAt) / _charging.Duration);
+            if (_charging.Gesture == BladeGesture.Cuts)
+            {
+                Vector3 centre = _charging.Target.ToUnity() + Vector3.up * CrescentWaveViews.Height;
+                for (int i = 0; i < 4; i++)
+                {
+                    float angle = Mathf.PI * 0.5f * i + t * 1.9f;
+                    Vector3 ray = new(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                    _wind.Streak(centre + ray * (1.55f - t), ray * 0.34f, 0.054f, t);
+                }
+                return;
+            }
             bool summon = _charging.Gesture == BladeGesture.Summon;
             Vector3 line = _charging.Target.ToUnity() - Feet;
             line.y = 0f;

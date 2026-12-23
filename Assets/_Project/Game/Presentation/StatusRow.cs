@@ -14,7 +14,7 @@ namespace Soulvail.Game.Presentation
 {
     /// <summary>
     /// The player's statuses under the HP bar (MK-05): a rimmed icon each, a radial sweep when timed,
-    /// a count on the icon and, for Axe Master, remaining seconds underneath.
+    /// a count on the icon and a countdown to the next stack loss or expiry.
     /// </summary>
     public sealed class StatusRow : MonoBehaviour
     {
@@ -30,6 +30,7 @@ namespace Soulvail.Game.Presentation
 
         private readonly Image[] _rims = new Image[StatusBoard.Capacity];
         private readonly Image[] _iconImages = new Image[StatusBoard.Capacity];
+        private readonly Image[] _stackBacks = new Image[StatusBoard.Capacity];
         private readonly Image[] _sweeps = new Image[StatusBoard.Capacity];
         private readonly TMP_Text[] _stacks = new TMP_Text[StatusBoard.Capacity];
         private readonly TMP_Text[] _timers = new TMP_Text[StatusBoard.Capacity];
@@ -38,6 +39,8 @@ namespace Soulvail.Game.Presentation
         private readonly int[] _shownTenths = new int[StatusBoard.Capacity];
         private readonly ContentId _poisonId = new("status.poisoned");
         private readonly ContentId _rhythmId = new(BattleRhythm.StatusKey);
+        private readonly ContentId _perfectId = new("status.perfect-rhythm");
+        private string _perfectTime;
         private readonly ContentId _stormId = new(AxeStormHandler.StatusKey);
         private string _rhythmCount = "{0}";
         private string _rhythmTime = "{1:0.0}";
@@ -65,6 +68,7 @@ namespace Soulvail.Game.Presentation
                 _rhythmCount = rhythm.Substring(0, timer).TrimEnd();
                 _rhythmTime = rhythm.Substring(timer);
             }
+            _perfectTime = localizer.Get(new LocKey("ui.hud.perfect-rhythm"));
             _stormTime = localizer.Get(new LocKey("ui.hud.axe-storm"));
             EnsureBuilt();
         }
@@ -117,6 +121,7 @@ namespace Soulvail.Game.Presentation
             {
                 _shownIds[index] = entry.Id;
                 SetIcon(index, entry.Id);
+                _stackBacks[index].enabled = entry.Id == _perfectId;
                 _rims[index].gameObject.SetActive(true);
             }
             _rims[index].color = entry.IsBuff ? BuffRim : DebuffRim;
@@ -125,9 +130,10 @@ namespace Soulvail.Game.Presentation
             _sweeps[index].enabled = timed;
             _sweeps[index].fillAmount = timed ? entry.Fraction : 0f;
 
+            bool perfect = entry.Id == _perfectId;
             bool rhythm = entry.Id == _rhythmId;
             bool storm = entry.Id == _stormId;
-            int stacks = rhythm || (!storm && entry.Stacks > 1) ? entry.Stacks : 0;
+            int stacks = perfect || rhythm || (!storm && entry.Stacks > 1) ? entry.Stacks : 0;
             if (changed || _shownStacks[index] != stacks)
             {
                 _shownStacks[index] = stacks;
@@ -135,7 +141,7 @@ namespace Soulvail.Game.Presentation
             }
 
             // Round up so the last fraction of a tenth never reads zero before expiry.
-            int tenths = timed && (rhythm || storm)
+            int tenths = timed && (perfect || rhythm || storm)
                 ? Mathf.CeilToInt(entry.Remaining * 10f) : 0;
             if (changed || _shownTenths[index] != tenths)
             {
@@ -143,7 +149,7 @@ namespace Soulvail.Game.Presentation
                 if (rhythm)
                     SetNumber(_timers[index], tenths > 0, _rhythmTime, stacks, tenths / 10f);
                 else
-                    SetNumber(_timers[index], tenths > 0, _stormTime, tenths / 10f);
+                    SetNumber(_timers[index], tenths > 0, perfect ? _perfectTime : _stormTime, tenths / 10f);
             }
         }
 
@@ -286,6 +292,14 @@ namespace Soulvail.Game.Presentation
                 _sweeps[i].enabled = false;
                 _sweeps[i].fillAmount = 0f;
 
+                // Keep even the first stack legible over the bright cyan rim and moving sweep.
+                _stackBacks[i] = NewImage("StackBacking", _rims[i].transform);
+                _stackBacks[i].color = Palette.Ink;
+                _stackBacks[i].enabled = false;
+                var backing = _stackBacks[i].rectTransform;
+                backing.anchorMin = new Vector2(0.58f, 0f);
+                backing.anchorMax = new Vector2(1f, 0.6f);
+                backing.offsetMin = backing.offsetMax = Vector2.zero;
                 _stacks[i] = NewNumber("Stacks", _rims[i].transform, reference);
                 _stacks[i].alignment = TextAlignmentOptions.BottomRight;
                 _stacks[i].fontStyle = FontStyles.Bold;

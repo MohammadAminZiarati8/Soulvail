@@ -265,22 +265,21 @@ namespace Soulvail.Game.Presentation
                     "its Skills Presenter field.");
             }
 
-            // The three static labels, once, here (M3-14c rule 3) — unlike the empty line, which
-            // Draw writes because *whether it is shown* is a function of run state. **Two of the
-            // three sit under _prompt, which is inactive until CC §6.2's question is asked**, and
-            // writing TMP_Text.text on a component whose GameObject is inactive is honoured on
-            // activation. That is Traps §1's family — an API that takes a value has not agreed to
-            // honour it — so SkillsPresenterTests asserts it in the only state the player sees:
-            // after the prompt is up.
-            Write(_closeLabel, CloseKey);
-            Write(_promptCancelLabel, CancelKey);
-            Write(_slotsFullLabel, SlotsFullKey);
+            WriteLabels();
 
             // Down whatever the prefab was left dressed as, so a screen someone was editing cannot
             // ship covering the arena — HudPresenter's argument, for the fourth screen.
             _rowTemplate.gameObject.SetActive(false);
 
             HideScreen();
+        }
+
+        // A locale change between visits must also reach the hidden manual-slot prompt.
+        private void WriteLabels()
+        {
+            Write(_closeLabel, CloseKey);
+            Write(_promptCancelLabel, CancelKey);
+            Write(_slotsFullLabel, SlotsFullKey);
         }
 
         /// <remarks>
@@ -329,6 +328,7 @@ namespace Soulvail.Game.Presentation
 
             if (!IsOpen)
             {
+                WriteLabels();
                 _onClosed = onClosed;
                 ResetScroll(_scroll);
             }
@@ -496,24 +496,18 @@ namespace Soulvail.Game.Presentation
         // Keep the root as the toggle and cooldown identity at every rank.
         private string SkillRank(RunState state, ContentId id)
         {
+            SkillBranchSpec ranks;
             if (_catalog.TryGetTreeFor(state.CharacterId, out var tree) && tree.HasRankedRoots()
                 && tree.TryLocate(id, out int root, out _))
-            {
-                var baseSkill = tree.Branches[root];
-                return _localizer.Format(new LocKey("ui.tree.path.rank"), baseSkill.RanksTaken(state), baseSkill.TierCount);
-            }
-
-            if (state.PathId == default || !_catalog.TryGetPath(state.PathId, out var path)
-                || !path.TryLocate(id, out int index, out _)
-                || _catalog.Skill(id).Active.Trigger.Clauses[0].Bond == BondTrigger.None)
+                ranks = tree.Branches[root];
+            else if (state.PathId != default && _catalog.TryGetPath(state.PathId, out var path)
+                && path.TryLocate(id, out int index, out _)
+                && (tree?.HasRankedRoots() == true || _catalog.Skill(id).Active.Trigger.Clauses[0].Bond != BondTrigger.None))
+                ranks = path.Skills[index].Ranks;
+            else
                 return null;
 
-            var ranks = path.Skills[index].Ranks;
-            int rank = 0;
-            foreach (var taken in state.TakenNodeIds)
-                if (path.TryLocate(taken, out int branch, out int tier) && branch == index)
-                    rank = Math.Max(rank, tier);
-            return _localizer.Format(new LocKey("ui.tree.path.rank"), rank, ranks.TierCount);
+            return _localizer.Format(new LocKey("ui.tree.path.rank"), ranks.RanksTaken(state), ranks.TierCount);
         }
 
         /// <summary>
@@ -909,7 +903,8 @@ namespace Soulvail.Game.Presentation
             var canvas = GetComponentInParent<Canvas>();
             float scale = canvas != null && canvas.scaleFactor > 0f ? canvas.scaleFactor : 1f;
 
-            return StickShaper.PixelsPerDp(Screen.dpi) / scale;
+            Vector2 size = _scroll != null && _scroll.transform.parent is RectTransform area ? area.rect.size : default;
+            return HudLayout.SkillPixelsPerDp(Screen.dpi, size * scale) / scale;
         }
 
         /// <remarks>

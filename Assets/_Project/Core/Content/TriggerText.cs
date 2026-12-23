@@ -70,7 +70,9 @@ public enum TriggerUnit
 public static class TriggerText
 {
     public static LocKey KeyFor(TriggerClause clause) => clause.IsGroupOrBoss
-        ? new LocKey("trigger.groupOrBoss")
+        ? clause.IsFanGroup ? new LocKey("trigger.fanOrBoss")
+            : clause.IsCutGroup ? new LocKey("trigger.cutsOrBoss")
+            : new LocKey("trigger.groupOrBoss")
         : clause.Bond == BondTrigger.None ? KeyFor(clause.Field, clause.Comparison) : clause.BondText;
 
     public static TriggerUnit UnitOf(TriggerClause clause) => !clause.IsGroupOrBoss && clause.Bond == BondTrigger.None

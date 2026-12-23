@@ -245,7 +245,7 @@ public sealed class BondG5Tests
         }
     }
 
-    internal static void Capture(SkillArc arc, string name, RunState state, bool sequence = false)
+    internal static void Capture(SkillArc arc, string name, RunState state, bool sequence = false, System.Action beforeRender = null)
     {
         string path = System.Environment.GetEnvironmentVariable("SOULVAIL_CAPTURE");
         if (string.IsNullOrEmpty(path))
@@ -272,6 +272,7 @@ public sealed class BondG5Tests
                 canvas.planeDistance = camera.nearClipPlane + 1;
                 Canvas.ForceUpdateCanvases();
                 arc.Refresh();
+                beforeRender?.Invoke();
                 Canvas.ForceUpdateCanvases();
                 camera.Render();
                 RenderTexture.active = target;

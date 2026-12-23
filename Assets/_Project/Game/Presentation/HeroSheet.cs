@@ -39,7 +39,7 @@ public sealed class HeroSheet
         bool hasAttack,
         Entry space,
         bool hasSpace,
-        Branch[] branches)
+        Branch[] branches, PathSpec path = null)
     {
         DescriptionKey = descriptionKey;
         _stats = stats;
@@ -48,6 +48,7 @@ public sealed class HeroSheet
         Space = space;
         HasSpace = hasSpace;
         _branches = branches;
+        Path = path;
     }
 
     /// <summary><see cref="CharacterSpec.DescriptionKey"/>.</summary>
@@ -55,6 +56,16 @@ public sealed class HeroSheet
 
     /// <summary>Always five, in the order of rule 2: health, damage, attacks per second, range, speed.</summary>
     public IReadOnlyList<Stat> Stats => _stats;
+
+    internal PathSpec Path { get; }
+
+    internal static HeroSheet ForPath(PathSpec path, ContentCatalog catalog, SkillIconBook icons)
+    {
+        var branches = new Branch[path.Skills.Count];
+        for (int i = 0; i < branches.Length; i++)
+            branches[i] = BuildBranch(path.Skills[i].Ranks, catalog, icons);
+        return new HeroSheet(path.DescriptionKey, Array.Empty<Stat>(), default, false, default, false, branches, path);
+    }
 
     public bool HasAttack { get; }
 
@@ -126,35 +137,35 @@ public sealed class HeroSheet
         var branches = new Branch[tree.Branches.Count];
 
         for (int b = 0; b < branches.Length; b++)
+            branches[b] = BuildBranch(tree.Branches[b], catalog, icons);
+        return branches;
+    }
+
+    private static Branch BuildBranch(SkillBranchSpec branch, ContentCatalog catalog, SkillIconBook icons)
+    {
+        // A node with no icon of its own wears its branch's first, so a rank is never blank
+        // beside its siblings.
+        Sprite first = icons?.For(branch.Tier(1)[0]);
+        var ranks = new List<Entry>(branch.NodeCount);
+
+        for (int tier = 1; tier <= branch.TierCount; tier++)
         {
-            SkillBranchSpec branch = tree.Branches[b];
+            IReadOnlyList<ContentId> nodes = branch.Tier(tier);
 
-            // A node with no icon of its own wears its branch's first, so a rank is never blank
-            // beside its siblings.
-            Sprite first = icons?.For(branch.Tier(1)[0]);
-            var ranks = new List<Entry>(branch.NodeCount);
-
-            for (int tier = 1; tier <= branch.TierCount; tier++)
+            for (int n = 0; n < nodes.Count; n++)
             {
-                IReadOnlyList<ContentId> nodes = branch.Tier(tier);
-
-                for (int n = 0; n < nodes.Count; n++)
+                if (!catalog.TryGetSkill(nodes[n], out SkillSpec skill))
                 {
-                    if (!catalog.TryGetSkill(nodes[n], out SkillSpec skill))
-                    {
-                        continue;
-                    }
-
-                    Sprite icon = icons?.For(nodes[n]);
-
-                    ranks.Add(new Entry(icon != null ? icon : first, skill.NameKey, skill.DescriptionKey, tier));
+                    continue;
                 }
-            }
 
-            branches[b] = new Branch(branch.NameKey, ranks.ToArray());
+                Sprite icon = icons?.For(nodes[n]);
+
+                ranks.Add(new Entry(icon != null ? icon : first, skill.NameKey, skill.DescriptionKey, tier));
+            }
         }
 
-        return branches;
+        return new Branch(branch.NameKey, ranks.ToArray());
     }
 
     /// <summary>One base number: a label, the format that draws it and the value.</summary>

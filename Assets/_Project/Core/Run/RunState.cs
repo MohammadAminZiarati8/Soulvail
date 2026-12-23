@@ -197,7 +197,11 @@ public sealed class RunState
     public bool StatusRefused => Status.HasRefused;
 
     /// <summary>Status <paramref name="index"/>: debuffs first, then buffs, in posting order.</summary>
-    public StatusEntry StatusAt(int index) => Status[index];
+    public StatusEntry StatusAt(int index)
+    {
+        var entry = Status[index];
+        return Combat.Dervish?.Rhythm.Display(entry) ?? entry;
+    }
 
     /// <summary>Every enemy in the run, and the verbs that create, retire and tick them.</summary>
     /// <remarks>

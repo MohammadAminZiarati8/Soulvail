@@ -112,7 +112,7 @@ namespace Soulvail.Game.Presentation
         public string LockText => _numeral != null ? _numeral.text : string.Empty;
 
         public void ShowRanks(SkillSpec skill, NodeState state, Sprite icon, int ranks, int taken,
-            bool takeable, int unlockLevel, int level, Soulvail.Core.Ports.ILocalizer localizer, bool preview, bool active = false)
+            bool takeable, int unlockLevel, int level, Soulvail.Core.Ports.ILocalizer localizer, bool preview, bool active = false, bool inspectableArt = false)
         {
             Show(skill, state, icon, 1, takeable);
             RankCount = ranks;
@@ -139,11 +139,12 @@ namespace Soulvail.Game.Presentation
                 label.sizeDelta = new Vector2(side, side * 0.3f);
                 label.anchoredPosition = new Vector2(0f, side * 0.16f);
                 // A long translation already appears in full on the row, beside the lock badges.
-                _numeral.enabled = _numeral.GetPreferredValues(_numeral.text).x <= side * 0.88f;
+                _numeral.enabled = !inspectableArt && _numeral.GetPreferredValues(_numeral.text).x <= side * 0.88f;
                 _numeral.alignment = TextAlignmentOptions.Center;
             }
-            if (_icon != null && preview)
-                _icon.color = Palette.NodeLocked;
+            // The stone frame and lock carry availability. Preserve the silhouette for inspection.
+            if (_icon != null && (preview || state == NodeState.Locked))
+                _icon.color = inspectableArt ? Palette.HudCaption : Palette.NodeLocked;
             while (_pips.Count < ranks)
             {
                 var pip = new GameObject("RankPip", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));

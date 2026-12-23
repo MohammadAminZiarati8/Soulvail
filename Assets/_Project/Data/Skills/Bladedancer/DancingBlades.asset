@@ -29,7 +29,7 @@ MonoBehaviour:
   _onCast:
   - {fileID: 11400001}
   _parent: {fileID: 0}
-  _icon: {fileID: 21300000, guid: 5fd6f60adec18a442a1a52a17a998509, type: 3}
+  _icon: {fileID: 21300000, guid: f2ce489b94b7460aa93fd026a900f0ac, type: 3}
   _hasPact: 0
   _pactEffects: []
   _pactVeilrot: 15

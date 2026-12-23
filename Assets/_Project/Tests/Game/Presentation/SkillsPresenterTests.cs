@@ -323,7 +323,7 @@ public sealed class SkillsPresenterTests
         Assert.That(_presenter.IsOpen, Is.False);
     }
 
-    private static void AssertRowFits(SkillRow row, float px)
+    internal static void AssertRowFits(SkillRow row, float px)
     {
         var rect = (RectTransform)row.transform;
         var toggle = BoundsIn(rect, Toggle(row));

@@ -22,6 +22,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.InputSystem.OnScreen;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 using VContainer.Unity;
 
 namespace Soulvail.Tests.PlayMode;
@@ -74,6 +75,8 @@ public sealed class DervishCampaignTests
         var gear = fans.Select(f => (f.transform.parent, f.transform.localScale)).ToArray();
         var scale = body.localScale;
         var id = new ContentId("path.bladedancer");
+        int confirmations = 0;
+        using var chosen = _game.Hub.Subscribe<PathChosen>(_ => confirmations++);
         var path = _game.Catalog.Path(id);
         var look = _game.Read<PathLookView, CharacterDefinition>(view, "_character").PathSlots[0].Look;
         var cards = _game.InScene<PathCardsView>();
@@ -89,7 +92,7 @@ public sealed class DervishCampaignTests
             _game.Click(cards.Card(0), "preview the locked path");
             Assert.That(cards.ChooseEnabled, Is.False);
             yield return null;
-            CaptureTree("B06a-Locked");
+            CaptureTree("B06b-Locked");
             cards.Confirm();
             Assert.That(State.PathId, Is.EqualTo(default(ContentId)));
             Assert.That(view.Look, Is.Null);
@@ -98,9 +101,15 @@ public sealed class DervishCampaignTests
             progression.Grant((progression.XpToNext - progression.Xp + 0.01f) / progression.XpGain.Value);
             yield return _game.Until(() => State.IsPathChoiceOpen, "sync level 11");
             Assert.That(State.Level, Is.EqualTo(11));
+            var badge = _game.InScene<PointBadge>();
+            yield return _game.Until(() => !badge.ToastVisible, "clear level toast");
+            CaptureLook("B06b-Base");
         }
         else
+        {
             Assert.That(State.Level, Is.EqualTo(30));
+            yield return null;
+        }
 
         _game.OpenTree();
         Assert.That(cards.CardText(0), Is.EqualTo("Bladedancer"));
@@ -111,14 +120,20 @@ public sealed class DervishCampaignTests
         Assert.That(State.PathId, Is.EqualTo(default(ContentId)));
         yield return null;
         if (stage == 7)
-            CaptureTree("B06a-Selection");
+            CaptureTree("B06b-Selection");
         int points = State.SkillPoints;
         _game.Click(_game.Read<PathCardsView, UnityEngine.UI.Button>(cards, "_choose"), "choose Bladedancer");
+        cards.Confirm();
+        Assert.That(confirmations, Is.EqualTo(1));
         Assert.That(State.PathId, Is.EqualTo(id));
         Assert.That(State.SkillPoints, Is.EqualTo(points));
         Assert.That(cards.gameObject.activeInHierarchy, Is.False);
         Assert.That(view.IsShimmering, Is.True);
         CheckLook();
+        yield return null;
+        Assert.That(view.IsShimmering, Is.True, "paused tree must not spend the shimmer");
+        if (stage == 7)
+            CaptureTree("B06b-Chosen");
         if (stage == 25)
         {
             foreach (var branch in path.Skills.Select(s => s.Ranks).Concat(tree.Branches))
@@ -128,19 +143,68 @@ public sealed class DervishCampaignTests
             Assert.That(State.SkillPoints, Is.Zero);
             Assert.That(State.OwnedActiveCount, Is.EqualTo(4));
             yield return null;
-            CaptureTree("B06a-Full");
+            CaptureTree("B06b-Full");
         }
         _game.CloseTree();
+        if (stage == 25)
+        {
+            yield return null;
+            CapturePanel<PausePresenter>("B06b-Pause");
+            BondG5Tests.Capture(_game.InScene<SkillArc>(), "B06b-HudAuto", State);
+            _game.OpenSkills();
+            yield return null;
+            Assert.That(_game.SkillRows(), Has.Length.EqualTo(4));
+            CapturePanel<SkillsPresenter>("B06b-Auto");
+            foreach (var row in _game.SkillRows())
+                _game.SkillToggle(row.SkillId).OnPointerClick(new PointerEventData(EventSystem.current));
+            Assert.That(State.ManualSlotCount, Is.EqualTo(4));
+            yield return null;
+            CapturePanel<SkillsPresenter>("B06b-Manual");
+            _game.CloseSkills();
+            if (Capturing)
+            {
+                var text = _game.Resolve<TableLocalizer>();
+                string locale = text.Locale;
+                try
+                {
+                    text.SetLocale("qps-ploc");
+                    _game.OpenSkills();
+                    yield return null;
+                    CapturePanel<SkillsPresenter>("B06b-PseudoSkills");
+                    _game.CloseSkills();
+                }
+                finally
+                {
+                    text.SetLocale(locale);
+                }
+            }
+        }
+        Assert.That(PathLookView.ShimmerDuration, Is.EqualTo(0.4f));
+        Time.captureDeltaTime = 0.05f;
         _game.Resume();
-        yield return _game.Until(() => !view.IsShimmering, "finish the Bladedancer shimmer");
+        float start = Time.time;
+        yield return _game.Until(() =>
+        {
+            float elapsed = Time.time - start;
+            if (stage == 7 && elapsed >= 0.1f && elapsed < 0.15f)
+                CaptureLook("B06b-Shimmer");
+            return !view.IsShimmering;
+        }, "finish the Bladedancer shimmer");
+        Assert.That(Time.time - start, Is.EqualTo(0.4f).Within(0.06f));
+        Assert.That(confirmations, Is.EqualTo(1));
         yield return null;
         CheckLook();
-        if (stage == 7 && !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("SOULVAIL_CAPTURE")))
+        if (stage == 25)
+            yield return CombatControls();
+        else
+            CaptureLook("B06b-Look");
+
+        void CaptureLook(string name)
         {
-            var badge = _game.InScene<PointBadge>();
-            yield return _game.Until(() => !badge.ToastVisible, "clear level toast");
+            if (!Capturing)
+                return;
             var arc = _game.InScene<SkillArc>();
-            BondG5Tests.Capture(arc, "B06a-Run", State);
+            BondG5Tests.Capture(arc, name + "-Run", State);
             var camera = Camera.main;
             float fov = camera.fieldOfView;
             var position = camera.transform.position;
@@ -150,7 +214,7 @@ public sealed class DervishCampaignTests
                 camera.fieldOfView = fov * 0.3f;
                 camera.transform.rotation = Quaternion.Euler(16, body.eulerAngles.y + 160, 0);
                 camera.transform.position = player.Position + Vector3.up * 0.95f - camera.transform.forward * 10f;
-                BondG5Tests.Capture(arc, "B06a-Look", State);
+                BondG5Tests.Capture(arc, name, State);
             }
             finally
             {
@@ -161,6 +225,11 @@ public sealed class DervishCampaignTests
 
         void CheckLook()
         {
+            if (State.TakenNodeCount == 5)
+            {
+                CaptureTree("B06b-Compare");
+                CaptureCompactTree();
+            }
             Assert.That(view.Look, Is.SameAs(look));
             Assert.That(body.localScale, Is.EqualTo(scale));
             Assert.That(skin.bones, Is.EqualTo(bones));
@@ -179,11 +248,97 @@ public sealed class DervishCampaignTests
         }
     }
 
-    private void CaptureTree(string name)
+    private IEnumerator CombatControls()
+    {
+        Time.captureDeltaTime = 1f / 30f;
+        var arc = _game.InScene<SkillArc>();
+        var ids = arc.Actives.Select(b => b.Id).ToArray();
+        Assert.That(ids.Length, Is.EqualTo(4));
+        Assert.That(arc.Actives.All(b => !b.IsLocked && !b.AutoBadge), Is.True);
+        var casts = new List<SkillCast>();
+        using var sub = _game.Hub.Subscribe<SkillCast>(casts.Add);
+        yield return _game.Until(() => Boss(25) != null, "spawn Croaker");
+        BondG5Tests.Capture(arc, "B06b-HudManual", State);
+        // Keep a legal target in reach through the Croaker's underground phases.
+        var player = _game.Resolve<PlayerView>();
+        _game.Combat.Health.SetExternalInvulnerable(true);
+        var origin = player.Position + Vector3.forward * 3f;
+        player.Teleport(origin);
+        foreach (var offset in new[] { new Vector3(-2, 0, 3), new Vector3(2, 0, 3),
+            new Vector3(-1, 0, 2), new Vector3(1, 0, 2), new Vector3(0, 0, 4) })
+        {
+            var enemy = _game.Enemies.Spawn(new ContentId("enemy.frog"), (origin + offset).ToNum());
+            enemy.Health.MaxHp.Base = 10000;
+            enemy.Health.Heal(10000);
+        }
+        yield return _game.Until(() => State.FlowPoints > 0, "gain Flow");
+        bool frames = Capturing;
+        int peak = 0;
+        bool trance = false;
+        int next = 0;
+        // Start orbit and the field first, then layer the two fans and Crosswind.
+        int[] order = { 2, 3, 1, 0 };
+        for (int i = 0; i < 210; i++)
+        {
+            _game.Combat.Health.Heal(State.PlayerMaxHp);
+            if (i % 15 == 0 && next < order.Length)
+            {
+                _game.ArcPress(ids[order[next]], hold: false);
+            }
+            yield return null;
+            next = casts.Count;
+            peak = Mathf.Max(peak, State.PerfectRhythmStacks);
+            trance |= State.TranceRemaining > 0;
+            if (frames)
+            {
+                BondG5Tests.Capture(arc, $"B06b-Combat-{i:D3}", State, true);
+                System.IO.File.AppendAllText(System.IO.Path.Combine(System.Environment.GetEnvironmentVariable("SOULVAIL_CAPTURE"), "rhythm.csv"),
+                    $"{i},{State.PerfectRhythmStacks},{State.FlowPoints},{State.TranceRemaining},{casts.Count}\n");
+            }
+        }
+        Assert.That(casts.Select(c => c.SkillId), Is.EqualTo(order.Select(i => ids[i])));
+        Assert.That(casts.All(c => !c.WasAuto), Is.True);
+        Assert.That(peak, Is.EqualTo(5));
+        Assert.That(trance, Is.True);
+        Assert.That(State.StatusRefused, Is.False);
+        _game.ArcPress(ids[1], hold: true);
+        yield return null;
+        Assert.That(State.IsAutoCast(ids[1]), Is.True);
+        Assert.That(casts.Count, Is.EqualTo(4));
+        yield return _game.Until(() => casts.Count > 4, "auto-cast the fan after its existing cooldown");
+        Assert.That(casts[4].SkillId, Is.EqualTo(ids[1]));
+        Assert.That(casts[4].WasAuto, Is.True);
+    }
+
+    private static bool Capturing => !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("SOULVAIL_CAPTURE"));
+
+    private void CaptureCompactTree()
+    {
+        if (!Capturing)
+            return;
+        var text = _game.Resolve<TableLocalizer>();
+        var tree = _game.InScene<TreeViewPresenter>();
+        string locale = text.Locale;
+        try
+        {
+            text.SetLocale("qps-ploc");
+            var safe = (RectTransform)tree.GetComponentInChildren<SafeAreaFitter>().transform;
+            CapturePanel<TreeViewPresenter>("B06b-Compact", () => tree.UsePixelsPerDp(safe.rect.height / 320f));
+        }
+        finally
+        {
+            text.SetLocale(locale);
+            tree.UsePixelsPerDp(0f);
+        }
+    }
+
+    private void CaptureTree(string name) => CapturePanel<TreeViewPresenter>(name);
+
+    private void CapturePanel<T>(string name, System.Action beforeRender = null) where T : Component
     {
         if (string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("SOULVAIL_CAPTURE")))
             return;
-        var canvas = _game.InScene<TreeViewPresenter>().GetComponentInParent<Canvas>().rootCanvas;
+        var canvas = _game.InScene<T>().GetComponentInParent<Canvas>().rootCanvas;
         var mode = canvas.renderMode;
         var camera = canvas.worldCamera;
         float plane = canvas.planeDistance;
@@ -192,7 +347,7 @@ public sealed class DervishCampaignTests
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
             canvas.worldCamera = Camera.main;
             canvas.planeDistance = Camera.main.nearClipPlane + 0.5f;
-            BondG5Tests.Capture(_game.InScene<SkillArc>(), name, State);
+            BondG5Tests.Capture(_game.InScene<SkillArc>(), name, State, beforeRender: beforeRender);
         }
         finally
         {

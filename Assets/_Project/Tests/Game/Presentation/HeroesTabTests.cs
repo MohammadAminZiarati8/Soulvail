@@ -349,6 +349,38 @@ public sealed class HeroesTabTests
         scroll.verticalNormalizedPosition = 0f;
         Assert.That(scroll.content.anchoredPosition.y, Is.GreaterThan(0f));
         Assert.That(_preview.Body.transform.localEulerAngles.y, Is.Zero);
+        var preview = sheet.Scroll.content.Find("PreviewPath").GetComponent<Button>();
+        var costume = _preview.Body.GetComponentInChildren<Soulvail.Game.Views.PathLookView>(true);
+        Assert.That(costume.Look, Is.Null);
+        preview.onClick.Invoke();
+        Assert.That(costume.Look, Is.Not.Null);
+        Assert.That(sheet.Rows.Count(r => r.Kind == HeroSheetView.RowKind.BranchName), Is.EqualTo(6));
+        var path = catalog.Path(new ContentId("path.bladedancer"));
+        var ranks = sheet.Rows.Where(r => r.Kind == HeroSheetView.RowKind.Entry).ToArray();
+        Assert.That(ranks, Has.Length.EqualTo(20));
+        var jumps = scroll.content.GetComponentsInChildren<Button>().Where(b => b.name == "JumpToBranch").ToArray();
+        Assert.That(jumps, Has.Length.EqualTo(6));
+        for (int i = 0; i < jumps.Length; i++)
+        {
+            Assert.That(jumps[i].transform.Find("Skill").GetComponent<Image>().sprite, Is.SameAs(icons.For(path.Skills[i].Ranks.Tier(1)[0])));
+            jumps[i].onClick.Invoke();
+            Assert.That(scroll.content.anchoredPosition.y, Is.Positive);
+        }
+        scroll.verticalNormalizedPosition = 1f;
+        int at = 0;
+        foreach (var skill in path.Skills)
+            for (int rank = 1; rank <= skill.Ranks.TierCount; rank++)
+            {
+                var node = catalog.Skill(skill.Ranks.Tier(rank)[0]);
+                var entry = ranks[at++];
+                Assert.That(entry.Icon.sprite, Is.EqualTo(icons.For(node.Id)));
+                Assert.That(entry.Body.text, Is.EqualTo(rows[node.DescriptionKey]));
+                Assert.That(entry.Value.text, Is.EqualTo(_localizer.Format(HeroSheet.RankFormat, rank)));
+            }
+        Assert.That(scroll.content.anchoredPosition.y, Is.Zero.Within(0.001f));
+        Assert.That(_profiles.Current.SelectedCharacterId, Is.EqualTo(Ranger));
+        preview.onClick.Invoke();
+        Assert.That(costume.Look, Is.Null);
         Assert.That(_profiles.Current.SelectedCharacterId, Is.EqualTo(Ranger));
         Assert.That(CtaButton().interactable, Is.EqualTo(owned));
         Assert.That(TextOf(new SerializedObject(_card), "_ctaLabel"), Is.EqualTo(rows[new LocKey(
@@ -357,7 +389,7 @@ public sealed class HeroesTabTests
         _strip.Tiles[0].Button.onClick.Invoke();
         Assert.That(sheet.gameObject.activeSelf, Is.False);
         tile.Button.onClick.Invoke();
-        Assert.That(scroll.content.anchoredPosition.y, Is.Zero);
+        Assert.That(scroll.content.anchoredPosition.y, Is.Zero.Within(0.001f));
         CtaButton().onClick.Invoke();
         Assert.That(_profiles.Current.SelectedCharacterId, Is.EqualTo(owned ? hero : Ranger));
         Assert.That(_profiles.Current.SelectedModeId, Is.EqualTo(Sunscar));

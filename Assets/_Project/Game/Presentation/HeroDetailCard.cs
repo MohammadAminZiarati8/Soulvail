@@ -162,7 +162,8 @@ namespace Soulvail.Game.Presentation
         }
 
         /// <summary>Renders <paramref name="model"/> into the card's labels, chips, and CTA.</summary>
-        public void Show(in HeroDetailModel model, HeroSheet skills = null, ILocalizer localizer = null)
+        public void Show(in HeroDetailModel model, HeroSheet skills = null, ILocalizer localizer = null,
+            string previewLabel = null, Action switchSheet = null)
         {
             Wire();
 
@@ -195,10 +196,10 @@ namespace Soulvail.Game.Presentation
             }
 
             ApplyCta(model);
-            ShowSkills(skills, localizer, model.LockReason);
+            ShowSkills(skills, localizer, model.LockReason, previewLabel, switchSheet);
         }
 
-        private void ShowSkills(HeroSheet sheet, ILocalizer localizer, string deed)
+        private void ShowSkills(HeroSheet sheet, ILocalizer localizer, string deed, string previewLabel, Action switchSheet)
         {
             if (_movesRow == null)
             {
@@ -252,6 +253,7 @@ namespace Soulvail.Game.Presentation
                 _skills.ConfigureSkills(scroll, _skillFrame, _name.font);
             }
 
+            _skills.SetPreview(previewLabel, _blueButton, switchSheet);
             _skills.Show(sheet, localizer);
         }
 

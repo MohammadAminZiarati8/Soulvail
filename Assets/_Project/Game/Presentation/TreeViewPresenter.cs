@@ -276,6 +276,8 @@ namespace Soulvail.Game.Presentation
         /// <summary>Canvas units to the dp when set above 0, else read from the screen (UI-07d rule 4).</summary>
         private float _pxPerDpOverride;
 
+        private Vector2 _rankedSafeSize;
+
         /// <summary>Whether the last layout was the short-screen one: compact card, no plate.</summary>
         private bool _compact;
 
@@ -900,7 +902,7 @@ namespace Soulvail.Game.Presentation
                 SkillSpec first = _catalog.Skill(skill.Tier(1)[0]);
                 bool canLearn = state.IsFreePick && state.SkillPoints > 0 && status == NodeState.Available;
                 _cells[i].ShowRanks(first, status, IconOf(first.Id), skill.TierCount, taken,
-                    canLearn, _skillLevels[i], state.Level, _localizer, preview, first.Id == volley);
+                    canLearn, _skillLevels[i], state.Level, _localizer, preview, first.Id == volley, tree.HasRankedRoots());
                 _cells[i].SetSelected(first.Id == _selected);
                 if (first.Id != _selected)
                     continue;
@@ -1074,6 +1076,8 @@ namespace Soulvail.Game.Presentation
             float px = PixelsPerDp();
             Rect safeRect = _frame != null && _frame.parent is RectTransform safeArea ? safeArea.rect : default;
 
+            _rankedSafeSize = ranked ? safeRect.size / px : default;
+
             // An unmeasured safe area keeps the landscape layout, as it keeps the full card.
             _portrait = float.IsFinite(safeRect.width) && safeRect.width > 0f && safeRect.height > safeRect.width;
 
@@ -1198,10 +1202,10 @@ namespace Soulvail.Game.Presentation
                 // A single row leaves room for both ranks even in a 320 dp safe area.
                 if (ranked && _displayedRun.Character.PathIds.Count == 0)
                     cardHeight += Mathf.Clamp(safeHeight - 288f * px, 0f, 48f * px);
-                else if (ranked && _displayedRun.PathId != default)
-                    cardHeight += Mathf.Clamp((safeHeight - 300f * px) * .2f, 0f, 40f * px);
+                else if (ranked && _displayedRun.Character.PathIds.Count > 0)
+                    cardHeight += Mathf.Clamp((safeHeight - 320f * px) * .2f, 0f, 40f * px);
                 float above = _compact
-                    ? bottom + cardHeight + ((ranked ? PieceGapDp : CompactGapDp) * px)
+                    ? bottom + cardHeight + CompactGapDp * px
                     : inset + (CardSpaceDp * px);
                 float below = _compact
                     ? top + (ribbonHeight / 2f) + (CompactTopGapDp * px)
@@ -1223,6 +1227,14 @@ namespace Soulvail.Game.Presentation
                 if (ranked && grid.rect.height < 0f)
                     grid.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 0f);
             }
+        }
+
+        // SafeAreaFitter and CanvasScaler can settle after opening (or rotate while paused).
+        private void OnRectTransformDimensionsChange()
+        {
+            if (isActiveAndEnabled && IsOpen && _frame != null && _rankedSafeSize != default && _frame.parent is RectTransform safe
+                && safe.rect.size / PixelsPerDp() != _rankedSafeSize && _session?.State != null)
+                Draw(_session.State);
         }
 
         /// <summary>
@@ -1458,7 +1470,8 @@ namespace Soulvail.Game.Presentation
             var canvas = GetComponentInParent<Canvas>();
             float scale = canvas != null && canvas.scaleFactor > 0f ? canvas.scaleFactor : 1f;
 
-            return StickShaper.PixelsPerDp(Screen.dpi) / scale;
+            Vector2 size = _frame != null && _frame.transform.parent is RectTransform area ? area.rect.size : default;
+            return HudLayout.SkillPixelsPerDp(Screen.dpi, size * scale) / scale;
         }
 
         /// <remarks>

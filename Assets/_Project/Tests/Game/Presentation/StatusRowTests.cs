@@ -240,17 +240,37 @@ public sealed class StatusRowTests
     }
 
     [Test]
-    public void PerfectRhythmUsesFanAndClearsWithItsOwnStatus()
+    public void PerfectRhythmRetainsItsOwnSlotAmongBuffsAndDebuffs()
     {
         var id = new ContentId("status.perfect-rhythm");
-        _board.Post(id, true, float.PositiveInfinity, 5);
+        _board.Post(id, true, float.PositiveInfinity, 1);
+        _board.Post(Poison, false, 1f, 2);
+        for (int i = 2; i < StatusBoard.Capacity; i++)
+            _board.Post(new ContentId("status.test." + i), i % 2 == 0, 2f, 1);
+        for (int n = 1; n <= 5; n++)
+        {
+            _board.Post(id, true, float.PositiveInfinity, n);
+            Redraw();
+            Assert.That(_board.Count, Is.EqualTo(8));
+            Assert.That(_board.HasRefused, Is.False);
+            Assert.That(_row.Icon(4).sprite.name, Is.EqualTo("Icon_PerfectRhythm"));
+            Assert.That(_row.Stacks(4).text, Is.EqualTo(n.ToString()));
+        }
+        _board.Tick(1f);
         Redraw();
-        Assert.That(_row.Icon(0).sprite, Is.SameAs(AssetDatabase.LoadAssetAtPath<Sprite>(Icons + "Icon_Flow.png")));
-        Assert.That(_row.Stacks(0).text, Is.EqualTo("5"));
-        Assert.That(_row.Timer(0).enabled || _row.Sweep(0).enabled, Is.False);
+        Assert.That(_row.Icon(3).sprite.name, Is.EqualTo("Icon_PerfectRhythm"));
+        _board.Tick(1f);
+        Redraw();
+        for (int n = 5; n > 0; n--)
+        {
+            _row.Draw(0, new StatusEntry(id, true, 0.25f, 1f, n));
+            Assert.That(_row.Stacks(0).text, Is.EqualTo(n.ToString()));
+            Assert.That(_row.Timer(0).text, Is.EqualTo("0.3 s"));
+            Assert.That(_row.Sweep(0).fillAmount, Is.EqualTo(0.25f));
+        }
         _board.Clear(id);
         Redraw();
-        Assert.That(_row.IsShown(0), Is.False);
+        Assert.That(_row.IsShown(0) || _row.Timer(0).enabled || _row.Sweep(0).enabled, Is.False);
     }
 
     [Test]

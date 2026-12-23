@@ -7,6 +7,7 @@ using Soulvail.Core.Save;
 using Soulvail.Game.Adapters;
 using Soulvail.Game.Authoring;
 using Soulvail.Game.Composition;
+using Soulvail.Game.Views;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -321,15 +322,34 @@ namespace Soulvail.Game.Presentation
                 _strip.Show(items, _inspected);
             }
 
+            ShowBody(_inspected);
             if (_detailCard != null && _catalog.TryGetCharacter(_inspected, out CharacterSpec inspectedSpec))
             {
                 HeroSheet skills = inspectedSpec.Weapon.Kind == WeaponKind.CrescentWave && _localizer != null
                     ? HeroSheet.Build(inspectedSpec, _catalog, _looks?.For(_inspected) ?? default, _icons)
                     : null;
-                _detailCard.Show(BuildDetailModel(inspectedSpec, profile, pickedId), skills, _localizer);
+                var model = BuildDetailModel(inspectedSpec, profile, pickedId);
+                if (skills != null && inspectedSpec.PathIds.Count == 1
+                    && _catalog.TryGetPath(inspectedSpec.PathIds[0], out var path))
+                {
+                    // Only the disposable Heroes clone changes. Inspection never calls the CTA or run commands.
+                    HeroSheet preview = null;
+                    void Preview(bool specialized)
+                    {
+                        var body = _preview?.Body;
+                        if (body != null)
+                            body.GetComponentInChildren<PathLookView>(true)?.ApplyPath(specialized ? path.Id : default, false);
+                        string label = specialized ? Localize(new LocKey("ui.heroes.baseSkills"))
+                            : _localizer.Format(new LocKey("ui.heroes.previewPath"), Localize(path.NameKey), inspectedSpec.PathOpensAtLevel);
+                        if (specialized)
+                            preview ??= HeroSheet.ForPath(path, _catalog, _icons);
+                        _detailCard.Show(model, specialized ? preview : skills, _localizer, label, () => Preview(!specialized));
+                    }
+                    Preview(false);
+                }
+                else
+                    _detailCard.Show(model, skills, _localizer);
             }
-
-            ShowBody(_inspected);
         }
 
         private HeroDetailModel BuildDetailModel(CharacterSpec spec, in PlayerProfile profile, ContentId pickedId)

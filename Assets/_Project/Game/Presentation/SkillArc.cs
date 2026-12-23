@@ -113,8 +113,8 @@ namespace Soulvail.Game.Presentation
             }
 
             float scale = _canvas != null && _canvas.scaleFactor > 0f ? _canvas.scaleFactor : 1f;
-            float units = StickShaper.PixelsPerDp(Screen.dpi) / scale;
             Vector2 size = _area.rect.size;
+            float units = HudLayout.SkillPixelsPerDp(Screen.dpi, size * scale) / scale;
             if (size != _size || units != _unitsPerDp || _mirrored != _leftHanded)
                 Layout(size, units);
 

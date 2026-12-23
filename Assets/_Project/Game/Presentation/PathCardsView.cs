@@ -102,20 +102,17 @@ namespace Soulvail.Game.Presentation
             float gap = 4f * px;
             float button = 48f * px;
             float y = gap;
-            float thirdExtra = 0f;
+
             for (int i = 0; i < _cards.Length; i++)
             {
                 float cardWidth = width - 3f * gap;
                 float cardHeight = LayoutCard(i, cardWidth, px);
-                if (i == 2)
-                    thirdExtra = cardHeight - button;
                 TreeBlockView.Place((RectTransform)_cards[i].transform, gap, y, cardWidth, cardHeight);
                 y += cardHeight + gap;
             }
 
-            // Keep the first two cards where they were with a 48 dp placeholder.
-            // Grow down into the spare margin, then let the existing list scroll.
-            float top = split ? Mathf.Max(0f, (height - (y - thirdExtra + gap + button)) / 2f) : 0f;
+            // Centre the measured cards and reserve a fixed action below the scroll area.
+            float top = split ? Mathf.Max(0f, (height - (y + gap + button)) / 2f) : 0f;
             float listHeight = split ? Mathf.Min(y, height - top - button - gap) : y;
             float total = listHeight + gap + button;
             TreeBlockView.Place((RectTransform)transform, inset, inset + top, width, total);
@@ -125,6 +122,7 @@ namespace Soulvail.Game.Presentation
             TreeBlockView.Place(_chooseLabel.rectTransform, 0f, 0f, action, button);
             _selection.fontSize = 14f * px;
             _selection.alignment = TextAlignmentOptions.Center;
+            _selection.textWrappingMode = TextWrappingModes.Normal;
             TreeBlockView.Place(_selection.rectTransform, gap, total - button, width - action - 2f * gap, button);
             return total;
         }
@@ -179,7 +177,7 @@ namespace Soulvail.Game.Presentation
                 _names[i] = Label(_cards[i].transform);
                 _descriptions[i] = Label(_cards[i].transform);
                 _descriptions[i].textWrappingMode = TextWrappingModes.Normal;
-                _descriptions[i].color = Palette.HudCaption;
+                _descriptions[i].color = Palette.HudText;
                 _gates[i] = Label(_cards[i].transform);
                 var strip = new GameObject("SkillStrip", typeof(RectTransform));
                 strip.transform.SetParent(_cards[i].transform, false);

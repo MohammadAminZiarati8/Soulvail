@@ -61,6 +61,7 @@ namespace Soulvail.Game.Controls
         /// <c>HudPresenter</c>'s reason: TMP treats an unformatted placeholder as "up to nine
         /// decimal places", so 3.2 would render as <c>3.2000000</c> on a bad day.
         /// </summary>
+        private static readonly ContentId DancingBlades = new("skill.bladedancer.dancing-blades");
         private static readonly LocKey CooldownKey = new("ui.skills.cooldown");
         private static readonly LocKey AutoKey = new("ui.skills.auto");
         private static readonly LocKey ManualKey = new("ui.skills.manual");
@@ -404,6 +405,11 @@ namespace Soulvail.Game.Controls
                     line.Append(" + ");
                 }
 
+                if (_skillId == DancingBlades)
+                {
+                    line.Append(localizer.Format(new LocKey("trigger.dancingBlades"), clause.Threshold));
+                    continue;
+                }
                 LocKey key = TriggerText.KeyFor(clause);
                 if (clause.IsGroupOrBoss)
                 {

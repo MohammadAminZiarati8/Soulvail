@@ -191,7 +191,7 @@ namespace Soulvail.Game.Presentation
             // Use one surface on narrow canvases. Once confirmed, move the heading above
             // the tree if the entire build can fit below it without scrolling.
             float caption = 18f * px;
-            float minPitch = 56f * px;
+            float minPitch = 54f * px;
             bool stackedHeading = chosen != null && height >= _rowCount * minPitch + caption + 54f * px;
             bool split = (cards != null || chosen != null) && !stackedHeading && width >= 480f * px && height >= 112f * px;
             float left = split ? Mathf.Min(width * 0.55f, width - 244f * px) : width - pad;
@@ -212,14 +212,16 @@ namespace Soulvail.Game.Presentation
 
             float top = split ? 0f : header + pad;
             var area = new Rect(pad + divider, pad, width - divider, height);
-            float pitch = Mathf.Clamp((height - top - caption) / _rowCount, minPitch, 72f * px);
+            // Keep the entire base row (including pips, focus ring and captions) inside the mask.
+            float clearance = split && height < 146f * px ? 0f : pad;
+            float pitch = Mathf.Clamp((height - top - caption - clearance) / _rowCount, minPitch, 72f * px);
             float rowsHeight = pitch * _rowCount + caption;
-            _ranked.Layout(area, top + rowsHeight, px, reset, split);
+            _ranked.Layout(area, top + rowsHeight + clearance, px, reset, split);
             float bottom = Mathf.Max(top + rowsHeight, (height + top + rowsHeight) / 2f);
             float labelWidth = Mathf.Clamp(area.width - 172f * px, 56f * px, 100f * px);
             float columns = Mathf.Min(270f * px, area.width - labelWidth - pad);
             float start = Mathf.Max(0f, (area.width - columns - pad) / 2f - labelWidth);
-            float tile = Mathf.Clamp(columns / 3f - pad, 48f * px, pitch - 8f * px);
+            float tile = Mathf.Clamp(columns / 3f - pad, 48f * px, pitch - 6f * px);
 
             while (_rows.Count < _rowCount)
                 _rows.Add(Instantiate(_rowTemplate, _ranked.Content));

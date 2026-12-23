@@ -138,6 +138,7 @@ public sealed class BootSmokeTests
         Assert.That(game.Profile.Current.FinishedModeIds, Has.No.Member(place));
         Tap(Field<Button>(Menu(), "_classCard"));
         Assert.That(InspectHero(Menu(), hero).interactable, Is.False);
+        yield return InspectBladedancer(game, "Locked");
         Tap(Field<Button[]>(game.InScene<TabBar>(), "_tabs")[(int)Tab.Play]);
 
         yield return game.TestStart(30);
@@ -173,7 +174,9 @@ public sealed class BootSmokeTests
         Assert.That(Field<Component>(game.InScene<RunEndPresenter>(), "_newHero").gameObject.activeSelf, Is.False);
         yield return game.Home();
         Tap(Field<Button>(Menu(), "_classCard"));
-        Tap(InspectHero(Menu(), hero));
+        var select = InspectHero(Menu(), hero);
+        yield return InspectBladedancer(game, "Owned");
+        Tap(select);
         Assert.That(Menu().SelectedCharacter, Is.EqualTo(hero));
         Assert.That(Menu().SelectedMode, Is.EqualTo(place));
     }
@@ -316,6 +319,74 @@ public sealed class BootSmokeTests
         {
             drag.position = centre + direction * radius;
             stick.OnDrag(drag);
+        }
+    }
+
+    private static IEnumerator InspectBladedancer(AxeMasterCampaignDriver game, string state)
+    {
+        var menu = Menu();
+        var selected = menu.SelectedCharacter;
+        var heroes = Field<HeroesTabPresenter>(menu, "_heroesTab");
+        var sheet = heroes.GetComponentInChildren<HeroSheetView>();
+        var preview = sheet.Scroll.content.Find("PreviewPath").GetComponent<Button>();
+        var clone = Field<CharacterPreview>(heroes, "_preview");
+        var dress = clone.Body.GetComponentInChildren<PathLookView>(true);
+        Assert.That(dress.Look, Is.Null);
+        yield return null;
+        yield return null;
+        Capture("Base");
+        Tap(preview);
+        yield return null;
+        yield return null;
+        Assert.That(dress.Look, Is.Not.Null);
+        Assert.That(sheet.Rows.Count(r => r.Kind == HeroSheetView.RowKind.Entry), Is.EqualTo(20));
+        Capture("Preview");
+        sheet.Scroll.verticalNormalizedPosition = 0f;
+        yield return null;
+        Capture("Last");
+        sheet.Scroll.verticalNormalizedPosition = 1f;
+        Tap(preview);
+        Assert.That(dress.Look, Is.Null);
+        Assert.That(menu.SelectedCharacter, Is.EqualTo(selected));
+        Assert.That(game.Profile.Current.SelectedCharacterId, Is.EqualTo(selected));
+
+        void Capture(string page)
+        {
+            string directory = Environment.GetEnvironmentVariable("SOULVAIL_CAPTURE");
+            if (string.IsNullOrEmpty(directory))
+                return;
+            Directory.CreateDirectory(directory);
+            var camera = Camera.main;
+            var canvas = heroes.GetComponentInParent<Canvas>().rootCanvas;
+            var previous = (canvas.renderMode, canvas.worldCamera, canvas.planeDistance, camera.targetTexture, RenderTexture.active);
+            var target = RenderTexture.GetTemporary(1280, 720, 24);
+            var image = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+            try
+            {
+                camera.targetTexture = target;
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = camera;
+                canvas.planeDistance = camera.nearClipPlane + 1;
+                Canvas.ForceUpdateCanvases();
+                var stage = Field<RawImage>(heroes, "_stagePreview");
+                Vector2 size = stage.rectTransform.rect.size * canvas.scaleFactor;
+                clone.Resize(Mathf.RoundToInt(size.x), Mathf.RoundToInt(size.y));
+                stage.texture = clone.Texture;
+                Field<Camera>(clone, "_camera").Render();
+                sheet.Layout(1f);
+                sheet.Scroll.verticalNormalizedPosition = page == "Last" ? 0f : 1f;
+                Canvas.ForceUpdateCanvases();
+                camera.Render();
+                RenderTexture.active = target;
+                image.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+                File.WriteAllBytes(Path.Combine(directory, $"B06b-Heroes-{state}-{page}.jpg"), image.EncodeToJPG(96));
+            }
+            finally
+            {
+                (canvas.renderMode, canvas.worldCamera, canvas.planeDistance, camera.targetTexture, RenderTexture.active) = previous;
+                RenderTexture.ReleaseTemporary(target);
+                Object.Destroy(image);
+            }
         }
     }
 

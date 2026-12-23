@@ -28,6 +28,18 @@ namespace Soulvail.Game.Presentation;
 /// </remarks>
 public static class HudLayout
 {
+    // A desktop monitor can report 96 dpi even in a 1080p Game view. Keep the skill
+    // controls legible there while retaining physical phone measurements on device.
+    internal static float SkillPixelsPerDp(float dpi, Vector2 safePixels)
+    {
+        float measured = Controls.StickShaper.PixelsPerDp(dpi);
+#if UNITY_EDITOR
+        if (safePixels.x > safePixels.y && safePixels.y >= 600f)
+            return Mathf.Max(measured, Mathf.Min(safePixels.y / 600f, 2f));
+#endif
+        return measured;
+    }
+
     public const int MaxArcSkills = 6;
     public const float RollRightDp = 96f;
     public const float RollBottomDp = 120f;

@@ -13,8 +13,14 @@ internal sealed class PerfectRhythm
     private readonly Stat _decay = new(1f);
     private StatusBoard _status;
     private float _remaining;
+    private float _interval;
     private int _lastRelease;
     private int _ignoreThrough;
+
+    // StatusBoard retains the slot until the last stack. Only Rhythm ages its own clock.
+    internal StatusEntry Display(in StatusEntry entry) => entry.Id == _id && Stacks > 0
+        ? new StatusEntry(_id, true, _remaining, _interval, Stacks)
+        : entry;
 
     internal PerfectRhythm(Stat rate, Stat damage)
     {
@@ -40,7 +46,7 @@ internal sealed class PerfectRhythm
         _lastRelease = id;
         if (Cap == 0)
             _ignoreThrough = id;
-        _remaining = _grace.Value;
+        _remaining = _interval = _grace.Value;
     }
 
     // Only the flight owns the once-only latch (Hits). A global last-settled ID would
@@ -51,7 +57,7 @@ internal sealed class PerfectRhythm
             || wave.ReleaseId <= _ignoreThrough || Cap == 0)
             return;
 
-        _remaining = _grace.Value;
+        _remaining = _interval = _grace.Value;
         int next = Math.Clamp(Stacks + (wave.Hits > 0 ? 1 : -1), 0, Cap);
         if (next != Stacks)
             Set(next);
@@ -65,7 +71,8 @@ internal sealed class PerfectRhythm
         while (_remaining <= 0f && Stacks > 0)
         {
             Set(Stacks - 1);
-            _remaining += _decay.Value;
+            _interval = _decay.Value;
+            _remaining += _interval;
         }
     }
 

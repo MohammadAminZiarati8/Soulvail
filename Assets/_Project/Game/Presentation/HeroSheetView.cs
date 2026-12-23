@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Soulvail.Core.Content;
 using Soulvail.Core.Ports;
 using TMPro;
 using UnityEngine;
@@ -70,6 +71,34 @@ namespace Soulvail.Game.Presentation
         private readonly List<Row> _rows = new List<Row>();
         private float _px = 1f;
         private bool _skillsOnly;
+        private readonly List<Image> _shortcuts = new();
+        private readonly List<RectTransform> _destinations = new();
+        private Button _preview;
+        private TMP_Text _previewLabel;
+        private Action _switchSheet;
+
+        internal void SetPreview(string label, Sprite sprite, Action switchSheet)
+        {
+            _switchSheet = switchSheet;
+            if (_preview == null && switchSheet != null)
+            {
+                var tab = new GameObject("PreviewPath", typeof(RectTransform), typeof(Image), typeof(Button));
+                tab.transform.SetParent(_scroll.content, false);
+                _preview = tab.GetComponent<Button>();
+                _preview.targetGraphic = tab.GetComponent<Image>();
+                _preview.image.sprite = sprite;
+                _preview.image.type = Image.Type.Sliced;
+                HudLayout.FitSlices(_preview.image);
+                _preview.onClick.AddListener(() => _switchSheet?.Invoke());
+                _previewLabel = NewText("Label", tab.transform);
+                _previewLabel.alignment = TextAlignmentOptions.Center;
+                _previewLabel.color = Palette.HudText;
+            }
+            if (_preview == null)
+                return;
+            _preview.gameObject.SetActive(switchSheet != null);
+            _previewLabel.text = label;
+        }
 
         internal void ConfigureSkills(ScrollRect scroll, Sprite frame, TMP_FontAsset font)
         {
@@ -116,6 +145,9 @@ namespace Soulvail.Game.Presentation
 
             gameObject.SetActive(true);
             _rows.Clear();
+            _destinations.Clear();
+            foreach (var shortcut in _shortcuts)
+                shortcut.transform.parent.gameObject.SetActive(false);
 
             if (!_skillsOnly)
             {
@@ -143,12 +175,23 @@ namespace Soulvail.Game.Presentation
 
             if (sheet.Branches.Count > 0)
             {
-                TextRow(RowKind.Heading, localizer.Get(HeroSheet.TreeHeading), null, null);
+                TextRow(RowKind.Heading, localizer.Get(sheet.Path?.NameKey ?? HeroSheet.TreeHeading), null, null);
+                if (sheet.Path != null)
+                    TextRow(RowKind.Description, null, null, localizer.Get(sheet.DescriptionKey));
 
                 for (int b = 0; b < sheet.Branches.Count; b++)
                 {
                     HeroSheet.Branch branch = sheet.Branches[b];
-                    TextRow(RowKind.BranchName, localizer.Get(branch.NameKey), null, null);
+                    string title = localizer.Get(branch.NameKey);
+                    if (sheet.Path != null)
+                    {
+                        var skill = sheet.Path.Skills[b];
+                        string gate = localizer.Format(new LocKey("ui.tree.unlocks-at"), skill.UnlockLevel);
+                        title = $"{gate} · {title}";
+                    }
+                    TextRow(RowKind.BranchName, title, null, null);
+                    if (sheet.Path != null)
+                        AddShortcut(branch.Ranks[0].Icon, _rows[^1].Root);
 
                     for (int r = 0; r < branch.Ranks.Count; r++)
                     {
@@ -164,6 +207,51 @@ namespace Soulvail.Game.Presentation
 
             Layout(_px);
             ToTop();
+        }
+
+        private void AddShortcut(Sprite sprite, RectTransform destination)
+        {
+            int index = _destinations.Count;
+            _destinations.Add(destination);
+            if (index == _shortcuts.Count)
+            {
+                Image frame = NewImage("JumpToBranch", _scroll.content);
+                frame.sprite = _frame;
+                frame.raycastTarget = true;
+                var button = frame.gameObject.AddComponent<Button>();
+                button.targetGraphic = frame;
+                button.onClick.AddListener(() =>
+                {
+                    float overflow = ContentHeight - Viewport().rect.height;
+                    if (overflow <= 0f || index >= _destinations.Count)
+                        return;
+                    _scroll.StopMovement();
+                    float offset = -_destinations[index].anchoredPosition.y - RowGapDp * _px;
+                    _scroll.verticalNormalizedPosition = 1f - Mathf.Clamp01(offset / overflow);
+                });
+                var art = NewImage("Skill", frame.transform);
+                art.preserveAspect = true;
+                _shortcuts.Add(art);
+            }
+
+            _shortcuts[index].sprite = sprite;
+            _shortcuts[index].transform.parent.gameObject.SetActive(true);
+        }
+
+        private float LayoutShortcuts(float inner, float top, float px)
+        {
+            float side = IconDp * px;
+            float pitch = side + RowGapDp * px;
+            int columns = Mathf.Clamp(Mathf.FloorToInt((inner + RowGapDp * px) / pitch), 1, _destinations.Count);
+            float left = SideDp * px + (inner - (columns - 1) * pitch - side) / 2f;
+            for (int i = 0; i < _destinations.Count; i++)
+            {
+                var art = _shortcuts[i].rectTransform;
+                Place((RectTransform)art.parent, left + i % columns * pitch, top + i / columns * pitch, side, side);
+                float inset = IconInsetDp * px;
+                Place(art, inset, inset, side - 2f * inset, side - 2f * inset);
+            }
+            return top + Mathf.CeilToInt((float)_destinations.Count / columns) * pitch;
         }
 
         /// <summary>Takes the sheet off the screen. Its rows are kept for the next <see cref="Show"/>.</summary>
@@ -189,10 +277,21 @@ namespace Soulvail.Game.Presentation
             float width = viewport != null ? viewport.rect.width : 0f;
             float inner = float.IsFinite(width) ? Mathf.Max(0f, width - (2f * SideDp * px)) : 0f;
             float y = RowGapDp * px;
+            if (_preview != null && _preview.gameObject.activeSelf)
+            {
+                _previewLabel.fontSize = TitleDp * px;
+                float labelWidth = Mathf.Max(1f, inner - 24f * px);
+                float height = Mathf.Max(48f * px, _previewLabel.GetPreferredValues(_previewLabel.text, labelWidth, Mathf.Infinity).y + 10f * px);
+                TreeBlockView.Place((RectTransform)_preview.transform, SideDp * px, y, inner, height);
+                TreeBlockView.Place(_previewLabel.rectTransform, 12f * px, 0f, labelWidth, height);
+                y += height + RowGapDp * px;
+            }
 
             for (int i = 0; i < _rows.Count; i++)
             {
                 Row row = _rows[i];
+                if (_destinations.Count > 0 && row.Kind == RowKind.Description)
+                    y = LayoutShortcuts(inner, y + RowGapDp * px, px);
 
                 if (i > 0)
                 {
@@ -220,6 +319,12 @@ namespace Soulvail.Game.Presentation
                 content.pivot = new Vector2(0.5f, 1f);
                 content.sizeDelta = new Vector2(0f, ContentHeight);
             }
+        }
+
+        private void OnRectTransformDimensionsChange()
+        {
+            if (_skillsOnly && isActiveAndEnabled && _rows.Count > 0)
+                Layout(_px);
         }
 
         /// <summary>Vertical only, clamped, with inertia (rule 7) — whatever the prefab was left as.</summary>

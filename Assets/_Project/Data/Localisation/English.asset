@@ -953,11 +953,11 @@ MonoBehaviour:
   - _key: skill.dervish.flow-2.name
     _text: Deep Trance
   - _key: skill.dervish.flow-2.description
-    _text: Each Trance grants 4 Twin Slashes instead of 3.
+    _text: "After 4 hits, Trance grants 4 Twin Slashes instead of 3."
   - _key: skill.dervish.flow-3.name
     _text: Grand Finale
   - _key: skill.dervish.flow-3.description
-    _text: The last Twin Slash also hits enemies within 4 m for 100% weapon damage and pushes light enemies back 1.5 m.
+    _text: "After 4 hits, enter Trance for 4 Twins. The last also deals 100% weapon damage within 4 m and pushes light enemies back 1.5 m."
   - _key: skill.dervish.wind.name
     _text: Featherstep
   - _key: skill.dervish.wind.description
@@ -965,11 +965,11 @@ MonoBehaviour:
   - _key: skill.dervish.wind-2.name
     _text: Second Breath
   - _key: skill.dervish.wind-2.description
-    _text: Wind Glide cooldown drops from 2 s to 1.5 s.
+    _text: "Move 10% faster. Wind Glide cooldown drops from 2 s to 1.5 s."
   - _key: skill.dervish.wind-3.name
     _text: Wind Barrier
   - _key: skill.dervish.wind-3.description
-    _text: Land a Wind Glide to gain a shield worth 15% of max HP for 2 s. A new shield replaces the old one.
+    _text: "Move 10% faster. Wind Glide (1.5 s cooldown) grants a 15% max HP shield for 2 s on landing. A new shield replaces the old one."
   - _key: ui.classselect.locked.sunscarKing
     _text: Defeat the Buried King in stage 30 of The Sunscar.
   - _key: character.beastmaster.name
@@ -1362,7 +1362,7 @@ MonoBehaviour:
   - _key: path.bladedancer.name
     _text: "Bladedancer"
   - _key: path.bladedancer.description
-    _text: "Build speed with each hit, pierce crowds with your War Fans and finish with Thousand Cuts."
+    _text: "Build speed with basic hits, pierce crowds and finish with Thousand Cuts."
   - _key: skill.bladedancer.blade-mastery.name
     _text: "Blade Mastery"
   - _key: skill.bladedancer.blade-mastery.description
@@ -1374,11 +1374,11 @@ MonoBehaviour:
   - _key: skill.bladedancer.blade-mastery-3.name
     _text: "Blade Mastery 3"
   - _key: skill.bladedancer.blade-mastery-3.description
-    _text: "Each basic wave hits one more enemy. Singles hit up to 4 and Twins up to 6."
+    _text: "+12% basic damage and +10% attack speed. Pierce one more enemy per wave (4 per single, 6 per Twin)."
   - _key: skill.bladedancer.blade-mastery-4.name
     _text: "Blade Mastery 4"
   - _key: skill.bladedancer.blade-mastery-4.description
-    _text: "Widen all basic waves by 15% and extend their reach from 12 to 14 m."
+    _text: "+12% basic damage, +10% speed and one extra hit per wave. Waves widen by 15% and reach 14 m instead of 12 m."
   - _key: skill.bladedancer.fan-of-blades.name
     _text: "Fan of Blades"
   - _key: skill.bladedancer.fan-of-blades.description
@@ -1386,15 +1386,15 @@ MonoBehaviour:
   - _key: skill.bladedancer.fan-of-blades-2.name
     _text: "Fan of Blades 2"
   - _key: skill.bladedancer.fan-of-blades-2.description
-    _text: "Widen the fan from 5 to 7 blades. Each deals 125% weapon damage."
+    _text: "Fire 7 blades instead of 5 for 125% weapon damage each. Cooldown 7 s."
   - _key: skill.bladedancer.fan-of-blades-3.name
     _text: "Fan of Blades 3"
   - _key: skill.bladedancer.fan-of-blades-3.description
-    _text: "Each of the 7 blades now pierces up to 3 enemies."
+    _text: "Fire 7 blades for 125% weapon damage each. Each now hits up to 3 enemies. Cooldown 7 s."
   - _key: skill.bladedancer.fan-of-blades-4.name
     _text: "Fan of Blades 4"
   - _key: skill.bladedancer.fan-of-blades-4.description
-    _text: "Fire a second fan of 7 piercing blades after 0.15 s to cover the gaps."
+    _text: "Fire two fans of 7 blades, 0.15 s apart. Each blade hits up to 3 enemies for 125% weapon damage. Cooldown 7 s."
   - _key: skill.bladedancer.razor-dance.name
     _text: "Razor Dance"
   - _key: skill.bladedancer.razor-dance.description
@@ -1402,11 +1402,11 @@ MonoBehaviour:
   - _key: skill.bladedancer.razor-dance-2.name
     _text: "Razor Dance 2"
   - _key: skill.bladedancer.razor-dance-2.description
-    _text: "Add two side blades. All 3 deal 25% weapon damage each."
+    _text: "Every Twin now fires 3 extra blades for 25% weapon damage each."
   - _key: skill.bladedancer.razor-dance-3.name
     _text: "Razor Dance 3"
   - _key: skill.bladedancer.razor-dance-3.description
-    _text: "Each Razor blade now deals 35% weapon damage and hits up to 2 enemies."
+    _text: "Every Twin fires 3 extra blades. Each now hits up to 2 enemies for 35% weapon damage."
   - _key: skill.bladedancer.dancing-blades.name
     _text: "Dancing Blades"
   - _key: skill.bladedancer.dancing-blades.description
@@ -1414,32 +1414,44 @@ MonoBehaviour:
   - _key: skill.bladedancer.dancing-blades-2.name
     _text: "Dancing Blades 2"
   - _key: skill.bladedancer.dancing-blades-2.description
-    _text: "Increase the orbit from 3 to 5 blades for 3 s."
+    _text: "Orbit 5 blades instead of 3 at 2.15 m for 3 s. Each pass deals 55% weapon damage. Cooldown 10 s."
   - _key: skill.bladedancer.dancing-blades-3.name
     _text: "Dancing Blades 3"
   - _key: skill.bladedancer.dancing-blades-3.description
-    _text: "All 5 blades now orbit at 2.85 m for 4.5 s."
+    _text: "Orbit 5 blades farther (2.85 m) and longer (4.5 s). Each pass deals 55% weapon damage. Cooldown 10 s."
   - _key: skill.bladedancer.perfect-rhythm.name
     _text: "Perfect Rhythm"
   - _key: skill.bladedancer.perfect-rhythm.description
-    _text: "Each basic hit grants 3% attack speed, up to 3 stacks. Lose one per miss. Stacks fade out of combat."
+    _text: "Gain 3% attack speed per successful basic attack, up to 3 stacks. Lose one per miss or after 3 s idle, then one per second."
   - _key: skill.bladedancer.perfect-rhythm-2.name
     _text: "Perfect Rhythm 2"
   - _key: skill.bladedancer.perfect-rhythm-2.description
-    _text: "Raise the cap from 3 to 5 stacks for up to 15% attack speed."
+    _text: "Gain 3% attack speed per successful basic attack, now up to 5 stacks. Lose one per miss or after 3 s idle, then one per second."
   - _key: skill.bladedancer.perfect-rhythm-3.name
     _text: "Perfect Rhythm 3"
   - _key: skill.bladedancer.perfect-rhythm-3.description
-    _text: "At 5 stacks, basic waves and Twins also deal 8% more damage."
+    _text: "Gain 3% attack speed per successful basic attack and +8% basic damage at 5 stacks. Lose one per miss or after 3 s idle, then one per second."
   - _key: skill.bladedancer.thousand-cuts.name
     _text: "Thousand Cuts"
   - _key: skill.bladedancer.thousand-cuts.description
-    _text: "Strike a 3 m area 8 times for 85% weapon damage per cut. Cooldown 16 s."
+    _text: "Strike a 3 m radius 8 times for 85% weapon damage per cut. Cooldown 16 s."
   - _key: skill.bladedancer.thousand-cuts-2.name
     _text: "Thousand Cuts 2"
   - _key: skill.bladedancer.thousand-cuts-2.description
-    _text: "Increase the radius from 3 to 4.5 m and the number of cuts from 8 to 12."
+    _text: "Strike a wider 4.5 m radius 12 times for 85% weapon damage per cut. Cooldown 16 s."
   - _key: skill.bladedancer.thousand-cuts-3.name
     _text: "Thousand Cuts 3"
   - _key: skill.bladedancer.thousand-cuts-3.description
-    _text: "Finish the 12 cuts with a heavy X for 450% weapon damage."
+    _text: "Strike a 4.5 m radius 12 times for 85% weapon damage per cut. Finish with a heavy X for 450%. Cooldown 16 s."
+  - _key: ui.heroes.baseSkills
+    _text: "Back to base skills"
+  - _key: ui.heroes.previewPath
+    _text: "Preview {0} \xB7 Lv {1}"
+  - _key: ui.hud.perfect-rhythm
+    _text: "{0:0.0} s"
+  - _key: trigger.fanOrBoss
+    _text: "A cluster of {0}+ enemies or a targetable boss in fan range"
+  - _key: trigger.cutsOrBoss
+    _text: "{0}+ enemies in the strike area or a vulnerable boss"
+  - _key: trigger.dancingBlades
+    _text: "A targetable enemy closer than {0} m"

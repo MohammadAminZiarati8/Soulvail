@@ -109,8 +109,12 @@ public sealed class PerfectRhythmTests
         Assert.That(log.Count<WindGlideStarted>(), Is.EqualTo(1));
         Assert.That(log.Count<CrescentReleased>(), Is.EqualTo(2));
         Assert.That(run.State.PerfectRhythmStacks, Is.EqualTo(2));
+        Assert.That(run.State.StatusAt(0).Duration, Is.EqualTo(3f));
+        Assert.That(run.State.StatusAt(0).Remaining, Is.InRange(0f, 0.25f));
         Tick(run, world, 0.25f);
         Assert.That(run.State.PerfectRhythmStacks, Is.EqualTo(1));
+        Assert.That(run.State.StatusAt(0).Duration, Is.EqualTo(1f));
+        Assert.That(run.State.StatusAt(0).Remaining, Is.InRange(0.75f, 1f));
         Tick(run, world, 1f);
         Assert.That(run.State.PerfectRhythmStacks, Is.Zero);
         Assert.That(run.State.FlowPoints, Is.EqualTo(2));

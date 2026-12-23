@@ -6,7 +6,7 @@
 
 This is the owner's previous exploratory image, preserved byte for byte from `exec-5fd4ba5d-7f18-42ca-8b92-18029ddd7087.png`, SHA-256 `00f4654d3ec31ba19f04a626960886f5796f0aac9c4b64362f312019f25c58f2`. It is an illustration, without production approval, mesh dimensions or in-engine evidence.
 
-**Review order.** The owner approved the complete base package and then the [Bladedancer translation](#da02-bladedancer-review) on 2026-12-21, completing [DA02](../../../Docs/plan/Dervish-Implementation.md#da02). The owner approved the coloured unrigged base for [DA03](../../../Docs/plan/Dervish-Implementation.md#da03). The owner approved the [DA04 rigged base](#da04-rig-review), completing DA04. The [16-direction motion review](#da05-motion-review) completes DA05. Compare apparent size at the original 0.87 Run and 0.66 preview first. Obtain approval before finalizing any significant size change or change to scale, stride, fan dimensions or framing. DA10 requires a personal gameplay review. B02 needs subsequent explicit authorization.
+**Review order.** The owner approved the complete base package and then the [Bladedancer translation](#da02-bladedancer-review) on 2026-12-21, completing [DA02](../../../Docs/plan/Dervish-Implementation.md#da02). The owner approved the coloured unrigged base for [DA03](../../../Docs/plan/Dervish-Implementation.md#da03). The owner approved the [DA04 rigged base](#da04-rig-review), completing DA04. The [16-direction motion review](#da05-motion-review) completes DA05. Compare apparent size at the original 0.87 Run and 0.66 preview first. Obtain approval before finalizing any significant size change or change to scale, stride, fan dimensions or framing. The owner completed the [DA10 Unity playtest](#da10-owner-acceptance) and approved the integrated base. B02 needs separate explicit authorization.
 
 ### DA02 lineup study
 
@@ -118,9 +118,15 @@ Read the front turnaround as roughly 35% ear span and 32% veil-to-crown height r
 
 ## DA05 motion review
 
-**Owner approved · 2026-12-21.** The [DA05 decision](../../../Docs/plan/Dervish-Implementation.md#da05) accepts the staged idles, guard and 16 movement directions. The original eight-direction study is superseded. Preserve the [new stride phases](../Review/DA05-16-Phases.png), [measured support](../Review/DA05-16-Support.png), [Unity surface clearances](../Review/DA05-16-Unity-Extrema.png) and [Run comparison](../Review/DA05-16-Unity-Lineup-1920.png) as controls for subsequent work. D13 remains live.
+**Owner approved · 2026-12-21.** The [DA05 decision](../../../Docs/plan/Dervish-Implementation.md#da05) accepts the staged idles, guard and 16 movement directions. The original eight-direction study is superseded. Preserve the [new stride phases](../Review/DA05-16-Phases.png), [measured support](../Review/DA05-16-Support.png), [Unity surface clearances](../Review/DA05-16-Unity-Extrema.png) and [Run comparison](../Review/DA05-16-Unity-Lineup-1920.png) as controls for subsequent work. D13 was live at the time of this review.
 
-## Original base design and current production
+## DA10 owner acceptance
+
+**Approved in Unity · 2026-12-22.** The owner personally playtested and accepted the integrated Dervish. Use [DA10](../../../Docs/plan/Dervish-Implementation.md#da10) at `d58be80a` as the base visual reference. Preserve Run 0.87, Heroes 0.66 with framing B, the 2.022 m standing skin height at Run scale, both open seven-blade fans and their socket grips, the rig and masks, 16-direction movement, releases and effects.
+
+Use the [armed studio views](../Review/DA09-armed.png) and [Run lineup](../Review/DA09-Lineup.png) for proportions. Compare [warning overlap](../Review/DA09-Warning.png), [crowds](../Review/DA09-Crowd.png) and [bosses](../Review/DA09-Bosses.png) with the [DA09 measurements and limitations](../../../Docs/plan/Dervish-DA09-Verification.md). B02 remains subject to separate authorization.
+
+## Original base design
 
 **Approved base appearance · 2026-12-20.** Use the high ponytail design on the left of the [original three-outfit lineup](Outfit-Lineup.png) for [Dervish](../../../Docs/Characters.md#38-dervish). The centre and right outfits are exploratory alternatives. See the [approved Bladedancer appearance](#bladedancer) below.
 

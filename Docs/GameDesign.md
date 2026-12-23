@@ -5,8 +5,9 @@
 - [Launch decisions and pending work](#google-play-10) · [Playable build](../README.md)
 - [Campaign and Arena](#45-modes) · [Hero unlocks](#142-hero-unlocks) · [Relics](#143-relics) · [Economy](#15-economy-summary)
 - [Characters and skills](Characters.md) · [Core combat](CoreCombat.md)
+- [Arena design](plan/Arena-Design.md) · [Offline and cloud saves](#47-offline-and-cloud-saves) · [Open progression ideas](plan/Progression-Ideas.md)
 
-This document records design decisions through 2026-12-19. Descent sections cover earlier systems retained in the project. Verify current tuning against the [content assets](../Assets/_Project/Data/).
+This document records design decisions through 2026-12-23. Descent sections cover earlier systems retained in the project. Verify current tuning against the [content assets](../Assets/_Project/Data/).
 
 ---
 
@@ -91,7 +92,7 @@ Kills award XP. A level banks a point while play continues. Open the tree to pau
 
 ### 4.4 Run
 
-Choose an unlocked hero and a place or Arena. A fresh run starts a new build. Campaign Continue restores the saved checkpoint. Defeat or campaign victory ends the attempt. See [launch rewards](#launch-monetization) for the planned Campaign revive.
+Choose an unlocked hero and a place or Arena. A fresh run starts a new build. Campaign Continue and Arena Resume restore separate attempts. Defeat, campaign victory or voluntarily finishing Arena ends the corresponding attempt. See [launch rewards](#launch-monetization) for the planned Campaign revive.
 
 
 ### 4.5 Modes
@@ -108,11 +109,18 @@ Choose an unlocked hero and a place or Arena. A fresh run starts a new build. Ca
 
 ### 4.6 Arena
 
-- **Survival.** Choose any owned hero and fight endless waves in one dedicated arena. After a short rest the next wave begins automatically in the same space. There are no gates, room changes or final wave. Death ends the run. No revives, including ad revives.
-- **Encounters.** Increase difficulty over time. Vary enemy combinations and entry patterns using both campaigns' rosters. Every fifth wave includes a boss drawn at random from encounters compatible with the arena.
-- **Builds.** Use the hero's existing skill tree and specialization choice. Level faster than in Campaign. At level 30 the build is complete and stays fixed for the rest of the run. Descent's Overflow bonuses do not apply.
-- **Records.** Track the highest wave reached locally for each hero. Show the overall personal best and each hero's best before entry. Results show highest wave reached, survival time, enemies killed, bosses killed, damage dealt and whether the hero set a personal best. Online leaderboards are outside 1.0.
-- **Rewards.** Arena is a repeatable source of [Soul Shards](#15-economy-summary). Payouts still need tuning. Arena records are independent of campaign completion and hero unlocks.
+**Owner decision · 2026-12-23.** One endless mode supports short farming sessions and long record attempts. See [Arena design and playtest examples](plan/Arena-Design.md).
+
+- **Survival.** Each new attempt starts at wave 1 and level 1 with any owned hero. Fight in one fixed space. The next wave starts automatically after a short rest, longer after bosses. Death ends the run. No revives, including ad revives.
+- **Waves.** Mix clear objectives with timed survival. Use Normal, Horde, Elite, Survival, Hunt, Ambush, Hazard, Boss and Double Boss waves. Randomize groups from both campaigns within difficulty limits. Signal entry directions before spawning.
+- **Bosses.** Every fifth wave draws a compatible boss at random. Avoid immediate repeats when possible. Later fights may add support enemies or pair compatible bosses.
+- **Difficulty.** Increase numbers, variety, Elite share and pressure from entry patterns, enemy synergies, hazards and mixed objectives. Keep HP and damage growth controlled. Continue escalating after the level cap.
+- **Build and recovery.** Use the existing tree with faster levelling and specialization at level 11. Stop at level 30 without Overflow. Carry HP between waves and restore a portion after each boss wave. Start testing at 15% of maximum HP, once per boss wave.
+- **Records and results.** Track the highest wave reached for each hero. Show the overall and per-hero bests before entry. Results show highest wave, survival time, enemies and bosses killed, damage dealt, Shards earned and any new personal best. Offer Retry and Home.
+- **Rewards.** Pay [Soul Shards](#economy-playtest) for completed waves and defeated bosses. Increase rates with depth up to a cap. Death and voluntary finish both keep earned rewards. Offer the [optional results multiplier](#launch-monetization). Settle each reward only once.
+- **Resume.** Players can pause, close the game and resume that attempt separately from Campaign. Finishing a run ends it. See [save rules](#47-offline-and-cloud-saves).
+
+Fast Start, Quick Arena, Weekly Arena and online leaderboards remain possible future additions outside 1.0.
 
 **Initial playtest targets.** Aim for specialization selection around minute 3 and level 30 around minutes 8–10. Tune the following encounter examples in playtests while keeping the five-wave boss cadence.
 
@@ -126,6 +134,18 @@ Choose an unlocked hero and a place or Arena. A fresh run starts a new build. Ca
 | 15 | Boss with supporting enemies |
 | 20 | Two compatible bosses together |
 | 25 onward | Increasingly varied and difficult combinations |
+
+### 4.7 Offline and cloud saves
+
+**Owner decision · 2026-12-23 · Google Play 1.0.** Always save locally. Players can start, play, pause and resume offline without signing in. Offer optional cloud sync and recovery when connected. The provider remains open. [Google Play Games Services Saved Games](https://developer.android.com/games/pgs/savedgames) is the initial Android candidate.
+
+- **Progress.** Sync hero unlocks, campaign progress, Soul Shards, Arena records and earned progression such as Relics, achievements and Mastery when present. Keep graphics settings on the device. This policy adds no new progression systems.
+- **Two independent runs.** Preserve Campaign Continue and Arena Resume locally and in the cloud. Restore the correct hero, build, loadout, level, HP and stage or wave progress. A restore or retry must never grant the same payout twice.
+- **Conflicts.** On reconnect or account linking, check for divergent saves. Show both versions with enough progress information for an informed choice. Let the player choose before replacing valuable progress. Keep local play available during outages.
+- **Zero service cost.** No dedicated backend for launch. Use only online services without operating charges or automatic paid overages. Isolate the provider so sync can be disabled or replaced if its terms change. Offline play and existing local saves must keep working.
+- **Provider changes.** Keep gameplay, menus, save formats and conflict handling independent of the service. Limit client changes to the [provider integration](Architecture.md#104-replaceable-cloud-sync) and its setup. Plan account linking and transfer of existing cloud saves separately before switching services.
+
+**Development.** Local save and conflict tests can use a simulated provider. If we choose Google, its [Unity integration](https://developer.android.com/games/pgs/unity/saved-games) requires [Play Console and a linked Google Cloud project](https://developer.android.com/games/pgs/console/setup). [Allowlisted testers](https://developer.android.com/games/pgs/test) can verify the service before public release. Google's 3 MB limit per save file and [API quotas](https://developer.android.com/games/pgs/quota) apply to that integration.
 
 ---
 
@@ -864,7 +884,7 @@ The following values are starting points for testing. They are separate from the
 | Source or purchase | Initial proposal |
 |---|---|
 | Campaign | Award first clears once and retain them after defeat. Give 10 Shards per ordinary stage, 50 per regular boss stage and 200 for the final boss, plus 300 for campaign completion. No repeat payout. |
-| Arena | Give 5 Shards per completed wave and 25 per boss killed. Test a separate bonus for improving a hero's record. |
+| Arena | Start testing at 5 Shards per completed wave and 25 extra per boss. Raise both rates in later waves up to a cap. Compare earnings per minute including restart time before finalizing values. |
 | Achievements and challenges | Award Shards or unlock specific Relics. Milestones and amounts remain open. |
 | Universal Relics | Start with 3, earn 3 from achievements and offer 6 in the shop at 500 Shards each. |
 | Hero-specific Relics | Per hero, grant 1 with the hero, award 1 for a hero challenge and offer 1 for 750 Shards. |
@@ -1004,7 +1024,7 @@ These are design decisions. Implementation and release verification are separate
 | First-run tutorial | Teach movement, stopping to fire as Ranger, dodging, spending the first skill point and choosing a specialization as each becomes relevant in Jungle. |
 | Settings | Provide [player settings](#18-accessibility-and-options) for music and sound effects, controls, screen shake, haptics and performance. Preserve preferences across sessions. |
 | Android performance | Verify dense fights and repeated runs on low-end and mid-range phones against the [device targets](#111-device-tiers). |
-| Local saves and recovery | Preserve unlocked content and progress through app interruptions, restarts and upgrades. Campaign Continue must restore the last saved stage checkpoint and build. |
+| [Offline and cloud saves](#47-offline-and-cloud-saves) | Preserve progress through interruptions, restarts and upgrades. Support separate Campaign and Arena resumes and optional cloud recovery through a replaceable provider. |
 | Play | [Campaign and Arena](#45-modes), with two campaign places and three [heroes](#142-hero-unlocks). |
 | Campaign recovery | Give every hero a way to recover health during a Campaign run, independent of specialization, Relics and the optional revive. |
 | Sound | Cover combat, enemy warnings, menus and rewards with sound effects. Include music and keep the game playable while muted. See [audio direction](#172-audio). |
@@ -1040,7 +1060,6 @@ These proposals carry no launch commitment. Decide on each separately before ass
 | Expanded Campaign results | Show kills, damage, build, cause of defeat, personal best and a Retry button. [Arena records and results](#46-arena) already have their own scope. |
 | Boss introductions | Give each boss a short entrance with a name, title and music transition. |
 | Progress and next goals | Show the player what they have completed and which unlock or challenge to pursue next. |
-| Cloud saves | Add online recovery for the local profile. |
 | Bestiary | Let players review enemies they have encountered. |
 | Daily rewards | Add a login reward system separate from the [daily shop reward](#launch-monetization). |
 | Daily quests | Offer a rotating set of daily objectives. |

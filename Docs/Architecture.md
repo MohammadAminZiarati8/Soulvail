@@ -298,7 +298,18 @@ public interface ISaveStore
 - [SaveDtos.cs](../Assets/_Project/Core/Save/SaveDtos.cs) defines `PlayerProfile` v5 (including settings, Shards and unlocks) and `RunSnapshot` v8 (campaign checkpoint). Preserve existing saves through migrations.
 - **A run snapshot carries the seed *and* `RandomState`** — five stream positions, one per stream in index order. The seed selects each stream's sequence and the state says how far along it is; a resume needs both, and restoring position onto a generator built from the same seed is a complete restore. `IRandom.Capture()` / `Restore(in RandomState)` are the only door to it, deliberately not a settable position on `IRandomStream` (M2-13a, §11.4).
 - **Every DTO carries `int Version`.** Migrations are pure core functions with a fixture test per version. `CurrentVersion` starts at 1, so `default(T)`'s version 0 is the value no writer can produce and every reader refuses — which is how §18.3's both-ends problem is closed here without a second concept (M2-13a).
-- The current adapter stores local JSON. Cloud recovery is an open product decision.
+- [BootInstaller](../Assets/_Project/Game/Composition/BootInstaller.cs) currently registers [LocalJsonSaveStore](../Assets/_Project/Game/Adapters/LocalJsonSaveStore.cs) for [ISaveStore](../Assets/_Project/Core/Ports/ISaveStore.cs). This interface currently covers one run. Adding a separate Arena slot is a game save requirement independent of the choice of cloud provider.
+
+### 10.4 Replaceable cloud sync
+
+**Design for launch · 2026-12-23.** Apply [ADR-0007](adr/0007-save-store-async-local-first-versioned.md) to the [offline and cloud save policy](GameDesign.md#47-offline-and-cloud-saves). The current build uses local storage only.
+
+- **Save locally first.** The planned `SyncingSaveStore` wraps the local store. Complete local writes without waiting for sign-in or a network request. Sync in the background when available. Disabling sync leaves the same local files usable.
+- **Keep one contract.** A provider adapter reads and conditionally writes versioned Soulvail save data for a linked account and save slot. It reports conflicts, missing saves, unavailable service and authentication failures distinctly. Shared sync logic owns retries, conflict choices and recovery. A failed read must never trigger replacement of a remote save with a fresh profile.
+- **Isolate vendor details.** Keep SDK calls, login callbacks, external account IDs, revision tokens and error mapping in the integration. Keep provider metadata separate from game saves. Bind the adapter at boot. Changing providers may require a new adapter, SDK, platform configuration and registration changes. Gameplay, progression, shared UI, sync policy and save DTOs stay unchanged.
+- **Protect existing players.** Switching adapters alone cannot transfer remote accounts or data. Before switching, define how players link the new account and recover existing progress. Verify the destination copy before retiring access to the old one.
+
+**Verification for implementation.** Build and play offline with the vendor SDK absent. Run the same save and recovery scenarios against a simulated provider and each supported adapter. Cover reconnect, conflicting revisions, account changes, independent Campaign and Arena resumes, and retry after payout without duplicate rewards.
 
 ---
 

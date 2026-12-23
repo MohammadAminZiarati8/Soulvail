@@ -256,6 +256,30 @@ public sealed class ApexViewTests
     }
 
     [Test]
+    public void ConstructWhilePooled_FirstLiveHitCanStillFlinch()
+    {
+        var pool = new GameObject("Inactive pool");
+        pool.SetActive(false);
+        try
+        {
+            var body = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath), pool.transform);
+            body.GetComponent<ApexView>().Construct(_hub);
+            pool.SetActive(true);
+            body.GetComponent<EnemyView>().Bind(Id + 1, Vector3.zero);
+            var animator = body.GetComponentInChildren<Animator>();
+            animator.Rebind();
+            animator.Update(0f);
+            _hub.Publish(new EnemyDamaged(Id + 1, 5f, 0.5f, false));
+            animator.Update(0f);
+            Assert.That(animator.GetCurrentAnimatorStateInfo(1).IsName("Hit"), Is.True);
+        }
+        finally
+        {
+            Object.DestroyImmediate(pool);
+        }
+    }
+
+    [Test]
     public void HitAndDeath_RespectIdentityAndClearMove()
     {
         RealPounce();

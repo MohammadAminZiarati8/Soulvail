@@ -56,6 +56,8 @@ internal sealed class AxeMasterCampaignDriver
 
     internal IEnumerator Boot(ContentId place, ContentId hero)
     {
+        // A preceding lifetime test may have deliberately disposed the persistent root.
+        VContainerSettings.Instance.GetOrCreateRootLifetimeScopeInstance();
         yield return Until(() => LifetimeScope.Find<BootScope>()?.Container != null, "find BootScope");
         _boot = LifetimeScope.Find<BootScope>().Container;
         Assert.That(Disk, Is.TypeOf<LocalJsonSaveStore>());

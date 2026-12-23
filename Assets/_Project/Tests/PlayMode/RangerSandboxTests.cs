@@ -674,8 +674,8 @@ public sealed class RangerSandboxTests
     /// L5 on the loop alone: pushed, the dummy is chosen, fire is held and nothing fires; let go,
     /// and it shoots. The target is named while it runs, since RS-03d rule 5.
     /// </summary>
-    [Test]
-    public void Loop_ShootsOnlyStandingStill()
+    [UnityTest]
+    public IEnumerator Loop_ShootsOnlyStandingStill()
     {
         LoopParts parts = Parts();
         RangerSandboxLoop loop = parts.Build();
@@ -688,8 +688,7 @@ public sealed class RangerSandboxTests
         using IDisposable firing = parts.Hub.Subscribe<ProjectileFired>(_ => fired++);
 
         loop.Start();
-        InputSystem.Update();
-        PushNow(new Vector2(1f, 0f));
+        yield return ApplyStick(parts.Input, Vector2.right);
 
         for (int i = 0; i < 30; i++)
         {
@@ -701,7 +700,7 @@ public sealed class RangerSandboxTests
         Assert.That(faced, Has.Member(1), "Chosen, and named while it runs.");
         Assert.That(loop.CurrentTargetId, Is.EqualTo(1));
 
-        PushNow(Vector2.zero);
+        yield return ApplyStick(parts.Input, Vector2.zero);
 
         for (int i = 0; i < 30; i++)
         {
@@ -714,8 +713,8 @@ public sealed class RangerSandboxTests
     }
 
     /// <summary>The running shot, switched on: the Ranger faces its target and shoots on the move.</summary>
-    [Test]
-    public void Loop_TheRunningShotShootsOnTheMove()
+    [UnityTest]
+    public IEnumerator Loop_TheRunningShotShootsOnTheMove()
     {
         LoopParts parts = Parts();
         RangerSandboxLoop loop = parts.Build(shootWhileMoving: true);
@@ -726,8 +725,7 @@ public sealed class RangerSandboxTests
         using IDisposable firing = parts.Hub.Subscribe<ProjectileFired>(_ => fired++);
 
         loop.Start();
-        InputSystem.Update();
-        PushNow(new Vector2(1f, 0f));
+        yield return ApplyStick(parts.Input, Vector2.right);
 
         for (int i = 0; i < 30; i++)
         {
@@ -791,11 +789,13 @@ public sealed class RangerSandboxTests
         InputSystem.QueueStateEvent(_pad, new GamepadState { leftStick = stick });
     }
 
-    /// <summary><see cref="Push"/>, applied now, for a row that steps a loop by hand.</summary>
-    private void PushNow(Vector2 stick)
+    // Let the player update deliver the stick. A manual InputSystem.Update can
+    // service the Editor instead when the Game view has no focus in batch mode.
+    private IEnumerator ApplyStick(InputAdapter input, Vector2 stick)
     {
         Push(stick);
-        InputSystem.Update();
+        yield return null;
+        Assert.That(input.Move, Is.EqualTo(stick), "Check the stick before stepping the loop.");
     }
 
     private string UpperState()

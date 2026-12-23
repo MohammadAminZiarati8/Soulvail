@@ -1202,8 +1202,15 @@ namespace Soulvail.Game.Presentation
                 // A single row leaves room for both ranks even in a 320 dp safe area.
                 if (ranked && _displayedRun.Character.PathIds.Count == 0)
                     cardHeight += Mathf.Clamp(safeHeight - 288f * px, 0f, 48f * px);
-                else if (ranked && _displayedRun.Character.PathIds.Count > 0)
-                    cardHeight += Mathf.Clamp((safeHeight - 320f * px) * .2f, 0f, 40f * px);
+                else if (ranked)
+                {
+                    // Keep the 320 dp preview grid intact. After choosing, give long
+                    // rank comparisons their extra line when the safe area has room.
+                    float spare = safeHeight - 320f * px;
+                    float growth = _displayedRun.PathId == default ? spare * .2f
+                        : Mathf.Min(spare, (safeHeight - 300f * px) * .2f);
+                    cardHeight += Mathf.Clamp(growth, 0f, 40f * px);
+                }
                 float above = _compact
                     ? bottom + cardHeight + CompactGapDp * px
                     : inset + (CardSpaceDp * px);

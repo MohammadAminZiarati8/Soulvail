@@ -182,12 +182,30 @@ public sealed class BootSmokeTests
     }
 
     [UnityTest]
-    public IEnumerator Dervish_OwnedLevelOneMovingDanceAndGlide([Values("mode.jungle", "mode.sunscar")] string mode)
+    public IEnumerator Dervish_OwnedLevelOneMovingDanceAndGlide([Values("mode.jungle", "mode.sunscar")] string mode) =>
+        MovingDanceAndGlide(mode, resume: false);
+
+    [UnityTest]
+    public IEnumerator Dervish_ContinueLevelOneMovingDanceAndGlide([Values("mode.jungle", "mode.sunscar")] string mode) =>
+        MovingDanceAndGlide(mode, resume: true);
+
+    private IEnumerator MovingDanceAndGlide(string mode, bool resume)
     {
         var game = new AxeMasterCampaignDriver();
         var place = new ContentId(mode);
         yield return game.Boot(place, new ContentId("character.dervish"));
         yield return game.Play();
+        if (resume)
+        {
+            yield return game.QuitAndContinue(1, () =>
+            {
+                var disk = game.Disk.LoadRun().GetAwaiter().GetResult().Value;
+                Assert.That(disk.CharacterId, Is.EqualTo(new ContentId("character.dervish")));
+                Assert.That(disk.StageIndex, Is.EqualTo(1));
+                Assert.That(disk.TakenNodeIds, Is.Empty);
+            });
+        }
+        Assert.That(game.Combat.Weapon.FireRate.Value, Is.EqualTo(1.4f));
         RunState state = game.State;
         Assert.That(state.ModeId, Is.EqualTo(place));
         Assert.That(state.Level, Is.EqualTo(1));
@@ -251,6 +269,8 @@ public sealed class BootSmokeTests
             yield return game.Until(() => shots.Count >= 3, "release the moving combo");
             Assert.That(shots.Take(3).Select(w => w.Stroke), Is.EqualTo(new[]
                 { CrescentStroke.Right, CrescentStroke.Left, CrescentStroke.Twin }));
+            Assert.That(shots.Take(3).Select(w => w.Range), Is.All.EqualTo(12f));
+            Assert.That(shots.Take(3).Select(w => w.Speed), Is.All.EqualTo(12f));
             Assert.That(speeds.Take(3), Is.All.GreaterThan(0f));
             yield return null;
             Assert.That(waves.Any(w => w.gameObject.activeSelf && w.sharedMesh.name == "Twin Slash"
@@ -335,12 +355,14 @@ public sealed class BootSmokeTests
         yield return null;
         yield return null;
         Capture("Base");
+        InspectBearings("DA10");
         Tap(preview);
         yield return null;
         yield return null;
         Assert.That(dress.Look, Is.Not.Null);
         Assert.That(sheet.Rows.Count(r => r.Kind == HeroSheetView.RowKind.Entry), Is.EqualTo(20));
         Capture("Preview");
+        InspectBearings("B02");
         sheet.Scroll.verticalNormalizedPosition = 0f;
         yield return null;
         Capture("Last");
@@ -349,6 +371,27 @@ public sealed class BootSmokeTests
         Assert.That(dress.Look, Is.Null);
         Assert.That(menu.SelectedCharacter, Is.EqualTo(selected));
         Assert.That(game.Profile.Current.SelectedCharacterId, Is.EqualTo(selected));
+
+        void InspectBearings(string look)
+        {
+            var body = clone.Body.transform;
+            Assert.That(body.localScale, Is.EqualTo(Vector3.one * 0.66f));
+            var fans = body.GetComponentsInChildren<MeshRenderer>();
+            Assert.That(fans.Select(f => f.name), Is.EquivalentTo(new[] { "WarFan.l", "WarFan.r" }));
+            var rotation = body.localRotation;
+            for (int i = 0; i < 24; i++)
+            {
+                foreach (var fan in fans)
+                {
+                    Assert.That(fan.enabled, Is.True);
+                    Assert.That(fan.transform.parent.name, Is.EqualTo("handslot" + fan.name.Substring(6)));
+                }
+                if (state == "Owned")
+                    Capture($"{look}-{i:D2}");
+                clone.Rotate(15f);
+            }
+            Assert.That(Quaternion.Angle(rotation, body.localRotation), Is.LessThan(0.01f));
+        }
 
         void Capture(string page)
         {
@@ -426,6 +469,8 @@ public sealed class BootSmokeTests
     {
         RequireShelter();
         Time.timeScale = 1f;
+        // The lifetime fixtures dispose Boot as well as Run before returning.
+        VContainerSettings.Instance.GetOrCreateRootLifetimeScopeInstance();
         AsyncOperation load = SceneManager.LoadSceneAsync(SceneLoader.Boot);
         yield return WaitFor(() => load.isDone && MenuReady(), "Boot to hand off to Menu");
 

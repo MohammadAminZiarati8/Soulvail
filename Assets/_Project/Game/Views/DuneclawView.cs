@@ -76,6 +76,7 @@ namespace Soulvail.Game.Views
 
         public void OnSpawn() => ResetPresentation();
         public void OnDespawn() => ResetPresentation();
+        private void OnEnable() => ResetAnimator();
         private void OnDisable() => ResetPresentation();
         private bool IsMine(int id) => !_dead && isActiveAndEnabled && _body != null && _body.IsBound && _body.Id == id;
 
@@ -369,17 +370,30 @@ namespace Soulvail.Game.Views
                 _model.localRotation = Quaternion.identity;
                 _visualHeading = _model.rotation;
             }
-            if (_animator != null && _animator.runtimeAnimatorController != null)
-            {
-                _animator.Rebind();
-                Play("Idle");
-            }
+            ResetAnimator();
             if (_block != null)
             {
                 _block.SetColor(_colorId, Palette.Danger);
                 _claw.SetPropertyBlock(_block);
                 _stinger.SetPropertyBlock(_block);
             }
+        }
+
+        private void ResetAnimator()
+        {
+            if (_animator == null || _animator.runtimeAnimatorController == null)
+                return;
+
+            // ViewPool calls OnSpawn before activation. Reset the bookkeeping now
+            // and let OnEnable apply the pose when the controller can play it.
+            if (!_animator.isActiveAndEnabled)
+            {
+                State = "Idle";
+                _animator.speed = 1f;
+                return;
+            }
+            _animator.Rebind();
+            Play("Idle");
         }
 
         private void DisposeSubscriptions()

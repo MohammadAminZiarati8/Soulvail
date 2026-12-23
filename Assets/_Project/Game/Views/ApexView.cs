@@ -55,7 +55,7 @@ namespace Soulvail.Game.Views
         private bool _dashing;
         private bool _windowApplied;
         private int _laneId;
-        private int _flinchLayer = -1;
+        private int _flinchLayer = -2;
         private Vector3 _dashOrigin;
         private Vector3 _dashDirection;
         private float _dashLength;
@@ -114,7 +114,7 @@ namespace Soulvail.Game.Views
             velocity.y = 0f;
             float speed = velocity.magnitude;
             _animator.SetFloat(_speedId, speed);
-            FlinchLayer.Drive(_animator, _flinchLayer, _hitId);
+            FlinchLayer.Drive(_animator, ResolveFlinchLayer(), _hitId);
 
             if (_leapPending)
             {
@@ -208,10 +208,18 @@ namespace Soulvail.Game.Views
             _windowBlock = new MaterialPropertyBlock();
             _tailRest = _tail != null ? _tail.localRotation : Quaternion.identity;
             _modelBaseY = _animator != null ? _animator.transform.localPosition.y : 0f;
-            _flinchLayer = _animator != null ? _animator.GetLayerIndex(FlinchLayer.Name) : -1;
             _ready = true;
             SetEyes(false);
             SetStreak(false, true);
+        }
+
+        // Pooled bodies are injected while inactive. Querying the controller then
+        // reports a missing layer and would disable hit reactions for every rental.
+        private int ResolveFlinchLayer()
+        {
+            if (_flinchLayer == -2 && _animator != null && _animator.isInitialized)
+                _flinchLayer = _animator.GetLayerIndex(FlinchLayer.Name);
+            return _flinchLayer;
         }
 
         private bool IsMine(int id) => isActiveAndEnabled && _body != null && _body.IsBound && _body.Id == id;
@@ -330,7 +338,7 @@ namespace Soulvail.Game.Views
 
         private void OnDamaged(EnemyDamaged evt)
         {
-            if (!_dead && IsMine(evt.Id) && !evt.Killed && !evt.Blocked && _flinchLayer >= 0)
+            if (!_dead && IsMine(evt.Id) && !evt.Killed && !evt.Blocked && ResolveFlinchLayer() >= 0)
             {
                 _animator.Play(_hitId, _flinchLayer, 0f);
                 _animator.SetLayerWeight(_flinchLayer, 1f);

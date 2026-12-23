@@ -141,7 +141,9 @@ namespace Soulvail.Game.Sandbox
             builder.Register<InputAdapter>(Lifetime.Scoped);
 
             builder.RegisterComponent(_player);
-            builder.RegisterComponent(_animatorView);
+            // The showcase has no RunSession or EnemyViews. Supply its scoped events
+            // explicitly so injection never tries to resolve the campaign-only arguments.
+            builder.RegisterBuildCallback(resolver => _animatorView.Construct(resolver.Resolve<DomainEventHub>()));
 
             builder.RegisterInstance(new MovementSpec(_moveSpeed, _accelTime, _decelTime, _turnSpeedDeg));
 

@@ -85,8 +85,8 @@ public sealed class DervishAllocationTests
         Assert.That(casts, Is.GreaterThan(5));
         Assert.That(landings, Is.GreaterThan(10));
         Assert.That(finales, Is.GreaterThan(5));
-        // 20/s for 12 m at 12 m/s, plus one release. Three 14 m blades every 375 ms.
-        Assert.That(CrescentWaveSystem.CapacityFor(hero.Weapon), Is.EqualTo(21 + 3 * 5));
+        // The unranked occupancy below stays fixed. Include the B03 reserve in both pools.
+        Assert.That(CrescentWaveSystem.CapacityFor(hero.Weapon), Is.EqualTo(rate == 20f ? 139 : 115));
         Assert.That(flights, Is.InRange(3, 36));
         Assert.That(flights, Is.EqualTo(rate == 20f ? 16 : 5), "D13 warmed window peak");
         Assert.That(rings, Is.InRange(1, 6));

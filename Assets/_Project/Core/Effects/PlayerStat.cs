@@ -304,6 +304,17 @@ public enum PlayerStat
     GrandFinalePush,
     WindBarrierFraction,
     WindBarrierSeconds,
+
+    BladeDamage,
+    BladeExtraHits,
+    BladeWidth,
+    BladeReach,
+    RazorDamage,
+    RazorSides,
+    RazorHits,
+    PerfectRhythmLimit,
+    PerfectRhythmSpeed,
+    PerfectRhythmBonus,
 }
 
 /// <summary>
@@ -526,6 +537,16 @@ public sealed class PlayerStats : IStatBlock
             PlayerStat.WhirlingAxesExtraHits => WhirlingAxesExtraHits,
             PlayerStat.AxeStormExtraSeconds => AxeStormExtraSeconds,
             PlayerStat.AxeStormDamageBonus => AxeStormDamageBonus,
+            PlayerStat.BladeDamage => RequireDervish(stat).BasicDamage,
+            PlayerStat.BladeExtraHits => RequireDervish(stat).ExtraHits,
+            PlayerStat.BladeWidth => RequireDervish(stat).Width,
+            PlayerStat.BladeReach => RequireDervish(stat).ExtraReach,
+            PlayerStat.RazorDamage => RequireDervish(stat).RazorDamage,
+            PlayerStat.RazorSides => RequireDervish(stat).RazorSides,
+            PlayerStat.RazorHits => RequireDervish(stat).RazorHits,
+            PlayerStat.PerfectRhythmLimit => RequireDervish(stat).Rhythm.Limit,
+            PlayerStat.PerfectRhythmSpeed => RequireDervish(stat).Rhythm.SpeedPerStack,
+            PlayerStat.PerfectRhythmBonus => RequireDervish(stat).Rhythm.FullBonus,
             PlayerStat.FlowThreshold => RequireDervish(stat).Flow.RequiredHits,
             PlayerStat.TranceShots => RequireDervish(stat).Flow.Shots,
             PlayerStat.GrandFinaleDamage => RequireDervish(stat).Finale.Damage,
@@ -644,7 +665,11 @@ public sealed class PlayerStats : IStatBlock
             PlayerStat.AxeStormExtraSeconds => true,
             PlayerStat.AxeStormDamageBonus => true,
             PlayerStat.FlowThreshold or PlayerStat.TranceShots or PlayerStat.GrandFinaleDamage
-                or PlayerStat.GrandFinaleRadius or PlayerStat.GrandFinalePush => _combat.Dervish != null,
+                or PlayerStat.GrandFinaleRadius or PlayerStat.GrandFinalePush
+                or PlayerStat.BladeDamage or PlayerStat.BladeExtraHits or PlayerStat.BladeWidth
+                or PlayerStat.BladeReach or PlayerStat.RazorDamage or PlayerStat.RazorSides
+                or PlayerStat.RazorHits or PlayerStat.PerfectRhythmLimit or PlayerStat.PerfectRhythmSpeed
+                or PlayerStat.PerfectRhythmBonus => _combat.Dervish != null,
             PlayerStat.WindBarrierFraction or PlayerStat.WindBarrierSeconds =>
                 _combat.Dervish != null && _combat.Charge.IsWindGlide,
             PlayerStat.StormRunSeconds => true,

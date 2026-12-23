@@ -112,6 +112,16 @@ public sealed class StatBlockTests
         PlayerStat.GrandFinalePush,
         PlayerStat.WindBarrierFraction,
         PlayerStat.WindBarrierSeconds,
+        PlayerStat.BladeDamage,
+        PlayerStat.BladeExtraHits,
+        PlayerStat.BladeWidth,
+        PlayerStat.BladeReach,
+        PlayerStat.RazorDamage,
+        PlayerStat.RazorSides,
+        PlayerStat.RazorHits,
+        PlayerStat.PerfectRhythmLimit,
+        PlayerStat.PerfectRhythmSpeed,
+        PlayerStat.PerfectRhythmBonus,
     };
 
     private SilentEvents _events;
@@ -381,7 +391,7 @@ public sealed class StatBlockTests
         }
 
         Assert.That(answered, Is.EqualTo(3), "MaxHp, MoveSpeed and ContactDamage, and no fourth.");
-        Assert.That(refused, Is.EqualTo(99), "Only three addresses are shared by these bodies.");
+        Assert.That(refused, Is.EqualTo(109), "Only three addresses are shared by these bodies.");
     }
 
     [Test]
@@ -554,6 +564,16 @@ public sealed class StatBlockTests
             nameof(PlayerStat.GrandFinalePush),
             nameof(PlayerStat.WindBarrierFraction),
             nameof(PlayerStat.WindBarrierSeconds),
+            nameof(PlayerStat.BladeDamage),
+            nameof(PlayerStat.BladeExtraHits),
+            nameof(PlayerStat.BladeWidth),
+            nameof(PlayerStat.BladeReach),
+            nameof(PlayerStat.RazorDamage),
+            nameof(PlayerStat.RazorSides),
+            nameof(PlayerStat.RazorHits),
+            nameof(PlayerStat.PerfectRhythmLimit),
+            nameof(PlayerStat.PerfectRhythmSpeed),
+            nameof(PlayerStat.PerfectRhythmBonus),
         }), "Serialized stat ordinals are append-only, including retired addresses.");
     }
 

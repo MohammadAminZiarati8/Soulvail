@@ -13,6 +13,7 @@ namespace Soulvail.Game.Views
         private MeshFilter[] _pool;
         private MeshRenderer[] _renderers;
         private MaterialPropertyBlock _fade;
+        private Mesh _razor;
         private Mesh _single;
         private Mesh _twin;
         private Mesh _trance;
@@ -24,6 +25,12 @@ namespace Soulvail.Game.Views
         {
             _session = session;
             var wind = new WindMesh(Vector3.up);
+            wind.Edge(new Vector3(-1f, 0f, -0.5f), Vector3.zero, 0.6f, false);
+            wind.Edge(Vector3.zero, Vector3.back * 0.38f, 1f, true);
+            wind.Edge(new Vector3(1f, 0f, -0.5f), Vector3.zero, 0.6f, true);
+            wind.Streak(Vector3.back * 0.54f, Vector3.forward * 0.87f, 0.07f, 0.98f);
+            _razor = new Mesh { name = "Razor Dance" };
+            wind.Upload(_razor);
             _single = Edge(wind, "Slash");
             _twin = Edge(wind, "Twin Slash", twin: true);
             _trance = Edge(wind, "Trance", twin: true, bright: true);
@@ -50,6 +57,7 @@ namespace Soulvail.Game.Views
                 MeshFilter view = _pool[i];
                 view.sharedMesh = wave.Source switch
                 {
+                    CrescentSource.Razor => _razor,
                     CrescentSource.Crosswind => _diagonal,
                     CrescentSource.CrosswindCentre => _centre,
                     CrescentSource.Trance => _trance,
@@ -120,6 +128,7 @@ namespace Soulvail.Game.Views
 
         private void OnDestroy()
         {
+            Destroy(_razor);
             Destroy(_single);
             Destroy(_twin);
             Destroy(_trance);

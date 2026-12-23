@@ -738,6 +738,7 @@ public sealed class PlayerCombat
     {
         _status = status;
         SteadyAim.AttachStatus(status);
+        Dervish?.Rhythm.AttachStatus(status);
         HitAndRun.AttachStatus(status);
         SyncSecondWindStatus();
     }
@@ -1595,6 +1596,7 @@ public sealed class PlayerCombat
             }
         }
         Dervish?.Barrier.Expire(now);
+        Dervish?.Rhythm.Tick(dt);
         _stormRun?.ExpireBeforeRoll(now);
         bool rollEnded = TickCharge(dt, now, snapshot.MoveInput, bodyFacing, snapshot.PlayerPosition, lures, zones, pets);
         ExpireBondBarrier(now);
@@ -1640,7 +1642,7 @@ public sealed class PlayerCombat
             ? new AxeTargeting(Weapon.Range.Value) : null;
         if (Dervish != null)
         {
-            Targeter.TickWaves(dt, _candidates.AsSpan(0, count), DpsOneSecond, ConeRange(Weapon.Range.Value));
+            Targeter.TickWaves(dt, _candidates.AsSpan(0, count), DpsOneSecond, ConeRange(Dervish.Reach));
         }
         else
         {
@@ -2784,7 +2786,7 @@ public sealed class PlayerCombat
                 // rather than throwing one that reaches nothing. Sampled here rather than cached,
                 // which is what makes a longer weapon acquire sooner on the very next tick
                 // (M3-12a rules 2 and 6).
-                return candidate.Distance <= ConeRange(Weapon.Range.Value);
+                return candidate.Distance <= ConeRange(Dervish?.Reach ?? Weapon.Range.Value);
             }
         }
 
@@ -2894,7 +2896,7 @@ public sealed class PlayerCombat
             }
 
             bool inAcquireRange = axes?.Contains(distance)
-                ?? distance <= (Dervish != null ? Weapon.Range.Value : _targeting.AcquireRange);
+                ?? distance <= (Dervish?.Reach ?? _targeting.AcquireRange);
             if (inAcquireRange)
             {
                 inRange++;

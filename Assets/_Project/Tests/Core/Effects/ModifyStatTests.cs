@@ -103,6 +103,10 @@ public sealed class ModifyStatTests
             if (member is PlayerStat.ContactDamage
                 or PlayerStat.FlowThreshold or PlayerStat.TranceShots or PlayerStat.GrandFinaleDamage
                 or PlayerStat.GrandFinaleRadius or PlayerStat.GrandFinalePush
+                or PlayerStat.BladeDamage or PlayerStat.BladeExtraHits or PlayerStat.BladeWidth
+                or PlayerStat.BladeReach or PlayerStat.RazorDamage or PlayerStat.RazorSides
+                or PlayerStat.RazorHits or PlayerStat.PerfectRhythmLimit or PlayerStat.PerfectRhythmSpeed
+                or PlayerStat.PerfectRhythmBonus
                 or PlayerStat.WindBarrierFraction or PlayerStat.WindBarrierSeconds
                 or PlayerStat.PetHeelRegen or PlayerStat.PetReturnAt or PlayerStat.PetRescueSeconds
                 or PlayerStat.PetBiteStunEvery or PlayerStat.PetBiteStunSeconds or PlayerStat.SwapRoarSlow

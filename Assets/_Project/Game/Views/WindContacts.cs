@@ -91,7 +91,7 @@ internal sealed class WindContacts
         {
             if (shot.ReleaseId == hit.ReleaseId)
             {
-                twin = shot.Stroke is CrescentStroke.Twin or CrescentStroke.TwinB;
+                twin = shot.Source != CrescentSource.Razor && shot.Stroke is (CrescentStroke.Twin or CrescentStroke.TwinB);
                 break;
             }
         }

@@ -179,7 +179,7 @@ public sealed class FrenzyTests
     [Test]
     public void PlayerStat_Ordinals_Unchanged()
     {
-        Assert.That(Enum.GetValues(typeof(PlayerStat)).Length, Is.EqualTo(102), "Dervish appended seven.");
+        Assert.That(Enum.GetValues(typeof(PlayerStat)).Length, Is.EqualTo(112), "102 existing addresses plus ten Bladedancer modifiers.");
         Assert.That((int)PlayerStat.HowlHeal, Is.EqualTo(68));
         Assert.That((int)PlayerStat.HowlSeconds, Is.EqualTo(69), "Retired, kept.");
         Assert.That((int)PlayerStat.StampedeHalfWidth, Is.EqualTo(77));
@@ -193,6 +193,8 @@ public sealed class FrenzyTests
         Assert.That((int)PlayerStat.AxeStormDamageBonus, Is.EqualTo(94));
         Assert.That((int)PlayerStat.FlowThreshold, Is.EqualTo(95));
         Assert.That((int)PlayerStat.WindBarrierSeconds, Is.EqualTo(101));
+        Assert.That((int)PlayerStat.BladeDamage, Is.EqualTo(102));
+        Assert.That((int)PlayerStat.PerfectRhythmBonus, Is.EqualTo(111));
     }
 
     // ---- Fixtures ---------------------------------------------------------------------------------

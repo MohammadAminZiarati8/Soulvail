@@ -447,7 +447,7 @@ public sealed class PlayerStatCoverageTests
             Is.EqualTo(values.Length),
             "One name per value.");
 
-        Assert.That(values.Length, Is.EqualTo(102), "95 existing addresses plus seven Dervish modifiers.");
+        Assert.That(values.Length, Is.EqualTo(112), "102 existing addresses plus ten Bladedancer modifiers.");
     }
 
     // ---- Fixtures --------------------------------------------------------------------------------

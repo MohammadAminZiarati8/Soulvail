@@ -97,7 +97,7 @@ public sealed class DervishVisualTests
 
     // Advance the paused Run scope one snapshot at a time. Fixed senses keep the
     // target still while Core drives contact, piercing, ranks, charge spend and retirement.
-    private void Frames(int count)
+    private void Frames(int count, Dictionary<int, EnemyView> crowd = null)
     {
         for (int i = 0; i < count; i++)
         {
@@ -115,7 +115,8 @@ public sealed class DervishVisualTests
                         Id = enemy.Id,
                         HasLineOfSight = target,
                         BehindCover = !target,
-                        Position = target ? _body.Position.ToNum() : V3.UnitX * 100f
+                        Position = crowd != null && crowd.TryGetValue(enemy.Id, out var view)
+                            ? view.Position.ToNum() : target ? _body.Position.ToNum() : V3.UnitX * 100f
                     };
                 }
                 _intents.Clear();
@@ -175,6 +176,196 @@ public sealed class DervishVisualTests
         }
     }
 
+#if UNITY_EDITOR
+    // Test-only route to the approved skin and the ten passive ranks before path publication.
+    [UnityTest]
+    public IEnumerator BladedancerAtSpeed([Values("mode.jungle", "mode.sunscar")] string mode)
+    {
+        yield return Start(mode);
+        var look = UnityEditor.AssetDatabase.LoadAssetAtPath<PathLook>("Assets/_Project/Data/Paths/BladedancerLook.asset");
+        var costume = _pose.GetComponent<PathLookView>();
+        costume.Apply(look, false);
+        var fans = _pose.GetComponentsInChildren<MeshFilter>().Where(f => f.name.StartsWith("WarFan.")).ToArray();
+        Assert.That(fans.Length, Is.EqualTo(2));
+        var grips = fans.Select(f => (f.transform.parent, f.transform.localPosition, f.transform.localRotation)).ToArray();
+        void Add(PlayerStat stat, float value, ModifierKind kind = ModifierKind.Flat) =>
+            _effects.Apply(new ModifyStat(stat, kind, value), this);
+        Add(PlayerStat.BladeDamage, 0.12f, ModifierKind.PercentAdd);
+        Add(PlayerStat.FireRate, 0.10f, ModifierKind.PercentAdd);
+        Add(PlayerStat.BladeExtraHits, 1);
+        Add(PlayerStat.BladeWidth, 0.15f, ModifierKind.PercentAdd);
+        Add(PlayerStat.BladeReach, 2);
+        Add(PlayerStat.RazorDamage, 0.35f);
+        Add(PlayerStat.RazorSides, 1);
+        Add(PlayerStat.RazorHits, 1);
+        Add(PlayerStat.PerfectRhythmLimit, 5);
+        Add(PlayerStat.PerfectRhythmBonus, 0.08f);
+        Add(PlayerStat.GrandFinaleDamage, 1);
+        Add(PlayerStat.WindBarrierFraction, 0.15f);
+
+        var crowd = new Dictionary<int, EnemyView>();
+        var ring = new EnemyAgent[16];
+        var views = _game.Resolve<EnemyViews>();
+        // Leave room for the southern targets at the Jungle entrance.
+        if (mode == "mode.jungle")
+            _player.Teleport(_player.Position + Vector3.forward * 5.5f);
+        var centre = _player.Position.ToNum();
+        var flashes = new Dictionary<EnemyHitFeedback, System.Action<float>>();
+        var tick = typeof(EnemyHitFeedback).GetMethod("Tick", BindingFlags.NonPublic | BindingFlags.Instance);
+        for (int i = 0; i < ring.Length; i++)
+        {
+            float angle = i * Mathf.PI / 8;
+            var point = centre + new V3(Mathf.Sin(angle), 0, Mathf.Cos(angle)) * (i % 2 == 0 ? 3.2f : 4.5f);
+            var agent = _game.Enemies.Spawn(new ContentId("enemy.frog"), point);
+            agent.Health.MaxHp.Base = 10000;
+            agent.Health.Heal(10000);
+            Assert.That(views.TryGet(agent.Id, out var body), Is.True);
+            crowd.Add(agent.Id, body);
+            ring[i] = agent;
+        }
+
+        bool capture = !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("SOULVAIL_CAPTURE"));
+        var pause = _game.Resolve<RunPause>();
+        int peak = 0, fast = 0, primaries = 0, gliding = 0, releases = 0;
+        var takes = new HashSet<string>();
+        var directions = new HashSet<int>();
+        var stride = _animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
+        var layer = _animator.GetLayerIndex(DervishAnimatorView.StrikeLayer);
+        bool trance = false;
+        int finale = -1;
+        using var last = _game.Hub.Subscribe<GrandFinaleStarted>(e => finale = e.Ring.ReleaseId);
+        using var timing = _game.Hub.Subscribe<CrescentStarted>(e =>
+        {
+            if (Mathf.Abs(e.SwingSeconds - 1f / 1.75f) < 0.0001f)
+                fast++;
+            Assert.That(e.DrawSeconds, Is.EqualTo(e.SwingSeconds / 4));
+        });
+        for (int frame = 0; frame < 1600; frame++)
+        {
+            int index = Mathf.Clamp((frame - 480) / 65, 0, 15);
+            _target = ring[index];
+            _body = crowd[_target.Id];
+            float angle = (frame - 1000) * Mathf.PI / 100;
+            _world.MoveInput = frame < 1000 ? V2.Zero : new V2(Mathf.Sin(angle), Mathf.Cos(angle));
+            if (frame == 1110)
+                _game.Run.MovementSkill();
+            // The ordinary stage can also spawn bodies during this replay.
+            StepFlashes(views, flashes, tick);
+            Frames(1, crowd);
+            peak = Mathf.Max(peak, State.InFlightCrescents.Length);
+            if (State.IsGliding)
+                gliding++;
+
+            for (; releases < _shots.Count; releases++)
+            {
+                var shot = _shots[releases];
+                if (shot.Source == CrescentSource.Razor)
+                    continue;
+                primaries++;
+                if (State.PerfectRhythmStacks == 5)
+                    directions.Add(index);
+                string take = shot.Stroke switch
+                {
+                    _ when shot.ReleaseId == finale => "Grand Finale",
+                    CrescentStroke.Right => "Right Slash",
+                    CrescentStroke.Left => "Left Slash",
+                    CrescentStroke.TwinB => "Twin Slash B",
+                    _ => shot.Source == CrescentSource.Trance && !trance ? "Trance Opening" : "Twin Slash A",
+                };
+                trance = shot.Source == CrescentSource.Trance;
+                takes.Add(take);
+                Assert.That(_animator.GetLayerWeight(layer), Is.EqualTo(1f));
+                Assert.That(_animator.GetFloat(take + " Time"), Is.EqualTo(0.25f), take);
+                Assert.That(shot.Range, Is.EqualTo(14));
+                for (int i = 0; i < fans.Length; i++)
+                {
+                    var grip = fans[i].transform;
+                    Assert.That((grip.parent, grip.localPosition, grip.localRotation), Is.EqualTo(grips[i]));
+                    Assert.That(fans[i].sharedMesh, Is.SameAs(look.Materials[1].Mesh));
+                }
+            }
+
+            for (int i = 0; i < State.InFlightCrescents.Length; i++)
+            {
+                var wave = State.InFlightCrescents[i];
+                var filter = _pool[i];
+                Assert.That(filter.gameObject.activeSelf, Is.True);
+                Assert.That(Vector3.Distance(filter.transform.position,
+                    wave.Position.ToUnity() + Vector3.up * 0.72f), Is.LessThan(0.001f));
+                Assert.That(filter.sharedMesh.name == "Razor Dance", Is.EqualTo(wave.Source == CrescentSource.Razor));
+            }
+            if (frame == 430)
+            {
+                Assert.That(State.PerfectRhythmStacks, Is.EqualTo(5));
+                var frozen = (State.Time, State.InFlightCrescents[0].Travelled, State.PerfectRhythmStacks);
+                foreach (var reason in new[] { PauseReason.Menu, PauseReason.Tree })
+                {
+                    pause.Resume(pause.Holder.Value);
+                    pause.Pause(reason);
+                    yield return null;
+                    yield return null;
+                    Assert.That((State.Time, State.InFlightCrescents[0].Travelled, State.PerfectRhythmStacks), Is.EqualTo(frozen));
+                }
+                pause.Resume(PauseReason.Tree);
+                pause.Pause(PauseReason.Menu);
+            }
+            if (frame % 5 == 0)
+            {
+                if (capture)
+                {
+                    yield return Capture($"B03-{frame / 5:D3}");
+                    if (mode == "mode.sunscar" && frame >= 400 && frame < 1280)
+                    {
+                        // Additional inspection frames only. Restore the Run camera before the next tick.
+                        var camera = Camera.main;
+                        float fov = camera.fieldOfView;
+                        try
+                        {
+                            camera.fieldOfView = fov * 0.26f;
+                            BondG5Tests.Capture(_game.InScene<SkillArc>(), $"Detail-{frame / 5:D3}", State, true);
+                        }
+                        finally
+                        {
+                            camera.fieldOfView = fov;
+                        }
+                    }
+                }
+                else if (!Application.isBatchMode)
+                    yield return new WaitForSecondsRealtime(0.05f);
+            }
+        }
+        TestContext.WriteLine($"{mode} attacks={primaries} extras={releases - primaries} peak={peak} fast={fast} glide={gliding} targets={directions.Count}");
+        Assert.That(directions.Count, Is.EqualTo(16));
+        Assert.That(fast, Is.GreaterThanOrEqualTo(16));
+        Assert.That(peak, Is.GreaterThanOrEqualTo(6));
+        Assert.That(takes.Count, Is.EqualTo(6));
+        Assert.That(gliding, Is.Positive);
+        Assert.That(_animator.GetCurrentAnimatorStateInfo(0).normalizedTime, Is.GreaterThan(stride));
+        Assert.That(_game.Read<CrescentWaveViews, MeshFilter[]>(_waves, "_pool"), Is.SameAs(_pool));
+        _game.Run.End();
+        Frames(1);
+        Assert.That(_pool.Any(w => w.gameObject.activeSelf), Is.False);
+        Assert.That(State.PerfectRhythmStacks, Is.Zero);
+        Assert.That(_batch.vertexCount, Is.Zero);
+    }
+
+    private void StepFlashes(EnemyViews views, Dictionary<EnemyHitFeedback, System.Action<float>> clocks, MethodInfo tick)
+    {
+        foreach (var enemy in _game.Enemies.Registry.Alive)
+        {
+            if (!views.TryGet(enemy.Id, out var view) || view.Feedback == null)
+                continue;
+            var feedback = view.Feedback;
+            if (!clocks.TryGetValue(feedback, out var flash))
+            {
+                flash = (System.Action<float>)tick.CreateDelegate(typeof(System.Action<float>), feedback);
+                clocks.Add(feedback, flash);
+            }
+            flash(Step);
+        }
+    }
+#endif
+
     [UnityTest]
     public IEnumerator DanceAndFinale([Values("mode.jungle", "mode.sunscar")] string mode)
     {
@@ -192,7 +383,7 @@ public sealed class DervishVisualTests
             Assert.That(_shots.Count, Is.EqualTo(i + 1), $"time {State.Time} target {_target.Position} hero {State.PlayerPosition}");
             Frames(12);
             var shot = _shots[i];
-            Assert.That(_pool.Length, Is.EqualTo(36));
+            Assert.That(_pool.Length, Is.EqualTo(115));
             Assert.That(_pool.Count(w => w.gameObject.activeSelf), Is.EqualTo(State.InFlightCrescents.Length));
             Assert.That(State.InFlightCrescents[^1].Travelled, Is.EqualTo(1.44f).Within(0.001f));
             MeshFilter edge = _pool.Last(w => w.gameObject.activeSelf);

@@ -34,11 +34,25 @@ internal sealed class DervishCombat
         _twinDamage = new Stat(spec.TwinDamageMultiplier);
         _hits = new Stat(spec.WaveHits);
         _twinHits = new Stat(spec.TwinHits);
+        Rhythm = new PerfectRhythm(weapon.FireRate, BasicDamage);
         Flow = new DervishFlow(spec, weapon, events);
         Finale = new GrandFinale(spec, events, intents, enemyCapacity);
         Barrier = new WindBarrier(health, events);
         Waves = new CrescentWaveSystem(spec, events, enemyCapacity);
     }
+
+    internal PerfectRhythm Rhythm { get; }
+    internal Stat BasicDamage { get; } = new(1f);
+    internal Stat ExtraHits { get; } = new(0f);
+    internal Stat Width { get; } = new(1f);
+    internal Stat ExtraReach { get; } = new(0f);
+    internal float Reach => _weapon.Range.Value + ExtraReach.Value;
+    internal Stat RazorDamage { get; } = new(0f);
+    internal Stat RazorSides { get; } = new(0f);
+    internal Stat RazorHits { get; } = new(1f);
+    private readonly Stat _razorHalfWidth = new(0.32f);
+    private readonly Stat _razorSpeed = new(1.25f);
+    private readonly Stat _spreadDegrees = new(14f);
 
     internal CrescentWaveSystem Waves { get; }
     internal DervishCast Cast { get; set; }
@@ -60,10 +74,13 @@ internal sealed class DervishCombat
             var source = Flow.Remaining > 0 ? CrescentSource.Trance : CrescentSource.Basic;
             int id = ++_releaseId;
             Flow.Release(id);
+            Rhythm.Release(id);
             Waves.Release(new CrescentWave(id, source, stroke, origin, direction,
-                PlayerCombat.ShotDamage(_weapon.Damage.Value * (twin ? _twinDamage.Value : 1f)),
-                _weapon.Range.Value, _speed.Value, twin ? _twinHalfWidth.Value : _halfWidth.Value,
-                (int)(twin ? _twinHits.Value : _hits.Value)));
+                PlayerCombat.ShotDamage(_weapon.Damage.Value * BasicDamage.Value * (twin ? _twinDamage.Value : 1f)),
+                Reach, _speed.Value, Width.Value * (twin ? _twinHalfWidth.Value : _halfWidth.Value),
+                Math.Max(1, (int)((twin ? _twinHits.Value : _hits.Value) + ExtraHits.Value))));
+            if (twin && RazorDamage.Value > 0f)
+                ReleaseRazors(origin, direction, stroke);
             if (source == CrescentSource.Trance && Flow.Remaining == 0)
             {
                 Finale.Release(id, origin, _weapon.Damage.Value);
@@ -74,6 +91,26 @@ internal sealed class DervishCombat
         {
             _events.Publish(new CrescentStarted(Flow.Next, facing, _weapon.DrawSeconds, _weapon.SwingSeconds));
         }
+    }
+
+    private void ReleaseRazors(Vector3 origin, Vector3 direction, CrescentStroke stroke)
+    {
+        Razor(origin, direction, stroke);
+        if (RazorSides.Value < 1f)
+            return;
+
+        float angle = _spreadDegrees.Value * (MathF.PI / 180f);
+        Vector3 forward = direction * MathF.Cos(angle);
+        Vector3 side = new Vector3(direction.Z, 0f, -direction.X) * MathF.Sin(angle);
+        Razor(origin, forward - side, stroke);
+        Razor(origin, forward + side, stroke);
+    }
+
+    private void Razor(Vector3 origin, Vector3 direction, CrescentStroke stroke)
+    {
+        Waves.Release(new CrescentWave(++_releaseId, CrescentSource.Razor, stroke, origin, direction,
+            PlayerCombat.ShotDamage(_weapon.Damage.Value * RazorDamage.Value), Reach,
+            _speed.Value * _razorSpeed.Value, _razorHalfWidth.Value, Math.Max(1, (int)RazorHits.Value)));
     }
 
     internal void ReleaseCrosswind(Vector3 origin, Vector3 direction, CrescentSource source,
@@ -91,5 +128,6 @@ internal sealed class DervishCombat
         Waves.Clear();
         _weapon.Reset();
         Flow.Clear();
+        Rhythm.Clear();
     }
 }

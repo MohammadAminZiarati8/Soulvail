@@ -8,7 +8,7 @@ using Soulvail.Core.Run;
 
 namespace Soulvail.Core.Combat;
 
-public enum CrescentSource { Other, Basic, Trance, Crosswind, CrosswindCentre }
+public enum CrescentSource { Other, Basic, Trance, Crosswind, CrosswindCentre, Razor }
 
 public struct CrescentWave
 {
@@ -58,10 +58,15 @@ public sealed class CrescentWaveSystem
     private int _count;
     private int _ready;
 
-    // Prewarm the same bound in the view. Include a release before this step's expiry.
-    public static int CapacityFor(WeaponSpec spec) =>
-        1 + (int)MathF.Ceiling(MathF.Max(20f, spec.SwingsPerSecond) * spec.Range / spec.ShotSpeed)
-        + DervishCast.FlightCapacity(spec);
+    // Allow every stroke to be a Twin, even in the 20/s stress kit with both speed
+    // bonuses. The faster Razors fit inside the primary lifetime. Prewarm the same
+    // bound in the view, including one complete release before this step's expiry.
+    public static int CapacityFor(WeaponSpec spec)
+    {
+        float peak = MathF.Max(20f, spec.SwingsPerSecond * 1.25f);
+        int draws = 1 + (int)MathF.Ceiling(peak * (spec.Range + 2f) / spec.ShotSpeed);
+        return 4 * draws + DervishCast.FlightCapacity(spec);
+    }
 
     internal CrescentWaveSystem(WeaponSpec spec, IDomainEvents events, int enemyCapacity)
     {
@@ -71,7 +76,7 @@ public sealed class CrescentWaveSystem
         _victims = new int[capacity][];
         for (int i = 0; i < capacity; i++)
         {
-            // Applied victims are capped by TwinHits. Even a fully blocked contact must be
+            // Applied victims are capped by the flight hit limit. Even a fully blocked contact must be
             // remembered, since repeated attempts could reflect or consume shields twice.
             _victims[i] = new int[Math.Max(spec.TwinHits, enemyCapacity)];
         }
@@ -209,29 +214,36 @@ public sealed class CrescentWaveSystem
             if (wave.Hits == 1)
             {
                 player.Dervish.Flow.FirstHit(wave);
+                player.Dervish.Rhythm.Settle(wave);
             }
             if (wave.Hits == wave.HitLimit)
             {
                 wave.Distance = wave.Travelled + contact.Distance;
-                _events.Publish(new CrescentEnded(wave, CrescentEnd.HitLimit));
-                return true;
+                return End(wave, CrescentEnd.HitLimit, player);
             }
         }
 
         if (wall is float blocked && blocked <= length)
         {
             wave.Distance = wave.Travelled + blocked;
-            _events.Publish(new CrescentEnded(wave, CrescentEnd.Cover));
-            return true;
+            return End(wave, CrescentEnd.Cover, player);
         }
         if (stride >= remaining)
         {
             wave.Distance = wave.Range;
-            _events.Publish(new CrescentEnded(wave, CrescentEnd.Range));
-            return true;
+            return End(wave, CrescentEnd.Range, player);
         }
         wave.Distance = next;
         return false;
+    }
+
+    // Clear and lethal interruption deliberately bypass terminal settlement.
+    private bool End(in CrescentWave wave, CrescentEnd reason, PlayerCombat player)
+    {
+        if (wave.Hits == 0)
+            player.Dervish.Rhythm.Settle(wave);
+        _events.Publish(new CrescentEnded(wave, reason));
+        return true;
     }
 
     // In the edge's moving frame the body centre crosses a capsule: two straight faces

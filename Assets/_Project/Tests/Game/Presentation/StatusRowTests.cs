@@ -240,6 +240,20 @@ public sealed class StatusRowTests
     }
 
     [Test]
+    public void PerfectRhythmUsesFanAndClearsWithItsOwnStatus()
+    {
+        var id = new ContentId("status.perfect-rhythm");
+        _board.Post(id, true, float.PositiveInfinity, 5);
+        Redraw();
+        Assert.That(_row.Icon(0).sprite, Is.SameAs(AssetDatabase.LoadAssetAtPath<Sprite>(Icons + "Icon_Flow.png")));
+        Assert.That(_row.Stacks(0).text, Is.EqualTo("5"));
+        Assert.That(_row.Timer(0).enabled || _row.Sweep(0).enabled, Is.False);
+        _board.Clear(id);
+        Redraw();
+        Assert.That(_row.IsShown(0), Is.False);
+    }
+
+    [Test]
     public void Row_SweepAndStacks()
     {
         var aim = new ContentId(SteadyAim.StatusKey);

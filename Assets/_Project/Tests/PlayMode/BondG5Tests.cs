@@ -245,7 +245,10 @@ public sealed class BondG5Tests
         }
     }
 
-    internal static void Capture(SkillArc arc, string name, RunState state, bool sequence = false, System.Action beforeRender = null)
+    internal static void Capture(SkillArc arc, string name, RunState state, bool sequence = false, System.Action beforeRender = null) =>
+        CapturePanel(arc, name, state, sequence, beforeRender);
+
+    internal static void CapturePanel(Component panel, string name, RunState state, bool sequence, System.Action beforeRender = null)
     {
         string path = System.Environment.GetEnvironmentVariable("SOULVAIL_CAPTURE");
         if (string.IsNullOrEmpty(path))
@@ -253,7 +256,8 @@ public sealed class BondG5Tests
 
         Directory.CreateDirectory(path);
         var camera = Camera.main;
-        var canvas = arc.GetComponentInParent<Canvas>().rootCanvas;
+        var arc = panel as SkillArc;
+        var canvas = panel.GetComponentInParent<Canvas>().rootCanvas;
         var mode = canvas.renderMode;
         var world = canvas.worldCamera;
         float plane = canvas.planeDistance;
@@ -271,7 +275,7 @@ public sealed class BondG5Tests
                 canvas.worldCamera = camera;
                 canvas.planeDistance = camera.nearClipPlane + 1;
                 Canvas.ForceUpdateCanvases();
-                arc.Refresh();
+                arc?.Refresh();
                 beforeRender?.Invoke();
                 Canvas.ForceUpdateCanvases();
                 camera.Render();
@@ -288,7 +292,7 @@ public sealed class BondG5Tests
                 canvas.worldCamera = world;
                 canvas.renderMode = mode;
                 Canvas.ForceUpdateCanvases();
-                arc.Refresh();
+                arc?.Refresh();
                 RenderTexture.active = active;
                 RenderTexture.ReleaseTemporary(target);
                 Object.Destroy(shot);

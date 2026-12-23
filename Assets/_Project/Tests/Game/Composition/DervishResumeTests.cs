@@ -48,6 +48,7 @@ public sealed class DervishResumeTests
         var disk = new LocalJsonSaveStore(_directory);
         var profile = PlayerProfile.Default.WithFinished(new ContentId("mode.jungle"))
             .WithUnlocked(new[] { _hero }).WithBestStage(mode, 25).WithSelection(_hero, mode)
+            .WithMetArchetypes(Ids("enemy.frog", "enemy.bullfrog"))
             .WithHaptics(false).WithSeenFirstActiveHint(true).WithLocale("pseudo").WithShards(431);
         disk.SaveProfile(profile).GetAwaiter().GetResult();
         var catalog = _boot.Resolve<ContentCatalog>();
@@ -89,6 +90,7 @@ public sealed class DervishResumeTests
         Assert.That(user.SeenFirstActiveHint, Is.True);
         Assert.That(user.Shards, Is.EqualTo(profile.Shards));
         Assert.That(user.UnlockedCharacterIds, Is.EqualTo(profile.UnlockedCharacterIds));
+        Assert.That(user.MetArchetypeIds, Is.EqualTo(profile.MetArchetypeIds));
         Assert.That(user.FinishedModeIds, Is.EqualTo(profile.FinishedModeIds));
         Assert.That(user.BestStage(mode), Is.EqualTo(25));
         Assert.That(user.SelectedModeId, Is.EqualTo(mode));
@@ -165,6 +167,9 @@ public sealed class DervishResumeTests
         var restored = resumed.Resolve<RunSession>();
         Start(restored, saved);
         Assert.That(restored.State.TakenNodeCount, Is.EqualTo(3));
+        Assert.That(restored.State.Level, Is.EqualTo(10));
+        Assert.That(restored.State.PathId, Is.EqualTo(default(ContentId)));
+        Assert.That(restored.State.IsPathChoiceOpen, Is.False);
         Assert.That(restored.State.PlayerHp, Is.EqualTo(saved.PlayerHp));
         Assert.That(restored.State.Xp, Is.EqualTo(saved.Xp));
         Assert.That(restored.State.PlayerGrantedShield, Is.Zero);

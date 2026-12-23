@@ -199,30 +199,6 @@ public sealed class DervishCampaignTests
         else
             CaptureLook("B06b-Look");
 
-        void CaptureLook(string name)
-        {
-            if (!Capturing)
-                return;
-            var arc = _game.InScene<SkillArc>();
-            BondG5Tests.Capture(arc, name + "-Run", State);
-            var camera = Camera.main;
-            float fov = camera.fieldOfView;
-            var position = camera.transform.position;
-            var rotation = camera.transform.rotation;
-            try
-            {
-                camera.fieldOfView = fov * 0.3f;
-                camera.transform.rotation = Quaternion.Euler(16, body.eulerAngles.y + 160, 0);
-                camera.transform.position = player.Position + Vector3.up * 0.95f - camera.transform.forward * 10f;
-                BondG5Tests.Capture(arc, name, State);
-            }
-            finally
-            {
-                camera.transform.SetPositionAndRotation(position, rotation);
-                camera.fieldOfView = fov;
-            }
-        }
-
         void CheckLook()
         {
             if (State.TakenNodeCount == 5)
@@ -245,6 +221,33 @@ public sealed class DervishCampaignTests
                 Assert.That(fan.sharedMesh, Is.SameAs(swap.Mesh));
                 Assert.That(fan.GetComponent<MeshRenderer>().sharedMaterial, Is.SameAs(swap.Material));
             }
+        }
+    }
+
+    private void CaptureLook(string name, bool sequence = false)
+    {
+        if (!Capturing)
+            return;
+        var arc = _game.InScene<SkillArc>();
+        if (!sequence)
+            BondG5Tests.Capture(arc, name + "-Run", State);
+        var player = _game.Resolve<PlayerView>();
+        var body = player.GetComponentInChildren<PathLookView>().transform;
+        var camera = Camera.main;
+        float fov = camera.fieldOfView;
+        var position = camera.transform.position;
+        var rotation = camera.transform.rotation;
+        try
+        {
+            camera.fieldOfView = fov * 0.3f;
+            camera.transform.rotation = Quaternion.Euler(16, body.eulerAngles.y + 160, 0);
+            camera.transform.position = player.Position + Vector3.up * 0.95f - camera.transform.forward * 10f;
+            BondG5Tests.Capture(arc, name, State, sequence);
+        }
+        finally
+        {
+            camera.transform.SetPositionAndRotation(position, rotation);
+            camera.fieldOfView = fov;
         }
     }
 
@@ -427,6 +430,337 @@ public sealed class DervishCampaignTests
         Assert.That(profile.Shards, Is.Positive);
         yield return _game.Play();
         AssertEmpty();
+    }
+
+    [UnityTest]
+    public IEnumerator BladedancerCheckpoint([Values("mode.jungle", "mode.sunscar")] string place)
+    {
+        bool allManual = place == "mode.jungle";
+        yield return _game.Boot(new ContentId(place), _hero);
+        yield return _game.TestStart(25);
+        _game.Combat.Health.SetExternalInvulnerable(true);
+        var rig = new DervishLookCheck(_game);
+        var path = _game.Catalog.Path(new ContentId("path.bladedancer"));
+        Assert.That(_game.Catalog.TryGetTreeFor(_hero, out var tree), Is.True);
+        Assert.That((State.Level, State.SkillPoints), Is.EqualTo((30, 29)));
+        string prefix = allManual ? "B06c" : "B06c-Sunscar";
+        yield return null;
+        yield return null;
+        CaptureLook(prefix + "-Base");
+        _game.OpenTree();
+        if (allManual)
+            LearnBase();
+        ChooseBladedancer();
+        foreach (var skill in path.Skills)
+            _game.Learn(skill.Ranks, skill.Ranks.TierCount);
+        if (!allManual)
+            LearnBase();
+        Assert.That(State.TakenNodeCount, Is.EqualTo(29));
+        Assert.That(State.IsTreeFull, Is.True);
+        var actives = Enumerable.Range(0, 4).Select(State.SkillIdAt).ToArray();
+        _game.CloseTree();
+        _game.OpenSkills();
+        foreach (var id in actives.Reverse())
+            if (allManual || id == _wind || id == actives[1])
+                _game.SkillToggle(id).isOn = false;
+        Assert.That(State.ManualSlotCount, Is.EqualTo(allManual ? 4 : 2));
+        _game.CloseSkills();
+        _game.Resume();
+        yield return _game.Until(() => Boss(25) != null, "spawn stage 25 boss");
+        yield return ClearAndCheckDisk(26);
+        var checkpoint = _game.Saved.Value;
+        TestContext.WriteLine($"{place} seed {checkpoint.Seed}, HP {checkpoint.PlayerHp}, shield {checkpoint.PlayerShield}, " +
+            $"level {checkpoint.Level}, XP {checkpoint.Xp}, points {checkpoint.PendingLevelUps}, " +
+            $"nodes {string.Join(",", checkpoint.TakenNodeIds)}, slots {string.Join(",", checkpoint.ManualSkillIds)}");
+        yield return Cross(26);
+        CheckProgress(checkpoint);
+        Assert.That(State.PathId, Is.EqualTo(path.Id));
+        yield return null;
+        CaptureLook(prefix + "-BeforeQuit");
+        if (Capturing)
+            yield return FilmLook(prefix + "-Passage");
+
+        for (int cycle = 1; cycle <= 2; cycle++)
+        {
+            // A change since Clear belongs to this attempt only.
+            _game.Run.SetAutoCast(_wind, true);
+            yield return _game.QuitAndContinue(26, () =>
+            {
+                CheckDisk(checkpoint);
+                if (Capturing)
+                {
+                    var menu = _game.InScene<MenuPresenter>();
+                    BondG5Tests.CapturePanel(menu, prefix + "-Quit" + cycle, State, true, () =>
+                    {
+                        var preview = _game.Read<MenuPresenter, CharacterPreview>(menu, "_preview");
+                        var image = _game.Read<MenuPresenter, RawImage>(menu, "_classPreview");
+                        Vector2 size = image.rectTransform.rect.size * image.canvas.scaleFactor;
+                        preview.Resize(Mathf.RoundToInt(size.x), Mathf.RoundToInt(size.y));
+                        image.texture = preview.Texture;
+                        _game.Read<CharacterPreview, Camera>(preview, "_camera").Render();
+                    });
+                }
+            });
+            CheckProgress(checkpoint);
+            Assert.That(State.PathId, Is.EqualTo(path.Id));
+            Assert.That(State.IsTreeFull, Is.True);
+            Assert.That(State.StatusCount, Is.Zero);
+            Assert.That(State.PlayerPoisonStacks, Is.Zero);
+            Assert.That(State.MovementSkillReadyCharges, Is.EqualTo(State.MovementSkillMaxCharges));
+            Assert.That(_game.Combat.Weapon.IsSwinging, Is.False);
+            rig.Check(true);
+            _game.Combat.Health.SetExternalInvulnerable(true);
+            yield return null;
+            yield return null;
+            CaptureLook(prefix + "-Continue" + cycle);
+            if (Capturing)
+                yield return FilmLook(prefix + "-Arrival" + cycle);
+            _game.OpenTree();
+            foreach (var branch in tree.Branches.Concat(path.Skills.Select(s => s.Ranks)))
+                Assert.That(_game.TreeRow(branch.Tier(1)[0]).FilledPips, Is.EqualTo(branch.TierCount));
+            yield return null;
+            if (cycle == 1)
+                CaptureTree(prefix + "-Tree");
+            _game.CloseTree();
+            _game.OpenSkills();
+            yield return null;
+            Assert.That(_game.SkillRows().Select(r => r.SkillId), Is.EqualTo(actives));
+            for (int i = 0; i < actives.Length; i++)
+            {
+                var id = actives[i];
+                bool auto = !checkpoint.ManualSkillIds.Contains(id);
+                Assert.That(State.SkillIdAt(i), Is.EqualTo(id));
+                Assert.That(State.IsSkillReady(i), Is.True);
+                Assert.That(State.IsAutoCast(id), Is.EqualTo(auto));
+                Assert.That(_game.SkillToggle(id).isOn, Is.EqualTo(auto));
+                Assert.That(_game.ArcButton(id).AutoBadge, Is.EqualTo(auto));
+            }
+            if (cycle == 1)
+                CapturePanel<SkillsPresenter>(prefix + "-Skills");
+            _game.CloseSkills();
+            _game.Resume();
+            if (cycle == 1)
+                yield return MovingAfterContinue(rig, prefix, allManual);
+        }
+
+        yield return Defeat();
+        yield return _game.Play();
+        AssertEmpty();
+        rig.Check(false);
+        yield return null;
+        yield return null;
+        CaptureLook(prefix + "-Fresh");
+
+        void LearnBase()
+        {
+            foreach (var branch in tree.Branches)
+                _game.Learn(branch, branch.TierCount);
+        }
+    }
+
+    private IEnumerator FilmLook(string name)
+    {
+        float step = Time.captureDeltaTime;
+        var view = _game.Resolve<PlayerView>().GetComponentInChildren<PathLookView>();
+        try
+        {
+            Time.captureDeltaTime = 1f / 30;
+            for (int i = 0; i < 30; i++)
+            {
+                yield return null;
+                Assert.That(view.IsShimmering, Is.False);
+                CaptureLook($"{name}-{i:D3}", sequence: true);
+            }
+        }
+        finally
+        {
+            Time.captureDeltaTime = step;
+        }
+    }
+
+    private void ChooseBladedancer()
+    {
+        var cards = _game.InScene<PathCardsView>();
+        _game.Click(cards.Card(0), "preview Bladedancer");
+        _game.Click(_game.Read<PathCardsView, Button>(cards, "_choose"), "choose Bladedancer");
+        Assert.That(State.PathId.Value, Is.EqualTo("path.bladedancer"));
+    }
+
+    // Compare at Clear and again in Menu before the next RunScope writes on startup.
+    private void CheckDisk(RunSnapshot expected)
+    {
+        var disk = _game.Disk.LoadRun().GetAwaiter().GetResult().Value;
+        Assert.That(disk.WrittenAt, Is.EqualTo(_game.Saved.Value.WrittenAt));
+        Assert.That(disk.Version, Is.EqualTo(8));
+        Assert.That(disk.Random, Is.EqualTo(_game.Saved.Value.Random));
+        Assert.That(disk.Level, Is.EqualTo(expected.Level));
+        Assert.That(disk.Xp, Is.EqualTo(expected.Xp).Within(0.001f));
+        Assert.That(disk.PendingLevelUps, Is.EqualTo(expected.PendingLevelUps));
+        Assert.That(disk.RunTime, Is.EqualTo(expected.RunTime).Within(0.001f));
+        Assert.That(disk.StageIndex, Is.EqualTo(expected.StageIndex));
+        Assert.That(disk.ModeId, Is.EqualTo(expected.ModeId));
+        Assert.That(disk.CharacterId, Is.EqualTo(_hero));
+        Assert.That(disk.Seed, Is.EqualTo(expected.Seed));
+        Assert.That(disk.Random, Is.EqualTo(expected.Random));
+        Assert.That(disk.TakenNodeIds, Is.EqualTo(expected.TakenNodeIds));
+        Assert.That(disk.ManualSkillIds, Is.EqualTo(expected.ManualSkillIds));
+        Assert.That(disk.PlayerHp, Is.EqualTo(expected.PlayerHp).Within(0.001f));
+        Assert.That(disk.PlayerShield, Is.EqualTo(expected.PlayerShield));
+        Assert.That(disk.Economy, Is.EqualTo(expected.Economy));
+        Assert.That(disk.BanishedNodeIds, Is.EqualTo(expected.BanishedNodeIds));
+        Assert.That(disk.PactedNodeIds, Is.EqualTo(expected.PactedNodeIds));
+        Assert.That(disk.OrdealIds, Is.EqualTo(expected.OrdealIds));
+        if (Capturing)
+        {
+            string folder = System.Environment.GetEnvironmentVariable("SOULVAIL_CAPTURE");
+            string source = System.IO.Path.Combine(Application.persistentDataPath, LocalJsonSaveStore.RunFileName);
+            System.IO.File.Copy(source, System.IO.Path.Combine(folder, $"{disk.ModeId}-{disk.WrittenAt.Ticks}.json"), true);
+        }
+    }
+
+    private IEnumerator MovingAfterContinue(DervishLookCheck rig, string prefix, bool allManual)
+    {
+        Time.captureDeltaTime = 1f / 30;
+        var arc = _game.InScene<SkillArc>();
+        var stick = _game.Resolve<HudPresenter>().GetComponentInChildren<FloatingStick>();
+        var drag = new PointerEventData(EventSystem.current) { pointerId = 9 };
+        drag.position = RectTransformUtility.WorldToScreenPoint(null, stick.transform.Find("Base").position);
+        stick.OnPointerDown(drag);
+        drag.position = _game.Read<FloatingStick, Vector2>(stick, "_originPx") +
+            Vector2.up * StickShaper.FullSpeedDp * StickShaper.PixelsPerDp(Screen.dpi);
+        stick.OnDrag(drag);
+        var attacks = new List<CrescentStroke>();
+        using var release = _game.Hub.Subscribe<CrescentReleased>(e =>
+        {
+            if (e.Wave.Source == CrescentSource.Basic)
+                attacks.Add(e.Wave.Stroke);
+        });
+        try
+        {
+            yield return _game.Until(() => State.PlayerVelocity.LengthSquared() > 0, "move after Continue");
+            int frame = 0;
+            while (attacks.Count == 0 && frame < 180)
+            {
+                if (frame == 105 && _game.Enemies.Registry.AliveCount > 0)
+                    _game.MoveNear(_game.Enemies.Registry.Alive[0]);
+                yield return null;
+                Film();
+            }
+            Assert.That(attacks, Is.Not.Empty);
+            Assert.That(attacks[0], Is.EqualTo(CrescentStroke.Right));
+            Assert.That(State.PlayerVelocity.LengthSquared(), Is.Positive);
+            _game.Run.MovementSkill();
+            yield return null;
+            Film();
+            // The coroutine resumes before the view's LateUpdate. Observe the first
+            // protected frame after the view has actually rendered it.
+            Assert.That(State.HasGlideProtection, Is.True);
+            yield return null;
+            Film();
+            Assert.That(State.HasGlideProtection && rig.Pearl.enabled, Is.True);
+            while (State.IsGliding && frame < 210)
+            {
+                yield return null;
+                Film();
+            }
+            Assert.That(rig.Pearl.enabled, Is.False);
+            Assert.That(State.PlayerGrantedShield, Is.Positive);
+            Assert.That(State.WindBarrierRemaining, Is.Positive);
+            if (allManual)
+            {
+                // Supply reachable targets even when Glide took us past the last wave.
+                var origin = _game.Resolve<PlayerView>().Position;
+                for (int i = -2; i <= 2; i++)
+                {
+                    var enemy = _game.Enemies.Spawn(new ContentId("enemy.frog"), (origin + new Vector3(i, 0, 3)).ToNum());
+                    enemy.Health.MaxHp.Base = 10000;
+                    enemy.Health.Heal(10000);
+                }
+                yield return null;
+                Film();
+                var skills = arc.Actives.Select(b => b.Id).ToArray();
+                _game.ArcPress(skills[2], hold: false);
+                for (int i = 0; i < 32; i++)
+                {
+                    if (i == 15)
+                        _game.ArcPress(skills[3], hold: false);
+                    yield return null;
+                    Film();
+                }
+                Assert.That(State.Orbit.Count, Is.EqualTo(5));
+                Assert.That(State.IsSkillReady(3), Is.False);
+            }
+            _game.Combat.Health.SetExternalInvulnerable(false);
+            Assert.That(_game.Combat.ApplyPoison(0.01f, 4f, 2), Is.True);
+            Assert.That(State.PlayerPoisonStacks, Is.Positive);
+
+            void Film()
+            {
+                if (Capturing)
+                    BondG5Tests.Capture(arc, $"{prefix}-Motion-{frame:D3}", State, true);
+                frame++;
+            }
+        }
+        finally
+        {
+            stick.OnPointerUp(drag);
+            Time.captureDeltaTime = 0.1f;
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator ChoiceAcrossPassage([Values(0, 1, 2)] int ranks)
+    {
+        yield return _game.Boot(AxeMasterCampaignDriver.Jungle, _hero);
+        int start = ranks == 2 ? 29 : 24;
+        yield return _game.TestStart(start);
+        _game.Combat.Health.SetExternalInvulnerable(true);
+        var rig = new DervishLookCheck(_game);
+        _game.OpenTree();
+        ChooseBladedancer();
+        var path = _game.Catalog.Path(State.PathId);
+        if (ranks > 0)
+            _game.Learn(path.Skills[1].Ranks, ranks);
+        _game.CloseTree();
+        _game.Resume();
+        yield return ClearAndCheckDisk(start + 1);
+        var checkpoint = _game.Saved.Value;
+        if (ranks == 0)
+        {
+            yield return Cross(start + 1);
+            Assert.That(State.PathId, Is.EqualTo(path.Id));
+            Assert.That(State.IsPathChoiceOpen, Is.False);
+        }
+        else
+            Assert.That(State.StageIndex, Is.EqualTo(start));
+        yield return _game.QuitAndContinue(start + 1, () => CheckDisk(checkpoint));
+        CheckProgress(checkpoint);
+        Assert.That(State.PathId, Is.EqualTo(ranks == 0 ? default : path.Id));
+        Assert.That(State.IsPathChoiceOpen, Is.EqualTo(ranks == 0));
+        Assert.That(State.OwnedActiveCount, Is.EqualTo(ranks == 0 ? 0 : 1));
+        rig.Check(ranks != 0);
+        if (ranks != 2)
+            yield break;
+
+        int wins = 0, rewards = 0;
+        using var finish = _game.Hub.Subscribe<ModeFinished>(_ => wins++);
+        using var payout = _game.Hub.Subscribe<ShardsAwarded>(_ => rewards++);
+        _game.Combat.Health.SetExternalInvulnerable(true);
+        yield return _game.ShortenEncounter(() => !_game.Run.IsRunning);
+        yield return Results();
+        Assert.That((wins, rewards), Is.EqualTo((1, 1)));
+        foreach (var hero in new[] { AxeMasterCampaignDriver.Beastmaster, new ContentId("character.ranger"), _hero })
+        {
+            _game.SelectHero(hero);
+            yield return _game.Play();
+            Assert.That(State.TakenNodeIds, Is.Empty);
+            Assert.That(State.PathId, Is.EqualTo(default(ContentId)));
+            Assert.That(State.ManualSlotCount, Is.Zero);
+            if (hero == _hero)
+                rig.Check(false);
+            else
+                yield return Defeat();
+        }
     }
 
     [UnityTest]
@@ -697,21 +1031,7 @@ public sealed class DervishCampaignTests
         Assert.That(expected.StageIndex, Is.EqualTo(next));
         Assert.That(expected.TakenNodeIds, Is.EqualTo(State.TakenNodeIds));
         Assert.That(expected.ManualSkillIds, Is.EqualTo(State.ManualSkillIds));
-        var disk = _game.Disk.LoadRun().GetAwaiter().GetResult().Value;
-        Assert.That(disk.Version, Is.EqualTo(8));
-        Assert.That(disk.StageIndex, Is.EqualTo(next));
-        Assert.That(disk.Random, Is.EqualTo(expected.Random));
-        Assert.That(disk.Random, Is.EqualTo(_game.Saved.Value.Random));
-        Assert.That(disk.CharacterId, Is.EqualTo(_hero));
-        Assert.That(disk.ModeId, Is.EqualTo(expected.ModeId));
-        Assert.That(disk.Seed, Is.EqualTo(expected.Seed));
-        Assert.That(disk.PlayerHp, Is.EqualTo(expected.PlayerHp).Within(0.001f));
-        Assert.That(disk.PlayerShield, Is.EqualTo(expected.PlayerShield));
-        Assert.That(disk.Level, Is.EqualTo(expected.Level));
-        Assert.That(disk.Xp, Is.EqualTo(expected.Xp).Within(0.001f));
-        Assert.That(disk.PendingLevelUps, Is.EqualTo(expected.PendingLevelUps));
-        Assert.That(disk.TakenNodeIds, Is.EqualTo(expected.TakenNodeIds));
-        Assert.That(disk.ManualSkillIds, Is.EqualTo(expected.ManualSkillIds));
+        CheckDisk(expected);
     }
 
     private IEnumerator Cross(int next)
@@ -724,6 +1044,14 @@ public sealed class DervishCampaignTests
 
     private void CheckArrival(RunSnapshot checkpoint)
     {
+        CheckProgress(checkpoint);
+        Assert.That(State.ManualSlotAt(0), Is.EqualTo(_wind));
+        Assert.That(State.OwnedActiveCount, Is.EqualTo(1));
+        Assert.That(State.FlowThreshold, Is.EqualTo(4));
+    }
+
+    private void CheckProgress(RunSnapshot checkpoint)
+    {
         AssertClean();
         Assert.That(State.StageIndex, Is.EqualTo(checkpoint.StageIndex));
         Assert.That(State.ModeId, Is.EqualTo(checkpoint.ModeId));
@@ -734,9 +1062,8 @@ public sealed class DervishCampaignTests
         Assert.That(State.PlayerHp, Is.EqualTo(checkpoint.PlayerHp).Within(0.001f));
         Assert.That(State.PlayerShield, Is.EqualTo(checkpoint.PlayerShield));
         Assert.That(State.TakenNodeIds, Is.EqualTo(checkpoint.TakenNodeIds));
-        Assert.That(State.ManualSlotAt(0), Is.EqualTo(_wind));
-        Assert.That(State.OwnedActiveCount, Is.EqualTo(1));
-        Assert.That(State.FlowThreshold, Is.EqualTo(4));
+        Assert.That(State.ManualSkillIds, Is.EqualTo(checkpoint.ManualSkillIds));
+        Assert.That(_game.Enemies.Depth, Is.EqualTo(checkpoint.StageIndex));
     }
 
     private void AssertEmpty()
@@ -752,6 +1079,9 @@ public sealed class DervishCampaignTests
         Assert.That(State.PathCandidates, Is.EqualTo(new[] { new ContentId("path.bladedancer") }));
         Assert.That(State.FlowPoints, Is.Zero);
         Assert.That(State.TranceRemaining, Is.Zero);
+        Assert.That(State.PerfectRhythmStacks, Is.Zero);
+        Assert.That(State.Orbit.Count, Is.Zero);
+        Assert.That(State.HasGlideProtection, Is.False);
         Assert.That(State.WindBarrierRemaining, Is.Zero);
         Assert.That(State.PlayerGrantedShield, Is.Zero);
         Assert.That(State.InFlightCrescents.IsEmpty && State.InFlightFinales.IsEmpty, Is.True);

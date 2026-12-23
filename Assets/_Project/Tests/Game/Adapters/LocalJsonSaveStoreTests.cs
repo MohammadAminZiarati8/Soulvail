@@ -459,6 +459,31 @@ public sealed class LocalJsonSaveStoreTests
     }
 
     [Test]
+    public void RepeatedReplacementAlwaysReadsTheLatestStage()
+    {
+        for (int stage = 1; stage <= 30; stage++)
+        {
+            Await(_store.SaveRun(Snapshot(stageIndex: stage)));
+            Assert.That(Result(_store.LoadRun()).Value.StageIndex, Is.EqualTo(stage));
+        }
+        Assert.That(Directory.GetFiles(_directory), Has.Length.EqualTo(1));
+    }
+
+#if UNITY_EDITOR_WIN
+    [Test]
+    public void LockedDestinationKeepsLastCheckpointAndAllowsNextWrite()
+    {
+        Await(_store.SaveRun(Snapshot(stageIndex: 2)));
+        string path = Path.Combine(_directory, LocalJsonSaveStore.RunFileName);
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Catch<IOException>(() => Await(_store.SaveRun(Snapshot(stageIndex: 3))));
+        Assert.That(Result(_store.LoadRun()).Value.StageIndex, Is.EqualTo(2));
+        Await(_store.SaveRun(Snapshot(stageIndex: 4)));
+        Assert.That(Result(_store.LoadRun()).Value.StageIndex, Is.EqualTo(4));
+    }
+#endif
+
+    [Test]
     public void Store_ClearDeletesTheRunFile()
     {
         Await(_store.SaveRun(Snapshot()));

@@ -56,7 +56,6 @@ internal sealed class AxeMasterCampaignDriver
 
     internal IEnumerator Boot(ContentId place, ContentId hero)
     {
-        _hero = hero;
         yield return Until(() => LifetimeScope.Find<BootScope>()?.Container != null, "find BootScope");
         _boot = LifetimeScope.Find<BootScope>().Container;
         Assert.That(Disk, Is.TypeOf<LocalJsonSaveStore>());
@@ -78,6 +77,15 @@ internal sealed class AxeMasterCampaignDriver
         yield return Until(() => bootLoad.isDone, "reload Boot from the previous case");
         yield return WaitForMenu();
 
+        SelectHero(hero, returnToPlay: false);
+        SelectPlace(place);
+        Assert.That(Profile.Current.Shards, Is.Zero);
+        AssertContinueAbsent();
+    }
+
+    internal void SelectHero(ContentId hero, bool returnToPlay = true)
+    {
+        _hero = hero;
         var menu = InScene<MenuPresenter>();
         TapTab(Tab.Heroes);
         var heroes = Read<MenuPresenter, HeroesTabPresenter>(menu, "_heroesTab");
@@ -87,15 +95,19 @@ internal sealed class AxeMasterCampaignDriver
         Click<HeroDetailCard>(Read<HeroesTabPresenter, HeroDetailCard>(heroes, "_detailCard"),
             "_cta", $"select {hero}");
         Assert.That(menu.SelectedCharacter, Is.EqualTo(hero));
+        if (returnToPlay && InScene<TabBar>().Current != Tab.Play)
+            TapTab(Tab.Play);
+    }
 
+    private void SelectPlace(ContentId place)
+    {
+        var menu = InScene<MenuPresenter>();
         TapTab(Tab.Places);
         var places = Read<MenuPresenter, PlaceList>(menu, "_places");
         Click(places.Cards.Single(card => card.Id == place).Button, $"select {place}");
         Assert.That(menu.SelectedMode, Is.EqualTo(place));
         if (InScene<TabBar>().Current != Tab.Play)
             TapTab(Tab.Play);
-        Assert.That(Profile.Current.Shards, Is.Zero);
-        AssertContinueAbsent();
     }
 
     internal IEnumerator Play()
@@ -140,7 +152,7 @@ internal sealed class AxeMasterCampaignDriver
         Assert.That(State.Seed, Is.EqualTo(seed));
     }
 
-    internal IEnumerator QuitAndContinue(int stage)
+    internal IEnumerator QuitAndContinue(int stage, Action beforeContinue = null)
     {
         var previousScope = _scope;
         var previousRun = Run;
@@ -157,6 +169,7 @@ internal sealed class AxeMasterCampaignDriver
         var label = Read<MenuPresenter, Component>(menu, "_continueLabel");
         string expected = _boot.Resolve<ILocalizer>().Format(new LocKey("ui.menu.continue.stage"), stage);
         Assert.That(label.GetType().GetProperty("text").GetValue(label), Is.EqualTo(expected));
+        beforeContinue?.Invoke();
         Click<MenuPresenter>(menu, "_continue", $"Continue at stage {stage}");
         yield return WaitForRun(stage);
         Assert.That(Run, Is.Not.SameAs(previousRun));

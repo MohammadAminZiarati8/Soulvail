@@ -299,8 +299,21 @@ public sealed class LocalJsonSaveStore : ISaveStore
     {
         if (File.Exists(path))
         {
-            File.Replace(temporary, path, destinationBackupFileName: null);
-            return;
+            // Windows can briefly deny removal of the previous checkpoint. Only retry
+            // while both names still exist. Never delete the good file to make room.
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    File.Replace(temporary, path, destinationBackupFileName: null);
+                    return;
+                }
+                catch (IOException) when (Path.DirectorySeparatorChar == '\\' && attempt < 2 &&
+                    File.Exists(temporary) && File.Exists(path))
+                {
+                    System.Threading.Thread.Sleep(1);
+                }
+            }
         }
 
         File.Move(temporary, path);

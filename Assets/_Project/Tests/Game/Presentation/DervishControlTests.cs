@@ -69,7 +69,7 @@ public sealed class DervishControlTests
 
     [TestCase("English", false)]
     [TestCase("Pseudo", true)]
-    public void BothDoors_OneRowWithoutChoicesAndNinePurchases(string locale, bool menu)
+    public void BothDoors_BaseRowWithLockedChoiceAndNinePurchases(string locale, bool menu)
     {
         Start(locale);
         if (menu)
@@ -84,7 +84,9 @@ public sealed class DervishControlTests
         Assert.That(_tree.IsOpen, Is.True);
         Assert.That(_pause.Holder, Is.EqualTo(PauseReason.Tree));
         Assert.That(Time.timeScale, Is.Zero);
-        Assert.That(Read<PathCardsView>(_tree, "_pathCards").gameObject.activeSelf, Is.False);
+        var cards = Read<PathCardsView>(_tree, "_pathCards");
+        Assert.That(cards.gameObject.activeSelf, Is.True);
+        Assert.That(cards.ChooseEnabled, Is.False);
         var cells = _tree.GetComponentsInChildren<TreeNodeButton>().Where(c => c.IsShown).ToArray();
         Assert.That(cells, Has.Length.EqualTo(3));
         Assert.That(_catalog.TryGetTreeFor(_run.State.CharacterId, out var tree), Is.True);
@@ -117,10 +119,8 @@ public sealed class DervishControlTests
                 var scroll = label.GetComponentInParent<ScrollRect>();
                 Assert.That(scroll.viewport.rect.height, Is.Positive);
                 Assert.That(scroll.content.rect.height, Is.GreaterThanOrEqualTo(label.rectTransform.rect.height - 0.1f));
-                if (locale == "English")
-                    Assert.That(scroll.enabled, Is.False, card.DescriptionText);
-                if (label.rectTransform.rect.height > scroll.viewport.rect.height)
-                    Assert.That(scroll.enabled, Is.True);
+                // The path cards share the compact layout. Only the comparison can scroll.
+                Assert.That(scroll.enabled, Is.EqualTo(label.rectTransform.rect.height > scroll.viewport.rect.height), card.DescriptionText);
                 if (rank == 3)
                     break;
                 ContentId next = branch.Tier(rank + 1).Single();

@@ -51,7 +51,7 @@ public sealed class BladedancerLookTests
     {
         var hero = Load<CharacterDefinition>("Data/Characters/Dervish.asset");
         Assert.That(Field(_view, "_character"), Is.SameAs(hero));
-        Assert.That(hero.PathSlots.All(p => p == null), Is.True);
+        Assert.That(hero.PathSlots[0].Look, Is.SameAs(_look));
         Assert.That(_look.Props, Is.Empty);
         Assert.That(_look.HasAxeEdge, Is.False);
         Assert.That(_look.Materials.Select(s => s.Renderer), Is.EqualTo(new[] { "Dervish_Body", "WarFan.l", "WarFan.r" }));
@@ -189,10 +189,9 @@ public sealed class BladedancerLookTests
     [Test]
     public void RunStarted_RefreshesPearlAndBothHistoriesSilently()
     {
-        // Borrow an existing ID in memory only. There is no published Dervish path.
         using var boot = PackleaderPathTests.Boot();
-        var hero = Object.Instantiate(Load<CharacterDefinition>("Data/Characters/Beastmaster.asset"));
-        var path = Object.Instantiate(hero.PathSlots[0]);
+        var hero = Load<CharacterDefinition>("Data/Characters/Dervish.asset");
+        var path = hero.PathSlots[0];
         var host = new GameObject("Wind fixture");
         host.SetActive(false);
         var wind = host.AddComponent<DervishEffectsView>();
@@ -212,9 +211,6 @@ public sealed class BladedancerLookTests
         }).ToArray();
         try
         {
-            Set(path, "_look", _look);
-            Set(hero, "_paths", new[] { path, null, null });
-            Set(_view, "_character", hero);
             var session = PackleaderPathTests.StartRun(boot.Resolve<ContentCatalog>(), _hub, hero, 11);
             session.ChoosePath(new ContentId(path.Id));
             _view.Construct(_hub, session, null, wind: wind);
@@ -248,8 +244,6 @@ public sealed class BladedancerLookTests
         {
             _view.Dispose();
             Object.DestroyImmediate(host);
-            Object.DestroyImmediate(hero);
-            Object.DestroyImmediate(path);
         }
     }
 

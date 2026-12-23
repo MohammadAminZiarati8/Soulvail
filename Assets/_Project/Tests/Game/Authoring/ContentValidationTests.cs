@@ -960,8 +960,8 @@ public sealed class ContentValidationTests
                 authored++;
                 if (clauses[i].IsGroupOrBoss)
                 {
-                    // DervishCast.RefreshTargets writes both readings before SkillRunner.Tick.
-                    if (active.OnCast.Count != 1 || active.OnCast[0] is not Crosswind)
+                    // DervishCast.RefreshTargets writes the matching group and boss readings before SkillRunner.Tick.
+                    if (active.OnCast.Count != 1 || active.OnCast[0] is not (Crosswind or FanOfBlades or ThousandCuts))
                         problems.Add($"{path}: the group-or-boss trigger needs the Dervish cast handler.");
                     continue;
                 }

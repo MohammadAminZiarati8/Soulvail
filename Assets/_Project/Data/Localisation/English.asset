@@ -1359,3 +1359,87 @@ MonoBehaviour:
     _text: "Dismount and restore Wild Swap"
   - _key: ui.ride.heal
     _text: "Fenrir must recover"
+  - _key: path.bladedancer.name
+    _text: "Bladedancer"
+  - _key: path.bladedancer.description
+    _text: "Build speed with each hit, pierce crowds with your War Fans and finish with Thousand Cuts."
+  - _key: skill.bladedancer.blade-mastery.name
+    _text: "Blade Mastery"
+  - _key: skill.bladedancer.blade-mastery.description
+    _text: "Basic waves and Twins deal 12% more damage."
+  - _key: skill.bladedancer.blade-mastery-2.name
+    _text: "Blade Mastery 2"
+  - _key: skill.bladedancer.blade-mastery-2.description
+    _text: "Keep +12% basic damage and gain 10% attack speed."
+  - _key: skill.bladedancer.blade-mastery-3.name
+    _text: "Blade Mastery 3"
+  - _key: skill.bladedancer.blade-mastery-3.description
+    _text: "Each basic wave hits one more enemy. Singles hit up to 4 and Twins up to 6."
+  - _key: skill.bladedancer.blade-mastery-4.name
+    _text: "Blade Mastery 4"
+  - _key: skill.bladedancer.blade-mastery-4.description
+    _text: "Widen all basic waves by 15% and extend their reach from 12 to 14 m."
+  - _key: skill.bladedancer.fan-of-blades.name
+    _text: "Fan of Blades"
+  - _key: skill.bladedancer.fan-of-blades.description
+    _text: "Fire 5 blades in a fan for 125% weapon damage each. Cooldown 7 s."
+  - _key: skill.bladedancer.fan-of-blades-2.name
+    _text: "Fan of Blades 2"
+  - _key: skill.bladedancer.fan-of-blades-2.description
+    _text: "Widen the fan from 5 to 7 blades. Each deals 125% weapon damage."
+  - _key: skill.bladedancer.fan-of-blades-3.name
+    _text: "Fan of Blades 3"
+  - _key: skill.bladedancer.fan-of-blades-3.description
+    _text: "Each of the 7 blades now pierces up to 3 enemies."
+  - _key: skill.bladedancer.fan-of-blades-4.name
+    _text: "Fan of Blades 4"
+  - _key: skill.bladedancer.fan-of-blades-4.description
+    _text: "Fire a second fan of 7 piercing blades after 0.15 s to cover the gaps."
+  - _key: skill.bladedancer.razor-dance.name
+    _text: "Razor Dance"
+  - _key: skill.bladedancer.razor-dance.description
+    _text: "Every Twin fires a centre blade for 25% weapon damage."
+  - _key: skill.bladedancer.razor-dance-2.name
+    _text: "Razor Dance 2"
+  - _key: skill.bladedancer.razor-dance-2.description
+    _text: "Add two side blades. All 3 deal 25% weapon damage each."
+  - _key: skill.bladedancer.razor-dance-3.name
+    _text: "Razor Dance 3"
+  - _key: skill.bladedancer.razor-dance-3.description
+    _text: "Each Razor blade now deals 35% weapon damage and hits up to 2 enemies."
+  - _key: skill.bladedancer.dancing-blades.name
+    _text: "Dancing Blades"
+  - _key: skill.bladedancer.dancing-blades.description
+    _text: "Orbit 3 blades at 2.15 m for 3 s. Each pass deals 55% weapon damage. Cooldown 10 s."
+  - _key: skill.bladedancer.dancing-blades-2.name
+    _text: "Dancing Blades 2"
+  - _key: skill.bladedancer.dancing-blades-2.description
+    _text: "Increase the orbit from 3 to 5 blades for 3 s."
+  - _key: skill.bladedancer.dancing-blades-3.name
+    _text: "Dancing Blades 3"
+  - _key: skill.bladedancer.dancing-blades-3.description
+    _text: "All 5 blades now orbit at 2.85 m for 4.5 s."
+  - _key: skill.bladedancer.perfect-rhythm.name
+    _text: "Perfect Rhythm"
+  - _key: skill.bladedancer.perfect-rhythm.description
+    _text: "Each basic hit grants 3% attack speed, up to 3 stacks. Lose one per miss. Stacks fade out of combat."
+  - _key: skill.bladedancer.perfect-rhythm-2.name
+    _text: "Perfect Rhythm 2"
+  - _key: skill.bladedancer.perfect-rhythm-2.description
+    _text: "Raise the cap from 3 to 5 stacks for up to 15% attack speed."
+  - _key: skill.bladedancer.perfect-rhythm-3.name
+    _text: "Perfect Rhythm 3"
+  - _key: skill.bladedancer.perfect-rhythm-3.description
+    _text: "At 5 stacks, basic waves and Twins also deal 8% more damage."
+  - _key: skill.bladedancer.thousand-cuts.name
+    _text: "Thousand Cuts"
+  - _key: skill.bladedancer.thousand-cuts.description
+    _text: "Strike a 3 m area 8 times for 85% weapon damage per cut. Cooldown 16 s."
+  - _key: skill.bladedancer.thousand-cuts-2.name
+    _text: "Thousand Cuts 2"
+  - _key: skill.bladedancer.thousand-cuts-2.description
+    _text: "Increase the radius from 3 to 4.5 m and the number of cuts from 8 to 12."
+  - _key: skill.bladedancer.thousand-cuts-3.name
+    _text: "Thousand Cuts 3"
+  - _key: skill.bladedancer.thousand-cuts-3.description
+    _text: "Finish the 12 cuts with a heavy X for 450% weapon damage."

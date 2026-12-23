@@ -207,7 +207,7 @@ internal sealed class AxeMasterCampaignDriver
         Assert.That(cards.gameObject.activeInHierarchy, Is.False);
     }
 
-    internal void Learn(SkillBranchSpec branch, int count)
+    internal void Learn(SkillBranchSpec branch, int count, Action afterPurchase = null)
     {
         var tree = InScene<TreeViewPresenter>();
         var card = Read<TreeViewPresenter, TreeDetailCard>(tree, "_card");
@@ -222,6 +222,7 @@ internal sealed class AxeMasterCampaignDriver
             Assert.That(State.SkillPoints, Is.EqualTo(points - 1));
             Assert.That(row.FilledPips, Is.EqualTo(rank), id.ToString());
             Assert.That(tree.IsOpen, Is.True);
+            afterPurchase?.Invoke();
         }
     }
 
@@ -363,7 +364,7 @@ internal sealed class AxeMasterCampaignDriver
     private void Click<T>(T component, string field, string action) =>
         Click(Read<T, Button>(component, field), action);
 
-    private void Click(Button button, string action)
+    internal void Click(Button button, string action)
     {
         Assert.That(button != null && button.isActiveAndEnabled && button.IsInteractable(), Is.True,
             $"Cannot {action}. {Context}");

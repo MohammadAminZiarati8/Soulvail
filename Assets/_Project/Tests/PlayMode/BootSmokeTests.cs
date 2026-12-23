@@ -192,7 +192,7 @@ public sealed class BootSmokeTests
         Assert.That(state.TakenNodeCount, Is.Zero);
         Assert.That(state.OwnedActiveCount, Is.Zero);
         Assert.That(state.SkillPoints, Is.Zero);
-        Assert.That(state.PathCandidates, Is.Empty);
+        Assert.That(state.PathCandidates, Is.EqualTo(new[] { new ContentId("path.bladedancer") }));
         var player = game.Resolve<PlayerView>();
         Transform body = player.transform.Find("Dervish");
         Assert.That(body, Is.Not.Null);

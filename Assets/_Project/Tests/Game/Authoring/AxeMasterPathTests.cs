@@ -45,7 +45,7 @@ public sealed class AxeMasterPathTests
         Assert.That(hero.PathOpensAtLevel, Is.EqualTo(11));
         Assert.That(hero.PathIds, Is.EqualTo(new[] { Packleader, AxeMaster, new ContentId("path.soul-bond") }));
         Assert.That(catalog.Characters.Where(c => c.PathIds.Contains(AxeMaster)), Is.EqualTo(new[] { hero }));
-        Assert.That(catalog.Skills.Count, Is.EqualTo(183));
+        Assert.That(catalog.Skills.Count, Is.EqualTo(203));
 
         var rows = new[]
         {

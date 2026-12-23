@@ -625,6 +625,7 @@ public sealed class EmberwrightTreeTests
                 || path.StartsWith("Assets/_Project/Data/Skills/Skirmisher/", StringComparison.Ordinal)
                 || path.StartsWith("Assets/_Project/Data/Skills/EchoArcher/", StringComparison.Ordinal)
                 || path.StartsWith(AxeMasterDir, StringComparison.Ordinal)
+                || path.StartsWith("Assets/_Project/Data/Skills/Bladedancer/", StringComparison.Ordinal)
                 || path.StartsWith("Assets/_Project/Data/Skills/Dervish/", StringComparison.Ordinal)
                 || path.StartsWith("Assets/_Project/Data/Effects/Beastmaster/", StringComparison.Ordinal)
                 || path.StartsWith("Assets/_Project/Data/Effects/Packleader/", StringComparison.Ordinal))
@@ -1122,7 +1123,7 @@ public sealed class EmberwrightTreeTests
     {
         using var boot = PackleaderPathTests.Boot();
         var live = boot.Resolve<ContentCatalog>();
-        Assert.That(live.Skills.Count, Is.EqualTo(183), "63 base, 60 Ranger, 20 Packleader, 20 Axe Master and 20 Soul Bond.");
+        Assert.That(live.Skills.Count, Is.EqualTo(203), "63 base, 60 Ranger, 60 Beastmaster and 20 Bladedancer.");
         var ids = new HashSet<ContentId>();
         foreach (SkillSpec skill in live.Skills)
         {
@@ -1137,7 +1138,7 @@ public sealed class EmberwrightTreeTests
                 Assert.That(ids.Contains(rank.ToSpec().Id), Is.True, rank.Id);
             }
         }
-        Assert.That(ids.Count, Is.EqualTo(183));
+        Assert.That(ids.Count, Is.EqualTo(203));
         Assert.That(LoadCatalogSkills().Select(skill => skill.Id), Is.EquivalentTo(ids));
     }
 
@@ -1152,7 +1153,7 @@ public sealed class EmberwrightTreeTests
             skills.Add(Load<SkillDefinition>(path).ToSpec());
         }
 
-        Assert.That(skills.Count, Is.EqualTo(183), "All published skills including the nine Dervish ranks.");
+        Assert.That(skills.Count, Is.EqualTo(203), "All published skills including all 29 Dervish ranks.");
         return skills;
     }
 

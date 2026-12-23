@@ -15,10 +15,10 @@ MonoBehaviour:
   _id: character.dervish
   _nameKey: character.dervish.name
   _paths:
+  - {fileID: 11400000, guid: 57efb298654788561c311e6400e5c3fd, type: 2}
   - {fileID: 0}
   - {fileID: 0}
-  - {fileID: 0}
-  _pathOpensAtLevel: 0
+  _pathOpensAtLevel: 11
   _descriptionKey: character.dervish.description
   _maxHp: 100
   _speed: 3.1

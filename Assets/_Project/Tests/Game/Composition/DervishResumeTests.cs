@@ -113,7 +113,7 @@ public sealed class DervishResumeTests
         Assert.That(state.FlowPoints, Is.Zero);
         Assert.That(state.TranceRemaining, Is.Zero);
         Assert.That(state.InFlightFinales.IsEmpty && state.InFlightCrescents.IsEmpty, Is.True);
-        Assert.That(state.PathCandidates, Is.Empty);
+        Assert.That(state.PathCandidates, Is.EqualTo(new[] { new ContentId("path.bladedancer") }));
         Assert.That(state.Level, Is.EqualTo(30));
         Assert.That(state.SkillPoints, Is.EqualTo(29 - order.Length));
         Assert.That(state.TakenNodeIds, Is.EqualTo(order));

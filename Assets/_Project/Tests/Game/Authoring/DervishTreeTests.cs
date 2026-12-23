@@ -44,61 +44,6 @@ public sealed class DervishTreeTests
         _boot.Dispose();
     }
 
-    [TestCase(true, 11, 4)]
-    [TestCase(false, 14, 3)]
-    [TestCase(false, 20, 3)]
-    public void UnpublishedBladeBranch_ConvertsEachDefinitionAndEnforcesItsGate(bool fan, int gate, int count)
-    {
-        bool cuts = gate == 20;
-        Assert.That(_catalog.TryGetTreeFor(Hero, out var spec), Is.True);
-        Assert.That(_catalog.TryGetPath(new ContentId("path.bladedancer"), out _), Is.False);
-        var run = Start(new RunConfig(new ContentId("mode.jungle"), Hero, 7, 1, SpawnPlan.Empty, null));
-        var rules = new TreeRules(spec, _catalog);
-        var tree = new SkillTree(rules, Live<EffectRegistry>(run.State, "Effects"), _hub);
-        var sync = (Action<int>)Delegate.CreateDelegate(typeof(Action<int>), tree,
-            typeof(SkillTree).GetMethod("SyncLevel", BindingFlags.Instance | BindingFlags.NonPublic));
-        var nodes = new SkillSpec[count];
-        var tiers = new ContentId[count][];
-        string stem = cuts ? "skill.bladedancer.thousandcuts" : fan ? "skill.bladedancer.fanofblades" : "skill.bladedancer.dancingblades";
-        EffectDefinition definition = cuts ? UnityEngine.ScriptableObject.CreateInstance<ThousandCutsDefinition>()
-            : fan ? UnityEngine.ScriptableObject.CreateInstance<FanOfBladesDefinition>()
-            : UnityEngine.ScriptableObject.CreateInstance<DancingBladesDefinition>();
-        try
-        {
-            for (int i = 0; i < count; i++)
-            {
-                definition.GetType().GetField("_rank", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(definition, i + 1);
-                var effect = definition.ToEffect();
-                ContentId id = new(stem + (i == 0 ? "" : (i + 1).ToString()));
-                tiers[i] = new[] { id };
-                nodes[i] = new SkillSpec(id, new LocKey(stem + ".name"), new LocKey(stem + ".desc"),
-                    i == 0 ? SkillKind.Active : SkillKind.Upgrade, i == 0 ? Array.Empty<IEffect>() : new[] { effect },
-                    i != 0 ? null : cuts ? ((ThousandCuts)effect).Active() : fan ? ((FanOfBlades)effect).Active() : ((DancingBlades)effect).Active(),
-                    i == 0 ? default : nodes[i - 1].Id);
-            }
-        }
-        finally
-        {
-            UnityEngine.Object.DestroyImmediate(definition);
-        }
-        var branch = new PathSkillSpec(new SkillBranchSpec(nodes[0].NameKey, tiers),
-            cuts ? ThousandCuts.UnlockLevel : fan ? FanOfBlades.UnlockLevel : DancingBlades.UnlockLevel);
-        var path = new PathSpec(new ContentId("path.bladedancer"), Hero, nodes[0].NameKey,
-            new LocKey("path.bladedancer.desc"), new[] { branch });
-        rules.InstallPath(path, new ContentCatalog(Array.Empty<CharacterSpec>(), skills: nodes));
-        tree.OnPathInstalled();
-        foreach (var node in nodes)
-        {
-            sync(gate - 1);
-            Assert.That(tree.IsAvailable(node.Id), Is.False);
-            Assert.Throws<InvalidOperationException>(() => tree.Take(node.Id));
-            sync(gate);
-            Assert.That(tree.IsAvailable(node.Id), Is.True);
-            tree.Take(node.Id);
-        }
-        run.End();
-    }
-
     [Test]
     public void Boot_ThreeOrderedBranchesWithLocalisedRanksAndOneActive()
     {
@@ -245,7 +190,7 @@ public sealed class DervishTreeTests
             Assert.That(snapshot.PendingLevelUps, Is.EqualTo(20));
             Assert.That(snapshot.TakenNodeIds, Is.EqualTo(order));
             run = Resume(snapshot);
-            Assert.That(run.State.PathCandidates, Is.Empty);
+            Assert.That(run.State.PathCandidates, Is.EqualTo(new[] { new ContentId("path.bladedancer") }));
             Assert.That(run.State.TakenNodeIds, Is.EqualTo(order));
             Assert.That(run.SkillPoints, Is.EqualTo(20));
             Assert.That(run.State.ManualSlotAt(0), Is.EqualTo(CrosswindId));
@@ -256,10 +201,10 @@ public sealed class DervishTreeTests
     private static ContentId Rank(string branch, int rank) =>
         new($"skill.dervish.{branch}" + (rank == 1 ? "" : $"-{rank}"));
 
-    private static T Live<T>(RunState state, string property) =>
+    internal static T Live<T>(RunState state, string property) =>
         (T)typeof(RunState).GetProperty(property, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(state);
 
-    private static void EarnPoint(RunState state)
+    internal static void EarnPoint(RunState state)
     {
         var tracker = Live<LevelTracker>(state, "Progression");
         tracker.Grant((tracker.XpToNext - tracker.Xp + 0.01f) / tracker.XpGain.Value);
@@ -267,7 +212,7 @@ public sealed class DervishTreeTests
 
     private static void CheckBuild(RunState state, int crosswind, int flow, int wind)
     {
-        Assert.That(state.IsTreeFull, Is.EqualTo(crosswind + flow + wind == 9));
+        Assert.That(state.IsTreeFull, Is.False, "The specialization still has ranks to buy.");
         Assert.That(state.OwnedActiveCount, Is.EqualTo(crosswind == 0 ? 0 : 1));
         if (crosswind > 0)
         {

@@ -3,7 +3,7 @@ using Soulvail.Core.Content;
 
 namespace Soulvail.Core.Effects;
 
-/// <summary>Root cast and defaults for the unpublished path branch.</summary>
+/// <summary>Root cast and defaults for the Bladedancer branch.</summary>
 public sealed class DancingBlades : IEffect
 {
     public const int UnlockLevel = 14;

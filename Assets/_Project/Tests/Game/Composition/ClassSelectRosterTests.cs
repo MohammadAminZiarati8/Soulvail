@@ -110,8 +110,10 @@ public sealed class ClassSelectRosterTests
         Assert.That(hero.Unlock.DeedBossId.Value, Is.EqualTo("boss.buried_king"));
         Assert.That(hero.Unlock.DeedFinalModeId.Value, Is.EqualTo("mode.sunscar"));
         Assert.That(definition.PathSlots, Has.Count.EqualTo(3));
-        Assert.That(definition.PathSlots, Is.All.Null);
-        Assert.That(hero.PathOpensAtLevel, Is.Zero);
+        Assert.That(definition.PathSlots[0].Id, Is.EqualTo("path.bladedancer"));
+        Assert.That(definition.PathSlots[1], Is.Null);
+        Assert.That(definition.PathSlots[2], Is.Null);
+        Assert.That(hero.PathOpensAtLevel, Is.EqualTo(11));
         Assert.That(hero.Weapon.Kind, Is.EqualTo(WeaponKind.CrescentWave));
         Assert.That(hero.Weapon.SwingsPerSecond, Is.EqualTo(1.4f));
         Assert.That(hero.Weapon.ShotSpeed, Is.EqualTo(12f));

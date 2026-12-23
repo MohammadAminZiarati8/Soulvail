@@ -6,9 +6,11 @@ using Soulvail.Core.Ai;
 using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
 using Soulvail.Core.Events;
+using Soulvail.Core.Progression;
 using Soulvail.Core.Run;
 using Soulvail.Core.Save;
 using Soulvail.Game.Adapters;
+using Soulvail.Game.Authoring;
 using Soulvail.Game.Controls;
 using Soulvail.Game.Presentation;
 using Soulvail.Game.Views;
@@ -53,6 +55,151 @@ public sealed class DervishCampaignTests
         AudioListener.volume = _volume;
         Time.captureDeltaTime = _step;
         yield return BootSmokeTests.RestoreMenu(_scale);
+    }
+
+    [UnityTest]
+    public IEnumerator BladedancerChoiceAndEquipment([Values(7, 25)] int stage)
+    {
+        yield return _game.Boot(AxeMasterCampaignDriver.Jungle, _hero);
+        yield return _game.TestStart(stage);
+        _game.Combat.Health.SetExternalInvulnerable(true);
+        var player = _game.Resolve<PlayerView>();
+        var view = player.GetComponentsInChildren<PathLookView>(true).Single();
+        var body = view.transform;
+        var skin = body.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r => r.name == "Dervish_Body");
+        var bones = skin.bones;
+        var root = skin.rootBone;
+        var fans = body.GetComponentsInChildren<MeshFilter>().Where(f => f.name.StartsWith("WarFan.")).ToArray();
+        Assert.That(fans, Has.Length.EqualTo(2));
+        var gear = fans.Select(f => (f.transform.parent, f.transform.localScale)).ToArray();
+        var scale = body.localScale;
+        var id = new ContentId("path.bladedancer");
+        var path = _game.Catalog.Path(id);
+        var look = _game.Read<PathLookView, CharacterDefinition>(view, "_character").PathSlots[0].Look;
+        var cards = _game.InScene<PathCardsView>();
+        Assert.That(_game.Catalog.TryGetTreeFor(_hero, out var tree), Is.True);
+
+        if (stage == 7)
+        {
+            // Drive the normal XP and tree sync on either side of the gate without a stage transition.
+            var progression = _game.Read<RunState, LevelTracker>(State, "Progression", property: true);
+            yield return null;
+            Assert.That(State.Level, Is.EqualTo(10));
+            _game.OpenTree();
+            _game.Click(cards.Card(0), "preview the locked path");
+            Assert.That(cards.ChooseEnabled, Is.False);
+            yield return null;
+            CaptureTree("B06a-Locked");
+            cards.Confirm();
+            Assert.That(State.PathId, Is.EqualTo(default(ContentId)));
+            Assert.That(view.Look, Is.Null);
+            _game.CloseTree();
+            _game.Resume();
+            progression.Grant((progression.XpToNext - progression.Xp + 0.01f) / progression.XpGain.Value);
+            yield return _game.Until(() => State.IsPathChoiceOpen, "sync level 11");
+            Assert.That(State.Level, Is.EqualTo(11));
+        }
+        else
+            Assert.That(State.Level, Is.EqualTo(30));
+
+        _game.OpenTree();
+        Assert.That(cards.CardText(0), Is.EqualTo("Bladedancer"));
+        Assert.That(cards.Card(1).interactable || cards.Card(2).interactable, Is.False);
+        _game.Click(cards.Card(0), "preview Bladedancer");
+        Assert.That(view.Look, Is.Null);
+        Assert.That(cards.ChooseEnabled, Is.True);
+        Assert.That(State.PathId, Is.EqualTo(default(ContentId)));
+        yield return null;
+        if (stage == 7)
+            CaptureTree("B06a-Selection");
+        int points = State.SkillPoints;
+        _game.Click(_game.Read<PathCardsView, UnityEngine.UI.Button>(cards, "_choose"), "choose Bladedancer");
+        Assert.That(State.PathId, Is.EqualTo(id));
+        Assert.That(State.SkillPoints, Is.EqualTo(points));
+        Assert.That(cards.gameObject.activeInHierarchy, Is.False);
+        Assert.That(view.IsShimmering, Is.True);
+        CheckLook();
+        if (stage == 25)
+        {
+            foreach (var branch in path.Skills.Select(s => s.Ranks).Concat(tree.Branches))
+                _game.Learn(branch, branch.TierCount, CheckLook);
+            Assert.That(State.IsTreeFull, Is.True);
+            Assert.That(State.TakenNodeCount, Is.EqualTo(29));
+            Assert.That(State.SkillPoints, Is.Zero);
+            Assert.That(State.OwnedActiveCount, Is.EqualTo(4));
+            yield return null;
+            CaptureTree("B06a-Full");
+        }
+        _game.CloseTree();
+        _game.Resume();
+        yield return _game.Until(() => !view.IsShimmering, "finish the Bladedancer shimmer");
+        yield return null;
+        CheckLook();
+        if (stage == 7 && !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("SOULVAIL_CAPTURE")))
+        {
+            var badge = _game.InScene<PointBadge>();
+            yield return _game.Until(() => !badge.ToastVisible, "clear level toast");
+            var arc = _game.InScene<SkillArc>();
+            BondG5Tests.Capture(arc, "B06a-Run", State);
+            var camera = Camera.main;
+            float fov = camera.fieldOfView;
+            var position = camera.transform.position;
+            var rotation = camera.transform.rotation;
+            try
+            {
+                camera.fieldOfView = fov * 0.3f;
+                camera.transform.rotation = Quaternion.Euler(16, body.eulerAngles.y + 160, 0);
+                camera.transform.position = player.Position + Vector3.up * 0.95f - camera.transform.forward * 10f;
+                BondG5Tests.Capture(arc, "B06a-Look", State);
+            }
+            finally
+            {
+                camera.transform.SetPositionAndRotation(position, rotation);
+                camera.fieldOfView = fov;
+            }
+        }
+
+        void CheckLook()
+        {
+            Assert.That(view.Look, Is.SameAs(look));
+            Assert.That(body.localScale, Is.EqualTo(scale));
+            Assert.That(skin.bones, Is.EqualTo(bones));
+            Assert.That(skin.rootBone, Is.SameAs(root));
+            Assert.That(skin.sharedMesh, Is.SameAs(look.Materials[0].Mesh));
+            Assert.That(skin.sharedMaterial, Is.SameAs(look.Materials[0].Material));
+            Assert.That(body.GetComponentsInChildren<MeshFilter>().Where(f => f.name.StartsWith("WarFan.")), Is.EqualTo(fans));
+            for (int i = 0; i < fans.Length; i++)
+            {
+                var fan = fans[i];
+                var swap = look.Materials.Single(m => m.Renderer == fan.name);
+                Assert.That((fan.transform.parent, fan.transform.localScale), Is.EqualTo(gear[i]));
+                Assert.That(fan.sharedMesh, Is.SameAs(swap.Mesh));
+                Assert.That(fan.GetComponent<MeshRenderer>().sharedMaterial, Is.SameAs(swap.Material));
+            }
+        }
+    }
+
+    private void CaptureTree(string name)
+    {
+        if (string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("SOULVAIL_CAPTURE")))
+            return;
+        var canvas = _game.InScene<TreeViewPresenter>().GetComponentInParent<Canvas>().rootCanvas;
+        var mode = canvas.renderMode;
+        var camera = canvas.worldCamera;
+        float plane = canvas.planeDistance;
+        try
+        {
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = Camera.main;
+            canvas.planeDistance = Camera.main.nearClipPlane + 0.5f;
+            BondG5Tests.Capture(_game.InScene<SkillArc>(), name, State);
+        }
+        finally
+        {
+            canvas.renderMode = mode;
+            canvas.worldCamera = camera;
+            canvas.planeDistance = plane;
+        }
     }
 
     [UnityTest]
@@ -447,7 +594,7 @@ public sealed class DervishCampaignTests
 
     private void AssertClean()
     {
-        Assert.That(State.PathCandidates, Is.Empty);
+        Assert.That(State.PathCandidates, Is.EqualTo(new[] { new ContentId("path.bladedancer") }));
         Assert.That(State.FlowPoints, Is.Zero);
         Assert.That(State.TranceRemaining, Is.Zero);
         Assert.That(State.WindBarrierRemaining, Is.Zero);

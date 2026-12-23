@@ -113,6 +113,16 @@ public sealed partial class StageFlowTests
         _events = new RecordingEvents();
     }
 
+    [Test]
+    public void Arena_PopulatedRosterCannotComposeOrEnterStages()
+    {
+        ModeSpec mode = ArenaFixture.Mode(new RosterEntry(new ContentId(HuskId), 1));
+        Assert.Throws<NotSupportedException>(() => Build(mode));
+        Assert.Throws<NotSupportedException>(() => _composer.Compose(1, mode, _plan, _spawn));
+        Assert.That(_plan.WaveCount, Is.Zero);
+        Assert.That(_events.All, Is.Empty);
+    }
+
     // ---- Arrival (rules 1, 2, 4) ---------------------------------------------------------------
 
     [Test]

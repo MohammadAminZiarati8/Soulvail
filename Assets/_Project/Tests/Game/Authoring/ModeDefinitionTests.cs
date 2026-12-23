@@ -302,7 +302,7 @@ public sealed class ModeDefinitionTests
         // ships true, so the row above cannot tell a bound key from a misspelled one for either.
         //
         // Reserialising drops unknown keys and adds newly declared fields. JG-12a deliberately
-        // leaves assets unchanged, so allow only its omitted cycle-row default, _atStage: 0.
+        // leaves assets unchanged. Pin both omitted defaults, including AR02's disabled Arena.
         string before = System.IO.File.ReadAllText(DescentPath);
 
         try
@@ -315,9 +315,14 @@ public sealed class ModeDefinitionTests
                 expected = before;
             }
 
+            if (!before.Contains("  _arenaBossEveryNWaves:"))
+            {
+                expected = expected.Replace("  _isCampaign: 0\n", "  _isCampaign: 0\n  _arenaBossEveryNWaves: 0\n");
+            }
+
             Assert.That(after, Is.EqualTo(expected),
                 "Reserialising Descent.asset dropped or changed an authored key, or added a field " +
-                "other than the default boss stage. Compare the two and fix the binding.");
+                "other than the default boss stage and disabled Arena. Compare the two and fix the binding.");
         }
         finally
         {
@@ -645,6 +650,98 @@ public sealed class ModeDefinitionTests
 
         Assert.That(thrown.Message, Does.Contain("GappedArenas"));
         Assert.That(thrown.InnerException?.Message, Does.Contain("stage 5"));
+    }
+
+    [TestCase("Jungle", "mode.jungle", ModeProgression.Campaign, true, 30)]
+    [TestCase("Sunscar", "mode.sunscar", ModeProgression.Campaign, true, 30)]
+    [TestCase("Descent", "mode.descent", ModeProgression.LegacyStages, false, 0)]
+    public void Reimport_PreservesStageModes(string name, string id, ModeProgression flow, bool listed, int cap)
+    {
+        string path = $"Assets/_Project/Data/Modes/{name}.asset";
+        AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+        ModeSpec mode = AssetDatabase.LoadAssetAtPath<ModeDefinition>(path).ToSpec();
+        Assert.That(mode.Id.Value, Is.EqualTo(id));
+        Assert.That(mode.Arena, Is.Null);
+        Assert.That(mode.Progression, Is.EqualTo(flow));
+        Assert.That(mode.UsesStages, Is.True);
+        Assert.That(mode.IsListed, Is.EqualTo(listed));
+        Assert.That(mode.HasFreePick, Is.EqualTo(listed));
+        Assert.That(mode.Xp.MaxLevel, Is.EqualTo(cap));
+        Assert.That(mode.FinalStage, Is.EqualTo(listed ? 30 : int.MaxValue));
+    }
+
+    private ModeDefinition ArenaDefinition()
+    {
+        ModeDefinition definition = NewDefinition("TemporaryArena");
+        SetString(definition, "_id", "mode.arena");
+        SetBool(definition, "_isListed", false);
+        SetBool(definition, "_hasFreePick", true);
+        SetBool(definition, "_hasVeilrot", false);
+        SetBool(definition, "_hasSanctum", false);
+        SetInt(definition, "_xp._maxLevel", 30);
+        SetArenas(definition, new[] { ("arena.fixture", 1, 0) });
+        SetInt(definition, "_arenaBossEveryNWaves", 5);
+        return definition;
+    }
+
+    [Test]
+    public void Arena_SerializedIntervalOptsInAndRejectsCampaign()
+    {
+        ModeDefinition definition = ArenaDefinition();
+        SetInt(definition, "_arenaBossEveryNWaves", 0);
+
+        Assert.Throws<ArgumentException>(() => definition.ToSpec());
+        SetInt(definition, "_arenaBossEveryNWaves", 4);
+        Assert.That(Assert.Throws<ArgumentException>(() => definition.ToSpec()).Message,
+            Does.Contain("TemporaryArena").And.Contain("5 waves"));
+        SetInt(definition, "_arenaBossEveryNWaves", 5);
+        ModeSpec mode = definition.ToSpec();
+        Assert.That(mode.Progression, Is.EqualTo(ModeProgression.Arena));
+        Assert.That(mode.Arena.BossEveryNWaves, Is.EqualTo(5));
+        Assert.That(mode.ArenaFor(1, 12).Value, Is.EqualTo("arena.fixture"));
+        SetBool(definition, "_isCampaign", true);
+        Assert.That(Assert.Throws<ArgumentException>(() => definition.ToSpec()).Message,
+            Does.Contain("TemporaryArena").And.Contain("Campaign"));
+    }
+
+    [TestCase("_isEndless", false, "endless")]
+    [TestCase("_isListed", true, "unlisted")]
+    [TestCase("_hasFreePick", false, "free pick")]
+    [TestCase("_hasSanctum", true, "Sanctum")]
+    [TestCase("_hasVeilrot", true, "Veilrot")]
+    public void Arena_RejectsIncompatibleSwitch(string field, bool value, string reason)
+    {
+        ModeDefinition definition = ArenaDefinition();
+        SetBool(definition, field, value);
+        Assert.That(Assert.Throws<ArgumentException>(() => definition.ToSpec()).Message, Does.Contain(reason));
+    }
+
+    [TestCase("_startingStage", 2, "from 1")]
+    [TestCase("_xp._maxLevel", 0, "30")]
+    [TestCase("_xp._maxLevel", 29, "30")]
+    [TestCase("_xp._maxLevel", 31, "30")]
+    [TestCase("_ordeals._everyNStages", 10, "Ordeal")]
+    public void Arena_RejectsInvalidLimits(string field, int value, string reason)
+    {
+        ModeDefinition definition = ArenaDefinition();
+        SetInt(definition, "_ordeals._firstStage", 25);
+        SetInt(definition, field, value);
+        Assert.That(Assert.Throws<ArgumentException>(() => definition.ToSpec()).Message, Does.Contain(reason));
+    }
+
+    [Test]
+    public void Arena_RequiresOnePermanentFloorAndNoPlacePrerequisite()
+    {
+        ModeDefinition definition = ArenaDefinition();
+        SetString(definition, "_unlockedBy", "mode.jungle");
+        Assert.That(Assert.Throws<ArgumentException>(() => definition.ToSpec()).Message, Does.Contain("UnlockedBy"));
+        SetString(definition, "_unlockedBy", "");
+        SetArenas(definition, Array.Empty<(string, int, int)>());
+        Assert.That(Assert.Throws<ArgumentException>(() => definition.ToSpec()).Message, Does.Contain("one fixed"));
+        SetArenas(definition, new[] { ("arena.a", 1, 0), ("arena.b", 1, 0) });
+        Assert.That(Assert.Throws<ArgumentException>(() => definition.ToSpec()).Message, Does.Contain("one fixed"));
+        SetArenas(definition, new[] { ("arena.a", 1, 5) });
+        Assert.That(Assert.Throws<ArgumentException>(() => definition.ToSpec()).Message, Does.Contain("stage 6"));
     }
 
     private ModeDefinition NewDefinition(string assetName)

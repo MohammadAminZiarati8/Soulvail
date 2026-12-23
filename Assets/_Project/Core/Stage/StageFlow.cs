@@ -241,6 +241,7 @@ public sealed class StageFlow
         StageFlowTuning tuning = null)
     {
         _mode = mode ?? throw new ArgumentNullException(nameof(mode));
+        _mode.RequireStages();
         _composer = composer ?? throw new ArgumentNullException(nameof(composer));
         _director = director ?? throw new ArgumentNullException(nameof(director));
         _enemies = enemies ?? throw new ArgumentNullException(nameof(enemies));

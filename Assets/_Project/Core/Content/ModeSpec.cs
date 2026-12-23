@@ -4,6 +4,14 @@ using System.Collections.ObjectModel;
 
 namespace Soulvail.Core.Content;
 
+/// <summary>Legacy stages include Descent and existing modes without a Campaign XP profile.</summary>
+public enum ModeProgression
+{
+    LegacyStages,
+    Campaign,
+    Arena,
+}
+
 /// <summary>
 /// One archetype a mode may spawn, and the depth it is first allowed at (GD §8.2).
 /// </summary>
@@ -694,6 +702,8 @@ public sealed class ModeSpec
     /// <param name="levelGrowth">
     /// What every level gained adds (LV-01a). Optional; omitted, a level grows nothing.
     /// </param>
+    /// <param name="campaignXp">Campaign stage budgets and curve. Exclusive with Arena.</param>
+    /// <param name="arenaRules">Selects Arena wave progression independently of endlessness.</param>
     /// <exception cref="ArgumentException">
     /// <paramref name="unlockedBy"/> names <paramref name="id"/> itself;
     /// <paramref name="id"/> is <c>default(ContentId)</c>; an entry is <c>default(RosterEntry)</c>
@@ -741,7 +751,8 @@ public sealed class ModeSpec
         bool isListed = true,
         IReadOnlyList<ScriptedStage> scriptedStages = null,
         LevelGrowthSpec levelGrowth = default,
-        CampaignXpProfile campaignXp = null)
+        CampaignXpProfile campaignXp = null,
+        ArenaRules arenaRules = null)
     {
         if (id.Value is null)
         {
@@ -793,6 +804,14 @@ public sealed class ModeSpec
         // curve is a struct handed straight in rather than wrapped in a class that could check it
         // (AR §18.3: a struct with an invariant needs the check at both ends). LevelTracker asks
         // again at the other end, which is the end that would hang.
+        // Reserve the planned content id so forgetting the optional block cannot silently
+        // turn the production asset into a stage mode. Routing only reads the rules below.
+        if (id.Value == "mode.arena" && arenaRules is null)
+        {
+            throw new ArgumentException("mode.arena requires Arena rules. Set the boss interval to 5 waves.",
+                nameof(arenaRules));
+        }
+
         Xp = campaignXp?.Curve ?? xp;
         if (!Xp.IsAuthored)
         {
@@ -810,6 +829,7 @@ public sealed class ModeSpec
         FinalStage = effectiveFinal;
         Scaling = scaling;
         CampaignXp = campaignXp;
+        Arena = arenaRules;
 
         // LevelGrowthSpec's constructor validates it, and its
         // zeroed form is a mode whose levels grow nothing (LV-01a).
@@ -857,10 +877,28 @@ public sealed class ModeSpec
 
         _bossRosterView = Array.AsReadOnly(_bossRoster);
 
+        Arena?.Validate(this, scriptedStages is { Count: > 0 });
+
         // Last, because it is checked against the roster, the bosses and the wave curve above.
         _scriptedStages = CopyScriptedStages(scriptedStages);
 
         _scriptedStagesView = Array.AsReadOnly(_scriptedStages);
+    }
+
+    public ArenaRules Arena { get; }
+
+    public ModeProgression Progression => Arena != null ? ModeProgression.Arena
+        : CampaignXp != null ? ModeProgression.Campaign : ModeProgression.LegacyStages;
+
+    public bool UsesStages => Progression != ModeProgression.Arena;
+
+    /// <summary>Stage entry points must reject Arena before drawing, publishing or recording.</summary>
+    public void RequireStages()
+    {
+        if (!UsesStages)
+        {
+            throw new NotSupportedException($"'{Id}' requires the Arena runtime. Stage progression is unavailable.");
+        }
     }
 
     /// <summary>The mode's stable content id, e.g. <c>mode.descent</c>.</summary>
@@ -1004,11 +1042,9 @@ public sealed class ModeSpec
     /// Whether <paramref name="stage"/> is a stage this mode has.
     /// </summary>
     /// <remarks>
-    /// No branch on <see cref="IsEndless"/>, and that is the point of storing
-    /// <c>int.MaxValue</c> for an endless mode rather than the authored number: there is one
-    /// comparison here and every caller asking the same question gets one too.
+    /// Arena waves never count as stages. Endless stage modes use int.MaxValue as the upper bound.
     /// </remarks>
-    public bool HasStage(int stage) => stage >= StartingStage && stage <= FinalStage;
+    public bool HasStage(int stage) => UsesStages && stage >= StartingStage && stage <= FinalStage;
 
     /// <summary>
     /// Fills <paramref name="destination"/> with every entry eligible at <paramref name="stage"/>,

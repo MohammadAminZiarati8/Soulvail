@@ -126,6 +126,39 @@ public sealed class ContentCatalog
             nameof(modes),
             out _modesById);
 
+        foreach (ModeSpec mode in _modes)
+        {
+            if (TryGetMode(mode.UnlockedBy, out ModeSpec previous) && !previous.UsesStages)
+            {
+                throw new ArgumentException(
+                    $"'{mode.Id}' cannot require completion of Arena '{previous.Id}'.", nameof(modes));
+            }
+
+            if (mode.Arena is null)
+            {
+                continue;
+            }
+
+            foreach (CharacterSpec hero in _characters)
+            {
+                if (hero.PathIds.Count > 0 && hero.PathOpensAtLevel != ArenaRules.PathOpensAtLevel)
+                {
+                    throw new ArgumentException(
+                        $"'{hero.Id}' must open specialization at level {ArenaRules.PathOpensAtLevel} " +
+                        $"for '{mode.Id}'.", nameof(characters));
+                }
+            }
+
+            foreach (RosterEntry entry in mode.Roster)
+            {
+                if (!_enemiesById.ContainsKey(entry.SpecId))
+                {
+                    throw new ArgumentException(
+                        $"Arena '{mode.Id}' names unknown enemy '{entry.SpecId}'.", nameof(modes));
+                }
+            }
+        }
+
         _skills = Index(
             skills ?? Array.Empty<SkillSpec>(),
             spec => spec.Id,
@@ -210,6 +243,20 @@ public sealed class ContentCatalog
     /// the assumption GD §4.5 forbids.
     /// </remarks>
     public IReadOnlyList<ModeSpec> Modes => _modes;
+
+    /// <summary>Legacy fallback for direct Play and catalogs with no open listed place.</summary>
+    public ModeSpec FirstStageMode()
+    {
+        foreach (ModeSpec mode in _modes)
+        {
+            if (mode.UsesStages)
+            {
+                return mode;
+            }
+        }
+
+        throw new InvalidOperationException("The catalog has no stage mode. Add a Campaign or Descent mode.");
+    }
 
     /// <summary>Every registered tree node, in the order they were supplied.</summary>
     /// <remarks>

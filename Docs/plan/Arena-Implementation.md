@@ -1,6 +1,6 @@
 # Arena implementation plan
 
-**23 December 2026 · main at `367d1df5` · 1 of 42 tasks complete.** [AR01 verification](Arena-AR01-Verification.md) is ready for owner review. The owner authorized AR01 only. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
+**23 December 2026 · main at `1b898b08` plus AR02 · 2 of 42 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md) and authorized AR02 only. [AR02 verification](Arena-AR02-Verification.md) is ready for owner review. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
 
 [Decisions](#decisions) · [Floor](#floor) · [Encounters](#encounters) · [Progression and economy](#progression-and-economy) · [Runtime](#runtime) · [Persistence](#persistence) · [Temporary UI](#temporary-ui) · [Execution](#execution) · [Tasks](#tasks) · [Verification matrix](#verification-matrix)
 
@@ -20,7 +20,7 @@ The current working copies of [Game Design sections 4.5–4.7](../GameDesign.md#
 
 | Gate | Recommendation and evidence for the owner | Stops |
 |---|---|---|
-| G0 · Plan | Owner authorized AR01 only on 23 December. Wave-opening replay and access to later tasks remain separate decisions. Replaying a wave permits another attempt after interruption. A mid-fight restore would require a different save contract. | Await owner approval before AR02 |
+| G0 · Plan | Owner approved AR01 and authorized AR02 only. Wave-opening replay and access to later tasks remain separate decisions. Replaying a wave permits another attempt after interruption. A mid-fight restore would require a different save contract. | Await owner approval before AR03 |
 | G1 · First playable | After AR16, play a short run on all three heroes. Judge stopping and firing, route choice, break length and the first boss. Show the neutral greybox at phone scale. The owner will decide on a dedicated visual direction separately. | Opening experience review. Final art also requires explicit visual approval. |
 | G2 · Roster and fairness | After AR29, show two solo draws and the proposed pair, both kill orders and the worst warning overlap. Recommend allowing ordinary Sunscar enemies and selected non-final bosses before visiting that campaign. Keep both final reveals in Campaign. Review whether early spoilers and the pair feel right. | Shipping roster, pair frequency and final encounter tuning |
 | G3 · Playtest | After AR40, compare short and long runs, build timing, healing, dominant strategies, farm rates and restart time. Agree the desired pressure and provisional payout curve. Defer final economy prices until Relics can be measured. | Balance sign-off |
@@ -286,9 +286,9 @@ Use the task checkboxes as the Arena ledger after G0. Keep IDs stable. **S** is 
 
   **Editor** Boot isolated Jungle and Sunscar, inspect Play/Continue and one boss in each. Record scene and Console evidence. **Risk** Running Test Start against real progress.
 
-  **Evidence · 23 December 2026** [AR01 report](Arena-AR01-Verification.md) at `367d1df5` plus test changes, Unity 6000.3.23f1. Shelter 17/17, PlayMode 278/278, EditMode 8,863/8,972 with 17 inherited failures, one inconclusive and 91 ignored. Both 30-stage assisted routes passed (seeds 31021000 and 31136359), including all 12 bosses. Separate stage-26 Continue captures passed 2/2. Owner and twelve sentinel hashes matched. Opening snapshots, death retirement and reward writers share Campaign state. No AR01 blocker remains. Owner approval is pending before AR02.
+  **Evidence · 23 December 2026** [AR01 report](Arena-AR01-Verification.md) at `367d1df5` plus test changes, Unity 6000.3.23f1. Shelter 17/17, PlayMode 278/278, EditMode 8,863/8,972 with 17 inherited failures, one inconclusive and 91 ignored. Both 30-stage assisted routes passed (seeds 31021000 and 31136359), including all 12 bosses. Separate stage-26 Continue captures passed 2/2. Owner and twelve sentinel hashes matched. Opening snapshots, death retirement and reward writers share Campaign state. No AR01 blocker remains. Owner approved AR01 and authorized AR02.
 
-- [ ] **AR02 · Define the Arena mode boundary** · M · Depends on AR01. Select exactly one progression flow.
+- [x] **AR02 · Define the Arena mode boundary** · M · Depends on AR01. Select exactly one progression flow.
 
   **Build** Extend `Core/Content/ModeSpec.cs`, `Game/Authoring/ModeDefinition.cs` and catalog validation with optional `ArenaRules`. Add unlisted `Data/Modes/Arena.asset` when the floor reference is available in AR09. Use fixtures now. Validate fixed cadence, free pick, capped curve, one floor and incompatible flags.
 
@@ -297,6 +297,8 @@ Use the task checkboxes as the Arena ledger after G0. Keep IDs stable. **S** is 
   **Tests** ModeSpec, content validation, invalid mixed settings, old serialized defaults, listed-place ordering and Test Start filtering.
 
   **Editor** Reimport existing modes and inspect both campaign entries and hidden Descent. No visual change expected. **Risk** Treating every endless mode as Arena.
+
+  **Evidence · 23 December 2026** [AR02 report](Arena-AR02-Verification.md) at `1b898b08` plus AR02, Unity 6000.3.23f1. Optional ArenaRules select wave progression explicitly. The menu fallback and Test Start now skip Arena, and stage entry rejects it before snapshots or awards. Full EditMode 8,892/9,001 with all 29 additions passing, the same 17 failures, one inconclusive and 91 ignored. Focused EditMode 514/514 and 303/303, PlayMode 27/27, separate shelter 17/17. Stage-26 Continue captures passed in both places (seeds 34206031 and 34231906). Original and sentinel hashes matched. No AR02 blocker remains. Keep runtime closed pending writer isolation and defer the asset to AR09. Next is AR03 after approval.
 
 - [ ] **AR03 · Make local loads and profile writes recoverable** · L · Depends on AR01. Prevent accidental replacement and stale profile writes.
 
@@ -757,4 +759,4 @@ The values here are hypotheses. Establish baseline on at least 12 paired seeds p
 | Mobile, pools and final regression | AR01, AR36, AR37, AR41, AR42 | Baseline deltas, no hot allocations, cap invariance, on-device performance and final evidence index |
 | Cloud independence and deferred systems | AR05, AR08, AR34, AR35, AR42 | No provider or paid service dependency. Offline starts and results work. Future sync, live optional double and Relic-loadout checks have explicit separate owners at release planning. |
 
-**Next decision** Review AR01 before authorizing AR02. Define the mode boundary first so Arena cannot enter the stage flow or trigger Campaign writes. No subsequent task has started.
+**Next decision** Review AR02 before authorizing AR03. Recoverable loads and ordered profile writes are the next dependency for preserving progress across independent runs. No subsequent task has started.

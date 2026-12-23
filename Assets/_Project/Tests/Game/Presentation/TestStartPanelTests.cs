@@ -4,12 +4,14 @@ using System.Reflection;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using Soulvail.Core.Content;
+using Soulvail.Core.Progression;
 using Soulvail.Core.Save;
 using Soulvail.Game.Adapters;
 using Soulvail.Game.Authoring;
 using Soulvail.Game.Composition;
 using Soulvail.Game.Presentation;
 using Soulvail.Tests.Core.Fakes;
+using Soulvail.Tests.Core.Support;
 using UnityEditor;
 using UnityEngine;
 
@@ -60,6 +62,39 @@ public sealed class TestStartPanelTests
 
     [TearDown]
     public void TearDown() => Object.DestroyImmediate(_root);
+
+    [Test]
+    public void ArenaFirst_MenuAndBothArrowDirectionsSkipItAndPreserveStageOrder()
+    {
+        ModeSpec arena = ArenaFixture.Mode();
+        var catalog = new ContentCatalog(_catalog.Characters, _catalog.Enemies,
+            new[] { arena }.Concat(_catalog.Modes).ToArray(), bosses: _catalog.Bosses);
+        var listed = new ContentId[2];
+        Assert.That(PlaceUnlocks.Listed(catalog, listed), Is.EqualTo(2));
+        Assert.That(listed, Is.EqualTo(new[] { Jungle, Sunscar }));
+        var profile = PlayerProfile.Default.WithSelection(Ranger, arena.Id);
+        Assert.That(MenuPresenter.PickedMode(catalog, profile), Is.EqualTo(Jungle));
+        var hidden = new ContentCatalog(_catalog.Characters,
+            modes: new[] { arena, _catalog.Mode(new ContentId("mode.descent")) });
+        Assert.That(MenuPresenter.PickedMode(hidden, profile).Value, Is.EqualTo("mode.descent"));
+        Assert.Throws<System.InvalidOperationException>(() => MenuPresenter.PickedMode(
+            new ContentCatalog(_catalog.Characters, modes: new[] { arena }), profile));
+
+        _menu.Construct(_pending, new SavedRun(), _loader, new DictionaryLocalizer(), catalog, _profiles);
+        _panel.Construct(_pending, _loader, catalog, _menu);
+        Draw(profile);
+        Assert.That(Selection(catalog), Is.EqualTo(Jungle));
+        _profiles.Pick(Ranger, Jungle);
+        typeof(MenuPresenter).GetMethod("OnPlaceTapped", Private).Invoke(_menu, new object[] { arena.Id });
+        Assert.That(_profiles.Current.SelectedModeId, Is.EqualTo(Jungle));
+        Invoke("CyclePlace", -1);
+        Assert.That(Selection(catalog), Is.EqualTo(Sunscar));
+        Invoke("CyclePlace", 1);
+        Assert.That(Selection(catalog), Is.EqualTo(Jungle));
+        Invoke("Begin");
+        Assert.That(_pending.ModeId, Is.EqualTo(Jungle));
+        Assert.That(_loader.Loads, Is.EqualTo(new[] { SceneLoader.Run }));
+    }
 
     [Test]
     public void BeforeFirstDraw_WaitsForResolvedPicksThenFollowsSunscar()
@@ -192,10 +227,12 @@ public sealed class TestStartPanelTests
         _menu.Draw();
     }
 
-    private ContentId ShownPlace()
+    private ContentId ShownPlace() => Selection(_catalog);
+
+    private ContentId Selection(ContentCatalog catalog)
     {
         Assert.That(Invoke("SyncSelection"), Is.True);
-        return _catalog.Modes[Field("_modeIndex")].Id;
+        return catalog.Modes[Field("_modeIndex")].Id;
     }
 
     private int Field(string name) => (int)typeof(TestStartPanel).GetField(name, Private).GetValue(_panel);

@@ -7,6 +7,7 @@ using Soulvail.Core.Content;
 using Soulvail.Core.Effects;
 using Soulvail.Game.Adapters;
 using Soulvail.Game.Authoring;
+using Soulvail.Tests.Core.Support;
 using UnityEditor;
 using UnityEngine;
 
@@ -430,6 +431,43 @@ public sealed class ContentValidationTests
 
         Assert.That(jungle.TryGetBossFor(5, out ContentId bossId), Is.True, "The Jungle names no boss for stage 5.");
         Assert.That(bossId.Value, Is.EqualTo("boss.croaker"));
+    }
+
+    [Test]
+    public void Arena_CatalogChecksTheSpecializationGateOnAuthoredHeroes()
+    {
+        ModeSpec arena = ArenaFixture.Mode();
+        var heroes = new List<CharacterSpec>();
+        foreach (string path in PathsOf<CharacterDefinition>())
+        {
+            CharacterSpec hero = AssetDatabase.LoadAssetAtPath<CharacterDefinition>(path).ToSpec();
+            if (hero.PathIds.Count > 0)
+            {
+                Assert.That(hero.PathOpensAtLevel, Is.EqualTo(11), path);
+                heroes.Add(hero);
+            }
+        }
+
+        Assert.That(heroes.Count, Is.AtLeast(3));
+        Assert.DoesNotThrow(() => new ContentCatalog(heroes, modes: new[] { arena }));
+
+        var ranger = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<CharacterDefinition>(
+            "Assets/_Project/Data/Characters/Ranger.asset"));
+        try
+        {
+            using var serialized = new SerializedObject(ranger);
+            serialized.FindProperty("_pathOpensAtLevel").intValue = 12;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            var changed = new[] { ranger.ToSpec() };
+            Assert.DoesNotThrow(() => new ContentCatalog(changed));
+            Assert.That(Assert.Throws<ArgumentException>(() =>
+                new ContentCatalog(changed, modes: new[] { arena })).Message,
+                Does.Contain("character.ranger").And.Contain("level 11"));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(ranger);
+        }
     }
 
     [Test]

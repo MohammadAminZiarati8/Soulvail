@@ -172,6 +172,7 @@ public sealed class TestStart
 
     private static void Guard(ModeSpec mode, int stage)
     {
+        mode.RequireStages();
         if (!mode.HasStage(stage))
         {
             throw new ArgumentOutOfRangeException(

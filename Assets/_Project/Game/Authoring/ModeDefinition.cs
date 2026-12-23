@@ -53,6 +53,9 @@ namespace Soulvail.Game.Authoring
         [Tooltip("Use the shared campaign XP curve and stage rewards.")]
         [SerializeField] private bool _isCampaign;
 
+        [Tooltip("0 keeps stage progression. Set to 5 for Arena with a boss every fifth wave.")]
+        [SerializeField, Min(0)] private int _arenaBossEveryNWaves;
+
         [Tooltip("The last stage a finite mode has. Ignored while Is Endless is on.")]
         [SerializeField, Min(1)] private int _finalStage = 1;
 
@@ -185,7 +188,8 @@ namespace Soulvail.Game.Authoring
                     _isListed,
                     BuildScriptedStages(),
                     BuildLevelGrowth(),
-                    campaignXp);
+                    campaignXp,
+                    _arenaBossEveryNWaves == 0 ? null : new ArenaRules(_arenaBossEveryNWaves));
             }
             catch (ArgumentException inner)
             {

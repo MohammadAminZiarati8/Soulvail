@@ -126,6 +126,8 @@ public sealed class WaveComposer
             throw new ArgumentNullException(nameof(mode));
         }
 
+        mode.RequireStages();
+
         if (destination is null)
         {
             throw new ArgumentNullException(nameof(destination));

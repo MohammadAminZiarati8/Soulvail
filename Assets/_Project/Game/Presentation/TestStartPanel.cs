@@ -160,6 +160,11 @@ namespace Soulvail.Game.Presentation
                 _modeIndex = index;
             }
 
+            if (!_catalog.Modes[_modeIndex].UsesStages)
+            {
+                return false;
+            }
+
             StepStage(0);
             return true;
         }
@@ -172,7 +177,12 @@ namespace Soulvail.Game.Presentation
             }
 
             int count = _catalog.Modes.Count;
-            _modeIndex = (_modeIndex + direction + count) % count;
+            // SyncSelection established at least one valid entry, even on a full wrap.
+            do
+            {
+                _modeIndex = (_modeIndex + direction + count) % count;
+            }
+            while (!_catalog.Modes[_modeIndex].UsesStages);
             _placeOverridden = true;
             StepStage(0);
         }

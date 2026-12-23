@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using Soulvail.Core.Content;
+using Soulvail.Core.Progression;
+using Soulvail.Core.Save;
+using Soulvail.Tests.Core.Fakes;
 using Soulvail.Tests.Core.Support;
 
 namespace Soulvail.Tests.Core.Content;
@@ -31,6 +34,81 @@ public sealed class ModeSpecTests
         new RosterEntry(new ContentId(SpitterId), 2),
         new RosterEntry(new ContentId(BloaterId), 4),
     };
+
+    [Test]
+    public void Progression_DependsOnAuthoredRulesEvenForEndlessModes()
+    {
+        ModeSpec legacy = Mode(DesignRoster);
+        var campaign = new ModeSpec(new ContentId("mode.campaign"), Name(), 1, false, 30,
+            Scalings.Design(), default, DesignRoster, campaignXp: new CampaignXpProfile());
+        ModeSpec arena = ArenaFixture.Mode();
+
+        Assert.That(legacy.IsEndless && arena.IsEndless, Is.True);
+        Assert.That(legacy.Progression, Is.EqualTo(ModeProgression.LegacyStages));
+        Assert.That(campaign.Progression, Is.EqualTo(ModeProgression.Campaign));
+        Assert.That(legacy.UsesStages && campaign.UsesStages, Is.True);
+        Assert.That(legacy.Arena, Is.Null);
+        Assert.That(campaign.Arena, Is.Null);
+        Assert.That(arena.Progression, Is.EqualTo(ModeProgression.Arena));
+        Assert.That(arena.CampaignXp, Is.Null);
+        Assert.That(arena.HasStage(1), Is.False);
+        Assert.That(arena.HasFreePick, Is.True);
+        Assert.That(arena.Arena.BossEveryNWaves, Is.EqualTo(5));
+        Assert.That(arena.ArenaFor(1, 9), Is.EqualTo(arena.ArenaFor(50, 42)));
+
+        var levels = new LevelTracker(arena.Xp, new RecordingEvents());
+        levels.Grant(100000f);
+        levels.Grant(100000f);
+        Assert.That(levels.Level, Is.EqualTo(30));
+        Assert.That(levels.PendingLevelUps, Is.EqualTo(29));
+        Assert.That(levels.Xp, Is.Zero);
+    }
+
+    [TestCase(-1)]
+    [TestCase(0)]
+    [TestCase(4)]
+    [TestCase(6)]
+    public void Arena_RequiresEveryFifthWave(int interval) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ArenaRules(interval));
+
+    [Test]
+    public void Arena_NoStageShortcutsOrPlaceDependencies()
+    {
+        ModeSpec mode = ArenaFixture.Mode();
+        var catalog = new ContentCatalog(Array.Empty<CharacterSpec>(), modes: new[] { mode });
+        var start = new TestStart(catalog);
+        Assert.Throws<NotSupportedException>(() => start.XpBefore(mode.Id, 1));
+        Assert.Throws<NotSupportedException>(() => start.At(mode.Id, new ContentId("hero.test"), 7, default, 1));
+        Assert.That(PlaceUnlocks.IsUnlocked(mode.Id, PlayerProfile.Default, catalog), Is.False);
+        Assert.That(PlaceUnlocks.Listed(catalog, Array.Empty<ContentId>()), Is.Zero);
+        Assert.Throws<InvalidOperationException>(() => catalog.FirstStageMode());
+
+        var locked = new ModeSpec(Id(), Name(), 1, false, 30, Scalings.Design(), Scalings.Xp(),
+            DesignRoster, unlockedBy: mode.Id);
+        Assert.Throws<ArgumentException>(() => new ContentCatalog(Array.Empty<CharacterSpec>(),
+            modes: new[] { locked, mode }));
+        Assert.Throws<ArgumentException>(() => new ContentCatalog(Array.Empty<CharacterSpec>(),
+            modes: new[] { ArenaFixture.Mode(DesignRoster) }));
+    }
+
+    [Test]
+    public void Arena_RejectsStageContentAndLegacySchedules()
+    {
+        ModeSpec mode = ArenaFixture.Mode();
+        ModeSpec Mixed(BossRosterEntry[] bosses = null, ScriptedStage[] stages = null,
+            OrdealScheduleSpec schedule = default, OrdealSpec[] ordeals = null) =>
+            new ModeSpec(mode.Id, mode.NameKey, 1, true, 0, mode.Scaling, mode.Xp, DesignRoster,
+                mode.Arenas, bosses, ordealSchedule: schedule, ordeals: ordeals, hasVeilrot: false,
+                hasSanctum: false, hasFreePick: true, isListed: false, scriptedStages: stages,
+                arenaRules: mode.Arena);
+
+        Assert.Throws<ArgumentException>(() => Mixed(bosses: new[] { new BossRosterEntry(new ContentId("boss.test"), 5) }));
+        var stage = new ScriptedStage(1, new[] { new ScriptedSpawn(1, DesignRoster[0].SpecId, 1) });
+        Assert.Throws<ArgumentException>(() => Mixed(stages: new[] { stage }));
+        Assert.Throws<ArgumentException>(() => Mixed(schedule: new OrdealScheduleSpec(25, 10)));
+        var ordeal = new OrdealSpec(new ContentId("ordeal.test"), Name(), Name(), concurrencyBonus: 1);
+        Assert.Throws<ArgumentException>(() => Mixed(ordeals: new[] { ordeal }));
+    }
 
     [Test]
     public void Roster_FiltersByStage()

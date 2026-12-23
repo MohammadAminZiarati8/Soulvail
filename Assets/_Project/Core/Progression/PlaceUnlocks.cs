@@ -44,7 +44,13 @@ public static class PlaceUnlocks
                 "modeId is default(ContentId), which names no mode.", nameof(modeId));
         }
 
-        ContentId previous = catalog.Mode(modeId).UnlockedBy;
+        ModeSpec mode = catalog.Mode(modeId);
+        if (!mode.UsesStages)
+        {
+            return false;
+        }
+
+        ContentId previous = mode.UnlockedBy;
 
         return previous.Value is null || IsFinished(previous, profile);
     }

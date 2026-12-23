@@ -367,6 +367,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // flipped, so a stranger mid-plan threw with the run announced and half an arena alive —
         // inert while only RunScope authored a plan, and mode data is the first thing that can.
         ModeSpec mode = _catalog.Mode(config.ModeId);
+        mode.RequireStages();
 
         CharacterSpec character = _catalog.Character(config.CharacterId);
 
@@ -412,6 +413,12 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // question "does this build still ship that mode" comes before "do these two agree".
         if (config.Restore is RunSnapshot restore)
         {
+            if (restore.ModeId != config.ModeId)
+            {
+                throw new ArgumentException(
+                    $"Cannot restore '{restore.ModeId}' into mode '{config.ModeId}'.", nameof(config));
+            }
+
             if (restore.Seed != config.Seed)
             {
                 throw new ArgumentException(

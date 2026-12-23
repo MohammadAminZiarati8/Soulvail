@@ -278,13 +278,7 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
     /// </remarks>
     public void Start()
     {
-        // Only for the length of a run, never app-wide — a menu has no business burning battery.
-        // Restored in Dispose.
-        Screen.sleepTimeout = SleepTimeout.NeverSleep;
-
-        _input.Enable();
-
-        ContentId modeId = _pending.IsSet ? _pending.ModeId : FallbackModeId();
+        ContentId modeId = _pending.IsSet ? _pending.ModeId : _catalog.FirstStageMode().Id;
 
         // Asked, not assumed. GD §4.5 forbids any code hard-coding "starts at stage 1", so the
         // depth a fresh run begins at is the mode's to state — and a resume passes the saved depth
@@ -292,6 +286,11 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
         // this build no longer ships has to fail here rather than at the first thing that assumes
         // one.
         ModeSpec mode = _catalog.Mode(modeId);
+        mode.RequireStages();
+
+        // Only for the length of a run. Restored in Dispose.
+        Screen.sleepTimeout = SleepTimeout.NeverSleep;
+        _input.Enable();
 
         // Null on every path but a Continue, and passed straight through on both — the branch is
         // the depth below, not this line.
@@ -906,28 +905,5 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
         _chainLinks?.Dispose();
         _input.Disable();
         Screen.sleepTimeout = SleepTimeout.SystemSetting;
-    }
-
-    /// <summary>
-    /// The mode to play when nobody chose one: the first the catalog holds.
-    /// </summary>
-    /// <remarks>
-    /// The matching half of <see cref="RunCharacter.Choose"/>'s fallback, for the same workflow —
-    /// pressing Play with the Run scene already open, which no menu ran before. The first rather than
-    /// <c>mode.descent</c> written here, for the reason <c>MenuPresenter</c> gives: GD §4.5 says
-    /// no code may assume Descent, and an id literal on the direct-Play path would be the copy
-    /// nobody remembered to change.
-    /// </remarks>
-    /// <exception cref="InvalidOperationException">The catalog holds no modes.</exception>
-    private ContentId FallbackModeId()
-    {
-        if (_catalog.Modes.Count == 0)
-        {
-            throw new InvalidOperationException(
-                "No run is pending and the content catalog holds no modes, so there is no mode " +
-                "to play. Add a ModeDefinition to BootScope's mode list.");
-        }
-
-        return _catalog.Modes[0].Id;
     }
 }

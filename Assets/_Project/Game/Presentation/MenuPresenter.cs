@@ -149,9 +149,9 @@ namespace Soulvail.Game.Presentation
 
         /// <summary>
         /// The place a run starts in: the profile's pick if it is listed and open, otherwise the first
-        /// listed open place, otherwise the catalog's first (UI-11e rule 1).
+        /// listed open place, otherwise the catalog's first stage mode (UI-11e rule 1).
         /// </summary>
-        /// <exception cref="InvalidOperationException">The catalog holds no modes.</exception>
+        /// <exception cref="InvalidOperationException">The catalog holds no stage modes.</exception>
         public static ContentId PickedMode(ContentCatalog catalog, in PlayerProfile profile)
         {
             ContentId picked = profile.SelectedModeId;
@@ -174,14 +174,7 @@ namespace Soulvail.Game.Presentation
                 }
             }
 
-            if (modes.Count == 0)
-            {
-                throw new InvalidOperationException(
-                    "The content catalog holds no modes, so a run has no mode to start in. Add a " +
-                    "ModeDefinition to BootScope's mode list.");
-            }
-
-            return modes[0].Id;
+            return catalog.FirstStageMode().Id;
         }
 
         /// <summary>
@@ -487,8 +480,12 @@ namespace Soulvail.Game.Presentation
             _preview.Show(_looks.For(SelectedCharacter));
         }
 
+        private bool IsArenaCheckpoint => _saved != null && _saved.IsPresent && _catalog != null
+            && _catalog.TryGetMode(_saved.Value.ModeId, out ModeSpec mode) && !mode.UsesStages;
+
         private void DressButtons(bool hasSave)
         {
+            hasSave &= !IsArenaCheckpoint;
             _continue.gameObject.SetActive(hasSave);
 
             DressButton(_descend, _greenButton, _greenPressed);
@@ -801,7 +798,7 @@ namespace Soulvail.Game.Presentation
         /// <summary>An open place was tapped: it becomes the pick, with the current class, and home shows it.</summary>
         private void OnPlaceTapped(ContentId modeId)
         {
-            if (_profile is null)
+            if (_profile is null || _catalog is null || !_catalog.Mode(modeId).IsListed)
             {
                 return;
             }
@@ -838,7 +835,7 @@ namespace Soulvail.Game.Presentation
 
         private async void Continue()
         {
-            if (_starting)
+            if (_starting || IsArenaCheckpoint)
             {
                 return;
             }

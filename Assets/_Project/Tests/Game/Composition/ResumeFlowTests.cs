@@ -14,6 +14,8 @@ using Soulvail.Game.Authoring;
 using Soulvail.Game.Composition;
 using Soulvail.Game.Presentation;
 using Soulvail.Game.Views;
+using Soulvail.Tests.Core.Fakes;
+using Soulvail.Tests.Core.Support;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -459,6 +461,86 @@ public sealed class ResumeFlowTests
     }
 
     [Test]
+    public void Arena_MenuRefusesStageContinueWithoutConsumingTheSnapshot()
+    {
+        ModeSpec arena = ArenaFixture.Mode();
+        var saved = new SavedRun();
+        saved.Set(Snapshot(1, mode: arena.Id));
+        var pending = new PendingRun();
+        var loader = new RecordingLoader();
+        MenuPresenter menu = Menu(saved, out _, out Button button, pending, loader);
+        menu.Construct(pending, saved, loader, Passthrough(),
+            new ContentCatalog(Catalog().Characters, modes: new[] { arena, LoadDescent().ToSpec() }));
+        Enable(menu);
+        Assert.That(button.gameObject.activeSelf, Is.False);
+        button.onClick.Invoke();
+        Assert.That(pending.IsSet, Is.False);
+        Assert.That(loader.Asked, Is.Empty);
+        Assert.That(saved.Value.ModeId, Is.EqualTo(arena.Id));
+    }
+
+    [Test]
+    public void Arena_TickerSkipsItOnDirectPlayAndRejectsAnExplicitRequest()
+    {
+        ModeSpec arena = ArenaFixture.Mode();
+        var catalog = new ContentCatalog(Catalog().Characters, modes: new[] { arena, LoadDescent().ToSpec() });
+        var pending = new PendingRun();
+        var random = new SeededRandom(17);
+        Assert.That(StartTicker(pending, random, catalog: catalog).Config.ModeId, Is.EqualTo(DescentId));
+        pending.Set(arena.Id, OathboundId, random.Seed);
+        Assert.Throws<NotSupportedException>(() => StartTicker(pending, random, catalog: catalog));
+        Assert.That(pending.ModeId, Is.EqualTo(arena.Id));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Arena_StartAndResumeCannotReplaceRetireOrPayCampaign(bool populated)
+    {
+        ModeSpec arena = populated
+            ? ArenaFixture.Mode(new RosterEntry(LoadHusk().ToSpec().Id, 1))
+            : ArenaFixture.Mode();
+        ModeSpec jungle = AssetDatabase.LoadAssetAtPath<ModeDefinition>(
+            "Assets/_Project/Data/Modes/Jungle.asset").ToSpec();
+        var catalog = new ContentCatalog(Catalog().Characters, Catalog().Enemies, new[] { arena, jungle });
+        var store = new InMemorySaveStore();
+        var profiles = new ProfileStore(store);
+        PlayerProfile profile = PlayerProfile.Default.WithSelection(OathboundId, jungle.Id).WithShards(37);
+        profiles.Adopt(profile);
+        var saved = new SavedRun();
+        RunSnapshot checkpoint = Snapshot(9, mode: jungle.Id);
+        await store.SaveRun(checkpoint);
+        saved.Set(checkpoint);
+        using var hub = new DomainEventHub();
+        using var writer = new SaveWriter(store, hub, saved);
+        using var shards = new ShardWriter(profiles, hub, catalog);
+        using var places = new PlaceWriter(profiles, hub);
+        int started = 0;
+        using var listener = hub.Subscribe<RunStarted>(_ => started++);
+        var random = new SeededRandom(checkpoint.Seed);
+        RandomState before = random.Capture();
+        var session = new RunSession(catalog, random, hub, new RecordingIntents(),
+            new RunRecorder(random, new FixedClock(Instant), hub), 32, 28, 8);
+        RunConfig Config(ContentId id, RunSnapshot? restore) =>
+            new RunConfig(id, OathboundId, random.Seed, 1, SpawnPlan.Empty, restore);
+
+        RunSnapshot foreign = Snapshot(1, mode: arena.Id);
+        Assert.Throws<NotSupportedException>(() => session.Start(Config(arena.Id, null)));
+        Assert.Throws<NotSupportedException>(() => session.Start(Config(arena.Id, foreign)));
+        Assert.Throws<ArgumentException>(() => session.Start(Config(jungle.Id, foreign)));
+        session.End();
+        Assert.That(started, Is.Zero);
+        Assert.That(session.IsRunning, Is.False);
+        Assert.That(session.State, Is.Null);
+        Assert.That(random.Capture(), Is.EqualTo(before));
+        Assert.That(saved.Value, Is.EqualTo(checkpoint));
+        Assert.That(await store.LoadRun(), Is.EqualTo(checkpoint));
+        Assert.That(store.RunWriteCount, Is.EqualTo(1));
+        Assert.That(store.ClearCount, Is.Zero);
+        Assert.That(store.ProfileWriteCount, Is.Zero);
+        Assert.That(profiles.Current, Is.EqualTo(profile));
+    }
+
+    [Test]
     public void DirectPlay_ResumesNothing()
     {
         // Neither singleton set: pressing Play with the Run scene already open, which is how this
@@ -801,7 +883,8 @@ public sealed class ResumeFlowTests
     /// would answer with a run instead of with the config it was given.
     /// </para>
     /// </remarks>
-    private RecordingSession StartTicker(PendingRun pending, IRandom random, PendingRun spy = null)
+    private RecordingSession StartTicker(PendingRun pending, IRandom random, PendingRun spy = null,
+        ContentCatalog catalog = null)
     {
         int enemyLayer = LayerMask.NameToLayer("Enemy");
 
@@ -887,7 +970,7 @@ public sealed class ResumeFlowTests
             session,
             pause,
             pending,
-            Catalog(),
+            catalog ?? Catalog(),
             random,
             new WorldSnapshot(8),
             new SnapshotBuilder(player, input, enemyViews, minionViews, null, null, null, null),
@@ -906,7 +989,7 @@ public sealed class ResumeFlowTests
             // M4-05b's writer, on the constructor for the line above's reason. Nothing here dies,
             // so it banks nothing — but a Scoped registration nobody resolves is never constructed,
             // which is exactly what this parameter exists to prevent in the real scope.
-            Track(new ShardWriter(new ProfileStore(new StubStore()), hub, Catalog())),
+            Track(new ShardWriter(new ProfileStore(new StubStore()), hub, catalog ?? Catalog())),
             input,
             SpawnPlan.Empty,
             new TapToFocusAdapter(input, session, cameraObject.AddComponent<Camera>()),
@@ -982,10 +1065,11 @@ public sealed class ResumeFlowTests
     private static ModeDefinition LoadDescent() =>
         AssetDatabase.LoadAssetAtPath<ModeDefinition>(DescentPath);
 
-    private static RunSnapshot Snapshot(int stage, int seed = 4_242, RandomState random = default) =>
+    private static RunSnapshot Snapshot(int stage, int seed = 4_242, RandomState random = default,
+        ContentId? mode = null) =>
         new RunSnapshot(
             RunSnapshot.CurrentVersion,
-            DescentId,
+            mode ?? DescentId,
             OathboundId,
             seed,
             stage,

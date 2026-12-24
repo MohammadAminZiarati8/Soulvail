@@ -100,7 +100,7 @@ public sealed class BondG10Tests
     {
         string profile = Path.Combine(_directory, LocalJsonSaveStore.ProfileFileName);
         byte[] before = File.ReadAllBytes(profile);
-        Assert.That(_disk.LoadProfile().GetAwaiter().GetResult().Value.Version, Is.EqualTo(5));
+        Assert.That(_disk.LoadProfile().GetAwaiter().GetResult().Value.Version, Is.EqualTo(6));
         for (int attempt = 0; attempt < 3; ++attempt)
         {
             var loaded = _disk.LoadRun().GetAwaiter().GetResult().Value;

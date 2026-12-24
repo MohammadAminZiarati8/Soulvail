@@ -75,12 +75,12 @@ public sealed class AxeMasterSaveCompatibilityTests
         else
         {
             var profile = new PlayerProfile(PlayerProfile.CurrentVersion, false, true, 5432, owned, met, "en",
-                new[] { Jungle }, new[] { new ModeBest(Jungle, 30), new ModeBest(Sunscar, 12) }, Beastmaster, Sunscar);
+                new[] { Jungle }, new[] { new ModeBest(Jungle, 30), new ModeBest(Sunscar, 12) }, Beastmaster, Sunscar, ArenaProgress.Empty);
             _disk.SaveProfile(profile).GetAwaiter().GetResult();
         }
 
         PlayerProfile loaded = _disk.LoadProfile().GetAwaiter().GetResult().Value;
-        Assert.That(loaded.Version, Is.EqualTo(5));
+        Assert.That(loaded.Version, Is.EqualTo(6));
         Assert.That(loaded.Shards, Is.EqualTo(5432));
         Assert.That(loaded.UnlockedCharacterIds, Is.EqualTo(owned));
         Assert.That(loaded.MetArchetypeIds, Is.EqualTo(met));

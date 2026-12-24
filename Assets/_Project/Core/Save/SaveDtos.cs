@@ -924,7 +924,7 @@ public readonly struct ModeBest
 public readonly struct PlayerProfile
 {
     /// <summary>The format this build writes.</summary>
-    public const int CurrentVersion = 5;
+    public const int CurrentVersion = 6;
 
     /// <param name="version">The format the profile is written in.</param>
     /// <param name="hapticsEnabled">Whether the device is allowed to buzz (GD §16.3).</param>
@@ -959,6 +959,7 @@ public readonly struct PlayerProfile
     /// <param name="selectedModeId">
     /// The place last picked, or <c>default</c> for none yet. v5. Not resolved against the catalog.
     /// </param>
+    /// <param name="arena">The complete v6 state. Older formats and fresh profiles use ArenaProgress.Empty.</param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="version"/> is below 1 — the value <c>default(PlayerProfile)</c> carries — or
     /// <paramref name="shards"/> is negative.
@@ -987,7 +988,8 @@ public readonly struct PlayerProfile
         IReadOnlyList<ContentId> finishedModeIds,
         IReadOnlyList<ModeBest> bestStages,
         ContentId selectedCharacterId,
-        ContentId selectedModeId)
+        ContentId selectedModeId,
+        ArenaProgress arena)
     {
         if (version < 1)
         {
@@ -1034,6 +1036,7 @@ public readonly struct PlayerProfile
         BestStages = CopyBestStages(bestStages);
         SelectedCharacterId = selectedCharacterId;
         SelectedModeId = selectedModeId;
+        Arena = arena ?? throw new ArgumentNullException(nameof(arena));
     }
 
     /// <summary>The format this profile was written in. 0 for <c>default(PlayerProfile)</c>.</summary>
@@ -1129,6 +1132,20 @@ public readonly struct PlayerProfile
     /// <summary>The place last picked; <c>default</c> until one has been. v5.</summary>
     public ContentId SelectedModeId { get; }
 
+    public ArenaProgress Arena { get; }
+
+    public PlayerProfile WithArena(ArenaProgress arena)
+    {
+        if (arena == null)
+            throw new ArgumentNullException(nameof(arena));
+        if (Arena.Unlocked && !arena.Unlocked || Arena.Lineage != Guid.Empty && arena.Lineage != Arena.Lineage)
+            throw new ArgumentException("Cannot revoke access or replace the profile lineage.", nameof(arena));
+
+        return new PlayerProfile(
+            Version, HapticsEnabled, SeenFirstActiveHint, Shards, UnlockedCharacterIds, MetArchetypeIds, Locale,
+            FinishedModeIds, BestStages, SelectedCharacterId, SelectedModeId, arena);
+    }
+
     /// <summary>The furthest stage reached in <paramref name="modeId"/>, or 0 when never played.</summary>
     public int BestStage(ContentId modeId)
     {
@@ -1151,7 +1168,7 @@ public readonly struct PlayerProfile
     {
         return new PlayerProfile(
             Version, value, SeenFirstActiveHint, Shards, UnlockedCharacterIds, MetArchetypeIds, Locale,
-            FinishedModeIds, BestStages, SelectedCharacterId, SelectedModeId);
+            FinishedModeIds, BestStages, SelectedCharacterId, SelectedModeId, Arena);
     }
 
     /// <summary>
@@ -1162,7 +1179,7 @@ public readonly struct PlayerProfile
     {
         return new PlayerProfile(
             Version, HapticsEnabled, value, Shards, UnlockedCharacterIds, MetArchetypeIds, Locale,
-            FinishedModeIds, BestStages, SelectedCharacterId, SelectedModeId);
+            FinishedModeIds, BestStages, SelectedCharacterId, SelectedModeId, Arena);
     }
 
     /// <summary>This profile with <see cref="Shards"/> moved and nothing else touched.</summary>
@@ -1175,7 +1192,7 @@ public readonly struct PlayerProfile
     {
         return new PlayerProfile(
             Version, HapticsEnabled, SeenFirstActiveHint, value, UnlockedCharacterIds, MetArchetypeIds, Locale,
-            FinishedModeIds, BestStages, SelectedCharacterId, SelectedModeId);
+            FinishedModeIds, BestStages, SelectedCharacterId, SelectedModeId, Arena);
     }
 
     /// <summary>
@@ -1191,7 +1208,7 @@ public readonly struct PlayerProfile
     {
         return new PlayerProfile(
             Version, HapticsEnabled, SeenFirstActiveHint, Shards, value, MetArchetypeIds, Locale,
-            FinishedModeIds, BestStages, SelectedCharacterId, SelectedModeId);
+            FinishedModeIds, BestStages, SelectedCharacterId, SelectedModeId, Arena);
     }
 
     /// <summary>
@@ -1201,7 +1218,7 @@ public readonly struct PlayerProfile
     {
         return new PlayerProfile(
             Version, HapticsEnabled, SeenFirstActiveHint, Shards, UnlockedCharacterIds, value, Locale,
-            FinishedModeIds, BestStages, SelectedCharacterId, SelectedModeId);
+            FinishedModeIds, BestStages, SelectedCharacterId, SelectedModeId, Arena);
     }
 
     /// <summary>This profile with <see cref="Locale"/> moved and nothing else touched.</summary>
@@ -1209,7 +1226,7 @@ public readonly struct PlayerProfile
     {
         return new PlayerProfile(
             Version, HapticsEnabled, SeenFirstActiveHint, Shards, UnlockedCharacterIds, MetArchetypeIds, value,
-            FinishedModeIds, BestStages, SelectedCharacterId, SelectedModeId);
+            FinishedModeIds, BestStages, SelectedCharacterId, SelectedModeId, Arena);
     }
 
     /// <summary>
@@ -1237,7 +1254,7 @@ public readonly struct PlayerProfile
 
         return new PlayerProfile(
             Version, HapticsEnabled, SeenFirstActiveHint, Shards, UnlockedCharacterIds, MetArchetypeIds, Locale,
-            grown, BestStages, SelectedCharacterId, SelectedModeId);
+            grown, BestStages, SelectedCharacterId, SelectedModeId, Arena);
     }
 
     /// <summary>
@@ -1266,7 +1283,7 @@ public readonly struct PlayerProfile
 
         return new PlayerProfile(
             Version, HapticsEnabled, SeenFirstActiveHint, Shards, UnlockedCharacterIds, MetArchetypeIds, Locale,
-            FinishedModeIds, rows, SelectedCharacterId, SelectedModeId);
+            FinishedModeIds, rows, SelectedCharacterId, SelectedModeId, Arena);
     }
 
     /// <summary>
@@ -1276,7 +1293,7 @@ public readonly struct PlayerProfile
     {
         return new PlayerProfile(
             Version, HapticsEnabled, SeenFirstActiveHint, Shards, UnlockedCharacterIds, MetArchetypeIds, Locale,
-            FinishedModeIds, BestStages, characterId, modeId);
+            FinishedModeIds, BestStages, characterId, modeId, Arena);
     }
 
     /// <summary>
@@ -1302,7 +1319,8 @@ public readonly struct PlayerProfile
             Array.Empty<ContentId>(),
             Array.Empty<ModeBest>(),
             selectedCharacterId: default,
-            selectedModeId: default);
+            selectedModeId: default,
+            arena: ArenaProgress.Empty);
 
     /// <summary>
     /// <paramref name="ids"/> as a list of this profile's own, refusing null and an entry that

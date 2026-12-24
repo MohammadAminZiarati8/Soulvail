@@ -155,6 +155,82 @@ public sealed class AxeMasterRewardTests
         arena.Until(() => arena.Run.State.StageIndex == 2);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void CroakerKillPersistsOnceBeforeQuitOrMutualDeath(bool mutual)
+    {
+        using var boot = Boot();
+        var checkpoint = Snapshot(Beastmaster, 5, 4, stage: 5);
+        var profiles = new ProfileStore(new Soulvail.Tests.Core.Fakes.InMemorySaveStore());
+        profiles.Adopt(PlayerProfile.Default);
+        int writes = 0;
+        profiles.PersistenceChanged += () => writes++;
+        int expected = 0;
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            using var arena = new Arena(boot, checkpoint);
+            using var places = new PlaceWriter(profiles, arena.Hub, arena.Run);
+            arena.Start(checkpoint);
+            arena.World.SpawnPoints = new[] { Vector3.UnitZ * 12f };
+            arena.Arrive();
+            var boss = arena.Enemies.Registry.Alive.ToArray().Single();
+            Assert.That(boss.Spec.Id.Value, Is.EqualTo("enemy.croaker"));
+            arena.Hub.Publish(new EnemyDied(boss.Id, boss.Spec.Id, boss.Position));
+            var other = arena.Enemies.SpawnBoss(new ContentId("boss.croaker"), Vector3.UnitX * 10);
+            Assert.That(arena.Contact(other, 100000f).Killed, Is.True);
+            Assert.That(writes, Is.EqualTo(expected), "A live or unappointed Croaker cannot count.");
+            if (mutual)
+                arena.Combat.ApplyDamage(100000f, arena.Run.State.Time);
+            Assert.That(arena.Contact(boss, 100000f).Killed, Is.True);
+            Assert.That(profiles.ArenaUnlocked, Is.True);
+            arena.Hub.Publish(new EnemyDied(boss.Id, boss.Spec.Id, boss.Position));
+            if (attempt == 0)
+                expected++;
+            Assert.That(writes, Is.EqualTo(expected), "Only the first kill writes access.");
+            if (mutual)
+            {
+                arena.Tick();
+                expected++; // PlaceWriter independently flushes the normal death record.
+                Assert.That(arena.Run.IsRunning, Is.False);
+            }
+            arena.Run.End();
+            Assert.That(writes, Is.EqualTo(expected));
+        }
+    }
+
+    [TestCase("before")]
+    [TestCase("debug")]
+    [TestCase("sunscar")]
+    [TestCase("fabricated")]
+    public void NoAccessWithoutQualifyingKill(string reason)
+    {
+        using var boot = Boot();
+        var mode = reason == "sunscar" ? Sunscar : Jungle;
+        var checkpoint = reason == "debug"
+            ? new TestStart(boot.Resolve<ContentCatalog>()).At(mode, Beastmaster, 7, new SeededRandom(7).Capture(), 5)
+            : Snapshot(Beastmaster, 5, 4, stage: 5);
+        using var arena = new Arena(boot, checkpoint);
+        var profiles = new ProfileStore(new Soulvail.Tests.Core.Fakes.InMemorySaveStore());
+        profiles.Adopt(PlayerProfile.Default);
+        using var places = new PlaceWriter(profiles, arena.Hub, arena.Run);
+        arena.Run.Start(new RunConfig(mode, Beastmaster, 7, 5, SpawnPlan.Empty,
+            reason is "sunscar" or "fabricated" ? null : checkpoint));
+        arena.World.SpawnPoints = new[] { Vector3.UnitZ * 12f };
+        arena.Arrive();
+        if (reason == "before")
+        {
+            arena.Combat.ApplyDamage(100000f, arena.Run.State.Time);
+            arena.Tick();
+            Assert.That(arena.Run.IsRunning, Is.False);
+        }
+        else
+        {
+            var boss = arena.Enemies.Registry.Alive.ToArray().Single();
+            Assert.That(arena.Contact(boss, 100000f).Killed, Is.True);
+        }
+        Assert.That(profiles.Current.Arena.Unlocked, Is.False);
+    }
+
     [Test]
     public void QuitKeepsContinue_VictorySettlesOnce_ReplayDoesNotRepeatUnlock()
     {
@@ -304,9 +380,11 @@ public sealed class AxeMasterRewardTests
         // instant. Tick still runs the real pet, XP drain, stage flow and settlement.
         public EnemySystem Enemies => (EnemySystem)typeof(RunState).GetProperty("Enemies", Internal).GetValue(Run.State);
 
+        public PlayerCombat Combat => (PlayerCombat)typeof(RunState).GetProperty("Combat", Internal).GetValue(Run.State);
+
         public DamageResult Contact(EnemyAgent target, float damage)
         {
-            var combat = (PlayerCombat)typeof(RunState).GetProperty("Combat", Internal).GetValue(Run.State);
+            var combat = Combat;
             var axes = (AxeSystem)typeof(PlayerCombat).GetProperty("Axes", Internal).GetValue(combat);
             return axes.HitResolver.Resolve(AxeHitKind.Skill, target.Id, damage, Run.State.Time, combat, Enemies);
         }

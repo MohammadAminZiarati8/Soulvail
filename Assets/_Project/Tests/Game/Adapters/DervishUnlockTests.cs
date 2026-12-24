@@ -158,7 +158,7 @@ public sealed class DervishUnlockTests
             hub.Publish(new RunEnded(10f));
 
             PlayerProfile reloaded = (await new LocalJsonSaveStore(directory).LoadProfile()).Value;
-            Assert.That(reloaded.Version, Is.EqualTo(5));
+            Assert.That(reloaded.Version, Is.EqualTo(6));
             Assert.That(reloaded.Shards, Is.EqualTo(142));
             Assert.That(reloaded.HapticsEnabled, Is.False);
             Assert.That(reloaded.SeenFirstActiveHint, Is.True);

@@ -86,6 +86,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
     /// downstream has to ask whether this run has a director.
     /// </summary>
     private SpawnDirector _director;
+    private bool _canEarnArena;
 
     /// <summary>
     /// The stage the run is in the middle of, and what ends it. Null for a mode whose content comes
@@ -324,6 +325,17 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
 
     /// <inheritdoc />
     public RunState State { get; private set; }
+
+    // EnemyDied is synchronous. The appointed body is still registered with zero HP, even
+    // when the player also dies this tick. Neither an arrival nor a despawn is evidence.
+    public bool IsArenaUnlockKill(in EnemyDied death, int? testStartSeed)
+    {
+        return IsRunning && _canEarnArena && State.StageIndex == ArenaAccess.BossStage &&
+            State.Seed != testStartSeed && _director.BossEnemyId != 0 && death.Id == _director.BossEnemyId &&
+            State.Enemies.Registry.TryGet(death.Id, out EnemyAgent body) && !body.IsAlive &&
+            body.Spec.Id == death.SpecId && death.SpecId == ArenaAccess.CroakerBody;
+    }
+
     public Vector3 HawkPosition => _hawk?.Position ?? default;
 
     /// <inheritdoc />
@@ -1199,6 +1211,11 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // state it is leaving.
         _archetypesAlreadyMet = config.ArchetypesAlreadyMet;
         _newArchetypeScratch = new ContentId[mode.Roster.Count];
+
+        _canEarnArena = ArenaAccess.HasCroaker(mode) &&
+            (config.Restore is RunSnapshot checkpoint
+                ? !ArenaAccess.IsTestStart(checkpoint)
+                : config.StageIndex == mode.StartingStage);
 
         _events.Publish(new RunStarted(config.CharacterId, seed));
 

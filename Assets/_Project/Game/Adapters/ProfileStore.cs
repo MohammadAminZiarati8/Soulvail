@@ -27,6 +27,8 @@ public sealed class ProfileStore
     // Before boot, read-only presentation can query defaults but no edit can be accepted.
     public PlayerProfile Current { get; private set; } = PlayerProfile.Default;
     public PlayerProfile? Persisted { get; private set; }
+    // A pending edit suppresses duplicate kill writes. Access itself requires acknowledgement.
+    public bool ArenaUnlocked => Persisted?.Arena.Unlocked == true;
     public bool IsReady { get; private set; }
     public bool IsDirty { get; private set; }
     public Exception LastError { get; private set; }
@@ -40,16 +42,39 @@ public sealed class ProfileStore
         if (IsDirty || !LastWrite.IsCompleted || profile.Version != PlayerProfile.CurrentVersion)
             throw new InvalidOperationException("Cannot replace pending progress or adopt an unmigrated profile.");
 
-        Current = profile;
-        Persisted = profile;
+        Current = profile.Arena.Lineage == Guid.Empty
+            ? profile.WithArena(new ArenaProgress(Guid.NewGuid(), false, Array.Empty<ArenaBest>()))
+            : profile;
+        Persisted = Current;
         IsReady = true;
     }
 
-    internal void Initialize(SaveRead<PlayerProfile> read)
+    // The boot barrier is the only writer before IsReady. A retry rereads both files, so
+    // even a lost acknowledgement cannot replace an already committed identity.
+    internal async Task<SaveRead<PlayerProfile>> Prepare(SaveRead<PlayerProfile> read,
+        SaveRead<RunSnapshot> run, ContentCatalog catalog)
     {
-        Adopt(read.Status == SaveStatus.Missing ? PlayerProfile.Default : read.Value);
-        if (!read.HasValue)
-            Persisted = null;
+        CheckOwner();
+        PlayerProfile profile = read.HasValue ? read.Value : PlayerProfile.Default;
+        if (profile.Arena.Lineage != Guid.Empty)
+            return read;
+
+        bool unlocked = ArenaAccess.HasLegacyProof(catalog, profile, run.HasValue ? run.Value : null);
+        profile = profile.WithArena(new ArenaProgress(Guid.NewGuid(), unlocked, Array.Empty<ArenaBest>()));
+        try
+        {
+            await _store.SaveProfile(profile);
+            return SaveRead<PlayerProfile>.Loaded(profile);
+        }
+        catch (Exception error)
+        {
+            return SaveRead<PlayerProfile>.Failed(SaveStatus.Unavailable, error.Message);
+        }
+    }
+
+    internal void Initialize(PlayerProfile profile)
+    {
+        Adopt(profile);
         Initialized?.Invoke();
     }
 
@@ -65,6 +90,10 @@ public sealed class ProfileStore
             PlayerProfile next = change(Current);
             if (next.Version != PlayerProfile.CurrentVersion)
                 throw new ArgumentException("Expected a current profile.", nameof(change));
+            if (next.Arena.Lineage == Guid.Empty)
+                next = next.WithArena(Current.Arena);
+            if (next.Arena.Lineage != Current.Arena.Lineage || Current.Arena.Unlocked && !next.Arena.Unlocked)
+                throw new InvalidOperationException("Cannot replace the active profile or revoke Arena.");
             Current = next;
             IsDirty = true;
         }

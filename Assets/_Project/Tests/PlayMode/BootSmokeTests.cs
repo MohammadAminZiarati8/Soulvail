@@ -44,15 +44,17 @@ public sealed class BootSmokeTests
     public IEnumerator CleanUp() => RestoreMenu(_timeScale);
 
     [UnityTest]
-    public IEnumerator FreshInstallDoesNotWriteUntilSettingsChange()
+    public IEnumerator FreshInstallBindsOneLineageAndRetainsItAcrossSettingsAndRestart()
     {
         yield return LoadBoot(PlayerProfile.Default);
         yield return RestartRoot();
         yield return WaitFor(MenuReady, "first launch");
         var profile = Root().Resolve<ProfileStore>();
         Assert.That(profile.IsReady, Is.True);
-        Assert.That(profile.Persisted, Is.Null);
-        Assert.That(File.Exists(SavePath(true)), Is.False);
+        Guid lineage = profile.Persisted.Value.Arena.Lineage;
+        Assert.That(lineage, Is.Not.EqualTo(Guid.Empty));
+        Assert.That(profile.ArenaUnlocked, Is.False);
+        Assert.That(File.Exists(SavePath(true)), Is.True);
         Assert.That(File.Exists(SavePath(false)), Is.False);
         Assert.That(Field<Button>(Menu(), "_continue").gameObject.activeSelf, Is.False);
         Root().Resolve<HapticsSettings>().Enabled = false;
@@ -60,6 +62,134 @@ public sealed class BootSmokeTests
         yield return RestartRoot();
         yield return WaitFor(MenuReady, "reopen settings");
         Assert.That(Root().Resolve<HapticsSettings>().Enabled, Is.False);
+        Assert.That(Root().Resolve<ProfileStore>().Current.Arena.Lineage, Is.EqualTo(lineage));
+    }
+
+    [UnityTest]
+    public IEnumerator JungleKillIsDurableBeforeQuitAndAfterStageSixDefeat()
+    {
+        RequireShelter();
+        var game = new AxeMasterCampaignDriver();
+        var jungle = ArenaAccess.Jungle;
+        yield return game.Boot(jungle);
+        var hero = AxeMasterCampaignDriver.Beastmaster;
+        var met = new ContentId("enemy.pitcher");
+        game.Profile.Update(p => p.WithHaptics(false).WithSeenFirstActiveHint(true).WithShards(87)
+            .WithMetArchetypes(new[] { met }).WithBestStage(jungle, 5));
+        Guid lineage = game.Profile.Current.Arena.Lineage;
+        yield return game.Play();
+        int seed = game.State.Seed;
+        float previous = Time.captureDeltaTime;
+        try
+        {
+            Time.captureDeltaTime = 0.1f;
+            for (int stage = 1; stage <= 4; stage++)
+            {
+                yield return game.ShortenEncounter(() => game.Saved.Value.StageIndex == stage + 1);
+                Assert.That(game.Profile.Current.Arena.Unlocked, Is.False);
+                game.MoveToGate();
+                yield return game.Until(() => game.State.StageIndex == stage + 1, $"enter stage {stage + 1}");
+            }
+            yield return game.Until(() => game.Enemies.Registry.AliveCount > 0, "spawn Old Croaker");
+            Assert.That(game.Enemies.Registry.Alive[0].Spec.Id.Value, Is.EqualTo("enemy.croaker"));
+            Assert.That(game.Disk.LoadProfile().Result.Value.Arena.Unlocked, Is.False);
+            bool atKill = false;
+            using (game.Hub.Subscribe<EnemyDied>(death =>
+            {
+                if (death.SpecId.Value == "enemy.croaker")
+                    atKill = game.State.StageIndex == 5 && game.Profile.ArenaUnlocked &&
+                        game.Disk.LoadProfile().Result.Value.Arena.Unlocked;
+            }))
+                yield return game.ShortenEncounter(() => game.Saved.Value.StageIndex == 6);
+            Assert.That(atKill, Is.True, "Unlock must be on disk during the actual kill notification.");
+            Assert.That(game.State.StageIndex, Is.EqualTo(5));
+        }
+        finally
+        {
+            Time.captureDeltaTime = previous;
+        }
+
+        yield return game.QuitAndContinue(6, () =>
+        {
+            Assert.That(game.Disk.LoadProfile().Result.Value.Arena.Unlocked, Is.True);
+            Assert.That(game.Disk.LoadRun().Result.Value.Version, Is.EqualTo(8));
+        });
+        Assert.That(game.State.Seed, Is.EqualTo(seed));
+        yield return game.Until(() => game.Enemies.Registry.AliveCount > 0, "enter stage six combat");
+        game.Combat.ApplyDamage(game.State.PlayerMaxHp * 2f, game.State.Time);
+        yield return game.Until(() => !game.Run.IsRunning && game.InScene<RunEndPresenter>().IsShown, "defeat");
+        yield return game.Home();
+        Assert.That(game.Disk.LoadRun().Result.Status, Is.EqualTo(SaveStatus.Missing));
+        var after = game.Profile.Persisted.Value;
+        Assert.That(after.Shards, Is.GreaterThan(87));
+        Assert.That(after.BestStage(jungle), Is.EqualTo(6));
+        byte[] bytes = File.ReadAllBytes(SavePath(true));
+        yield return RestartRoot();
+        yield return WaitFor(MenuReady, "reboot after stage six loss");
+        var profiles = Root().Resolve<ProfileStore>();
+        Assert.That(profiles.ArenaUnlocked, Is.True);
+        Assert.That(profiles.Current.Arena.Lineage, Is.EqualTo(lineage));
+        Assert.That(profiles.Current.HapticsEnabled, Is.False);
+        Assert.That(profiles.Current.SeenFirstActiveHint, Is.True);
+        Assert.That(profiles.Current.UnlockedCharacterIds, Does.Contain(hero));
+        Assert.That(profiles.Current.MetArchetypeIds, Does.Contain(met));
+        Assert.That(profiles.Current.SelectedCharacterId, Is.EqualTo(hero));
+        Assert.That(profiles.Current.Shards, Is.EqualTo(after.Shards));
+        Assert.That(Root().Resolve<SavedRun>().IsPresent, Is.False);
+        Assert.That(File.ReadAllBytes(SavePath(true)), Is.EqualTo(bytes));
+        Debug.Log($"AR04 Jungle seed {seed}, profile v{after.Version}, Shards 87 to {after.Shards}, best 6, Arena unlocked.");
+    }
+
+    [UnityTest]
+    public IEnumerator TestStartAndContinueCannotEarnArena()
+    {
+        RequireShelter();
+        var game = new AxeMasterCampaignDriver();
+        yield return game.Boot(ArenaAccess.Jungle);
+        yield return game.TestStart(5);
+        Assert.That(game.Disk.LoadProfile().Result.Value.Arena.TestStartSeed, Is.EqualTo(game.State.Seed));
+        yield return game.QuitAndContinue(5);
+        yield return game.ShortenEncounter(() => game.Saved.Value.StageIndex == 6);
+        Assert.That(game.Profile.Current.Arena.Unlocked, Is.False);
+        yield return RestartRoot();
+        yield return WaitFor(MenuReady, "reopen dev checkpoint");
+        Assert.That(Root().Resolve<SavedRun>().Value.StageIndex, Is.EqualTo(6));
+        Assert.That(Root().Resolve<ProfileStore>().ArenaUnlocked, Is.False);
+    }
+
+    [UnityTest]
+    public IEnumerator UpgradeWithJungleCheckpointKeepsCampaignBytes()
+    {
+        yield return LoadBoot(PlayerProfile.Default);
+        var jungle = ArenaAccess.Jungle;
+        var hero = new ContentId("character.ranger");
+        var disk = new LocalJsonSaveStore(Application.persistentDataPath);
+        var save = new RunSnapshot(8, jungle, hero, 40506, 6, new SeededRandom(40506).Capture(),
+            63f, 0f, 120f, DateTimeOffset.UtcNow, 5, 0f, 4, Array.Empty<ContentId>(),
+            new ContentId[SkillRunner.MaxManualSlots], default, Array.Empty<ContentId>(),
+            Array.Empty<ContentId>(), Array.Empty<ContentId>());
+        disk.SaveRun(save).GetAwaiter().GetResult();
+        var bytes = File.ReadAllBytes(SavePath(false));
+        File.WriteAllText(SavePath(true),
+            @"{""version"":5,""shards"":1234,""hapticsEnabled"":false,""seenFirstActiveHint"":true,
+               ""locale"":""en"",""selectedCharacterId"":""character.ranger"",""selectedModeId"":""mode.jungle"",
+               ""unlockedCharacterIds"":[""character.beastmaster""],""metArchetypeIds"":[""enemy.frog""],
+               ""bestStageModeIds"":[""mode.jungle""],""bestStages"":[5],""finishedModeIds"":[]}");
+        yield return RestartRoot();
+        yield return WaitFor(MenuReady, "migrate v5 with validated Jungle checkpoint");
+        var migrated = disk.LoadProfile().Result.Value;
+        Assert.That(migrated.Version, Is.EqualTo(6));
+        Assert.That(migrated.Arena.Unlocked, Is.True);
+        Assert.That(migrated.Arena.Lineage, Is.Not.EqualTo(Guid.Empty));
+        Assert.That(migrated.BestStage(jungle), Is.EqualTo(5));
+        Assert.That(migrated.Shards, Is.EqualTo(1234));
+        Assert.That(migrated.Locale, Is.EqualTo("en"));
+        Assert.That(migrated.UnlockedCharacterIds, Does.Contain(AxeMasterCampaignDriver.Beastmaster));
+        Assert.That(File.ReadAllBytes(SavePath(false)), Is.EqualTo(bytes));
+        Tap(Field<Button>(Menu(), "_continue"));
+        yield return WaitFor(RunReady, "continue after profile upgrade");
+        var state = LifetimeScope.Find<RunScope>().Container.Resolve<RunSession>().State;
+        Assert.That((state.StageIndex, state.Seed), Is.EqualTo((6, 40506)));
     }
 
     [UnityTest]

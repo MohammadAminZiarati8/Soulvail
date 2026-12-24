@@ -84,7 +84,7 @@ public sealed class DervishResumeTests
         _boot = PackleaderPathTests.Boot();
         var reopened = new LocalJsonSaveStore(_directory);
         var user = reopened.LoadProfile().GetAwaiter().GetResult().Value;
-        Assert.That(user.Version, Is.EqualTo(5));
+        Assert.That(user.Version, Is.EqualTo(6));
         Assert.That(user.Locale, Is.EqualTo(profile.Locale));
         Assert.That(user.HapticsEnabled, Is.False);
         Assert.That(user.SeenFirstActiveHint, Is.True);

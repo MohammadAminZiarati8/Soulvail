@@ -220,7 +220,7 @@ public sealed class LocalJsonSaveStoreTests
         "\"unlockedCharacterIds\":[\"character.emberwright\"],\"metArchetypeIds\":[\"enemy.husk\"]," +
         "\"locale\":\"fr\"}";
 
-    /// <summary>A v5 profile, as it is spelled on disk — what this build writes.</summary>
+    /// <summary>A legacy v5 profile as it was written before Arena.</summary>
     /// <remarks>
     /// <b>Five new keys, flat, following <c>locale</c></b> (UI-11a): the bests are two parallel
     /// arrays, ids then stages, so the document stays one a human can read in a bug report.
@@ -414,7 +414,7 @@ public sealed class LocalJsonSaveStoreTests
             PlayerProfile.CurrentVersion,
             hapticsEnabled: false,
             seenFirstActiveHint: true,
-            shards: 220, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default)));
+            shards: 220, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default, ArenaProgress.Empty)));
 
         SaveRead<PlayerProfile> loaded = Result(_store.LoadProfile());
 
@@ -499,7 +499,7 @@ public sealed class LocalJsonSaveStoreTests
             PlayerProfile.CurrentVersion,
             hapticsEnabled: false,
             seenFirstActiveHint: false,
-            shards: 0, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default)));
+            shards: 0, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default, ArenaProgress.Empty)));
 
         Await(_store.ClearRun());
 
@@ -602,7 +602,7 @@ public sealed class LocalJsonSaveStoreTests
     [TestCase("{\"version\":01,\"hapticsEnabled\":true}", SaveStatus.Corrupt)]
     [TestCase("{'version':1,'hapticsEnabled':true}", SaveStatus.Corrupt)]
     [TestCase("{\"version\":5}", SaveStatus.Invalid)]
-    [TestCase("{\"version\":6}", SaveStatus.Unsupported)]
+    [TestCase("{\"version\":7}", SaveStatus.Unsupported)]
     [TestCase("{\"version\":1,\"hapticsEnabled\":1}", SaveStatus.Invalid)]
     [TestCase("{\"version\":1,\"version\":2}", SaveStatus.Corrupt)]
     public void Store_CorruptProfile_DoesNotTakeTheRunWithIt(string document, SaveStatus expected)
@@ -669,7 +669,7 @@ public sealed class LocalJsonSaveStoreTests
     {
         string path = Path.Combine(_directory, LocalJsonSaveStore.ProfileFileName);
         File.WriteAllText(path, V5Profile);
-        string future = V5Profile.Replace("\"version\":5", "\"version\":6");
+        string future = V5Profile.Replace("\"version\":5", "\"version\":7");
         File.WriteAllText(path + ".tmp", future);
         Assert.That(Result(_store.LoadProfile()).Value.Shards, Is.EqualTo(220));
         Assert.Catch<IOException>(() => Await(_store.SaveProfile(PlayerProfile.Default)));
@@ -827,7 +827,7 @@ public sealed class LocalJsonSaveStoreTests
         // unchanged from M2-13b; what changed is first that loading it became a migration rather
         // than a read (M3-09c), and now that the migration is three steps deep — and this is the
         // only place the steps and the code that calls them are tested together.
-        Assert.That(profile.Version, Is.EqualTo(5));
+        Assert.That(profile.Version, Is.EqualTo(6));
         Assert.That(profile.UnlockedCharacterIds, Is.EqualTo(new[] { Gravecaller }), "grandfathered.");
 
         // Haptics as before: the one v1 field is something the player chose and survives both steps.
@@ -854,7 +854,7 @@ public sealed class LocalJsonSaveStoreTests
         // every bump, and what used to be this row's subject is now a migration input — which is
         // exactly the transition a bump makes. `Fixture_V2Run_DecodesToTheExpectedSnapshot` made
         // the same move on the other format at M3-07b.
-        Assert.That(profile.Version, Is.EqualTo(5));
+        Assert.That(profile.Version, Is.EqualTo(6));
 
         // The document has no `shards` key at all, so this is the v2 → v3 step's answer read
         // through the real adapter rather than through the mirror's field initialiser: JsonUtility
@@ -876,7 +876,7 @@ public sealed class LocalJsonSaveStoreTests
 
         PlayerProfile profile = Result(_store.LoadProfile()).Value;
 
-        Assert.That(profile.Version, Is.EqualTo(5));
+        Assert.That(profile.Version, Is.EqualTo(6));
         Assert.That(profile.Shards, Is.EqualTo(220), "the banked total survives the step.");
         Assert.That(profile.UnlockedCharacterIds, Is.EqualTo(new[] { Gravecaller }), "and the Gravecaller is unlocked.");
         Assert.That(profile.MetArchetypeIds, Is.Empty);
@@ -886,27 +886,18 @@ public sealed class LocalJsonSaveStoreTests
     }
 
     [Test]
-    public void Profile_V5_RoundTrips()
+    public void Profile_V5_MigratesWithoutRewritingTheSource()
     {
         var jungle = new ContentId("mode.jungle");
         var ranger = new ContentId("character.ranger");
+        string path = Path.Combine(_directory, LocalJsonSaveStore.ProfileFileName);
+        File.WriteAllText(path, V5Profile);
+        Assert.That(Result(_store.LoadProfile()).Value.Arena.Lineage, Is.EqualTo(Guid.Empty));
+        Assert.That(File.ReadAllText(path), Is.EqualTo(V5Profile));
 
-        Await(_store.SaveProfile(new PlayerProfile(
-            version: 5, hapticsEnabled: false, seenFirstActiveHint: true, shards: 220,
-            new[] { new ContentId("character.emberwright") }, new[] { new ContentId("enemy.husk") }, locale: "fr",
-            new[] { jungle }, new[] { new ModeBest(jungle, 12) }, ranger, jungle)));
-
-        string written = File.ReadAllText(
-            Path.Combine(_directory, LocalJsonSaveStore.ProfileFileName));
-
-        // Byte for byte, and the five new keys flat on the end. A field renamed, reordered or
-        // added changes this text.
-        Assert.That(written, Is.EqualTo(V5Profile));
-
-        // And it reads back as written: the round trip of every one of the eleven.
         PlayerProfile loaded = Result(_store.LoadProfile()).Value;
 
-        Assert.That(loaded.Version, Is.EqualTo(5));
+        Assert.That(loaded.Version, Is.EqualTo(6));
         Assert.That(loaded.UnlockedCharacterIds, Is.EqualTo(new[] { new ContentId("character.emberwright") }));
         Assert.That(loaded.MetArchetypeIds, Is.EqualTo(new[] { new ContentId("enemy.husk") }));
         Assert.That(loaded.Locale, Is.EqualTo("fr"));
@@ -917,13 +908,48 @@ public sealed class LocalJsonSaveStoreTests
     }
 
     [Test]
+    public void StaleWriteCannotRevokeAnAcknowledgedKill()
+    {
+        var locked = PlayerProfile.Default.WithArena(new ArenaProgress(Guid.NewGuid(), false, Array.Empty<ArenaBest>()));
+        Await(_store.SaveProfile(locked));
+        Await(_store.SaveProfile(locked.WithArena(locked.Arena.Unlock()).WithShards(73)));
+        Assert.Catch<IOException>(() => Await(_store.SaveProfile(locked)));
+        var loaded = Result(_store.LoadProfile()).Value;
+        Assert.That(loaded.Arena.Unlocked, Is.True);
+        Assert.That(loaded.Shards, Is.EqualTo(73));
+    }
+
+    [Test]
+    public void Profile_V6_RoundTripsAndRefusesDamagedAccessOrRecords()
+    {
+        var hero = new ContentId("character.ranger");
+        var progress = new ArenaProgress(Guid.NewGuid(), true, new[] { new ArenaBest(hero, 12) },
+            Guid.NewGuid(), 4000000000L, new ArenaReceipt(Guid.NewGuid(), hero, 7, 62, true));
+        Await(_store.SaveProfile(PlayerProfile.Default.WithArena(progress)));
+        ArenaProgress loaded = Result(_store.LoadProfile()).Value.Arena;
+        Assert.That(loaded.Unlocked, Is.True);
+        Assert.That(loaded.Lineage, Is.EqualTo(progress.Lineage));
+        Assert.That(loaded.ActiveAttempt, Is.EqualTo(progress.ActiveAttempt));
+        Assert.That(loaded.SettledSequence, Is.EqualTo(progress.SettledSequence));
+        Assert.That(loaded.Receipt, Is.EqualTo(progress.Receipt));
+        Assert.That(loaded.BestWave(hero), Is.EqualTo(12));
+
+        string json = File.ReadAllText(Path.Combine(_directory, LocalJsonSaveStore.ProfileFileName));
+        AssertProfileFailure(json.Replace(progress.Lineage.ToString("N"), Guid.Empty.ToString("N")), SaveStatus.Invalid);
+        AssertProfileFailure(json.Replace("arenaUnlocked", "unknown"), SaveStatus.Invalid);
+        AssertProfileFailure(json.Replace("[12]", "[]"), SaveStatus.Invalid);
+        AssertProfileFailure(json.Replace("4000000000", "-1"), SaveStatus.Invalid);
+        AssertProfileFailure(json.Replace("arenaBonusClaimed", "unknown"), SaveStatus.Invalid);
+    }
+
+    [Test]
     public void Store_ReadsTheV4ProfileLiteral()
     {
         File.WriteAllText(Path.Combine(_directory, LocalJsonSaveStore.ProfileFileName), V4Profile);
 
         PlayerProfile profile = Result(_store.LoadProfile()).Value;
 
-        Assert.That(profile.Version, Is.EqualTo(5));
+        Assert.That(profile.Version, Is.EqualTo(6));
         Assert.That(profile.Shards, Is.EqualTo(220));
         Assert.That(profile.UnlockedCharacterIds, Is.EqualTo(new[] { new ContentId("character.emberwright") }));
         Assert.That(profile.Locale, Is.EqualTo("fr"));

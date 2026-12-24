@@ -2,6 +2,7 @@ using System;
 using Soulvail.Core.Content;
 using Soulvail.Core.Events;
 using Soulvail.Core.Save;
+using Soulvail.Core.Run;
 
 namespace Soulvail.Game.Adapters;
 
@@ -17,7 +18,7 @@ namespace Soulvail.Game.Adapters;
 /// profile submit edits through <see cref="ProfileStore.Update"/> in event order.
 /// </para>
 /// <para>
-/// <b>One save per run end</b> (rule 3). <c>ShardsAwarded</c> and <c>ModeFinished</c> arrive in one
+/// The Arena deed saves immediately on the appointed death. Best stage and completion still flush at run end. <c>ShardsAwarded</c> and <c>ModeFinished</c> arrive in one
 /// tick, so each only notes what it heard and <c>RunEnded</c>, which follows them in that tick,
 /// writes. A scope teardown publishes <c>RunEnded</c> with nothing noted and so writes nothing —
 /// the refusal <see cref="ShardWriter"/> makes of <c>RunEnded</c> as a payout trigger is kept,
@@ -32,6 +33,8 @@ public sealed class PlaceWriter : IDisposable
 {
     private readonly ProfileStore _profiles;
 
+    private readonly IDisposable _deathSubscription;
+    private readonly RunSession _session;
     private readonly IDisposable _awardSubscription;
     private readonly IDisposable _finishSubscription;
     private readonly IDisposable _endSubscription;
@@ -43,7 +46,7 @@ public sealed class PlaceWriter : IDisposable
     private bool _disposed;
 
     /// <exception cref="ArgumentNullException">Any dependency is null.</exception>
-    public PlaceWriter(ProfileStore profiles, DomainEventHub hub)
+    public PlaceWriter(ProfileStore profiles, DomainEventHub hub, RunSession session = null)
     {
         _profiles = profiles ?? throw new ArgumentNullException(nameof(profiles));
 
@@ -51,6 +54,10 @@ public sealed class PlaceWriter : IDisposable
         {
             throw new ArgumentNullException(nameof(hub));
         }
+
+        _session = session;
+        if (session != null)
+            _deathSubscription = hub.Subscribe<EnemyDied>(OnEnemyDied);
 
         _awardSubscription = hub.Subscribe<ShardsAwarded>(OnShardsAwarded);
         _finishSubscription = hub.Subscribe<ModeFinished>(OnModeFinished);
@@ -67,9 +74,17 @@ public sealed class PlaceWriter : IDisposable
 
         _disposed = true;
 
+        _deathSubscription?.Dispose();
         _awardSubscription?.Dispose();
         _finishSubscription?.Dispose();
         _endSubscription?.Dispose();
+    }
+
+    private void OnEnemyDied(EnemyDied death)
+    {
+        ArenaProgress arena = _profiles.Current.Arena;
+        if (!arena.Unlocked && _session.IsArenaUnlockKill(death, arena.TestStartSeed))
+            _profiles.Update(current => current.WithArena(current.Arena.Unlock()));
     }
 
     private void OnShardsAwarded(ShardsAwarded evt)

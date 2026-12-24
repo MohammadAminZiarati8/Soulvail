@@ -181,7 +181,115 @@ public sealed class ResumeFlowTests
         await flow.Attempt;
         Assert.That(play.interactable && resume.gameObject.activeSelf, Is.True);
         Assert.That(saved.Value.StageIndex, Is.EqualTo(4));
-        Assert.That(store.RunWrites + store.ProfileSaves, Is.Zero);
+        Assert.That(store.RunWrites, Is.Zero);
+        Assert.That(store.ProfileSaves, Is.EqualTo(1));
+    }
+
+    private static PlayerProfile BoundProfile() =>
+        PlayerProfile.Default.WithArena(new ArenaProgress(Guid.NewGuid(), false, Array.Empty<ArenaBest>()));
+
+    [TestCase("mode.jungle", 4, false, 0, false)]
+    [TestCase("mode.jungle", 5, false, 5, false)]
+    [TestCase("mode.jungle", 6, false, 0, true)]
+    [TestCase("mode.jungle", 30, false, 0, true)]
+    [TestCase("mode.jungle", 999, false, 0, false)]
+    [TestCase("mode.jungle", 0, true, 0, true)]
+    [TestCase("mode.jungle", 0, false, 6, true)]
+    [TestCase("mode.sunscar", 30, true, 6, false)]
+    public void Boot_UpgradesOnlyWithValidatedLegacyProof(string place, int best, bool finished, int stage, bool expected)
+    {
+        var mode = new ContentId(place);
+        var legacy = PlayerProfile.Default.WithShards(5000).WithUnlocked(new[] { new ContentId("character.beastmaster") });
+        if (best > 0)
+            legacy = legacy.WithBestStage(mode, best);
+        if (finished)
+            legacy = legacy.WithFinished(mode);
+        var store = new StubStore { Profile = legacy, Run = stage == 0 ? null : Snapshot(stage, mode: mode) };
+        var profiles = new ProfileStore(store);
+        var saved = new SavedRun();
+        using var boot = new BootFlow(new RecordingLoader(), store, profiles, saved, Localizer(), BootCatalog());
+        boot.Start();
+        Assert.That(boot.Ready, Is.True);
+        Assert.That(profiles.ArenaUnlocked, Is.EqualTo(expected));
+        Assert.That(profiles.Current.Shards, Is.EqualTo(5000));
+        Assert.That(profiles.Current.BestStages, Is.EqualTo(legacy.BestStages));
+        Assert.That(saved.IsPresent, Is.EqualTo(stage != 0));
+        Assert.That(store.ProfileSaves, Is.EqualTo(1));
+        Assert.That(store.RunWrites, Is.Zero);
+    }
+
+    [Test]
+    public void Boot_BadJungleCheckpointCannotTriggerOrCommitUpgrade()
+    {
+        var store = new StubStore
+        {
+            Profile = PlayerProfile.Default.WithBestStage(ArenaAccess.Jungle, 5),
+            Run = Snapshot(31, mode: ArenaAccess.Jungle)
+        };
+        var profiles = new ProfileStore(store);
+        using var boot = new BootFlow(new RecordingLoader(), store, profiles, new SavedRun(), Localizer(), BootCatalog());
+        LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("Could not load the run in progress"));
+        boot.Start();
+        Assert.That(boot.RunStatus, Is.EqualTo(SaveStatus.Invalid));
+        Assert.That(boot.Ready || profiles.ArenaUnlocked, Is.False);
+        Assert.That(store.ProfileSaves + store.RunWrites, Is.Zero);
+    }
+
+    [Test]
+    public void Boot_CheckpointAloneCanProveLegacyProgressButSyntheticRefillsCannot()
+    {
+        ContentCatalog catalog = BootCatalog();
+        var jungle = ArenaAccess.Jungle;
+        var synthetic = new TestStart(catalog).At(jungle, new ContentId("character.ranger"), 47,
+            new SeededRandom(47).Capture(), 6);
+        foreach (var run in new[] { synthetic, Snapshot(6, mode: jungle) })
+        {
+            var store = new StubStore { Run = run };
+            var profiles = new ProfileStore(store);
+            using var boot = new BootFlow(new RecordingLoader(), store, profiles, new SavedRun(), Localizer(), catalog);
+            boot.Start();
+            Assert.That(boot.Ready, Is.True);
+            Assert.That(profiles.ArenaUnlocked, Is.EqualTo(run.Seed != 47));
+            Assert.That(store.ProfileSaves, Is.EqualTo(1));
+            Assert.That(store.RunWrites, Is.Zero);
+        }
+    }
+
+    [Test]
+    public void Boot_CurrentProfileNeverInfersFromANewerStageOrCompletion()
+    {
+        var store = new StubStore
+        {
+            Profile = BoundProfile().WithBestStage(ArenaAccess.Jungle, 20).WithFinished(ArenaAccess.Jungle),
+            Run = Snapshot(6, mode: ArenaAccess.Jungle)
+        };
+        var profiles = new ProfileStore(store);
+        using var boot = new BootFlow(new RecordingLoader(), store, profiles, new SavedRun(), Localizer(), BootCatalog());
+        boot.Start();
+        Assert.That(boot.Ready, Is.True);
+        Assert.That(profiles.ArenaUnlocked, Is.False);
+        Assert.That(store.ProfileSaves, Is.Zero);
+    }
+
+    [Test]
+    public void Boot_UpgradeWaitsForWriteAndRetriesWithoutReapplyingAfterLostAcknowledgement()
+    {
+        var store = new StubStore
+        {
+            Profile = PlayerProfile.Default.WithBestStage(ArenaAccess.Jungle, 6),
+            LoseAcknowledgement = true
+        };
+        var profiles = new ProfileStore(store);
+        using var boot = new BootFlow(new RecordingLoader(), store, profiles, new SavedRun(), Localizer(), BootCatalog());
+        LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("Could not load the player profile"));
+        boot.Start();
+        Assert.That(profiles.IsReady || profiles.ArenaUnlocked || boot.Ready, Is.False);
+        var identity = store.Profile.Value.Arena.Lineage;
+        Assert.That(identity, Is.Not.EqualTo(Guid.Empty));
+        boot.Retry();
+        Assert.That(boot.Ready && profiles.ArenaUnlocked, Is.True);
+        Assert.That(profiles.Current.Arena.Lineage, Is.EqualTo(identity));
+        Assert.That(store.ProfileSaves, Is.EqualTo(1));
     }
 
     private ContentCatalog BootCatalog() =>
@@ -199,7 +307,7 @@ public sealed class ResumeFlowTests
         using var flow = new BootFlow(loader, store, profiles, saved, Localizer(), BootCatalog());
         flow.Start();
         flow.Start();
-        var profile = SaveRead<PlayerProfile>.Loaded(PlayerProfile.Default.WithShards(500));
+        var profile = SaveRead<PlayerProfile>.Loaded(BoundProfile().WithShards(500));
         var run = SaveRead<RunSnapshot>.Loaded(Snapshot(3));
         if (profileFirst)
             store.ProfileSource.SetResult(profile);
@@ -269,7 +377,7 @@ public sealed class ResumeFlowTests
         flow.Retry();
         Assert.That(obsolete.TrySetResult(SaveRead<PlayerProfile>.Missing), Is.False);
         store.RunSource.SetResult(SaveRead<RunSnapshot>.Loaded(Snapshot(6)));
-        store.ProfileSource.SetResult(SaveRead<PlayerProfile>.Loaded(PlayerProfile.Default.WithShards(80)));
+        store.ProfileSource.SetResult(SaveRead<PlayerProfile>.Loaded(BoundProfile().WithShards(80)));
         await flow.Attempt;
         Assert.That(store.RunLoads, Is.EqualTo(3));
         Assert.That(profiles.Persisted.Value.Shards, Is.EqualTo(80));
@@ -297,7 +405,7 @@ public sealed class ResumeFlowTests
         slow.RunSource.SetResult(SaveRead<RunSnapshot>.Loaded(Snapshot(3)));
         await obsolete.Attempt;
         Assert.That(profiles.Current.Shards, Is.Zero);
-        Assert.That(profiles.Persisted, Is.Null);
+        Assert.That(profiles.Persisted.Value.Arena.Lineage, Is.Not.EqualTo(Guid.Empty));
         Assert.That(profiles.IsReady, Is.True);
         Assert.That(saved.IsPresent, Is.False);
         Assert.That(loader.Asked, Is.EqualTo(new[] { SceneLoader.Menu }));
@@ -636,7 +744,7 @@ public sealed class ResumeFlowTests
         var catalog = new ContentCatalog(Catalog().Characters, Catalog().Enemies, new[] { arena, jungle });
         var store = new InMemorySaveStore();
         var profiles = new ProfileStore(store);
-        PlayerProfile profile = PlayerProfile.Default.WithSelection(OathboundId, jungle.Id).WithShards(37);
+        PlayerProfile profile = BoundProfile().WithSelection(OathboundId, jungle.Id).WithShards(37);
         profiles.Adopt(profile);
         var saved = new SavedRun();
         RunSnapshot checkpoint = Snapshot(9, mode: jungle.Id);
@@ -859,7 +967,7 @@ public sealed class ResumeFlowTests
     [Test]
     public void Boot_AnUnshippedProfileLocaleReadsEnglishAndKeepsTheProfile()
     {
-        var store = new StubStore { Profile = PlayerProfile.Default.WithLocale("de") };
+        var store = new StubStore { Profile = BoundProfile().WithLocale("de") };
         var profiles = new ProfileStore(store);
         TableLocalizer localizer = Localizer();
 
@@ -1277,12 +1385,16 @@ public sealed class ResumeFlowTests
         public int RunLoads { get; private set; }
 
         public int ProfileSaves { get; private set; }
+        public bool LoseAcknowledgement { get; set; }
 
         public Task<SaveRead<PlayerProfile>> LoadProfile() => ProfileSource?.Task ?? Task.FromResult(Profile.HasValue ? SaveRead<PlayerProfile>.Loaded(Profile.Value) : SaveRead<PlayerProfile>.Missing);
 
         public Task SaveProfile(PlayerProfile profile)
         {
             ProfileSaves++;
+            Profile = profile;
+            if (LoseAcknowledgement)
+                return Task.FromException(new System.IO.IOException("lost acknowledgement"));
 
             return Task.CompletedTask;
         }

@@ -109,6 +109,44 @@ internal sealed class SaveDocument
         return rows;
     }
 
+    public ArenaProgress Arena()
+    {
+        if (Version < 6)
+            return ArenaProgress.Empty;
+
+        ContentId[] heroes = Ids("arenaHeroIds", 6);
+        var waves = (JArray)Require("arenaBestWaves", JTokenType.Array);
+        if (waves.Count != heroes.Length)
+            throw Invalid("arenaBestWaves");
+        var rows = new ArenaBest[heroes.Length];
+        for (int i = 0; i < rows.Length; i++)
+        {
+            if (waves[i].Type != JTokenType.Integer)
+                throw Invalid("arenaBestWaves");
+            rows[i] = new ArenaBest(heroes[i], (int)waves[i]);
+        }
+
+        Guid attempt = Guid.ParseExact(Text("arenaReceiptAttempt"), "N");
+        string hero = Text("arenaReceiptHero");
+        int wave = Integer("arenaReceiptWave");
+        int paid = Integer("arenaBasePaid");
+        bool bonus = Flag("arenaBonusClaimed");
+        ArenaReceipt? receipt = null;
+        if (attempt != Guid.Empty)
+            receipt = new ArenaReceipt(attempt, new ContentId(hero), wave, paid, bonus);
+        else if (hero.Length != 0 || wave != 0 || paid != 0 || bonus)
+            throw Invalid("arenaReceiptAttempt");
+
+        int seed = Integer("testStartSeed");
+        bool excluded = Flag("hasTestStartSeed");
+        if (!excluded && seed != 0)
+            throw Invalid("testStartSeed");
+
+        return new ArenaProgress(Guid.ParseExact(Text("lineage"), "N"), Flag("arenaUnlocked"), rows,
+            Guid.ParseExact(Text("arenaActiveAttempt"), "N"),
+            (long)Require("arenaSettledSequence", JTokenType.Integer), receipt, excluded ? seed : null);
+    }
+
     public bool Has(string key) => _fields.ContainsKey(key);
 
     private JToken Require(string key, JTokenType type) =>

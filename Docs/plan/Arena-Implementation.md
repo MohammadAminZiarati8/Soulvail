@@ -1,6 +1,6 @@
 # Arena implementation plan
 
-**24 December 2026 · main at `96f3d7f8` plus AR03 · 3 of 42 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md) and [AR02](Arena-AR02-Verification.md) and authorized AR03 only. [AR03 verification](Arena-AR03-Verification.md) is ready for owner review. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
+**24 December 2026 · main at `52d3f338` · 4 of 42 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md) and authorized AR04 only. [AR04 verification](Arena-AR04-Verification.md) is complete. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
 
 [Decisions](#decisions) · [Floor](#floor) · [Encounters](#encounters) · [Progression and economy](#progression-and-economy) · [Runtime](#runtime) · [Persistence](#persistence) · [Temporary UI](#temporary-ui) · [Execution](#execution) · [Tasks](#tasks) · [Verification matrix](#verification-matrix)
 
@@ -20,7 +20,7 @@ The current working copies of [Game Design sections 4.5–4.7](../GameDesign.md#
 
 | Gate | Recommendation and evidence for the owner | Stops |
 |---|---|---|
-| G0 · Plan | Owner approved AR01 and AR02 and authorized AR03 only. Wave-opening replay and access to later tasks remain separate decisions. Replaying a wave permits another attempt after interruption. A mid-fight restore would require a different save contract. | Await owner approval before AR04 |
+| G0 · Plan | Owner approved AR01 through AR03 and authorized AR04 only. Wave-opening replay and access to later tasks remain separate decisions. Replaying a wave permits another attempt after interruption. A mid-fight restore would require a different save contract. | Stop before AR05 as requested |
 | G1 · First playable | After AR16, play a short run on all three heroes. Judge stopping and firing, route choice, break length and the first boss. Show the neutral greybox at phone scale. The owner will decide on a dedicated visual direction separately. | Opening experience review. Final art also requires explicit visual approval. |
 | G2 · Roster and fairness | After AR29, show two solo draws and the proposed pair, both kill orders and the worst warning overlap. Recommend allowing ordinary Sunscar enemies and selected non-final bosses before visiting that campaign. Keep both final reveals in Campaign. Review whether early spoilers and the pair feel right. | Shipping roster, pair frequency and final encounter tuning |
 | G3 · Playtest | After AR40, compare short and long runs, build timing, healing, dominant strategies, farm rates and restart time. Agree the desired pressure and provisional payout curve. Defer final economy prices until Relics can be measured. | Balance sign-off |
@@ -310,9 +310,9 @@ Use the task checkboxes as the Arena ledger after G0. Keep IDs stable. **S** is 
 
   **Editor** Boot good and damaged disposable profiles. Verify healthy offline play and safe error/retry feedback. **Risk** Existing tests expecting silent discard need explicit replacement coverage.
 
-  **Evidence · 24 December 2026** [AR03 report](Arena-AR03-Verification.md) at `96f3d7f8` plus AR03, Unity 6000.3.23f1. Boot joins typed reads and checks restore compatibility. Primary files take precedence, failed reads block writes and a sole temporary file needs validation before promotion. Profile edits use the latest state and persist in order across scenes. Retry resubmits the snapshot once without repeating the edit. Profile v5 and Campaign v8 remain unchanged. Final EditMode 8,946/9,055 with the same 17 failures, one inconclusive and 91 ignored. All 63 new cases passed. Final PlayMode 282/282 including four additions. Two earlier intermittent axe failures passed separately and in the full rerun. Focused EditMode 561/561, recovery PlayMode 31/31, dedicated captures 4/4 and independent shelter 17/17 twice. All 13 job manifests matched. No AR03 blocker remains. Process loss before acknowledgement and cross-file settlement remain outside this guarantee. Await owner approval for AR04.
+  **Evidence · 24 December 2026** [AR03 report](Arena-AR03-Verification.md) at `96f3d7f8` plus AR03, Unity 6000.3.23f1. Boot joins typed reads and checks restore compatibility. Primary files take precedence, failed reads block writes and a sole temporary file needs validation before promotion. Profile edits use the latest state and persist in order across scenes. Retry resubmits the snapshot once without repeating the edit. Profile v5 and Campaign v8 remain unchanged. Final EditMode 8,946/9,055 with the same 17 failures, one inconclusive and 91 ignored. All 63 new cases passed. Final PlayMode 282/282 including four additions. Two earlier intermittent axe failures passed separately and in the full rerun. Focused EditMode 561/561, recovery PlayMode 31/31, dedicated captures 4/4 and independent shelter 17/17 twice. All 13 job manifests matched. No AR03 blocker remains. Process loss before acknowledgement and cross-file settlement remain outside this guarantee. The owner approved AR03 and authorized AR04.
 
-- [ ] **AR04 · Migrate profiles and unlock on the actual Jungle kill** · L · Depends on AR02, AR03. Make access permanent.
+- [x] **AR04 · Migrate profiles and unlock on the actual Jungle kill** · L · Depends on AR02, AR03. Make access permanent.
 
   **Build** Update `Core/Save/SaveDtos.cs`, `SaveMigrations.cs`, `Core/Run/RunSession.cs`, `Game/Adapters/LocalJsonSaveStore.cs`, `ProfileStore` and the scoped progress writer. Add v6 fields from the file contract. Capture the exact stage-5 appointed boss death and latch once. Apply validated legacy evidence after both reads.
 
@@ -321,6 +321,8 @@ Use the task checkboxes as the Arena ledger after G0. Keep IDs stable. **S** is 
   **Tests** Profile v1–5→6 fixtures, all copy helpers, new/legacy proof matrix, stage 4, killed before boss, mutual kill, rekill, later defeat, wrong mode, debug start and write retry. Full suites.
 
   **Editor** Kill Old Croaker on a sheltered run, lose at 6, restart and inspect the saved flag and original progression. **Risk** Unlocking on arrival or losing a deed at teardown.
+
+  **Evidence · 24 December 2026** [AR04 report](Arena-AR04-Verification.md) at `52d3f338` plus AR04, Unity 6000.3.23f1. Profile v6 binds identity and validated legacy proof at boot. The appointed Jungle stage-5 Croaker kill saves immediately. Focused EditMode 599/599, PlayMode 36/36 and final PlayMode recheck 7/7. Sheltered Play seeds 92621406 and 92789609 retained access across Quit, Continue, defeat at 6 and restart. Legacy seed 40506 resumed with Campaign v8 bytes preserved through migration. All five save manifests matched. Old Test Start history can be indistinguishable from earned progress. A process kill before acknowledgement remains outside the guarantee. Stop before AR05 as requested.
 
 ### Phase 2 — Two slots and settlement
 
@@ -761,4 +763,4 @@ The values here are hypotheses. Establish baseline on at least 12 paired seeds p
 | Mobile, pools and final regression | AR01, AR36, AR37, AR41, AR42 | Baseline deltas, no hot allocations, cap invariance, on-device performance and final evidence index |
 | Cloud independence and deferred systems | AR05, AR08, AR34, AR35, AR42 | No provider or paid service dependency. Offline starts and results work. Future sync, live optional double and Relic-loadout checks have explicit separate owners at release planning. |
 
-**Next decision** Review AR03 before authorizing AR04. Profile migration and permanent Jungle boss unlock evidence depend on the recoverable reader and ordered writer. No subsequent task has started.
+**Status** [AR04](Arena-AR04-Verification.md) completes the shared foundations. The owner requested a stop before AR05. No subsequent task has started.

@@ -82,7 +82,7 @@ public sealed class ProfileStoreTests
     public void Store_AdoptDoesNotWrite()
     {
         var loaded = new PlayerProfile(
-            PlayerProfile.CurrentVersion, hapticsEnabled: false, seenFirstActiveHint: true, shards: 0, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default);
+            PlayerProfile.CurrentVersion, hapticsEnabled: false, seenFirstActiveHint: true, shards: 0, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default, ArenaProgress.Empty);
 
         _profiles.Adopt(loaded);
 
@@ -99,7 +99,7 @@ public sealed class ProfileStoreTests
     public void Store_SaveWritesAndUpdates()
     {
         var profile = new PlayerProfile(
-            PlayerProfile.CurrentVersion, hapticsEnabled: false, seenFirstActiveHint: true, shards: 0, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default);
+            PlayerProfile.CurrentVersion, hapticsEnabled: false, seenFirstActiveHint: true, shards: 0, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default, ArenaProgress.Empty);
 
         _profiles.Update(_ => profile);
 
@@ -121,7 +121,7 @@ public sealed class ProfileStoreTests
     {
         _profiles.Adopt(new PlayerProfile(
             PlayerProfile.CurrentVersion, hapticsEnabled: true, seenFirstActiveHint: false,
-            shards: 0, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default));
+            shards: 0, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default, ArenaProgress.Empty));
 
         _profiles.Update(current => current.WithSeenFirstActiveHint(true));
         _profiles.Update(current => current.WithHaptics(false));
@@ -149,7 +149,7 @@ public sealed class ProfileStoreTests
         LogAssert.Expect(LogType.Error, new Regex("Could not save the player profile"));
 
         var profile = new PlayerProfile(
-            PlayerProfile.CurrentVersion, hapticsEnabled: true, seenFirstActiveHint: true, shards: 0, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default);
+            PlayerProfile.CurrentVersion, hapticsEnabled: true, seenFirstActiveHint: true, shards: 0, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default, ArenaProgress.Empty);
 
         // Rule 5: a profile write that fails must not take down a run, and the smallest possible
         // consequence in the project is a hint shown twice because a disk was full.
@@ -233,7 +233,7 @@ public sealed class ProfileStoreTests
 
         _profiles.Adopt(new PlayerProfile(
             PlayerProfile.CurrentVersion, hapticsEnabled: false, seenFirstActiveHint: true,
-            shards: 4_000, new[] { new ContentId("character.gravecaller") }, met, locale: "en", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default));
+            shards: 4_000, new[] { new ContentId("character.gravecaller") }, met, locale: "en", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default, ArenaProgress.Empty));
 
         _profiles.Unlock(Emberwright, ShippedCatalog());
 
@@ -248,6 +248,28 @@ public sealed class ProfileStoreTests
         Assert.That(
             after.UnlockedCharacterIds,
             Is.EqualTo(new[] { new ContentId("character.gravecaller"), Emberwright }));
+    }
+
+    [Test]
+    public async Task ArenaAccessAwaitsAcknowledgementAndSurvivesRetryAndPurchase()
+    {
+        _profiles.Adopt(PlayerProfile.Default.WithShards(4000));
+        Guid lineage = _profiles.Current.Arena.Lineage;
+        _inner.FailNextWrite();
+        LogAssert.Expect(LogType.Error, new Regex("Could not save the player profile"));
+        Assert.That(await _profiles.Update(p => p.WithArena(p.Arena.Unlock())), Is.False);
+        Assert.That(_profiles.Current.Arena.Unlocked, Is.True);
+        Assert.That(_profiles.ArenaUnlocked, Is.False);
+        Assert.That(await _profiles.Retry(), Is.True);
+        Assert.That(await _profiles.Retry(), Is.True);
+        Assert.That(_profiles.ArenaUnlocked, Is.True);
+        Assert.That(await _profiles.Unlock(Emberwright, ShippedCatalog()), Is.True);
+        var persisted = (await _inner.LoadProfile()).Value;
+        Assert.That(persisted.Arena.Lineage, Is.EqualTo(lineage));
+        Assert.That(persisted.Arena.Unlocked, Is.True);
+        Assert.That(persisted.Shards, Is.EqualTo(500));
+        Assert.That(persisted.UnlockedCharacterIds, Does.Contain(Emberwright));
+        Assert.That(_store.ProfileWriteCount, Is.EqualTo(3));
     }
 
     [Test]

@@ -1930,7 +1930,7 @@ public sealed class SunscarTests
             typeof(MenuPresenter).GetProperty(nameof(MenuPresenter.SelectedMode)).SetValue(menu, Jungle);
 
             var panel = root.AddComponent<TestStartPanel>();
-            panel.Construct(pending, loader, catalog, menu);
+            panel.Construct(pending, loader, catalog, menu, new ProfileStore(new InMemorySaveStore()));
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
             typeof(TestStartPanel).GetField("_stage", flags).SetValue(panel, 30);
             typeof(TestStartPanel).GetMethod("CyclePlace", flags).Invoke(panel, new object[] { 1 });

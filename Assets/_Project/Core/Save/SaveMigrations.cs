@@ -332,6 +332,9 @@ public static class SaveMigrations
                 "CanReadProfile before migrating.");
         }
 
+        if (decoded.Version != version)
+            throw new ArgumentException("Expected a profile in the declared format.", nameof(decoded));
+
         PlayerProfile current = decoded;
 
         // **v1 → v2: a player who has not seen the hint.** A v1 profile was written by a build with
@@ -357,7 +360,8 @@ public static class SaveMigrations
                 Array.Empty<ContentId>(),
                 Array.Empty<ModeBest>(),
                 default,
-                default);
+                default,
+                ArenaProgress.Empty);
         }
 
         // **v2 → v3: a player who has never been paid for dying.** A v2 profile was written by a
@@ -386,7 +390,8 @@ public static class SaveMigrations
                 Array.Empty<ContentId>(),
                 Array.Empty<ModeBest>(),
                 default,
-                default);
+                default,
+                ArenaProgress.Empty);
         }
 
         // **v3 → v4: a player who owns what their build let them pick — and the one step in this
@@ -419,7 +424,8 @@ public static class SaveMigrations
                 Array.Empty<ContentId>(),
                 Array.Empty<ModeBest>(),
                 default,
-                default);
+                default,
+                ArenaProgress.Empty);
         }
 
         // **v4 → v5: a player who has finished no place and picked nothing.** v4 had no places to
@@ -440,7 +446,17 @@ public static class SaveMigrations
                 Array.Empty<ContentId>(),
                 Array.Empty<ModeBest>(),
                 default,
-                default);
+                default,
+                ArenaProgress.Empty);
+        }
+
+        // Only boot can validate the separate checkpoint. Leave lineage unbound until then.
+        if (version < 6)
+        {
+            current = new PlayerProfile(
+                6, current.HapticsEnabled, current.SeenFirstActiveHint, current.Shards,
+                current.UnlockedCharacterIds, current.MetArchetypeIds, current.Locale,
+                current.FinishedModeIds, current.BestStages, current.SelectedCharacterId, current.SelectedModeId, ArenaProgress.Empty);
         }
 
         return current;

@@ -47,6 +47,7 @@ namespace Soulvail.Game.Presentation
         private ContentCatalog _catalog;
         private MenuPresenter _menu;
         private TestStart _start;
+        private ProfileStore _profiles;
         private int _modeIndex;
         private bool _placeOverridden;
         private bool _starting;
@@ -56,12 +57,13 @@ namespace Soulvail.Game.Presentation
 
         /// <exception cref="ArgumentNullException">A dependency is null.</exception>
         [Inject]
-        public void Construct(PendingRun pending, SceneLoader loader, ContentCatalog catalog, MenuPresenter menu)
+        public void Construct(PendingRun pending, SceneLoader loader, ContentCatalog catalog, MenuPresenter menu, ProfileStore profiles)
         {
             _pending = pending ?? throw new ArgumentNullException(nameof(pending));
             _loader = loader ?? throw new ArgumentNullException(nameof(loader));
             _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
             _menu = menu != null ? menu : throw new ArgumentNullException(nameof(menu));
+            _profiles = profiles ?? throw new ArgumentNullException(nameof(profiles));
             _start = new TestStart(catalog);
         }
 
@@ -212,7 +214,17 @@ namespace Soulvail.Game.Presentation
                 RandomState random = new SeededRandom(seed).Capture();
 
                 ModeSpec mode = _catalog.Modes[_modeIndex];
-                _pending.Resume(_start.At(mode.Id, _menu.SelectedCharacter, seed, random, _stage));
+                RunSnapshot start = _start.At(mode.Id, _menu.SelectedCharacter, seed, random, _stage);
+                // Continue loses the refill sentinels. Mark the dev seed before it can create a
+                // real checkpoint, including when a later session resumes before the boss.
+                if (mode.Id == ArenaAccess.Jungle && _stage <= ArenaAccess.BossStage &&
+                    !_profiles.Current.Arena.Unlocked &&
+                    !await _profiles.Update(p => p.WithArena(p.Arena.ExcludeTestStart(seed))))
+                {
+                    _starting = false;
+                    return;
+                }
+                _pending.Resume(start);
 
                 await _loader.LoadAsync(SceneLoader.Run);
             }

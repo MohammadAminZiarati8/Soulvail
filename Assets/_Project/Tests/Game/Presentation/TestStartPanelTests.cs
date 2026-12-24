@@ -56,7 +56,7 @@ public sealed class TestStartPanelTests
         _root.SetActive(false);
         _menu = _root.AddComponent<MenuPresenter>();
         _panel = _root.AddComponent<TestStartPanel>();
-        _panel.Construct(_pending, _loader, _catalog, _menu);
+        _panel.Construct(_pending, _loader, _catalog, _menu, _profiles);
         _menu.Construct(_pending, new SavedRun(), _loader, new DictionaryLocalizer(), _catalog, _profiles);
     }
 
@@ -81,7 +81,7 @@ public sealed class TestStartPanelTests
             new ContentCatalog(_catalog.Characters, modes: new[] { arena }), profile));
 
         _menu.Construct(_pending, new SavedRun(), _loader, new DictionaryLocalizer(), catalog, _profiles);
-        _panel.Construct(_pending, _loader, catalog, _menu);
+        _panel.Construct(_pending, _loader, catalog, _menu, _profiles);
         Draw(profile);
         Assert.That(Selection(catalog), Is.EqualTo(Jungle));
         _profiles.Pick(Ranger, Jungle);

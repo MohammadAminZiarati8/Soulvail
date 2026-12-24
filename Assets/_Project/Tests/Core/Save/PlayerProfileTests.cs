@@ -72,6 +72,24 @@ public sealed class PlayerProfileTests
     }
 
     [Test]
+    public void EveryCopyPreservesArenaAndDerivedBest()
+    {
+        var rows = new[] { new ArenaBest(Ranger, 7), new ArenaBest(new ContentId("character.beastmaster"), 12) };
+        var arena = new ArenaProgress(Guid.NewGuid(), true, rows, Guid.NewGuid(), 3,
+            new ArenaReceipt(Guid.NewGuid(), Ranger, 5, 50, true));
+        rows[0] = default;
+        var profile = PlayerProfile.Default.WithArena(arena).WithShards(1).WithLocale("fr")
+            .WithMetArchetypes(new[] { new ContentId("enemy.frog") }).WithUnlocked(new[] { Ranger })
+            .WithHaptics(false).WithSeenFirstActiveHint(true).WithFinished(Jungle)
+            .WithBestStage(Jungle, 5).WithSelection(Ranger, Jungle);
+        Assert.That(profile.Arena, Is.SameAs(arena));
+        Assert.That(profile.Arena.HighestWave, Is.EqualTo(12));
+        Assert.That(profile.Arena.BestWave(Ranger), Is.EqualTo(7));
+        Assert.That(SaveMigrations.MigrateProfile(6, profile).Arena, Is.SameAs(arena));
+        Assert.Throws<ArgumentException>(() => profile.WithArena(ArenaProgress.Empty));
+    }
+
+    [Test]
     public void Default_HasNoPlacesAndNoPicks()
     {
         PlayerProfile profile = PlayerProfile.Default;
@@ -126,6 +144,6 @@ public sealed class PlayerProfileTests
             finished,
             bests,
             default,
-            default);
+            default, ArenaProgress.Empty);
     }
 }

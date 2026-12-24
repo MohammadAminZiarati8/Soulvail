@@ -515,7 +515,7 @@ public sealed class SaveMigrationTests
             version++)
         {
             var profile = new PlayerProfile(
-                version, hapticsEnabled: false, seenFirstActiveHint: false, shards: 0, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default);
+                version, hapticsEnabled: false, seenFirstActiveHint: false, shards: 0, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default, ArenaProgress.Empty);
 
             PlayerProfile migrated = SaveMigrations.MigrateProfile(version, profile);
 
@@ -527,8 +527,16 @@ public sealed class SaveMigrationTests
                 "beside it.");
 
             Assert.That(migrated.HapticsEnabled, Is.False);
+            Assert.That(migrated.Arena.Lineage, Is.EqualTo(Guid.Empty));
+            Assert.That(migrated.Arena.Unlocked, Is.False);
+            Assert.That(migrated.Arena.Bests, Is.Empty);
+            Assert.That(migrated.Arena.ActiveAttempt, Is.EqualTo(Guid.Empty));
+            Assert.That(migrated.Arena.SettledSequence, Is.Zero);
+            Assert.That(migrated.Arena.Receipt, Is.Null);
         }
 
+        Assert.Throws<ArgumentException>(() => SaveMigrations.MigrateProfile(6, default));
+        Assert.Throws<ArgumentException>(() => SaveMigrations.MigrateProfile(5, PlayerProfile.Default));
         NotSupportedException thrown = Assert.Throws<NotSupportedException>(
             () => SaveMigrations.MigrateProfile(0, PlayerProfile.Default));
 
@@ -536,7 +544,7 @@ public sealed class SaveMigrationTests
     }
 
     [Test]
-    public void ProfileGate_AcceptsOneToFiveRefusesSix()
+    public void ProfileGate_AcceptsOneToSixRefusesSeven()
     {
         // The numbers written out, which the row above deliberately cannot say: it is phrased
         // against CurrentVersion throughout, so it would keep passing unchanged if the floor were
@@ -548,9 +556,10 @@ public sealed class SaveMigrationTests
         Assert.That(SaveMigrations.CanReadProfile(3), Is.True, "and v3, which is every install since m4.");
         Assert.That(SaveMigrations.CanReadProfile(4), Is.True);
         Assert.That(SaveMigrations.CanReadProfile(5), Is.True);
+        Assert.That(SaveMigrations.CanReadProfile(6), Is.True);
 
         Assert.That(SaveMigrations.OldestSupportedProfileVersion, Is.EqualTo(1));
-        Assert.That(PlayerProfile.CurrentVersion, Is.EqualTo(5));
+        Assert.That(PlayerProfile.CurrentVersion, Is.EqualTo(6));
 
         // And the two formats still version independently: they read 4 and 4 as of M6-09a, which
         // is a coincidence of arithmetic again rather than a rule — M6-01b bumped the run alone and
@@ -561,11 +570,11 @@ public sealed class SaveMigrationTests
     [Test]
     public void Migrate_RefusesAVersionAboveThis()
     {
-        // A downgraded build must refuse a v6 document at the gate *and* at the migration: reading
+        // A downgraded build must refuse a v7 document at the gate *and* at the migration: reading
         // it as though the fields it does not know were absent would silently delete them on the
         // next write. A throw rather than a null, because by there the caller has asked the gate.
-        Assert.That(SaveMigrations.CanReadProfile(6), Is.False);
-        Assert.Throws<NotSupportedException>(() => SaveMigrations.MigrateProfile(6, PlayerProfile.Default));
+        Assert.That(SaveMigrations.CanReadProfile(7), Is.False);
+        Assert.Throws<NotSupportedException>(() => SaveMigrations.MigrateProfile(7, PlayerProfile.Default));
     }
 
     [Test]
@@ -576,13 +585,11 @@ public sealed class SaveMigrationTests
         // "the input happened to be that" (M3-01b rule 3's shape, on the other format).
         var decoded = new PlayerProfile(
             1, hapticsEnabled: false, seenFirstActiveHint: true, shards: 999,
-            new[] { Emberwright }, new[] { Husk }, locale: "fr", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default);
+            new[] { Emberwright }, new[] { Husk }, locale: "fr", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default, ArenaProgress.Empty);
 
         PlayerProfile migrated = SaveMigrations.MigrateProfile(1, decoded);
 
-        // v5 from a v1 input: the chain, now four steps. Landing anywhere short of 5 is a step
-        // reading `decoded` instead of `current`, or a step missing.
-        Assert.That(migrated.Version, Is.EqualTo(5));
+        Assert.That(migrated.Version, Is.EqualTo(6));
 
         // The first step: no build that wrote v1 had a skill, so the callout cannot have been shown.
         Assert.That(migrated.SeenFirstActiveHint, Is.False, "a v1 document is a v1 document whatever it carries.");
@@ -608,11 +615,11 @@ public sealed class SaveMigrationTests
         // authority and writes its field regardless of what the mirror held, and an input that was
         // already zero could not tell that apart from a step that passed the field through.
         var decoded = new PlayerProfile(
-            2, hapticsEnabled: false, seenFirstActiveHint: true, shards: 999, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default);
+            2, hapticsEnabled: false, seenFirstActiveHint: true, shards: 999, Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default, ArenaProgress.Empty);
 
         PlayerProfile migrated = SaveMigrations.MigrateProfile(2, decoded);
 
-        Assert.That(migrated.Version, Is.EqualTo(5), "through v3 and v4 and on to v5.");
+        Assert.That(migrated.Version, Is.EqualTo(6), "through v3 to v6.");
         Assert.That(
             migrated.Shards,
             Is.Zero,
@@ -632,11 +639,11 @@ public sealed class SaveMigrationTests
         // M4-05b rule 8's failure direction: a thing not written is data destroyed.
         var decoded = new PlayerProfile(
             3, hapticsEnabled: false, seenFirstActiveHint: true, shards: 650,
-            Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default);
+            Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default, ArenaProgress.Empty);
 
         PlayerProfile migrated = SaveMigrations.MigrateProfile(3, decoded);
 
-        Assert.That(migrated.Version, Is.EqualTo(5));
+        Assert.That(migrated.Version, Is.EqualTo(6));
         Assert.That(migrated.UnlockedCharacterIds, Is.EqualTo(new[] { Gravecaller }), "exactly the Gravecaller.");
         Assert.That(migrated.Shards, Is.EqualTo(650), "the banked total, as read.");
         Assert.That(migrated.MetArchetypeIds, Is.Empty);
@@ -652,7 +659,7 @@ public sealed class SaveMigrationTests
         // so grandfathering it would gate nothing in the only install that exists.
         var decoded = new PlayerProfile(
             3, hapticsEnabled: true, seenFirstActiveHint: false, shards: 650,
-            Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default);
+            Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "", Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default, ArenaProgress.Empty);
 
         PlayerProfile migrated = SaveMigrations.MigrateProfile(3, decoded);
 
@@ -662,7 +669,7 @@ public sealed class SaveMigrationTests
     }
 
     [Test]
-    public void Migrate_V5IsTheIdentity()
+    public void Migrate_V5PreservesProgressAndDefersAccessUntilBoot()
     {
         // Identity is a property of the *current* version, so it moves up with every bump and there
         // is only ever one of it. Every field away from its default, and the lists holding what the
@@ -670,11 +677,11 @@ public sealed class SaveMigrationTests
         var decoded = new PlayerProfile(
             5, hapticsEnabled: false, seenFirstActiveHint: true, shards: 220,
             new[] { Emberwright }, new[] { Husk }, locale: "fr",
-            new[] { Jungle }, new[] { new ModeBest(Jungle, 12) }, Emberwright, Jungle);
+            new[] { Jungle }, new[] { new ModeBest(Jungle, 12) }, Emberwright, Jungle, ArenaProgress.Empty);
 
         PlayerProfile migrated = SaveMigrations.MigrateProfile(5, decoded);
 
-        Assert.That(migrated.Version, Is.EqualTo(5));
+        Assert.That(migrated.Version, Is.EqualTo(6));
         Assert.That(migrated.HapticsEnabled, Is.False);
         Assert.That(migrated.SeenFirstActiveHint, Is.True);
         Assert.That(migrated.Shards, Is.EqualTo(220));
@@ -695,11 +702,11 @@ public sealed class SaveMigrationTests
         var decoded = new PlayerProfile(
             4, hapticsEnabled: false, seenFirstActiveHint: true, shards: 220,
             new[] { Emberwright }, new[] { Husk }, locale: "fr",
-            new[] { Jungle }, new[] { new ModeBest(Jungle, 12) }, Emberwright, Jungle);
+            new[] { Jungle }, new[] { new ModeBest(Jungle, 12) }, Emberwright, Jungle, ArenaProgress.Empty);
 
         PlayerProfile migrated = SaveMigrations.MigrateProfile(4, decoded);
 
-        Assert.That(migrated.Version, Is.EqualTo(5));
+        Assert.That(migrated.Version, Is.EqualTo(6));
         Assert.That(migrated.FinishedModeIds, Is.Empty);
         Assert.That(migrated.BestStages, Is.Empty);
         Assert.That(migrated.SelectedCharacterId, Is.EqualTo(default(ContentId)));
@@ -713,16 +720,16 @@ public sealed class SaveMigrationTests
     }
 
     [Test]
-    public void Migrate_V1_ReachesV5()
+    public void Migrate_V1_ReachesV6()
     {
         var decoded = new PlayerProfile(
             1, hapticsEnabled: false, seenFirstActiveHint: false, shards: 0,
             Array.Empty<ContentId>(), Array.Empty<ContentId>(), locale: "",
-            Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default);
+            Array.Empty<ContentId>(), Array.Empty<ModeBest>(), default, default, ArenaProgress.Empty);
 
         PlayerProfile migrated = SaveMigrations.MigrateProfile(1, decoded);
 
-        Assert.That(migrated.Version, Is.EqualTo(5));
+        Assert.That(migrated.Version, Is.EqualTo(6));
         Assert.That(migrated.FinishedModeIds, Is.Empty);
         Assert.That(migrated.BestStages, Is.Empty);
         Assert.That(migrated.HapticsEnabled, Is.False);

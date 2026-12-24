@@ -95,6 +95,13 @@ public sealed class BootFlow : IStartable, IDisposable
             }
         }
 
+        if (profile.Resolved && run.Resolved)
+        {
+            profile = await _profiles.Prepare(profile, run, _catalog);
+            if (_disposed)
+                return;
+        }
+
         ProfileStatus = profile.Status;
         RunStatus = run.Status;
         Loading = false;
@@ -115,7 +122,7 @@ public sealed class BootFlow : IStartable, IDisposable
 
         if (profile.HasValue && !string.IsNullOrEmpty(profile.Value.Locale))
             _localizer.SetLocale(profile.Value.Locale);
-        _profiles.Initialize(profile);
+        _profiles.Initialize(profile.Value);
         Ready = true;
         Changed?.Invoke();
         if (_loader.Active == SceneLoader.Boot)

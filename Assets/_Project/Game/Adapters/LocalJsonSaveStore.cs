@@ -60,8 +60,25 @@ public sealed class LocalJsonSaveStore : ISaveStore
     /// <inheritdoc />
     public Task SaveProfile(PlayerProfile profile)
     {
-        if (!SaveMigrations.CanReadProfile(profile.Version))
+        if (profile.Version != PlayerProfile.CurrentVersion)
             return Task.FromException(new ArgumentException("Cannot save an unsupported profile."));
+
+        return Write(_profilePath, prior => EncodeProfile(profile, prior), DecodeProfile);
+    }
+
+    private static string EncodeProfile(PlayerProfile profile, SaveRead<PlayerProfile> prior)
+    {
+        ArenaProgress arena = profile.Arena;
+        ArenaProgress previous = prior.HasValue ? prior.Value.Arena : ArenaProgress.Empty;
+        if (arena.Lineage == Guid.Empty)
+        {
+            // Standalone saves without a boot scope must retain any existing identity and deed.
+            arena = previous.Lineage == Guid.Empty
+                ? new ArenaProgress(Guid.NewGuid(), false, Array.Empty<ArenaBest>())
+                : previous;
+        }
+        if (previous.Lineage == arena.Lineage && previous.Unlocked && !arena.Unlocked)
+            throw new IOException("A stale profile cannot revoke Arena access.");
 
         var mirror = new ProfileMirror
         {
@@ -77,9 +94,27 @@ public sealed class LocalJsonSaveStore : ISaveStore
             bestStages = ToBestStages(profile.BestStages),
             selectedCharacterId = profile.SelectedCharacterId.Value ?? string.Empty,
             selectedModeId = profile.SelectedModeId.Value ?? string.Empty,
+            lineage = arena.Lineage.ToString("N"),
+            arenaUnlocked = arena.Unlocked,
+            arenaHeroIds = new string[arena.Bests.Count],
+            arenaBestWaves = new int[arena.Bests.Count],
+            arenaActiveAttempt = arena.ActiveAttempt.ToString("N"),
+            arenaSettledSequence = arena.SettledSequence,
+            arenaReceiptAttempt = (arena.Receipt?.AttemptId ?? Guid.Empty).ToString("N"),
+            arenaReceiptHero = arena.Receipt?.HeroId.Value ?? string.Empty,
+            arenaReceiptWave = arena.Receipt?.Wave ?? 0,
+            arenaBasePaid = arena.Receipt?.BasePaid ?? 0,
+            arenaBonusClaimed = arena.Receipt?.BonusClaimed ?? false,
+            hasTestStartSeed = arena.TestStartSeed.HasValue,
+            testStartSeed = arena.TestStartSeed.GetValueOrDefault(),
         };
+        for (int i = 0; i < arena.Bests.Count; i++)
+        {
+            mirror.arenaHeroIds[i] = arena.Bests[i].HeroId.Value;
+            mirror.arenaBestWaves[i] = arena.Bests[i].Wave;
+        }
 
-        return Write(_profilePath, JsonUtility.ToJson(mirror), DecodeProfile);
+        return JsonUtility.ToJson(mirror);
     }
 
     /// <inheritdoc />
@@ -134,7 +169,7 @@ public sealed class LocalJsonSaveStore : ISaveStore
             ordealIds = ToStrings(run.OrdealIds),
         };
 
-        return Write(_runPath, JsonUtility.ToJson(mirror), DecodeRun);
+        return Write(_runPath, _ => JsonUtility.ToJson(mirror), DecodeRun);
     }
 
     public Task ClearRun()
@@ -153,7 +188,7 @@ public sealed class LocalJsonSaveStore : ISaveStore
         }
     }
 
-    private Task Write<T>(string path, string json, Func<string, T> decode) where T : struct
+    private Task Write<T>(string path, Func<SaveRead<T>, string> encode, Func<string, T> decode) where T : struct
     {
         string temporary = path + TempSuffix;
         try
@@ -162,6 +197,7 @@ public sealed class LocalJsonSaveStore : ISaveStore
             // Also protect direct callers and files changed since boot.
             SaveRead<T> prior = Read(path, decode);
             RequireResolved(prior);
+            string json = encode(prior);
             if (prior.HasValue)
                 RemoveStaleTemporary(temporary, decode);
 
@@ -338,7 +374,7 @@ public sealed class LocalJsonSaveStore : ISaveStore
             doc.Integer("shards", 3), doc.Ids("unlockedCharacterIds", details),
             doc.Ids("metArchetypeIds", details), doc.Text("locale", details),
             doc.Ids("finishedModeIds", 5), doc.BestStages(),
-            doc.Selection("selectedCharacterId"), doc.Selection("selectedModeId"));
+            doc.Selection("selectedCharacterId"), doc.Selection("selectedModeId"), doc.Arena());
 
         return SaveMigrations.MigrateProfile(doc.Version, decoded);
     }
@@ -443,5 +479,18 @@ public sealed class LocalJsonSaveStore : ISaveStore
         public int[] bestStages = Array.Empty<int>();
         public string selectedCharacterId = string.Empty;
         public string selectedModeId = string.Empty;
+        public string lineage;
+        public bool arenaUnlocked;
+        public string[] arenaHeroIds;
+        public int[] arenaBestWaves;
+        public string arenaActiveAttempt;
+        public long arenaSettledSequence;
+        public string arenaReceiptAttempt;
+        public string arenaReceiptHero;
+        public int arenaReceiptWave;
+        public int arenaBasePaid;
+        public bool arenaBonusClaimed;
+        public bool hasTestStartSeed;
+        public int testStartSeed;
     }
 }

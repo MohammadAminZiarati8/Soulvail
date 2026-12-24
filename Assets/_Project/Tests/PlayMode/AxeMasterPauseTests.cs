@@ -120,6 +120,8 @@ public sealed class AxeMasterPauseTests
         yield return StartRun(string.Empty, leftInset: true);
         yield return CheckOrdinaryHoverHurlAndRhythm();
         RunScope firstRun = _scope;
+        // Stop the previous simulation before replacing its checkpoint for the next fixture.
+        _run.End();
         yield return StartRun("qps-ploc", leftInset: false);
         Assert.That(firstRun.Container, Is.Null, "Loading a new run disposes the first run scope.");
         yield return CheckWhirlStormAndCancelledGesture();
@@ -228,9 +230,14 @@ public sealed class AxeMasterPauseTests
             new RandomState(101, 102, 103, 104, 105), 100f, 0f, 0f, DateTimeOffset.FromUnixTimeSeconds(1_700_000_000),
             30, 0f, 29, Array.Empty<ContentId>(), new ContentId[SkillRunner.MaxManualSlots], default,
             Array.Empty<ContentId>(), Array.Empty<ContentId>(), Array.Empty<ContentId>());
+        var profile = _boot.Container.Resolve<ProfileStore>();
+        Assert.That(profile.Update(p => p.WithUnlocked(new[] { Beastmaster })).Result, Is.True);
+        _boot.Container.Resolve<SavedRun>().Set(checkpoint);
         _boot.Container.Resolve<PendingRun>().Resume(checkpoint);
         var load = _boot.Container.Resolve<SceneLoader>().LoadAsync(SceneLoader.Run);
-        yield return WaitFor(() => load.IsCompleted, 600, "the selected Beastmaster run loads");
+        // Disk and scene integration use the real-time deadline. An uncapped Menu can
+        // render hundreds of frames while the first Run scene is still loading.
+        yield return WaitFor(() => load.IsCompleted, int.MaxValue, "the selected Beastmaster run loads");
         load.GetAwaiter().GetResult();
         _casts.Clear();
         _hits = 0;

@@ -67,12 +67,13 @@ public sealed class RunConfig
     /// </param>
     /// <param name="archetypesAlreadyMet">
     /// Every archetype this install had met before this run — <c>PlayerProfile.MetArchetypeIds</c>
-    /// — or <see langword="null"/> for none. <b>Optional and last, against <paramref name="restore"/>'s
+    /// — or <see langword="null"/> for none. <b>Optional, against <paramref name="restore"/>'s
     /// required-null rule, and the difference is which way a forgotten one fails</b> (M6-09a rule 6,
     /// M6-06b rule 5's test): a run that forgets the set pays 25 Shards for a Husk the player has
     /// seen before, which is generous rather than destructive, and 76 sites write exactly the null
     /// every fixture and every first run means.
     /// </param>
+    /// <param name="arenaRestore">Only a bound Arena opening or rest can replace the stage payload.</param>
     /// <exception cref="ArgumentException">
     /// <paramref name="modeId"/> or <paramref name="characterId"/> is
     /// <c>default(ContentId)</c> — the one id no constructor can prevent, because a struct always
@@ -101,7 +102,8 @@ public sealed class RunConfig
         int stageIndex,
         SpawnPlan spawnPlan,
         RunSnapshot? restore,
-        IReadOnlyCollection<ContentId> archetypesAlreadyMet = null)
+        IReadOnlyCollection<ContentId> archetypesAlreadyMet = null,
+        ArenaSnapshot? arenaRestore = null)
     {
         if (modeId.Value is null)
         {
@@ -125,6 +127,12 @@ public sealed class RunConfig
                 "stageIndex must be at least 1. Stages are numbered from 1, not from zero.");
         }
 
+        if (arenaRestore is ArenaSnapshot arena &&
+            (restore.HasValue || modeId != arena.ModeId || characterId != arena.HeroId ||
+             seed != arena.Seed || stageIndex != 1 || arena.Phase is not (ArenaPhase.Opening or ArenaPhase.Rest)))
+            throw new ArgumentException("Invalid or conflicting Arena restore.", nameof(arenaRestore));
+
+        ArenaRestore = arenaRestore;
         ModeId = modeId;
         CharacterId = characterId;
         Seed = seed;
@@ -190,6 +198,8 @@ public sealed class RunConfig
     /// </para>
     /// </remarks>
     public RunSnapshot? Restore { get; }
+
+    public ArenaSnapshot? ArenaRestore { get; }
 
     /// <summary>
     /// What the install had met before this run, or <see langword="null"/> for nothing — GD §14.1's

@@ -516,6 +516,8 @@ public sealed class ResumeFlowTests
 
         // A Continue offered and then declined must not leave its snapshot behind.
         pending.Resume(saved.Value);
+        Assert.Throws<InvalidOperationException>(() => pending.Set(DescentId, OathboundId, seed: 11));
+        pending.Clear();
         pending.Set(DescentId, OathboundId, seed: 11);
 
         Assert.That(pending.Snapshot, Is.Null, "Descend starts a fresh run, not a resume.");
@@ -589,7 +591,10 @@ public sealed class ResumeFlowTests
         float next = original.Spawn.NextFloat();
 
         IObjectResolver boot = BuildBoot();
-        boot.Resolve<PendingRun>().Resume(Snapshot(stage: 9, seed: Seed, random: captured));
+        boot.Resolve<ProfileStore>().Adopt(PlayerProfile.Default);
+        var saved = boot.Resolve<SavedRun>();
+        saved.Set(Snapshot(stage: 9, seed: Seed, random: captured));
+        boot.Resolve<PendingRun>().Resume(saved.Value);
 
         var random = Track(boot.CreateScope(RunInstaller.Install)).Resolve<IRandom>();
 
@@ -608,6 +613,7 @@ public sealed class ResumeFlowTests
         const int Seed = 4_242;
 
         IObjectResolver boot = BuildBoot();
+        boot.Resolve<ProfileStore>().Adopt(PlayerProfile.Default);
         boot.Resolve<PendingRun>().Set(DescentId, OathboundId, Seed);
 
         var random = Track(boot.CreateScope(RunInstaller.Install)).Resolve<IRandom>();
@@ -727,9 +733,8 @@ public sealed class ResumeFlowTests
         var pending = new PendingRun();
         var random = new SeededRandom(17);
         Assert.That(StartTicker(pending, random, catalog: catalog).Config.ModeId, Is.EqualTo(DescentId));
-        pending.Set(arena.Id, OathboundId, random.Seed);
-        Assert.Throws<NotSupportedException>(() => StartTicker(pending, random, catalog: catalog));
-        Assert.That(pending.ModeId, Is.EqualTo(arena.Id));
+        Assert.Throws<NotSupportedException>(() => pending.Set(arena.Id, OathboundId, random.Seed));
+        Assert.That(pending.IsSet, Is.False);
     }
 
     [TestCase(false)]

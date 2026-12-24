@@ -140,6 +140,10 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
     private readonly LaneProbeAdapter _laneProbe;
     private readonly ShardbackProbeAdapter _shardbackProbe;
     private readonly BootFlow _boot;
+    private readonly RunLaunch _launch;
+    private bool _started;
+
+    public RunConfig Config { get; private set; }
     private readonly BindingChainView _bindingChains;
     private readonly ChainLinkViews _chainLinks;
 
@@ -192,9 +196,10 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
         ChainLinkViews chainLinks = null,
         PetViews petViews = null,
         ShardbackProbeAdapter shardbackProbe = null,
-        BootFlow boot = null)
+        BootFlow boot = null, RunLaunch launch = null)
     {
         _boot = boot;
+        _launch = launch;
         _shardbackProbe = shardbackProbe;
         _chainLinks = chainLinks;
         _petViews = petViews;
@@ -268,8 +273,7 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
     }
 
     /// <summary>
-    /// Starts the run: the screen stays awake, the stick starts being read, and core is told which
-    /// class to play and what is standing in the arena.
+    /// Consumes the scoped launch. Only stage runs start input and simulation.
     /// </summary>
     /// <remarks>
     /// By the time this runs, <c>EnemyViews</c> is already listening. That is guaranteed by
@@ -281,66 +285,38 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
     /// </remarks>
     public void Start()
     {
-        // Direct Editor play must not publish the opening snapshot over an unresolved save.
-        if (_boot != null && !_boot.Ready)
+        if (_started)
+            return;
+
+        if (_boot != null && !(_launch?.IsArena == true ? _boot.Ready : _boot.CampaignReady))
         {
+            _boot.Changed -= OnBootChanged;
             _boot.Changed += OnBootChanged;
             return;
         }
 
-        ContentId modeId = _pending.IsSet ? _pending.ModeId : _catalog.FirstStageMode().Id;
+        RunLaunch launch = _launch ?? _pending.Request ?? new RunLaunch(_catalog.FirstStageMode().Id,
+            RunCharacter.Choose(_pending, _catalog, _classSelect), _random.Seed, direct: true);
+        if (_pending.Request != (launch.Direct ? null : launch) || launch.Seed != _random.Seed)
+            throw new InvalidOperationException("The pending launch changed while the scene loaded.");
 
-        // Asked, not assumed. GD §4.5 forbids any code hard-coding "starts at stage 1", so the
-        // depth a fresh run begins at is the mode's to state — and a resume passes the saved depth
-        // instead (M2-14b). The mode is still resolved on both paths, because a save naming a mode
-        // this build no longer ships has to fail here rather than at the first thing that assumes
-        // one.
-        ModeSpec mode = _catalog.Mode(modeId);
-        mode.RequireStages();
+        launch.ValidateContent(_catalog);
+        _pending.Validate(launch);
 
-        // Only for the length of a run. Restored in Dispose.
-        Screen.sleepTimeout = SleepTimeout.NeverSleep;
-        _input.Enable();
+        _started = true;
+        Config = new RunConfig(launch.ModeId, launch.CharacterId, launch.Seed,
+            launch.Snapshot?.StageIndex ?? _catalog.Mode(launch.ModeId).StartingStage,
+            launch.IsArena ? SpawnPlan.Empty : _spawnPlan, launch.Snapshot,
+            launch.IsArena ? null : _shardWriter.ArchetypesAlreadyMet, launch.Arena);
 
-        // Null on every path but a Continue, and passed straight through on both — the branch is
-        // the depth below, not this line.
-        RunSnapshot? restore = _pending.IsSet ? _pending.Snapshot : null;
-
-        // The seed comes off the generator this run was built with, which is the one place it is
-        // knowable on both paths: the menu's seed goes through PendingRun, and a direct Play
-        // invents one inside RunInstaller.CreateRandom that nothing else can see. Core checks the
-        // two agree rather than trusting this line (M2-02 rule 5) — so the check has teeth on the
-        // path that matters, which is the resumed run that states a seed from a save file.
-        //
-        // The plan is the scene's, built by RunScope from the dummies dressed into it (M1-07). It
-        // is SpawnPlan.Empty when nothing is dressed, never null, so this line always says out
-        // loud what the arena starts with — see RunConfig. M2-05's director takes it over.
-        //
-        // The class is RunCharacter's, the one choice RunScope raised the body from (RS-02b rule
-        // 3): the pending run's class, or the catalog's first on a direct Play.
-        _session.Start(new RunConfig(
-            modeId,
-            RunCharacter.Choose(_pending, _catalog, _classSelect),
-            _random.Seed,
-            restore?.StageIndex ?? mode.StartingStage,
-            _spawnPlan,
-            restore,
-            _shardWriter.ArchetypesAlreadyMet));
-
-        // **`PendingRun.Clear()`'s first caller, and it has been owed one since M0-12** — the
-        // method's own doc says "called once the run has started, so a second trip through the Run
-        // scene cannot silently reuse the previous run's seed", and nothing called it.
-        //
-        // **After `_session.Start` returns, never before.** This is the last read: RunInstaller
-        // .CreateRandom resolves the pending run when IRandom is first built, which happens while
-        // RunSession is being constructed — and this object takes that session, so the whole chain
-        // is built before VContainer can call this method. Clearing in the installer would pull the
-        // seed out from under the config being assembled three lines up.
-        //
-        // After rather than before for a second reason as well: Start throws on an unauthored mode,
-        // a disagreeing seed and a restore that names another run, and a pending run cleared ahead
-        // of a throw would leave nothing to diagnose the failure from.
-        _pending.Clear();
+        // AR06 stops at composition. No input, stage simulation or opening write for Arena.
+        if (!launch.IsArena)
+        {
+            Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            _input.Enable();
+            _session.Start(Config);
+        }
+        _pending.Cancel(launch);
     }
 
     /// <summary>
@@ -922,9 +898,6 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
 
     private void OnBootChanged()
     {
-        if (!_boot.Ready)
-            return;
-
         _boot.Changed -= OnBootChanged;
         Start();
     }

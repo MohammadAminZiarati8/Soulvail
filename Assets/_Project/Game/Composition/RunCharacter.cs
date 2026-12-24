@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using Soulvail.Core.Content;
+using Soulvail.Core.Progression;
+using Soulvail.Core.Save;
 
 namespace Soulvail.Game.Composition;
 
@@ -14,6 +16,12 @@ namespace Soulvail.Game.Composition;
 /// </remarks>
 public static class RunCharacter
 {
+    internal static void RequireOwned(ContentCatalog catalog, PlayerProfile profile, ContentId hero)
+    {
+        if (!catalog.TryGetCharacter(hero, out _) || !ClassUnlocks.IsUnlocked(hero, profile, catalog))
+            throw new InvalidOperationException($"Unknown or unowned hero '{hero}'.");
+    }
+
     /// <summary>
     /// The pending run's class, or the catalog's first when no run is pending.
     /// </summary>
@@ -25,11 +33,7 @@ public static class RunCharacter
     /// warning, unlike the seed: "you got the first class" is visible on screen the moment the run
     /// starts.
     /// </para>
-    /// <para>
-    /// <b>Both callers ask before <c>RunTicker.Start</c> clears the pending run</b>: <c>RunScope</c>
-    /// in its build callback, while the scene is still loading, and the ticker just before the
-    /// clear. After it, this would answer the catalog's first class for every run.
-    /// </para>
+    /// <para>The run scope captures this choice once, before the ticker consumes it.</para>
     /// </remarks>
     /// <param name="pending">The run class select chose, if one is pending.</param>
     /// <param name="catalog">Every class.</param>
@@ -55,6 +59,8 @@ public static class RunCharacter
 
         if (pending.IsSet)
         {
+            if (!catalog.TryGetCharacter(pending.CharacterId, out _))
+                throw new InvalidOperationException($"Unknown hero '{pending.CharacterId}'.");
             return pending.CharacterId;
         }
 

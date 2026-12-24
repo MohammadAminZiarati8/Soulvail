@@ -406,6 +406,7 @@ public sealed class InstallerTests
     {
         IObjectResolver boot = BuildBoot();
 
+        boot.Resolve<ProfileStore>().Adopt(PlayerProfile.Default);
         boot.Resolve<PendingRun>().Set(DescentId, OathboundId, 7);
 
         IScopedObjectResolver scope = Track(boot.CreateScope(RunInstaller.Install));
@@ -645,6 +646,7 @@ public sealed class InstallerTests
     private IScopedObjectResolver BuildRunScope(int seed)
     {
         IObjectResolver boot = BuildBoot();
+        boot.Resolve<ProfileStore>().Adopt(PlayerProfile.Default);
         boot.Resolve<PendingRun>().Set(DescentId, OathboundId, seed);
         return Track(boot.CreateScope(RunInstaller.Install));
     }

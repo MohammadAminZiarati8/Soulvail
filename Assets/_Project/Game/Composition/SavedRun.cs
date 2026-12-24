@@ -5,7 +5,7 @@ namespace Soulvail.Game.Composition;
 
 /// <summary>
 /// The run there is to continue, or nothing: what the disk said at launch, kept current by every
-/// write and every clear since. Seeded once by <see cref="BootFlow"/> before the Menu appears,
+/// write and every clear since. Seeded by <see cref="BootFlow"/> before stage actions become available,
 /// mirrored by <c>SaveWriter</c> ahead of each disk operation, and asked by the Menu whether to
 /// offer a <c>Continue</c>. A <c>BootScope</c> singleton beside <see cref="PendingRun"/>. See AR §7,
 /// §10.3.
@@ -44,6 +44,26 @@ namespace Soulvail.Game.Composition;
 public sealed class SavedRun
 {
     private RunSnapshot _value;
+
+    public bool Blocked { get; private set; }
+    internal long Revision { get; private set; }
+    internal event Action Available;
+
+    internal void Block()
+    {
+        Clear();
+        Blocked = true;
+    }
+
+    internal void Apply(SaveRead<RunSnapshot> read)
+    {
+        if (read.HasValue)
+            Set(read.Value);
+        else
+            Clear();
+        Blocked = false;
+        Available?.Invoke();
+    }
 
     /// <summary>
     /// Whether there is a run to continue. False on a fresh install, after a death, and after a
@@ -85,6 +105,7 @@ public sealed class SavedRun
     /// </remarks>
     public void Set(in RunSnapshot snapshot)
     {
+        Revision++;
         _value = snapshot;
         IsPresent = true;
     }
@@ -92,6 +113,7 @@ public sealed class SavedRun
     /// <summary>Forgets the run, so the Menu offers nothing to continue.</summary>
     public void Clear()
     {
+        Revision++;
         _value = default;
         IsPresent = false;
     }

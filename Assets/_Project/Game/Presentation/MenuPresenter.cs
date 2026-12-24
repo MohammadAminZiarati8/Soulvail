@@ -112,7 +112,8 @@ namespace Soulvail.Game.Presentation
         private bool _classSelectWasOpen;
         private bool _draggingStage;
 
-        internal bool CanLaunch => _profile == null || _profile.IsReady;
+        internal bool CanLaunch => (_profile == null || _profile.IsReady) &&
+            _saved?.Blocked != true && _pending?.IsSet != true;
 
         /// <summary>The place the home screen shows and <c>Play</c> starts, as of the last <see cref="Draw"/>.</summary>
         public ContentId SelectedMode { get; private set; }
@@ -216,9 +217,12 @@ namespace Soulvail.Game.Presentation
         private void OnEnable()
         {
             // Direct Editor entry can enable the scene before an asynchronous boot completes.
-            if (!CanLaunch)
+            if (_profile != null && (!_profile.IsReady || _saved.Blocked))
             {
-                _profile.Initialized += OnReady;
+                if (!_profile.IsReady)
+                    _profile.Initialized += OnReady;
+                else
+                    _saved.Available += OnReady;
                 SetButtons(false);
                 _continue.gameObject.SetActive(false);
                 return;
@@ -556,6 +560,7 @@ namespace Soulvail.Game.Presentation
         private void OnReady()
         {
             _profile.Initialized -= OnReady;
+            _saved.Available -= OnReady;
             SetButtons(true);
             OnEnable();
         }
@@ -564,6 +569,8 @@ namespace Soulvail.Game.Presentation
         {
             if (_profile != null)
                 _profile.Initialized -= OnReady;
+            if (_saved != null)
+                _saved.Available -= OnReady;
 
             if (_descend != null)
             {
@@ -838,19 +845,21 @@ namespace Soulvail.Game.Presentation
 
             _starting = true;
             SetButtons(false);
-
+            RunLaunch launch = null;
             try
             {
+                // Another card may have committed a newer pick since the last redraw.
                 PlayerProfile current = _profile.Current;
                 ContentId character = PickedCharacter(_catalog, _roster, current);
                 ContentId mode = PickedMode(_catalog, current);
+                launch = _pending.Set(mode, character, Environment.TickCount);
                 _ = _profile.Pick(character, mode);
-                _pending.Set(mode, character, Environment.TickCount);
 
                 await _loader.LoadAsync(SceneLoader.Run);
             }
             catch (Exception exception)
             {
+                _pending.Cancel(launch);
                 _starting = false;
                 SetButtons(true);
                 Debug.LogException(exception, this);
@@ -866,15 +875,16 @@ namespace Soulvail.Game.Presentation
 
             _starting = true;
             SetButtons(false);
-
+            RunLaunch launch = null;
             try
             {
-                _pending.Resume(_saved.Value);
+                launch = _pending.Resume(_saved.Value);
 
                 await _loader.LoadAsync(SceneLoader.Run);
             }
             catch (Exception exception)
             {
+                _pending.Cancel(launch);
                 _starting = false;
                 SetButtons(true);
                 Debug.LogException(exception, this);

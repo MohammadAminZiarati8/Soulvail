@@ -4,6 +4,7 @@ using Soulvail.Core.Content;
 using Soulvail.Core.Events;
 using Soulvail.Core.Progression;
 using Soulvail.Core.Save;
+using Soulvail.Game.Composition;
 
 namespace Soulvail.Game.Adapters;
 
@@ -84,7 +85,7 @@ public sealed class ShardWriter : IDisposable
     /// Emberwright a player had just earned at stage 20, which is the destructive direction.
     /// </param>
     /// <exception cref="ArgumentNullException">Any dependency is null.</exception>
-    public ShardWriter(ProfileStore profiles, DomainEventHub hub, ContentCatalog catalog)
+    public ShardWriter(ProfileStore profiles, DomainEventHub hub, ContentCatalog catalog, RunLaunch launch = null)
     {
         _profiles = profiles ?? throw new ArgumentNullException(nameof(profiles));
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
@@ -93,6 +94,9 @@ public sealed class ShardWriter : IDisposable
         {
             throw new ArgumentNullException(nameof(hub));
         }
+
+        if (launch?.IsArena == true)
+            return;
 
         _awardSubscription = hub.Subscribe<ShardsAwarded>(OnShardsAwarded);
     }

@@ -1,8 +1,9 @@
 using System;
 using Soulvail.Core.Content;
 using Soulvail.Core.Events;
-using Soulvail.Core.Save;
 using Soulvail.Core.Run;
+using Soulvail.Core.Save;
+using Soulvail.Game.Composition;
 
 namespace Soulvail.Game.Adapters;
 
@@ -46,7 +47,7 @@ public sealed class PlaceWriter : IDisposable
     private bool _disposed;
 
     /// <exception cref="ArgumentNullException">Any dependency is null.</exception>
-    public PlaceWriter(ProfileStore profiles, DomainEventHub hub, RunSession session = null)
+    public PlaceWriter(ProfileStore profiles, DomainEventHub hub, RunSession session = null, RunLaunch launch = null)
     {
         _profiles = profiles ?? throw new ArgumentNullException(nameof(profiles));
 
@@ -54,6 +55,9 @@ public sealed class PlaceWriter : IDisposable
         {
             throw new ArgumentNullException(nameof(hub));
         }
+
+        if (launch?.IsArena == true)
+            return;
 
         _session = session;
         if (session != null)

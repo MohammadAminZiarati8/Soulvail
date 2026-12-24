@@ -207,6 +207,7 @@ namespace Soulvail.Game.Presentation
             }
 
             _starting = true;
+            RunLaunch launch = null;
 
             try
             {
@@ -217,19 +218,27 @@ namespace Soulvail.Game.Presentation
                 RunSnapshot start = _start.At(mode.Id, _menu.SelectedCharacter, seed, random, _stage);
                 // Continue loses the refill sentinels. Mark the dev seed before it can create a
                 // real checkpoint, including when a later session resumes before the boss.
+                launch = _pending.StartTest(start);
                 if (mode.Id == ArenaAccess.Jungle && _stage <= ArenaAccess.BossStage &&
                     !_profiles.Current.Arena.Unlocked &&
                     !await _profiles.Update(p => p.WithArena(p.Arena.ExcludeTestStart(seed))))
                 {
+                    _pending.Cancel(launch);
                     _starting = false;
                     return;
                 }
-                _pending.Resume(start);
+                if (_pending.Request != launch || this == null)
+                {
+                    _pending.Cancel(launch);
+                    _starting = false;
+                    return;
+                }
 
                 await _loader.LoadAsync(SceneLoader.Run);
             }
             catch (Exception exception)
             {
+                _pending.Cancel(launch);
                 _starting = false;
                 Debug.LogException(exception, this);
             }

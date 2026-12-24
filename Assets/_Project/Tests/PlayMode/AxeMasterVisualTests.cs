@@ -142,6 +142,8 @@ public sealed class AxeMasterVisualTests
         ReleaseStick();
         yield return WaitFor(() => !_run.State.WhirlingAxes.IsActive && !_greatAxe.gameObject.activeSelf &&
             !_run.State.AxeStorm.Active, 600, "the spin, Hurl and Storm independently finish");
+        // The animator clears the Storm trails in LateUpdate after the core tick ends Storm.
+        yield return null;
         Assert.That(_streaks.All(t => !t.emitting && t.positionCount == 0), Is.True);
         Assert.That(_greatAxe.GetComponentInChildren<LineRenderer>(true).enabled, Is.False);
         Assert.That(_greatAxe.GetComponentInChildren<TrailRenderer>(true).positionCount, Is.Zero);
@@ -154,6 +156,7 @@ public sealed class AxeMasterVisualTests
         var hub = firstRun.Container.Resolve<DomainEventHub>();
         AxeView[] firstPool = _pairPool;
         HurlView firstHurl = _greatAxe;
+        _run.End();
         yield return StartRun(checkpoint, Pack, wide: true);
         Assert.That(firstRun.Container, Is.Null);
         Assert.That(firstPool.All(a => a == null) && firstHurl == null, Is.True);
@@ -201,6 +204,9 @@ public sealed class AxeMasterVisualTests
 
     private IEnumerator StartRun(RunSnapshot checkpoint, ContentId path, bool wide)
     {
+        var profile = _boot.Container.Resolve<ProfileStore>();
+        Assert.That(profile.Update(p => p.WithUnlocked(new[] { Beastmaster })).Result, Is.True);
+        _boot.Container.Resolve<SavedRun>().Set(checkpoint);
         _boot.Container.Resolve<PendingRun>().Resume(checkpoint);
         var load = _boot.Container.Resolve<SceneLoader>().LoadAsync(SceneLoader.Run);
         yield return WaitFor(() => load.IsCompleted, 600, "run scene loads");

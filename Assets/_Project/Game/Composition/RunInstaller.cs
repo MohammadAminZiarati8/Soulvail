@@ -37,8 +37,8 @@ public static class RunInstaller
     // the probe cannot write, pay, consume the pending launch or change live RNG.
     internal static void ValidateCheckpoint(ContentCatalog catalog, RunSnapshot snapshot)
     {
-        if (snapshot.Version != RunSnapshot.CurrentVersion)
-            throw new ArgumentException("Expected a migrated checkpoint.");
+        if (snapshot.Version != RunSnapshot.CurrentVersion || snapshot.PlayerHp <= 0)
+            throw new ArgumentException("Expected a living, migrated checkpoint.");
 
         using var hub = new DomainEventHub();
         var random = new SeededRandom(snapshot.Seed);
@@ -78,6 +78,7 @@ public static class RunInstaller
             _ => new WorldSnapshot(BootInstaller.SnapshotEnemyCapacity),
             Lifetime.Scoped);
 
+        builder.Register<RunLaunch>(Capture, Lifetime.Scoped);
         builder.Register<IRandom>(CreateRandom, Lifetime.Scoped);
 
         // What composes a snapshot, and the reason RunSession does not hold a clock (M2-14a rule
@@ -150,58 +151,32 @@ public static class RunInstaller
             .WithParameter("projectileCapacity", BootInstaller.ProjectileCapacity);
     }
 
-    /// <summary>
-    /// Builds the run's generator from whatever the menu chose, or from the clock when nobody
-    /// chose anything.
-    /// </summary>
-    /// <remarks>
-    /// The fallback exists for one workflow: pressing Play with the Run scene already open, which
-    /// is how this game gets iterated on and which no menu ran before. Throwing there would make
-    /// the fastest loop in development the one that does not work, so it warns instead and the
-    /// run is simply not reproducible — said out loud, because a silently unseeded run looks
-    /// exactly like a broken seed. M0-13 rule 1 is the same decision for the scene, and M0-16's
-    /// <c>RunTicker</c> applies the matching fallback for the character
-    /// (<c>pending.IsSet ? pending.CharacterId : catalog.Characters[0].Id</c>).
-    /// </remarks>
-    private static IRandom CreateRandom(IObjectResolver resolver)
+    private static RunLaunch Capture(IObjectResolver resolver)
     {
         var pending = resolver.Resolve<PendingRun>();
-
-        if (pending.IsSet)
+        var catalog = resolver.Resolve<ContentCatalog>();
+        if (pending.Request is RunLaunch request)
         {
-            var seeded = new SeededRandom(pending.Seed);
-
-            // **The restore happens here and nowhere else** (M2-14b rule 3). The seed selects
-            // which sequence each stream walks and the captured state says how far along it is, so
-            // a generator built from the snapshot's seed and then put back where it stood is a
-            // complete restore — and by the time RunSession.Start runs, the streams are already
-            // there. Core never learns that anything was rewound.
-            //
-            // The alternative was core applying it from RunConfig.Restore, which needs an
-            // IRandom.Reseed or a position setter reachable from every system holding a stream —
-            // precisely the door M2-13a rule 7 declined to open, and for the reason IRandomStream's
-            // own remarks give: a behaviour that could rewind the sequence it draws from produces
-            // a determinism bug that reads as a content bug for a week.
-            //
-            // Nothing is checked against the seed here, because nothing can be: every 64-bit value
-            // is a legal position, so a state captured under a different seed is indistinguishable
-            // from a legitimate one. The agreement is checked where both are visible and named —
-            // RunSession.Start, rule 4.
-            if (pending.Snapshot is RunSnapshot snapshot)
-            {
-                seeded.Restore(snapshot.Random);
-            }
-
-            return seeded;
+            request.ValidateContent(catalog);
+            pending.Validate(request);
+            return request;
         }
 
-        int fallbackSeed = Environment.TickCount;
+        // Direct Editor Play is the only path without a menu reservation.
+        int seed = Environment.TickCount;
+        Debug.LogWarning($"No pending run was set, so this run is seeded from Environment.TickCount ({seed}).");
+        return new RunLaunch(catalog.FirstStageMode().Id,
+            RunCharacter.Choose(pending, catalog, resolver.Resolve<ClassSelectRoster>()), seed, direct: true);
+    }
 
-        Debug.LogWarning(
-            "No pending run was set, so this run is seeded from Environment.TickCount " +
-            $"({fallbackSeed}) and cannot be replayed. This is the direct-Play path; a run " +
-            "started from the menu carries its own seed.");
-
-        return new SeededRandom(fallbackSeed);
+    private static IRandom CreateRandom(IObjectResolver resolver)
+    {
+        var launch = resolver.Resolve<RunLaunch>();
+        var random = new SeededRandom(launch.Seed);
+        if (launch.Snapshot is RunSnapshot stage)
+            random.Restore(stage.Random);
+        else if (launch.Arena is ArenaSnapshot arena)
+            random.Restore(arena.Plan.Random);
+        return random;
     }
 }

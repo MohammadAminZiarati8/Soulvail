@@ -84,7 +84,7 @@ public sealed class SaveWriter : IDisposable
     /// here, read by nobody, and leave the Menu offering the run it read at launch.
     /// </param>
     /// <exception cref="ArgumentNullException">Any dependency is null.</exception>
-    public SaveWriter(ISaveStore store, DomainEventHub hub, SavedRun saved)
+    public SaveWriter(ISaveStore store, DomainEventHub hub, SavedRun saved, RunLaunch launch = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
 
@@ -94,6 +94,9 @@ public sealed class SaveWriter : IDisposable
         }
 
         _saved = saved ?? throw new ArgumentNullException(nameof(saved));
+
+        if (launch?.IsArena == true)
+            return;
 
         _snapshotSubscription = hub.Subscribe<RunSnapshotTaken>(OnSnapshotTaken);
 

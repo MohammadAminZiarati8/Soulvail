@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using NUnit.Framework;
 using Soulvail.Core.Content;
 using Soulvail.Core.Ports;
+using Soulvail.Game.Adapters;
 using Soulvail.Game.Composition;
 using Soulvail.Game.Views;
 using Soulvail.Tests.PlayMode.Support;
@@ -63,6 +64,8 @@ public sealed class RunBodyTests
         ContentCatalog catalog = root.Resolve<ContentCatalog>();
         var chosen = new ContentId(classId);
 
+        var profile = root.Resolve<ProfileStore>();
+        Assert.That(profile.Update(p => p.WithUnlocked(new[] { chosen })).Result, Is.True);
         root.Resolve<PendingRun>().Set(catalog.Modes[0].Id, chosen, seed: 7);
 
         yield return LoadTheRun();

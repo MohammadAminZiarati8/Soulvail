@@ -1,167 +1,101 @@
 using System;
 using Soulvail.Core.Content;
+using Soulvail.Core.Progression;
 using Soulvail.Core.Save;
+using Soulvail.Game.Adapters;
 
 namespace Soulvail.Game.Composition;
 
-/// <summary>
-/// What the next run should be. The Menu writes it (M0-17), the Run scope reads it (M0-16) —
-/// the one piece of state that has to survive a scene load, so it lives in <c>BootScope</c> as
-/// a singleton. See AR §7.
-/// </summary>
-/// <remarks>
-/// <para>
-/// A mutable singleton in a project that bans global mutable state, and the difference is that
-/// this one is <em>owned</em>: it is registered in a scope, injected where it is needed, and
-/// nothing can reach it without declaring that it does. A static <c>NextRun</c> field would do
-/// the same job and be reachable from everywhere, which is exactly what ADR-0002 exists to
-/// prevent.
-/// </para>
-/// <para>
-/// Reading <see cref="ModeId"/>, <see cref="CharacterId"/> or <see cref="Seed"/> before
-/// <see cref="Set"/> throws
-/// rather than returning a default, because the two callers want opposite things from an unset
-/// run and neither is served by a zero. <c>RunInstaller</c> and <c>RunTicker</c> ask
-/// <see cref="IsSet"/> first and fall back deliberately (pressing Play directly in the Run
-/// scene); anything else reaching for the values without asking has lost track of whether a
-/// menu ran, and a silent <c>default(ContentId)</c> would surface a scene later as missing
-/// content.
-/// </para>
-/// <para>
-/// <see cref="Set"/> does not validate the id. A <c>default(ContentId)</c> arriving here means
-/// nobody chose a class, and <see cref="Soulvail.Core.Run.RunConfig"/> already owns that
-/// diagnostic by name (M0-09) — guarding here as well would give one mistake two error
-/// messages and two places to keep in step.
-/// </para>
-/// </remarks>
+/// <summary>One reservation across Menu and Test Start. The run scope retains the exact request.</summary>
 public sealed class PendingRun
 {
-    private ContentId _modeId;
-    private ContentId _characterId;
-    private int _seed;
-    private RunSnapshot? _snapshot;
+    private readonly ContentCatalog _catalog;
+    private readonly ProfileStore _profiles;
+    private readonly SavedRun _saved;
+    private readonly SavedArena _arena;
+    private Guid _lineage;
+    private long _campaignRevision;
 
-    /// <summary>Whether a run has been configured since the last <see cref="Clear"/>.</summary>
-    public bool IsSet { get; private set; }
+    // Detached stage fixtures have no boot lifetime or disk.
+    public PendingRun() { }
 
-    /// <summary>The mode the next run plays, e.g. <c>mode.descent</c>.</summary>
-    /// <exception cref="InvalidOperationException">No run is pending.</exception>
-    public ContentId ModeId
+    public PendingRun(ContentCatalog catalog, ProfileStore profiles, SavedRun saved, SavedArena arena)
     {
-        get
+        _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
+        _profiles = profiles ?? throw new ArgumentNullException(nameof(profiles));
+        _saved = saved ?? throw new ArgumentNullException(nameof(saved));
+        _arena = arena ?? throw new ArgumentNullException(nameof(arena));
+    }
+
+    internal RunLaunch Request { get; private set; }
+    public bool IsSet => Request != null;
+    private RunLaunch Required => Request ?? throw new InvalidOperationException("No run is pending.");
+    public ContentId ModeId => Required.ModeId;
+    public ContentId CharacterId => Required.CharacterId;
+    public int Seed => Required.Seed;
+    public RunSnapshot? Snapshot => Request?.Snapshot;
+    public ArenaSnapshot? Arena => Request?.Arena;
+
+    public RunLaunch Set(ContentId modeId, ContentId characterId, int seed) =>
+        Reserve(new RunLaunch(modeId, characterId, seed));
+
+    public RunLaunch Resume(in RunSnapshot snapshot) => Reserve(new RunLaunch(snapshot, false));
+
+    public RunLaunch Resume(in ArenaSnapshot snapshot) => Reserve(new RunLaunch(snapshot));
+
+    internal RunLaunch StartTest(in RunSnapshot snapshot) => Reserve(new RunLaunch(snapshot, true));
+
+    private RunLaunch Reserve(RunLaunch launch)
+    {
+        if (IsSet)
+            throw new InvalidOperationException("A launch is already pending.");
+
+        _lineage = _profiles?.Current.Arena.Lineage ?? Guid.Empty;
+        _campaignRevision = _saved?.Revision ?? 0;
+        Validate(launch);
+        return Request = launch;
+    }
+
+    internal void Validate(RunLaunch launch)
+    {
+        if (_catalog == null)
         {
-            ThrowIfNotSet(nameof(ModeId));
-            return _modeId;
+            if (launch.IsArena)
+                throw new NotSupportedException("Arena requires a boot profile and validated slot.");
+            return;
+        }
+
+        launch.ValidateContent(_catalog);
+        var profile = _profiles.Current;
+        if (!_profiles.IsReady || !launch.Direct && profile.Arena.Lineage != _lineage)
+            throw new InvalidOperationException("The launch needs the original initialized profile.");
+        RunCharacter.RequireOwned(_catalog, profile, launch.CharacterId);
+
+        if (launch.IsArena)
+        {
+            if (!_profiles.ArenaUnlocked || _profiles.IsDirty ||
+                !RunLaunch.CanUseArena(_catalog, profile, _arena) ||
+                _arena.IsPresent != launch.Arena.HasValue ||
+                _arena.IsPresent && !_arena.Value.Equals(launch.Arena.Value))
+                throw new InvalidOperationException("Arena launch conflicts with the acknowledged attempt.");
+        }
+        else if (_saved.Blocked || !launch.Direct && _saved.Revision != _campaignRevision ||
+            launch.Snapshot is RunSnapshot snapshot && !launch.TestStart &&
+            (!_saved.IsPresent || !_saved.Value.Equals(snapshot)))
+        {
+            throw new InvalidOperationException("The Campaign slot is unresolved or has changed.");
+        }
+        else if (!launch.Snapshot.HasValue && !PlaceUnlocks.IsUnlocked(launch.ModeId, profile, _catalog))
+        {
+            throw new InvalidOperationException("The selected place is locked.");
         }
     }
 
-    /// <summary>The class the next run plays.</summary>
-    /// <exception cref="InvalidOperationException">No run is pending.</exception>
-    public ContentId CharacterId
+    internal void Cancel(RunLaunch launch)
     {
-        get
-        {
-            ThrowIfNotSet(nameof(CharacterId));
-            return _characterId;
-        }
+        if (Request == launch)
+            Clear();
     }
 
-    /// <summary>The seed the next run's generator is built from.</summary>
-    /// <exception cref="InvalidOperationException">No run is pending.</exception>
-    public int Seed
-    {
-        get
-        {
-            ThrowIfNotSet(nameof(Seed));
-            return _seed;
-        }
-    }
-
-    /// <summary>
-    /// Records what the next run should be, replacing anything already pending.
-    /// </summary>
-    /// <remarks>
-    /// The parameters are in <c>RunConfig</c>'s order — mode, class, seed — because that is the
-    /// object this one is eventually copied into, and two orderings for the same three values is
-    /// an argument swap the compiler cannot see (both ids are <see cref="ContentId"/>).
-    /// </remarks>
-    public void Set(ContentId modeId, ContentId characterId, int seed)
-    {
-        _modeId = modeId;
-        _characterId = characterId;
-        _seed = seed;
-        _snapshot = null;
-        IsSet = true;
-    }
-
-    /// <summary>
-    /// The resume form: records that the next run continues <paramref name="snapshot"/>, replacing
-    /// anything already pending.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>It takes no ids and no seed, and that is the point.</b> Mode, class and seed all come off
-    /// the snapshot, so a resume cannot be handed a run whose three values disagree with the file
-    /// it claims to be continuing — the one mistake that would put the streams on the right
-    /// sequence at the wrong position. <c>RunSession.Start</c> checks the agreement anyway (M2-14b
-    /// rule 4), because the check costs a comparison and is the only thing standing between a
-    /// composition mistake and a run that silently deals itself the wrong stage.
-    /// </para>
-    /// <para>
-    /// <see cref="Set"/> clears <see cref="Snapshot"/> for the matching reason: a fresh run started
-    /// after a <c>Continue</c> was offered and declined must not inherit the resume that was on
-    /// screen a moment ago.
-    /// </para>
-    /// </remarks>
-    public void Resume(in RunSnapshot snapshot)
-    {
-        _modeId = snapshot.ModeId;
-        _characterId = snapshot.CharacterId;
-        _seed = snapshot.Seed;
-        _snapshot = snapshot;
-        IsSet = true;
-    }
-
-    /// <summary>
-    /// The run the next one continues, or <see langword="null"/> for a fresh run.
-    /// </summary>
-    /// <remarks>
-    /// Nullable rather than throwing like the three above, and the asymmetry is deliberate: an
-    /// unset mode id has no sensible answer, while "is this a resume" has exactly one for a run
-    /// that was never set, and it is the same as the answer for a fresh one. It is what
-    /// <c>RunTicker.Start</c> passes straight into <c>RunConfig.Restore</c>, on both paths, with
-    /// no branch.
-    /// </remarks>
-    public RunSnapshot? Snapshot => _snapshot;
-
-    /// <summary>
-    /// Forgets the pending run. Called once the run has started, so a second trip through the
-    /// Run scene cannot silently reuse the previous run's seed.
-    /// </summary>
-    /// <remarks>
-    /// <b>Its one caller is <c>RunTicker.Start</c>, immediately after <c>_session.Start</c>
-    /// returns</b> (M2-14b rule 9) — a promise this doc comment made at M0-12 and nothing kept
-    /// until then. That is the last read: <c>RunInstaller.CreateRandom</c> resolves this object
-    /// when <c>IRandom</c> is first built, which happens while <c>RunSession</c> is being
-    /// constructed and therefore before the ticker starts, so clearing here cannot pull a value
-    /// out from under anything. Clearing from the installer would.
-    /// </remarks>
-    public void Clear()
-    {
-        _modeId = default;
-        _characterId = default;
-        _seed = 0;
-        _snapshot = null;
-        IsSet = false;
-    }
-
-    private void ThrowIfNotSet(string member)
-    {
-        if (!IsSet)
-        {
-            throw new InvalidOperationException(
-                $"No run is pending, so {nameof(PendingRun)}.{member} has no value. " +
-                $"Check {nameof(IsSet)} first.");
-        }
-    }
+    public void Clear() => Request = null;
 }

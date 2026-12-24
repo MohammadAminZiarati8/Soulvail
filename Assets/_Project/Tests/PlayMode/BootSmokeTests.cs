@@ -309,7 +309,7 @@ public sealed class BootSmokeTests
     private static string SavePath(bool profile) => Path.Combine(Application.persistentDataPath,
         profile ? LocalJsonSaveStore.ProfileFileName : LocalJsonSaveStore.RunFileName);
 
-    private static IEnumerator RestartRoot()
+    internal static IEnumerator RestartRoot(ContentCatalog catalog = null)
     {
         RequireShelter();
         var previous = SceneManager.GetActiveScene();
@@ -317,7 +317,15 @@ public sealed class BootSmokeTests
         yield return SceneManager.UnloadSceneAsync(previous);
         Object.Destroy(LifetimeScope.Find<BootScope>().gameObject);
         yield return null;
-        VContainerSettings.Instance.GetOrCreateRootLifetimeScopeInstance();
+        using (LifetimeScope.Enqueue(builder =>
+        {
+            if (catalog == null)
+                return;
+            int slot = Enumerable.Range(0, builder.Count).First(i =>
+                builder[i].Build().ImplementationType == typeof(ContentCatalog));
+            builder[slot] = new ContainerBuilder().RegisterInstance(catalog);
+        }))
+            VContainerSettings.Instance.GetOrCreateRootLifetimeScopeInstance();
         yield return SceneManager.LoadSceneAsync(SceneLoader.Boot);
     }
 
@@ -794,7 +802,7 @@ public sealed class BootSmokeTests
             && (writer == null || !writer.IsWriting), "Menu readiness, Run disposal and the last checkpoint write");
     }
 
-    private static bool MenuReady() =>
+    internal static bool MenuReady() =>
         SceneManager.GetActiveScene().name == SceneLoader.Menu && Menu() is { } menu &&
         menu.SelectedCharacter.Value != null && menu.SelectedMode.Value != null;
 

@@ -4,6 +4,8 @@ using System.IO;
 using NUnit.Framework;
 using Soulvail.Core.Save;
 using Soulvail.Game.Adapters;
+using Soulvail.Game.Authoring;
+using Soulvail.Game.Composition;
 using UnityEditor;
 using UnityEngine.TestTools;
 
@@ -26,8 +28,10 @@ public sealed class ArenaReloadTests
             var sample = ArenaDiskTests.Snapshot(1);
             var progress = new ArenaProgress(sample.Stamp.Lineage, true,
                 new[] { new ArenaBest(sample.HeroId, sample.Totals.PreviousBest) }, sample.Stamp.AttemptId);
-            store.SaveProfile(PlayerProfile.Default.WithShards(505).WithArena(progress)).GetAwaiter().GetResult();
-            store.SaveRun(ArenaDiskTests.Campaign(catalog)).GetAwaiter().GetResult();
+            var stage = ArenaDiskTests.Campaign(catalog);
+            var owner = PlayerProfile.Default.WithUnlocked(new[] { stage.CharacterId }).WithShards(505);
+            store.SaveProfile(owner.WithArena(progress)).GetAwaiter().GetResult();
+            store.SaveRun(stage).GetAwaiter().GetResult();
             for (int i = 1; i <= 3; i++)
                 ArenaDiskTests.Save(store, ArenaDiskTests.Snapshot(i));
             foreach (string file in Directory.GetFiles(DirectoryFor(token)))
@@ -38,7 +42,32 @@ public sealed class ArenaReloadTests
 
         Assert.That(AppDomain.CurrentDomain.GetData(Key), Is.Null, "The original domain is still live.");
         string directory = DirectoryFor(SessionState.GetString(Key, ""));
-        var fresh = new LocalJsonSaveStore(directory, ArenaDiskTests.Catalog());
+        var reloaded = ArenaDiskTests.Catalog();
+        var fresh = new LocalJsonSaveStore(directory, reloaded);
+        var profiles = new ProfileStore(fresh);
+        var campaign = new SavedRun();
+        var mirror = new SavedArena();
+        var text = new TableLocalizer(AssetDatabase.LoadAssetAtPath<LocalizationTable>(
+            "Assets/_Project/Data/Localisation/English.asset"));
+        using var boot = new BootFlow(new ReloadLoader(), fresh, profiles, campaign, text, reloaded, mirror);
+        int rate = UnityEngine.Application.targetFrameRate;
+        float scale = UnityEngine.Time.timeScale;
+        try
+        {
+            boot.Start();
+            Assert.That(boot.CampaignReady, Is.True);
+            var pending = new PendingRun(reloaded, profiles, campaign, mirror);
+            pending.Resume(campaign.Value);
+            Assert.That(pending.Seed, Is.EqualTo(50508));
+            pending.Clear();
+            pending.Resume(mirror.Value);
+            Assert.That(pending.Seed, Is.EqualTo(-505));
+        }
+        finally
+        {
+            UnityEngine.Application.targetFrameRate = rate;
+            UnityEngine.Time.timeScale = scale;
+        }
         var profile = fresh.LoadProfile().Result.Value;
         Assert.That(profile.Shards, Is.EqualTo(505));
         Assert.That(fresh.LoadRun().Result.Value.Seed, Is.EqualTo(50508));
@@ -55,6 +84,11 @@ public sealed class ArenaReloadTests
             Assert.That(File.ReadAllBytes(path), Is.EqualTo(File.ReadAllBytes(path + ".expected")));
             TestContext.WriteLine($"{name} after domain reload {File.ReadAllText(path)}");
         }
+    }
+
+    private sealed class ReloadLoader : SceneLoader
+    {
+        public override string Active => Menu;
     }
 
     [TearDown]

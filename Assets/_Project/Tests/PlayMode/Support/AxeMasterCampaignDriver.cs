@@ -147,6 +147,7 @@ internal sealed class AxeMasterCampaignDriver
         var menu = InScene<MenuPresenter>();
         var random = new SeededRandom(seed).Capture();
         var snapshot = new TestStart(Catalog).At(menu.SelectedMode, menu.SelectedCharacter, seed, random, stage);
+        Saved.Set(snapshot);
         _boot.Resolve<PendingRun>().Resume(snapshot);
         var load = _boot.Resolve<SceneLoader>().LoadAsync(SceneLoader.Run);
         yield return Until(() => load.IsCompleted, "load seeded campaign");

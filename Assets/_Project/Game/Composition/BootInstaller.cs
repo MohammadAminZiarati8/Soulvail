@@ -308,7 +308,9 @@ public static class BootInstaller
 
         // Singleton, and deliberately not Scoped: the menu sets it in one scene and the run
         // scope reads it in the next, so it has to outlive both.
-        builder.Register<PendingRun>(Lifetime.Singleton);
+        builder.Register<SavedArena>(Lifetime.Singleton);
+        builder.Register(r => new PendingRun(r.Resolve<ContentCatalog>(), r.Resolve<ProfileStore>(),
+            r.Resolve<SavedRun>(), r.Resolve<SavedArena>()), Lifetime.Singleton);
 
         // Its sibling, and a different question (M2-14b rule 8): the run on disk, rather than what
         // the player chose. Singleton for a stronger reason than PendingRun's — BootFlow seeds it
@@ -335,7 +337,7 @@ public static class BootInstaller
         // its directory rather than reading it — which is the only reason it is testable at all
         // (M2-13b). Nothing on disk is touched until something saves.
         builder.Register<ISaveStore>(
-            _ => new LocalJsonSaveStore(Application.persistentDataPath), Lifetime.Singleton);
+            r => new LocalJsonSaveStore(Application.persistentDataPath, r.Resolve<ContentCatalog>()), Lifetime.Singleton);
 
         // The live profile, at the root and singleton, and the only writer of one (M3-09c rules 3
         // and 4). Here rather than in RunScope because a profile outlives a run by definition and

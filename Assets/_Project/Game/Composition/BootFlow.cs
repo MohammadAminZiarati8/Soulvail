@@ -10,13 +10,15 @@ using VContainer.Unity;
 
 namespace Soulvail.Game.Composition;
 
-/// <summary>One boot-lifetime barrier. Never publish half of a launch or reload over live edits.</summary>
+/// <summary>The profile is shared. Each launch waits only for its own slot.</summary>
 public sealed class BootFlow : IStartable, IDisposable
 {
     private readonly SceneLoader _loader;
     private readonly ISaveStore _store;
     private readonly ProfileStore _profiles;
     private readonly SavedRun _savedRun;
+    private readonly SavedArena _arena;
+    private int _attempt;
     private readonly TableLocalizer _localizer;
     private readonly ContentCatalog _catalog;
     private bool _started;
@@ -24,8 +26,9 @@ public sealed class BootFlow : IStartable, IDisposable
     private bool _leaving;
 
     public BootFlow(SceneLoader loader, ISaveStore store, ProfileStore profiles, SavedRun savedRun,
-        TableLocalizer localizer, ContentCatalog catalog)
+        TableLocalizer localizer, ContentCatalog catalog, SavedArena arena = null)
     {
+        _arena = arena ?? new SavedArena();
         _loader = loader ?? throw new ArgumentNullException(nameof(loader));
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _profiles = profiles ?? throw new ArgumentNullException(nameof(profiles));
@@ -34,9 +37,11 @@ public sealed class BootFlow : IStartable, IDisposable
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
     }
 
+    public bool CampaignReady => Ready && !_savedRun.Blocked;
     public bool Loading { get; private set; }
     public bool Ready { get; private set; }
     public SaveStatus ProfileStatus { get; private set; }
+    public SaveStatus ArenaStatus => _arena.Status;
     public SaveStatus RunStatus { get; private set; }
     public Task Attempt { get; private set; } = Task.CompletedTask;
     public event Action Changed;
@@ -64,30 +69,46 @@ public sealed class BootFlow : IStartable, IDisposable
         if (_disposed || !_started || Loading || Ready)
             return;
 
+        _savedRun.Block();
+        _arena.Apply(default);
         Loading = true;
-        Attempt = Load();
+        Attempt = Load(++_attempt);
         if (Loading)
             Changed?.Invoke();
     }
 
-    private async Task Load()
+    private async Task Load(int attempt)
     {
-        // Start both before awaiting either. Resume on Unity's context even for worker completions.
+        // Start all three reads before awaiting any of them.
         Task<SaveRead<PlayerProfile>> profileTask = Read(_store.LoadProfile);
         Task<SaveRead<RunSnapshot>> runTask = Read(_store.LoadRun);
+        var arenaTask = Read(_store.LoadArena);
         var profile = await profileTask;
-        var run = await runTask;
-        if (_disposed)
+        if (_disposed || attempt != _attempt)
             return;
 
         if (profile.HasValue && profile.Value.Version != PlayerProfile.CurrentVersion)
             profile = SaveRead<PlayerProfile>.Failed(SaveStatus.Invalid, "Unmigrated profile.");
+
+        ProfileStatus = profile.Status;
+        if (!profile.Resolved)
+            Debug.LogError($"Could not load the player profile ({profile.Status}) — {profile.Diagnostic}");
+
+        // Only a bound profile can have an eligible Arena save. Legacy initialization must
+        // still wait for the Campaign proof before committing the one-time upgrade.
+        var arena = LoadArena(arenaTask, profile, attempt);
+        var run = await runTask;
+        if (_disposed || attempt != _attempt)
+            return;
 
         if (run.HasValue)
         {
             try
             {
                 RunInstaller.ValidateCheckpoint(_catalog, run.Value);
+                if (profile.Resolved)
+                    RunCharacter.RequireOwned(_catalog, profile.HasValue ? profile.Value : PlayerProfile.Default,
+                        run.Value.CharacterId);
             }
             catch (Exception error)
             {
@@ -95,34 +116,69 @@ public sealed class BootFlow : IStartable, IDisposable
             }
         }
 
+        RunStatus = run.Status;
+        if (!run.Resolved)
+            Debug.LogError($"Could not load the run in progress ({run.Status}) — {run.Diagnostic}");
+
         if (profile.Resolved && run.Resolved)
         {
-            profile = await _profiles.Prepare(profile, run, _catalog);
-            if (_disposed)
-                return;
+            if (!Ready)
+            {
+                profile = await _profiles.Prepare(profile, run, _catalog);
+                if (_disposed || attempt != _attempt)
+                    return;
+                ProfileStatus = profile.Status;
+                if (!profile.Resolved)
+                    Debug.LogError($"Could not load the player profile ({profile.Status}) — {profile.Diagnostic}");
+            }
+            if (profile.Resolved)
+            {
+                _savedRun.Apply(run);
+                Publish(profile.Value);
+            }
         }
 
-        ProfileStatus = profile.Status;
-        RunStatus = run.Status;
         Loading = false;
-        if (!profile.Resolved || !run.Resolved)
-        {
-            if (!profile.Resolved)
-                Debug.LogError($"Could not load the player profile ({profile.Status}) — {profile.Diagnostic}");
-            if (!run.Resolved)
-                Debug.LogError($"Could not load the run in progress ({run.Status}) — {run.Diagnostic}");
-            Changed?.Invoke();
+        Changed?.Invoke();
+        await arena;
+    }
+
+    private async Task LoadArena(Task<SaveRead<ArenaSnapshot>> task, SaveRead<PlayerProfile> profile, int attempt)
+    {
+        var read = await task;
+        if (_disposed || attempt != _attempt)
             return;
+
+        if (read.HasValue)
+        {
+            try
+            {
+                read.Value.ValidateContent(_catalog);
+            }
+            catch (Exception error)
+            {
+                read = SaveRead<ArenaSnapshot>.Failed(SaveStatus.Invalid, error.Message);
+            }
         }
+        if (!read.Resolved)
+            Debug.LogWarning($"Could not load Arena ({read.Status}) — {read.Diagnostic}");
 
-        if (run.HasValue)
-            _savedRun.Set(run.Value);
-        else
-            _savedRun.Clear();
+        _arena.Apply(read);
+        if (!Ready && profile.HasValue && _catalog.TryGetMode(ArenaSnapshot.Mode, out var mode) &&
+            mode.Arena != null && RunLaunch.CanUseArena(_catalog, profile.Value, _arena))
+            Publish(profile.Value);
+        if (Ready || !Loading)
+            Changed?.Invoke();
+    }
 
-        if (profile.HasValue && !string.IsNullOrEmpty(profile.Value.Locale))
-            _localizer.SetLocale(profile.Value.Locale);
-        _profiles.Initialize(profile.Value);
+    private void Publish(PlayerProfile profile)
+    {
+        if (Ready)
+            return;
+
+        if (!string.IsNullOrEmpty(profile.Locale))
+            _localizer.SetLocale(profile.Locale);
+        _profiles.Initialize(profile);
         Ready = true;
         Changed?.Invoke();
         if (_loader.Active == SceneLoader.Boot)

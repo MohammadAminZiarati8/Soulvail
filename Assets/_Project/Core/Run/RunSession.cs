@@ -425,6 +425,9 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // question "does this build still ship that mode" comes before "do these two agree".
         if (config.Restore is RunSnapshot restore)
         {
+            if (restore.CharacterId != config.CharacterId)
+                throw new ArgumentException("The checkpoint belongs to a different hero.", nameof(config));
+
             if (restore.ModeId != config.ModeId)
             {
                 throw new ArgumentException(

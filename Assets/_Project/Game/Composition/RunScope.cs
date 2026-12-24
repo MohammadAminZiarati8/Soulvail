@@ -729,8 +729,7 @@ namespace Soulvail.Game.Composition
                 // ArenaPool must teleport the player before PetViews handles StageArrived.
                 ArenaPool arenas = resolver.Resolve<ArenaPool>();
                 ContentCatalog catalog = resolver.Resolve<ContentCatalog>();
-                ContentId characterId = RunCharacter.Choose(resolver.Resolve<PendingRun>(), catalog,
-                    resolver.Resolve<ClassSelectRoster>());
+                ContentId characterId = resolver.Resolve<RunLaunch>().CharacterId;
                 CharacterLook look = resolver.Resolve<CharacterLookBook>().For(characterId);
                 PetView prefab = look.Pet;
                 DomainEventHub hub = resolver.Resolve<DomainEventHub>();
@@ -1234,7 +1233,7 @@ namespace Soulvail.Game.Composition
 
             // Put cover on the ticker's constructor chain without growing its public signature:
             // BossViews is already required there, and both listeners must precede Start.
-            builder.RegisterEntryPoint<RunTicker>(Lifetime.Scoped)
+            builder.RegisterEntryPoint<RunTicker>(Lifetime.Scoped).AsSelf()
                 .WithParameter("bindingChains", resolver =>
                 {
                     if (_bindingChainPrefab == null)
@@ -1287,8 +1286,7 @@ namespace Soulvail.Game.Composition
         /// </summary>
         /// <remarks>
         /// <para>
-        /// <b>The class is <see cref="RunCharacter.Choose"/>'s</b>, the call <c>RunTicker.Start</c>
-        /// makes a moment later, so the body worn and the class started are one answer (rule 3). A
+        /// <see cref="RunLaunch"/> supplies the same class to the body, pet and ticker. A
         /// class whose look names no body wears <see cref="_defaultBody"/>.
         /// </para>
         /// <para>
@@ -1306,10 +1304,7 @@ namespace Soulvail.Game.Composition
         private void RaiseBody(IObjectResolver container)
         {
             var catalog = container.Resolve<ContentCatalog>();
-            ContentId characterId = RunCharacter.Choose(
-                container.Resolve<PendingRun>(),
-                catalog,
-                container.Resolve<ClassSelectRoster>());
+            ContentId characterId = container.Resolve<RunLaunch>().CharacterId;
 
             CharacterLook look = container.Resolve<CharacterLookBook>().For(characterId);
             GameObject prefab = look.Body;

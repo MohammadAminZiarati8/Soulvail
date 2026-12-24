@@ -186,6 +186,17 @@ public sealed class TestStartPanelTests
     }
 
     [Test]
+    public void ExistingReservationBlocksTestStartBeforeAnyProfileEdit()
+    {
+        Draw(PlayerProfile.Default.WithSelection(Ranger, Jungle));
+        _pending.Set(Jungle, Ranger, 17);
+        Invoke("Begin");
+        Assert.That(_loader.Loads, Is.Empty);
+        Assert.That(_pending.Seed, Is.EqualTo(17));
+        Assert.That(_profiles.Current.Arena.TestStartSeed, Is.Null);
+    }
+
+    [Test]
     public void DisabledPanel_DoesNotStart()
     {
         Draw(PlayerProfile.Default);

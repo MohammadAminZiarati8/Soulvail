@@ -34,10 +34,10 @@ with fully qualified names and output only through `result.Log`. Read
 [Traps §4](Docs/Traps.md#4-the-unity-mcp) before your first one: it lists what gets refused and the
 namespaces that shadow names.
 
-**Choose checks by risk**
+**Choose checks by impact**
 
-Use the task's acceptance criteria and the behavior that could break to choose checks.
-Explain the choice briefly. Keep any checks explicitly required by the task.
+Choose coverage using [Workflow §2](Docs/Workflow.md#2-verifying-in-the-editor) and briefly
+explain the selection. Start with the acceptance criteria, changed behavior and affected callers.
 
 - For documentation alone, review the diff and run `git diff --check`. Skip Unity.
 - For art or UI, verify import and compilation as applicable, inspect the result in Unity
@@ -45,9 +45,9 @@ Explain the choice briefly. Keep any checks explicitly required by the task.
 - For gameplay, run focused EditMode tests for the changed behavior and its callers.
   Add relevant PlayMode tests for scene wiring, timing and in-game behavior. Expand coverage
   across affected classes when shared systems change.
-- Run full EditMode and PlayMode suites when completing a major feature or making a high-risk
-  change such as a save migration or a broad change to shared combat logic. Expand testing
-  sooner if focused results suggest wider breakage.
+- For migrations, shared combat changes and milestones, include the relevant compatibility
+  and integration cases. Widen the selection when a dependency or failure points to broader
+  impact. Run a full suite if focused filters cannot reliably cover the affected mode.
 
 **Running the selected tests through MCP**
 
@@ -57,10 +57,11 @@ Explain the choice briefly. Keep any checks explicitly required by the task.
    If it is null, the Editor has not compiled your code yet. `GetConsoleLogs` shows why.
 3. `RunCommand` (a separate call, never in the same one as a refresh): create a `TestRunnerApi`, set
    `hideFlags = HideAndDontSave`, keep it in a `static` field, and `Execute` with
-   a `Filter` for the selected mode. Set `testNames` to fully qualified fixture or test names
-   for focused runs. Omit name filters for a full suite.
+   a `Filter` for the selected mode. Use `testNames` for fully qualified test names or
+   `groupNames` for fixture filters ([Traps §4](Docs/Traps.md#4-the-unity-mcp)).
 4. When the run finishes, read `%USERPROFILE%/AppData/LocalLow/Soulvail/Soulvail/TestResults.xml`
-   from the shell. Check that its `start-time` (UTC) is after your submit, then report the scope,
+   from the shell. Verify that its `start-time` (UTC) is after submission and that the intended
+   cases ran. A zero-match filter needs correction. Report the scope,
    `total/passed/failed/inconclusive` and the names of any failed `test-case`.
 
 **CLI: `%LOCALAPPDATA%/Unity/bin/unity.exe`.** `unity status` must show the project as `ready`.

@@ -18,9 +18,15 @@ See [CLAUDE.md](../CLAUDE.md) for project instructions and the [repository map](
 
 ## 2. Verifying in the Editor
 
+**Test selection.** The implementing agent chooses coverage based on the change and its risks. This policy supersedes blanket suite instructions in older plans.
+
+- Start with the acceptance criteria, changed behavior and affected callers. Filter EditMode for logic and PlayMode for scene wiring, timing and player journeys. Include relevant compatibility cases for shared systems. Documentation-only changes use §3 and skip Unity.
+- Expand coverage when a dependency or failure points beyond the initial selection. If the affected behavior cannot be isolated reliably, run the full suite for the affected mode. Run both only when the risk spans both. A migration or milestone alone does not trigger a full run.
+- After a fix, rerun failed cases and those affected by the fix. Reuse valid evidence for unchanged behavior on the same build. Record the reasoning for any broader run.
+
 **Open project.** Use the Unity Test Runner or Unity MCP. Keep one Editor per project. Check `unity status` for readiness. If the Editor stops responding, see [Traps §3](Traps.md#3-the-unfocused-editor). Do not use `unity command run_tests`, which can wedge the pipeline server.
 
-For MCP, follow [AGENTS.md](../AGENTS.md) and [Traps §4](Traps.md#4-the-unity-mcp). Refresh, verify compilation, then submit EditMode tests in a separate call. Check the XML start time against submission before reporting totals or failures.
+For MCP, follow [AGENTS.md](../AGENTS.md) and [Traps §4](Traps.md#4-the-unity-mcp). Refresh, verify compilation, then submit the selected tests in a separate call. Verify the XML start time against submission and confirm the expected cases ran.
 
 **Unlocked worktree.** Use [Tools/UnityChecks.cs](../Tools/UnityChecks.cs) with the pinned Editor. Examples from the [local review guide](../.amh/context/repo-map.md#local-review-build-and-tests) follow.
 
@@ -30,7 +36,7 @@ dotnet run --file Tools/UnityChecks.cs -- EditMode AxePairTests PackleaderPathTe
 dotnet run --file Tools/UnityChecks.cs -- PlayMode SaveShelterTests
 ```
 
-Record the suite or filter, totals, failures and checks that could not run. See the [release checklist](plan/ROADMAP.md) for gameplay and device verification.
+Record the filters or suites chosen, why they cover the change, totals, failures and checks that could not run. See the [release checklist](plan/ROADMAP.md) for gameplay and device verification.
 
 - **Never hand-roll a GC allocation probe** — `GC.GetAllocatedBytesForCurrentThread()` is inert on Unity's Mono. Use `AllocationAssert.None` (`Tests/Core/Support/`, [Traps §7](Traps.md)).
 

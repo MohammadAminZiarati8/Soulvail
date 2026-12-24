@@ -1,6 +1,6 @@
 # Arena implementation plan
 
-**24 December 2026 · main at `736febb9` plus AR05 · 5 of 42 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md) and [AR05](Arena-AR05-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
+**24 December 2026 · main at `736febb9` plus AR05 · 5 of 30 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md) and [AR05](Arena-AR05-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
 
 [Decisions](#decisions) · [Floor](#floor) · [Encounters](#encounters) · [Progression and economy](#progression-and-economy) · [Runtime](#runtime) · [Persistence](#persistence) · [Temporary UI](#temporary-ui) · [Execution](#execution) · [Tasks](#tasks) · [Verification matrix](#verification-matrix)
 
@@ -21,10 +21,10 @@ The current working copies of [Game Design sections 4.5–4.7](../GameDesign.md#
 | Gate | Recommendation and evidence for the owner | Stops |
 |---|---|---|
 | G0 · Plan | Owner approved AR01 through AR03 and authorized work through AR05. Wave-opening replay and access to later tasks remain separate decisions. Replaying a wave permits another attempt after interruption. A mid-fight restore would require a different save contract. | Stop before AR06 as requested |
-| G1 · First playable | After AR16, play a short run on all three heroes. Judge stopping and firing, route choice, break length and the first boss. Show the neutral greybox at phone scale. The owner will decide on a dedicated visual direction separately. | Opening experience review. Final art also requires explicit visual approval. |
-| G2 · Roster and fairness | After AR29, show two solo draws and the proposed pair, both kill orders and the worst warning overlap. Recommend allowing ordinary Sunscar enemies and selected non-final bosses before visiting that campaign. Keep both final reveals in Campaign. Review whether early spoilers and the pair feel right. | Shipping roster, pair frequency and final encounter tuning |
-| G3 · Playtest | After AR40, compare short and long runs, build timing, healing, dominant strategies, farm rates and restart time. Agree the desired pressure and provisional payout curve. Defer final economy prices until Relics can be measured. | Balance sign-off |
-| G4 · Acceptance | After AR42, inspect player journeys, device evidence and open limitations. Record the owner's acceptance separately from automation and from other 1.0 dependencies. | Claiming Arena complete |
+| G1 · First playable | After AR15–16, play a short run on all three heroes. Judge stopping and firing, route choice, break length and the first boss. Show the neutral greybox at phone scale. The owner will decide on a dedicated visual direction separately. | Opening experience review. Final art also requires explicit visual approval. |
+| G2 · Roster and fairness | After AR28–29, show two solo draws and the proposed pair, both kill orders and the worst warning overlap. Recommend allowing ordinary Sunscar enemies and selected non-final bosses before visiting that campaign. Keep both final reveals in Campaign. Review whether early spoilers and the pair feel right. | Shipping roster, pair frequency and final encounter tuning |
+| G3 · Playtest | After AR38–40, compare short and long runs, build timing, healing, dominant strategies, farm rates and restart time. Agree the desired pressure and provisional payout curve. Defer final economy prices until Relics can be measured. | Balance sign-off |
+| G4 · Acceptance | After AR41–42, inspect player journeys, device evidence and open limitations. Record the owner's acceptance separately from automation and from other 1.0 dependencies. | Claiming Arena complete |
 
 ## Floor
 
@@ -249,26 +249,30 @@ No new UI framework, permanent navigation replacement, elaborate animation, besp
 
 ## Execution
 
-Use the task checkboxes as the Arena ledger after G0. Keep IDs stable. **S** is a local change, **M** crosses a few collaborators, **L** touches lifecycle, persistence, combat timing or a broad verification surface. Complete dependency IDs first. Gates are reviews, not extra tasks. Each card's first line states the objective and dependencies. **Build** names expected systems and approach. **Pass** defines acceptance. **Tests** identifies required automated cases. **Editor** requires an Editor check and specifies the visual or gameplay review. **Risk** identifies the likely regression. Test names for new cases are proposals.
+**25 tasks remain, including 8 to the first playable review (G1).** Each checkbox is one task. A range such as AR07–08 combines the original IDs into one deliverable with one set of checks and one evidence entry. The 24 December review merged ten pairs and one group of three, preserving the original scope and review gates.
 
-| Phase | IDs | Demonstrable exit |
-|---|---|---|
-| 1 · Shared foundations | AR01–04 | Reproducible baseline, validated mode rules and a durable access flag |
-| 2 · Two slots and settlement | AR05–08 | Offline fixture can retain both runs and pay once through restart |
-| 3 · First playable | AR09–16 | Sheltered five-wave loop, rest, boss, defeat and finish, G1 |
-| 4 · Save compatibility | AR17–20 | Resume either run, including every hero and interrupted rests |
-| 5 · Encounter variety | AR21–25 | All seven regular types readable at phone scale |
-| 6 · Boss integration | AR26–29 | Random solos, support and a tested pair, G2 |
-| 7 · Environment and minimal UI | AR30–34 | Approved environment, ordinary entry, pause, results and retry |
-| 8 · Integration | AR35 | Complete offline campaign-to-Arena journeys |
-| 9 · Performance | AR36–37 | Allocation, pool, thermal and frame evidence |
-| 10 · Balance | AR38–40 | Repeatable pacing, difficulty and farming report, G3 |
-| 11 · Regression | AR41 | Full compatibility and failure rehearsal |
-| 12 · Final verification | AR42 | Release evidence and owner playtest, G4 |
+Complete dependencies in order. **M** crosses a few systems. **L** touches lifecycle, persistence, combat timing or a broad verification surface. Each task gives its objective, implementation, acceptance criteria, automated scenarios, Editor review and main risk. Names for new tests are proposals.
+
+| Phase | Tasks | IDs | Demonstrable exit |
+|---|---:|---|---|
+| 1 · Shared foundations | 4 | AR01, AR02, AR03, AR04 | Reproducible baseline, validated mode rules and a durable access flag |
+| 2 · Two slots and settlement | 3 | AR05, AR06, AR07–08 | Offline fixture can retain both runs and pay once through restart |
+| 3 · First playable | 6 | AR09, AR10–11, AR12, AR13, AR14, AR15–16 | Sheltered five-wave loop, rest, boss, defeat and finish, G1 |
+| 4 · Save compatibility | 3 | AR17, AR18, AR19–20 | Resume either run, including every hero and interrupted rests |
+| 5 · Encounter variety | 3 | AR21–22, AR23, AR24–25 | All seven regular types readable at phone scale |
+| 6 · Boss integration | 3 | AR26, AR27, AR28–29 | Random solos, support and a tested pair, G2 |
+| 7 · Environment and minimal UI | 3 | AR30, AR31–32, AR33–34 | Approved environment, ordinary entry, pause, results and retry |
+| 8 · Integration | 1 | AR35 | Complete offline campaign-to-Arena journeys |
+| 9 · Performance | 2 | AR36, AR37 | Allocation, pool, thermal and frame evidence |
+| 10 · Balance | 1 | AR38–40 | Repeatable pacing, difficulty and farming report, G3 |
+| 11 · Regression and final verification | 1 | AR41–42 | Candidate regression evidence and owner playtest, G4 |
+
+### Verification rules
 
 **Checks on every task.** Follow [Workflow](../Workflow.md#2-verifying-in-the-editor), [Traps](../Traps.md#4-the-unity-mcp) and [local verification](../../.amh/context/repo-map.md#local-review-build-and-tests). Use main only. Inspect status, recent commits and current instructions before changing named files. Preserve unrelated edits, Unity GUIDs, project settings and real saves. Do not start a later phase on the strength of old evidence. Record any material departure, affected requirement and resolution. No hosted CI or package changes.
 
-- Use Unity 6000.3.23f1. Refresh, verify compilation separately and inspect Console. Use the open Editor through Unity MCP and CLI as instructed, never the CLI test command. Batch only in an unlocked worktree. Run focused EditMode NUnit tests of changes and callers, PlayMode for scenes, timing or integration. Run **full EditMode and PlayMode** for migrations, high-risk shared save/combat changes, AR16, AR20, AR29, AR35, AR41 and AR42. Record fresh XML start UTC after submission, filters, total/passed/failed/inconclusive, skipped, failing names and differences from AR01. Never describe a blocked check as passed.
+- Choose coverage under [Workflow §2](../Workflow.md#2-verifying-in-the-editor). Start with the listed scenarios and affected callers. Reuse results for overlapping checks on the same build when they cover the same scenario. Expand for specific risks or failures. Use a full suite when the affected behavior cannot be reliably isolated and record why. Migrations and G1–G4 follow the same rule. AR01–03 record past runs.
+- For Unity work use 6000.3.23f1. Refresh, verify compilation separately and inspect Console. Use the open Editor through Unity MCP and CLI as instructed, never the CLI test command. Batch only in an unlocked worktree. Check fresh XML start UTC after submission and confirm the intended cases ran. Record filters or suites, rationale, total/passed/failed/inconclusive, skipped, failing names and differences from AR01 for matching cases. Never describe a blocked check as passed.
 - Use [SaveShelter](../../Assets/_Project/Tests/PlayMode/Support/SaveShelter.cs) extended for all save and staging files before any Arena disk test. Use isolated temporary storage for manual reviews too. Test Start normally writes real data. Confirm original hashes afterwards. Run `dotnet format whitespace --folder --verify-no-changes --include <files>` on touched C#, verify links and `git diff --check`. Check import errors, stale views, Console exceptions and layout in both landscape orientations for visible changes.
 - After each verified task add one evidence line under its card with revision, tests, results, saves, seed and device/captures as applicable, remaining risks and next ID. Update totals and gate status. Reopen a task if a later test invalidates it. Keep owner decisions distinct from measured results. Record baseline failures by name and outcome. Investigate every new failure and any existing failure affecting Arena.
 
@@ -318,7 +322,7 @@ Use the task checkboxes as the Arena ledger after G0. Keep IDs stable. **S** is 
 
   **Pass** Unlock survives defeat, Quit, restart and later purchases. Preserve unrelated settings, hero deeds and Campaign v8. Best stage 5 by itself never unlocks.
 
-  **Tests** Profile v1–5→6 fixtures, all copy helpers, new/legacy proof matrix, stage 4, killed before boss, mutual kill, rekill, later defeat, wrong mode, debug start and write retry. Full suites.
+  **Tests** EditMode profile v1–5→6 cases in SaveMigrationTests, SaveDtoTests and PlayerProfileTests, all copy helpers, new/legacy proof matrix, stage 4, killed before boss, mutual kill, rekill, later defeat, wrong mode, debug start and write retry. Cover affected ProfileStore and LocalJsonSaveStore writes. In PlayMode check the stage-5 kill, defeat, normal Campaign retirement and permanent unlock after restart.
 
   **Editor** Kill Old Croaker on a sheltered run, lose at 6, restart and inspect the saved flag and original progression. **Risk** Unlocking on arrival or losing a deed at teardown.
 
@@ -332,7 +336,7 @@ Use the task checkboxes as the Arena ledger after G0. Keep IDs stable. **S** is 
 
   **Pass** Round trips preserve an opening, rest, prepared start and terminal. Each clear touches only its own slot. Wrong payloads remain recoverable.
 
-  **Tests** Real temporary directory read/write/clear both orders, profile v6, run v1–8, Arena v1, unknown versions, malformed arrays, NaN, missing content, torn file, replacement races and full suites.
+  **Tests** Real temporary directory read/write/clear both orders, profile v6, run v1–8, Arena v1, unknown versions, malformed arrays, NaN, missing content, torn file and replacement races.
 
   **Editor** Inspect isolated JSON and reload both slot fixtures after domain reload. No art review. **Risk** Shared temp name or decoder destroys the wrong slot.
 
@@ -344,29 +348,19 @@ Use the task checkboxes as the Arena ledger after G0. Keep IDs stable. **S** is 
 
   **Pass** Campaign death clears only Campaign. Synthetic Arena events never clear Continue, mark a place or award discovery/class progress. No default hero substitution.
 
-  **Tests** ResumeFlowTests, SaveWriterTests, delayed boot order, double launch, empty/mixed slots, stale pending launch, wrong character, disposition matrix and full suites.
+  **Tests** ResumeFlowTests, SaveWriterTests, delayed boot order, double launch, empty/mixed slots, stale pending launch, wrong character and disposition matrix.
 
   **Editor** Alternate fixture launches through Boot/Menu/Run and verify the selected campaign and disk bytes. **Risk** Broad `PlayerDied` subscription retires the wrong run.
 
-- [ ] **AR07 · Compute objectives, records and earned Shards** · M · Depends on AR02, AR04. Supply a single authoritative result.
+- [ ] **AR07–08 · Score and settle each attempt once** · L · Depends on AR02, AR04, AR05, AR06. Keep records and payouts consistent across restarts.
 
-  **Build** Add `Core/Run/ArenaScore.cs`, `ArenaRewards.cs` and summary structs. Feed validated wave, kill and damage facts. Use separate reached/cleared, previous best, effective damage, total kills, boss subset, unpaused time, base and optional bonus.
+  **Build** Compute one summary in `Core/Run/ArenaScore.cs` and `ArenaRewards.cs` from validated wave, kill and damage facts. Distinguish reached from cleared, track the previous best, effective damage, all kills, boss kills, unpaused time, base pay and optional bonus. Feed that summary to a Core settlement reducer and boot-scoped `Game/Adapters/ArenaSaveWriter.cs` using `ProfileStore` and `BootFlow`. Guard prepared, bound, terminal, paid and retired transitions by identity and revision. Track eligibility separately from payment.
 
-  **Pass** Examples A–C reconcile. No partial clear, discovery or milestone award. Rates cap, total keeps growing. Ties never show a new best.
+  **Pass** Examples A–C reconcile. No partial clear, discovery or milestone award. Rates cap while totals keep growing. Ties leave records unchanged. A terminal attempt cannot resume or pay twice. Paid results survive a failed clear. Stale callbacks cannot retire Retry or overwrite newer profiles.
 
-  **Tests** Table-driven EditMode tests at every rate boundary, wave zero/one, repeated kill, same-frame deaths, assists, overkill, swapped boss order, tie, long run and overflow.
+  **Tests** Use table-driven EditMode cases for rate boundaries, waves zero and one, repeated kills, same-frame deaths, assists, overkill, swapped boss order, ties, long runs and overflow. Inject faults around each replace, lost acknowledgement, duplicate Finish, reentrant death, stale files, profile mismatch, busy disk, wallet bound and restart after payment.
 
-  **Editor** Run fixtures with recorded traces and inspect expected result fields. No view required. **Risk** Counting preview, cleanup or an entire pair twice.
-
-- [ ] **AR08 · Commit terminal results exactly once** · L · Depends on AR05–07. Guarantee restart-safe settlement.
-
-  **Build** Add a small Core settlement reducer and boot-scoped `Game/Adapters/ArenaSaveWriter.cs` using `ProfileStore` and `BootFlow`. Implement prepared, bound, terminal, paid and retired transitions, matching identity checks and revision guards. Record eligibility separately from payment.
-
-  **Pass** A terminal cannot resume or pay twice. A paid result survives a failed clear. A stale callback cannot delete Retry or overwrite a newer profile.
-
-  **Tests** Inject faults before and after each replace, lost acknowledgement, duplicate Finish, reentrant death, stale file, old profile mismatch, busy disk, wallet bound, restart after payment and full suites.
-
-  **Editor** Restart at each file transition using a disposable store. Compare wallet, record, slot hashes and recovery state. **Risk** Two files cannot be committed together. Recovery ordering is mandatory.
+  **Editor** Replay recorded traces in a disposable store. Restart at each file transition and compare summary fields, wallet, record, slot hashes and recovery state. **Risk** Counting a preview, cleanup or pair twice, or losing payment between the two file writes.
 
 ### Phase 3 — First playable
 
@@ -380,33 +374,23 @@ Use the task checkboxes as the Arena ledger after G0. Keep IDs stable. **S** is 
 
   **Editor** Traverse all edges and corners with each hero, pets, projectiles and movement skills. Capture plain landscape views for G1. **Risk** Art bounds and physical bounds differ.
 
-- [ ] **AR10 · Compose the opening block deterministically** · M · Depends on AR02. Produce replayable starter encounters.
+- [ ] **AR10–11 · Plan and signal safe opening waves** · L · Depends on AR02, AR09. Replay seeded attacks while giving players time to move.
 
-  **Build** Add `Core/Director/ArenaComposer.cs` and bounded `ArenaWavePlan` with stable ordinals, approved roster references, cost validation, history and safe fallback. Reuse shared threat calculations. Start with fixed test cards for waves 1–4 and a reserved fifth slot.
+  **Build** Add `Core/Director/ArenaComposer.cs` and bounded `ArenaWavePlan` with stable ordinals, approved roster references, cost validation, history and safe fallback. Reuse shared threat calculations. Start with fixed cards for waves 1–4 and reserve wave 5. In `Core/Director/ArenaSpawns.cs`, share `SpawnDirector` placement checks and extend `WorldSnapshot` and `SnapshotBuilder` as needed. Reserve arrivals, signal with `TelegraphRings`, revalidate before spawning through the existing pipeline and warn again on relocation.
 
-  **Pass** Same seed and stream state produce identical plans. Every block has safe entries, both places and a fifth-wave boss reservation.
+  **Pass** Identical seed and stream state yield identical plans. Every block includes both places, legal entries and a reserved boss slot. Arrivals are marked, reachable, separated and within cap. A blocked marker cannot stall the block. Delays retain each ordinal.
 
-  **Tests** Seed sweeps, budget edges, empty roster, invalid costs, impossible draws, history round trip, draw counts, Campaign composer parity and allocation tests.
+  **Tests** Seed sweeps, budget edges, empty roster, invalid costs, impossible draws, history round trip, draw counts, allocations and Campaign composer and director parity. Check just inside, at and outside distance limits, all pads blocked, changing hero position, warnings at frame boundaries, cap including summons, delayed release, pause and PlayMode marker-to-body alignment.
 
-  **Editor** Inspect ten fixed plans in the Test Runner against the real catalog. No art review. **Risk** Enumeration order or a retry loop shifts later draws.
+  **Editor** Inspect ten fixed plans against the real catalog in Test Runner. Sprint through markers and camp an edge with a Hound. Check visible warning time. **Risk** Retries can shift future draws. A player can cross the planned spawn point during a warning.
 
-- [ ] **AR11 · Warn and place each arrival safely** · L · Depends on AR09, AR10. Give time and space to react.
+- [ ] **AR12 · Drive Arena through the existing combat tick** · L · Depends on AR06, AR07–08, AR10–11. Run an endless in-place loop.
 
-  **Build** Add `Core/Director/ArenaSpawns.cs`, share relevant `SpawnDirector` placement checks, extend `WorldSnapshot` and `SnapshotBuilder` facts as needed. Reuse `TelegraphRings` and existing enemy spawn pipeline. Reserve, validate again and rewarn on relocation.
-
-  **Pass** No unmarked, unreachable, overlapping or over-cap arrival. Camping one marker cannot stall the block. Delays retain each ordinal.
-
-  **Tests** Distances just inside/at/outside, all pads blocked, changing hero position, warnings at frame boundaries, cap including summons, delayed release, pause and Campaign director parity. PlayMode marker-to-body alignment.
-
-  **Editor** Sprint through markers and camp an edge with a Hound. Inspect visible warning time. **Risk** Player crosses the originally safe position.
-
-- [ ] **AR12 · Drive Arena through the existing combat tick** · L · Depends on AR06, AR07, AR10, AR11. Run an endless in-place loop.
-
-  **Build** Add `Core/Run/ArenaFlow.cs`, branch `RunSession.Start/Tick/End` and expose state in `RunState`. Bind death facts and damage ownership in `EnemySystem`. Start one floor, advance required groups, stop at terminal and use the existing motor order. Use fixture boss outcomes until AR15.
+  **Build** Add `Core/Run/ArenaFlow.cs`, branch `RunSession.Start/Tick/End` and expose state in `RunState`. Bind death facts and damage ownership in `EnemySystem`. Start one floor, advance required groups, stop at terminal and use the existing motor order. Use fixture boss outcomes until AR15–16.
 
   **Pass** First four waves progress without a stage reload. Reached, cleared, kills and damage match events. Death never enters Campaign payout.
 
-  **Tests** RunSession traces for pending arrivals, last kill, mutual death, duplicate events, pause, teardown, discovery isolation, boot smoke, FrameOrderTests and full suites.
+  **Tests** RunSession traces for pending arrivals, last kill, mutual death, duplicate events, pause, teardown, discovery isolation, Arena boot and affected FrameOrderTests.
 
   **Editor** Play four mixed waves in the sheltered harness. Inspect one arrival and stable camera/motor. **Risk** Double director ticks or a stage-only guard disables skills.
 
@@ -416,7 +400,7 @@ Use the task checkboxes as the Arena ledger after G0. Keep IDs stable. **S** is 
 
   **Pass** Rests count down into the next fight. No stale damage, lost movement, ID reuse hit, free healing or cooldown reset.
 
-  **Tests** Repeated clear, cancelled projectile, zone, summon and warning, ID reuse, held input, pause nesting, pet down and revival, Flow, axe and shade continuity. Full suites.
+  **Tests** Repeated clear, cancelled projectile, zone, summon and warning, ID reuse, held input, pause nesting, pet down and revival, Flow, axe and shade continuity.
 
   **Editor** Cross five boundaries per hero while moving, casting and opening the tree. Watch trails and focus markers. **Risk** Stage cleanup silently resets hero resources.
 
@@ -430,35 +414,25 @@ Use the task checkboxes as the Arena ledger after G0. Keep IDs stable. **S** is 
 
   **Editor** Play to first path and inspect a capped fixture per hero. Review rank spending and HUD at max. **Risk** Campaign boss-fraction XP or legacy offers leak into Arena.
 
-- [ ] **AR15 · Fight the first solo and recover once** · M · Depends on AR13, AR14. Establish the fifth-wave rhythm.
+- [ ] **AR15–16 · Play through the first boss and into wave six** · L · Depends on AR07–08, AR09, AR13, AR14. Deliver the G1 five-wave loop.
 
-  **Build** Add `Core/Director/ArenaBossRules.cs` with a single initial Croaker candidate. Use `EnemySystem.SpawnBoss`, existing behaviour, phase cues and health APIs. Award boss kill separately from clear. Apply the longer rest and measured heal.
+  **Build** Start `Core/Director/ArenaBossRules.cs` with Croaker alone. Use `EnemySystem.SpawnBoss`, existing behaviour, phase cues and health APIs. Separate boss credit from clear and apply the longer rest and measured heal. Wire a sheltered driver under `Tests/PlayMode/Support` through `PendingRun` and `RunTicker` to the AR07–08 settlement. Use existing development controls for Finish and the wave readout. Keep public entry and Resume closed.
 
-  **Pass** Wave 5 always fights the actual boss. Clear proceeds directly into rest, then wave 6. No portal, duplicated heal, resurrection or Jungle unlock.
+  **Pass** Each hero can start at wave 1, pick a path, fight Croaker at 5 and continue through one heal and rest into wave 6, finish or lose. No portal, resurrection, duplicate healing or Jungle unlock. Verify the wallet and Campaign control. Use disposable attempts until AR19–20.
 
-  **Tests** First and repeated fifths, kill and death ties, partial/full HP, max-HP modifiers, no heal on interrupted fight and existing Croaker phase tests.
+  **Tests** First and repeated fifths, kill and death ties, partial/full HP, max-HP modifiers, no heal on interruption and existing Croaker phase cases. Run the five-wave PlayMode route with restart, Home, repeat launch, both terminal outcomes and pause/skill controls.
 
-  **Editor** Beat and lose to Croaker with each hero. Check walkable landings, HP deltas, phase cues and rest length. **Risk** Boss is accidentally treated as a completed place.
-
-- [ ] **AR16 · Demonstrate the five-wave loop** · M · Depends on AR08, AR09, AR15. Provide the G1 build.
-
-  **Build** Wire a sheltered PlayMode driver under `Tests/PlayMode/Support` through the normal `PendingRun` and `RunTicker` path. Bind terminal summaries to AR08. Expose a minimal development-only Finish command and wave readout through existing test controls. Do not expose unfinished public entry or promises of resume.
-
-  **Pass** Each hero can start at 1, pick a path, defeat a boss and continue, finish or lose. Wallet and Campaign control remain correct. Use disposable attempts until AR20.
-
-  **Tests** Five-wave PlayMode route, restart, Home, repeat launch, both terminal outcomes, pause/skill controls and full suites.
-
-  **Editor** Record a normal-speed run per hero, one early death, rest and fresh launch. Present floor and pacing evidence at G1. **Risk** A test-only path masks ordinary composition issues.
+  **Editor** Record a normal-speed run per hero. Beat and lose to Croaker on each hero, check walkable landings, HP deltas, phase cues and rest length, then demonstrate early death and fresh launch. Present floor and pacing evidence at G1. **Risk** A test shortcut can hide a wiring error or grant Campaign completion.
 
 ### Phase 4 — Save compatibility
 
-- [ ] **AR17 · Capture and restore a wave opening** · L · Depends on AR16. Restart a wave without redrawing it.
+- [ ] **AR17 · Capture and restore a wave opening** · L · Depends on AR15–16. Restart a wave without redrawing it.
 
   **Build** Factor reusable build capture from `Core/Save/RunRecorder.cs`. Add `ArenaRecorder` and restore in `RunSession`, `RunInstaller` and `ArenaSaveWriter`. Commit plan, history, clock, player pose, build, wallet delta and all RNG positions before first action. Never overwrite a just-loaded checkpoint on startup.
 
   **Pass** Restored and live openings compare equal. The next draw and following two waves match under fixed facts. Previously consumed RNG stays consumed.
 
-  **Tests** SeededRandomTests, save before any input, immediately after warning, repeated reopen, selected rank-zero path, manual skills, missing content, unsupported rules and full suites.
+  **Tests** SeededRandomTests, save before any input, immediately after warning, repeated reopen, selected rank-zero path, manual skills, missing content and unsupported rules.
 
   **Editor** Restart the Editor play session at waves 1, 4 and 5. Compare JSON, warning sectors, first arrivals and following draw. **Risk** Legacy opening capture shifts RNG or loses a choice.
 
@@ -472,49 +446,29 @@ Use the task checkboxes as the Arena ledger after G0. Keep IDs stable. **S** is 
 
   **Editor** Compare side-by-side captures and first inputs after restart for every hero and path. **Risk** Derived stats apply twice or a live timed effect becomes permanent.
 
-- [ ] **AR19 · Recover rests and protect partial boss credit** · L · Depends on AR08, AR17, AR18. Preserve earned progress under process loss.
+- [ ] **AR19–20 · Recover interrupted waves and protect both save slots** · L · Depends on AR07–08, AR17, AR18. Retain earned progress across interruptions and upgrades.
 
-  **Build** Wire `ArenaFlow` transition saves, boss ordinal journal, `RunPause`, lifecycle handling in `RunTicker` and ordered `ArenaSaveWriter` flush. Stop simulation on pending critical transitions. Provide retry on local error. Use two appointed test agents until AR28.
+  **Build** Wire `ArenaFlow` transition saves, boss ordinal journal, `RunPause`, `RunTicker` lifecycle and ordered `ArenaSaveWriter` flush. Stop simulation during critical transitions and offer retry on local error. Use two appointed test agents until AR28–29. Extend `Tests/Core/Save`, `Tests/Game/Adapters`, `Tests/Game/Composition/ResumeFlowTests.cs` and `Tests/PlayMode` with golden legacy fixtures and independent run journeys.
 
-  **Pass** Resume in rest sees one heal and one completed wave. Resume in combat restores the opening. Two separate first kills never stack. A committed terminal never resumes.
+  **Pass** Rest resumes with one heal and one clear. Combat resumes at the opening. Two separate first kills never stack. A committed terminal never resumes. Every supported fixture upgrades without data loss and healthy runs reopen offline. Changing hero, settings or build leaves inactive checkpoints untouched.
 
-  **Tests** Interrupt before/after each credit, opposite kill order, expiry, tier changes, background time, repeated pause, failed replace, low disk, Finish on countdown zero and repeated terminal events.
+  **Tests** Interrupt before and after each credit. Test opposite kill order, expiry, tier changes, background time, repeated pause, failed replace, low disk, Finish at countdown zero and repeated terminal events. Cover profile v1–6, run v1–8 and Arena v1, neither/one/both slots, wrong slot, corrupt and future formats, same and different heroes and repeated restore.
 
-  **Editor** Suspend during preview, rest, first boss kill and failed write. Check recovery messaging and amounts. **Risk** A stale opening beats a newer clear or enables farming.
-
-- [ ] **AR20 · Prove backward compatibility and slot independence** · M · Depends on AR19. Exit the save phase with a repeatable migration suite.
-
-  **Build** Extend `Tests/Core/Save`, `Tests/Game/Adapters`, `Tests/Game/Composition/ResumeFlowTests.cs` and `Tests/PlayMode` with golden legacy fixtures and independent run journeys.
-
-  **Pass** Every supported fixture upgrades without data loss. Changing selected hero, settings or current build cannot rewrite an inactive checkpoint. Healthy runs reopen offline.
-
-  **Tests** Full suites. Profile v1–6, run v1–8 and Arena v1, neither/one/both slots, wrong slot, corrupt and future formats, same and different heroes, repeated restore and replacement failure.
-
-  **Editor** Continue Jungle and Sunscar between Arena restarts with a different hero and path. Inspect inactive file hashes before allowing new writes. **Risk** Tests compare a file already overwritten by the restored scope.
+  **Editor** Suspend during preview, rest, first boss kill and failed write. Check recovery messaging and amounts. Continue Jungle and Sunscar between Arena restarts with a different hero and path. Compare inactive file hashes before allowing new writes. **Risk** A stale opening can replace a newer clear or enable farming. An early write can conceal a restore error.
 
 ### Phase 5 — Encounter variety
 
-- [ ] **AR21 · Fill the controlled encounter pool** · M · Depends on AR10, AR20. Vary encounters across both campaign rosters.
+- [ ] **AR21–22 · Mix both enemy rosters and introduce Elites** · M · Depends on AR10–11, AR19–20. Vary legal encounters and make priority targets recognizable.
 
-  **Build** Extend `ArenaRules`, `ArenaComposer`, `Data/Modes/Arena.asset` and content validation. Author bands, role caps, recency, finite splits, Horde and Ambush timings, scaling limits and fallback cards. Enable later types only with working handlers.
+  **Build** Extend `ArenaRules`, `ArenaComposer`, `Data/Modes/Arena.asset` and validation with bands, role caps, recency, finite splits, Horde and Ambush timings, scaling limits and fallback cards. Enable types only with working handlers. Add a per-spawn Elite flag to `EnemyAgent` and `EnemySystem` spawn facts. Check targeting, `PlayerCombat`, `HurlSystem` and Elite views. Require non-light eligibility, bound modifiers and reset on reuse. Preserve source assets.
 
-  **Pass** Both campaigns contribute to each four-wave block, opening teaching order holds and no group exceeds legal costs or count.
+  **Pass** Both campaigns contribute to each four-wave block. Preserve opening teaching order, legal costs and group counts. Elite threats have matching markers and target scores. Ordinary, summoned and Campaign versions retain original stats.
 
-  **Tests** At least 1,000 fixed seeds × 100 waves, cap parity, overflow-safe high wave fixtures, adversarial sparse pools, weight ranges and reproducible fallback logs.
+  **Tests** At least 1,000 fixed seeds × 100 waves, cap parity, overflow-safe high waves, adversarial sparse pools, weight ranges and reproducible fallback logs. Cover weighted cost, share per band, light/Elite exclusion, protected targets, priority, focus override, pooled reset and seed replay.
 
-  **Editor** Compare two ten-wave draws and the same draw twice. Inspect approach variety and prolonged cleanup. **Risk** Curated filters collapse into one repeated recipe.
+  **Editor** Compare two ten-wave draws and repeat one. Inspect approaches and slow cleanup. Identify Elites at phone scale with and without friendly effects. Compare time to defeat and escort pressure. **Risk** Filters can collapse variety. Reused enemies can inherit extra HP or invalid light interactions.
 
-- [ ] **AR22 · Deliver genuine Elite pressure** · M · Depends on AR21. Make special targets identifiable and mechanically distinct.
-
-  **Build** Add an effective per-spawn Elite flag to `EnemyAgent` and relevant `EnemySystem` spawn facts. Audit targeting, `PlayerCombat`, `HurlSystem` and existing Elite view consumers. Validate non-light eligibility. Apply bounded modifiers and clear them on reuse. Leave source assets unchanged.
-
-  **Pass** Elite waves contain valid marked threats. Target scoring agrees with the marker. Ordinary, summoned and Campaign versions retain original stats.
-
-  **Tests** Weighted cost, share per band, light/Elite exclusion, protected targets, priority, focus override, pooled reset and seed replay.
-
-  **Editor** Identify the Elite at phone scale with and without friendly effects. Compare time to defeat and escort pressure. **Risk** A pooled unit inherits bonus HP or invalid light interactions.
-
-- [ ] **AR23 · Implement Survival and Hunt** · M · Depends on AR13, AR14, AR21. Make time and priority targeting matter.
+- [ ] **AR23 · Implement Survival and Hunt** · M · Depends on AR13, AR14, AR21–22. Make time and priority targeting matter.
 
   **Build** Add objective state to `ArenaFlow`, `ArenaSpawns` and XP distribution. Track simulation time and required identities. Add a minimal existing marker binding for Hunt. Cancel pending arrivals and clear survivors silently.
 
@@ -524,29 +478,19 @@ Use the task checkboxes as the Arena ledger after G0. Keep IDs stable. **S** is 
 
   **Editor** Kite without kills, prioritize a marked target in a crowd, then pause and resume each objective. **Risk** Killing the wrong same-spec enemy completes Hunt.
 
-- [ ] **AR24 · Add one readable environmental hazard** · M · Depends on AR11, AR21. Create movement pressure with a legal response.
+- [ ] **AR24–25 · Show all seven objectives and make hazards avoidable** · M · Depends on AR10–11, AR21–22, AR23. Keep warnings legible at phone scale.
 
-  **Build** Add a bounded Arena hazard schedule in Core using existing impact and player damage handling. Extend `Game/Views` and `RunScope` with pooled warning and fade using existing primitives. Check routes against movement speed, bounds, simultaneous attacks and rest.
+  **Build** Schedule one bounded hazard in Core using existing impact and player damage handling. Check escape routes against speed, bounds, simultaneous attacks and rest before arming. Pool warning and fade in `Game/Views` and `RunScope`. Reuse `StageReadout`, `HudPresenter`, `ThreatArrows`, `TelegraphRings` and existing text controls for objective, count or timer, sector preview, directional melee/ranged shapes and Hunt marker. Update `English.asset` and `Pseudo.asset`.
 
-  **Pass** One signalled strike per impact, no invisible hits, repeated pulses, stale warnings or attacks after completion. Exclude unsafe schedules before arming.
+  **Pass** Each signalled impact strikes once. Reject unsafe schedules. No invisible hits, repeated pulses, stale warnings or attacks after completion. HUD follows relocation and cancellation while preserving attack tells, health and touch controls. No new screen or art dependency.
 
-  **Tests** Geometric edges, warning duration, protected frames, shields, simultaneous hazards, no reachable escape, pause, cleanup and repeated pooled reuse.
+  **Tests** Geometric edges, warning duration, protected frames, shields, simultaneous hazards, no reachable escape, pause, cleanup and repeated pooled reuse. Cover presenter binding and unbinding, timer rounding, edge projection, grouped warnings, localization key parity, safe areas and PlayMode cycling through every type.
 
-  **Editor** Walk out on all heroes with movement on cooldown at centre and corners. Inspect under axe and crescent trails. **Risk** Presentation disagrees with the damage footprint.
-
-- [ ] **AR25 · Make all seven regular objectives readable** · M · Depends on AR22–24. Expose decisions at phone scale.
-
-  **Build** Reuse `StageReadout`, `HudPresenter`, `ThreatArrows`, `TelegraphRings` and existing text controls. Bind objective, required count or timer, sector preview, directional melee/ranged shapes and Hunt marker. Update `English.asset` and `Pseudo.asset`.
-
-  **Pass** HUD follows the actual plan, including relocation and cancellation. Attack tells, health and touch controls take priority. No new screen or art dependency.
-
-  **Tests** Presenter binding and unbinding, timer rounding, edge projection, grouped warnings, localization key parity, safe areas and PlayMode cycling through every type.
-
-  **Editor** Review narrow and wide landscape, both orientations, muted audio and pseudo text. Identify every objective without reading a debug panel. **Risk** Too many arrows mask attacks or intercept input.
+  **Editor** Walk clear from the centre and corners on each hero with the movement skill on cooldown, including under axe and crescent trails. Identify every objective without debug text on narrow and wide landscape screens in both orientations, muted and with Pseudo. **Risk** Warnings can mask attacks, intercept input or disagree with the damage footprint.
 
 ### Phase 6 — Boss integration
 
-- [ ] **AR26 · Randomize compatible solo bosses and support** · L · Depends on AR15, AR25. Bring the second campaign into the boss draw.
+- [ ] **AR26 · Randomize compatible solo bosses and support** · L · Depends on AR15–16, AR24–25. Bring the second campaign into the boss draw.
 
   **Build** Extend `ArenaBossRules` and the mode pool. Validate Duneclaw in `DuneclawBehaviour` and `DuneclawView` with actual slab placement and native brood. Add bounded support after recovery. Keep incompatible scenery-dependent candidates excluded.
 
@@ -562,33 +506,23 @@ Use the task checkboxes as the Arena ledger after G0. Keep IDs stable. **S** is 
 
   **Pass** Retiring A cannot kill B's adds, remove B's warning, cancel B's phase or award cleanup XP. Surviving boss behaviour continues.
 
-  **Tests** Owner-scoped adds for two fixture bosses, owner reuse, same-frame deaths, support independence, silent retirement, full Campaign boss suites and full PlayMode.
+  **Tests** Owner-scoped adds for two fixture bosses, owner reuse, same-frame deaths, support independence, silent retirement, affected BossAddsDieTests and PlayMode checks for Campaign summon cleanup and the surviving fixture boss.
 
   **Editor** Defeat either owner first with live adds and verify surviving views, collisions and health. **Risk** Global cleanup writes false player kills.
 
-- [ ] **AR28 · Schedule and score Double Boss** · L · Depends on AR19, AR27. Deliver a fair simultaneous encounter.
+- [ ] **AR28–29 · Make Double Boss readable and score both kills** · L · Depends on AR19–20, AR27. Prove counterplay and both kill orders for G2.
 
-  **Build** Extend `ArenaBossRules` and `ArenaFlow` with reviewed unordered pairs, staggered major-attack permissions and distinct target ordinals. Add narrow pre-commit hooks in eligible behaviours. Bind real kills to the existing journal. No changes to already signalled attack timing.
+  **Build** Extend `ArenaBossRules` and `ArenaFlow` with reviewed unordered pairs, staggered major-attack permissions and distinct target ordinals. Check permission before eligible behaviours commit, preserving signalled attack timing. Bind actual kills to the journal. Connect two pooled `BossBarView` instances through `HudPresenter` and `HudLayout`. Route beat, phase, marker and death events by ID. Record verified combinations in the compatibility list.
 
-  **Pass** Two distinct bosses fight together. Both deaths are required. One kill pays once even on Finish. One clear and heal after two. No unsupported combination can enter the draw.
+  **Pass** Only supported, distinct pairs can enter the draw. Independent health, phase displays and warning priority remain correct after the first death. One kill pays once even on Finish. Both deaths yield one clear and one heal. Require at least one pair meeting movement and recovery criteria.
 
-  **Tests** Every ordered pair and rejection reason, phase races, budget exhaustion, re-entry after partial kill, support prohibition, same-tick deaths, single survivor, both kill orders and full suites.
+  **Tests** Every ordered pair and rejection reason, phase races, budget exhaustion, re-entry after partial kill, support prohibition, same-tick deaths, single survivor and both kill orders. Include PlayMode checks for reversed spawn order, simultaneous beats, first kill, stale event, ID reuse, rest cleanup, paired pause/resume and single-bar Campaign parity.
 
-  **Editor** Play forced pair seeds at 20 with every hero and movement unavailable. Inspect escape paths and time between commitments. **Risk** Staggering creates permanent attack starvation or unavoidable damage.
-
-- [ ] **AR29 · Verify pair presentation and counterplay** · M · Depends on AR28. Make both bosses readable and earn G2 review.
-
-  **Build** Bind two pooled `BossBarView` instances via `HudPresenter` and `HudLayout`. Route beat, phase, marker and death events by ID. Add paired PlayMode scenarios. Update the compatibility list with evidence.
-
-  **Pass** Two independent health and phase displays, correct survivor, readable warning priority and at least one pair passing movement and recovery criteria. Hold acceptance until a safe pair exists.
-
-  **Tests** Reversed spawn order, simultaneous beats, first kill, stale event, ID reuse, rest cleanup, paired pause/resume, single-bar Campaign parity and full suites.
-
-  **Editor** Capture both kill orders and worst overlap per hero. Review candidate pool, spoilers and the escape-route evidence with owner at G2. **Risk** A solo fallback hides a missing wave type.
+  **Editor** Force wave-20 pairs per hero with the movement skill unavailable. Capture both kill orders, worst overlap, escape paths and time between commitments. Review the pool, spoilers and counterplay with the owner at G2. **Risk** Staggering can prevent one boss from attacking or force damage. Solo fallback can hide a missing pair.
 
 ### Phase 7 — Environment and minimal UI
 
-- [ ] **AR30 · Build the dedicated Arena environment** · M · Depends on G1, AR29 and explicit owner approval of the visual direction. Give Arena its own silhouette.
+- [ ] **AR30 · Build the dedicated Arena environment** · M · Depends on G1, AR28–29 and explicit owner approval of the visual direction. Give Arena its own silhouette.
 
   **Build** Dress the AR09 prefab according to the approved visual direction. Keep all floor references stable. Recheck baked navigation, bounds, batch settings, lighting, perimeter and temporary slabs. Change no campaign assets.
 
@@ -598,55 +532,35 @@ Use the task checkboxes as the Arena ledger after G0. Keep IDs stable. **S** is 
 
   **Editor** Compare greybox and finished captures at four edges, the narrowest and widest supported landscape crops and maximum VFX. Review Frame Debugger. **Risk** Decorative shapes suggest interactable cover.
 
-- [ ] **AR31 · Expose entry, hero choice and records** · M · Depends on AR20, AR25, AR30. Make access discoverable without a menu rebuild.
+- [ ] **AR31–32 · Start, save, resume and finish from the game menus** · M · Depends on AR19–20, AR24–25, AR30. Keep both destinations and exit choices clear.
 
-  **Build** Extend `MenuPresenter` and existing `PlaceList` or its surrounding layout, hero controls and `Menu.unity` bindings. Show locked reason, owned selection, per-hero and overall best, saved hero, Resume and Campaign destination. Use paired localization tables.
+  **Build** Extend `MenuPresenter`, `PlaceList` or its layout, hero controls and `Menu.unity` bindings. Show locked reason, owned selection, per-hero and overall best, saved hero, Resume and Campaign destination. Use `PausePresenter`, `RunPause`, `SkillsPresenter`, tree controls and existing confirmations for Save & Home, confirmed Finish with amount and the boss-rest shortcut. Localize both tables, including statuses and recovery errors.
 
-  **Pass** Free repeat starts, no bypass by selecting a locked hero, no replacing a live attempt, Campaign Continue still visible and correct.
+  **Pass** Free repeat starts respect hero locks and preserve live attempts. Campaign Continue stays visible and correct. An ignored prompt allows auto-start. Confirmation freezes time and cancellation restores prior state. Save & Home preserves the attempt. Finish prevents revival and resume.
 
-  **Tests** Entry states before and after the kill, active/saved selection mismatch, best and ties, three heroes, rapid taps, Test Start filtering, Menu PlayMode navigation and Pseudo.
+  **Tests** Before and after unlock, active/saved selection mismatch, best and ties, three heroes, rapid taps, Test Start filtering, Menu PlayMode navigation and Pseudo. Cover nested screens, last countdown frame, input spam, focus loss, terminal races, failed save and Campaign Quit regression.
 
-  **Editor** Traverse Heroes, Places and Play with both slots present. Inspect a fresh install and upgraded profile. **Risk** Reusing place selection overwrites Campaign intent.
+  **Editor** Check fresh and upgraded profiles. Traverse Heroes, Places and Play with both slots present. Touch each exit while moving, during a warning and after a boss. Check focus, countdown and saved amount. **Risk** Menu selection can overwrite Campaign intent or closing a panel can settle an active run.
 
-- [ ] **AR32 · Separate resume, leaving and finishing** · M · Depends on AR19, AR31. Make voluntary outcomes unambiguous.
+- [ ] **AR33–34 · Show results, apply the optional bonus and retry safely** · L · Depends on AR07–08, AR31–32. Keep payments tied to the finished attempt.
 
-  **Build** Reuse `PausePresenter`, `RunPause`, `SkillsPresenter`, tree controls and the existing confirmation style. Add Save & Home, confirmed Finish with amount and the boss-rest shortcut. Localize all statuses and recovery errors.
+  **Build** Bind the summary to `RunEndPresenter` or a sibling using the existing panel. Restore paid results after interruption. Connect availability and verified completion to the presenter and AR07–08 reducer. Disable the production source until the separate monetization integration. Inject success, cancellation, unavailable and Supporter cases only in tests. Localize both tables including eligibility and paid states. Retire only the matching result and launch Retry through normal pending-run validation with a fresh seed.
 
-  **Pass** Ignoring the action auto-starts. Opening confirmation freezes time and cancelling restores the prior state. Save & Home preserves the attempt. Finish cannot revive or resume it.
+  **Pass** All fields match the recorded run and distinguish previous and new best. Allow one additional base amount, including beyond the rate cap. No fabricated entitlement, watch requirement for base pay, revive or network-dependent exit. Retry resets build, counters and wave while preserving wallet, unlocked heroes, both records and Campaign. Track live provider verification separately for launch.
 
-  **Tests** Nested screens, last countdown frame, input spam, focus loss, terminal races, failed save and Campaign Quit regression.
+  **Tests** Loss/Finish parity, incomplete pair, tie and improvement, long numbers, duplicate Home/Retry, stale callback, fresh seed and failed scene load. Cover duplicate or late completion, different attempt ID, absent or confirmed entitlement, offline, cancellation, crash before/after bonus write and paid receipt replay.
 
-  **Editor** Touch each route while moving, during a warning and after a boss. Inspect returned focus, exact countdown and saved amount. **Risk** A UI close accidentally settles the run.
-
-- [ ] **AR33 · Show results and retry safely** · M · Depends on AR08, AR32. Close the ordinary player loop.
-
-  **Build** Bind Arena summary to `RunEndPresenter` or a small sibling using the same panel and text. Restore paid results after interruption. Retry launches through normal pending-run validation with a fresh seed. Retire only the matching result. Localize paired tables.
-
-  **Pass** All result fields match the recorded run. Previous best and new best are clear. Retry resets build, counters and wave while preserving wallet, unlocked heroes, both records and Campaign.
-
-  **Tests** Loss/Finish parity, incomplete pair, tie and improvement, long numbers, duplicate Home/Retry, stale callback, fresh seed and failed scene load.
-
-  **Editor** Compare result screenshots to the score trace and wallet, then repeat Retry/Home ten times. **Risk** Old receipts or listeners leak into the new run.
-
-- [ ] **AR34 · Support one optional results double** · S · Depends on AR33. Honor the approved offer without external dependencies.
-
-  **Build** Wire an availability and verified-completion input to `RunEndPresenter` and the AR08 reducer. Use a disabled production source until the separate monetization integration exists. Inject successful, cancelled, unavailable and Supporter cases in tests only. Add localized eligibility and paid states.
-
-  **Pass** Exactly one additional base amount, including beyond the rate cap. No fabricated entitlement, watch requirement for base pay, revive or network-dependent exit. Record live provider verification as a separate launch dependency.
-
-  **Tests** Duplicate or late completion, different attempt ID, no entitlement, confirmed entitlement, offline, cancellation, crash before/after bonus write and paid receipt replay.
-
-  **Editor** Inspect enabled, unavailable and claimed states using isolated test doubles. Confirm offline Retry/Home. **Risk** An early UI callback pays twice or grants a free production reward.
+  **Editor** Compare screenshots to the score trace and wallet. Inspect enabled, unavailable and claimed states with isolated test doubles. Repeat Retry/Home ten times, including offline. **Risk** Late callbacks, receipts or listeners can leak into Retry, duplicate payment or grant a free production reward.
 
 ### Phase 8 — Integration
 
-- [ ] **AR35 · Exercise the public offline loop** · L · Depends on AR29–34. Prove real player journeys outside the development harness.
+- [ ] **AR35 · Exercise the public offline loop** · L · Depends on AR28–29, AR30, AR31–32, AR33–34. Prove real player journeys outside the development harness.
 
-  **Build** Extend `Tests/PlayMode` with an Arena driver using existing Boot and campaign support. Cover navigation, all objectives, pause, real checkpoint files and retries. Remove temporary AR16 presentation hooks that duplicate the ordinary route. Keep isolated test drivers.
+  **Build** Extend `Tests/PlayMode` with an Arena driver using existing Boot and campaign support. Cover navigation, all objectives, pause, real checkpoint files and retries. Remove temporary AR15–16 presentation hooks that duplicate the ordinary route. Keep isolated test drivers.
 
   **Pass** Each hero completes the core route offline. No Campaign cross-pay, stuck input, duplicated scene objects, progress loss or dependency on Test Start.
 
-  **Tests** Full suites plus boot → Jungle kill → Arena → Home → Campaign Continue → Arena Resume → Finish → Retry → death → Home. Repeat with Sunscar and alternate heroes. Exercise all seven paths and all nine waves using controlled seeds.
+  **Tests** PlayMode route from Boot → Jungle kill → Arena → Home → Campaign Continue → Arena Resume → Finish → Retry → death → Home. Repeat with Sunscar and alternate heroes. Exercise all seven paths and all nine waves using controlled seeds.
 
   **Editor** Repeat the public route from cold start without shortcuts. Inspect event order, HUD, results, locale switching and active-file hashes. **Risk** Fixture-only success conceals missing serialized references.
 
@@ -658,7 +572,7 @@ Use the task checkboxes as the Arena ledger after G0. Keep IDs stable. **S** is 
 
   **Pass** Allocation and pool targets in the [performance envelope](#performance-envelope) hold for dense waves, phase shifts, cancellation and repeated scene disposals. No hidden attack indicators.
 
-  **Tests** AllocationAssert fixtures for every hot path, 100-wave simulation, capacity saturation, 20 retries, listener counts, released timers, long-run ID and float-time precision probes. Full suites for shared changes.
+  **Tests** AllocationAssert fixtures for each affected hot path, 100-wave simulation, capacity saturation, 20 retries, listener counts, released timers, long-run ID and float-time precision probes. For shared pool changes, check the affected Campaign consumers for stale or leaked objects.
 
   **Editor** Inspect Profiler allocation call stacks and compare memory snapshots after warmup and repeated Retry. Review the worst visible crowd. **Risk** Pool starvation changes difficulty or a large fixed pool exhausts mobile memory.
 
@@ -674,59 +588,27 @@ Use the task checkboxes as the Arena ledger after G0. Keep IDs stable. **S** is 
 
 ### Phase 10 — Balance
 
-- [ ] **AR38 · Tune the first ten minutes** · M · Depends on AR37, G1. Validate build tempo and recovery.
+- [ ] **AR38–40 · Tune pacing, late pressure and Shard earnings together** · L · Depends on AR37, G1, G2. Use matched playtests to propose rates and balance at G3.
 
-  **Build** Tune only Arena mode values, wave cards and XP profile. Capture fixed-seed timelines and controlled playtest results in `Docs/plan`. Compare a banked tree, normal purchases and a deliberately weak build. Keep the approved progression gates fixed.
+  **Build** Capture fixed-seed timelines and controlled playtests in `Docs/plan`. Compare banked points, normal purchases and a deliberately weak build. Tune opening XP and recovery first, then composition, costs, support, pair timing and warning geometry. Record problem seeds and replays. Use the resulting runs to compare rates and caps, counting deaths, missed clears, restart and tree time, with base pay and eligible doubling reported separately. Limit tuning to Arena data, `ArenaRules`, cards and XP profile. Preserve gates, unlimited entry, shared enemies, heroes, Campaign rewards, shop and permanent progression.
 
-  **Pass** Meet opening targets below or document measured exceptions for G3. A short attempt can reach a boss and leave with real earnings. At cap a full build remains playable.
+  **Pass** Meet the opening targets below or document measured exceptions for G3. Short attempts can reach a boss and earn Shards. At cap, meet late targets with a playable pair and meaningful decisions, without mandatory double dodges, endless healer stalls, trivial orbits or repeated HP walls. Compare farming targets with confidence limits, sample sizes, viable run lengths, class outliers and proposed revisions.
 
-  **Tests** Regenerate XP and timing sheets for identical seeds. Recheck clear, Hunt and Survival equivalence, health rounding and cap. Compare original Campaign XP and health controls.
+  **Tests** Regenerate XP and timing sheets for identical seeds. Recheck clear, Hunt and Survival equivalence, health rounding and cap, Campaign XP and health controls. Repeat 100,000 generated waves with high-depth math, deterministic replay, hard caps, stationary/orbit/priority comparisons and escape routes at maximum overlap. Recompute earnings at every boundary, example runs, high depths, one boss of two, overtime/restart, bonus, interruption loops and deliberate finishes.
 
-  **Editor** Play naturally on all heroes with empty Relic slots. Inspect time spent in the tree, recovery impact and whether early mistakes are survivable. **Risk** Automated perfect aim overstates real pacing.
+  **Editor** Play naturally on all heroes with empty Relic slots. Inspect time in the tree, recovery and early mistakes. Compare the same late seeds across seven builds, including slow movement, Ranger firing windows and a crowded pair. Review each unavoidable hit report. Stop at 5, 10 and 15 and chase a record. Verify totals against disk and results. **Risk** Perfect aim, a single build or omitted failures and restart time can distort both difficulty and farming estimates.
 
-- [ ] **AR39 · Test late pressure and fairness** · L · Depends on AR38, G2. Keep improvement meaningful after the build caps.
+### Phase 11 — Regression and final verification
 
-  **Build** Tune Arena composition, costs, support, pair timing and warning geometry in `ArenaRules` and authored card data. Keep gates, shared enemy stats, hero balance and unlimited entry intact. Record problematic seeds and replays.
+- [ ] **AR41–42 · Verify the release candidate and prepare the G4 playtest** · L · Depends on AR38–40, G3. Use one candidate for regression checks and acceptance evidence.
 
-  **Pass** Late targets below met, including a playable pair. Increasing pressure comes from decisions. No mandatory double dodge, endless healer stall, trivial orbit or repeated HP wall.
+  **Build** Replay the Arena matrix below on final content. Extend fixtures under `Tests/Core`, `Tests/Game` and `Tests/PlayMode` for discovered failures. Record before/after hashes, case names, fixes and retests. Consolidate revision, configuration, seed list, device evidence, counts, captures, approved values, known limits and external launch dependencies in `Docs/plan/Arena-Implementation.md` and the final verification notes. Update affected invariant and save documentation to match the implemented contracts.
 
-  **Tests** Repeat 100,000 generated waves, high-depth math, deterministic replay, hard-cap assertions, scripted stationary/orbit/priority comparisons and route checks at maximum overlap.
+  **Pass** No unexplained regression, data loss, wrong-slot clear, duplicate settlement, softlock, unsafe approved combination or change to hero unlocks. Resolve baseline failures on required paths. Link every matrix row to current evidence. Open checks block their corresponding sign-off. Track local Arena, owner approval, live optional rewards and cloud readiness separately.
 
-  **Editor** Compare identical late seeds across the seven builds and observe slow-hero movement, Ranger firing windows and a crowded pair. Review each unavoidable hit report. **Risk** Balance assumes one specialization or an unbuilt progression system.
+  **Tests** Use AR19–20 fixtures for upgrade, stale terminal and bonus receipts, future versions, power-loss windows and concurrent mutations. Check progression and saves at both campaigns’ boss gates and final victory, hidden Descent entry and restore across all paths. After corrections rerun affected cases and relevant steps of the AR35 offline route. Check C# formatting, links, clean task diff, original save integrity and no unapproved asset or settings changes.
 
-- [ ] **AR40 · Measure farming incentives and propose final test rates** · M · Depends on AR38, AR39. Reward deeper play without making early attempts pointless.
-
-  **Build** Compare the rate table to observed runs including death, missed clears, restart, tree time and bonus eligibility. Tune Arena rates and caps in data only. Preserve Campaign rewards. Record base and optional-double results separately.
-
-  **Pass** Measure the farm targets below. Present confidence limits, sample sizes, viable run lengths, class outliers and proposed revisions at G3. Keep shop and permanent progression outside this work.
-
-  **Tests** Recompute exact earnings at every boundary, example runs, high depths, one boss of two, overtime/restart, bonus, interruption loops and attempts ended deliberately.
-
-  **Editor** Run stop-at-5, stop-at-10, stop-at-15 and record-chase routes. Verify totals against disk and the in-game result screen. **Risk** Ignoring failures and restart overhead rewards repetitive easy resets.
-
-### Phase 11 — Regression
-
-- [ ] **AR41 · Rehearse release migration and regressions** · L · Depends on AR40, G3. Verify the integrated build against the baseline.
-
-  **Build** Extend fixtures under `Tests/Core`, `Tests/Game` and `Tests/PlayMode` for discovered failures. Replay the matrix below against final content. Record before/after hashes, case names, fixes and retests.
-
-  **Pass** No unexplained regression, data loss, wrong-slot clear, duplicate settlement, softlock, unsafe approved combination or change to hero unlocks. Resolve any baseline failure on a required path before sign-off.
-
-  **Tests** Full suites. Repeat AR20 with upgrade, stale terminal and bonus receipts, future versions, power-loss windows, concurrent mutations, campaign boss gates, final victory, both campaigns, hidden Descent and all paths.
-
-  **Editor** Cold boot legacy and current fixtures. Inspect both saves after each scene, campaign stage 5 and 30, pause, fresh attempts and public retry. **Risk** A late content change invalidates a stored plan or prior compatibility evidence.
-
-### Phase 12 — Final verification
-
-- [ ] **AR42 · Deliver the reviewed Arena candidate** · M · Depends on AR41. Produce reproducible acceptance evidence for G4.
-
-  **Build** Consolidate `Docs/plan/Arena-Implementation.md` and final verification notes with revision, configuration, seed list, device evidence, test counts, captures, approved values, known limits and external launch dependencies. Update relevant invariant and save documentation for actual landed contracts. No unrelated work.
-
-  **Pass** Every matrix row links to current evidence. All required checks pass or are explicitly open and block the corresponding sign-off. Separate local Arena, owner approval, real optional reward integration and cloud readiness.
-
-  **Tests** Repeat full suites on the candidate and public offline smoke after any correction. Check C# formatting, links, clean task diff, original save integrity and no unapproved asset or settings changes.
-
-  **Editor** Review a natural five-minute run, a resumed late pair and one loss-to-Retry per hero. Corroborate on Android. Provide a concise owner playtest route and record G4 separately. **Risk** Claiming device, provider or owner acceptance from test doubles.
+  **Editor** Cold boot legacy and current fixtures. Inspect both saves after each scene, stages 5 and 30, pause, fresh attempts and public Retry. Review a natural five-minute run, a resumed late pair and one loss-to-Retry per hero. Corroborate on Android. Provide a concise owner playtest route and record G4 separately. **Risk** Late content changes can invalidate saved plans. Test doubles cannot establish device, provider or owner acceptance.
 
 ## Verification matrix
 
@@ -749,20 +631,20 @@ The values here are hypotheses. Establish baseline on at least 12 paired seeds p
 
 | Requirement | Task owners | Proof to retain |
 |---|---|---|
-| Free unlimited access after first Jungle boss, including later loss | AR04, AR31, AR35 | Before kill, immediately after, restart after defeat, repeat start with zero wallet, legacy proof and no false unlock |
+| Free unlimited access after first Jungle boss, including later loss | AR04, AR31–32, AR35 | Before kill, immediately after, restart after defeat, repeat start with zero wallet, legacy proof and no false unlock |
 | Every owned hero and existing specialization | AR14, AR18, AR35 | Ranger — Marksman, Skirmisher, Echo Archer. Beastmaster — Packleader, Axe Master, Soul Bond. Dervish — Bladedancer. Base, selected without ranks, full tree, touch, Auto/Manual and restore for each supported path |
-| Campaign independence and hidden legacy content | AR02, AR06, AR20, AR41 | Both places, same/different hero builds, unchanged inactive checkpoint and campaign deeds, independent retirement, legacy Descent parity |
+| Campaign independence and hidden legacy content | AR02, AR06, AR19–20, AR41–42 | Both places, same/different hero builds, unchanged inactive checkpoint and campaign deeds, independent retirement, legacy Descent parity |
 | Fixed arena, collision, camera and identity | AR09, AR30, AR37 | Four sides, path grid, actual movement skills, pets, cover-free centre, slabs, scene reuse and device captures |
-| Controlled endless mixed draws, post-cap challenge | AR10, AR12, AR21, AR39 | 1,000 seeds × 100 waves, budgets, exclusions, cap, first teaching, advancing difficulty and replay trace |
-| Normal, Horde, Ambush, Elite | AR11, AR21, AR22, AR25 | Counted groups, flank timing, visible variants, no early clear or pooled contamination |
-| Survival, Hunt, Hazard | AR23–25 | Time expiry, designated targets, impact footprints, pauses, pending cancellation and safety checks |
-| Boss and Double Boss, compatibility and support | AR15, AR26–29 | Every fifth, two solo options, one qualifying pair, native mechanics, independent cues, kill order and first-kill retention |
-| Direction hints, position fairness, automatic rest and healing | AR11, AR13, AR15, AR25, AR38 | Exact warnings, relocation, rest durations, one bounded heal, no full reset, idle countdown |
-| Faster levelling and fixed build cap | AR14, AR18, AR38 | XP totals, specialization available at 11, banked points, 30/29 plateau and no repeatable awards |
-| Voluntary finish, defeat, no revive, rate caps and multiplier | AR07, AR08, AR19, AR32–34, AR40 | Matched outcomes, zero partial wave, duplicate callbacks, paid once, full optional bonus, no revive action, live monetization dependency recorded |
-| Individual/overall best, results, retry, lightweight UI | AR07, AR25, AR29, AR31–35 | Reached versus preview, every result field, ties, different heroes, clean new seed, localization and safe-area evidence |
-| Pause, offline resume, save compatibility and interruption | AR03–08, AR17–20, AR41 | Migration fixtures, restore equivalence, lost acknowledgements, corrupt slot isolation, crash windows, anti-farming and regular offline launches |
-| Mobile, pools and final regression | AR01, AR36, AR37, AR41, AR42 | Baseline deltas, no hot allocations, cap invariance, on-device performance and final evidence index |
-| Cloud independence and deferred systems | AR05, AR08, AR34, AR35, AR42 | No provider or paid service dependency. Offline starts and results work. Future sync, live optional double and Relic-loadout checks have explicit separate owners at release planning. |
+| Controlled endless mixed draws, post-cap challenge | AR10–11, AR12, AR21–22, AR38–40 | 1,000 seeds × 100 waves, budgets, exclusions, cap, first teaching, advancing difficulty and replay trace |
+| Normal, Horde, Ambush, Elite | AR10–11, AR21–22, AR24–25 | Counted groups, flank timing, visible variants, no early clear or pooled contamination |
+| Survival, Hunt, Hazard | AR23, AR24–25 | Time expiry, designated targets, impact footprints, pauses, pending cancellation and safety checks |
+| Boss and Double Boss, compatibility and support | AR15–16, AR26, AR27, AR28–29 | Every fifth, two solo options, one qualifying pair, native mechanics, independent cues, kill order and first-kill retention |
+| Direction hints, position fairness, automatic rest and healing | AR10–11, AR13, AR15–16, AR24–25, AR38–40 | Exact warnings, relocation, rest durations, one bounded heal, no full reset, idle countdown |
+| Faster levelling and fixed build cap | AR14, AR18, AR38–40 | XP totals, specialization available at 11, banked points, 30/29 plateau and no repeatable awards |
+| Voluntary finish, defeat, no revive, rate caps and multiplier | AR07–08, AR19–20, AR31–32, AR33–34, AR38–40 | Matched outcomes, zero partial wave, duplicate callbacks, paid once, full optional bonus, no revive action, live monetization dependency recorded |
+| Individual/overall best, results, retry, lightweight UI | AR07–08, AR24–25, AR28–29, AR31–32, AR33–34, AR35 | Reached versus preview, every result field, ties, different heroes, clean new seed, localization and safe-area evidence |
+| Pause, offline resume, save compatibility and interruption | AR03, AR04, AR05, AR06, AR07–08, AR17, AR18, AR19–20, AR41–42 | Migration fixtures, restore equivalence, lost acknowledgements, corrupt slot isolation, crash windows, anti-farming and regular offline launches |
+| Mobile, pools and final regression | AR01, AR36, AR37, AR41–42 | Baseline deltas, no hot allocations, cap invariance, on-device performance and final evidence index |
+| Cloud independence and deferred systems | AR05, AR07–08, AR33–34, AR35, AR41–42 | No provider or paid service dependency. Offline starts and results work. Future sync, live optional double and Relic-loadout checks have explicit separate owners at release planning. |
 
 **Status** [AR05](Arena-AR05-Verification.md) is verified. Work stops before AR06. Launch routing and settlement remain pending.

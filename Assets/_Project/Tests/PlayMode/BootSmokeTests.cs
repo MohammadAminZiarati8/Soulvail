@@ -69,6 +69,24 @@ public sealed class BootSmokeTests
     public IEnumerator JungleKillIsDurableBeforeQuitAndAfterStageSixDefeat()
     {
         RequireShelter();
+        // Even a newer, unreadable Arena save must survive Campaign writes, retirement and reboot.
+        string arenaPath = Path.Combine(Application.persistentDataPath, LocalJsonSaveStore.ArenaFileName);
+        byte[] future = System.Text.Encoding.UTF8.GetBytes("{\"version\":99,\"modeId\":\"mode.arena\"}");
+        using (var arena = File.Open(arenaPath, FileMode.CreateNew))
+            arena.Write(future, 0, future.Length);
+        try
+        {
+            yield return JungleKillAndRestart();
+            Assert.That(File.ReadAllBytes(arenaPath), Is.EqualTo(future));
+        }
+        finally
+        {
+            File.Delete(arenaPath);
+        }
+    }
+
+    private static IEnumerator JungleKillAndRestart()
+    {
         var game = new AxeMasterCampaignDriver();
         var jungle = ArenaAccess.Jungle;
         yield return game.Boot(jungle);

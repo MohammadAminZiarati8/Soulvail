@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
@@ -16,6 +17,7 @@ public sealed class LocalJsonSaveStore : ISaveStore
 {
     /// <summary>The run snapshot's file name, under the store's directory.</summary>
     public const string RunFileName = "run.json";
+    public const string ArenaFileName = "arena.json";
 
     /// <summary>The player profile's file name, under the store's directory.</summary>
     public const string ProfileFileName = "profile.json";
@@ -29,14 +31,17 @@ public sealed class LocalJsonSaveStore : ISaveStore
     private readonly string _directory;
     private readonly string _runPath;
     private readonly string _profilePath;
+    private readonly string _arenaPath;
+    private readonly ArenaJson _arena;
 
     /// <param name="directory">
-    /// Where the two files live. Created on the first write rather than here: a fresh install has
+    /// Where the files live. Created on the first write rather than here: a fresh install has
     /// no save directory, and a constructor that made one would put a folder on disk for a player
     /// who has never saved anything.
     /// </param>
     /// <exception cref="ArgumentException"><paramref name="directory"/> is null, empty or blank.</exception>
-    public LocalJsonSaveStore(string directory)
+    /// <param name="arenaCatalog">Required to resolve an Arena payload. Legacy callers can omit it.</param>
+    public LocalJsonSaveStore(string directory, ContentCatalog arenaCatalog = null)
     {
         if (string.IsNullOrWhiteSpace(directory))
         {
@@ -49,6 +54,8 @@ public sealed class LocalJsonSaveStore : ISaveStore
         _directory = directory;
         _runPath = Path.Combine(directory, RunFileName);
         _profilePath = Path.Combine(directory, ProfileFileName);
+        _arenaPath = Path.Combine(directory, ArenaFileName);
+        _arena = new ArenaJson(arenaCatalog);
     }
 
     /// <inheritdoc />
@@ -126,7 +133,8 @@ public sealed class LocalJsonSaveStore : ISaveStore
     /// <inheritdoc />
     public Task SaveRun(RunSnapshot run)
     {
-        if (!SaveMigrations.CanReadRun(run.Version) || run.ModeId.Value == null || run.CharacterId.Value == null)
+        if (!SaveMigrations.CanReadRun(run.Version) || run.ModeId.Value == null ||
+            run.ModeId == ArenaSnapshot.Mode || run.CharacterId.Value == null)
             return Task.FromException(new ArgumentException("Cannot save an unsupported or unidentified checkpoint."));
 
         var mirror = new RunMirror
@@ -188,6 +196,100 @@ public sealed class LocalJsonSaveStore : ISaveStore
         }
     }
 
+    public Task<SaveRead<ArenaSnapshot>> LoadArena()
+    {
+        try
+        {
+            using var lease = AcquireArena();
+            var read = Read(_arenaPath, _arena.Decode);
+            if (read.HasValue)
+                CheckArenaEvidence(read.Value, null);
+            return Task.FromResult(read);
+        }
+        catch (Exception error) when (IsStorageFailure(error))
+        {
+            return Task.FromResult(SaveRead<ArenaSnapshot>.Failed(
+                error is InvalidDataException ? SaveStatus.RecoveryRequired : SaveStatus.Unavailable, error.Message));
+        }
+    }
+
+    public Task SaveArena(ArenaSnapshot snapshot)
+    {
+        try
+        {
+            using var lease = AcquireArena();
+            string json = _arena.Encode(snapshot);
+            return Write(_arenaPath, prior =>
+            {
+                if (!snapshot.CanReplace(prior.HasValue ? prior.Value : null))
+                    throw new IOException("Conflicting Arena attempt or revision.");
+                if (prior.HasValue)
+                    CheckArenaEvidence(prior.Value, json);
+                return json;
+            }, _arena.Decode);
+        }
+        catch (Exception error) when (IsStorageFailure(error) || error is ArgumentException)
+        {
+            return Task.FromException(error);
+        }
+    }
+
+    public Task ClearArena(ArenaStamp expected)
+    {
+        try
+        {
+            using var lease = AcquireArena();
+            var prior = Read(_arenaPath, _arena.Decode);
+            RequireResolved(prior);
+            if (!prior.HasValue)
+                return Task.CompletedTask;
+            if (!prior.Value.CanRetire(expected))
+                throw new IOException("Only the expected Arena terminal can be retired.");
+            CheckArenaEvidence(prior.Value, null);
+            RemoveStaleTemporary(_arenaPath + TempSuffix, _arena.Decode);
+            File.Delete(_arenaPath);
+            return Task.CompletedTask;
+        }
+        catch (Exception error) when (IsStorageFailure(error))
+        {
+            return Task.FromException(error);
+        }
+    }
+
+    // Include independent store instances in the compare/write/retire exclusion window.
+    // The named handle lives only for this synchronous operation. Contention is retryable.
+    private Mutex AcquireArena()
+    {
+        var lease = new Mutex(false, "Soulvail.Arena." + Path.GetFullPath(_arenaPath).ToUpperInvariant().GetHashCode(),
+            out bool created);
+        if (created)
+            return lease;
+        lease.Dispose();
+        throw new IOException("Arena storage is busy.");
+    }
+
+    private void CheckArenaEvidence(ArenaSnapshot prior, string retry)
+    {
+        foreach (string suffix in new[] { TempSuffix, ".bak", ".backup" })
+        {
+            string path = _arenaPath + suffix;
+            if (!Present(path))
+                continue;
+            var other = DecodeFile(path, _arena.Decode);
+            if (!other.HasValue)
+                continue;
+            ArenaSnapshot candidate = other.Value;
+            bool same = candidate.Stamp.SameAttempt(prior.Stamp);
+            if (same && candidate.Stamp.Revision <= prior.Stamp.Revision &&
+                (candidate.Phase != ArenaPhase.Terminal || prior.Phase == ArenaPhase.Terminal))
+                continue;
+            if (suffix == TempSuffix && retry != null && File.ReadAllText(path) == retry)
+                continue;
+            if (!same || candidate.Phase == ArenaPhase.Terminal || prior.Phase == ArenaPhase.Terminal)
+                throw new InvalidDataException($"Conflicting Arena evidence at {path}.");
+        }
+    }
+
     private Task Write<T>(string path, Func<SaveRead<T>, string> encode, Func<string, T> decode) where T : struct
     {
         string temporary = path + TempSuffix;
@@ -198,35 +300,58 @@ public sealed class LocalJsonSaveStore : ISaveStore
             SaveRead<T> prior = Read(path, decode);
             RequireResolved(prior);
             string json = encode(prior);
-            if (prior.HasValue)
-                RemoveStaleTemporary(temporary, decode);
-
             byte[] bytes = System.Text.Encoding.UTF8.GetBytes(json);
-            var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-            try
+            // A retry can commit an intact staged terminal directly. Never delete that evidence
+            // to create an identical temporary file.
+            bool retry = path == _arenaPath && prior.HasValue && Present(temporary) &&
+                File.ReadAllBytes(temporary).AsSpan().SequenceEqual(bytes);
+            if (!retry)
             {
-                using (stream)
-                {
-                    stream.Write(bytes, 0, bytes.Length);
-                    stream.Flush(true);
-                }
-            }
-            catch (Exception error) when (IsStorageFailure(error))
-            {
-                // Only this call's newly created, incomplete staging file can be removed.
-                // Keep complete bytes if flush or close failed after the write.
-                if (new FileInfo(temporary).Length < bytes.Length)
-                    File.Delete(temporary);
-                throw;
+                if (prior.HasValue)
+                    RemoveStaleTemporary(temporary, decode);
+                Stage(temporary, bytes);
             }
 
+            if (path == _arenaPath)
+            {
+                RequireResolved(DecodeFile(temporary, decode));
+                VerifyBytes(temporary, bytes);
+            }
             Rename(temporary, path, prior.HasValue);
+            if (path == _arenaPath)
+                VerifyBytes(path, bytes);
             return Task.CompletedTask;
         }
         catch (Exception exception) when (IsStorageFailure(exception))
         {
             return Task.FromException(exception);
         }
+    }
+
+    private static void Stage(string temporary, byte[] bytes)
+    {
+        var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        try
+        {
+            using (stream)
+            {
+                stream.Write(bytes, 0, bytes.Length);
+                stream.Flush(true);
+            }
+        }
+        catch (Exception error) when (IsStorageFailure(error))
+        {
+            // Keep complete bytes if flush or close failed after the write.
+            if (new FileInfo(temporary).Length < bytes.Length)
+                File.Delete(temporary);
+            throw;
+        }
+    }
+
+    private static void VerifyBytes(string path, byte[] bytes)
+    {
+        if (!File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes))
+            throw new IOException($"Save verification failed at {path}.");
     }
 
     private static void RemoveStaleTemporary<T>(string temporary, Func<string, T> decode) where T : struct
@@ -237,7 +362,7 @@ public sealed class LocalJsonSaveStore : ISaveStore
         // A primary already exists. Stale or torn staging data can be reclaimed, but
         // never destroy a future writer's format or mistake a read error for stale data.
         var candidate = DecodeFile(temporary, decode);
-        if (candidate.Status is SaveStatus.Unsupported or SaveStatus.Unavailable)
+        if (candidate.Status != SaveStatus.Corrupt)
             RequireResolved(candidate);
         File.Delete(temporary);
     }
@@ -338,6 +463,8 @@ public sealed class LocalJsonSaveStore : ISaveStore
     private static RunSnapshot DecodeRun(string json)
     {
         var doc = new SaveDocument(json, RunSnapshot.CurrentVersion);
+        if (doc.Has("attemptId") || doc.Has("hapticsEnabled") || doc.Id("modeId") == ArenaSnapshot.Mode)
+            throw new FormatException("Wrong checkpoint slot.");
         // Pre-v8 fixtures can predate the optional Sanctum and Veilrot fields.
         int economy = doc.Version < 8 && !doc.Has("essence") && !doc.Has("veilrot") &&
             !doc.Has("rerollsBought") && !doc.Has("rerollsSpent") ? 8 : 4;
@@ -367,6 +494,8 @@ public sealed class LocalJsonSaveStore : ISaveStore
     private static PlayerProfile DecodeProfile(string json)
     {
         var doc = new SaveDocument(json, PlayerProfile.CurrentVersion);
+        if (doc.Has("attemptId") || doc.Has("stageIndex"))
+            throw new FormatException("Wrong profile slot.");
         int details = doc.Version == 4 && !doc.Has("unlockedCharacterIds") &&
             !doc.Has("metArchetypeIds") && !doc.Has("locale") ? 5 : 4;
         var decoded = new PlayerProfile(
@@ -421,7 +550,7 @@ public sealed class LocalJsonSaveStore : ISaveStore
     }
 
     private static bool IsStorageFailure(Exception exception) =>
-        exception is IOException or UnauthorizedAccessException or System.Security.SecurityException;
+        exception is IOException or InvalidDataException or UnauthorizedAccessException or System.Security.SecurityException;
 
     // JsonUtility serializes these fields by name and declaration order.
     [Serializable]

@@ -1554,6 +1554,10 @@ public sealed class PausePresenterTests
             return _inner.SaveRun(run);
         }
 
+        public Task<SaveRead<ArenaSnapshot>> LoadArena() => _inner.LoadArena();
+        public Task SaveArena(ArenaSnapshot snapshot) => _inner.SaveArena(snapshot);
+        public Task ClearArena(ArenaStamp expected) => _inner.ClearArena(expected);
+
         public Task ClearRun()
         {
             ClearCount++;

@@ -515,6 +515,10 @@ public sealed class SaveWriterTests
             return Task.CompletedTask;
         }
 
+        public Task<SaveRead<ArenaSnapshot>> LoadArena() => Task.FromResult(SaveRead<ArenaSnapshot>.Missing);
+        public Task SaveArena(ArenaSnapshot snapshot) => throw new System.NotSupportedException();
+        public Task ClearArena(ArenaStamp expected) => throw new System.NotSupportedException();
+
         public Task ClearRun()
         {
             PresentWhenCleared = Watched?.IsPresent;
@@ -581,6 +585,10 @@ public sealed class SaveWriterTests
             return _started.Count == 1 ? _first.Task : Task.CompletedTask;
         }
 
+        public Task<SaveRead<ArenaSnapshot>> LoadArena() => Task.FromResult(SaveRead<ArenaSnapshot>.Missing);
+        public Task SaveArena(ArenaSnapshot snapshot) => throw new System.NotSupportedException();
+        public Task ClearArena(ArenaStamp expected) => throw new System.NotSupportedException();
+
         public Task ClearRun()
         {
             Cleared++;
@@ -599,6 +607,10 @@ public sealed class SaveWriterTests
 
         public Task SaveRun(RunSnapshot run) =>
             throw new InvalidOperationException("This store refuses at the call.");
+
+        public Task<SaveRead<ArenaSnapshot>> LoadArena() => Task.FromResult(SaveRead<ArenaSnapshot>.Missing);
+        public Task SaveArena(ArenaSnapshot snapshot) => throw new System.NotSupportedException();
+        public Task ClearArena(ArenaStamp expected) => throw new System.NotSupportedException();
 
         public Task ClearRun() => Task.CompletedTask;
     }

@@ -42,6 +42,31 @@ internal sealed class SaveDocument
 
     public int Version { get; }
 
+    private SaveDocument(JObject fields, int version)
+    {
+        _fields = fields;
+        Version = version;
+    }
+
+    public SaveDocument Child(string key) => new((JObject)Require(key, JTokenType.Object), Version);
+
+    public T[] ArrayOf<T>(string key, int maximum, Func<SaveDocument, T> decode)
+    {
+        var rows = (JArray)Require(key, JTokenType.Array);
+        if (rows.Count > maximum)
+            throw Invalid(key);
+        var result = new T[rows.Count];
+        for (int i = 0; i < result.Length; i++)
+            result[i] = rows[i] is JObject row ? decode(new SaveDocument(row, Version)) : throw Invalid(key);
+        return result;
+    }
+
+    public long Long(string key) => (long)Require(key, JTokenType.Integer);
+
+    public T Choice<T>(string key) where T : struct, Enum =>
+        Enum.TryParse(Text(key), out T choice) && Enum.GetName(typeof(T), choice) == Text(key)
+            ? choice : throw Invalid(key);
+
     public int Integer(string key, int since = 1, int fallback = 0) =>
         Version < since ? fallback : (int)Require(key, JTokenType.Integer);
 
@@ -54,11 +79,11 @@ internal sealed class SaveDocument
     {
         if (Version < since)
             return 0f;
-        if (_fields[key]?.Type is not (JTokenType.Integer or JTokenType.Float))
-            throw Invalid(key);
-
-        return (float)_fields[key];
+        return (float)Double(key);
     }
+
+    public double Double(string key) => _fields[key]?.Type is JTokenType.Integer or JTokenType.Float
+        ? (double)_fields[key] : throw Invalid(key);
 
     public string Text(string key, int since = 1) =>
         Version < since ? string.Empty : (string)Require(key, JTokenType.String);
@@ -68,12 +93,14 @@ internal sealed class SaveDocument
     public ContentId Selection(string key) =>
         Text(key, 5) is { Length: > 0 } id ? new ContentId(id) : default;
 
-    public ContentId[] Ids(string key, int since, bool slots = false)
+    public ContentId[] Ids(string key, int since, bool slots = false, int maximum = int.MaxValue)
     {
         if (Version < since)
             return Array.Empty<ContentId>();
 
         var values = (JArray)Require(key, JTokenType.Array);
+        if (values.Count > maximum)
+            throw Invalid(key);
         var ids = new ContentId[values.Count];
         for (int i = 0; i < ids.Length; i++)
         {

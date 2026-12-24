@@ -27,6 +27,30 @@ public sealed class InMemorySaveStore : ISaveStore
 {
     private PlayerProfile? _profile;
     private RunSnapshot? _run;
+    private ArenaSnapshot? _arena;
+
+    public Task<SaveRead<ArenaSnapshot>> LoadArena() =>
+        Task.FromResult(_arena.HasValue ? SaveRead<ArenaSnapshot>.Loaded(_arena.Value) : SaveRead<ArenaSnapshot>.Missing);
+
+    public Task SaveArena(ArenaSnapshot snapshot)
+    {
+        if (TakeArmedFailure(out Task faulted))
+            return faulted;
+        if (!snapshot.CanReplace(_arena))
+            return Task.FromException(new IOException("Stale Arena write."));
+        _arena = snapshot;
+        return Task.CompletedTask;
+    }
+
+    public Task ClearArena(ArenaStamp expected)
+    {
+        if (TakeArmedFailure(out Task faulted))
+            return faulted;
+        if (_arena.HasValue && !_arena.Value.CanRetire(expected))
+            return Task.FromException(new IOException("Stale Arena clear."));
+        _arena = null;
+        return Task.CompletedTask;
+    }
 
     private bool _failNextWrite;
 

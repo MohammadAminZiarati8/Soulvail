@@ -1590,6 +1590,10 @@ public sealed class FrameOrderTests
 
         public Task SaveRun(RunSnapshot run) => Task.CompletedTask;
 
+        public Task<SaveRead<ArenaSnapshot>> LoadArena() => Task.FromResult(SaveRead<ArenaSnapshot>.Missing);
+        public Task SaveArena(ArenaSnapshot snapshot) => throw new System.NotSupportedException();
+        public Task ClearArena(ArenaStamp expected) => throw new System.NotSupportedException();
+
         public Task ClearRun() => Task.CompletedTask;
     }
 

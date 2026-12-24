@@ -184,6 +184,10 @@ public sealed class PlaceWriterTests
 
         public Task SaveRun(RunSnapshot run) => throw new NotSupportedException();
 
+        public Task<SaveRead<ArenaSnapshot>> LoadArena() => Task.FromResult(SaveRead<ArenaSnapshot>.Missing);
+        public Task SaveArena(ArenaSnapshot snapshot) => throw new System.NotSupportedException();
+        public Task ClearArena(ArenaStamp expected) => throw new System.NotSupportedException();
+
         public Task ClearRun() => throw new NotSupportedException();
     }
 }

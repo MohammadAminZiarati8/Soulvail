@@ -1,6 +1,6 @@
 # Arena implementation plan
 
-**24 December 2026 · main at `52d3f338` · 4 of 42 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md) and authorized AR04 only. [AR04 verification](Arena-AR04-Verification.md) is complete. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
+**24 December 2026 · main at `736febb9` plus AR05 · 5 of 42 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md) and [AR05](Arena-AR05-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
 
 [Decisions](#decisions) · [Floor](#floor) · [Encounters](#encounters) · [Progression and economy](#progression-and-economy) · [Runtime](#runtime) · [Persistence](#persistence) · [Temporary UI](#temporary-ui) · [Execution](#execution) · [Tasks](#tasks) · [Verification matrix](#verification-matrix)
 
@@ -20,7 +20,7 @@ The current working copies of [Game Design sections 4.5–4.7](../GameDesign.md#
 
 | Gate | Recommendation and evidence for the owner | Stops |
 |---|---|---|
-| G0 · Plan | Owner approved AR01 through AR03 and authorized AR04 only. Wave-opening replay and access to later tasks remain separate decisions. Replaying a wave permits another attempt after interruption. A mid-fight restore would require a different save contract. | Stop before AR05 as requested |
+| G0 · Plan | Owner approved AR01 through AR03 and authorized work through AR05. Wave-opening replay and access to later tasks remain separate decisions. Replaying a wave permits another attempt after interruption. A mid-fight restore would require a different save contract. | Stop before AR06 as requested |
 | G1 · First playable | After AR16, play a short run on all three heroes. Judge stopping and firing, route choice, break length and the first boss. Show the neutral greybox at phone scale. The owner will decide on a dedicated visual direction separately. | Opening experience review. Final art also requires explicit visual approval. |
 | G2 · Roster and fairness | After AR29, show two solo draws and the proposed pair, both kill orders and the worst warning overlap. Recommend allowing ordinary Sunscar enemies and selected non-final bosses before visiting that campaign. Keep both final reveals in Campaign. Review whether early spoilers and the pair feel right. | Shipping roster, pair frequency and final encounter tuning |
 | G3 · Playtest | After AR40, compare short and long runs, build timing, healing, dominant strategies, farm rates and restart time. Agree the desired pressure and provisional payout curve. Defer final economy prices until Relics can be measured. | Balance sign-off |
@@ -322,11 +322,11 @@ Use the task checkboxes as the Arena ledger after G0. Keep IDs stable. **S** is 
 
   **Editor** Kill Old Croaker on a sheltered run, lose at 6, restart and inspect the saved flag and original progression. **Risk** Unlocking on arrival or losing a deed at teardown.
 
-  **Evidence · 24 December 2026** [AR04 report](Arena-AR04-Verification.md) at `52d3f338` plus AR04, Unity 6000.3.23f1. Profile v6 binds identity and validated legacy proof at boot. The appointed Jungle stage-5 Croaker kill saves immediately. Focused EditMode 599/599, PlayMode 36/36 and final PlayMode recheck 7/7. Sheltered Play seeds 92621406 and 92789609 retained access across Quit, Continue, defeat at 6 and restart. Legacy seed 40506 resumed with Campaign v8 bytes preserved through migration. All five save manifests matched. Old Test Start history can be indistinguishable from earned progress. A process kill before acknowledgement remains outside the guarantee. Stop before AR05 as requested.
+  **Evidence · 24 December 2026** [AR04 report](Arena-AR04-Verification.md) at `52d3f338` plus AR04, Unity 6000.3.23f1. Profile v6 binds identity and validated legacy proof at boot. The appointed Jungle stage-5 Croaker kill saves immediately. Focused EditMode 599/599, PlayMode 36/36 and final PlayMode recheck 7/7. Sheltered Play seeds 92621406 and 92789609 retained access across Quit, Continue, defeat at 6 and restart. Legacy seed 40506 resumed with Campaign v8 bytes preserved through migration. All five save manifests matched. Old Test Start history can be indistinguishable from earned progress. A process kill before acknowledgement remains outside the guarantee. The owner subsequently authorized AR05 only.
 
 ### Phase 2 — Two slots and settlement
 
-- [ ] **AR05 · Add the Arena file and typed operations** · L · Depends on AR03, AR04. Preserve two independently readable runs.
+- [x] **AR05 · Add the Arena file and typed operations** · L · Depends on AR03, AR04. Preserve two independently readable runs.
 
   **Build** Add `Core/Save/ArenaSnapshot.cs` and validators, typed `ISaveStore` members and `LocalJsonSaveStore` mapping for the v1 envelope. Use explicit JsonUtility fields and validated array lengths, numeric bounds, IDs, revisions and phases. Stage and replace only the designated file.
 
@@ -335,6 +335,8 @@ Use the task checkboxes as the Arena ledger after G0. Keep IDs stable. **S** is 
   **Tests** Real temporary directory read/write/clear both orders, profile v6, run v1–8, Arena v1, unknown versions, malformed arrays, NaN, missing content, torn file, replacement races and full suites.
 
   **Editor** Inspect isolated JSON and reload both slot fixtures after domain reload. No art review. **Risk** Shared temp name or decoder destroys the wrong slot.
+
+  **Evidence · 24 December 2026** [AR05 report](Arena-AR05-Verification.md) at `736febb9` plus AR05, Unity 6000.3.23f1. Arena v1 uses a separate file with guarded revisions and matching terminal retirement. Focused EditMode 470/470 and PlayMode 57/57 passed. Domain reload retained profile v6, Jungle v8 (seed 50508) and Ranger Arena rest v1 (seed −505). Malformed, incompatible and locked files stayed intact. Replacement failures preserved the primary and exact retries succeeded. Owner and sentinel hashes matched. Device power loss remains untested. Stop before AR06.
 
 - [ ] **AR06 · Route launches and isolate Campaign writers** · L · Depends on AR02, AR05. Ensure each run owns its lifecycle.
 
@@ -763,4 +765,4 @@ The values here are hypotheses. Establish baseline on at least 12 paired seeds p
 | Mobile, pools and final regression | AR01, AR36, AR37, AR41, AR42 | Baseline deltas, no hot allocations, cap invariance, on-device performance and final evidence index |
 | Cloud independence and deferred systems | AR05, AR08, AR34, AR35, AR42 | No provider or paid service dependency. Offline starts and results work. Future sync, live optional double and Relic-loadout checks have explicit separate owners at release planning. |
 
-**Status** [AR04](Arena-AR04-Verification.md) completes the shared foundations. The owner requested a stop before AR05. No subsequent task has started.
+**Status** [AR05](Arena-AR05-Verification.md) is verified. Work stops before AR06. Launch routing and settlement remain pending.

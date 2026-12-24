@@ -457,6 +457,10 @@ public sealed class ProfileStoreTests
         public Task<SaveRead<PlayerProfile>> LoadProfile() => throw new NotSupportedException();
         public Task<SaveRead<RunSnapshot>> LoadRun() => throw new NotSupportedException();
         public Task SaveRun(RunSnapshot run) => throw new NotSupportedException();
+        public Task<SaveRead<ArenaSnapshot>> LoadArena() => Task.FromResult(SaveRead<ArenaSnapshot>.Missing);
+        public Task SaveArena(ArenaSnapshot snapshot) => throw new System.NotSupportedException();
+        public Task ClearArena(ArenaStamp expected) => throw new System.NotSupportedException();
+
         public Task ClearRun() => throw new NotSupportedException();
     }
 
@@ -503,6 +507,10 @@ public sealed class ProfileStoreTests
         public Task<SaveRead<RunSnapshot>> LoadRun() => _inner.LoadRun();
 
         public Task SaveRun(RunSnapshot run) => _inner.SaveRun(run);
+
+        public Task<SaveRead<ArenaSnapshot>> LoadArena() => _inner.LoadArena();
+        public Task SaveArena(ArenaSnapshot snapshot) => _inner.SaveArena(snapshot);
+        public Task ClearArena(ArenaStamp expected) => _inner.ClearArena(expected);
 
         public Task ClearRun() => _inner.ClearRun();
     }

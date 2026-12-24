@@ -47,4 +47,12 @@ public interface ISaveStore
     /// caller can know whether a snapshot was ever written.
     /// </summary>
     Task ClearRun();
+
+    Task<SaveRead<ArenaSnapshot>> LoadArena();
+
+    /// <summary>Create a prepared attempt or advance the same attempt by exactly one revision.</summary>
+    Task SaveArena(ArenaSnapshot snapshot);
+
+    /// <summary>Retire only the matching terminal after settlement. Missing is already clear.</summary>
+    Task ClearArena(ArenaStamp expected);
 }

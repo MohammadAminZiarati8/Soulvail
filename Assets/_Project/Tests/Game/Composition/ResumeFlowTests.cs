@@ -1419,6 +1419,10 @@ public sealed class ResumeFlowTests
             return Task.CompletedTask;
         }
 
+        public Task<SaveRead<ArenaSnapshot>> LoadArena() => Task.FromResult(SaveRead<ArenaSnapshot>.Missing);
+        public Task SaveArena(ArenaSnapshot snapshot) => throw new System.NotSupportedException();
+        public Task ClearArena(ArenaStamp expected) => throw new System.NotSupportedException();
+
         public Task ClearRun() => Task.CompletedTask;
     }
 

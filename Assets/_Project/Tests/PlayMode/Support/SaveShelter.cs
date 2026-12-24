@@ -28,7 +28,7 @@ public sealed class SaveShelter : IPrebuildSetup, IPostBuildCleanup
     private readonly string _owner;
     private readonly string[] _names =
     {
-        LocalJsonSaveStore.RunFileName, LocalJsonSaveStore.ProfileFileName, "arena.json",
+        LocalJsonSaveStore.RunFileName, LocalJsonSaveStore.ProfileFileName, LocalJsonSaveStore.ArenaFileName,
     };
     private readonly string[] _suffixes = { "", ".tmp", ".bak", ".backup" };
     private bool _canCleanActive;

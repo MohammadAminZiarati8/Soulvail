@@ -1624,10 +1624,11 @@ public sealed class JungleTests
         var serialized = new SerializedObject(boot);
 
         SerializedProperty modes = serialized.FindProperty("_modes");
-        Assert.That(modes.arraySize, Is.EqualTo(3));
+        Assert.That(modes.arraySize, Is.EqualTo(4));
         Assert.That(modes.GetArrayElementAtIndex(0).objectReferenceValue, Is.EqualTo(Load<ModeDefinition>(JunglePath)));
         Assert.That(modes.GetArrayElementAtIndex(1).objectReferenceValue, Is.EqualTo(Load<ModeDefinition>(DescentPath)));
         Assert.That(modes.GetArrayElementAtIndex(2).objectReferenceValue, Is.EqualTo(Load<ModeDefinition>("Assets/_Project/Data/Modes/Sunscar.asset")));
+        Assert.That(modes.GetArrayElementAtIndex(3).objectReferenceValue, Is.EqualTo(Load<ModeDefinition>("Assets/_Project/Data/Modes/Arena.asset")));
 
         SerializedProperty enemies = serialized.FindProperty("_enemies");
         var listed = Enumerable.Range(0, enemies.arraySize).Select(i => enemies.GetArrayElementAtIndex(i).objectReferenceValue).ToList();

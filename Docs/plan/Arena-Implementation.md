@@ -1,6 +1,6 @@
 # Arena implementation plan
 
-**24 December 2026 · main at `3a89cfc8` plus AR07–08 · 7 of 30 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md), [AR05](Arena-AR05-Verification.md), [AR06](Arena-AR06-Verification.md) and [AR07–08](Arena-AR07-08-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
+**24 December 2026 · main at `0c82ee59` plus AR09 · 8 of 30 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md), [AR05](Arena-AR05-Verification.md), [AR06](Arena-AR06-Verification.md), [AR07–08](Arena-AR07-08-Verification.md) and [AR09](Arena-AR09-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
 
 [Decisions](#decisions) · [Floor](#floor) · [Encounters](#encounters) · [Progression and economy](#progression-and-economy) · [Runtime](#runtime) · [Persistence](#persistence) · [Temporary UI](#temporary-ui) · [Execution](#execution) · [Tasks](#tasks) · [Verification matrix](#verification-matrix)
 
@@ -20,7 +20,7 @@ The current working copies of [Game Design sections 4.5–4.7](../GameDesign.md#
 
 | Gate | Recommendation and evidence for the owner | Stops |
 |---|---|---|
-| G0 · Plan | Owner approved AR01 through AR03 and authorized work through AR07–08. Wave-opening replay and access to later tasks remain separate decisions. Replaying a wave permits another attempt after interruption. A mid-fight restore would require a different save contract. | Stop before AR09 as requested |
+| G0 · Plan | Owner approved AR01 through AR03 and authorized work through AR09. Wave-opening replay and access to later tasks remain separate decisions. Replaying a wave permits another attempt after interruption. A mid-fight restore would require a different save contract. | Stop before AR10–11 as requested |
 | G1 · First playable | After AR15–16, play a short run on all three heroes. Judge stopping and firing, route choice, break length and the first boss. Show the neutral greybox at phone scale. The owner will decide on a dedicated visual direction separately. | Opening experience review. Final art also requires explicit visual approval. |
 | G2 · Roster and fairness | After AR28–29, show two solo draws and the proposed pair, both kill orders and the worst warning overlap. Recommend allowing ordinary Sunscar enemies and selected non-final bosses before visiting that campaign. Keep both final reveals in Campaign. Review whether early spoilers and the pair feel right. | Shipping roster, pair frequency and final encounter tuning |
 | G3 · Playtest | After AR38–40, compare short and long runs, build timing, healing, dominant strategies, farm rates and restart time. Agree the desired pressure and provisional payout curve. Defer final economy prices until Relics can be measured. | Balance sign-off |
@@ -249,7 +249,7 @@ No new UI framework, permanent navigation replacement, elaborate animation, besp
 
 ## Execution
 
-**23 tasks remain, including 6 to the first playable review (G1).** Each checkbox is one task. A range such as AR07–08 combines the original IDs into one deliverable with one set of checks and one evidence entry. The 24 December review merged ten pairs and one group of three, preserving the original scope and review gates.
+**22 tasks remain, including 5 to the first playable review (G1).** Each checkbox is one task. A range such as AR07–08 combines the original IDs into one deliverable with one set of checks and one evidence entry. The 24 December review merged ten pairs and one group of three, preserving the original scope and review gates.
 
 Complete dependencies in order. **M** crosses a few systems. **L** touches lifecycle, persistence, combat timing or a broad verification surface. Each task gives its objective, implementation, acceptance criteria, automated scenarios, Editor review and main risk. Names for new tests are proposals.
 
@@ -368,7 +368,7 @@ Complete dependencies in order. **M** crosses a few systems. **L** touches lifec
 
 ### Phase 3 — First playable
 
-- [ ] **AR09 · Greybox the fixed floor** · M · Depends on AR02, AR06. Prove space before art.
+- [x] **AR09 · Greybox the fixed floor** · M · Depends on AR02, AR06. Prove space before art.
 
   **Build** Create `Prefabs/Arenas/Arena_Greybox.prefab`, baked navigation and `Data/Modes/Arena.asset` with stable IDs. Register through existing Boot and Run references, `ArenaView` and `ArenaPool`. Use the proposed geometry and existing plain materials.
 
@@ -377,6 +377,8 @@ Complete dependencies in order. **M** crosses a few systems. **L** touches lifec
   **Tests** ArenaView validation, marker spacing, navigability and reachability grid, blocked boundary, pool activation and repeated disposal PlayMode cases.
 
   **Editor** Traverse all edges and corners with each hero, pets, projectiles and movement skills. Capture plain landscape views for G1. **Risk** Art bounds and physical bounds differ.
+
+  **Evidence · 24 December 2026** [AR09 report and captures](Arena-AR09-Verification.md) at `0c82ee59` plus AR09, Windows Unity 6000.3.23f1, seed 909. Focused EditMode 1,475/1,475 and PlayMode 95/95. One unlisted 36 × 36 m floor, clear 16 × 16 m centre, 4 m ring, twelve entries, two pads, 1,225 navigation samples and 756/756 direct routes. Three heroes and pets stayed inside. Camera ratios 1.0 and 2.4, reuse, unload, reload, Continue, Test Start and settlement passed. Original and twelve sentinel hashes matched. Device readability, combat under pressure and final identity remain open. Stop before AR10–11.
 
 - [ ] **AR10–11 · Plan and signal safe opening waves** · L · Depends on AR02, AR09. Replay seeded attacks while giving players time to move.
 
@@ -651,4 +653,4 @@ The values here are hypotheses. Establish baseline on at least 12 paired seeds p
 | Mobile, pools and final regression | AR01, AR36, AR37, AR41–42 | Baseline deltas, no hot allocations, cap invariance, on-device performance and final evidence index |
 | Cloud independence and deferred systems | AR05, AR07–08, AR33–34, AR35, AR41–42 | No provider or paid service dependency. Offline starts and results work. Future sync, live optional double and Relic-loadout checks have explicit separate owners at release planning. |
 
-**Status** [AR07–08](Arena-AR07-08-Verification.md) completes Phase 2 with controlled offline inputs. Public Arena entry remains disabled. Work stops before AR09.
+**Status** [AR09](Arena-AR09-Verification.md) verifies the fixed greybox through isolated Editor fixtures. Public Arena entry remains disabled. Work stops before AR10–11.

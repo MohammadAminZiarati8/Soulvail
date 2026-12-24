@@ -21,7 +21,7 @@ public sealed class ArenaReloadTests
     {
         if (SessionState.GetString(Key, "") == "")
         {
-            CheckCampaignMarkers();
+            CheckFloorMarkers();
             string token = Guid.NewGuid().ToString("N");
             SessionState.SetString(Key, token);
             AppDomain.CurrentDomain.SetData(Key, token);
@@ -44,7 +44,7 @@ public sealed class ArenaReloadTests
         yield return new WaitForDomainReload();
 
         Assert.That(AppDomain.CurrentDomain.GetData(Key), Is.Null);
-        CheckCampaignMarkers();
+        CheckFloorMarkers();
         string directory = DirectoryFor(SessionState.GetString(Key, ""));
         int rate = UnityEngine.Application.targetFrameRate;
         float scale = UnityEngine.Time.timeScale;
@@ -157,8 +157,13 @@ public sealed class ArenaReloadTests
         }
     }
 
-    private static void CheckCampaignMarkers()
+    private static void CheckFloorMarkers()
     {
+        var floor = AssetDatabase.LoadAssetAtPath<UnityEngine.GameObject>(
+            "Assets/_Project/Prefabs/Arenas/Arena_Greybox.prefab").GetComponent<ArenaView>();
+        Assert.That(floor.SpawnPoints.Count, Is.EqualTo(12));
+        Assert.That(floor.BossPadCount, Is.EqualTo(2));
+        Assert.That(floor.Surface.navMeshData, Is.Not.Null);
         var dunes = AssetDatabase.LoadAssetAtPath<UnityEngine.GameObject>(
             "Assets/_Project/Prefabs/Arenas/Sunscar/Arena_Dunes.prefab").GetComponent<ArenaView>();
         Assert.That(dunes.SpawnPoints.Count, Is.EqualTo(8), "Reload lost the Campaign spawn markers.");

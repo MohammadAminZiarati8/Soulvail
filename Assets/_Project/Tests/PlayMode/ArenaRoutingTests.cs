@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.IO;
-using System.Linq;
 using NUnit.Framework;
 using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
@@ -29,20 +28,9 @@ public sealed class ArenaRoutingTests
 {
     private static readonly ContentId Ranger = new("character.ranger");
     private static readonly ContentId Frog = new("enemy.frog");
-    private static readonly ContentId Floor = new("arena.fixture");
+    private static readonly ContentId Floor = new("arena.greybox");
     private static string PathFor(string name) => Path.Combine(Application.persistentDataPath, name);
     private float _timeScale;
-
-    private static ContentCatalog WithArena(ContentCatalog source)
-    {
-        var jungle = source.Mode(ArenaAccess.Jungle);
-        var mode = new ModeSpec(ArenaSnapshot.Mode, new LocKey("mode.arena.name"), 1, true, 0,
-            jungle.Scaling, jungle.Xp, new[] { new RosterEntry(Frog, 1) },
-            arenas: new[] { new ArenaEntry(Floor) }, hasVeilrot: false, hasSanctum: false,
-            hasFreePick: true, isListed: false, arenaRules: new ArenaRules(5));
-        return new ContentCatalog(source.Characters, source.Enemies, source.Modes.Append(mode).ToArray(),
-            source.Skills, source.Trees, source.Bosses, source.Paths);
-    }
 
     [UnityTest]
     public IEnumerator RecoverPreparedAndUnpaidThenDismissInDifferentRoots()
@@ -50,7 +38,7 @@ public sealed class ArenaRoutingTests
         _timeScale = Time.timeScale;
         var game = new AxeMasterCampaignDriver();
         yield return game.Boot(ArenaAccess.Jungle);
-        var catalog = WithArena(game.Catalog);
+        var catalog = game.Catalog;
         var disk = new LocalJsonSaveStore(Application.persistentDataPath, catalog);
         var owner = game.Profile.Current;
         var progress = owner.Arena.Unlock();
@@ -60,7 +48,7 @@ public sealed class ArenaRoutingTests
         var checkpoint = File.ReadAllBytes(PathFor(LocalJsonSaveStore.RunFileName));
         var first = Attempt(new ArenaProgress(progress.Lineage, true, progress.Bests, Guid.NewGuid()), 1);
         disk.SaveArena(first).GetAwaiter().GetResult();
-        yield return RestartRoot(catalog);
+        yield return RestartRoot();
         yield return WaitFor(MenuReady, "bind prepared");
         var writer = Root().Resolve<ArenaSaveWriter>();
         var mirror = Root().Resolve<SavedArena>();
@@ -74,13 +62,13 @@ public sealed class ArenaRoutingTests
         var terminal = new ArenaScore(mirror.Value).End(false, true);
         disk.SaveArena(terminal).GetAwaiter().GetResult();
         Assert.That(disk.LoadProfile().Result.Value.Shards, Is.EqualTo(100));
-        yield return RestartRoot(catalog);
+        yield return RestartRoot();
         yield return WaitFor(MenuReady, "recover terminal");
         writer = Root().Resolve<ArenaSaveWriter>();
         Assert.That(writer.State, Is.EqualTo(ArenaState.Paid));
         Assert.That(disk.LoadProfile().Result.Value.Shards, Is.EqualTo(105));
         Assert.That(writer.Bonus(terminal.Stamp, ArenaBonus.Verified).Result, Is.True);
-        yield return RestartRoot(catalog);
+        yield return RestartRoot();
         yield return WaitFor(MenuReady, "recover paid receipt");
         writer = Root().Resolve<ArenaSaveWriter>();
         Assert.That(writer.Bonus(terminal.Stamp, ArenaBonus.Verified).Result, Is.False);
@@ -97,7 +85,7 @@ public sealed class ArenaRoutingTests
         _timeScale = Time.timeScale;
         var game = new AxeMasterCampaignDriver();
         yield return game.Boot(ArenaAccess.Jungle);
-        var catalog = WithArena(game.Catalog);
+        var catalog = game.Catalog;
         var mode = catalog.Mode(ArenaSnapshot.Mode);
         var jungle = catalog.Mode(ArenaAccess.Jungle);
         var disk = new LocalJsonSaveStore(Application.persistentDataPath, catalog);
@@ -143,7 +131,7 @@ public sealed class ArenaRoutingTests
         {
             byte[] checkpoint = File.ReadAllBytes(PathFor(LocalJsonSaveStore.RunFileName));
             byte[] profile = File.ReadAllBytes(PathFor(LocalJsonSaveStore.ProfileFileName));
-            yield return RestartRoot(catalog);
+            yield return RestartRoot();
             yield return WaitFor(MenuReady, "fixture Boot to Menu");
             Assert.That(Menu().SelectedMode, Is.EqualTo(jungle.Id));
             Assert.That(Menu().SelectedCharacter, Is.EqualTo(AxeMasterCampaignDriver.Beastmaster));
@@ -187,7 +175,7 @@ public sealed class ArenaRoutingTests
             {
                 new ArenaArrival(1, 1, Frog, ArenaRole.Required, ArenaSector.North, false, 0, 4, 81)
             }, Array.Empty<ArenaObjective>(), Array.Empty<ulong>(), Array.Empty<ContentId>());
-        var build = new ArenaBuild(Vector2.Zero, Vector2.UnitY, Vector2.Zero, 75, 0, 1, 0, 0, default,
+        var build = new ArenaBuild(new Vector2(0, -6), Vector2.UnitY, Vector2.Zero, 75, 0, 1, 0, 0, default,
             Array.Empty<ContentId>(), new ContentId[SkillRunner.MaxManualSlots], Array.Empty<ContentId>(), Array.Empty<ContentId>());
         return new ArenaSnapshot(new ArenaStamp(progress.Lineage, 1, progress.ActiveAttempt, revision),
             Ranger, -606, revision == 1 ? ArenaPhase.Prepared : ArenaPhase.Opening,
@@ -202,6 +190,6 @@ public sealed class ArenaRoutingTests
         yield return RestoreMenu(_timeScale);
         yield return RestartRoot();
         yield return WaitFor(MenuReady, "restore production catalog");
-        Assert.That(Root().Resolve<ContentCatalog>().TryGetMode(ArenaSnapshot.Mode, out _), Is.False);
+        Assert.That(Root().Resolve<ContentCatalog>().Mode(ArenaSnapshot.Mode).IsListed, Is.False);
     }
 }

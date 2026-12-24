@@ -254,6 +254,8 @@ MonoBehaviour:
     _text: "[Bl\xF4\xE1t\xE9r \xB7\xB7\xB7]"
   - _key: enemy.warden.name
     _text: "[Th\xE9 W\xE1rd\xE9\xF1 \xF4f \xC1sh \xB7\xB7\xB7\xB7\xB7\xB7]"
+  - _key: mode.arena.name
+    _text: "[\xC1r\xE9\xF1\xE1 \xB7\xB7]"
   - _key: mode.descent.name
     _text: "[D\xE9s\xE7\xE9\xF1t \xB7\xB7\xB7]"
   - _key: character.gravecaller.name

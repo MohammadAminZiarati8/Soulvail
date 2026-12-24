@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
 using NUnit.Framework;
@@ -10,7 +9,6 @@ using Soulvail.Core.Ports;
 using Soulvail.Core.Save;
 using Soulvail.Game.Adapters;
 using Soulvail.Tests.Core.Fakes;
-using Soulvail.Tests.Core.Support;
 using Soulvail.Tests.Game.Authoring;
 using VContainer;
 
@@ -31,10 +29,7 @@ public sealed class ArenaDiskTests
     internal static ContentCatalog Catalog()
     {
         using var boot = PackleaderPathTests.Boot();
-        var content = boot.Resolve<ContentCatalog>();
-        var arena = ArenaFixture.Mode(new RosterEntry(new ContentId("enemy.frog"), 1));
-        return new ContentCatalog(content.Characters, content.Enemies, content.Modes.Append(arena).ToArray(),
-            content.Skills, content.Trees, content.Bosses, content.Paths);
+        return boot.Resolve<ContentCatalog>();
     }
 
     [SetUp]
@@ -64,7 +59,7 @@ public sealed class ArenaDiskTests
 
         bool boss = wave % 5 == 0;
         var plan = new ArenaPlan(wave, boss ? ArenaObjective.Boss : ArenaObjective.Normal,
-            new ContentId("arena.fixture"), ArenaTerrain.Bare, 0,
+            new ContentId("arena.greybox"), ArenaTerrain.Bare, 0,
             new RandomState(ulong.MaxValue, 0, 3, 4, (ulong)wave), new[]
             {
                 new ArenaArrival(1, 1, new ContentId(boss ? "boss.croaker" : "enemy.frog"),
@@ -191,7 +186,7 @@ public sealed class ArenaDiskTests
     [TestCase("mode.arena", "mode.jungle")]
     [TestCase("character.ranger", "character.missing")]
     [TestCase("enemy.frog", "enemy.missing")]
-    [TestCase("arena.fixture", "arena.missing")]
+    [TestCase("arena.greybox", "arena.missing")]
     [TestCase("enemy.frog", "bad id")]
     [TestCase("\"revision\":1", "\"revision\":0")]
     [TestCase("\"sequence\":1", "\"sequence\":9223372036854775808")]

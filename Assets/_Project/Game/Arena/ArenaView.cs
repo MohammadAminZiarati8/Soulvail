@@ -80,6 +80,26 @@ namespace Soulvail.Game.Arena
                  "player start.")]
         [SerializeField] private Transform[] _spawnPoints = Array.Empty<Transform>();
 
+        [Tooltip("Optional interior placement candidates, separate from ordinary perimeter entries.")]
+        [SerializeField] private Transform[] _bossPads = Array.Empty<Transform>();
+
+        [Tooltip("Inset for colliderless pets on closed floors. Zero preserves unrestricted stage movement.")]
+        [SerializeField, Min(0f)] private float _petInset;
+
+        public int BossPadCount => _bossPads.Length;
+        public Vector3 BossPad(int index) => _bossPads[index].position;
+
+        public Vector3 ConstrainPet(Vector3 position)
+        {
+            if (_petInset > 0f)
+            {
+                Rect bounds = PlayBounds;
+                position.x = Mathf.Clamp(position.x, bounds.xMin + _petInset, bounds.xMax - _petInset);
+                position.z = Mathf.Clamp(position.z, bounds.yMin + _petInset, bounds.yMax - _petInset);
+            }
+            return position;
+        }
+
         [Tooltip("Shown while the arena is sealed: the wall across the door for the length of the " +
                  "fight. Optional â€” an arena without one still seals as far as core is concerned.")]
         [SerializeField] private GameObject _barrier;
@@ -435,6 +455,15 @@ namespace Soulvail.Game.Arena
                     faults.Add("the entry is within the arrival radius of the player start");
                 }
             }
+
+            for (int i = 0; i < BossPadCount; i++)
+            {
+                if (_bossPads[i] == null || !ContainsPoint(bounds, BossPad(i)))
+                    faults.Add($"boss pad {i} is missing or outside the play bounds");
+            }
+
+            if (_petInset > 0f && _petInset >= Mathf.Min(_halfSize.x, _halfSize.y))
+                faults.Add("the pet inset leaves no playable area");
 
             int cover = CoverCount;
 

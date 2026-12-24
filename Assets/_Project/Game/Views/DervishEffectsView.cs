@@ -218,6 +218,10 @@ namespace Soulvail.Game.Views
 
         public void Draw()
         {
+            // A composed Run can have a body and camera before simulation has started.
+            if (!_dead && _session.State == null)
+                return;
+
             // FollowCamera applies its pitch on enable, which can follow RunScope construction.
             _wind.Eye = -_camera.forward;
             if (_dead)

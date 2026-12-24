@@ -238,6 +238,8 @@ MonoBehaviour:
     _text: Bloater
   - _key: enemy.warden.name
     _text: The Warden of Ash
+  - _key: mode.arena.name
+    _text: Arena
   - _key: mode.descent.name
     _text: Descent
   - _key: character.gravecaller.name

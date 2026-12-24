@@ -185,12 +185,12 @@ public sealed class ArenaViewTests
     }
 
     [TestCaseSource(nameof(ArenaPaths))]
-    public void Arena_HasADoor(string path)
+    public void OnlyStageRoomsHaveADoor(string path)
     {
         // Not a GD §7.2 rule and deliberately not in DescribeFaults: an arena without a door is
         // legal and parks the stage flow at its gate (M2-10 rule 15). It is asserted of the
         // *shipped* arenas because a run that cannot be left is not a run.
-        Assert.That(Arena(path).HasGate, Is.True);
+        Assert.That(Arena(path).HasGate, Is.EqualTo(path != ArenaFolder + "/Arena_Greybox.prefab"));
     }
 
     [TestCaseSource(nameof(ArenaPaths))]

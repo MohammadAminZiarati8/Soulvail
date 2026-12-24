@@ -309,7 +309,7 @@ public sealed class BootSmokeTests
     private static string SavePath(bool profile) => Path.Combine(Application.persistentDataPath,
         profile ? LocalJsonSaveStore.ProfileFileName : LocalJsonSaveStore.RunFileName);
 
-    internal static IEnumerator RestartRoot(ContentCatalog catalog = null)
+    internal static IEnumerator RestartRoot()
     {
         RequireShelter();
         var previous = SceneManager.GetActiveScene();
@@ -317,15 +317,7 @@ public sealed class BootSmokeTests
         yield return SceneManager.UnloadSceneAsync(previous);
         Object.Destroy(LifetimeScope.Find<BootScope>().gameObject);
         yield return null;
-        using (LifetimeScope.Enqueue(builder =>
-        {
-            if (catalog == null)
-                return;
-            int slot = Enumerable.Range(0, builder.Count).First(i =>
-                builder[i].Build().ImplementationType == typeof(ContentCatalog));
-            builder[slot] = new ContainerBuilder().RegisterInstance(catalog);
-        }))
-            VContainerSettings.Instance.GetOrCreateRootLifetimeScopeInstance();
+        VContainerSettings.Instance.GetOrCreateRootLifetimeScopeInstance();
         yield return SceneManager.LoadSceneAsync(SceneLoader.Boot);
     }
 

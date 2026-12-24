@@ -122,7 +122,7 @@ public sealed class PetViews : IDisposable
         {
             if (_active.TryGetValue(evt.PetId, out PetView view))
             {
-                view.Fall(evt.Position.ToUnity());
+                view.Fall(OnFloor(evt.Position.ToUnity()));
             }
         });
         _rose = hub.Subscribe<PetRose>(evt =>
@@ -158,7 +158,7 @@ public sealed class PetViews : IDisposable
             PetLeapIntent leap = leaps[i];
             if (_active.TryGetValue(leap.PetId, out PetView view))
             {
-                view.Leap(leap.To.ToUnity(), leap.Seconds);
+                view.Leap(OnFloor(leap.To.ToUnity()), leap.Seconds);
             }
         }
     }
@@ -170,7 +170,7 @@ public sealed class PetViews : IDisposable
             EnemyMoveIntent move = moves[i];
             if (_active.TryGetValue(move.Id, out PetView view))
             {
-                view.Apply(move, dt);
+                view.Apply(move, dt, _arenas?.Active);
             }
         }
         foreach (PetView view in _active.Values)
@@ -234,12 +234,14 @@ public sealed class PetViews : IDisposable
         }
 
         view.transform.localScale = boar ? _boarScale : evt.IsLead ? _bodyScale : _bodyScale * 0.8f;
-        view.Bind(evt.Id, position, evt.HealthFraction, _camera, _healthFraction);
+        view.Bind(evt.Id, OnFloor(position), evt.HealthFraction, _camera, _healthFraction);
         if (evt.IsLead && evt.Kind == PetKind.Hound)
             _forms?.Bind(view);
         _active.Add(evt.Id, view);
         Spawned?.Invoke(view);
     }
+
+    private Vector3 OnFloor(Vector3 position) => _arenas?.Active?.ConstrainPet(position) ?? position;
 
     private void OnDespawned(PetDespawned evt)
     {

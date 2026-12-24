@@ -66,19 +66,20 @@ public sealed class TestStartPanelTests
     [Test]
     public void ArenaFirst_MenuAndBothArrowDirectionsSkipItAndPreserveStageOrder()
     {
-        ModeSpec arena = ArenaFixture.Mode();
+        ModeSpec arena = _catalog.Mode(ArenaSnapshot.Mode);
         var catalog = new ContentCatalog(_catalog.Characters, _catalog.Enemies,
-            new[] { arena }.Concat(_catalog.Modes).ToArray(), bosses: _catalog.Bosses);
+            new[] { arena }.Concat(_catalog.Modes.Where(mode => mode.UsesStages)).ToArray(), bosses: _catalog.Bosses);
         var listed = new ContentId[2];
         Assert.That(PlaceUnlocks.Listed(catalog, listed), Is.EqualTo(2));
         Assert.That(listed, Is.EqualTo(new[] { Jungle, Sunscar }));
         var profile = PlayerProfile.Default.WithSelection(Ranger, arena.Id);
         Assert.That(MenuPresenter.PickedMode(catalog, profile), Is.EqualTo(Jungle));
+        var emptyArena = ArenaFixture.Mode();
         var hidden = new ContentCatalog(_catalog.Characters,
-            modes: new[] { arena, _catalog.Mode(new ContentId("mode.descent")) });
+            modes: new[] { emptyArena, _catalog.Mode(new ContentId("mode.descent")) });
         Assert.That(MenuPresenter.PickedMode(hidden, profile).Value, Is.EqualTo("mode.descent"));
         Assert.Throws<System.InvalidOperationException>(() => MenuPresenter.PickedMode(
-            new ContentCatalog(_catalog.Characters, modes: new[] { arena }), profile));
+            new ContentCatalog(_catalog.Characters, modes: new[] { emptyArena }), profile));
 
         _menu.Construct(_pending, new SavedRun(), _loader, new DictionaryLocalizer(), catalog, _profiles);
         _panel.Construct(_pending, _loader, catalog, _menu, _profiles);

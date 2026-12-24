@@ -1,6 +1,7 @@
 using System;
 using Soulvail.Core.Run;
 using Soulvail.Game.Adapters;
+using Soulvail.Game.Arena;
 using Soulvail.Game.Authoring;
 using Soulvail.Game.Pooling;
 using Soulvail.Game.Presentation;
@@ -158,7 +159,7 @@ namespace Soulvail.Game.Views
                 _guardian?.Flight(progress);
         }
 
-        public void Apply(in EnemyMoveIntent intent, float dt)
+        public void Apply(in EnemyMoveIntent intent, float dt, ArenaView arena = null)
         {
             if (_fallen || _leapSeconds > 0f)
             {
@@ -166,7 +167,8 @@ namespace Soulvail.Game.Views
             }
 
             Velocity = intent.Velocity.ToUnity();
-            transform.position += Velocity * dt;
+            Vector3 next = transform.position + Velocity * dt;
+            transform.position = arena == null ? next : arena.ConstrainPet(next);
             var facing = new Vector3(intent.FacingXZ.X, 0f, intent.FacingXZ.Y);
             if (facing.sqrMagnitude > 0f)
             {

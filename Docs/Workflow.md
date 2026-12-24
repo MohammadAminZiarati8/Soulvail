@@ -4,7 +4,7 @@ See [CLAUDE.md](../CLAUDE.md) for project instructions and the [repository map](
 
 ## 1. Git
 
-- Use `main` for current work. [ADR-0013](adr/0013-git-flow-owner-commits.md) describes the retired Git workflow. The harness handles commits and integration for assigned tasks.
+- Use `main` for current work. [ADR-0013](adr/0013-git-flow-owner-commits.md) describes the retired Git workflow. The implementing agent commits verified task changes and pushes to `origin/main` without separate approval. Use `ALLOW_DIRECT_COMMIT=1` for the commit and verify the remote commit after pushing.
 - Check `git status` and `git log --oneline -5` before starting. Keep unrelated work out of the change. Track assigned tasks through [harness progress](../.amh/progress.md).
 - Follow the [commit hooks](../.githooks/README.md). Use a Conventional Commit subject up to 72 characters with no trailing period or co-author trailer.
 - `ProjectSettings/TimeManager.asset` re-serialises whenever the Editor opens; revert it before every commit.

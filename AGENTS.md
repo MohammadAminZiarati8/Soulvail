@@ -10,10 +10,10 @@ outside Claude Code cannot otherwise see.
 - Claude and Codex both build tasks on this repo, one task at a time. Run `git status` and
   `git log --oneline -5` before starting; if PROGRESS's *Next task* is already ticked in ROADMAP,
   stop and say so.
-- Commit **only your task's files** (`git add <paths>`, never `git add -A`). Leave changes you didn't
-  make alone and mention them.
-- If `git push` is rejected, `git pull --rebase origin dev`, re-run your tests if anything you touched
-  moved, then push. Never force-push.
+- After verification, commit **only your task’s changes** on `main` and push to `origin/main` without
+  separate approval. Stage explicit paths or selected hunks. Preserve and mention unrelated edits.
+- If the remote has advanced, rebase on `origin/main`, rerun affected checks and push again.
+  Verify the remote commit. Never force-push.
 
 ## Reaching the Unity Editor
 
@@ -84,7 +84,7 @@ Editor is unreachable and list the checks that could not run. **Never claim a pa
   `PYTHONHASHSEED=0` (see each script's docstring under `Tools/Blender/`).
 - Shell is Git Bash on Windows; `python` is not installed (Blender has its own). `gh` is not
   installed.
-- Hooks in `.githooks/` reject: commits to `dev` without `ALLOW_DIRECT_COMMIT=1`, a subject over 72
+- Hooks in `.githooks/` reject: commits to `main` or `dev` without `ALLOW_DIRECT_COMMIT=1`, a subject over 72
   characters, any `Co-Authored-By` trailer, and staged `ProjectSettings/` changes. Revert
   `ProjectSettings/TimeManager.asset` before every commit.
 

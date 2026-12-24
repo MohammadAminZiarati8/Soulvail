@@ -7,6 +7,7 @@ namespace Soulvail.Game.Composition;
 public sealed class SavedArena
 {
     private ArenaSnapshot? _value;
+    internal bool Held { get; set; }
 
     public SaveStatus Status { get; private set; }
     public bool IsPresent => _value.HasValue;

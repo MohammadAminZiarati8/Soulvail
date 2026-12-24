@@ -141,6 +141,12 @@ public readonly struct ArenaSnapshot
     public float RestSeconds { get; }
     public ArenaOutcome Outcome { get; }
 
+    public bool Matches(ArenaSnapshot other) => Stamp.SameAttempt(other.Stamp) &&
+        Stamp.Revision == other.Stamp.Revision && HeroId == other.HeroId && Seed == other.Seed &&
+        Phase == other.Phase && Outcome == other.Outcome && RestSeconds == other.RestSeconds &&
+        Totals.Equals(other.Totals) && (Phase == ArenaPhase.Terminal ||
+            Plan.Matches(other.Plan) && Build.Matches(other.Build));
+
     public bool CanReplace(ArenaSnapshot? previous)
     {
         if (Version != CurrentVersion)

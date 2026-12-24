@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Soulvail.Core.Content;
 using Soulvail.Core.Ports;
@@ -18,6 +20,9 @@ public sealed class ProfileStore
     private readonly ISaveStore _store;
     private readonly int _owner = Environment.CurrentManagedThreadId;
     private bool _editing;
+    private ArenaSnapshot? _arenaGuard;
+    private PlayerProfile _queued;
+    private PlayerProfile? _uncertain;
 
     public ProfileStore(ISaveStore store)
     {
@@ -46,6 +51,7 @@ public sealed class ProfileStore
             ? profile.WithArena(new ArenaProgress(Guid.NewGuid(), false, Array.Empty<ArenaBest>()))
             : profile;
         Persisted = Current;
+        _queued = Current;
         IsReady = true;
     }
 
@@ -78,7 +84,12 @@ public sealed class ProfileStore
         Initialized?.Invoke();
     }
 
-    public Task<bool> Update(Func<PlayerProfile, PlayerProfile> change)
+    public Task<bool> Update(Func<PlayerProfile, PlayerProfile> change) => Edit(change, null);
+
+    internal Task<bool> UpdateArena(ArenaSnapshot expected, Func<PlayerProfile, PlayerProfile> change) =>
+        Edit(change, expected);
+
+    private Task<bool> Edit(Func<PlayerProfile, PlayerProfile> change, ArenaSnapshot? expected)
     {
         CheckOwner();
         if (!IsReady)
@@ -94,7 +105,22 @@ public sealed class ProfileStore
                 next = next.WithArena(Current.Arena);
             if (next.Arena.Lineage != Current.Arena.Lineage || Current.Arena.Unlocked && !next.Arena.Unlocked)
                 throw new InvalidOperationException("Cannot replace the active profile or revoke Arena.");
-            Current = next;
+            if (!expected.HasValue && !SameSettlement(Current.Arena, next.Arena))
+                throw new InvalidOperationException("Arena settlement requires a matching checkpoint.");
+            // Ordinary edits remain visible immediately. Hold the Arena delta privately until
+            // its receipt is durable, so a failed payment cannot be spent from the menu.
+            if (expected.HasValue)
+            {
+                if (_arenaGuard.HasValue)
+                    throw new InvalidOperationException("Another settlement is pending.");
+                _arenaGuard = expected;
+                _queued = next;
+            }
+            else
+            {
+                _queued = _arenaGuard.HasValue ? IncludePendingArena(next) : next;
+                Current = next;
+            }
             IsDirty = true;
         }
         finally
@@ -122,17 +148,83 @@ public sealed class ProfileStore
         Task previous = LastWrite;
         var receipt = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         LastWrite = receipt.Task;
-        _ = Persist(previous, Current, receipt);
+        _ = Persist(previous, _queued, receipt, _arenaGuard);
         return receipt.Task;
     }
 
-    private async Task Persist(Task previous, PlayerProfile snapshot, TaskCompletionSource<bool> receipt)
+    private PlayerProfile IncludePendingArena(PlayerProfile next)
+    {
+        int delta = checked(_queued.Shards - Current.Shards);
+        ArenaProgress progress = _queued.Arena;
+        if (next.Arena.TestStartSeed is int seed)
+            progress = progress.ExcludeTestStart(seed);
+        return next.WithShards(checked(next.Shards + delta)).WithArena(progress);
+    }
+
+    private static bool SameSettlement(ArenaProgress a, ArenaProgress b) => a == b ||
+        a.ActiveAttempt == b.ActiveAttempt && a.SettledSequence == b.SettledSequence &&
+        Nullable.Equals(a.Receipt, b.Receipt) && a.Bests.SequenceEqual(b.Bests);
+
+    private static bool SameProfile(PlayerProfile a, PlayerProfile b) =>
+        a.Version == b.Version && a.Arena.Lineage == b.Arena.Lineage &&
+        a.Arena.Unlocked == b.Arena.Unlocked && a.Arena.TestStartSeed == b.Arena.TestStartSeed &&
+        SameSettlement(a.Arena, b.Arena) && a.Shards == b.Shards && a.Locale == b.Locale &&
+        a.HapticsEnabled == b.HapticsEnabled && a.SeenFirstActiveHint == b.SeenFirstActiveHint &&
+        a.SelectedModeId == b.SelectedModeId && a.SelectedCharacterId == b.SelectedCharacterId &&
+        a.BestStages.SequenceEqual(b.BestStages) && a.FinishedModeIds.SequenceEqual(b.FinishedModeIds) &&
+        a.MetArchetypeIds.SequenceEqual(b.MetArchetypeIds) &&
+        a.UnlockedCharacterIds.SequenceEqual(b.UnlockedCharacterIds);
+
+    internal async Task RequireCurrentDisk()
+    {
+        var disk = await _store.LoadProfile();
+        if (!disk.HasValue || !SameProfile(disk.Value, Persisted.Value))
+            throw new IOException("The saved profile changed during Arena settlement.");
+    }
+
+    // Keep the guard on subsequent snapshots until the transition is acknowledged. A failed
+    // acknowledgement can mean the exact edit already reached disk, even after scene disposal.
+    private async Task PersistArena(PlayerProfile snapshot, ArenaSnapshot guard)
+    {
+        var slot = await _store.LoadArena();
+        if (!slot.HasValue || !guard.Matches(slot.Value))
+            throw new IOException("The Arena checkpoint changed before the profile write.");
+        var disk = await _store.LoadProfile();
+        if (disk.HasValue && SameProfile(disk.Value, snapshot))
+            return;
+        if (!disk.HasValue || !SameProfile(disk.Value, Persisted.Value) &&
+            !(_uncertain is PlayerProfile prior && SameProfile(disk.Value, prior)))
+            throw new IOException("Conflicting profile during Arena settlement.");
+        _uncertain = snapshot;
+        try
+        {
+            await _store.SaveProfile(snapshot);
+        }
+        catch
+        {
+            var actual = await _store.LoadProfile();
+            if (!actual.HasValue || !SameProfile(actual.Value, snapshot))
+                throw;
+        }
+    }
+
+    private async Task Persist(Task previous, PlayerProfile snapshot, TaskCompletionSource<bool> receipt,
+        ArenaSnapshot? guard)
     {
         await previous;
         bool success = false;
         try
         {
-            await _store.SaveProfile(snapshot);
+            if (guard is ArenaSnapshot expected && _arenaGuard is ArenaSnapshot pending && pending.Matches(expected) &&
+                SameSettlement(snapshot.Arena, _queued.Arena))
+            {
+                await PersistArena(snapshot, expected);
+                _uncertain = null;
+                Current = _queued;
+                _arenaGuard = null;
+            }
+            else
+                await _store.SaveProfile(snapshot);
             Persisted = snapshot;
             LastError = null;
             IsDirty = LastWrite != receipt.Task;

@@ -33,23 +33,78 @@ public sealed class ArenaRoutingTests
     private static string PathFor(string name) => Path.Combine(Application.persistentDataPath, name);
     private float _timeScale;
 
+    private static ContentCatalog WithArena(ContentCatalog source)
+    {
+        var jungle = source.Mode(ArenaAccess.Jungle);
+        var mode = new ModeSpec(ArenaSnapshot.Mode, new LocKey("mode.arena.name"), 1, true, 0,
+            jungle.Scaling, jungle.Xp, new[] { new RosterEntry(Frog, 1) },
+            arenas: new[] { new ArenaEntry(Floor) }, hasVeilrot: false, hasSanctum: false,
+            hasFreePick: true, isListed: false, arenaRules: new ArenaRules(5));
+        return new ContentCatalog(source.Characters, source.Enemies, source.Modes.Append(mode).ToArray(),
+            source.Skills, source.Trees, source.Bosses, source.Paths);
+    }
+
+    [UnityTest]
+    public IEnumerator RecoverPreparedAndUnpaidThenDismissInDifferentRoots()
+    {
+        _timeScale = Time.timeScale;
+        var game = new AxeMasterCampaignDriver();
+        yield return game.Boot(ArenaAccess.Jungle);
+        var catalog = WithArena(game.Catalog);
+        var disk = new LocalJsonSaveStore(Application.persistentDataPath, catalog);
+        var owner = game.Profile.Current;
+        var progress = owner.Arena.Unlock();
+        disk.SaveProfile(owner.WithArena(progress).WithShards(100)).GetAwaiter().GetResult();
+        var stage = new TestStart(catalog).At(ArenaAccess.Jungle, AxeMasterCampaignDriver.Beastmaster, 70801, default, 1);
+        disk.SaveRun(stage).GetAwaiter().GetResult();
+        var checkpoint = File.ReadAllBytes(PathFor(LocalJsonSaveStore.RunFileName));
+        var first = Attempt(new ArenaProgress(progress.Lineage, true, progress.Bests, Guid.NewGuid()), 1);
+        disk.SaveArena(first).GetAwaiter().GetResult();
+        yield return RestartRoot(catalog);
+        yield return WaitFor(MenuReady, "bind prepared");
+        var writer = Root().Resolve<ArenaSaveWriter>();
+        var mirror = Root().Resolve<SavedArena>();
+        Assert.That(writer.State, Is.EqualTo(ArenaState.Active));
+        Assert.That(mirror.Value.Stamp.AttemptId, Is.EqualTo(first.Stamp.AttemptId));
+        var score = new ArenaScore(mirror.Value);
+        score.Kill(1, 1);
+        var preview = new ArenaPlan(2, ArenaObjective.Normal, Floor, ArenaTerrain.Bare, 0,
+            first.Plan.Random, first.Plan.Arrivals, first.Plan.Bag, first.Plan.Signatures, first.Plan.RecentBosses);
+        Assert.That(writer.Commit(score.Clear(preview, first.Build, 2.5f)).Result, Is.True);
+        var terminal = new ArenaScore(mirror.Value).End(false, true);
+        disk.SaveArena(terminal).GetAwaiter().GetResult();
+        Assert.That(disk.LoadProfile().Result.Value.Shards, Is.EqualTo(100));
+        yield return RestartRoot(catalog);
+        yield return WaitFor(MenuReady, "recover terminal");
+        writer = Root().Resolve<ArenaSaveWriter>();
+        Assert.That(writer.State, Is.EqualTo(ArenaState.Paid));
+        Assert.That(disk.LoadProfile().Result.Value.Shards, Is.EqualTo(105));
+        Assert.That(writer.Bonus(terminal.Stamp, ArenaBonus.Verified).Result, Is.True);
+        yield return RestartRoot(catalog);
+        yield return WaitFor(MenuReady, "recover paid receipt");
+        writer = Root().Resolve<ArenaSaveWriter>();
+        Assert.That(writer.Bonus(terminal.Stamp, ArenaBonus.Verified).Result, Is.False);
+        Assert.That(writer.Retire(terminal.Stamp).Result, Is.True);
+        Assert.That(disk.LoadArena().Result.Status, Is.EqualTo(SaveStatus.Missing));
+        Assert.That(disk.LoadProfile().Result.Value.Shards, Is.EqualTo(110));
+        Assert.That(File.ReadAllBytes(PathFor(LocalJsonSaveStore.RunFileName)), Is.EqualTo(checkpoint));
+        Assert.That(Root().Resolve<SavedRun>().Value.Seed, Is.EqualTo(70801));
+    }
+
     [UnityTest]
     public IEnumerator AlternateShelteredRunsAcrossRestart()
     {
         _timeScale = Time.timeScale;
         var game = new AxeMasterCampaignDriver();
         yield return game.Boot(ArenaAccess.Jungle);
-        var source = game.Catalog;
-        var jungle = source.Mode(ArenaAccess.Jungle);
-        var mode = new ModeSpec(ArenaSnapshot.Mode, new LocKey("mode.arena.name"), 1, true, 0,
-            jungle.Scaling, jungle.Xp, new[] { new RosterEntry(Frog, 1) },
-            arenas: new[] { new ArenaEntry(Floor) }, hasVeilrot: false, hasSanctum: false,
-            hasFreePick: true, isListed: false, arenaRules: new ArenaRules(5));
-        var catalog = new ContentCatalog(source.Characters, source.Enemies, source.Modes.Append(mode).ToArray(),
-            source.Skills, source.Trees, source.Bosses, source.Paths);
+        var catalog = WithArena(game.Catalog);
+        var mode = catalog.Mode(ArenaSnapshot.Mode);
+        var jungle = catalog.Mode(ArenaAccess.Jungle);
         var disk = new LocalJsonSaveStore(Application.persistentDataPath, catalog);
         var progress = new ArenaProgress(game.Profile.Current.Arena.Lineage, true, Array.Empty<ArenaBest>(), Guid.NewGuid());
-        game.Profile.Update(p => p.WithArena(progress)).GetAwaiter().GetResult();
+        var bound = game.Profile.Current.WithArena(progress);
+        disk.SaveProfile(bound).GetAwaiter().GetResult();
+        game.Profile.Adopt(bound);
         Assert.That(File.Exists(PathFor(LocalJsonSaveStore.ArenaFileName)), Is.False);
         disk.SaveArena(Attempt(progress, 1)).GetAwaiter().GetResult();
         disk.SaveArena(Attempt(progress, 2)).GetAwaiter().GetResult();

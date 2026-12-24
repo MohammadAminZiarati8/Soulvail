@@ -1,6 +1,6 @@
 # Arena implementation plan
 
-**24 December 2026 · main at `3a31ce46` plus AR06 · 6 of 30 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md), [AR05](Arena-AR05-Verification.md) and [AR06](Arena-AR06-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
+**24 December 2026 · main at `3a89cfc8` plus AR07–08 · 7 of 30 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md), [AR05](Arena-AR05-Verification.md), [AR06](Arena-AR06-Verification.md) and [AR07–08](Arena-AR07-08-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
 
 [Decisions](#decisions) · [Floor](#floor) · [Encounters](#encounters) · [Progression and economy](#progression-and-economy) · [Runtime](#runtime) · [Persistence](#persistence) · [Temporary UI](#temporary-ui) · [Execution](#execution) · [Tasks](#tasks) · [Verification matrix](#verification-matrix)
 
@@ -20,7 +20,7 @@ The current working copies of [Game Design sections 4.5–4.7](../GameDesign.md#
 
 | Gate | Recommendation and evidence for the owner | Stops |
 |---|---|---|
-| G0 · Plan | Owner approved AR01 through AR03 and authorized work through AR06. Wave-opening replay and access to later tasks remain separate decisions. Replaying a wave permits another attempt after interruption. A mid-fight restore would require a different save contract. | Stop before AR07–08 as requested |
+| G0 · Plan | Owner approved AR01 through AR03 and authorized work through AR07–08. Wave-opening replay and access to later tasks remain separate decisions. Replaying a wave permits another attempt after interruption. A mid-fight restore would require a different save contract. | Stop before AR09 as requested |
 | G1 · First playable | After AR15–16, play a short run on all three heroes. Judge stopping and firing, route choice, break length and the first boss. Show the neutral greybox at phone scale. The owner will decide on a dedicated visual direction separately. | Opening experience review. Final art also requires explicit visual approval. |
 | G2 · Roster and fairness | After AR28–29, show two solo draws and the proposed pair, both kill orders and the worst warning overlap. Recommend allowing ordinary Sunscar enemies and selected non-final bosses before visiting that campaign. Keep both final reveals in Campaign. Review whether early spoilers and the pair feel right. | Shipping roster, pair frequency and final encounter tuning |
 | G3 · Playtest | After AR38–40, compare short and long runs, build timing, healing, dominant strategies, farm rates and restart time. Agree the desired pressure and provisional payout curve. Defer final economy prices until Relics can be measured. | Balance sign-off |
@@ -249,7 +249,7 @@ No new UI framework, permanent navigation replacement, elaborate animation, besp
 
 ## Execution
 
-**24 tasks remain, including 7 to the first playable review (G1).** Each checkbox is one task. A range such as AR07–08 combines the original IDs into one deliverable with one set of checks and one evidence entry. The 24 December review merged ten pairs and one group of three, preserving the original scope and review gates.
+**23 tasks remain, including 6 to the first playable review (G1).** Each checkbox is one task. A range such as AR07–08 combines the original IDs into one deliverable with one set of checks and one evidence entry. The 24 December review merged ten pairs and one group of three, preserving the original scope and review gates.
 
 Complete dependencies in order. **M** crosses a few systems. **L** touches lifecycle, persistence, combat timing or a broad verification surface. Each task gives its objective, implementation, acceptance criteria, automated scenarios, Editor review and main risk. Names for new tests are proposals.
 
@@ -354,7 +354,7 @@ Complete dependencies in order. **M** crosses a few systems. **L** touches lifec
 
   **Evidence · 24 December 2026** [AR06 report](Arena-AR06-Verification.md) at `3a31ce46` plus AR06, Unity 6000.3.23f1. Focused EditMode 666/666 and PlayMode 69/69 passed after corrections. Independent reads, single reservations and scoped writer isolation verified. Boot → Menu → Run alternated Ranger Arena −606 and Beastmaster Jungle 60602 twice. Campaign Quit, Continue, defeat and victory preserved Arena. Domain reload and a second Editor process retained both slots, including read-lock checks. Owner and sentinel hashes matched. Arena stops at launch configuration. No simulation, settlement or public entry.
 
-- [ ] **AR07–08 · Score and settle each attempt once** · L · Depends on AR02, AR04, AR05, AR06. Keep records and payouts consistent across restarts.
+- [x] **AR07–08 · Score and settle each attempt once** · L · Depends on AR02, AR04, AR05, AR06. Keep records and payouts consistent across restarts.
 
   **Build** Compute one summary in `Core/Run/ArenaScore.cs` and `ArenaRewards.cs` from validated wave, kill and damage facts. Distinguish reached from cleared, track the previous best, effective damage, all kills, boss kills, unpaused time, base pay and optional bonus. Feed that summary to a Core settlement reducer and boot-scoped `Game/Adapters/ArenaSaveWriter.cs` using `ProfileStore` and `BootFlow`. Guard prepared, bound, terminal, paid and retired transitions by identity and revision. Track eligibility separately from payment.
 
@@ -363,6 +363,8 @@ Complete dependencies in order. **M** crosses a few systems. **L** touches lifec
   **Tests** Use table-driven EditMode cases for rate boundaries, waves zero and one, repeated kills, same-frame deaths, assists, overkill, swapped boss order, ties, long runs and overflow. Inject faults around each replace, lost acknowledgement, duplicate Finish, reentrant death, stale files, profile mismatch, busy disk, wallet bound and restart after payment.
 
   **Editor** Replay recorded traces in a disposable store. Restart at each file transition and compare summary fields, wallet, record, slot hashes and recovery state. **Risk** Counting a preview, cleanup or pair twice, or losing payment between the two file writes.
+
+  **Evidence · 24 December 2026** [AR07–08 report](Arena-AR07-08-Verification.md) at `3a89cfc8` plus AR07–08, Windows Unity 6000.3.23f1. Final focused EditMode 1,077/1,077 and PlayMode 67/67. Examples A–C, pair replay, overflow, write faults, delayed callbacks and once-only optional credit passed. Ranger −505 settled once across three Editor processes with Jungle 50508 byte-identical. BootScope restarts preserved Jungle 70801. Corrected the Campaign spawn-point cache after domain reload. Original and twelve sentinel hashes matched. No schema or public entry change. Android power loss, live gameplay and entitlement remain unverified. Stop before AR09.
 
 ### Phase 3 — First playable
 
@@ -649,4 +651,4 @@ The values here are hypotheses. Establish baseline on at least 12 paired seeds p
 | Mobile, pools and final regression | AR01, AR36, AR37, AR41–42 | Baseline deltas, no hot allocations, cap invariance, on-device performance and final evidence index |
 | Cloud independence and deferred systems | AR05, AR07–08, AR33–34, AR35, AR41–42 | No provider or paid service dependency. Offline starts and results work. Future sync, live optional double and Relic-loadout checks have explicit separate owners at release planning. |
 
-**Status** [AR06](Arena-AR06-Verification.md) is verified. Public Arena entry remains disabled. Work stops before AR07–08. Settlement remains pending.
+**Status** [AR07–08](Arena-AR07-08-Verification.md) completes Phase 2 with controlled offline inputs. Public Arena entry remains disabled. Work stops before AR09.

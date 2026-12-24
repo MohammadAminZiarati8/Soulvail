@@ -4,6 +4,7 @@ using System.IO;
 using NUnit.Framework;
 using Soulvail.Core.Save;
 using Soulvail.Game.Adapters;
+using Soulvail.Game.Arena;
 using Soulvail.Game.Authoring;
 using Soulvail.Game.Composition;
 using UnityEditor;
@@ -14,6 +15,76 @@ namespace Soulvail.Tests.Game.Adapters;
 public sealed class ArenaReloadTests
 {
     private const string Key = "Soulvail.ArenaReloadTests";
+
+    [UnityTest]
+    public IEnumerator TerminalBeforeProfileReplacementSettlesOnceAfterDomainReload()
+    {
+        if (SessionState.GetString(Key, "") == "")
+        {
+            CheckCampaignMarkers();
+            string token = Guid.NewGuid().ToString("N");
+            SessionState.SetString(Key, token);
+            AppDomain.CurrentDomain.SetData(Key, token);
+            var catalog = ArenaDiskTests.Catalog();
+            var store = new LocalJsonSaveStore(DirectoryFor(token), catalog);
+            var first = ArenaDiskTests.Snapshot(1);
+            var progress = new ArenaProgress(first.Stamp.Lineage, true,
+                new[] { new ArenaBest(first.HeroId, 17) }, first.Stamp.AttemptId);
+            var stage = ArenaDiskTests.Campaign(catalog);
+            store.SaveProfile(PlayerProfile.Default.WithUnlocked(new[] { stage.CharacterId })
+                .WithArena(progress).WithShards(500)).GetAwaiter().GetResult();
+            store.SaveRun(stage).GetAwaiter().GetResult();
+            for (int i = 1; i <= 3; i++)
+                ArenaDiskTests.Save(store, ArenaDiskTests.Snapshot(i));
+            ArenaDiskTests.Save(store, ArenaDiskTests.Snapshot(4, outcome: ArenaOutcome.Finish));
+            foreach (string file in Directory.GetFiles(DirectoryFor(token)))
+                File.Copy(file, file + ".expected");
+            EditorUtility.RequestScriptReload();
+        }
+        yield return new WaitForDomainReload();
+
+        Assert.That(AppDomain.CurrentDomain.GetData(Key), Is.Null);
+        CheckCampaignMarkers();
+        string directory = DirectoryFor(SessionState.GetString(Key, ""));
+        int rate = UnityEngine.Application.targetFrameRate;
+        float scale = UnityEngine.Time.timeScale;
+        try
+        {
+            byte[] paid = null;
+            for (int i = 0; i < 2; i++)
+            {
+                var catalog = ArenaDiskTests.Catalog();
+                var store = new LocalJsonSaveStore(directory, catalog);
+                var profiles = new ProfileStore(store);
+                var mirror = new SavedArena();
+                var writer = new ArenaSaveWriter(store, profiles, mirror, catalog);
+                var text = new TableLocalizer(AssetDatabase.LoadAssetAtPath<LocalizationTable>(
+                    "Assets/_Project/Data/Localisation/English.asset"));
+                using var boot = new BootFlow(new ReloadLoader(), store, profiles, new SavedRun(), text,
+                    catalog, mirror, writer);
+                boot.Start();
+                Assert.That(writer.State, Is.EqualTo(ArenaState.Paid));
+                var p = store.LoadProfile().Result.Value;
+                Assert.That(p.Shards, Is.EqualTo(505));
+                Assert.That(p.Arena.BestWave(mirror.Value.HeroId), Is.EqualTo(17));
+                Assert.That(p.Arena.Receipt.Value.AttemptId, Is.EqualTo(mirror.Value.Stamp.AttemptId));
+                string path = Path.Combine(directory, "profile.json");
+                paid ??= File.ReadAllBytes(path);
+                Assert.That(File.ReadAllBytes(path), Is.EqualTo(paid));
+                Assert.That(paid, Is.Not.EqualTo(File.ReadAllBytes(path + ".expected")));
+            }
+            foreach (string name in new[] { "run.json", "arena.json" })
+            {
+                string path = Path.Combine(directory, name);
+                Assert.That(File.ReadAllBytes(path), Is.EqualTo(File.ReadAllBytes(path + ".expected")));
+            }
+        }
+        finally
+        {
+            UnityEngine.Application.targetFrameRate = rate;
+            UnityEngine.Time.timeScale = scale;
+        }
+    }
 
     [UnityTest]
     public IEnumerator BothSlotsSurviveDomainReload()
@@ -84,6 +155,13 @@ public sealed class ArenaReloadTests
             Assert.That(File.ReadAllBytes(path), Is.EqualTo(File.ReadAllBytes(path + ".expected")));
             TestContext.WriteLine($"{name} after domain reload {File.ReadAllText(path)}");
         }
+    }
+
+    private static void CheckCampaignMarkers()
+    {
+        var dunes = AssetDatabase.LoadAssetAtPath<UnityEngine.GameObject>(
+            "Assets/_Project/Prefabs/Arenas/Sunscar/Arena_Dunes.prefab").GetComponent<ArenaView>();
+        Assert.That(dunes.SpawnPoints.Count, Is.EqualTo(8), "Reload lost the Campaign spawn markers.");
     }
 
     private sealed class ReloadLoader : SceneLoader

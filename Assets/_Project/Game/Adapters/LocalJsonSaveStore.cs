@@ -86,6 +86,13 @@ public sealed class LocalJsonSaveStore : ISaveStore
         }
         if (previous.Lineage == arena.Lineage && previous.Unlocked && !arena.Unlocked)
             throw new IOException("A stale profile cannot revoke Arena access.");
+        if (previous.Lineage == arena.Lineage &&
+            (arena.SettledSequence < previous.SettledSequence ||
+             arena.SettledSequence == previous.SettledSequence &&
+             (previous.ActiveAttempt != Guid.Empty && arena.ActiveAttempt != previous.ActiveAttempt ||
+              previous.Receipt?.AttemptId != arena.Receipt?.AttemptId ||
+              previous.Receipt?.BonusClaimed == true && arena.Receipt?.BonusClaimed != true)))
+            throw new IOException("A stale profile cannot replace Arena progress.");
 
         var mirror = new ProfileMirror
         {
@@ -312,13 +319,13 @@ public sealed class LocalJsonSaveStore : ISaveStore
                 Stage(temporary, bytes);
             }
 
-            if (path == _arenaPath)
+            if (path == _arenaPath || path == _profilePath)
             {
                 RequireResolved(DecodeFile(temporary, decode));
                 VerifyBytes(temporary, bytes);
             }
             Rename(temporary, path, prior.HasValue);
-            if (path == _arenaPath)
+            if (path == _arenaPath || path == _profilePath)
                 VerifyBytes(path, bytes);
             return Task.CompletedTask;
         }
@@ -440,8 +447,8 @@ public sealed class LocalJsonSaveStore : ISaveStore
     {
         if (replace)
         {
-            // Windows can briefly deny removal of the previous checkpoint. Only retry
-            // while both names still exist. Never delete the good file to make room.
+            // Windows can briefly deny removal even after two 1 ms retries. Back off
+            // for up to 15 ms in requested sleeps, only while both names still exist.
             for (int attempt = 0; ; attempt++)
             {
                 try
@@ -449,10 +456,10 @@ public sealed class LocalJsonSaveStore : ISaveStore
                     File.Replace(temporary, path, destinationBackupFileName: null);
                     return;
                 }
-                catch (IOException) when (Path.DirectorySeparatorChar == '\\' && attempt < 2 &&
+                catch (IOException) when (Path.DirectorySeparatorChar == '\\' && attempt < 4 &&
                     File.Exists(temporary) && File.Exists(path))
                 {
-                    System.Threading.Thread.Sleep(1);
+                    System.Threading.Thread.Sleep(1 << attempt);
                 }
             }
         }

@@ -18,6 +18,7 @@ public sealed class BootFlow : IStartable, IDisposable
     private readonly ProfileStore _profiles;
     private readonly SavedRun _savedRun;
     private readonly SavedArena _arena;
+    private readonly ArenaSaveWriter _writer;
     private int _attempt;
     private readonly TableLocalizer _localizer;
     private readonly ContentCatalog _catalog;
@@ -26,9 +27,10 @@ public sealed class BootFlow : IStartable, IDisposable
     private bool _leaving;
 
     public BootFlow(SceneLoader loader, ISaveStore store, ProfileStore profiles, SavedRun savedRun,
-        TableLocalizer localizer, ContentCatalog catalog, SavedArena arena = null)
+        TableLocalizer localizer, ContentCatalog catalog, SavedArena arena = null, ArenaSaveWriter writer = null)
     {
         _arena = arena ?? new SavedArena();
+        _writer = writer ?? new ArenaSaveWriter(store, profiles, _arena, catalog);
         _loader = loader ?? throw new ArgumentNullException(nameof(loader));
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _profiles = profiles ?? throw new ArgumentNullException(nameof(profiles));
@@ -164,9 +166,19 @@ public sealed class BootFlow : IStartable, IDisposable
             Debug.LogWarning($"Could not load Arena ({read.Status}) — {read.Diagnostic}");
 
         _arena.Apply(read);
-        if (!Ready && profile.HasValue && _catalog.TryGetMode(ArenaSnapshot.Mode, out var mode) &&
-            mode.Arena != null && RunLaunch.CanUseArena(_catalog, profile.Value, _arena))
-            Publish(profile.Value);
+        if (read.Resolved && profile.HasValue)
+        {
+            var state = ArenaSettlement.Inspect(Ready ? _profiles.Current : profile.Value,
+                read.HasValue ? read.Value : null, _catalog);
+            if (state != ArenaState.Blocked)
+            {
+                Publish(profile.Value);
+                if (state is ArenaState.Prepared or ArenaState.Bound or ArenaState.Terminal)
+                    await _writer.Retry();
+            }
+        }
+        if (_disposed || attempt != _attempt)
+            return;
         if (Ready || !Loading)
             Changed?.Invoke();
     }

@@ -1,6 +1,5 @@
 using System;
 using Soulvail.Core.Content;
-using Soulvail.Core.Progression;
 using Soulvail.Core.Save;
 
 namespace Soulvail.Game.Composition;
@@ -44,18 +43,11 @@ public sealed class RunLaunch
 
     internal static bool CanUseArena(ContentCatalog catalog, PlayerProfile profile, SavedArena saved)
     {
-        ArenaProgress progress = profile.Arena;
-        if (!progress.Unlocked || progress.SettledSequence == long.MaxValue)
+        if (saved.Held || profile.Arena.SettledSequence == long.MaxValue ||
+            saved.Status is not (SaveStatus.Loaded or SaveStatus.Missing))
             return false;
-        if (!saved.IsPresent)
-            return saved.Status == SaveStatus.Missing && progress.ActiveAttempt == Guid.Empty;
-
-        ArenaSnapshot snapshot = saved.Value;
-        return snapshot.Phase is ArenaPhase.Opening or ArenaPhase.Rest &&
-            snapshot.Stamp.Lineage == progress.Lineage &&
-            snapshot.Stamp.AttemptId == progress.ActiveAttempt &&
-            snapshot.Stamp.Sequence == progress.SettledSequence + 1 &&
-            ClassUnlocks.IsUnlocked(snapshot.HeroId, profile, catalog);
+        return ArenaSettlement.Inspect(profile, saved.IsPresent ? saved.Value : null, catalog)
+            is ArenaState.Empty or ArenaState.Retired or ArenaState.Active;
     }
 
     internal void ValidateContent(ContentCatalog catalog)

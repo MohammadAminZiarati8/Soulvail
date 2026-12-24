@@ -104,9 +104,6 @@ namespace Soulvail.Game.Arena
 
         private ReadOnlyCollection<Vector3> _pointsView = Array.AsReadOnly(Array.Empty<Vector3>());
 
-        /// <summary>How many markers were non-null the last time the buffer was sized.</summary>
-        private int _pointCount = -1;
-
         private ContentId _parsedId;
 
         /// <summary>
@@ -182,11 +179,12 @@ namespace Soulvail.Game.Arena
             {
                 int count = CountMarkers();
 
-                if (count != _pointCount)
+                // Script reload can restore a cached integer and array but recreate the
+                // read-only view empty. Size against the collection actually returned.
+                if (count != _pointsView.Count)
                 {
                     _points = new Vector3[count];
                     _pointsView = Array.AsReadOnly(_points);
-                    _pointCount = count;
                 }
 
                 int written = 0;

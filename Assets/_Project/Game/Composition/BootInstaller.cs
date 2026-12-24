@@ -309,6 +309,7 @@ public static class BootInstaller
         // Singleton, and deliberately not Scoped: the menu sets it in one scene and the run
         // scope reads it in the next, so it has to outlive both.
         builder.Register<SavedArena>(Lifetime.Singleton);
+        builder.Register<ArenaSaveWriter>(Lifetime.Singleton);
         builder.Register(r => new PendingRun(r.Resolve<ContentCatalog>(), r.Resolve<ProfileStore>(),
             r.Resolve<SavedRun>(), r.Resolve<SavedArena>()), Lifetime.Singleton);
 

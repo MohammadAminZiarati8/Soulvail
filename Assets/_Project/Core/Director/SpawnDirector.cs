@@ -1210,7 +1210,7 @@ public sealed class SpawnDirector
     }
 
     /// <summary>The squared XZ separation of two points — AR §18.4, and no square root.</summary>
-    private static float DistanceSquaredXZ(Vector3 a, Vector3 b)
+    internal static float DistanceSquaredXZ(Vector3 a, Vector3 b)
     {
         float dx = a.X - b.X;
         float dz = a.Z - b.Z;

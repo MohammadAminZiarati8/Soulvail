@@ -1,6 +1,6 @@
 # Arena implementation plan
 
-**24 December 2026 · main at `0c82ee59` plus AR09 · 8 of 30 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md), [AR05](Arena-AR05-Verification.md), [AR06](Arena-AR06-Verification.md), [AR07–08](Arena-AR07-08-Verification.md) and [AR09](Arena-AR09-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
+**25 December 2026 · main at `df33b894` plus AR10–11 · 9 of 30 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md), [AR05](Arena-AR05-Verification.md), [AR06](Arena-AR06-Verification.md), [AR07–08](Arena-AR07-08-Verification.md), [AR09](Arena-AR09-Verification.md) and [AR10–11](Arena-AR10-11-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
 
 [Decisions](#decisions) · [Floor](#floor) · [Encounters](#encounters) · [Progression and economy](#progression-and-economy) · [Runtime](#runtime) · [Persistence](#persistence) · [Temporary UI](#temporary-ui) · [Execution](#execution) · [Tasks](#tasks) · [Verification matrix](#verification-matrix)
 
@@ -20,7 +20,7 @@ The current working copies of [Game Design sections 4.5–4.7](../GameDesign.md#
 
 | Gate | Recommendation and evidence for the owner | Stops |
 |---|---|---|
-| G0 · Plan | Owner approved AR01 through AR03 and authorized work through AR09. Wave-opening replay and access to later tasks remain separate decisions. Replaying a wave permits another attempt after interruption. A mid-fight restore would require a different save contract. | Stop before AR10–11 as requested |
+| G0 · Plan | Owner approved AR01 through AR03 and authorized work through AR10–11. Wave-opening replay and access to later tasks remain separate decisions. Replaying a wave permits another attempt after interruption. A mid-fight restore would require a different save contract. | Stop before AR12 as requested |
 | G1 · First playable | After AR15–16, play a short run on all three heroes. Judge stopping and firing, route choice, break length and the first boss. Show the neutral greybox at phone scale. The owner will decide on a dedicated visual direction separately. | Opening experience review. Final art also requires explicit visual approval. |
 | G2 · Roster and fairness | After AR28–29, show two solo draws and the proposed pair, both kill orders and the worst warning overlap. Recommend allowing ordinary Sunscar enemies and selected non-final bosses before visiting that campaign. Keep both final reveals in Campaign. Review whether early spoilers and the pair feel right. | Shipping roster, pair frequency and final encounter tuning |
 | G3 · Playtest | After AR38–40, compare short and long runs, build timing, healing, dominant strategies, farm rates and restart time. Agree the desired pressure and provisional payout curve. Defer final economy prices until Relics can be measured. | Balance sign-off |
@@ -249,7 +249,7 @@ No new UI framework, permanent navigation replacement, elaborate animation, besp
 
 ## Execution
 
-**22 tasks remain, including 5 to the first playable review (G1).** Each checkbox is one task. A range such as AR07–08 combines the original IDs into one deliverable with one set of checks and one evidence entry. The 24 December review merged ten pairs and one group of three, preserving the original scope and review gates.
+**21 tasks remain, including 4 to the first playable review (G1).** Each checkbox is one task. A range such as AR07–08 combines the original IDs into one deliverable with one set of checks and one evidence entry. The 24 December review merged ten pairs and one group of three, preserving the original scope and review gates.
 
 Complete dependencies in order. **M** crosses a few systems. **L** touches lifecycle, persistence, combat timing or a broad verification surface. Each task gives its objective, implementation, acceptance criteria, automated scenarios, Editor review and main risk. Names for new tests are proposals.
 
@@ -380,7 +380,7 @@ Complete dependencies in order. **M** crosses a few systems. **L** touches lifec
 
   **Evidence · 24 December 2026** [AR09 report and captures](Arena-AR09-Verification.md) at `0c82ee59` plus AR09, Windows Unity 6000.3.23f1, seed 909. Focused EditMode 1,475/1,475 and PlayMode 95/95. One unlisted 36 × 36 m floor, clear 16 × 16 m centre, 4 m ring, twelve entries, two pads, 1,225 navigation samples and 756/756 direct routes. Three heroes and pets stayed inside. Camera ratios 1.0 and 2.4, reuse, unload, reload, Continue, Test Start and settlement passed. Original and twelve sentinel hashes matched. Device readability, combat under pressure and final identity remain open. Stop before AR10–11.
 
-- [ ] **AR10–11 · Plan and signal safe opening waves** · L · Depends on AR02, AR09. Replay seeded attacks while giving players time to move.
+- [x] **AR10–11 · Plan and signal safe opening waves** · L · Depends on AR02, AR09. Replay seeded attacks while giving players time to move.
 
   **Build** Add `Core/Director/ArenaComposer.cs` and bounded `ArenaWavePlan` with stable ordinals, approved roster references, cost validation, history and safe fallback. Reuse shared threat calculations. Start with fixed cards for waves 1–4 and reserve wave 5. In `Core/Director/ArenaSpawns.cs`, share `SpawnDirector` placement checks and extend `WorldSnapshot` and `SnapshotBuilder` as needed. Reserve arrivals, signal with `TelegraphRings`, revalidate before spawning through the existing pipeline and warn again on relocation.
 
@@ -389,6 +389,8 @@ Complete dependencies in order. **M** crosses a few systems. **L** touches lifec
   **Tests** Seed sweeps, budget edges, empty roster, invalid costs, impossible draws, history round trip, draw counts, allocations and Campaign composer and director parity. Check just inside, at and outside distance limits, all pads blocked, changing hero position, warnings at frame boundaries, cap including summons, delayed release, pause and PlayMode marker-to-body alignment.
 
   **Editor** Inspect ten fixed plans against the real catalog in Test Runner. Sprint through markers and camp an edge with a Hound. Check visible warning time. **Risk** Retries can shift future draws. A player can cross the planned spawn point during a warning.
+
+  **Evidence · 25 December 2026** [AR10–11 report and captures](Arena-AR10-11-Verification.md) at `df33b894` plus this change, Windows Unity 6000.3.23f1. Focused EditMode 999/999 distinct and PlayMode 67/67. Seeds 0–999 reproduced 4,000 plans with 20 fallbacks, both places by wave 3 and 121/126 threat per block. Six warnings measured 1.001534–1.016742 s across three heroes at the two landscape limits. Full warning restarts, blocked-marker recovery, Hound, pools, replay, settlement and original save hashes passed. The isolated fixture keeps RunSession stopped. Device readability, combat integration and wave 5 remain open. Stop before AR12.
 
 - [ ] **AR12 · Drive Arena through the existing combat tick** · L · Depends on AR06, AR07–08, AR10–11. Run an endless in-place loop.
 
@@ -653,4 +655,4 @@ The values here are hypotheses. Establish baseline on at least 12 paired seeds p
 | Mobile, pools and final regression | AR01, AR36, AR37, AR41–42 | Baseline deltas, no hot allocations, cap invariance, on-device performance and final evidence index |
 | Cloud independence and deferred systems | AR05, AR07–08, AR33–34, AR35, AR41–42 | No provider or paid service dependency. Offline starts and results work. Future sync, live optional double and Relic-loadout checks have explicit separate owners at release planning. |
 
-**Status** [AR09](Arena-AR09-Verification.md) verifies the fixed greybox through isolated Editor fixtures. Public Arena entry remains disabled. Work stops before AR10–11.
+**Status** [AR10–11](Arena-AR10-11-Verification.md) verifies the first four plans and safe arrivals through isolated Editor fixtures on the [AR09 floor](Arena-AR09-Verification.md). Public Arena entry remains disabled. Work stops before AR12.

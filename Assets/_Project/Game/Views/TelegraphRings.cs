@@ -12,38 +12,9 @@ using VContainer;
 namespace Soulvail.Game.Views;
 
 /// <summary>
-/// Every ring on the ground right now. <see cref="ProjectileViews"/>' shape, one layer simpler
-/// again: nothing here is bound to an id, because a ring outlives nothing and nothing ever asks for
-/// it back.
+/// Timed Campaign and attack rings expire in Step. Arena rings use the same pool but
+/// remain attached to a reservation until cancellation or materialization.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>It is a listener, not a spawner</b>, and both subscriptions are taken in the constructor,
-/// which is AR §18.1's rule: a <c>Start</c> of its own would be ordered against nothing and would
-/// drop the opening wave's rings in silence. Being on <c>RunTicker</c>'s dependency chain is what
-/// guarantees the chain is built before core can publish anything —
-/// <see cref="ProjectileViews"/>' bargain, for its reason.
-/// </para>
-/// <para>
-/// <b>There is no index and no un-rent path.</b> M2-05 rule 7 says a telegraph is a promise the
-/// director cannot withdraw, so a ring's whole life is decided at the moment it is rented and it
-/// returns itself by running out. That is why this class has no dictionary where
-/// <see cref="ProjectileViews"/> has one, and no method where <c>EnemyViews</c> has a despawn: two
-/// absences that are the design rule rather than an omission.
-/// </para>
-/// <para>
-/// <b>Both rings are the same colour, and that is the point.</b> GD §16.4 reserves saturated
-/// red-orange for danger and <em>"nothing else, ever"</em>; a spawn and a blast are both danger, so
-/// both get it. It is also why cyan was available to M2-12a for the held focus — one palette, two
-/// sides — and the colour is read from <see cref="ThreatArrows"/> rather than copied here so the
-/// number exists once.
-/// </para>
-/// <para>
-/// Not a <see cref="MonoBehaviour"/>, for <see cref="ProjectileViews"/>' reason: it has no frame of
-/// its own and nothing in a scene should be able to find it. It is registered in <c>RunScope</c> and
-/// disposed with the run, which is what unsubscribes it.
-/// </para>
-/// </remarks>
 public sealed class TelegraphRings : IDisposable
 {
     /// <summary>
@@ -79,6 +50,9 @@ public sealed class TelegraphRings : IDisposable
     /// </summary>
     private readonly List<TelegraphRingView> _live;
 
+    private readonly TelegraphRingView[] _reserved = new TelegraphRingView[Core.Save.ArenaPlan.MaxArrivals];
+    private readonly IDisposable _reservation;
+    private int _reservedCount;
     private readonly IDisposable _telegraphedSubscription;
     private readonly IDisposable _explodedSubscription;
 
@@ -129,6 +103,7 @@ public sealed class TelegraphRings : IDisposable
 
         _live = new List<TelegraphRingView>(prewarm);
 
+        _reservation = hub.Subscribe<ArenaWarning>(OnReservation);
         _telegraphedSubscription = hub.Subscribe<SpawnTelegraphed>(OnTelegraphed);
         _explodedSubscription = hub.Subscribe<EnemyExploded>(OnExploded);
         _looks = looks;
@@ -137,7 +112,7 @@ public sealed class TelegraphRings : IDisposable
     }
 
     /// <summary>How many rings are currently drawn on the floor.</summary>
-    public int Count => _live.Count;
+    public int Count => _live.Count + _reservedCount;
 
     /// <summary>How many bodies are sitting in the pool, waiting to be rented.</summary>
     /// <remarks>
@@ -210,6 +185,9 @@ public sealed class TelegraphRings : IDisposable
 
         _disposed = true;
 
+        _reservation.Dispose();
+        Array.Clear(_reserved, 0, _reserved.Length);
+        _reservedCount = 0;
         _telegraphedSubscription.Dispose();
         _explodedSubscription.Dispose();
         _projectileSubscription.Dispose();
@@ -218,6 +196,28 @@ public sealed class TelegraphRings : IDisposable
         _pool.Dispose();
 
         _live.Clear();
+    }
+
+    private void OnReservation(ArenaWarning warning)
+    {
+        ref TelegraphRingView ring = ref _reserved[warning.Ordinal - 1];
+        if (warning.Progress < 0)
+        {
+            if (ring != null)
+            {
+                _pool.Release(ring);
+                ring = null;
+                _reservedCount--;
+            }
+            return;
+        }
+        if (ring == null)
+        {
+            ring = _pool.Get();
+            _reservedCount++;
+            ring.Bind(warning.Position.ToUnity(), SpawnRingRadius, ArenaSpawns.WarningSeconds, true, Palette.Danger);
+        }
+        ring.ShowReservation(warning.Progress);
     }
 
     /// <summary>

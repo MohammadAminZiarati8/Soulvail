@@ -1,0 +1,279 @@
+using System;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using Soulvail.Core.Content;
+using Soulvail.Core.Director;
+using Soulvail.Core.Events;
+using Soulvail.Core.Save;
+using Soulvail.Game.Adapters;
+using Soulvail.Tests.Core.Fakes;
+using Soulvail.Tests.Core.Support;
+using Soulvail.Tests.Game.Adapters;
+
+namespace Soulvail.Tests.Game.Arena;
+
+public sealed class ArenaComposerTests
+{
+    private ContentCatalog _catalog;
+    private static readonly int[] Budgets = { 20, 27, 35, 44 };
+    private static readonly int[] Costs = { 20, 27, 32, 42 };
+
+    [OneTimeSetUp]
+    public void ReadContent() => _catalog = ArenaDiskTests.Catalog();
+
+    [Test]
+    public void SweepOpeningAndReplayEveryDraw()
+    {
+        int fallback = 0, draws = 0, horde = 0, ambush = 0, retries = 0;
+        var edges = new int[4];
+        using var hub = new DomainEventHub();
+        using var watch = hub.Subscribe<ArenaDrawRetry>(r =>
+        {
+            retries++;
+            if (r.Fallback)
+            {
+                fallback++;
+                TestContext.WriteLine($"seed={r.Seed} wave={r.Wave} rejected=8 recent edges fallback={r.Orientation}");
+            }
+        });
+        var plan = new ArenaWavePlan();
+        var copy = new ArenaWavePlan();
+        for (int seed = 0; seed < 1000; seed++)
+        {
+            var random = new SeededRandom(seed);
+            var expected = new SeededRandom(seed);
+            var replay = new SeededRandom(seed);
+            var composer = new ArenaComposer(_catalog, random, hub);
+            using var silent = new DomainEventHub();
+            var restored = new ArenaComposer(_catalog, replay, silent);
+            ArenaSector previousFlank = ArenaSector.Centre;
+            for (int wave = 1; wave <= 4; wave++)
+            {
+                Assert.IsTrue(composer.TryNext(plan));
+                Assert.IsTrue(restored.TryNext(copy));
+                Assert.AreEqual(composer.Draws, restored.Draws);
+                Assert.That(composer.Draws, Is.InRange(1, wave is 2 or 3 ? 9 : 8));
+                for (int i = 0; i < composer.Draws; i++)
+                    expected.Spawn.NextInt(0, 8);
+                draws += composer.Draws;
+                Assert.AreEqual(expected.Capture(), random.Capture());
+                Assert.AreEqual(random.Capture(), replay.Capture());
+                var saved = plan.Freeze();
+                Same(saved, copy.Freeze());
+                Assert.AreEqual(wave, saved.Wave);
+                Assert.AreEqual(Math.Min(wave, 2), saved.Signatures.Count);
+                Assert.AreEqual(Budgets[wave - 1], plan.Budget);
+                Assert.AreEqual(Costs[wave - 1], plan.Cost);
+                Assert.AreEqual(plan.Cost, saved.Arrivals.Sum(a => a.Price));
+                Assert.That(plan.Budget - plan.Cost, Is.InRange(0, 3));
+                Assert.That(plan.Cap, Is.InRange(6, 8));
+                Assert.AreEqual(wave == 1 ? 1 : 2, saved.Arrivals.Last().Group);
+                var edge = saved.Arrivals[0].Sector;
+                edges[wave - 1] |= 1 << (int)edge;
+                if (wave == 4)
+                    Assert.AreNotEqual(previousFlank, edge);
+                previousFlank = saved.Arrivals.Last().Sector;
+                if (wave > 1)
+                    Assert.AreNotEqual((int)(saved.Signatures[0] & 3), (int)edge);
+                if (saved.Objective == ArenaObjective.Horde)
+                {
+                    Assert.AreEqual(2, wave);
+                    horde++;
+                }
+                else if (saved.Objective == ArenaObjective.Ambush)
+                {
+                    Assert.AreEqual(3, wave);
+                    Assert.AreNotEqual(edge, saved.Arrivals.Last().Sector);
+                    ambush++;
+                }
+                else
+                    Assert.AreEqual(ArenaObjective.Normal, saved.Objective);
+                int ranged = 0, ordinal = 0;
+                foreach (var a in saved.Arrivals)
+                {
+                    var spec = _catalog.Enemy(a.Id);
+                    Assert.AreEqual(++ordinal, a.Ordinal);
+                    Assert.AreEqual(spec.ThreatCost, a.Price);
+                    Assert.AreEqual(ArenaRole.Required, a.Role);
+                    Assert.IsFalse(a.Elite || spec.IsElite);
+                    Assert.AreEqual(a.Group == 1 ? 0 : 8, a.Delay);
+                    if (a.Id.Value == "enemy.pitcher")
+                    {
+                        ranged++;
+                        if (wave == 2)
+                            Assert.AreEqual(1, Math.Abs((int)edge - (int)a.Sector) % 2);
+                    }
+                    else if (wave < 4)
+                        Assert.AreEqual(wave == 3 ? "enemy.scorpion" : "enemy.frog", a.Id.Value);
+                    else
+                        Assert.That(a.Id.Value, Is.EqualTo("enemy.frog").Or.EqualTo("enemy.scorpion"));
+                }
+                Assert.AreEqual(wave == 2 ? 1 : wave == 4 ? 2 : 0, ranged);
+                replay.Spawn.NextFloat();
+                restored.Reset();
+                restored.Restore(saved, copy);
+                Assert.AreEqual(0, restored.Draws);
+                Same(saved, copy.Freeze());
+            }
+            Assert.IsTrue(composer.BossReserved);
+            Assert.IsFalse(composer.TryNext(plan));
+            Assert.AreEqual(4, plan.Wave);
+            float next = expected.Spawn.NextFloat();
+            Assert.AreEqual(next, random.Spawn.NextFloat());
+            Assert.AreEqual(next, replay.Spawn.NextFloat());
+        }
+        TestContext.WriteLine($"1000 blocks draws={draws} retried={retries} fallback={fallback} Horde={horde} Ambush={ambush}");
+        Assert.That(fallback, Is.LessThan(40));
+        Assert.That(horde, Is.InRange(1, 999));
+        Assert.That(ambush, Is.InRange(1, 999));
+        Assert.That(edges, Is.All.EqualTo(15));
+    }
+
+    private static void Same(ArenaPlan a, ArenaPlan b)
+    {
+        Assert.AreEqual(a.Wave, b.Wave);
+        Assert.AreEqual(a.Objective, b.Objective);
+        CollectionAssert.AreEqual(a.Arrivals, b.Arrivals);
+        CollectionAssert.AreEqual(a.Signatures, b.Signatures);
+        Assert.AreEqual(a.Random, b.Random);
+    }
+
+    [Test]
+    public void TenRealCatalogPlans()
+    {
+        using var events = new DomainEventHub();
+        for (int seed = 0; seed < 10; seed++)
+        {
+            var composer = new ArenaComposer(_catalog, new SeededRandom(seed), events);
+            var plan = new ArenaWavePlan();
+            while (composer.TryNext(plan))
+            {
+                string entries = string.Join(" ", plan.Freeze().Arrivals.Select(a =>
+                    $"{a.Ordinal}/{a.Group}{a.Sector.ToString()[0]}{a.Id.Value[6]}@{a.Delay}"));
+                TestContext.WriteLine($"{seed} W{plan.Wave} {plan.Objective} {plan.Cost}/{plan.Budget} draws={composer.Draws} {entries}");
+            }
+        }
+    }
+
+    [Test]
+    public void InvalidSavedPriceAndTemplateFailWithoutTouchingStreamsOrPlan()
+    {
+        using var hub = new DomainEventHub();
+        var random = new SeededRandom(17);
+        var composer = new ArenaComposer(_catalog, random, hub);
+        var buffer = new ArenaWavePlan();
+        composer.TryNext(buffer);
+        var saved = buffer.Freeze();
+        foreach (int price in new[] { 0, 3, 5 })
+        {
+            var entries = saved.Arrivals.ToArray();
+            var a = entries[0];
+            entries[0] = new ArenaArrival(1, 1, a.Id, a.Role, a.Sector, false, 0, price, a.Xp);
+            var altered = new ArenaPlan(1, saved.Objective, saved.FloorId, saved.Terrain, 0, default,
+                entries, saved.Bag, saved.Signatures, saved.RecentBosses);
+            Assert.Throws<ArgumentException>(() => composer.Restore(altered, buffer));
+        }
+        Assert.Throws<ArgumentException>(() => composer.Restore(ArenaDiskTests.Snapshot(1).Plan, buffer));
+        Assert.AreEqual(saved.Random, random.Capture());
+        Same(saved, buffer.Freeze());
+    }
+
+    [Test]
+    public void RepeatedImpossibleLeadUsesVettedSameCardAfterEightTrials()
+    {
+        using var hub = new DomainEventHub();
+        ArenaDrawRetry evt = default;
+        using var watch = hub.Subscribe<ArenaDrawRetry>(r => evt = r);
+        var random = new FixedRandom().SetSpawn(new float[20]);
+        var composer = new ArenaComposer(_catalog, random, hub);
+        var plan = new ArenaWavePlan();
+        composer.TryNext(plan);
+        composer.TryNext(plan);
+        Assert.IsTrue(evt.Fallback);
+        Assert.AreEqual(9, evt.Draws);
+        Assert.AreEqual(10ul, random.Capture().Spawn);
+        Assert.AreEqual(ArenaSector.East, plan.Arrivals[0].Sector);
+        Assert.AreEqual(ArenaObjective.Normal, plan.Objective);
+        Assert.AreEqual(27, plan.Cost);
+    }
+
+    [TestCase(0)]
+    [TestCase(3)]
+    [TestCase(5)]
+    [TestCase(int.MaxValue)]
+    public void InvalidCostCannotSupplyFallback(int cost)
+    {
+        var frog = _catalog.Enemy(new ContentId("enemy.frog"));
+        Assert.Catch<ArgumentException>(() =>
+        {
+            var wrong = new EnemySpec(frog.Id, frog.NameKey, 10, 2, 1, cost, 18, false, 1, 1, 1, 1, 30, frog.Behaviour);
+            Create(_catalog.Enemies.Select(e => e == frog ? wrong : e).ToArray(), _catalog.Mode(ArenaSnapshot.Mode));
+        });
+    }
+
+    [Test]
+    public void EmptyMissingAndSummonOnlyRowsCannotSupplyFallback()
+    {
+        var mode = _catalog.Mode(ArenaSnapshot.Mode);
+        Assert.Catch<ArgumentException>(() => Create(_catalog.Enemies.ToArray(), ArenaFixture.Mode()));
+        Assert.Catch<ArgumentException>(() => Create(_catalog.Enemies.Where(e => e.Id.Value != "enemy.scorpion").ToArray(), mode));
+        foreach (string id in new[] { "enemy.pitcher_bud", "enemy.missing", "enemy.prototype" })
+            Assert.Catch<ArgumentException>(() => Create(_catalog.Enemies.ToArray(),
+                ArenaFixture.Mode(mode.Roster[0], mode.Roster[1], new RosterEntry(new ContentId(id), 3))));
+    }
+
+    private void Create(EnemySpec[] enemies, ModeSpec mode)
+    {
+        var catalog = new ContentCatalog(_catalog.Characters, enemies,
+            _catalog.Modes.Select(m => m.UsesStages ? m : mode).ToArray(), _catalog.Skills,
+            _catalog.Trees, _catalog.Bosses, _catalog.Paths);
+        using var hub = new DomainEventHub();
+        _ = new ArenaComposer(catalog, new SeededRandom(0), hub);
+    }
+
+    [Test]
+    public void DiskReplayThroughFourthOpeningKeepsBothHistoryAndAllFiveStreams()
+    {
+        using var hub = new DomainEventHub();
+        var random = new SeededRandom(-505);
+        var composer = new ArenaComposer(_catalog, random, hub);
+        var plan = new ArenaWavePlan();
+        string dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))).FullName;
+        try
+        {
+            var store = new LocalJsonSaveStore(dir, _catalog);
+            for (int revision = 1; revision <= 8; revision++)
+            {
+                var sample = ArenaDiskTests.Snapshot(revision);
+                if (revision % 2 == 1)
+                    composer.TryNext(plan);
+                var snapshot = new ArenaSnapshot(sample.Stamp, sample.HeroId, sample.Seed, sample.Phase, sample.Totals,
+                    plan.Freeze(), sample.Build, sample.RestSeconds);
+                store.SaveArena(snapshot).GetAwaiter().GetResult();
+                var loaded = store.LoadArena().Result.Value;
+                Assert.IsTrue(snapshot.Matches(loaded));
+                composer.Restore(loaded.Plan, plan);
+                Same(loaded.Plan, plan.Freeze());
+            }
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Test]
+    public void DrawWithoutGarbage()
+    {
+        using var hub = new DomainEventHub();
+        var composer = new ArenaComposer(_catalog, new SeededRandom(456), hub);
+        var plan = new ArenaWavePlan();
+        AllocationAssert.None(() =>
+        {
+            composer.Reset();
+            for (int i = 0; i < 4; i++)
+                composer.TryNext(plan);
+        });
+    }
+}

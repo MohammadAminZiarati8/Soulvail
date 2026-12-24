@@ -80,6 +80,7 @@ public sealed class SnapshotBuilder
     private readonly LineOfSightSense _sight;
     private readonly System.Func<System.Numerics.Vector3, System.Numerics.Vector3, System.Numerics.Vector3?> _traceCover;
     private readonly System.Func<System.Numerics.Vector3, System.Numerics.Vector3, float, float?> _traceWaveCover;
+    private readonly System.Func<System.Numerics.Vector3, System.Numerics.Vector3, float, bool> _approach;
     private readonly OpenGroundSense _openGround;
 
     /// <summary>
@@ -160,6 +161,7 @@ public sealed class SnapshotBuilder
         LineOfSightSense sight,
         OpenGroundSense openGround, PetViews pets = null)
     {
+        _approach = ClearApproach;
         _player = player;
         _input = input;
         _enemies = enemies;
@@ -206,6 +208,7 @@ public sealed class SnapshotBuilder
         // ended up, which core records and never overrides.
         snapshot.PlayerPosition = _player.Position.ToNum();
         snapshot.PlayerVelocity = _player.Velocity.ToNum();
+        snapshot.ClearApproach = _approach;
         snapshot.TraceCover = _traceCover;
         snapshot.TraceWaveCover = _traceWaveCover;
 
@@ -277,6 +280,24 @@ public sealed class SnapshotBuilder
         _pets?.CopyInto(snapshot);
 
         WriteSenses(snapshot);
+    }
+
+    private bool ClearApproach(System.Numerics.Vector3 point, System.Numerics.Vector3 target, float radius)
+    {
+        if (_sensedArena == null || _sight == null)
+            return false;
+        Rect bounds = _sensedArena.PlayBounds;
+        if (point.X - radius < bounds.xMin || point.X + radius > bounds.xMax ||
+            point.Z - radius < bounds.yMin || point.Z + radius > bounds.yMax)
+            return false;
+
+        // The AR09 floor has one baked surface. Never silently snap the promised pad to a nearby tile.
+        const int areas = UnityEngine.AI.NavMesh.AllAreas;
+        return UnityEngine.AI.NavMesh.SamplePosition(point.ToUnity(), out var start, .12f, areas)
+            && Mathf.Abs(start.position.x - point.X) < .001f && Mathf.Abs(start.position.z - point.Z) < .001f
+            && UnityEngine.AI.NavMesh.SamplePosition(target.ToUnity(), out var end, .3f, areas)
+            && !UnityEngine.AI.NavMesh.Raycast(start.position, end.position, out _, areas)
+            && !_sight.TraceCover(point, target).HasValue && !_sight.TraceWaveCover(point, target, radius).HasValue;
     }
 
     /// <summary>

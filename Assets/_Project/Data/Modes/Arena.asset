@@ -68,6 +68,12 @@ MonoBehaviour:
   - _specId: enemy.frog
     _introducedAtStage: 1
     _retiredAtStage: 0
+  - _specId: enemy.pitcher
+    _introducedAtStage: 2
+    _retiredAtStage: 0
+  - _specId: enemy.scorpion
+    _introducedAtStage: 3
+    _retiredAtStage: 0
   _arenas:
   - _arenaId: arena.greybox
     _firstStage: 1

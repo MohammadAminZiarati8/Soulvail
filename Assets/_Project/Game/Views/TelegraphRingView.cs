@@ -356,6 +356,13 @@ namespace Soulvail.Game.Views
         /// mean a large ring floated higher than a small one.
         /// </para>
         /// </remarks>
+        // Arena reservations remain visible until Core explicitly withdraws them, even on a delayed release.
+        internal void ShowReservation(float progress)
+        {
+            _elapsed = _duration * Mathf.Lerp(.55f, 1f, progress);
+            Draw();
+        }
+
         private void Draw()
         {
             float diameter = (_fills ? _radius * Progress() : _radius) * 2f;

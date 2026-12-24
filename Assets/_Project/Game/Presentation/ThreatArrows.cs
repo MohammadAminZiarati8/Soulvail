@@ -136,6 +136,8 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
     /// </summary>
     private readonly List<int> _alive = new List<int>(BootInstaller.SnapshotEnemyCapacity);
 
+    private readonly Dictionary<int, Vector3> _warnings = new(8);
+    private readonly IDisposable _warningSubscription;
     private readonly IDisposable _spawnedSubscription;
     private readonly IDisposable _diedSubscription;
     private readonly IDisposable _despawnedSubscription;
@@ -243,6 +245,7 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
         // Subscribed in the constructor, which is AR §18.1's rule: a subscriber that must hear the
         // opening of a run takes its subscription from the dependency chain, never from a Start of
         // its own, because VContainer orders no two entry points' Starts.
+        _warningSubscription = hub.Subscribe<ArenaWarning>(OnWarning);
         _spawnedSubscription = hub.Subscribe<EnemySpawned>(OnSpawned);
 
         // Died as well as despawned, because rule 5 says *living* and the two are 0.6 s apart: a
@@ -281,6 +284,9 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
         Vector3 playerPosition = _player == null ? Vector3.zero : _player.Position;
 
         int used = 0;
+        foreach (var warning in _warnings)
+            if (TryFrameDirection(warning.Value, out Vector2 direction))
+                Place(ArrowAt(used++), direction, NearMetres, Palette.Danger);
 
         for (int i = 0; i < _alive.Count; i++)
         {
@@ -339,6 +345,8 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
 
         _disposed = true;
 
+        _warningSubscription.Dispose();
+        _warnings.Clear();
         _spawnedSubscription.Dispose();
         _diedSubscription.Dispose();
         _despawnedSubscription.Dispose();
@@ -704,6 +712,14 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
         // Once, here, rather than per frame: a GetComponentsInChildren in LateUpdate would be the
         // "GetComponent in Update" the conventions ban, eight times a frame.
         return new Arrow(instance, instance.GetComponentsInChildren<Graphic>(includeInactive: true));
+    }
+
+    private void OnWarning(ArenaWarning warning)
+    {
+        if (warning.Progress < 0)
+            _warnings.Remove(warning.Ordinal);
+        else if (warning.Progress == 0)
+            _warnings[warning.Ordinal] = warning.Position.ToUnity();
     }
 
     private void OnSpawned(EnemySpawned evt)

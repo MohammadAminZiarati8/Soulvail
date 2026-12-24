@@ -35,6 +35,10 @@ public sealed class WorldSnapshot
     /// <summary>Seconds since the previous tick. Variable, not fixed — see ADR-0003 §4.4.</summary>
     public float Dt;
 
+    /// <summary>Exact ground and a direct, clear approach from a candidate to the player.</summary>
+    public Func<Vector3, Vector3, float, bool> ClearApproach;
+    public int HostileClaims;
+
     /// <summary>Queries the first cover contact on a segment in the current arena.</summary>
     public Func<Vector3, Vector3, Vector3?> TraceCover;
 
@@ -265,6 +269,8 @@ public sealed class WorldSnapshot
     {
         TraceCover = null;
         TraceWaveCover = null;
+        ClearApproach = null;
+        HostileClaims = 0;
         Dt = 0f;
         MoveInput = Vector2.Zero;
         PlayerPosition = Vector3.Zero;

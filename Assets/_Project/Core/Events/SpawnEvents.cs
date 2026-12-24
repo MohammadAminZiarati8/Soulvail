@@ -3,6 +3,35 @@ using Soulvail.Core.Content;
 
 namespace Soulvail.Core.Events;
 
+/// <summary>Progress belongs to simulation. A negative value withdraws this exact reservation.</summary>
+public readonly struct ArenaWarning
+{
+    public readonly int Ordinal;
+    public readonly Vector3 Position;
+    public readonly float Progress;
+
+    public ArenaWarning(int ordinal, Vector3 position, float progress) =>
+        (Ordinal, Position, Progress) = (ordinal, position, progress);
+}
+
+public readonly struct ArenaDrawRetry
+{
+    public readonly int Seed, Wave, Draws, Orientation;
+    public readonly bool Fallback;
+
+    public ArenaDrawRetry(int seed, int wave, int draws, int orientation, bool fallback) =>
+        (Seed, Wave, Draws, Orientation, Fallback) = (seed, wave, draws, orientation, fallback);
+}
+
+public readonly struct ArenaPlacementStalled
+{
+    public readonly int Wave, Ordinal;
+    public readonly float Seconds;
+
+    public ArenaPlacementStalled(int wave, int ordinal, float seconds) =>
+        (Wave, Ordinal, Seconds) = (wave, ordinal, seconds);
+}
+
 // The director's domain events. Grouped per module like EnemyEvents and RunEvents, for the same
 // reason: an event is three lines, and reading a module's vocabulary in one place is worth more
 // than one type per file. See AR §5, §8 and <../../../../Docs/adr/0004-scoped-domain-events.md>.

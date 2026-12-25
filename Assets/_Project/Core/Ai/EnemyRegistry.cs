@@ -63,6 +63,20 @@ public sealed class EnemyRegistry
     private int _aliveCount;
     private int _freeCount;
     private int _nextId = FirstId;
+    private bool _continuousIds;
+
+    // Exercise both opening behaviours on each pooled body before the first tick.
+    internal void WarmArena(EnemySpec melee, EnemySpec ranged, int count, DepthScaling scaling)
+    {
+        _continuousIds = true;
+        for (int i = 0; i < count; i++)
+        {
+            var agent = new EnemyAgent(FirstId, melee, default);
+            agent.WarmArena(ranged);
+            scaling.Apply(agent, 1);
+            _free[_freeCount++] = agent;
+        }
+    }
 
     /// <param name="capacity">
     /// The most enemies that may exist at once. Matches the snapshot's enemy capacity, because an
@@ -267,7 +281,8 @@ public sealed class EnemyRegistry
 
         _aliveCount = 0;
         _byId.Clear();
-        _nextId = FirstId;
+        if (!_continuousIds)
+            _nextId = FirstId;
     }
 
     /// <summary>

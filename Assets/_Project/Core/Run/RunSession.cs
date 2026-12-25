@@ -80,11 +80,8 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
     /// </summary>
     private ContentId[] _newArchetypeScratch = Array.Empty<ContentId>();
 
-    /// <summary>
-    /// What turns the plan into enemies in an arena. Never null while a run is running: an arena
-    /// with nowhere to put anything gets an inert one rather than none (M2-05 rule 12), so nothing
-    /// downstream has to ask whether this run has a director.
-    /// </summary>
+    // Stage runs always have a director, even with no roster. Arena owns its
+    // director inside ArenaFlow and never constructs either stage component.
     private SpawnDirector _director;
     private bool _canEarnArena;
 
@@ -92,13 +89,6 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
     /// The stage the run is in the middle of, and what ends it. Null for a mode whose content comes
     /// entirely from its spawn plan — there is nothing to compose, so there are no waves to pace.
     /// </summary>
-    /// <remarks>
-    /// Nullable where <see cref="_director"/> is not, and the asymmetry is deliberate: an inert
-    /// director is still a director, because "no spawn points" is a property of the <em>arena</em>
-    /// and every arena has one. An empty roster is a property of the <em>mode</em>, and a mode with
-    /// no waves has no stage to pace through — <c>StageFlow</c> would be holding a plan nothing ever
-    /// composed into.
-    /// </remarks>
     private StageFlow _flow;
 
     /// <summary>
@@ -379,7 +369,10 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // flipped, so a stranger mid-plan threw with the run announced and half an arena alive —
         // inert while only RunScope authored a plan, and mode data is the first thing that can.
         ModeSpec mode = _catalog.Mode(config.ModeId);
-        mode.RequireStages();
+        if (!config.ArenaCombat)
+            mode.RequireStages();
+        else if (mode.UsesStages)
+            throw new InvalidOperationException("Expected Arena progression.");
 
         CharacterSpec character = _catalog.Character(config.CharacterId);
 
@@ -402,7 +395,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // Asked of the mode, because whether stage 6 exists is the mode's question — an endless
         // Descent has every stage from 1, a finite mode does not. RunConfig already refused a
         // stage below 1 without needing to see a mode.
-        if (!mode.HasStage(config.StageIndex))
+        if (mode.UsesStages && !mode.HasStage(config.StageIndex))
         {
             throw new ArgumentOutOfRangeException(
                 nameof(config),
@@ -525,7 +518,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // An empty roster is legal (M2-02): a mode whose content comes entirely from its spawn
         // plan has nothing to schedule, so it is not composed at all rather than composed into
         // nothing — which is what WaveComposer refuses, loudly and correctly.
-        if (mode.Roster.Count > 0)
+        if (mode.UsesStages && mode.Roster.Count > 0)
         {
             // Sized once for the whole run, at the wave curve's ceiling by the mode's roster
             // length, because M2-10 recomposes into this same object at every stage boundary and a
@@ -1212,6 +1205,29 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // publish — would let a listener tick or end a run whose composition is still mid-flight.
         // The same order holds in End: during a lifecycle event the session still reports the
         // state it is leaving.
+        if (!mode.UsesStages)
+        {
+            _director = null;
+            _flow = null;
+            _canEarnArena = false;
+            // Growth appends one modifier per level. Reserve those bounded lists
+            // before the first kill, alongside the opening enemy pool.
+            int levels = mode.Xp.MaxLevel;
+            combat.Health.MaxHp.ReserveCapacity(levels);
+            combat.Weapon.Damage.ReserveCapacity(levels);
+            if (pets != null)
+            {
+                pets.Pets[0].MaxHp.ReserveCapacity(levels);
+                pets.Pets[0].ContactDamage.ReserveCapacity(levels);
+            }
+            State.Arena = new ArenaFlow(_catalog, _random, _events, enemies);
+            _events.Publish(new RunStarted(config.CharacterId, seed));
+            IsRunning = true;
+            _events.Publish(new StageArrived(1, mode.Arenas[0].ArenaId));
+            pets?.AnnounceSpawn();
+            return;
+        }
+
         _archetypesAlreadyMet = config.ArchetypesAlreadyMet;
         _newArchetypeScratch = new ContentId[mode.Roster.Count];
 
@@ -1319,6 +1335,8 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // this runs 60 times a second against one instance the builder owns for the whole run, so
         // a null could only ever be the first tick after a mis-wired scope — a failure that
         // arrives immediately and unmissably either way.
+        if (State.Arena != null && (State.Arena.Stopped || !(snapshot.Dt > 0) || !float.IsFinite(snapshot.Dt)))
+            return;
         State.Time += snapshot.Dt;
 
         // The same second, in the object the effect handlers hold. Here rather than anywhere lower
@@ -1329,6 +1347,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // Written down, not decided: Unity resolves collision and reports where the player ended
         // up. Core never assigns a position to move anyone.
         State.PlayerPosition = snapshot.PlayerPosition;
+        State.Arena?.EnterFrame(snapshot);
 
         // **Immediately above the ingest, which is the whole of this step's ordering** (M5-03
         // rule 10, AR §18.1). Perception is where an enemy is told which way its quarry is, and it
@@ -1616,7 +1635,14 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // ever reaching the capacity its overflow rule is written for.
         int died = State.Enemies.DrainDeaths(_deaths);
 
-        State.Rise?.OnDeaths(new ReadOnlySpan<EnemyDeath>(_deaths, 0, died), State.Time);
+        var facts = new ReadOnlySpan<EnemyDeath>(_deaths, 0, died);
+        if (State.Arena != null)
+        {
+            State.Arena.Resolve(facts);
+            State.EnemiesLeft = State.Arena.Remaining;
+        }
+        else
+            State.Rise?.OnDeaths(facts, State.Time);
 
         // The first thing that ends a run from inside one (M1-17). Asked here rather than
         // subscribed to, because core has no business listening to its own events: PlayerCombat
@@ -1644,7 +1670,8 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             // asked for the event's breakdown and again inside For, which is one redundant walk of
             // an authored array on the one frame a run ever ends — paid instead of re-declaring
             // GD §14.1's arithmetic at the call site.
-            PublishPayout();
+            if (State.Arena == null)
+                PublishPayout();
 
             End();
             return;
@@ -1700,6 +1727,15 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // The Spawn stream and no other, read here rather than held by the director, so that the
         // one thing in a run that consumes spawn randomness does so through the run's own
         // generator (ADR-0011).
+        if (State.Arena is ArenaFlow arena)
+        {
+            arena.Direct(snapshot);
+            if (arena.BossReserved)
+                End();
+            else
+                TickBody(snapshot, false);
+            return;
+        }
         _director.Tick(State.Time, State.PlayerPosition, _random.Spawn);
 
         // After the director and before the motor (M2-10 rule 13, AR §18.1). After, because the
@@ -1848,7 +1884,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
     public bool DebugSpawnBuriedKing(IReadOnlyList<Vector3> openGround)
     {
-        if (!IsRunning || openGround is null || State.EnemiesLeft > 0)
+        if (!IsRunning || State.Arena != null || openGround is null || State.EnemiesLeft > 0)
         {
             return false;
         }
@@ -2393,11 +2429,12 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
     {
         // A no-op rather than a throw, so RunScope's disposal can call it without first asking
         // whether a run got as far as starting.
-        if (!IsRunning)
+        if (!IsRunning || State.Arena?.Stopped == true)
         {
             return;
         }
 
+        State.Arena?.Dispose();
         _killshot.Clear();
         _whirlwind.Clear();
         _shades.Clear();
@@ -2425,7 +2462,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // The same moment and the same silence, for the same reason. It also drops whatever rings
         // were in flight: a telegraph is a promise to the player, and there is no longer a player
         // to keep it to.
-        _director.Clear();
+        _director?.Clear();
 
         // And the shots that were still in the air, silently again. A bolt that landed on an ended
         // run would hurt a corpse and publish an impact into a scope that is being torn down.

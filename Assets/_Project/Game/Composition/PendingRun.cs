@@ -39,6 +39,11 @@ public sealed class PendingRun
     public RunLaunch Set(ContentId modeId, ContentId characterId, int seed) =>
         Reserve(new RunLaunch(modeId, characterId, seed));
 
+#if UNITY_EDITOR
+    public RunLaunch ArenaPractice(ContentId hero, int seed) =>
+        Reserve(new RunLaunch(ArenaSnapshot.Mode, hero, seed, practice: true));
+#endif
+
     public RunLaunch Resume(in RunSnapshot snapshot) => Reserve(new RunLaunch(snapshot, false));
 
     public RunLaunch Resume(in ArenaSnapshot snapshot) => Reserve(new RunLaunch(snapshot));

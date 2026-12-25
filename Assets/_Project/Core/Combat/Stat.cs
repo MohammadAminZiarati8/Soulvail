@@ -191,7 +191,7 @@ public sealed class Stat
         ReserveCapacity(1);
     }
 
-    private void ReserveCapacity(int slots)
+    internal void ReserveCapacity(int slots)
     {
         if (_modifiers.Count + slots > _modifiers.Capacity)
         {

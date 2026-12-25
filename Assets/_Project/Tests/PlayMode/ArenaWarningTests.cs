@@ -290,7 +290,7 @@ public sealed class ArenaWarningTests
     private static void AssertAligned(Vector3 position, V3 marker) =>
         Assert.Less(Vector2.Distance(new Vector2(position.x, position.z), new Vector2(marker.X, marker.Z)), .001f);
 
-    private static void Capture(Camera camera, string name)
+    internal static void Capture(Camera camera, string name)
     {
         string directory = Environment.GetEnvironmentVariable("SOULVAIL_CAPTURE");
         if (string.IsNullOrEmpty(directory))

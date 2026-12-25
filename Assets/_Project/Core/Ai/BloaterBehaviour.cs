@@ -307,7 +307,7 @@ public sealed class BloaterBehaviour : IEnemyBehaviour
         // SweepCorpses retires it once its dissolve has played. Leaving the machine in Fuse is also
         // what makes a second detonation impossible without a flag — a corpse is never ticked again,
         // and ApplyDamage refuses one anyway (rule 1).
-        _enemies.ApplyDamage(_agent.Id, _agent.Health.Current, _now, _player);
+        _enemies.SelfDamage(_agent.Id, _agent.Health.Current, _now, _player);
     }
 
     /// <summary>Emits a tick's worth of standing still, looking <paramref name="facingXZ"/>.</summary>

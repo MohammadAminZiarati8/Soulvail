@@ -244,6 +244,20 @@ public sealed class EnemyAgent
     /// a wave reuses is not a summon.
     /// </summary>
     public bool IsSummon { get; internal set; }
+    // Only the Arena pool retains both behaviour graphs across a change of kind.
+    private ChaserBehaviour _arenaChaser;
+    private SpitterBehaviour _arenaSpitter;
+
+    internal void WarmArena(EnemySpec ranged)
+    {
+        _arenaChaser = (ChaserBehaviour)Behaviour;
+        Initialise(Id, ranged, default);
+        _arenaSpitter = (SpitterBehaviour)Behaviour;
+    }
+
+    public int OwnerId { get; internal set; }
+    internal int ArenaOrdinal { get; set; }
+    internal int FirstChildOrdinal { get; set; }
 
     internal HierophantBehaviour EscortOwner { get; set; }
     internal bool IsWarding => EscortOwner?.IsWardPriest(Id) == true;
@@ -277,6 +291,7 @@ public sealed class EnemyAgent
         PaysXp = true;
         XpShares = default;
         IsSummon = false;
+        OwnerId = ArenaOrdinal = FirstChildOrdinal = 0;
         EscortOwner = null;
         IsHidden = false;
         RevealedUntil = float.NegativeInfinity;
@@ -306,8 +321,8 @@ public sealed class EnemyAgent
         // written yet (M1-05).
         Behaviour = spec.Behaviour switch
         {
-            EnemyBehaviourKind.Chaser => Behaviour as ChaserBehaviour ?? new ChaserBehaviour(this),
-            EnemyBehaviourKind.Spitter => Behaviour as SpitterBehaviour ?? new SpitterBehaviour(this),
+            EnemyBehaviourKind.Chaser => _arenaChaser ?? Behaviour as ChaserBehaviour ?? new ChaserBehaviour(this),
+            EnemyBehaviourKind.Spitter => _arenaSpitter ?? Behaviour as SpitterBehaviour ?? new SpitterBehaviour(this),
             EnemyBehaviourKind.Bloater => Behaviour as BloaterBehaviour ?? new BloaterBehaviour(this),
             EnemyBehaviourKind.Lunger => Behaviour as LungerBehaviour ?? new LungerBehaviour(this),
             EnemyBehaviourKind.Shaman => Behaviour as ShamanBehaviour ?? new ShamanBehaviour(this),

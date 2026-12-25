@@ -7,6 +7,7 @@ using Soulvail.Core.Content;
 using Soulvail.Core.Effects;
 using Soulvail.Core.Events;
 using Soulvail.Core.Progression;
+using Soulvail.Core.Save;
 
 namespace Soulvail.Core.Run;
 
@@ -141,6 +142,16 @@ public sealed class RunState
     /// against the mode before the run is announced.
     /// </remarks>
     public int StageIndex { get; internal set; }
+
+    internal ArenaFlow Arena { get; set; }
+    public ArenaTotals ArenaTotals => Arena?.Totals ?? default;
+    public int ArenaWave => ArenaTotals.Reached;
+    public ArenaObjective ArenaObjective => Arena?.Plan.Objective ?? default;
+    public ReadOnlySpan<ArenaArrival> ArenaArrivals => Arena == null ? default : Arena.Plan.Arrivals;
+    public int ArenaWarnings => Arena?.Warnings ?? 0;
+    public int ArenaReleased => Arena?.Released ?? 0;
+    public bool ArenaBossReserved => Arena?.BossReserved == true;
+    public int ArenaEnemyId(int ordinal) => Arena?.EnemyId(ordinal) ?? 0;
 
     /// <summary>The class's authored numbers, resolved from the catalog at <c>Start</c>.</summary>
     public CharacterSpec Character { get; }

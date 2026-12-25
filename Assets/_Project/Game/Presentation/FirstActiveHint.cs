@@ -340,7 +340,8 @@ namespace Soulvail.Game.Presentation
             // and it is also the reading that behaves when a player takes two Actives out of one
             // level-up, where a check at the close would see 2 and say nothing.
             // <c>Hint_SeesTheCountBeforeTheRunnerHasIt</c> is what fails if that order ever moves.
-            if (state is null || !_session.IsRunning || state.OwnedActiveCount != 0)
+            if (state is null || !_session.IsRunning || state.ModeId == ArenaSnapshot.Mode ||
+                state.OwnedActiveCount != 0)
             {
                 return;
             }

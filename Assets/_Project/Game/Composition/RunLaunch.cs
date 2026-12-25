@@ -7,7 +7,7 @@ namespace Soulvail.Game.Composition;
 /// <summary>One immutable request shared by the body, streams, writers and ticker.</summary>
 public sealed class RunLaunch
 {
-    internal RunLaunch(ContentId mode, ContentId hero, int seed, bool direct = false)
+    internal RunLaunch(ContentId mode, ContentId hero, int seed, bool direct = false, bool practice = false)
     {
         if (mode.Value == null || hero.Value == null)
             throw new ArgumentException("A launch needs a mode and hero.");
@@ -15,6 +15,7 @@ public sealed class RunLaunch
         CharacterId = hero;
         Seed = seed;
         Direct = direct;
+        ArenaPractice = practice;
     }
 
     internal RunLaunch(RunSnapshot run, bool testStart) : this(run.ModeId, run.CharacterId, run.Seed)
@@ -39,6 +40,7 @@ public sealed class RunLaunch
     public ArenaSnapshot? Arena { get; }
     public bool IsArena => ModeId == ArenaSnapshot.Mode;
     internal bool Direct { get; }
+    internal bool ArenaPractice { get; }
     internal bool TestStart { get; }
 
     internal static bool CanUseArena(ContentCatalog catalog, PlayerProfile profile, SavedArena saved)

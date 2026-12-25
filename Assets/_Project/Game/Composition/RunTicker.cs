@@ -141,6 +141,7 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
     private readonly ShardbackProbeAdapter _shardbackProbe;
     private readonly BootFlow _boot;
     private readonly RunLaunch _launch;
+    private readonly Func<bool> _suspended;
     private bool _started;
 
     public RunConfig Config { get; private set; }
@@ -196,8 +197,9 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
         ChainLinkViews chainLinks = null,
         PetViews petViews = null,
         ShardbackProbeAdapter shardbackProbe = null,
-        BootFlow boot = null, RunLaunch launch = null)
+        BootFlow boot = null, RunLaunch launch = null, Func<bool> suspended = null)
     {
+        _suspended = suspended;
         _boot = boot;
         _launch = launch;
         _shardbackProbe = shardbackProbe;
@@ -273,7 +275,7 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
     }
 
     /// <summary>
-    /// Consumes the scoped launch. Only stage runs start input and simulation.
+    /// Consumes the scoped launch. Only stage runs and explicit Editor practice start input and simulation.
     /// </summary>
     /// <remarks>
     /// By the time this runs, <c>EnemyViews</c> is already listening. That is guaranteed by
@@ -304,13 +306,16 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
         _pending.Validate(launch);
 
         _started = true;
-        Config = new RunConfig(launch.ModeId, launch.CharacterId, launch.Seed,
-            launch.Snapshot?.StageIndex ?? _catalog.Mode(launch.ModeId).StartingStage,
-            launch.IsArena ? SpawnPlan.Empty : _spawnPlan, launch.Snapshot,
-            launch.IsArena ? null : _shardWriter.ArchetypesAlreadyMet, launch.Arena);
-
-        // AR06 stops at composition. No input, stage simulation or opening write for Arena.
-        if (!launch.IsArena)
+        Config =
+#if UNITY_EDITOR
+            launch.ArenaPractice ? RunConfig.ArenaPractice(launch.CharacterId, launch.Seed) :
+#endif
+            new RunConfig(launch.ModeId, launch.CharacterId, launch.Seed,
+                launch.Snapshot?.StageIndex ?? _catalog.Mode(launch.ModeId).StartingStage,
+                launch.IsArena ? SpawnPlan.Empty : _spawnPlan, launch.Snapshot,
+                launch.IsArena ? null : _shardWriter.ArchetypesAlreadyMet, launch.Arena);
+        // Ordinary Arena launch and Resume remain at the AR06 routing boundary.
+        if (!launch.IsArena || launch.ArenaPractice)
         {
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             _input.Enable();
@@ -393,6 +398,11 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
             return;
         }
 
+        if (_launch?.ArenaPractice == true && (_pause.IsPaused || _suspended?.Invoke() == true))
+        {
+            _skillArc.Clear();
+            return;
+        }
         LevelUpPhase();
 
         // Below the level-up phase, so a level-up wins a collision (M6-03a rule 5) — and above the
@@ -416,6 +426,12 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
         _intents.Clear();
 
         _session.Tick(_snapshot);
+        if (!_session.IsRunning && _launch?.ArenaPractice == true)
+        {
+            _input.Disable();
+            _skillArc.Clear();
+            _intents.Clear();
+        }
 
         // The death frame. Core ended the run mid-tick, so the swing and the dash still sitting in
         // the buffer have nobody left to report to — see the class remarks. Dropping them costs a

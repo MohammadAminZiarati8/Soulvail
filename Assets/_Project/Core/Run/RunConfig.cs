@@ -201,6 +201,15 @@ public sealed class RunConfig
 
     public ArenaSnapshot? ArenaRestore { get; }
 
+    internal bool ArenaCombat { get; private set; }
+
+#if UNITY_EDITOR
+    // A disposable new run only. Neither a stage request nor a stored Arena
+    // boundary may silently opt into the unfinished combat journey.
+    public static RunConfig ArenaPractice(ContentId hero, int seed) =>
+        new RunConfig(ArenaSnapshot.Mode, hero, seed, 1, SpawnPlan.Empty, null) { ArenaCombat = true };
+#endif
+
     /// <summary>
     /// What the install had met before this run, or <see langword="null"/> for nothing — GD §14.1's
     /// third term's memory, read once, by the payout on the death tick.

@@ -333,6 +333,9 @@ namespace Soulvail.Game.Composition
                  "root without it, which is untidy rather than wrong.")]
         [SerializeField] private Transform _arenaRoot;
 
+        private bool _suspended;
+        private void OnApplicationPause(bool paused) => _suspended = paused;
+
         protected override void OnDestroy()
         {
             // Stop this run's player-loop callbacks before disposing any service that uses scene
@@ -1234,6 +1237,7 @@ namespace Soulvail.Game.Composition
             // Put cover on the ticker's constructor chain without growing its public signature:
             // BossViews is already required there, and both listeners must precede Start.
             builder.RegisterEntryPoint<RunTicker>(Lifetime.Scoped).AsSelf()
+                .WithParameter("suspended", (Func<bool>)(() => _suspended))
                 .WithParameter("bindingChains", resolver =>
                 {
                     if (_bindingChainPrefab == null)

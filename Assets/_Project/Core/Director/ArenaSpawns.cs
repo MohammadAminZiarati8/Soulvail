@@ -30,13 +30,15 @@ public sealed class ArenaSpawns : IDisposable
         public bool Displaced;
         public bool Reported;
         public int EnemyId;
+        public int Parent;
+        public bool AwaitingBurst;
     }
 
     private readonly Slot[] _slots = new Slot[ArenaPlan.MaxArrivals];
     private readonly double[] _cooldown = new double[Pads];
     private readonly EnemySystem _enemies;
     private readonly IDomainEvents _events;
-    private int _wave, _count, _cap, _split, _budget;
+    private int _wave, _count, _cap, _split, _budget, _planned;
     private bool _second, _disposed;
     private double _now, _nextSignal, _nextBody, _firstSignal;
 
@@ -50,7 +52,71 @@ public sealed class ArenaSpawns : IDisposable
     public int Released { get; private set; }
     public int Relocations { get; private set; }
     public int FullScans { get; private set; }
-    public int EnemyId(int ordinal) => ordinal > 0 && ordinal <= Released ? _slots[ordinal - 1].EnemyId : 0;
+    public int EnemyId(int ordinal) => ordinal > 0 && ordinal <= _count ? _slots[ordinal - 1].EnemyId : 0;
+
+    internal int Count => _count;
+
+    internal void Repair(int ordinal)
+    {
+        ref Slot slot = ref _slots[ordinal - 1];
+        slot.EnemyId = 0;
+        slot.Requested = -1;
+        slot.Displaced = true;
+        slot.Reported = false;
+        Released--;
+    }
+
+    // Only a finite split of a required parent extends the objective. Native
+    // brood delivery owns the initial placement. Loss falls back to a full tell.
+    internal int ReserveBrood(in EnemyDeath death)
+    {
+        if (_enemies.Enemy(death.SpecId).Brood is not BroodSpec brood)
+            return 0;
+        if (_count + brood.Count > _slots.Length)
+            throw new InvalidOperationException("Arena split exceeds the encounter capacity.");
+        var parent = _slots[death.Ordinal - 1].Entry;
+        var child = _enemies.Enemy(brood.Child);
+        bool waiting = _enemies.Registry.TryGet(death.Id, out var mother) && mother.BroodPending;
+        if (waiting)
+            mother.FirstChildOrdinal = _count + 1;
+        for (int i = 0; i < brood.Count; i++)
+        {
+            _slots[_count] = new Slot
+            {
+                Entry = new ArenaArrival(_count + 1, parent.Group, child.Id, ArenaRole.Required,
+                    parent.Sector, false, 0, child.ThreatCost, (int)child.XpValue),
+                Parent = death.Id,
+                AwaitingBurst = waiting,
+                Marker = -1,
+                Requested = -1,
+                Radius = child.BodyRadius * 1.1f,
+                Ranged = child.Behaviour == EnemyBehaviourKind.Spitter
+            };
+            _count++;
+        }
+        return brood.Count;
+    }
+
+    internal void BindBrood()
+    {
+        for (int i = _planned; i < _count; i++)
+        {
+            ref Slot s = ref _slots[i];
+            if (!s.AwaitingBurst)
+                continue;
+            if (_enemies.Registry.TryGet(s.Parent, out var mother) && mother.BroodPending)
+                continue;
+            s.AwaitingBurst = false;
+            foreach (var child in _enemies.Registry.Alive)
+            {
+                if (child.OwnerId != s.Parent || child.ArenaOrdinal != i + 1)
+                    continue;
+                s.EnemyId = child.Id;
+                Released++;
+                break;
+            }
+        }
+    }
 
     public void Begin(ArenaWavePlan plan, WorldSnapshot world)
     {
@@ -61,6 +127,7 @@ public sealed class ArenaSpawns : IDisposable
         Cancel();
         _wave = plan.Wave;
         _cap = plan.Cap;
+        _planned = plan.Count;
         _budget = plan.Budget;
         _split = 0;
         foreach (ArenaArrival entry in plan.Arrivals)
@@ -95,7 +162,7 @@ public sealed class ArenaSpawns : IDisposable
 
     public void Cancel()
     {
-        for (int i = Released; i < _count; i++)
+        for (int i = 0; i < _count; i++)
             Withdraw(ref _slots[i]);
         Array.Clear(_cooldown, 0, Pads);
         _count = Released = 0;
@@ -112,18 +179,21 @@ public sealed class ArenaSpawns : IDisposable
         bool valid = ValidFloor(world) && _enemies.Depth == 1;
         int available = Math.Min(_cap - _enemies.LivingCount() - Math.Clamp(world.HostileClaims, 0, _cap),
             _enemies.Registry.Capacity - _enemies.Registry.AliveCount);
-        int limit = _split;
-        if (_split < _count && (_second || SecondEligible()))
+        int limit = _split == _planned ? _count : _split;
+        if (_split < _planned && (_second || SecondEligible()))
         {
             _second = true;
             limit = _count;
         }
 
         // Preserve the oldest claims if summons arrived in the same frame.
-        for (int i = limit - 1; i >= Released && Pending > available; i--)
+        int head = 0;
+        while (head < limit && (_slots[head].EnemyId != 0 || _slots[head].AwaitingBurst))
+            head++;
+        for (int i = limit - 1; i >= head && Pending > available; i--)
             Withdraw(ref _slots[i]);
 
-        for (int i = Released; i < limit; i++)
+        for (int i = head; i < limit; i++)
         {
             ref Slot s = ref _slots[i];
             if (s.Marker < 0)
@@ -136,11 +206,14 @@ public sealed class ArenaSpawns : IDisposable
                 continue;
             }
             double age = _now - s.Warned;
-            if (i == Released && age >= WarningSeconds && _now >= _nextBody)
+            if (i == head && age >= WarningSeconds && _now >= _nextBody)
             {
                 _cooldown[s.Marker] = _now + WarningSeconds;
                 Withdraw(ref s);
-                s.EnemyId = _enemies.Spawn(s.Entry.Id, s.Position).Id;
+                s.EnemyId = _enemies.SpawnArrival(s.Entry.Id, s.Position, s.Entry.Ordinal, s.Parent).Id;
+                head++;
+                while (head < limit && (_slots[head].EnemyId != 0 || _slots[head].AwaitingBurst))
+                    head++;
                 Released++;
                 available--;
                 _nextBody = _now + SpawnInterval;
@@ -149,12 +222,12 @@ public sealed class ArenaSpawns : IDisposable
                 _events.Publish(new ArenaWarning(i + 1, s.Position, (float)Math.Min(1, age / WarningSeconds)));
         }
 
-        if (Released >= limit || _now < _nextSignal)
+        if (head >= limit || _now < _nextSignal)
             return;
-        for (int i = Released; i < limit; i++)
+        for (int i = head; i < limit; i++)
         {
             ref Slot slot = ref _slots[i];
-            if (slot.Marker >= 0)
+            if (slot.Marker >= 0 || slot.EnemyId != 0 || slot.AwaitingBurst)
                 continue;
             if (available <= 0)
                 return;
@@ -164,7 +237,7 @@ public sealed class ArenaSpawns : IDisposable
             int marker = valid && Pending < available && WithinPressure(i) ? Select(world, i, waited >= 2) : -1;
             // A later ordinal cannot release first. It must not hold the only recoverable
             // pad or population slot while the head waits for it.
-            if (marker < 0 && valid && i == Released && Pending > 0)
+            if (marker < 0 && valid && i == head && Pending > 0)
             {
                 for (int j = i + 1; j < limit; j++)
                     Withdraw(ref _slots[j]);
@@ -244,7 +317,7 @@ public sealed class ArenaSpawns : IDisposable
             if (actor.Spec.Behaviour == EnemyBehaviourKind.Spitter)
                 shooters++;
         }
-        for (int i = Released; i < _count; i++)
+        for (int i = 0; i < _count; i++)
         {
             if (i == index || _slots[i].Marker < 0)
                 continue;
@@ -262,7 +335,7 @@ public sealed class ArenaSpawns : IDisposable
         if (_cooldown[pad] > _now || !Apart(p, world.PlayerPosition, MinPlayerDistance, radius + PlayerRadius))
             return false;
         int edges = 1 << (pad / 3);
-        for (int i = Released; i < _count; i++)
+        for (int i = 0; i < _count; i++)
         {
             ref Slot other = ref _slots[i];
             if (i == index || other.Marker < 0)

@@ -34,6 +34,22 @@ namespace Soulvail.Core.Ai;
 /// </remarks>
 public readonly struct EnemyDeath
 {
+    public int Id { get; }
+    public int OwnerId { get; }
+    public bool IsSummon { get; }
+    public DamageOwner Source { get; }
+    public int Ordinal { get; }
+
+    internal EnemyDeath(EnemyAgent victim, DamageOwner source)
+        : this(victim.Spec.Id, victim.Position, victim.Spec.Behaviour == EnemyBehaviourKind.Boss)
+    {
+        Id = victim.Id;
+        OwnerId = victim.OwnerId;
+        IsSummon = victim.IsSummon;
+        Source = source;
+        Ordinal = victim.ArenaOrdinal;
+    }
+
     /// <param name="specId">The archetype that died.</param>
     /// <param name="position">Where it stood when it died, in world metres.</param>
     /// <param name="wasBoss">Whether it was authored <see cref="EnemyBehaviourKind.Boss"/>.</param>
@@ -41,7 +57,7 @@ public readonly struct EnemyDeath
     /// Unguarded, like every other struct core fills for itself: the one caller is
     /// <see cref="EnemySystem.ApplyDamage"/>, reading an agent it has already resolved.
     /// </remarks>
-    public EnemyDeath(ContentId specId, Vector3 position, bool wasBoss)
+    public EnemyDeath(ContentId specId, Vector3 position, bool wasBoss) : this()
     {
         SpecId = specId;
         Position = position;
@@ -64,6 +80,8 @@ public readonly struct EnemyDeath
     /// </remarks>
     public bool WasBoss { get; }
 }
+
+public enum DamageOwner { Friendly, Pet, Enemy, Cleanup }
 
 /// <summary>
 /// Enemies, end to end, from core's side: it decides they exist, learns where they are, works out
@@ -205,6 +223,28 @@ public sealed class EnemySystem
     private readonly Veilrot _veilrot;
     private readonly bool _usesCampaignBossXp;
     private int _pendingBossRewards;
+    private int _actingOwner;
+    private double _friendlyDamage;
+    private float[] _remainingHp;
+
+    internal void PrepareArena()
+    {
+        _remainingHp = new float[Save.ArenaPlan.MaxArrivals];
+        Registry.WarmArena(Enemy(new ContentId("enemy.frog")), Enemy(new ContentId("enemy.pitcher")),
+            Math.Min(18, Registry.Capacity), _scaling);
+    }
+
+    internal void ResetArrivals() => Array.Clear(_remainingHp, 0, _remainingHp.Length);
+
+    internal double DrainFriendlyDamage()
+    {
+        double damage = _friendlyDamage;
+        _friendlyDamage = 0;
+        return damage;
+    }
+
+    internal EnemyAgent SpawnArrival(ContentId id, Vector3 position, int ordinal, int parent = 0) =>
+        Spawn(Enemy(id), position, false, ordinal: ordinal, ownerId: parent);
 
     private int _depth = MinDepth;
 
@@ -468,18 +508,23 @@ public sealed class EnemySystem
 
     private EnemyAgent Spawn(EnemySpec spec, Vector3 position, bool isSummon,
         HierophantBehaviour escortOwner = null, float hpBonus = 0f, float damageBonus = 0f,
-        bool usesAuthoredMaxHp = false, ArraySegment<int> xpShares = default)
+        bool usesAuthoredMaxHp = false, ArraySegment<int> xpShares = default,
+        int ordinal = 0, int ownerId = 0)
     {
         EnemyAgent agent = Registry.Spawn(spec, position);
         agent.XpShares = xpShares;
         agent.PaysXp = !isSummon;
         agent.IsSummon = isSummon;
+        agent.OwnerId = isSummon && ownerId == 0 ? _actingOwner : ownerId;
+        agent.ArenaOrdinal = ordinal;
         agent.EscortOwner = escortOwner;
 
         // The registry has just wiped and re-based all three of this agent's stats
         // (EnemyAgent.Initialise, ledger row 2), so this is applying depth to an archetype's
         // authored numbers and never on top of a previous life's.
         _scaling.Apply(agent, _depth, usesAuthoredMaxHp);
+        if (ordinal > 0 && _remainingHp != null && _remainingHp[ordinal - 1] > 0)
+            agent.Health.Restore(_remainingHp[ordinal - 1], 0);
         if (hpBonus > 0f)
         {
             agent.Health.MaxHp.Add(new Modifier(ModifierKind.PercentMult, hpBonus, escortOwner));
@@ -997,6 +1042,9 @@ public sealed class EnemySystem
     public DamageResult ApplyDamage(int enemyId, float amount, float now, PlayerCombat player)
         => ResolveDamage(enemyId, amount, now, player, execute: false, explode: true);
 
+    internal DamageResult SelfDamage(int enemyId, float amount, float now, PlayerCombat player)
+        => ResolveDamage(enemyId, amount, now, player, false, true, source: DamageOwner.Enemy);
+
     /// <summary>Resolves a hero weapon hit and lets a shining shell reflect it.</summary>
     public DamageResult ApplyHeroDamage(int enemyId, float amount, float now, PlayerCombat player)
         => ResolveDamage(enemyId, amount, now, player, execute: false, explode: true,
@@ -1023,7 +1071,7 @@ public sealed class EnemySystem
         bool pierce = Registry.TryGet(enemyId, out EnemyAgent agent) && agent.IsAlive
             && FindGuard(agent) is IFrontalGuard guard && !Covers(guard, agent.Position, from);
         return ResolveDamage(enemyId, amount, now, player, execute: false, explode: true,
-            pierceGuard: pierce, damageSource: from);
+            pierceGuard: pierce, damageSource: from, source: DamageOwner.Pet);
     }
 
     /// <summary>Killshot ignores frontal guards, while phase beats and other immunity still block it.</summary>
@@ -1053,7 +1101,7 @@ public sealed class EnemySystem
     private DamageResult ResolveDamage(
         int enemyId, float amount, float now, PlayerCombat player, bool execute, bool explode,
         bool pierceGuard = false, Vector3? heroPosition = null, Vector3? towardSource = null,
-        Vector3? damageSource = null)
+        Vector3? damageSource = null, DamageOwner source = DamageOwner.Friendly)
     {
         if (player is null)
         {
@@ -1067,6 +1115,7 @@ public sealed class EnemySystem
             return DamageResult.None;
         }
 
+        float hpBefore = agent.Health.Current;
         DamageResult result;
         if (execute)
         {
@@ -1099,6 +1148,16 @@ public sealed class EnemySystem
         if (!result.Blocked && !(result.Applied > 0f))
         {
             return result;
+        }
+
+        // Health has resolved guard, mitigation and overkill. Never derive score
+        // from the damage display or from an attack's requested amount.
+        if (_remainingHp != null && result.ToHp > 0)
+        {
+            if (source is DamageOwner.Friendly or DamageOwner.Pet)
+                _friendlyDamage += Math.Min(hpBefore, result.ToHp);
+            if (agent.ArenaOrdinal > 0)
+                _remainingHp[agent.ArenaOrdinal - 1] = agent.Health.Current;
         }
 
         if (result.Blocked && heroPosition is Vector3 landing && agent.Behaviour is ChaserBehaviour { IsShining: true } chaser)
@@ -1156,7 +1215,9 @@ public sealed class EnemySystem
             // says only that experience is granted on kill.
             //
             // Summons pay nothing. Campaign bosses bank a grant to be priced by progression.
-            if (agent.PaysXp)
+            bool eligible = _remainingHp == null || agent.ArenaOrdinal > 0 && !agent.IsSummon &&
+                source is DamageOwner.Friendly or DamageOwner.Pet;
+            if (eligible && agent.PaysXp)
             {
                 if (agent.XpShares.Count != 0)
                 {
@@ -1175,7 +1236,8 @@ public sealed class EnemySystem
             // On the same line and through the same door, so that "every death pays" is one rule
             // with two currencies rather than two rules that can drift apart. Anything that ever
             // becomes true of a kill is banked here.
-            PendingKills++;
+            if (eligible)
+                PendingKills++;
 
             // The third thing banked on that line, and the first that is not a number (M5-04b rule
             // 2). CH §3.2's Rise stands a Wight up *where the corpse fell*, and neither counter above
@@ -1184,7 +1246,7 @@ public sealed class EnemySystem
             //
             // Above the publish, like the two counters and like Spawn's register-then-announce: by
             // the time anything handles EnemyDied, everything this death is worth has been banked.
-            Bank(agent);
+            Bank(agent, source);
 
             // Capture before clearing perception. A fuse may predate the current Challenge.
             ChallengeTarget blast = agent.Behaviour is BloaterBehaviour bloater
@@ -1240,7 +1302,7 @@ public sealed class EnemySystem
             // JG-26d rule 2: last, so the boss's own EnemyDied comes first.
             if (agent.Spec.Behaviour == EnemyBehaviourKind.Boss && matriarch is null && king is null)
             {
-                KillSummons(now, player);
+                KillSummons(now, player, agent.Id);
             }
         }
 
@@ -1253,7 +1315,7 @@ public sealed class EnemySystem
     /// corpse registered, so the walk mutates no registry and is safe from inside the behaviour pass;
     /// <c>Execute</c> refuses bosses, so it never recurses.
     /// </summary>
-    private void KillSummons(float now, PlayerCombat player)
+    private void KillSummons(float now, PlayerCombat player, int ownerId)
     {
         ReadOnlySpan<EnemyAgent> agents = Registry.Alive;
 
@@ -1261,9 +1323,9 @@ public sealed class EnemySystem
         {
             EnemyAgent other = agents[i];
 
-            if (other.IsSummon && other.IsAlive)
+            if (other.IsSummon && other.IsAlive && (_remainingHp == null || other.OwnerId == ownerId))
             {
-                ResolveDamage(other.Id, 0f, now, player, execute: true, explode: false);
+                ResolveDamage(other.Id, 0f, now, player, execute: true, explode: false, source: DamageOwner.Cleanup);
             }
         }
     }
@@ -1524,7 +1586,7 @@ public sealed class EnemySystem
             if (ctx.Now >= agent.ChainFuseAt)
             {
                 agent.ChainFuseAt = float.PositiveInfinity;
-                Execute(agent.Id, ctx.Now, ctx.Player);
+                ResolveDamage(agent.Id, 0, ctx.Now, ctx.Player, true, true, source: DamageOwner.Enemy);
                 continue;
             }
 
@@ -1643,7 +1705,16 @@ public sealed class EnemySystem
                                 + "the one place that holds both its BossSpec and its body.");
                     }
 
-                    agent.Behaviour.Tick(behaviourCtx);
+                    // Phase adds and inner behaviour summons share this exact owner.
+                    _actingOwner = agent.Id;
+                    try
+                    {
+                        agent.Behaviour.Tick(behaviourCtx);
+                    }
+                    finally
+                    {
+                        _actingOwner = 0;
+                    }
                     break;
 
                 default:
@@ -1698,6 +1769,7 @@ public sealed class EnemySystem
         }
 
         Registry.Clear();
+        _friendlyDamage = 0;
 
         // The queue goes with the bodies. An id queued by a boss's last beat and drained after the
         // arena was emptied would be a despawn of whatever the pool had handed that agent out as
@@ -1936,7 +2008,7 @@ public sealed class EnemySystem
         }
     }
 
-    private void Bank(EnemyAgent agent)
+    private void Bank(EnemyAgent agent, DamageOwner source)
     {
         if (_deathCount == _deaths.Length)
         {
@@ -1945,10 +2017,7 @@ public sealed class EnemySystem
             _deathCount--;
         }
 
-        _deaths[_deathCount] = new EnemyDeath(
-            agent.Spec.Id,
-            agent.Position,
-            agent.Spec.Behaviour == EnemyBehaviourKind.Boss);
+        _deaths[_deathCount] = new EnemyDeath(agent, source);
 
         _deathCount++;
     }
@@ -2036,6 +2105,10 @@ public sealed class EnemySystem
                 continue;
             }
 
+            // A death reported between frames can already be due on this tick.
+            // Wait for Arena's drain to assign the finite child ordinals first.
+            if (_remainingHp != null && mother.ArenaOrdinal > 0 && mother.FirstChildOrdinal == 0)
+                continue;
             BroodSpec brood = mother.Spec.Brood;
             Vector3 center = mother.Position;
             float facing = MathF.Atan2(mother.BroodFacing.X, mother.BroodFacing.Y);
@@ -2048,10 +2121,11 @@ public sealed class EnemySystem
                 float angle = facing + child * step;
                 Vector3 offset = new Vector3(MathF.Sin(angle), 0f, MathF.Cos(angle)) * brood.DropRadius;
                 EnemyAgent agent = mother.IsSummon
-                    ? SpawnSummon(brood.Child, center + offset)
-                    : SpawnPlanned(brood.Child, center + offset, mother.XpShares.Count == 0
-                        ? default
-                        : mother.XpShares.Slice(child + 1, 1));
+                    ? Spawn(Enemy(brood.Child), center + offset, true, ownerId: mother.Id)
+                    : Spawn(Enemy(brood.Child), center + offset, false,
+                        xpShares: mother.XpShares.Count == 0 ? default : mother.XpShares.Slice(child + 1, 1),
+                        ordinal: mother.FirstChildOrdinal == 0 ? 0 : mother.FirstChildOrdinal + child,
+                        ownerId: mother.Id);
                 mother.AddBroodChild(agent.Id);
             }
 

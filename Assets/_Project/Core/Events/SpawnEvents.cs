@@ -3,6 +3,18 @@ using Soulvail.Core.Content;
 
 namespace Soulvail.Core.Events;
 
+public readonly struct ArenaWaveStarted
+{
+    public readonly int Wave, Bodies, Cost;
+    public ArenaWaveStarted(int wave, int bodies, int cost) => (Wave, Bodies, Cost) = (wave, bodies, cost);
+}
+
+public readonly struct ArenaWaveCleared
+{
+    public readonly int Wave;
+    public ArenaWaveCleared(int wave) => Wave = wave;
+}
+
 /// <summary>Progress belongs to simulation. A negative value withdraws this exact reservation.</summary>
 public readonly struct ArenaWarning
 {

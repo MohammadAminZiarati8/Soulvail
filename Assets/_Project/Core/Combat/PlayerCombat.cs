@@ -2857,7 +2857,7 @@ public sealed class PlayerCombat
                 agent.Id,
                 AxeTargeting.DistanceXZ(playerPosition, agent.Position),
                 agent.Spec.TargetPriority,
-                agent.Spec.IsElite,
+                agent.IsElite,
                 agent.IsAlive && agent.IsVulnerable,
                 agent.Health.Current,
                 agent.IsWarding);

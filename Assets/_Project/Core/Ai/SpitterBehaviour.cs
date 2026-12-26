@@ -219,7 +219,7 @@ public sealed class SpitterBehaviour : IEnemyBehaviour
     {
         Stand(_agent.Spec.Bombardier is null ? Vector2.Zero : _facing);
 
-        if (_agent.Blackboard.DistanceToPlayer <= _agent.Spec.AggroRange)
+        if (_agent.ArenaOrdinal > 0 || _agent.Blackboard.DistanceToPlayer <= _agent.Spec.AggroRange)
         {
             _machine.Transition(SpitterState.Approach);
         }

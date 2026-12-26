@@ -1,0 +1,47 @@
+id,name,origin,behaviour,cost,hp,speed,contact,windup,recovery,reach,light,ranged,support,area,summons,children,radius,geometry,firstWave,elite,notes
+enemy.antlion,Antlion,Sunscar,burrow,12,56,2.4,0,0,0,0,1,0,0,0,0,0,0.4,outside primary pool,,0,burrow needs underground repair and edge checks
+enemy.apex,The Apex,non-roster,boss,40,1580,5.5,20,0.8,0.8,1.2,0,0,0,0,n/a,0,0.64,outside primary pool,,0,boss only
+enemy.beetle,Bombardier Beetle,Sunscar,shoot,7,28,2.8,12,0.7,2.3,1.2,1,1,0,0,0,0,0.4,bare LOS,6,0,projectile speed 6 x1
+enemy.bloater,Bloater,non-roster,fuse,8,24,2.2,15,0.8,0,2,0,0,0,0,0,0,0.54,outside primary pool,,0,outside both primary rosters
+enemy.brood,Brood Scorpion,Sunscar,chase,12,50,1.5,14,0.8,1,2,0,0,0,0,0,3,0.4,bare route,6,0,3 mandatory Scorplings after 0.5 s swelling and placement tell
+enemy.bullfrog,Bullfrog,Jungle,chase,6,52,1.4,10,0.4,0.6,1.2,0,0,0,0,0,0,0.52,bare route,6,1,
+enemy.buried_king_prototype,Buried King,non-roster,boss,1,13500,2.5,0,0.85,1.4,4,0,0,0,0,n/a,0,0.4,outside primary pool,,0,prototype
+enemy.carrion_matriarch,Carrion Matriarch,non-roster,boss,40,2080,2.5,0,1,1.25,4,0,0,0,0,n/a,0,0.4,outside primary pool,,0,boss only
+enemy.chain_bomber,Chain Bomber,Jungle,fuse,10,30,2.4,15,0.8,0,2,1,0,0,0,0,0,0.46,outside primary pool,,0,self-detonation has no friendly kill entitlement
+enemy.cobra,Spitting cobra,Sunscar,cone,10,44,2.4,0,0.4,0.6,1,1,0,0,0,0,0,0.4,outside primary pool,,0,cone requires additional overlap budget
+enemy.croaker,Old Croaker,non-roster,boss,40,864,1.8,12,0.9,1.2,2.5,0,0,0,0,n/a,0,0.88,outside primary pool,,0,solo Croaker only
+enemy.crosswind-viper,Crosswind Viper,Sunscar,lunge,9,44,2.4,14,0.9,1,1.2,1,0,0,0,0,0,0.44,bare route,11,0,
+enemy.duneclaw,The Duneclaw,non-roster,boss,40,1000,1.8,12,1,0.8,3.2,0,0,0,0,n/a,0,0.4,outside primary pool,,0,boss only
+enemy.frog,Frog,Jungle,chase,4,36,1.25,8,0.4,0.6,1.2,1,0,0,0,0,0,0.4,bare route,1,0,
+enemy.glassback,Glassback Beetle,Sunscar,chase,8,40,2.6,12,0.5,0.8,1.2,1,0,0,0,0,0,0.4,bare route,11,0,
+enemy.gravemaw,Gravemaw,non-roster,boss,40,986,2.8,20,0.8,0.8,1.2,0,0,0,0,n/a,0,1.2,outside primary pool,,0,boss only
+enemy.hierophant,Sunscar Hierophant,non-roster,boss,40,2100,2.25,0,1,1.25,4,0,0,0,0,n/a,0,0.88,outside primary pool,,0,boss only
+enemy.hooktail-scorpion,Hooktail Scorpion,Sunscar,chase,4,36,2.2,8,0.6,0.65,1.8,1,0,0,0,0,0,0.46,bare route,11,0,
+enemy.husk,Husk,non-roster,chase,4,36,2,8,0.4,0.6,1.2,0,0,0,0,0,0,0.4,outside primary pool,,0,outside both primary rosters
+enemy.jackal,Jackal Slinger,Sunscar,shoot,7,28,2.8,12,0.7,2.3,1.2,1,1,0,0,0,0,0.4,bare LOS,6,0,projectile speed 7 x1
+enemy.jackal-priest,Jackal Priest,Sunscar,support,16,60,2,0,0.6,1,1,0,0,1,0,0,0,0.4,bare route,6,0,"Mend, no summoning"
+enemy.mossguard,Mossguard,Jungle,frontal shield,14,90,1.6,16,0.7,1.5,2,0,0,0,0,0,0,0.508,bare route,6,1,
+enemy.mossguard_warlord,Mossguard Warlord,non-roster,boss,40,1089,1.4,20,0.8,0.8,3.5,0,0,0,0,n/a,0,0.812,outside primary pool,,0,boss only
+enemy.mother_pitcher,Mother Pitcher,non-roster,boss,40,915,0,10,0.8,0.6,1.2,0,0,0,0,n/a,0,1.0,outside primary pool,,0,boss only
+enemy.panther,Panther,Jungle,lunge,9,44,2.4,14,0.9,1,1.2,1,0,0,0,0,0,0.4,bare route,6,0,
+enemy.pitcher,Pitcher,Jungle,shoot,7,28,2.8,12,0.7,2.3,1.2,1,1,0,0,0,0,0.4,bare LOS,2,0,projectile speed 7 x1
+enemy.pitcher_bud,Pitcher Bud,non-roster,static,4,24,0,0,0.4,0.6,1.2,0,0,0,0,0,0,0.24,outside primary pool,,0,outside both primary rosters
+enemy.puffball,Puffball,Jungle,fuse,8,24,2.2,15,0.8,0,2,1,0,0,0,0,0,0.4,outside primary pool,,0,self-detonation has no friendly kill entitlement
+enemy.rootling,Rootling,non-roster,chase,4,36,2,8,0.4,0.6,1.2,1,0,0,0,0,0,0.4,outside primary pool,,0,outside both primary rosters
+enemy.scorpion,Sand Scorpion,Sunscar,chase,4,36,2.2,8,0.6,0.8,1.5,1,0,0,0,0,0,0.4,bare route,3,0,
+enemy.scorpling,Scorpling,non-roster,chase,3,10,2.8,4,0.5,0.6,1,0,0,0,0,0,0,0.4,outside primary pool,,0,finite child only
+enemy.shadow_panther,Shadow Panther,Jungle,lunge,12,60,2.6,16,0.9,1,1.2,1,0,0,0,0,0,0.44,outside primary pool,,0,paired lunge requires more than one simultaneous lunger
+enemy.shaman,Moss Shaman,Jungle,support,16,60,2,0,0.6,1,1,0,0,1,0,0,0,0.508,bare route,6,0,"allied healing pulse, no summoning"
+enemy.shardback,Shardback,non-roster,boss,40,1025,2,0,1,0.8,3.2,0,0,0,0,n/a,0,0.4,outside primary pool,,0,boss only
+enemy.spitter,Spitter,non-roster,shoot,7,28,2.8,12,0.7,0.9,1.2,1,1,0,0,0,0,0.34,bare LOS,,0,projectile speed 12 x1
+enemy.stalker,Chameleon Stalker,Jungle,hide,18,70,2.6,18,0.45,1,1.2,0,0,0,0,0,0,0.508,outside primary pool,,0,hiding needs independent last-target recovery
+enemy.storm-caller,Storm caller,Sunscar,storm,15,55,2,0,0.4,0.6,1,0,0,0,0,0,0,0.4,outside primary pool,,0,storm strips outside bare pressure set
+enemy.sundial_colossus,Sundial Colossus,non-roster,boss,40,2800,2.2,0,1,1.25,4,0,0,0,0,n/a,0,0.4,outside primary pool,,0,boss only
+enemy.thornheart,Thornheart,non-roster,boss,40,2556,0,20,0.8,0.8,1.2,0,0,0,0,n/a,0,1.2,outside primary pool,,0,boss only
+enemy.thorn_pitcher,Thorn Pitcher,Jungle,shoot,10,38,2.8,12,0.7,2.3,1.2,1,1,0,1,0,0,0.46,bare LOS,6,0,projectile speed 7 x3
+enemy.thorn_pod,Thorn Pod,non-roster,static,4,18,0,0,0.4,0.6,1.2,0,0,0,0,0,0,0.4,outside primary pool,,0,outside both primary rosters
+enemy.thornweaver,Thornweaver,Jungle,walls,15,70,2,10,0.8,1,1,0,0,0,0,0,0,0.508,outside primary pool,,0,requires temporary wall cleanup and route revalidation
+enemy.twinshot-bombardier,Twinshot Bombardier,Sunscar,shoot,7,28,2.8,12,0.9,2.8,1.2,1,1,0,1,0,0,0.44,bare LOS,11,0,projectile speed 6 x2
+enemy.viper,Sidewinder Viper,Sunscar,lunge,9,44,2.4,14,0.9,1,1.2,1,0,0,0,0,0,0.4,bare route,11,0,
+enemy.vulture,Carrion vulture,Sunscar,dive,14,50,4,0,0.4,0.6,1,1,0,0,0,0,0,0.4,outside primary pool,,0,airborne immunity requires landing claims
+enemy.warden,The Warden of Ash,non-roster,boss,40,3456,1.8,22,0.9,1.2,2.5,0,0,0,0,n/a,0,0.88,outside primary pool,,0,boss only

@@ -361,6 +361,41 @@ public sealed class ArenaSpawnsTests
     }
 
     [Test]
+    public void PlateauEliteSharesTheLastTwoPlacesWithSummonsAndClaims()
+    {
+        var composer = new ArenaComposer(_catalog, new SeededRandom(0), _hub);
+        for (int wave = 1; wave <= 52; wave++)
+            composer.TryNext(_plan);
+        Assert.AreEqual(ArenaObjective.Elite, _plan.Objective);
+        for (int i = 0; i < 16; i++)
+        {
+            float angle = i * MathF.PI / 8;
+            _enemies.SpawnSummon(new ContentId("enemy.frog"),
+                new Vector3(MathF.Cos(angle) * 8, 0, MathF.Sin(angle) * 8));
+        }
+        _spawns.Begin(_plan, _world);
+        Step(.4f);
+        Assert.AreEqual(2, _spawns.Pending);
+        _world.HostileClaims = 1;
+        Step(.4f);
+        Assert.AreEqual(1, _spawns.Pending);
+        Step(.3f);
+        Assert.IsTrue(_enemies.Registry.TryGet(_spawns.EnemyId(1), out var elite));
+        Assert.IsTrue(elite.IsElite);
+        _world.HostileClaims = 0;
+        Step(.4f);
+        Assert.AreEqual(1, _spawns.Pending);
+        Step(1);
+        Assert.AreEqual(18, _enemies.LivingCount());
+        Assert.AreEqual(2, _spawns.Released);
+        AllocationAssert.None(() => Step(.05f), 500);
+        Assert.AreEqual((2, 0), (_spawns.Released, _spawns.Pending));
+        _enemies.Despawn(elite.Id);
+        Step(.05f);
+        Assert.AreEqual(1, _spawns.Pending);
+    }
+
+    [Test]
     public void SummonsAndExternalClaimsCanWithdrawExistingReservations()
     {
         _world.HostileClaims = 3;

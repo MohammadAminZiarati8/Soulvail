@@ -10,6 +10,11 @@ public sealed class ArenaWavePlan
 {
     internal readonly ArenaArrival[] Entries = new ArenaArrival[ArenaPlan.MaxArrivals];
     internal ContentId Floor;
+    internal ContentId LastBoss;
+    internal long RequiredBefore;
+    internal int BagCount;
+    internal readonly ArenaObjective[] Bag = new ArenaObjective[4];
+    internal bool Expanded => LastBoss.Value != null;
     internal ulong Previous;
     internal ulong Signature;
     internal RandomState Streams;
@@ -27,7 +32,7 @@ public sealed class ArenaWavePlan
         if (Wave == 0)
             throw new InvalidOperationException("No opening has been drawn.");
         return new ArenaPlan(Wave, Objective, Floor, ArenaTerrain.Bare, 0, Streams,
-            new ArraySegment<ArenaArrival>(Entries, 0, Count), Array.Empty<ArenaObjective>(),
-            Wave == 1 ? new[] { Signature } : new[] { Previous, Signature }, Array.Empty<ContentId>());
+            new ArraySegment<ArenaArrival>(Entries, 0, Count), new ArraySegment<ArenaObjective>(Bag, 0, BagCount),
+            Wave == 1 ? new[] { Signature } : new[] { Previous, Signature }, Expanded ? new[] { LastBoss } : Array.Empty<ContentId>(), RequiredBefore);
     }
 }

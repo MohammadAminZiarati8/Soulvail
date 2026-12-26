@@ -1,0 +1,8 @@
+path,skill,attacks,dealt,hp
+ranger.marksman,skill.marksman.rain-of-arrows,5,131.01895904541016,156.299973
+ranger.skirmisher,skill.skirmisher.ricochet-shot,5,137.71499824523926,156.299973
+ranger.echo-archer,skill.echo-archer.mirror-image,5,172.5,156.299973
+packleader,skill.packleader.frenzy,2,172.50000476837158,186.999969
+axe-master,skill.axe-master.axe-storm,3,124.64999294281006,186.999969
+soul-bond,skill.soul-bond.challenge,3,172.50000667572021,188.695374
+bladedancer,skill.bladedancer.dancing-blades,5,123.57400417327881,174.999969

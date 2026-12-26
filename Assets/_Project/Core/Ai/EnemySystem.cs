@@ -233,13 +233,16 @@ public sealed class EnemySystem
     {
         _remainingHp = new float[Save.ArenaPlan.MaxArrivals];
         Registry.WarmArena(Enemy(new ContentId("enemy.frog")), Enemy(new ContentId("enemy.pitcher")),
-            Math.Min(18, Registry.Capacity), _scaling);
+            Registry.Capacity, _scaling);
         var body = Registry.PrepareSolo(Enemy(solo.EnemySpecId));
         body.Health.MaxHp.ReserveCapacity(1);
         body.ContactDamage.ReserveCapacity(1);
         body.MoveSpeed.ReserveCapacity(1);
         _solo = new BossBehaviour(body, solo, _bossInner(body, solo));
     }
+
+    private bool _warnBrood;
+    internal void WarnBrood(bool enabled) => _warnBrood = enabled;
 
     internal void ResetArrivals() => Array.Clear(_remainingHp, 0, _remainingHp.Length);
 
@@ -259,8 +262,14 @@ public sealed class EnemySystem
         return damage;
     }
 
-    internal EnemyAgent SpawnArrival(ContentId id, Vector3 position, int ordinal, int parent = 0) =>
-        Spawn(Enemy(id), position, false, ordinal: ordinal, ownerId: parent);
+    internal EnemyAgent SpawnArrival(ContentId id, Vector3 position, int ordinal, int parent = 0,
+        int wave = 0, bool elite = false)
+    {
+        var spec = Enemy(id);
+        if (elite && (wave < 6 || parent != 0 || !ArenaRules.CanPromote(spec)))
+            throw new ArgumentException("Invalid promoted arrival.");
+        return Spawn(spec, position, false, ordinal: ordinal, ownerId: parent, wave: wave, elite: elite);
+    }
 
     private int _depth = MinDepth;
 
@@ -525,7 +534,7 @@ public sealed class EnemySystem
     private EnemyAgent Spawn(EnemySpec spec, Vector3 position, bool isSummon,
         HierophantBehaviour escortOwner = null, float hpBonus = 0f, float damageBonus = 0f,
         bool usesAuthoredMaxHp = false, ArraySegment<int> xpShares = default,
-        int ordinal = 0, int ownerId = 0, bool solo = false)
+        int ordinal = 0, int ownerId = 0, bool solo = false, int wave = 0, bool elite = false)
     {
         EnemyAgent agent = Registry.Spawn(spec, position, solo);
         agent.XpShares = xpShares;
@@ -538,7 +547,13 @@ public sealed class EnemySystem
         // The registry has just wiped and re-based all three of this agent's stats
         // (EnemyAgent.Initialise, ledger row 2), so this is applying depth to an archetype's
         // authored numbers and never on top of a previous life's.
-        _scaling.Apply(agent, _depth, usesAuthoredMaxHp);
+        if (wave > 0)
+        {
+            agent.IsElite = elite;
+            _scaling.ApplyMultipliers(agent, ArenaRules.Hp(wave, elite), ArenaRules.Damage(wave), 1f);
+        }
+        else
+            _scaling.Apply(agent, _depth, usesAuthoredMaxHp);
         if (ordinal > 0 && _remainingHp != null && _remainingHp[ordinal - 1] > 0)
             agent.Health.Restore(_remainingHp[ordinal - 1], 0);
         if (hpBonus > 0f)
@@ -584,7 +599,7 @@ public sealed class EnemySystem
         // IsElite rides the event rather than being looked up, for the reason the field's own remarks
         // give: the one view that needs it holds a look book and not the catalog, and M7-02's Elites
         // are made at spawn rather than authored as an archetype.
-        _events.Publish(new EnemySpawned(agent.Id, spec.Id, position, spec.IsElite));
+        _events.Publish(new EnemySpawned(agent.Id, spec.Id, position, agent.IsElite));
 
         return agent;
     }
@@ -808,7 +823,7 @@ public sealed class EnemySystem
     }
 
     public bool IsLight(int enemyId) =>
-        TryLiving(enemyId, out EnemyAgent agent) && agent.Spec.IsLight && agent.Behaviour is not BossBehaviour;
+        TryLiving(enemyId, out EnemyAgent agent) && !agent.IsElite && agent.Spec.IsLight && agent.Behaviour is not BossBehaviour;
 
     /// <summary>
     /// Stuns a living enemy for <paramref name="seconds"/> (never a boss, JG-26a): its behaviour is not
@@ -2143,6 +2158,14 @@ public sealed class EnemySystem
             float step = 2f * MathF.PI / brood.Count;
 
             _events.Publish(new EnemyBroodBurst(mother.Id, center));
+
+            // Mixed Arena reserves finite ordinals in the drain. Release them through
+            // the same safe, fully warned placement queue as their parent.
+            if (_remainingHp != null && mother.FirstChildOrdinal != 0 && _warnBrood)
+            {
+                mother.BroodBurstAt = float.PositiveInfinity;
+                continue;
+            }
 
             for (int child = 0; child < brood.Count; child++)
             {

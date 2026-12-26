@@ -10,6 +10,54 @@ public sealed class ArenaRules
     public const int MaxLevel = 30;
     public const int MaxSkillPoints = MaxLevel - 1;
 
+    public const int BodyLimit = 18;
+    public const int TrialLimit = 8;
+    public const int EliteLimit = 2;
+    public const int RangedLimit = 3;
+    public const int AreaLimit = 2;
+    public const int SupportLimit = 1;
+
+    public static int Band(int wave) => wave > 0 ? Math.Min(5, (wave - 1) / 5)
+        : throw new ArgumentOutOfRangeException(nameof(wave));
+
+    public static int Budget(int wave) => Band(wave) switch
+    {
+        0 => wave switch { 1 => 20, 2 => 27, 3 => 35, _ => 44 },
+        1 or 2 or 3 => 52 + 32 * (Band(wave) - 1) + 8 * ((wave - 1) % 5),
+        4 => 148 + 6 * ((wave - 1) % 5),
+        _ => 172 + 6 * Math.Min(5, (wave - 26) / 5)
+    };
+
+    public static int Capacity(int wave) => Band(wave) switch
+    {
+        0 => Math.Max(6, wave + 4),
+        1 => Math.Max(9, wave + 2),
+        2 => 12,
+        3 => 14,
+        4 => 16,
+        _ => BodyLimit
+    };
+
+    public static float Hp(int wave, bool elite)
+    {
+        float hp = Band(wave) switch { 4 => 1.3f, 5 => 1.35f, var band => 1 + .08f * band };
+        return elite ? Math.Min(1.5f, hp * 1.2f) : hp;
+    }
+
+    public static float Damage(int wave) => 1 + .04f * Band(wave);
+
+    public static bool CanPromote(EnemySpec spec) => !spec.IsLight && !spec.IsElite && spec.Brood == null &&
+        spec.Behaviour != EnemyBehaviourKind.Boss && spec.Id.Value is "enemy.bullfrog" or "enemy.mossguard";
+
+    public static int Price(EnemySpec spec, bool elite) => elite
+        ? CanPromote(spec) ? checked((int)((8L * spec.ThreatCost + 4) / 5))
+            : throw new ArgumentException("Ineligible Arena Elite.")
+        : spec.ThreatCost;
+
+    public static bool Ranged(EnemySpec spec) => spec.Behaviour == EnemyBehaviourKind.Spitter;
+    public static bool Area(EnemySpec spec) => spec.Id.Value is "enemy.thorn_pitcher" or "enemy.twinshot-bombardier";
+    public static bool Support(EnemySpec spec) => spec.Behaviour == EnemyBehaviourKind.Shaman;
+
     public ArenaRules(int bossEveryNWaves)
     {
         if (bossEveryNWaves != 5)

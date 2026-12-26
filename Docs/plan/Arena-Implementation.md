@@ -1,6 +1,6 @@
 # Arena implementation plan
 
-**26 December 2026 · main at `597594c6` plus AR19–20 · 16 of 30 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md), [AR05](Arena-AR05-Verification.md), [AR06](Arena-AR06-Verification.md), [AR07–08](Arena-AR07-08-Verification.md), [AR09](Arena-AR09-Verification.md), [AR10–11](Arena-AR10-11-Verification.md), [AR12](Arena-AR12-Verification.md), [AR13](Arena-AR13-Verification.md), [AR14](Arena-AR14-Verification.md), [AR15–16](Arena-AR15-16-Verification.md), [AR17](Arena-AR17-Verification.md), [AR18](Arena-AR18-Verification.md) and [AR19–20](Arena-AR19-20-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
+**26 December 2026 · main at `edb84797` plus AR21–22 · 17 of 30 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md), [AR05](Arena-AR05-Verification.md), [AR06](Arena-AR06-Verification.md), [AR07–08](Arena-AR07-08-Verification.md), [AR09](Arena-AR09-Verification.md), [AR10–11](Arena-AR10-11-Verification.md), [AR12](Arena-AR12-Verification.md), [AR13](Arena-AR13-Verification.md), [AR14](Arena-AR14-Verification.md), [AR15–16](Arena-AR15-16-Verification.md), [AR17](Arena-AR17-Verification.md), [AR18](Arena-AR18-Verification.md), [AR19–20](Arena-AR19-20-Verification.md) and [AR21–22](Arena-AR21-22-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
 
 [Decisions](#decisions) · [Floor](#floor) · [Encounters](#encounters) · [Progression and economy](#progression-and-economy) · [Runtime](#runtime) · [Persistence](#persistence) · [Temporary UI](#temporary-ui) · [Execution](#execution) · [Tasks](#tasks) · [Verification matrix](#verification-matrix)
 
@@ -249,7 +249,7 @@ No new UI framework, permanent navigation replacement, elaborate animation, besp
 
 ## Execution
 
-**14 tasks remain. G1 is owner-approved. Phase 4 is complete.** Each checkbox is one task. A range such as AR07–08 combines the original IDs into one deliverable with one set of checks and one evidence entry. The 24 December review merged ten pairs and one group of three, preserving the original scope and review gates.
+**13 tasks remain. G1 is owner-approved. Phase 4 is complete and Phase 5 is in progress.** Each checkbox is one task. A range such as AR07–08 combines the original IDs into one deliverable with one set of checks and one evidence entry. The 24 December review merged ten pairs and one group of three, preserving the original scope and review gates.
 
 Complete dependencies in order. **M** crosses a few systems. **L** touches lifecycle, persistence, combat timing or a broad verification surface. Each task gives its objective, implementation, acceptance criteria, automated scenarios, Editor review and main risk. Names for new tests are proposals.
 
@@ -480,7 +480,7 @@ Complete dependencies in order. **M** crosses a few systems. **L** touches lifec
 
 ### Phase 5 — Encounter variety
 
-- [ ] **AR21–22 · Mix both enemy rosters and introduce Elites** · M · Depends on AR10–11, AR19–20. Vary legal encounters and make priority targets recognizable.
+- [x] **AR21–22 · Mix both enemy rosters and introduce Elites** · M · Depends on AR10–11, AR19–20. Vary legal encounters and make priority targets recognizable.
 
   **Build** Extend `ArenaRules`, `ArenaComposer`, `Data/Modes/Arena.asset` and validation with bands, role caps, recency, finite splits, Horde and Ambush timings, scaling limits and fallback cards. Enable types only with working handlers. Add a per-spawn Elite flag to `EnemyAgent` and `EnemySystem` spawn facts. Check targeting, `PlayerCombat`, `HurlSystem` and Elite views. Require non-light eligibility, bound modifiers and reset on reuse. Preserve source assets.
 
@@ -489,6 +489,8 @@ Complete dependencies in order. **M** crosses a few systems. **L** touches lifec
   **Tests** At least 1,000 fixed seeds × 100 waves, cap parity, overflow-safe high waves, adversarial sparse pools, weight ranges and reproducible fallback logs. Cover weighted cost, share per band, light/Elite exclusion, protected targets, priority, focus override, pooled reset and seed replay.
 
   **Editor** Compare two ten-wave draws and repeat one. Inspect approaches and slow cleanup. Identify Elites at phone scale with and without friendly effects. Compare time to defeat and escort pressure. **Risk** Filters can collapse variety. Reused enemies can inherit extra HP or invalid light interactions.
+
+  **Evidence** [AR21–22 verification](Arena-AR21-22-Verification.md) covers 1,004 seeds through 100 waves, 17 eligible primaries across both places, weighted draw and replay, 104 rentals per promoted type, all three heroes and seven paths, W5 and W10 Croaker, historical checkpoints, separate Editor restarts and the full EditMode baseline comparison. Late Elite shares remain below target with the conservative two-per-wave limit.
 
 - [ ] **AR23 · Implement Survival and Hunt** · M · Depends on AR13, AR14, AR21–22. Make time and priority targeting matter.
 
@@ -669,4 +671,4 @@ The values here are hypotheses. Establish baseline on at least 12 paired seeds p
 | Mobile, pools and final regression | AR01, AR36, AR37, AR41–42 | Baseline deltas, no hot allocations, cap invariance, on-device performance and final evidence index |
 | Cloud independence and deferred systems | AR05, AR07–08, AR33–34, AR35, AR41–42 | No provider or paid service dependency. Offline starts and results work. Future sync, live optional double and Relic-loadout checks have explicit separate owners at release planning. |
 
-**Status** G1 is owner-approved. Phase 4 — Save compatibility is complete through [AR19–20](Arena-AR19-20-Verification.md). Phase 5 — Encounter variety begins with AR21–22, subject to separate owner authorization. G2 is pending. Public entry and public Resume remain disabled.
+**Status** G1 is owner-approved. Phase 4 — Save compatibility is complete through [AR19–20](Arena-AR19-20-Verification.md). Phase 5 — Encounter variety is in progress. [AR21–22](Arena-AR21-22-Verification.md) is complete. AR23 is next, subject to separate owner authorization. G2 is pending. Public entry and public Resume remain disabled.

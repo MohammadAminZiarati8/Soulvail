@@ -51,8 +51,18 @@ public readonly struct ArenaDrawRetry
     public readonly int Seed, Wave, Draws, Orientation;
     public readonly bool Fallback;
 
-    public ArenaDrawRetry(int seed, int wave, int draws, int orientation, bool fallback) =>
+    public readonly Save.ArenaObjective Objective;
+    // One nibble per trial from the least significant end. Rejected
+    // candidates without a corresponding invalid bit failed recency.
+    public readonly uint Orientations;
+    public readonly int Rejections, Cost, Budget, InvalidRecipes;
+    public ArenaDrawRetry(int seed, int wave, int draws, int orientation, bool fallback,
+        Save.ArenaObjective objective, int rejections, int cost, int budget, uint orientations, int invalidRecipes = 0)
+    {
+        (Orientations, InvalidRecipes) = (orientations, invalidRecipes);
+        (Objective, Rejections, Cost, Budget) = (objective, rejections, cost, budget);
         (Seed, Wave, Draws, Orientation, Fallback) = (seed, wave, draws, orientation, fallback);
+    }
 }
 
 public readonly struct ArenaPlacementStalled

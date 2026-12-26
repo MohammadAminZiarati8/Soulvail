@@ -1691,7 +1691,7 @@ public sealed class ModeSpec
     /// caps at ten, so the allocation is a boot cost and the alternative — a nested loop — reads
     /// worse for no measurable gain.
     /// </remarks>
-    private static RosterEntry[] CopyRoster(
+    private RosterEntry[] CopyRoster(
         IReadOnlyList<RosterEntry> roster, ContentId id, IReadOnlyList<ScriptedStage> scriptedStages)
     {
         if (roster.Count == 0)
@@ -1734,7 +1734,8 @@ public sealed class ModeSpec
 
             // JG-21f rule 2: a shared stage is legal only when it is scripted, because a script
             // is what keeps "one new thing per wave" true there. Checked after the scripts.
-            if (!introductions.Add(entry.IntroducedAtStage)
+            // Arena rows open a pool by band. Only StageFlow introduces one enemy per stage.
+            if (UsesStages && !introductions.Add(entry.IntroducedAtStage)
                 && !IsScripted(scriptedStages, entry.IntroducedAtStage))
             {
                 throw new ArgumentException(

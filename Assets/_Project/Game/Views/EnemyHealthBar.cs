@@ -27,13 +27,8 @@ namespace Soulvail.Game.Views
     /// depends on.
     /// </para>
     /// <para>
-    /// <b>Elite-ness comes off <see cref="EnemySpawned"/>, not out of a catalog.</b> <c>EnemyViews</c>
-    /// holds an <c>EnemyLookBook</c> and no <c>ContentCatalog</c>, and handing it one would answer the
-    /// question wrongly for M7-02, whose Elites are a body upgraded at spawn rather than an archetype
-    /// (GD §8.3). See <see cref="EnemySpawned.IsElite"/>'s own remarks. <b>Nothing ships as an
-    /// Elite</b> — <c>EnemySpec.IsElite</c> has existed since M1-05 and no authored archetype sets it
-    /// — so the persistent treatment is tested and unseen until M7-02, which is the same bargain
-    /// M3-03's null-tree branch makes.
+    /// The spawn event carries this rental's Elite state. The same prefab
+    /// and authored archetype can represent either variant.
     /// </para>
     /// <para>
     /// <b>An Elite's bar is on at full health, and that is a decision rather than a style.</b> GD §16.2
@@ -46,8 +41,7 @@ namespace Soulvail.Game.Views
     /// builds the body, subscribed for the life of the pool rather than of any one enemy, filtering
     /// every event on the bound id — so a body sitting in the pool matches nothing, having been handed
     /// the id of nobody. <see cref="Bind"/> is called on the rental before the body is put into
-    /// service, so a bar is never drawn for one frame over the wrong enemy. Nothing is instantiated
-    /// during a run.
+    /// service, so a bar is never drawn for one frame over the wrong enemy. The badge is built once on first promotion and reused.
     /// </para>
     /// <para>
     /// <b>The fade runs on <see cref="Time.deltaTime"/> and therefore freezes under a pause</b>, which
@@ -160,6 +154,38 @@ namespace Soulvail.Game.Views
 
         /// <summary>Whether the bound body is a priority target, and therefore never fades.</summary>
         private bool _isElite;
+        private RectTransform _badge;
+
+        // A hollow bone-edged hostile diamond beside the bar leaves the status row clear.
+        private void PlaceBadge(float px)
+        {
+            if (_badge == null)
+            {
+                _badge = Square(_root.transform, "Elite", Palette.Ink, 1);
+                _badge.anchorMin = _badge.anchorMax = new Vector2(0f, .5f);
+                _badge.localRotation = Quaternion.Euler(0, 0, 45);
+                Square(_badge, "Rim", Palette.EnemyBar, .82f);
+                Square(_badge, "Threat", Palette.Danger, .62f);
+                Square(_badge, "Core", Palette.Ink, .28f);
+            }
+            _badge.sizeDelta = Vector2.one * (15f * px);
+            _badge.anchoredPosition = new Vector2(-10f * px, 0);
+
+            static RectTransform Square(Transform parent, string label, Color color, float scale)
+            {
+                var image = new GameObject(label, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+                image.raycastTarget = false;
+                image.color = color;
+                var rect = image.rectTransform;
+                rect.SetParent(parent, false);
+                rect.anchorMin = Vector2.one * ((1 - scale) * .5f);
+                rect.anchorMax = Vector2.one - rect.anchorMin;
+                rect.sizeDelta = Vector2.zero;
+                return rect;
+            }
+        }
+
+        public bool EliteVisible => _badge != null && _badge.gameObject.activeSelf;
 
         /// <summary>
         /// Whether the bound body is a boss, whose health the HUD's boss bar already shows; this one
@@ -585,8 +611,7 @@ namespace Soulvail.Game.Views
         /// So the rule's <em>intent</em> is kept instead of its letter: nothing is written while the
         /// bar is hidden, and nothing is written on a frame the body did not turn. A standing body
         /// costs one quaternion for its whole life, which is what
-        /// <c>Bar_IsOrientedOnceNotPerFrame</c> asserts; twenty-eight walking Elites would cost
-        /// twenty-eight, and nothing ships as an Elite. <b>The day the camera earns a rotation</b> —
+        /// <c>Bar_IsOrientedOnceNotPerFrame</c> asserts; at most two promoted Arena bodies need this each frame. <b>The day the camera earns a rotation</b> —
         /// the fixed whole-arena framing the owner has in mind — <b>this is the method that has to
         /// change</b>, and <see cref="FacingCamera"/> is where it shows up.
         /// </para>
@@ -680,6 +705,9 @@ namespace Soulvail.Game.Views
                 return;
             }
 
+            bool marked = _isElite && IsShown;
+            if (_badge != null && marked != EliteVisible)
+                _badge.gameObject.SetActive(marked);
             float alpha = Alpha();
 
             if (!Mathf.Approximately(_root.alpha, alpha))
@@ -757,6 +785,8 @@ namespace Soulvail.Game.Views
                 rect.sizeDelta = new Vector2(_isElite ? _eliteWidthDp : _widthDp, _heightDp) * pxPerDp;
             }
 
+            if (_isElite)
+                PlaceBadge(pxPerDp);
             Vector2 inset = Vector2.one * pxPerDp;
             if (_fill != null)
             {

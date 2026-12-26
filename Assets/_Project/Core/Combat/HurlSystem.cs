@@ -138,7 +138,7 @@ public sealed class HurlSystem
                 focused = centre;
 
             _ties[ties++] = new TargetCandidate(centre.Id, AxeTargeting.DistanceXZ(hand, centre.Position),
-                centre.Spec.TargetPriority, centre.Spec.IsElite, true, centre.Health.Current, centre.IsWarding);
+                centre.Spec.TargetPriority, centre.IsElite, true, centre.Health.Current, centre.IsWarding);
         }
 
         if (focused != null)

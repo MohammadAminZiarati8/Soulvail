@@ -74,6 +74,48 @@ MonoBehaviour:
   - _specId: enemy.scorpion
     _introducedAtStage: 3
     _retiredAtStage: 0
+  - _specId: enemy.bullfrog
+    _introducedAtStage: 6
+    _retiredAtStage: 0
+  - _specId: enemy.beetle
+    _introducedAtStage: 6
+    _retiredAtStage: 0
+  - _specId: enemy.jackal
+    _introducedAtStage: 6
+    _retiredAtStage: 0
+  - _specId: enemy.panther
+    _introducedAtStage: 6
+    _retiredAtStage: 0
+  - _specId: enemy.thorn_pitcher
+    _introducedAtStage: 6
+    _retiredAtStage: 0
+  - _specId: enemy.mossguard
+    _introducedAtStage: 6
+    _retiredAtStage: 0
+  - _specId: enemy.shaman
+    _introducedAtStage: 6
+    _retiredAtStage: 0
+  - _specId: enemy.jackal-priest
+    _introducedAtStage: 6
+    _retiredAtStage: 0
+  - _specId: enemy.brood
+    _introducedAtStage: 6
+    _retiredAtStage: 0
+  - _specId: enemy.hooktail-scorpion
+    _introducedAtStage: 11
+    _retiredAtStage: 0
+  - _specId: enemy.glassback
+    _introducedAtStage: 11
+    _retiredAtStage: 0
+  - _specId: enemy.viper
+    _introducedAtStage: 11
+    _retiredAtStage: 0
+  - _specId: enemy.crosswind-viper
+    _introducedAtStage: 11
+    _retiredAtStage: 0
+  - _specId: enemy.twinshot-bombardier
+    _introducedAtStage: 11
+    _retiredAtStage: 0
   _arenas:
   - _arenaId: arena.greybox
     _firstStage: 1

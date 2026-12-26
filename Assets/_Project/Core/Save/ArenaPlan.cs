@@ -51,13 +51,16 @@ public sealed class ArenaPlan
 
     public ArenaPlan(int wave, ArenaObjective objective, ContentId floorId, ArenaTerrain terrain,
         float duration, RandomState random, IReadOnlyList<ArenaArrival> arrivals,
-        IReadOnlyList<ArenaObjective> bag, IReadOnlyList<ulong> signatures, IReadOnlyList<ContentId> recentBosses)
+        IReadOnlyList<ArenaObjective> bag, IReadOnlyList<ulong> signatures, IReadOnlyList<ContentId> recentBosses, long requiredBefore = 0)
     {
         if (wave < 1 || floorId.Value == null || objective is < ArenaObjective.Normal or > ArenaObjective.DoubleBoss ||
             terrain is < ArenaTerrain.Bare or > ArenaTerrain.Cover || !float.IsFinite(duration) ||
             (objective == ArenaObjective.Survival ? duration <= 0 : duration != 0))
             throw new ArgumentException("Invalid Arena objective, floor or duration.");
 
+        if (requiredBefore < 0 || requiredBefore > (wave - 1L) * MaxArrivals)
+            throw new ArgumentException("Invalid historical kill count.");
+        RequiredBefore = requiredBefore;
         Wave = wave;
         Objective = objective;
         FloorId = floorId;
@@ -112,6 +115,7 @@ public sealed class ArenaPlan
             throw new ArgumentException("Arena targets do not match the objective.");
     }
 
+    public long RequiredBefore { get; }
     public int Wave { get; }
     public ArenaObjective Objective { get; }
     public ContentId FloorId { get; }
@@ -124,7 +128,7 @@ public sealed class ArenaPlan
     public IReadOnlyList<ContentId> RecentBosses { get; }
     public int BossCount { get; }
 
-    internal bool Matches(ArenaPlan other) => Wave == other.Wave && Objective == other.Objective &&
+    internal bool Matches(ArenaPlan other) => RequiredBefore == other.RequiredBefore && Wave == other.Wave && Objective == other.Objective &&
         FloorId == other.FloorId && Terrain == other.Terrain && Duration == other.Duration &&
         Random.Equals(other.Random) && Arrivals.SequenceEqual(other.Arrivals) && Bag.SequenceEqual(other.Bag) &&
         Signatures.SequenceEqual(other.Signatures) && RecentBosses.SequenceEqual(other.RecentBosses);

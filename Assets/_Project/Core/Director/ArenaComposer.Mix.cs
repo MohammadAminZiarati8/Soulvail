@@ -1,0 +1,416 @@
+using System;
+using Soulvail.Core.Content;
+using Soulvail.Core.Events;
+using Soulvail.Core.Save;
+
+namespace Soulvail.Core.Director;
+
+public sealed partial class ArenaComposer
+{
+    private readonly EnemySpec[] _pool = new EnemySpec[17];
+    private readonly int[] _choices = new int[17];
+    private readonly ArenaObjective[] _cards =
+        { ArenaObjective.Normal, ArenaObjective.Horde, ArenaObjective.Ambush, ArenaObjective.Elite };
+    private const int FullBag = 1 << (int)ArenaObjective.Normal | 1 << (int)ArenaObjective.Horde |
+        1 << (int)ArenaObjective.Ambush | 1 << (int)ArenaObjective.Elite;
+    private int _bag;
+    private static int Bit(ArenaObjective card) => 1 << (int)card;
+    private static int Weight(ArenaObjective card) => card switch
+    {
+        ArenaObjective.Normal => 4,
+        ArenaObjective.Horde => 3,
+        ArenaObjective.Ambush or ArenaObjective.Elite => 2,
+        _ => 0
+    };
+
+    private void PrepareRoster(ContentCatalog catalog, ModeSpec mode, ModeSpec jungle, ModeSpec sunscar, ArenaWavePlan probe)
+    {
+        // Canonical order is independent of the order of asset registration.
+        _pool[0] = _frog;
+        _pool[1] = _scorpion;
+        _pool[2] = _pitcher;
+        Add(3, jungle, "bullfrog", 6, EnemyBehaviourKind.Chaser);
+        Add(4, sunscar, "beetle", 7, EnemyBehaviourKind.Spitter);
+        Add(5, sunscar, "jackal", 7, EnemyBehaviourKind.Spitter);
+        Add(6, jungle, "panther", 9, EnemyBehaviourKind.Lunger);
+        Add(7, jungle, "thorn_pitcher", 10, EnemyBehaviourKind.Spitter);
+        Add(8, jungle, "mossguard", 14, EnemyBehaviourKind.Bulwark);
+        Add(9, jungle, "shaman", 16, EnemyBehaviourKind.Shaman);
+        Add(10, sunscar, "jackal-priest", 16, EnemyBehaviourKind.Shaman);
+        Add(11, sunscar, "brood", 12, EnemyBehaviourKind.Chaser);
+        Add(12, sunscar, "hooktail-scorpion", 4, EnemyBehaviourKind.Chaser);
+        Add(13, sunscar, "glassback", 8, EnemyBehaviourKind.Chaser);
+        Add(14, sunscar, "viper", 9, EnemyBehaviourKind.Lunger);
+        Add(15, sunscar, "crosswind-viper", 9, EnemyBehaviourKind.Lunger);
+        Add(16, sunscar, "twinshot-bombardier", 7, EnemyBehaviourKind.Spitter);
+
+        if (!ArenaRules.CanPromote(_pool[3]) || !ArenaRules.CanPromote(_pool[8]) || !_pool[6].IsLight ||
+            _pool[11].Brood is not { Count: 3 } brood || brood.Child.Value != "enemy.scorpling" ||
+            catalog.Enemy(brood.Child).ThreatCost != 3 || catalog.Enemy(brood.Child).XpValue != 3)
+            throw new ArgumentException("Incompatible Elite, light or split roster.");
+
+        // Test every budget, including the plateau, using the exact deterministic rescue path.
+        for (int wave = 6; wave <= 51; wave++)
+        {
+            if (wave % 5 == 0)
+                continue;
+            foreach (var card in _cards)
+            {
+                Build(probe, wave, card, 0, true);
+                if (!Legal(probe, out _))
+                    throw new ArgumentException($"No safe Arena fallback for {wave} {card}.");
+            }
+        }
+
+        void Add(int index, ModeSpec place, string name, int cost, EnemyBehaviourKind kind)
+        {
+            var id = new ContentId("enemy." + name);
+            int intro = index < 12 ? 6 : 11;
+            if (!catalog.TryGetEnemy(id, out var spec) || spec.IsElite || spec.Behaviour != kind ||
+                spec.ThreatCost != cost || spec.XpValue <= 0 || (int)spec.XpValue != spec.XpValue ||
+                spec.BodyRadius * 1.1f > 1 || (spec.Brood != null) != (index == 11) || !Contains(place, id))
+                throw new ArgumentException($"Incompatible Arena roster member {id}.");
+            foreach (var row in mode.Roster)
+                if (row.SpecId == id && row.IntroducedAtStage == intro && row.IsEligibleAt(int.MaxValue))
+                {
+                    _pool[index] = spec;
+                    return;
+                }
+            throw new ArgumentException($"Missing Arena roster member {id}.");
+        }
+    }
+
+    private ArenaObjective Pick(int wave)
+    {
+        if (wave % 5 == 1)
+            _bag = FullBag;
+        int available = _bag;
+        if (wave > 6)
+            available &= ~Bit(CardOf(_last));
+        int sum = 0;
+        foreach (var card in _cards)
+            if ((available & Bit(card)) != 0)
+                sum += Weight(card);
+        int roll = Draw(sum);
+        foreach (var card in _cards)
+        {
+            if ((available & Bit(card)) == 0)
+                continue;
+            roll -= Weight(card);
+            if (roll < 0)
+            {
+                _bag &= ~Bit(card);
+                return card;
+            }
+        }
+        throw new InvalidOperationException("Empty Arena draw.");
+    }
+
+    private void Compose(ArenaWavePlan plan, int wave)
+    {
+        if (wave == 6 && CardOf(_last) == ArenaObjective.Boss)
+        {
+            // The original five-wave prefix stored the appointment as the newest signature.
+            _last = _older;
+            _older = 0;
+        }
+        if (ArenaBossRules.IsBossWave(wave))
+        {
+            Resolve(plan, wave, ArenaObjective.Boss, 0, _older, _random.Capture());
+            _required = 1;
+        }
+        else
+        {
+            var card = Pick(wave);
+            int attempt = 0;
+            uint candidates = 0;
+            int invalid = 0;
+            int orientation = 0;
+            for (; attempt < TrialLimit; attempt++)
+            {
+                orientation = Draw(8);
+                candidates |= (uint)orientation << (attempt * 4);
+                if (!FreshLead(orientation, wave))
+                {
+                    if (wave != 6 || attempt < 6)
+                        continue;
+                    // Three edges can be excluded immediately after the teaching block.
+                    // Keep the drawn handedness and rotate to the next legal lead.
+                    for (int turn = 0; turn < 3 && !FreshLead(orientation, wave); turn++)
+                        orientation = (orientation & 4) | ((orientation + 1) & 3);
+                }
+                Build(plan, wave, card, orientation, false);
+                if (Legal(plan, out _required))
+                    break;
+                invalid |= 1 << attempt;
+            }
+            if (attempt == TrialLimit)
+            {
+                for (orientation = 0; orientation < 4; orientation++)
+                    if (FreshLead(orientation, wave))
+                        break;
+                Build(plan, wave, card, orientation, true);
+                if (orientation == 4 || !Legal(plan, out _required))
+                    throw new InvalidOperationException("No safe Arena fallback.");
+            }
+            if (attempt != 0)
+                _events.Publish(new ArenaDrawRetry(_random.Seed, wave, Draws, orientation, attempt == TrialLimit,
+                    card, attempt, plan.Cost, plan.Budget, candidates, invalid));
+            _older = _last;
+            _last = Fingerprint(plan, _bag, _before);
+        }
+        plan.Previous = _older;
+        plan.Signature = _last;
+        plan.RequiredBefore = _before;
+        plan.LastBoss = Bosses.Appointment.Id;
+        plan.Streams = _random.Capture();
+        SetBag(plan, _bag);
+    }
+
+    private bool FreshLead(int orientation, int wave)
+    {
+        int edge = orientation & 3;
+        return edge != (int)(_last & 3) && (_older == 0 || edge != (int)(_older & 3)) &&
+            (wave != 6 || edge != (int)Adjacent((int)(_last & 7)));
+    }
+
+    private void SetBag(ArenaWavePlan plan, int mask)
+    {
+        plan.BagCount = 0;
+        foreach (var card in _cards)
+            if ((mask & Bit(card)) != 0)
+                plan.Bag[plan.BagCount++] = card;
+    }
+
+    private struct Pressure
+    {
+        public int Ranged, Area, Support, Lunge, Children, Elites, Cheap;
+
+        public bool Accept(EnemySpec spec, bool elite)
+        {
+            if (ArenaRules.Ranged(spec) && ++Ranged > ArenaRules.RangedLimit ||
+                ArenaRules.Area(spec) && ++Area > ArenaRules.AreaLimit ||
+                ArenaRules.Support(spec) && ++Support > ArenaRules.SupportLimit ||
+                spec.Behaviour == EnemyBehaviourKind.Lunger && ++Lunge > 1 ||
+                elite && ++Elites > ArenaRules.EliteLimit)
+                return false;
+            if (spec.ThreatCost <= 6 && !elite && spec.Behaviour == EnemyBehaviourKind.Chaser)
+                Cheap++;
+            Children += spec.Brood?.Count ?? 0;
+            return Children <= 6;
+        }
+    }
+
+    private void Build(ArenaWavePlan plan, int wave, ArenaObjective card, int orientation, bool fallback)
+    {
+        int band = ArenaRules.Band(wave);
+        bool horde = card == ArenaObjective.Horde;
+        bool formation = card == ArenaObjective.Elite;
+        plan.Wave = wave;
+        plan.Floor = _floor;
+        plan.Cap = ArenaRules.Capacity(wave);
+        plan.Budget = ArenaRules.Budget(wave);
+        plan.Objective = card;
+        plan.Count = plan.Cost = 0;
+        var pressure = new Pressure();
+        int eliteCount = formation ? (band == 1 ? 1 : 2) :
+            band == 1 ? (wave >= 7 && !horde ? 1 : 0) : band == 2 ? 1 : 2;
+        if (eliteCount > 0)
+            Add(fallback || horde && band >= 4 || Draw(2) == 1 ? 8 : 3, true);
+        else
+            Add(fallback || Draw(2) == 0 ? 3 : 0, false);
+        Add(1, false);
+        if (eliteCount == 2)
+            Add(fallback || horde || Draw(2) == 0 ? 8 : 3, true);
+        if (!horde)
+            Add(fallback ? 2 : 4 + Draw(2), false);
+        if (!formation && eliteCount > 0)
+        {
+            // Reserve the first slot and close escort arrangement for the Elite card.
+            var lead = plan.Entries[0];
+            plan.Entries[0] = plan.Entries[1];
+            plan.Entries[1] = lead;
+        }
+
+        int maxGroups = band <= 2 ? 3 : band == 5 && !horde ? 5 : 4;
+        int left;
+        while ((left = plan.Budget - plan.Cost) >= 4 && plan.Count < maxGroups * 8)
+        {
+            int choices = 0;
+            for (int i = 0; i < (band == 1 ? 12 : _pool.Length); i++)
+            {
+                var spec = _pool[i];
+                if (spec.ThreatCost > left || horde && spec.ThreatCost > 6 ||
+                    horde && left > 6 * (maxGroups * 8 - plan.Count - 1) + 4 + 3 && spec.ThreatCost < 6)
+                    continue;
+                var next = pressure;
+                if (next.Accept(spec, false) && plan.Count + 1 + next.Children <= ArenaPlan.MaxArrivals)
+                    _choices[choices++] = i;
+            }
+            if (choices == 0)
+                break;
+            int choice = fallback ? (left >= 6 ? 3 : 0) : _choices[Draw(choices)];
+            Add(choice, false);
+        }
+        int min = Math.Max((plan.Count + 7) / 8, band <= 2 ? 2 : 3);
+        int groups = min;
+        if (!fallback && min < maxGroups && plan.Count >= (min + 1) * 2)
+            groups += Draw(Math.Min(maxGroups, plan.Count / 2) - min + 1);
+        int flanks = card == ArenaObjective.Ambush && band >= 2 ? 3 : 2;
+        int delay = 0;
+        int previous = 0;
+        for (int i = 0; i < plan.Count; i++)
+        {
+            int group = 1 + i * groups / plan.Count;
+            if (group != previous && previous != 0)
+                delay += fallback || horde ? 7 : 7 + Draw(4);
+            previous = group;
+            int turn = (group - 1) % flanks;
+            var sector = (ArenaSector)((orientation + (orientation < 4 ? turn : -turn)) & 3);
+            var row = plan.Entries[i];
+            plan.Entries[i] = new ArenaArrival(i + 1, group, row.Id, ArenaRole.Required, sector, row.Elite,
+                delay, row.Price, row.Xp);
+        }
+
+        void Add(int index, bool elite)
+        {
+            var spec = _pool[index];
+            pressure.Accept(spec, elite);
+            int price = ArenaRules.Price(spec, elite);
+            plan.Cost += price;
+            plan.Entries[plan.Count] = new ArenaArrival(plan.Count + 1, 1, spec.Id, ArenaRole.Required,
+                ArenaSector.North, elite, 0, price, (int)spec.XpValue);
+            plan.Count++;
+        }
+    }
+
+    private bool Legal(ArenaWavePlan plan, out int required)
+    {
+        required = 0;
+        int wave = plan.Wave;
+        int band = ArenaRules.Band(wave);
+        int cost = 0, group = 0, size = 0, edges = 0;
+        float delay = 0;
+        var sector = ArenaSector.Centre;
+        var pressure = new Pressure();
+        if (Weight(plan.Objective) == 0 || plan.Count < 2 || plan.Entries[1].Id != _scorpion.Id && plan.Entries[0].Id != _scorpion.Id ||
+            plan.Objective == ArenaObjective.Elite && !plan.Entries[0].Elite)
+            return false;
+        foreach (var row in plan.Arrivals)
+        {
+            EnemySpec spec = null;
+            for (int i = 0; i < (band == 1 ? 12 : _pool.Length); i++)
+                if (_pool[i].Id == row.Id)
+                    spec = _pool[i];
+            if (spec == null || row.Role != ArenaRole.Required || row.Sector == ArenaSector.Centre ||
+                row.Price != ArenaRules.Price(spec, row.Elite) || row.Xp != spec.XpValue ||
+                !pressure.Accept(spec, row.Elite))
+                return false;
+            if (row.Group != group)
+            {
+                if (row.Group != group + 1 || row.Sector == sector ||
+                    (group == 0 ? row.Delay != 0 : row.Delay - delay is < 7 or > 10))
+                    return false;
+                group++;
+                size = 0;
+                sector = row.Sector;
+                delay = row.Delay;
+                edges |= 1 << (int)sector;
+            }
+            if (delay != row.Delay || row.Sector != sector || ++size > 8)
+                return false;
+            cost += row.Price;
+        }
+        required = plan.Count + pressure.Children;
+        return required <= ArenaPlan.MaxArrivals && edges != 15 && plan.Budget - cost is >= 0 and < 4 &&
+            group >= (band <= 2 ? 2 : 3) && group <= (band <= 2 ? 3 : band < 5 ? 4 : 5) &&
+            (plan.Objective != ArenaObjective.Horde || group <= 4 && pressure.Cheap * 4 >= 3 * plan.Count) &&
+            (band > 1 || pressure.Elites <= 1) && pressure.Elites < plan.Count;
+    }
+
+    // Stable ordered digest, with the low bits reserved for the previous lead and card.
+    // The fingerprint detects inconsistent history. It is not a security boundary.
+    private static ulong Fingerprint(ArenaWavePlan plan, int mask, long requiredBefore)
+    {
+        ulong hash = (ulong)requiredBefore;
+        Mix(plan.Wave);
+        Mix(mask);
+        foreach (var entry in plan.Arrivals)
+        {
+            foreach (char c in entry.Id.Value)
+                Mix(c);
+            Mix(entry.Group);
+            Mix((int)entry.Delay);
+            Mix((int)entry.Sector);
+            Mix(entry.Price);
+        }
+        return (hash << 8) | ((ulong)plan.Objective << 3) | (ulong)plan.Entries[0].Sector;
+
+        void Mix(int value) => hash = unchecked((hash ^ (uint)value) * 1099511628211UL);
+    }
+
+    private void LoadExpanded(ArenaPlan saved, ArenaWavePlan plan)
+    {
+        bool boss = ArenaBossRules.IsBossWave(saved.Wave);
+        int bag = 0;
+        foreach (var card in saved.Bag)
+            bag |= Bit(card);
+        var probe = new ArenaWavePlan();
+        SetBag(probe, bag);
+        ulong older = saved.Signatures[0], last = saved.Signatures[1];
+        long before = saved.RequiredBefore;
+        if (saved.RecentBosses.Count != 1 || saved.RecentBosses[0] != Bosses.Appointment.Id ||
+            saved.Bag.Count != probe.BagCount || saved.Bag.Count != (boss ? 0 : 4 - saved.Wave % 5) ||
+            Weight(CardOf(older)) == 0 || Weight(CardOf(last)) == 0 ||
+            (saved.Wave == 5 ? before != 28 || !Valid(older, 3) || !Valid(last, 4) :
+                before < 29L + (saved.Wave - 6) || before > 29L + (saved.Wave - 6L) * ArenaPlan.MaxArrivals) ||
+            saved.Wave > 6 && CardOf(older) == CardOf(last))
+            throw new ArgumentException("Incompatible Arena history.");
+        int required;
+        if (boss)
+        {
+            Resolve(probe, saved.Wave, ArenaObjective.Boss, 0, older, saved.Random);
+            required = 1;
+        }
+        else
+        {
+            probe.Wave = saved.Wave;
+            probe.Objective = saved.Objective;
+            probe.Cap = ArenaRules.Capacity(saved.Wave);
+            probe.Budget = ArenaRules.Budget(saved.Wave);
+            probe.Floor = _floor;
+            foreach (var row in saved.Arrivals)
+            {
+                probe.Entries[probe.Count++] = row;
+                probe.Cost += row.Price;
+            }
+            if (!Legal(probe, out required) || (bag & Bit(probe.Objective)) != 0 ||
+                Fingerprint(probe, bag, before) != last || (older & 3) == (last & 3))
+                throw new ArgumentException("Incompatible Arena recipe.");
+        }
+        probe.Previous = older;
+        probe.Signature = last;
+        probe.RequiredBefore = before;
+        probe.LastBoss = Bosses.Appointment.Id;
+        probe.Streams = saved.Random;
+        if (!probe.Freeze().Matches(saved))
+            throw new ArgumentException("Incompatible Arena plan.");
+
+        plan.Previous = _older = older;
+        plan.Signature = _last = last;
+        plan.RequiredBefore = _before = before;
+        _required = required;
+        SetBag(plan, _bag = bag);
+        plan.LastBoss = probe.LastBoss;
+        plan.Streams = probe.Streams;
+        plan.Wave = Wave = probe.Wave;
+        plan.Cap = probe.Cap;
+        plan.Budget = probe.Budget;
+        plan.Cost = probe.Cost;
+        plan.Floor = probe.Floor;
+        plan.Objective = probe.Objective;
+        plan.Count = probe.Count;
+        probe.Arrivals.CopyTo(plan.Entries);
+        Draws = 0;
+    }
+}

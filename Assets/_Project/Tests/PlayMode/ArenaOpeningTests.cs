@@ -69,8 +69,8 @@ public sealed partial class ArenaOpeningTests
             if (_arrival != null)
                 return;
             _arrival = e.SpecId.Value + " " + e.Position;
-            Assert.GreaterOrEqual(State.Time - _warning, State.ArenaWave == 5 ? 1.399f : .999f);
-            if (State.ArenaWave == 5)
+            Assert.GreaterOrEqual(State.Time - _warning, State.ArenaWave % 5 == 0 ? 1.399f : .999f);
+            if (State.ArenaWave % 5 == 0)
             {
                 Assert.AreEqual("enemy.croaker", e.SpecId.Value);
                 Assert.IsTrue(Ui.Enemies.Registry.TryGet(e.Id, out var boss));

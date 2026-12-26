@@ -311,7 +311,7 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
     {
         Stand(Vector2.Zero);
 
-        if (_agent.Blackboard.DistanceToPlayer <= _agent.Spec.AggroRange)
+        if (_agent.ArenaOrdinal > 0 || _agent.Blackboard.DistanceToPlayer <= _agent.Spec.AggroRange)
         {
             _machine.Transition(_agent.Spec.Skitter != null ? ChaserState.Spread : ChaserState.Chase);
         }

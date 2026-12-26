@@ -1,0 +1,9 @@
+id,cycleStep,repeat,admission,elite,baseHP,hp,baseContact,contact,badge,afterDespawn
+bullfrog,1,26,W51,1,52.0,78.0,10.0,12.0,1,0
+bullfrog,2,26,W51,1,52.0,78.0,10.0,12.0,1,0
+bullfrog,3,26,W51,0,52.0,70.2,10.0,12.0,0,0
+bullfrog,4,26,base,0,52.0,52.0,10.0,10.0,0,0
+mossguard,1,26,W51,1,90.0,135.0,16.0,19.2,1,0
+mossguard,2,26,W51,1,90.0,135.0,16.0,19.2,1,0
+mossguard,3,26,W51,0,90.0,121.5,16.0,19.2,0,0
+mossguard,4,26,base,0,90.0,90.0,16.0,16.0,0,0

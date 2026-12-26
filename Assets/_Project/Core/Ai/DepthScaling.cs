@@ -86,6 +86,11 @@ public sealed class DepthScaling
         float damage = _scaling.Damage.At(stage);
         float speed = _scaling.Speed.At(stage);
 
+        ApplyMultipliers(agent, hp, damage, speed);
+    }
+
+    internal void ApplyMultipliers(EnemyAgent agent, float hp, float damage, float speed)
+    {
         // `multiplier − 1` because a PercentMult of 0.2 means ×1.2 (see Modifier): Stat.Value
         // applies Π(1 + PercentMult), so handing it h(n) − 1 yields exactly h(n).
         agent.Health.MaxHp.Add(new Modifier(ModifierKind.PercentMult, hp - 1f, this));

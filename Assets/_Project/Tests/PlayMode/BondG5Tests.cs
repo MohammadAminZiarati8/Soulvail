@@ -248,7 +248,7 @@ public sealed class BondG5Tests
     internal static void Capture(SkillArc arc, string name, RunState state, bool sequence = false, System.Action beforeRender = null) =>
         CapturePanel(arc, name, state, sequence, beforeRender);
 
-    internal static void CapturePanel(Component panel, string name, RunState state, bool sequence, System.Action beforeRender = null)
+    internal static void CapturePanel(Component panel, string name, RunState state, bool sequence, System.Action beforeRender = null, int widthOverride = 0)
     {
         string path = System.Environment.GetEnvironmentVariable("SOULVAIL_CAPTURE");
         if (string.IsNullOrEmpty(path))
@@ -265,7 +265,7 @@ public sealed class BondG5Tests
         var active = RenderTexture.active;
         foreach (int height in sequence ? new[] { 720 } : new[] { 720, 1080 })
         {
-            int width = height * 16 / 9;
+            int width = widthOverride > 0 ? widthOverride : height * 16 / 9;
             var target = RenderTexture.GetTemporary(width, height, 24);
             var shot = new Texture2D(width, height, TextureFormat.RGB24, false);
             try

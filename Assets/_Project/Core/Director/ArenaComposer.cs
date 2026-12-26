@@ -7,17 +7,18 @@ using Soulvail.Core.Save;
 namespace Soulvail.Core.Director;
 
 /// <summary>Rules 1 opening cards. All selection ends before the first placement request.</summary>
-public sealed class ArenaComposer
+public sealed partial class ArenaComposer
 {
     internal ArenaBossRules Bosses { get; }
-    private const int TrialLimit = 8;
+    private const int TrialLimit = ArenaRules.TrialLimit;
     private readonly EnemySpec _frog;
     private readonly EnemySpec _pitcher;
     private readonly EnemySpec _scorpion;
     private readonly ContentId _floor;
     private readonly IRandom _random;
     private readonly IDomainEvents _events;
-    private readonly int[] _requiredBefore = new int[LastWave + 1];
+    private long _before;
+    private int _required;
     private ulong _last;
     private ulong _older;
 
@@ -28,8 +29,8 @@ public sealed class ArenaComposer
         _random = random ?? throw new ArgumentNullException(nameof(random));
         _events = events ?? throw new ArgumentNullException(nameof(events));
         ModeSpec mode = catalog.Mode(ArenaSnapshot.Mode);
-        if (mode.Arena?.BossEveryNWaves != 5 || mode.Roster.Count != 3)
-            throw new ArgumentException("Expected the three opening enemies and the fifth-wave boss reserve.");
+        if (mode.Arena?.BossEveryNWaves != 5 || mode.Roster.Count != 17)
+            throw new ArgumentException("Expected the vetted Arena roster and the fifth-wave boss reserve.");
         Bosses = new ArenaBossRules(catalog);
         _floor = mode.Arenas[0].ArenaId;
         var scaling = new ThreatBudget(mode.Scaling, 18);
@@ -44,14 +45,10 @@ public sealed class ArenaComposer
         // All rotations and reflections share these costs, targets and pressure limits.
         // Validate every fallback even if the first seed never visits that card.
         var probe = new ArenaWavePlan();
-        // Every supported variant at a given depth has the same number
-        // of mandatory bodies. No repeats, splits or optional kills yet.
+
         for (int wave = 1; wave <= 4; wave++)
-        {
             Validate(wave, ArenaObjective.Normal);
-            _requiredBefore[wave + 1] = _requiredBefore[wave] + probe.Count;
-        }
-        _requiredBefore[6] = _requiredBefore[5] + 1;
+        PrepareRoster(catalog, mode, jungle, sunscar, probe);
         Validate(2, ArenaObjective.Horde);
         Validate(3, ArenaObjective.Ambush);
         Validate(6, ArenaObjective.Normal);
@@ -78,37 +75,36 @@ public sealed class ArenaComposer
     private static bool Contains(ModeSpec mode, ContentId id, int introduction = 0)
     {
         foreach (RosterEntry entry in mode.Roster)
-            if (entry.SpecId == id && (mode.UsesStages || entry.IntroducedAtStage == introduction && entry.IsEligibleAt(4)))
+            if (entry.SpecId == id && (mode.UsesStages || entry.IntroducedAtStage == introduction && entry.IsEligibleAt(int.MaxValue)))
                 return true;
         return false;
     }
 
     public int Wave { get; private set; }
     public int Draws { get; private set; }
-    public const int LastWave = 6;
 
-    /// <summary>Begin another block from the caller's current streams, without reseeding.</summary>
+
+    /// <summary>Begin another attempt from the caller's current streams, without reseeding.</summary>
     public void Reset()
     {
         Wave = Draws = 0;
         _older = _last = 0;
+        _before = _required = _bag = 0;
     }
 
     public bool TryNext(ArenaWavePlan plan)
     {
         if (plan == null)
             throw new ArgumentNullException(nameof(plan));
-        if (Wave >= LastWave)
+        if (Wave == int.MaxValue)
             return false;
 
         int wave = Wave + 1;
         Draws = 0;
-        if (ArenaBossRules.IsBossWave(wave))
+        _before += _required;
+        if (wave >= 5)
         {
-            Resolve(plan, wave, ArenaObjective.Boss, 0, _last, _random.Capture());
-            // A fixed centre appointment has neither an edge nor a random draw.
-            _older = _last;
-            _last = plan.Signature;
+            Compose(plan, wave);
             Wave = wave;
             return true;
         }
@@ -122,9 +118,11 @@ public sealed class ArenaComposer
         // Eight rotations/reflections of the same vetted recipe. Avoid both recent leads.
         int orientation = 0;
         bool fallback = false;
+        uint candidates = 0;
         for (int attempt = 0; attempt < TrialLimit; attempt++)
         {
             orientation = Draw(8);
+            candidates |= (uint)orientation << (attempt * 4);
             if (Fresh(orientation, wave))
                 break;
             if (attempt == TrialLimit - 1)
@@ -142,8 +140,11 @@ public sealed class ArenaComposer
         _older = _last;
         _last = plan.Signature;
         Wave = wave;
-        if (Draws > (wave is 2 or 3 ? 2 : 1))
-            _events.Publish(new ArenaDrawRetry(_random.Seed, wave, Draws, orientation, fallback));
+        _required = plan.Count;
+        int trials = Draws - (wave is 2 or 3 ? 1 : 0);
+        if (trials > 1)
+            _events.Publish(new ArenaDrawRetry(_random.Seed, wave, Draws, orientation, fallback, card,
+                fallback ? trials : trials - 1, plan.Cost, plan.Budget, candidates));
         return true;
     }
 
@@ -158,8 +159,6 @@ public sealed class ArenaComposer
         int edge = orientation & 3;
         if (wave == 1)
             return true;
-        if (wave == 6)
-            return edge != (int)(_older & 3) && edge != (int)Adjacent((int)(_older & 7));
         if (wave == 2)
             return (edge & 1) != (int)(_last & 1);
         // A fourth-wave lead also avoids the Ambush's actual second approach.
@@ -172,6 +171,8 @@ public sealed class ArenaComposer
     private void Resolve(ArenaWavePlan plan, int wave, ArenaObjective card, int orientation,
         ulong previous, RandomState streams)
     {
+        plan.LastBoss = default;
+        plan.RequiredBefore = plan.BagCount = 0;
         plan.Wave = wave;
         plan.Objective = card;
         plan.Floor = _floor;
@@ -220,9 +221,16 @@ public sealed class ArenaComposer
     {
         if (plan == null)
             throw new ArgumentNullException(nameof(plan));
-        if (saved == null || saved.Wave > LastWave || saved.FloorId != _floor || saved.Terrain != ArenaTerrain.Bare ||
-            saved.Bag.Count != 0 || saved.RecentBosses.Count != 0 || saved.Signatures.Count != Math.Min(saved.Wave, 2))
+        if (saved == null || saved.FloorId != _floor || saved.Terrain != ArenaTerrain.Bare ||
+            saved.Signatures.Count != Math.Min(saved.Wave, 2))
             throw new ArgumentException("Not a rules 1 opening.");
+        if (saved.Wave >= 5 && saved.RecentBosses.Count != 0)
+        {
+            LoadExpanded(saved, plan);
+            return;
+        }
+        if (saved.Wave > 6 || saved.RecentBosses.Count != 0 || saved.Bag.Count != 0)
+            throw new ArgumentException("Missing expanded Arena history.");
         ulong signature = saved.Signatures[^1];
         ulong previous = saved.Wave == 1 ? 0 : saved.Signatures[0];
         if (!Valid(signature, saved.Wave) || saved.Wave > 1 && (!Valid(previous, saved.Wave - 1) ||
@@ -235,6 +243,11 @@ public sealed class ArenaComposer
         Resolve(expected, saved.Wave, saved.Objective, (int)(signature & 7), previous, saved.Random);
         if (!expected.Freeze().Matches(saved))
             throw new ArgumentException("Incompatible opening arrivals.");
+        plan.LastBoss = default;
+        plan.RequiredBefore = plan.BagCount = 0;
+        _before = saved.Wave switch { 1 => 0, 2 => 5, 3 => 11, 4 => 19, 5 => 28, _ => 29 };
+        _required = saved.Arrivals.Count;
+        _bag = saved.Wave == 6 ? FullBag & ~Bit(ArenaObjective.Normal) : 0;
         for (int i = 0; i < saved.Arrivals.Count; i++)
             plan.Entries[i] = saved.Arrivals[i];
         plan.Count = saved.Arrivals.Count;
@@ -250,7 +263,7 @@ public sealed class ArenaComposer
         Draws = 0;
     }
 
-    internal bool AcceptsKills(long kills) => kills == _requiredBefore[Wave];
+    internal bool AcceptsKills(long kills) => kills == _before;
 
     private static ArenaSector Adjacent(int orientation) =>
         (ArenaSector)((orientation + (orientation < 4 ? 1 : 3)) & 3);

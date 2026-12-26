@@ -39,8 +39,8 @@ internal sealed class ArenaFlow : IDisposable
     internal ArenaFlow(ContentCatalog catalog, IRandom random, IDomainEvents events, EnemySystem enemies,
         PlayerCombat combat, LevelTracker progression, ArenaSnapshot? restore)
     {
-        if (enemies.Registry.Capacity < 9)
-            throw new ArgumentException("Arena requires room for the opening population.");
+        if (enemies.Registry.Capacity < ArenaRules.BodyLimit)
+            throw new ArgumentException("Arena requires room for all Arena bands.");
         _composer = new ArenaComposer(catalog, random, events);
         _spawns = new ArenaSpawns(enemies, events);
         _events = events;
@@ -85,7 +85,7 @@ internal sealed class ArenaFlow : IDisposable
     internal int Remaining { get; private set; }
     internal float BossHealth => _enemies.Registry.TryGet(EnemyId(1), out var agent) ? agent.Health.Fraction : 0;
     internal float Recovered { get; private set; }
-    internal bool Horizon => Phase == ArenaRunPhase.Recovery && Plan.Wave == ArenaComposer.LastWave;
+    internal bool Horizon => Phase == ArenaRunPhase.Recovery && Plan.Wave == int.MaxValue;
     internal int EnemyId(int ordinal) => _spawns.EnemyId(ordinal);
 
     internal bool JournalDue => Phase == ArenaRunPhase.Combat && _score.JournalDue;
@@ -203,6 +203,7 @@ internal sealed class ArenaFlow : IDisposable
         {
             _score.Complete();
             bool boss = Plan.Objective == ArenaObjective.Boss;
+            Recovered = 0;
             if (boss)
                 Recovered = _combat.Health.Heal(_combat.Health.MaxHp.Value * _recovery.Value);
             _events.Publish(new ArenaWaveCleared(Plan.Wave));

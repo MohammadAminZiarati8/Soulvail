@@ -22,7 +22,6 @@ public sealed class ArenaSpawns : IDisposable
     {
         public ArenaArrival Entry;
         public float Radius;
-        public bool Ranged;
         public int Marker;
         public Vector3 Position;
         public double Warned;
@@ -38,8 +37,8 @@ public sealed class ArenaSpawns : IDisposable
     private readonly double[] _cooldown = new double[Pads + ArenaBossRules.PadCount];
     private readonly EnemySystem _enemies;
     private readonly IDomainEvents _events;
-    private int _wave, _count, _cap, _split, _budget, _planned;
-    private bool _second, _disposed;
+    private int _wave, _count, _cap, _group, _budget, _planned;
+    private bool _expanded, _disposed;
     private double _now, _nextSignal, _nextBody, _firstSignal;
 
     public ArenaSpawns(EnemySystem enemies, IDomainEvents events)
@@ -66,8 +65,8 @@ public sealed class ArenaSpawns : IDisposable
         Released--;
     }
 
-    // Only a finite split of a required parent extends the objective. Native
-    // brood delivery owns the initial placement. Loss falls back to a full tell.
+    // Reserve all finite children at death. Mixed encounters wait for swelling
+    // to finish, then use the same warning queue for first placement and repair.
     internal int ReserveBrood(in EnemyDeath death)
     {
         if (_enemies.Enemy(death.SpecId).Brood is not BroodSpec brood)
@@ -89,8 +88,7 @@ public sealed class ArenaSpawns : IDisposable
                 AwaitingBurst = waiting,
                 Marker = -1,
                 Requested = -1,
-                Radius = child.BodyRadius * 1.1f,
-                Ranged = child.Behaviour == EnemyBehaviourKind.Spitter
+                Radius = child.BodyRadius * 1.1f
             };
             _count++;
         }
@@ -129,23 +127,21 @@ public sealed class ArenaSpawns : IDisposable
         _cap = plan.Cap;
         _planned = plan.Count;
         _budget = plan.Budget;
-        _split = 0;
+        _group = 1;
+        _expanded = plan.Expanded;
+        _enemies.WarnBrood(_expanded);
         foreach (ArenaArrival entry in plan.Arrivals)
         {
             var spec = _enemies.Enemy(entry.Role == ArenaRole.Boss
                 ? _enemies.Boss(entry.Id).EnemySpecId : entry.Id);
-            if (entry.Group == 1)
-                _split++;
             _slots[_count++] = new Slot
             {
                 Entry = entry,
                 Radius = spec.BodyRadius * 1.1f,
-                Ranged = spec.Behaviour == EnemyBehaviourKind.Spitter,
                 Marker = -1,
                 Requested = -1
             };
         }
-        _second = false;
         Relocations = FullScans = 0;
         _now = _nextSignal = _nextBody = 0;
         _firstSignal = -1;
@@ -180,16 +176,16 @@ public sealed class ArenaSpawns : IDisposable
         bool valid = ValidFloor(world) && _enemies.Depth == 1;
         int available = Math.Min(_cap - _enemies.LivingCount() - Math.Clamp(world.HostileClaims, 0, _cap),
             _enemies.Registry.Capacity - _enemies.Registry.AliveCount);
-        int limit = _split == _planned ? _count : _split;
-        if (_split < _planned && (_second || SecondEligible()))
+        if (NextEligible())
         {
-            _second = true;
-            limit = _count;
+            _group++;
+            _firstSignal = -1;
         }
-
+        // A late split can follow an unreleased group in ordinal order.
+        int limit = _count;
         // Preserve the oldest claims if summons arrived in the same frame.
         int head = 0;
-        while (head < limit && (_slots[head].EnemyId != 0 || _slots[head].AwaitingBurst))
+        while (head < limit && Inactive(head))
             head++;
         for (int i = limit - 1; i >= head && Pending > available; i--)
             Withdraw(ref _slots[i]);
@@ -216,9 +212,10 @@ public sealed class ArenaSpawns : IDisposable
                 if (boss)
                     _enemies.SpawnBoss(s.Entry.Id, s.Position, s.Entry.Ordinal, ref s.EnemyId);
                 else
-                    s.EnemyId = _enemies.SpawnArrival(s.Entry.Id, s.Position, s.Entry.Ordinal, s.Parent).Id;
+                    s.EnemyId = _enemies.SpawnArrival(s.Entry.Id, s.Position, s.Entry.Ordinal, s.Parent,
+                        _expanded ? _wave : 0, s.Entry.Elite).Id;
                 head++;
-                while (head < limit && (_slots[head].EnemyId != 0 || _slots[head].AwaitingBurst))
+                while (head < limit && Inactive(head))
                     head++;
                 Released++;
                 available--;
@@ -233,7 +230,7 @@ public sealed class ArenaSpawns : IDisposable
         for (int i = head; i < limit; i++)
         {
             ref Slot slot = ref _slots[i];
-            if (slot.Marker >= 0 || slot.EnemyId != 0 || slot.AwaitingBurst)
+            if (slot.Marker >= 0 || Inactive(i))
                 continue;
             if (available <= 0)
                 return;
@@ -257,7 +254,7 @@ public sealed class ArenaSpawns : IDisposable
             }
             if (marker >= 0)
             {
-                if (_firstSignal < 0)
+                if (_firstSignal < 0 && slot.Entry.Group == _group && i < _planned)
                     _firstSignal = _now;
                 slot.Marker = marker;
                 slot.Position = Position(world, marker);
@@ -270,17 +267,29 @@ public sealed class ArenaSpawns : IDisposable
         }
     }
 
-    private bool SecondEligible()
+    private bool Inactive(int index) => _slots[index].Entry.Group > _group ||
+        _slots[index].EnemyId != 0 || _slots[index].AwaitingBurst;
+
+    private bool NextEligible()
     {
-        if (_firstSignal < 0 || _now - _firstSignal < 3)
+        if (_firstSignal < 0 || _now - _firstSignal < 3 || _slots[_planned - 1].Entry.Group <= _group)
             return false;
-        if (_now - _firstSignal >= _slots[_split].Entry.Delay)
-            return true;
-        int remaining = 0;
-        for (int i = 0; i < _split; i++)
-            if (_slots[i].EnemyId == 0 || _enemies.Registry.TryGet(_slots[i].EnemyId, out var agent) && agent.IsAlive)
+        int remaining = 0, total = 0;
+        float start = 0, next = 0;
+        for (int i = 0; i < _count; i++)
+        {
+            ref Slot s = ref _slots[i];
+            if (s.Entry.Group == _group + 1)
+                next = s.Entry.Delay;
+            if (s.Entry.Group != _group)
+                continue;
+            if (i < _planned)
+                start = s.Entry.Delay;
+            total++;
+            if (s.EnemyId == 0 || _enemies.Registry.TryGet(s.EnemyId, out var agent) && agent.IsAlive)
                 remaining++;
-        return remaining * 100 <= _split * 45;
+        }
+        return remaining * 100 <= total * 45 || _now - _firstSignal >= next - start;
     }
 
     private void Withdraw(ref Slot slot)
@@ -336,25 +345,38 @@ public sealed class ArenaSpawns : IDisposable
 
     private bool WithinPressure(int index)
     {
-        long cost = _slots[index].Entry.Price;
-        int shooters = _slots[index].Ranged ? 1 : 0;
+        long cost = 0;
+        int shooters = 0, supports = 0, areas = 0, elites = 0;
         foreach (EnemyAgent actor in _enemies.Registry.Alive)
         {
-            if (!actor.IsAlive)
-                continue;
-            cost += actor.Spec.ThreatCost;
-            if (actor.Spec.Behaviour == EnemyBehaviourKind.Spitter)
-                shooters++;
+            if (actor.IsAlive)
+                Count(actor.Spec, actor.IsElite && ArenaRules.CanPromote(actor.Spec));
         }
         for (int i = 0; i < _count; i++)
         {
-            if (i == index || _slots[i].Marker < 0)
+            if (i != index && _slots[i].Marker < 0)
                 continue;
-            cost += _slots[i].Entry.Price;
-            if (_slots[i].Ranged)
-                shooters++;
+            ref readonly var row = ref _slots[i].Entry;
+            if (row.Role == ArenaRole.Boss)
+                cost += row.Price;
+            else
+                Count(_enemies.Enemy(row.Id), row.Elite);
         }
-        return cost <= _budget && shooters <= 3;
+        return cost <= _budget && shooters <= ArenaRules.RangedLimit && supports <= ArenaRules.SupportLimit &&
+            areas <= ArenaRules.AreaLimit && elites <= ArenaRules.EliteLimit;
+
+        void Count(EnemySpec spec, bool elite)
+        {
+            cost += ArenaRules.Price(spec, elite);
+            if (elite)
+                elites++;
+            if (ArenaRules.Ranged(spec))
+                shooters++;
+            if (ArenaRules.Support(spec))
+                supports++;
+            if (ArenaRules.Area(spec))
+                areas++;
+        }
     }
 
     private static Vector3 Position(WorldSnapshot world, int pad) =>
@@ -391,7 +413,7 @@ public sealed class ArenaSpawns : IDisposable
         // The player can hug a corner more tightly than Croaker. Probe to
         // his actual inset landing instead of pushing a boss-width box into the wall.
         bool boss = _slots[index].Entry.Role == ArenaRole.Boss;
-        var destination = boss ? ArenaBossRules.Landing(world.PlayerPosition, radius / 1.1f) : world.PlayerPosition;
+        var destination = boss || _expanded ? ArenaBossRules.Landing(world.PlayerPosition, radius / 1.1f) : world.PlayerPosition;
         return world.ClearApproach(p, destination, radius) &&
             (Exit(world, Vector3.UnitX) || Exit(world, -Vector3.UnitX) ||
              Exit(world, Vector3.UnitZ) || Exit(world, -Vector3.UnitZ) ||

@@ -244,12 +244,24 @@ public sealed class EnemyAgent
     /// a wave reuses is not a summon.
     /// </summary>
     public bool IsSummon { get; internal set; }
-    // Only the Arena pool retains both behaviour graphs across a change of kind.
+    public bool IsElite { get; internal set; }
+
+    // Only Arena prewarms mixed behaviour graphs across changes of kind.
+    private LungerBehaviour _arenaLunger;
+    private BulwarkBehaviour _arenaBulwark;
+    private ShamanBehaviour _arenaShaman;
     private ChaserBehaviour _arenaChaser;
     private SpitterBehaviour _arenaSpitter;
 
     internal void WarmArena(EnemySpec ranged)
     {
+        _brood = new int[BroodSpec.MaxCount];
+        // Glassback reserves its vulnerability modifier when the chaser resets.
+        // Prepare the capacity on every rental, including those first used as melee.
+        DamageTaken.ReserveCapacity(1);
+        _arenaLunger = new LungerBehaviour(this);
+        _arenaBulwark = new BulwarkBehaviour(this);
+        _arenaShaman = new ShamanBehaviour(this);
         _arenaChaser = (ChaserBehaviour)Behaviour;
         Initialise(Id, ranged, default);
         _arenaSpitter = (SpitterBehaviour)Behaviour;
@@ -285,6 +297,7 @@ public sealed class EnemyAgent
     {
         Id = id;
         Spec = spec;
+        IsElite = spec.IsElite;
         Position = position;
         Velocity = Vector3.Zero;
         IsVulnerable = true;
@@ -324,9 +337,9 @@ public sealed class EnemyAgent
             EnemyBehaviourKind.Chaser => _arenaChaser ?? Behaviour as ChaserBehaviour ?? new ChaserBehaviour(this),
             EnemyBehaviourKind.Spitter => _arenaSpitter ?? Behaviour as SpitterBehaviour ?? new SpitterBehaviour(this),
             EnemyBehaviourKind.Bloater => Behaviour as BloaterBehaviour ?? new BloaterBehaviour(this),
-            EnemyBehaviourKind.Lunger => Behaviour as LungerBehaviour ?? new LungerBehaviour(this),
-            EnemyBehaviourKind.Shaman => Behaviour as ShamanBehaviour ?? new ShamanBehaviour(this),
-            EnemyBehaviourKind.Bulwark => Behaviour as BulwarkBehaviour ?? new BulwarkBehaviour(this),
+            EnemyBehaviourKind.Lunger => _arenaLunger ?? Behaviour as LungerBehaviour ?? new LungerBehaviour(this),
+            EnemyBehaviourKind.Shaman => _arenaShaman ?? Behaviour as ShamanBehaviour ?? new ShamanBehaviour(this),
+            EnemyBehaviourKind.Bulwark => _arenaBulwark ?? Behaviour as BulwarkBehaviour ?? new BulwarkBehaviour(this),
             EnemyBehaviourKind.Stalker => Behaviour as StalkerBehaviour ?? new StalkerBehaviour(this),
             EnemyBehaviourKind.Thornweaver => Behaviour as ThornweaverBehaviour ?? new ThornweaverBehaviour(this),
             EnemyBehaviourKind.Antlion => Behaviour as AntlionBehaviour ?? new AntlionBehaviour(this),

@@ -30,6 +30,8 @@ public sealed class ArenaComposerTests
         using var hub = new DomainEventHub();
         using var watch = hub.Subscribe<ArenaDrawRetry>(r =>
         {
+            if (r.Wave > 4)
+                return;
             retries++;
             if (r.Fallback)
             {
@@ -143,14 +145,18 @@ public sealed class ArenaComposerTests
             Same(plan.Freeze(), copy.Freeze());
             restored.Restore(plan.Freeze(), copy);
             Assert.AreEqual(0, restored.Draws);
-            Assert.IsFalse(restored.TryNext(copy));
-            Assert.AreEqual((6, 50, 52, 9, 11), (plan.Wave, plan.Cost, plan.Budget, plan.Cap, plan.Count));
-            Assert.That(composer.Draws, Is.InRange(1, 8));
+            Assert.AreEqual((6, 52, 9), (plan.Wave, plan.Budget, plan.Cap));
+            Assert.That(plan.Cost, Is.InRange(49, 52));
+            Assert.AreEqual(3, plan.Freeze().Bag.Count);
             for (int i = 0; i < composer.Draws; i++)
                 expected.Spawn.NextInt(0, 8);
             Assert.AreEqual(expected.Capture(), random.Capture());
-            Assert.IsFalse(composer.TryNext(plan));
-            Assert.AreEqual(6, plan.Wave);
+            Assert.IsTrue(composer.TryNext(plan));
+            Assert.IsTrue(restored.TryNext(copy));
+            Same(plan.Freeze(), copy.Freeze());
+            for (int i = 0; i < composer.Draws; i++)
+                expected.Spawn.NextInt(0, 8);
+            Assert.AreEqual(expected.Capture(), random.Capture());
             float next = expected.Spawn.NextFloat();
             Assert.AreEqual(next, random.Spawn.NextFloat());
             Assert.AreEqual(next, replay.Spawn.NextFloat());
@@ -179,7 +185,7 @@ public sealed class ArenaComposerTests
         {
             var composer = new ArenaComposer(_catalog, new SeededRandom(seed), events);
             var plan = new ArenaWavePlan();
-            while (composer.TryNext(plan))
+            while (plan.Wave < 10 && composer.TryNext(plan))
             {
                 string entries = string.Join(" ", plan.Freeze().Arrivals.Select(a =>
                     $"{a.Ordinal}/{a.Group}{a.Sector.ToString()[0]}{a.Id.Value[6]}@{a.Delay}"));
@@ -255,6 +261,16 @@ public sealed class ArenaComposerTests
                 ArenaFixture.Mode(mode.Roster[0], mode.Roster[1], new RosterEntry(new ContentId(id), 3))));
     }
 
+    [TestCase("enemy.bullfrog")]
+    [TestCase("enemy.mossguard")]
+    [TestCase("enemy.brood")]
+    [TestCase("enemy.jackal-priest")]
+    public void SparsePromotionsOrMissingPressureFailBeforeFirstDraw(string missing)
+    {
+        var mode = _catalog.Mode(ArenaSnapshot.Mode);
+        Assert.Catch<ArgumentException>(() => Create(_catalog.Enemies.Where(e => e.Id.Value != missing).ToArray(), mode));
+    }
+
     private void Create(EnemySpec[] enemies, ModeSpec mode)
     {
         var catalog = new ContentCatalog(_catalog.Characters, enemies,
@@ -304,7 +320,7 @@ public sealed class ArenaComposerTests
         AllocationAssert.None(() =>
         {
             composer.Reset();
-            for (int i = 0; i < ArenaComposer.LastWave; i++)
+            for (int i = 0; i < 100; i++)
                 composer.TryNext(plan);
         });
     }

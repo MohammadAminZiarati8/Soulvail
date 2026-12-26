@@ -94,7 +94,7 @@ internal sealed class ArenaJson
             row.Integer("price"), row.Integer("xp"))),
         doc.ArrayOf("bag", ArenaPlan.MaxBag, row => row.Choice<ArenaObjective>("card")),
         doc.ArrayOf("signatures", 2, row => row.Stream("signature")),
-        doc.Ids("recentBosses", 1, maximum: 3));
+        doc.Ids("recentBosses", 1, maximum: 3), doc.Has("requiredBefore") ? doc.Long("requiredBefore") : 0);
 
     private static ArenaBuild DecodeBuild(SaveDocument doc)
     {
@@ -154,6 +154,7 @@ internal sealed class ArenaJson
     private sealed class Boundary
     {
         public int wave;
+        public long requiredBefore;
         public string objective, floorId, terrain;
         public float duration;
         public ulong randomSpawn, randomOffers, randomAffixes, randomDrops, randomMisc;
@@ -173,6 +174,7 @@ internal sealed class ArenaJson
         public Boundary(ArenaPlan plan, ArenaBuild build)
         {
             wave = plan.Wave;
+            requiredBefore = plan.RequiredBefore;
             objective = plan.Objective.ToString();
             floorId = plan.FloorId.Value;
             terrain = plan.Terrain.ToString();

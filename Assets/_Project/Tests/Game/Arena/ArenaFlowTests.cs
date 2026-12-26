@@ -626,7 +626,7 @@ public sealed class ArenaFlowTests
         Start();
         var grants = new List<float>();
         _hub.Subscribe<XpChanged>(e => grants.Add(e.Gained));
-        // No shipped opening draws a brood. Substitute the last body before
+        // No teaching wave draws a brood. Substitute the last body before
         // admission to exercise native child production without changing content.
         object arena = Read<object>("Arena");
         var plan = (ArenaWavePlan)arena.GetType().GetProperty("Plan", Internal).GetValue(arena);
@@ -1012,7 +1012,7 @@ public sealed class ArenaFlowTests
         int clears = 0;
         void ActiveFrame()
         {
-            if (!_run.IsRunning)
+            if (!_run.IsRunning || _clears == 6)
                 return;
             if (State.ArenaPhase == ArenaRunPhase.Combat && State.EnemiesLeft == 1 && _enemies.LivingCount() == 1)
             {
@@ -1042,7 +1042,8 @@ public sealed class ArenaFlowTests
             }
             else
                 AllocationAssert.None(ActiveFrame, 1400);
-            Assert.AreEqual((6, 6, 1), (clears, _clears, _ends));
+            Assert.AreEqual(6, _clears);
+            Assert.AreEqual((_clears, pass == 0 ? 1 : 0), (clears, _ends));
         }
     }
 
@@ -1770,6 +1771,316 @@ public sealed class ArenaFlowTests
         }
     }
 
+    [TestCase("ranger")]
+    [TestCase("beastmaster")]
+    [TestCase("dervish")]
+    public void MixedPriorityAndFocusOnActualRentals(string hero)
+    {
+        Start(hero: hero);
+        _blocked = true;
+        var spawn = typeof(EnemySystem).GetMethod("SpawnArrival", Internal);
+        var key = new ContentId("enemy.bullfrog");
+        EnemyAgent Rent(bool elite, int ordinal) => (EnemyAgent)spawn.Invoke(_enemies,
+            new object[] { key, Vector3.UnitX * 2, ordinal, 0, 51, elite });
+        var ordinary = Rent(false, 1);
+        var promoted = Rent(true, 2);
+        var second = Rent(true, 3);
+        Assert.IsTrue(promoted.IsElite && second.IsElite && !ordinary.IsElite);
+        Assert.AreSame(promoted.Spec, ordinary.Spec);
+        Assert.AreEqual((78f, 12f), (promoted.Health.Current, promoted.ContactDamage.Value));
+        Assert.IsFalse(_enemies.IsLight(promoted.Id));
+        for (int i = 0; i < 6; i++)
+            Step(close: true);
+        // Ordinary axes break a distance tie by ID within the ward tier.
+        // Weighted attacks use the Elite bonus before their ID tiebreaker.
+        Assert.AreEqual(hero == "beastmaster" ? ordinary.Id : promoted.Id, _combat.Targeter.CurrentTargetId);
+        _combat.Targeter.Focus(second.Id);
+        Step(close: true);
+        Assert.AreEqual(second.Id, _combat.Targeter.CurrentTargetId);
+        _combat.Targeter.Focus(ordinary.Id);
+        Step(close: true);
+        Assert.AreEqual(ordinary.Id, _combat.Targeter.FocusedTargetId);
+        int old = ordinary.Id;
+        Assert.IsTrue(_enemies.Despawn(old));
+        var replacement = Rent(false, 1);
+        Assert.AreSame(ordinary, replacement);
+        Assert.AreNotEqual(old, replacement.Id);
+        Step(close: true);
+        Assert.AreEqual(-1, _combat.Targeter.FocusedTargetId);
+        Assert.AreEqual(promoted.Id, _combat.Targeter.CurrentTargetId);
+        _combat.Targeter.Focus(old);
+        Step(close: true);
+        Assert.AreEqual(-1, _combat.Targeter.FocusedTargetId);
+        _combat.Targeter.Focus(promoted.Id);
+        Step(close: true);
+        Kill(promoted.Id);
+        Step(close: true);
+        Assert.AreEqual(-1, _combat.Targeter.FocusedTargetId);
+        Assert.AreEqual(second.Id, _combat.Targeter.CurrentTargetId);
+    }
+
+    [Test]
+    public void PromotedGuardAndSummonRetainTheirOwnRules()
+    {
+        Start();
+        _blocked = true;
+        var id = new ContentId("enemy.mossguard");
+        var spawn = typeof(EnemySystem).GetMethod("SpawnArrival", Internal);
+        var guard = (EnemyAgent)spawn.Invoke(_enemies, new object[] { id, Vector3.UnitX * 2, 1, 0, 26, true });
+        Step();
+        Assert.IsFalse(guard.IsVulnerable);
+        Assert.IsTrue(_enemies.ApplyDamage(guard.Id, 10, State.Time, _combat).Blocked);
+        Assert.AreEqual(10, _enemies.ApplyGuardPiercingDamage(guard.Id, 10, State.Time, _combat).ToHp);
+        Assert.IsTrue(_enemies.Despawn(guard.Id));
+        var summoned = _enemies.SpawnSummon(id, Vector3.UnitZ * 5);
+        Assert.AreSame(guard, summoned);
+        Assert.IsTrue(summoned.IsSummon && !summoned.IsElite && summoned.IsVulnerable);
+        Assert.AreEqual((90f, 16f), (summoned.Health.Current, summoned.ContactDamage.Value));
+        var panther = _catalog.Enemy(new ContentId("enemy.panther"));
+        Assert.IsTrue(panther.IsLight);
+        Assert.Throws<ArgumentException>(() => ArenaRules.Price(panther, true));
+    }
+
+    [Test]
+    public void LostPromotedBodyKeepsDamageOrdinalAndFullWarning()
+    {
+        Start(seed: 17);
+        while (_clears < 5 && State.Time < 150)
+            ResolveFrame();
+        Until(() => State.ArenaWave == 6 && State.ArenaReleased == 1);
+        int original = State.ArenaEnemyId(1);
+        Assert.IsTrue(_enemies.Registry.TryGet(original, out var body));
+        Assert.IsTrue(body.IsElite);
+        Assert.IsTrue(_enemies.Stun(original, 1));
+        Assert.IsTrue(body.CrowdControl.IsStunned);
+        _enemies.ApplyGuardPiercingDamage(original, 10, State.Time, _combat);
+        float hp = body.Health.Current;
+        var before = (State.Level, State.Xp, State.ArenaTotals.Kills, State.EnemiesLeft);
+        float signal = -1;
+        _hub.Subscribe<ArenaWarning>(e =>
+        {
+            if (e.Ordinal == 1 && e.Progress == 0)
+                signal = State.Time;
+        });
+        Step(missing: original);
+        Assert.Zero(State.ArenaEnemyId(1));
+        Until(() => State.ArenaEnemyId(1) > 0);
+        Assert.GreaterOrEqual(signal, 0);
+        Assert.GreaterOrEqual(State.Time - signal, .999f);
+        Assert.AreNotEqual(original, State.ArenaEnemyId(1));
+        Assert.IsTrue(_enemies.Registry.TryGet(State.ArenaEnemyId(1), out var replacement));
+        Assert.IsTrue(replacement.IsElite);
+        Assert.IsFalse(replacement.CrowdControl.IsStunned);
+        Assert.AreEqual(hp, replacement.Health.Current);
+        Assert.AreEqual(before, (State.Level, State.Xp, State.ArenaTotals.Kills, State.EnemiesLeft));
+        Assert.AreEqual(1848 + 10, State.ArenaTotals.Damage, .001);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void FinalBroodPairCannotLoseChildrenOrOutliveDefeat(bool lethal)
+    {
+        const int seed = 10;
+        Start(seed);
+        while (_clears < 5 && State.Time < 150)
+            ResolveFrame();
+        Until(() => State.ArenaWave == 6 && State.ArenaReleased == 3);
+        foreach (var actor in _enemies.Registry.Alive)
+            if (actor.IsAlive)
+                Kill(actor.Id);
+        Until(() => State.ArenaReleased == 5);
+        Kill(State.ArenaEnemyId(4));
+        Kill(State.ArenaEnemyId(5));
+        Until(() => State.ArenaReleased == 7);
+        int a = State.ArenaEnemyId(6), b = State.ArenaEnemyId(7);
+        Assert.IsTrue(_enemies.Registry.TryGet(a, out var mother));
+        Assert.AreEqual("enemy.brood", mother.Spec.Id.Value);
+        Kill(a);
+        Kill(b);
+        Kill(a);
+        _blocked = true;
+        for (int i = 0; i < 40; i++)
+            Step();
+        Assert.AreEqual((6, 7, 0, 5), (State.EnemiesLeft, State.ArenaReleased, State.ArenaWarnings, _clears));
+        _blocked = false;
+        Until(() => State.ArenaWarnings == 2);
+        Assert.AreEqual(7, State.ArenaReleased);
+        if (lethal)
+        {
+            Read<ProjectileSystem>("Projectiles").Fire(new Projectile(new ContentId("shot.test"), 0,
+                Vector3.UnitX, Vector3.Zero, 1000, .5f, 900, ShotSide.AtPlayer), State.Time);
+            Step();
+            Assert.IsFalse(_run.IsRunning);
+            Assert.AreEqual((5, 0, 50L), (_clears, State.ArenaWarnings, State.ArenaTotals.BaseDue));
+            return;
+        }
+        for (int i = 8; i <= 13; i++)
+        {
+            Until(() => State.ArenaEnemyId(i) != 0);
+            Assert.IsTrue(_enemies.Registry.TryGet(State.ArenaEnemyId(i), out var child));
+            Assert.AreEqual("enemy.scorpling", child.Spec.Id.Value);
+            Assert.IsFalse(child.IsElite || child.IsSummon);
+            Assert.AreEqual(i <= 10 ? a : b, child.OwnerId);
+            Kill(child.Id);
+            Step();
+            Assert.AreEqual(i == 13 ? 6 : 5, _clears);
+        }
+        Assert.AreEqual((42L, 56L, 16), (State.ArenaTotals.Kills, State.ArenaTotals.BaseDue, State.Level));
+    }
+
+    [Test]
+    public void MixedCombatThroughPlateauWithoutGarbage()
+    {
+        Start(seed: 0);
+        int splits = 0, promotions = 0;
+        _hub.Subscribe<EnemySpawned>(e =>
+        {
+            if (e.SpecId.Value == "enemy.scorpling")
+                splits++;
+            if (e.IsElite)
+                promotions++;
+        });
+        void Frame()
+        {
+            if (_clears >= 55)
+                return;
+            foreach (var actor in _enemies.Registry.Alive)
+                if (actor.IsAlive)
+                    _enemies.ApplyGuardPiercingDamage(actor.Id, 10000, State.Time, _combat);
+            _combat.Health.Heal(100);
+            Step();
+        }
+        Until(() => State.ArenaReleased == 1);
+        AllocationAssert.None(Frame, 24000);
+        Assert.AreEqual(55, _clears);
+        Assert.Positive(splits);
+        Assert.Positive(promotions);
+    }
+
+    [Test]
+    public void MixedCenturyWithActualSplitsAndCheckpoints()
+    {
+        const int seed = 0;
+        var hero = new ContentId("character.ranger");
+        var opening = First(hero, seed);
+        var directory = Environment.GetEnvironmentVariable("AR21_DIR");
+        using var report = directory == null ? null : new StreamWriter(Path.Combine(directory, "century.csv"));
+        report?.WriteLine("wave,bodies,children,elites,peak,peakWarnings,cap,level,pending,kills,bosses,baseDue,frames,warningTicks,tickTicks,restTicks,admitTicks,restoreTicks,peakAlive,peakElite,peakRange,peakArea,peakSupport,stalls,planned,spent,earned,entitled");
+        long T() => System.Diagnostics.Stopwatch.GetTimestamp();
+        Start(seed, opening: opening);
+        int allChildren = 0, pairs = 0;
+        var profile = new ArenaXpProfile(_catalog.Mode(ArenaSnapshot.Mode).Xp);
+        float earned = 0;
+        for (int wave = 1; wave <= 100; wave++)
+        {
+            long t = T();
+            Stop();
+            Start(seed, opening: opening);
+            long restore = T() - t;
+            _hub.Subscribe<XpChanged>(e => earned += e.Gained);
+            var plan = opening.Plan;
+            int extra = plan.Arrivals.Sum(a => a.Role == ArenaRole.Boss ? 0 : _catalog.Enemy(a.Id).Brood?.Count ?? 0);
+            int cap = wave % 5 == 0 ? 1 : ArenaRules.Capacity(wave);
+            int frames = 0, peak = 0, warnings = 0, splits = 0, elites = 0, group = 0;
+            int peakAlive = 0, peakElite = 0, peakRange = 0, peakArea = 0, peakSupport = 0, stalls = 0, spent = 0;
+            _hub.Subscribe<ArenaPlacementStalled>(_ => stalls++);
+            float priorSignal = -100;
+            _hub.Subscribe<ArenaWarning>(e =>
+            {
+                if (e.Progress != 0 || e.Ordinal > plan.Arrivals.Count)
+                    return;
+                int next = plan.Arrivals[e.Ordinal - 1].Group;
+                if (next <= group)
+                    return;
+                Assert.AreEqual(group + 1, next);
+                Assert.GreaterOrEqual(State.Time - priorSignal, 2.98f);
+                priorSignal = State.Time;
+                group = next;
+            });
+            _hub.Subscribe<EnemySpawned>(e =>
+            {
+                if (e.SpecId.Value == "enemy.scorpling")
+                    splits++;
+                else
+                    spent += ArenaRules.Price(_catalog.Enemy(e.SpecId), e.IsElite);
+                if (e.IsElite)
+                    elites++;
+            });
+            float before = earned;
+            t = T();
+            Step();
+            long first = T() - t;
+            Assert.AreEqual(1, State.ArenaWarnings);
+            long elapsed = 0;
+            // Keep each wave crowded for twelve seconds before the assisted clear.
+            while (!_run.OpeningRecorder.NeedsCapture && frames < 2000)
+            {
+                foreach (var actor in _enemies.Registry.Alive)
+                    if (actor.IsAlive && frames > 240)
+                        _enemies.ApplyGuardPiercingDamage(actor.Id, 10000, State.Time, _combat);
+                _combat.Health.Heal(100);
+                t = T();
+                Step();
+                elapsed += T() - t;
+                frames++;
+                peak = Math.Max(peak, State.ArenaWarnings + _enemies.LivingCount());
+                warnings = Math.Max(warnings, State.ArenaWarnings);
+                int promoted = 0, ranged = 0, area = 0, support = 0;
+                foreach (var actor in _enemies.Registry.Alive)
+                {
+                    if (!actor.IsAlive)
+                        continue;
+                    promoted += actor.IsElite ? 1 : 0;
+                    ranged += ArenaRules.Ranged(actor.Spec) ? 1 : 0;
+                    area += ArenaRules.Area(actor.Spec) ? 1 : 0;
+                    support += ArenaRules.Support(actor.Spec) ? 1 : 0;
+                }
+                peakAlive = Math.Max(peakAlive, _enemies.LivingCount());
+                peakElite = Math.Max(peakElite, promoted);
+                peakRange = Math.Max(peakRange, ranged);
+                peakArea = Math.Max(peakArea, area);
+                peakSupport = Math.Max(peakSupport, support);
+                Assert.LessOrEqual(peak, cap);
+            }
+            Assert.Less(frames, 2000, $"Wave {wave}");
+            Assert.AreEqual(ArenaRunPhase.Rest, State.ArenaPhase);
+            Assert.AreEqual(plan.Arrivals.Last().Group, group);
+            Assert.IsTrue(peakElite <= 2 && peakRange <= 3 && peakArea <= 2 && peakSupport <= 1);
+            int planned = plan.Arrivals.Sum(a => a.Price);
+            Assert.AreEqual(planned, spent);
+            Assert.AreEqual(extra, splits);
+            Assert.AreEqual(plan.Arrivals.Count(a => a.Elite), elites);
+            Assert.AreEqual(opening.Totals.Kills + plan.Arrivals.Count + extra, State.ArenaTotals.Kills);
+            Assert.AreEqual(profile.Budget(wave, false), earned - before);
+            Assert.AreEqual(wave / 5, State.ArenaTotals.Bosses);
+            if (wave >= 12)
+                Assert.AreEqual((30, 29, 0f), (State.Level, State.SkillPoints, State.Xp));
+            allChildren += splits;
+            if (elites == 2)
+                pairs++;
+            t = T();
+            var rest = Accept();
+            long capture = T() - t;
+            Assert.AreEqual(wave + 1, rest.Plan.Wave);
+            if (wave % 5 != 0)
+                Assert.Zero(rest.Recovered.Value);
+            Until(() => _run.OpeningRecorder.NeedsCapture);
+            t = T();
+            opening = Accept();
+            long admit = T() - t;
+            Assert.AreEqual(rest.Plan.Arrivals, opening.Plan.Arrivals);
+            report?.WriteLine($"{wave},{plan.Arrivals.Count},{extra},{elites},{peak},{warnings},{cap}," +
+                $"{State.Level},{State.SkillPoints},{State.ArenaTotals.Kills},{State.ArenaTotals.Bosses}," +
+                $"{State.ArenaTotals.BaseDue},{frames},{first},{elapsed},{capture},{admit},{restore}," +
+                $"{peakAlive},{peakElite},{peakRange},{peakArea},{peakSupport},{stalls},{planned},{spent}," +
+                $"{earned - before},{profile.Budget(wave, false)}");
+        }
+        Assert.Positive(pairs);
+        Assert.Positive(allChildren);
+        Assert.AreEqual((101, 100, 20, 1865L),
+            (State.ArenaWave, State.ArenaTotals.Cleared, State.ArenaTotals.Bosses, State.ArenaTotals.BaseDue));
+    }
+
     private void ResolveFrame()
     {
         if (!_run.IsRunning)
@@ -1793,6 +2104,7 @@ public sealed class ArenaFlowTests
         {
             Start(seed);
             int bodies = 0;
+            double health = 0;
             float xp = 0;
             _hub.Subscribe<XpChanged>(e => xp += e.Gained);
             _hub.Subscribe<ArenaWaveCleared>(e =>
@@ -1822,11 +2134,15 @@ public sealed class ArenaFlowTests
             _hub.Subscribe<EnemySpawned>(s =>
             {
                 bodies++;
+                Assert.IsTrue(_enemies.Registry.TryGet(s.Id, out var agent));
+                health += agent.Health.Current;
+                if (s.SpecId.Value == "enemy.scorpling")
+                    return;
                 var entry = plans[State.ArenaWave - 1][State.ArenaReleased];
                 Assert.AreEqual(entry.Role == ArenaRole.Boss ? _catalog.Boss(entry.Id).EnemySpecId : entry.Id, s.SpecId);
             });
             _blocked = pass == 2;
-            for (int i = 0; i < 1000 && _run.IsRunning; i++)
+            for (int i = 0; i < 2000 && _clears < 6 && _run.IsRunning; i++)
             {
                 if (i == 80)
                     _blocked = false;
@@ -1850,11 +2166,12 @@ public sealed class ArenaFlowTests
                     Assert.AreEqual(traces[i], trace);
             }
             Assert.AreEqual((6, 6, 1, 56L), (State.ArenaWave, State.ArenaTotals.Cleared, State.ArenaTotals.Bosses, State.ArenaTotals.BaseDue));
-            Assert.AreEqual((1, 6, 6, 1, 0), (_floors, _starts, _clears, _ends, _legacy));
+            Assert.AreEqual((1, 6, 6, 0, 0), (_floors, _starts, _clears, _ends, _legacy));
             Assert.IsTrue(State.IsPathChoiceOpen);
-            Assert.AreEqual(40, bodies);
-            Assert.AreEqual(40, State.ArenaTotals.Kills);
-            Assert.AreEqual(984 + 864 + 380, State.ArenaTotals.Damage);
+            Assert.AreEqual(7, State.ArenaPreviewWave);
+            Assert.AreEqual(29 + plans[5].Sum(a => 1 + (_catalog.Enemy(a.Id).Brood?.Count ?? 0)), bodies);
+            Assert.AreEqual(bodies, State.ArenaTotals.Kills);
+            Assert.AreEqual(health, State.ArenaTotals.Damage, .001);
             if (pass == 0)
                 final = _random.Capture();
             Assert.AreEqual(final, _random.Capture());
@@ -1901,7 +2218,7 @@ public sealed class ArenaFlowTests
     public void WarmCombatIncludingDrawsAndTerminal(string hero)
     {
         Start(hero: hero);
-        AllocationAssert.None(ResolveFrame, 1400);
+        AllocationAssert.None(() => { if (_clears < 6) ResolveFrame(); }, 1800);
         Assert.AreEqual((6, 6, 1, 56L), (State.ArenaWave, State.ArenaTotals.Cleared, State.ArenaTotals.Bosses, State.ArenaTotals.BaseDue));
     }
 

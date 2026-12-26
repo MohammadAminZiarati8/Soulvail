@@ -1,0 +1,303 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using Soulvail.Core.Content;
+using Soulvail.Core.Director;
+using Soulvail.Core.Events;
+using Soulvail.Core.Ports;
+using Soulvail.Core.Save;
+using Soulvail.Game.Adapters;
+using Soulvail.Tests.Game.Adapters;
+
+namespace Soulvail.Tests.Game.Arena;
+
+public sealed class ArenaMixTests
+{
+    [Test, Timeout(240000)]
+    public void FullDrawAndResume()
+    {
+        var catalog = ArenaDiskTests.Catalog();
+        var mixed = new HashSet<ContentId>();
+        static bool Same(ArenaPlan a, ArenaPlan b) =>
+            a.Wave == b.Wave && a.Objective == b.Objective && a.Random.Equals(b.Random) &&
+            a.RequiredBefore == b.RequiredBefore && a.Bag.SequenceEqual(b.Bag) &&
+            a.Signatures.SequenceEqual(b.Signatures) && a.RecentBosses.SequenceEqual(b.RecentBosses) &&
+            a.Arrivals.SequenceEqual(b.Arrivals);
+        using var hub = new DomainEventHub();
+        using var silent = new DomainEventHub();
+        var reversed = new ContentCatalog(catalog.Characters, catalog.Enemies.Reverse().ToArray(),
+            catalog.Modes.Reverse().ToArray(), catalog.Skills, catalog.Trees, catalog.Bosses, catalog.Paths);
+        int fallback = 0;
+        var first = new int[6];
+        var plan = new ArenaWavePlan();
+        var control = new ArenaWavePlan();
+        var directory = Environment.GetEnvironmentVariable("AR21_DIR");
+        using var report = directory == null ? null : new StreamWriter(Path.Combine(directory, "sweep.csv"));
+        report?.WriteLine("seed,wave,card,budget,cost,cap,total,rejections,trialsHex,invalidMask,fallback,draws,spawn,ticks,restore,recipe");
+        ArenaDrawRetry retry = default;
+        using var sub = hub.Subscribe<ArenaDrawRetry>(e => retry = e);
+        var slots = new HashSet<ArenaObjective>();
+        foreach (int seed in Enumerable.Range(0, 1000).Concat(new[] { -1, -505, int.MinValue, int.MaxValue }))
+        {
+            var random = new SeededRandom(seed);
+            var composer = new ArenaComposer(catalog, random, hub);
+            var replay = new ArenaComposer(reversed, new SeededRandom(seed), silent);
+            int last = -1, older = -1;
+            long kills = 0;
+            ArenaObjective previous = ArenaObjective.Boss;
+            for (int wave = 1; wave <= 100; wave++)
+            {
+                retry = default;
+                long start = Stopwatch.GetTimestamp();
+                bool ok = composer.TryNext(plan);
+                long elapsed = Stopwatch.GetTimestamp() - start;
+                if (!ok || !replay.TryNext(control) || plan.Wave != wave ||
+                    !Same(plan.Freeze(), control.Freeze()))
+                    Assert.Fail($"Draw or replay mismatch {seed}/{wave}");
+                var save = plan.Freeze();
+                start = Stopwatch.GetTimestamp();
+                replay.Restore(save, control);
+                long restore = Stopwatch.GetTimestamp() - start;
+                if (!Same(save, control.Freeze()) || replay.Draws != 0 ||
+                    wave > 5 && kills != save.RequiredBefore)
+                    Assert.Fail($"History or replay mismatch {seed}/{wave}");
+                if (wave % 5 == 0)
+                {
+                    if (plan.Objective != ArenaObjective.Boss || plan.Count != 1 ||
+                        plan.Arrivals[0].Id.Value != "boss.croaker" || wave > 5 && slots.Count != 4)
+                        Assert.Fail($"Appointment or block {seed}/{wave}");
+                    slots.Clear();
+                    kills++;
+                }
+                else
+                {
+                    if (wave % 5 == 1 && wave >= 6)
+                        first[(int)plan.Objective]++;
+                    if (retry.Fallback)
+                        fallback++;
+                    int lead = (int)plan.Arrivals[0].Sector;
+                    if (wave >= 6 && (lead == last || lead == older || wave > 6 && previous == plan.Objective ||
+                        !slots.Add(plan.Objective)))
+                        Assert.Fail($"Repeated draw {seed}/{wave}");
+                    older = last;
+                    last = lead;
+                    previous = plan.Objective;
+                    int cost = 0, elites = 0, ranged = 0, area = 0, support = 0, cheap = 0, required = 0;
+                    int flanks = 0;
+                    bool jungle = false, sunscar = false;
+                    foreach (var a in plan.Arrivals)
+                    {
+                        var spec = catalog.Enemy(a.Id);
+                        mixed.Add(a.Id);
+                        jungle |= a.Id.Value is "enemy.frog" or "enemy.pitcher" or "enemy.bullfrog" or
+                            "enemy.mossguard" or "enemy.shaman" or "enemy.panther" or "enemy.thorn_pitcher";
+                        sunscar |= a.Id.Value == "enemy.scorpion";
+                        flanks |= 1 << (int)a.Sector;
+                        required += 1 + (spec.Brood?.Count ?? 0);
+                        cost += a.Price;
+                        if (a.Elite)
+                            elites++;
+                        if (ArenaRules.Area(spec))
+                            area++;
+                        if (ArenaRules.Ranged(spec))
+                            ranged++;
+                        if (ArenaRules.Support(spec))
+                            support++;
+                        if (!a.Elite && a.Price <= 6)
+                            cheap++;
+                        if (a.Elite && (wave < 6 || spec.IsLight || a.Id.Value is not ("enemy.bullfrog" or "enemy.mossguard")) ||
+                            a.Price != (a.Elite ? (int)Math.Ceiling(spec.ThreatCost * 1.6) : spec.ThreatCost))
+                            Assert.Fail($"Elite eligibility {seed}/{wave}");
+                    }
+                    if (wave >= 4 && (!jungle || !sunscar))
+                        Assert.Fail($"Single roster {seed}/{wave}");
+                    if (plan.Objective == ArenaObjective.Ambush && (flanks & (flanks - 1)) == 0)
+                        Assert.Fail($"Single Ambush edge {seed}/{wave}");
+                    if (retry.Fallback && (retry.Rejections != 8 || retry.Cost != cost ||
+                        retry.Budget != plan.Budget || retry.Objective != plan.Objective))
+                        Assert.Fail($"Inconsistent fallback {seed}/{wave}");
+                    kills += required;
+                    if (required > 40 || elites > 2 || support > 1 || area > 2 || ranged > 3 ||
+                        plan.Cap > 18 || cost != plan.Cost || plan.Budget - cost is < 0 or > 3 ||
+                        cost * 10 < plan.Budget * 9 || plan.Objective == ArenaObjective.Elite && elites == 0 ||
+                        plan.Objective == ArenaObjective.Horde && cheap * 4 < 3 * plan.Count)
+                        Assert.Fail($"Cost or pressure {seed}/{wave}");
+                }
+                if (report != null)
+                {
+                    string recipe = string.Join("|", save.Arrivals.Select(a =>
+                        $"{a.Group}:{(int)a.Sector}:{a.Delay}:{a.Id.Value.Substring(a.Id.Value.IndexOf('.') + 1)}{(a.Elite ? "*" : "")}"));
+                    report.WriteLine($"{seed},{wave},{plan.Objective},{plan.Budget},{plan.Cost},{plan.Cap},{plan.Count}," +
+                        $"{retry.Rejections},{retry.Orientations:X8},{retry.InvalidRecipes},{retry.Fallback},{composer.Draws},{save.Random.Spawn},{elapsed},{restore},{recipe}");
+                }
+            }
+        }
+        TestContext.WriteLine($"ticks/s={Stopwatch.Frequency} fallback={fallback} slots={string.Join(",", first)}");
+        Assert.Less(fallback, 804);
+        Assert.AreEqual(17, mixed.Count);
+        Assert.Greater(first[0], first[1]);
+        Assert.Greater(first[1], first[2]);
+        Assert.Greater(first[1], first[5]);
+    }
+
+    [Test]
+    public void AcknowledgedSixthNormalConsumesItsCardBeforeFirstMixedDraw()
+    {
+        // AR19–20 Ranger seed 17. Rows and signatures captured before the extension.
+        using var hub = new DomainEventHub();
+        var random = new SeededRandom(17);
+        var composer = new ArenaComposer(ArenaDiskTests.Catalog(), random, hub);
+        var plan = new ArenaWavePlan();
+        var rows = new[] { "frog", "scorpion", "frog", "scorpion", "pitcher",
+            "scorpion", "frog", "scorpion", "frog", "scorpion", "pitcher" }
+            .Select((id, i) => new ArenaArrival(i + 1, i < 5 ? 1 : 2, new ContentId("enemy." + id),
+                ArenaRole.Required, i < 5 ? ArenaSector.North : ArenaSector.West, false, i < 5 ? 0 : 8,
+                id == "pitcher" ? 7 : 4, id == "pitcher" ? 21 : 18)).ToArray();
+        var old = new ArenaPlan(6, ArenaObjective.Normal, new ContentId("arena.greybox"), ArenaTerrain.Bare,
+            0, new RandomState(1020105020798548672, 14073345182758510294, 15589448731620106227,
+                4883564143358019500, 17139983820980495544), rows, Array.Empty<ArenaObjective>(),
+            new ulong[] { 1336, 1540 }, Array.Empty<ContentId>());
+        composer.Restore(old, plan);
+        Assert.Zero(composer.Draws);
+        Assert.AreEqual(rows, plan.Freeze().Arrivals);
+        Assert.AreEqual(50, plan.Cost);
+        var used = new HashSet<ArenaObjective> { ArenaObjective.Normal };
+        for (int wave = 7; wave <= 11; wave++)
+        {
+            Assert.IsTrue(composer.TryNext(plan));
+            if (wave == 7)
+                Assert.AreEqual(40, plan.Freeze().RequiredBefore);
+            if (wave < 10)
+                Assert.IsTrue(used.Add(plan.Objective));
+            composer.Restore(plan.Freeze(), plan);
+        }
+        Assert.AreEqual(4, used.Count);
+    }
+
+    [Test]
+    public void ExpandedHistoryRejectsBrokenPlansBeforeMovingTheCursor()
+    {
+        using var hub = new DomainEventHub();
+        var random = new SeededRandom(17);
+        var composer = new ArenaComposer(ArenaDiskTests.Catalog(), random, hub);
+        var plan = new ArenaWavePlan();
+        for (int wave = 1; wave <= 6; wave++)
+            composer.TryNext(plan);
+        var saved = plan.Freeze();
+        random.Spawn.NextFloat();
+        var before = random.Capture();
+        void Reject(ArenaObjective[] cards = null, ulong[] signatures = null, ArenaArrival[] rows = null,
+            long required = 29, ArenaObjective? objective = null)
+        {
+            var broken = new ArenaPlan(6, objective ?? saved.Objective, saved.FloorId, saved.Terrain, 0,
+                saved.Random, rows ?? saved.Arrivals, cards ?? saved.Bag,
+                signatures ?? saved.Signatures, saved.RecentBosses, required);
+            Assert.Throws<ArgumentException>(() => composer.Restore(broken, plan));
+            Assert.AreEqual(before, random.Capture());
+            Assert.AreEqual(saved.Arrivals, plan.Freeze().Arrivals);
+        }
+        Reject(required: 28);
+        Reject(cards: new[] { ArenaObjective.Hazard, ArenaObjective.Horde, ArenaObjective.Hunt });
+        Reject(signatures: new[] { saved.Signatures[0], saved.Signatures[1] ^ 256ul });
+        Reject(objective: ArenaObjective.Hazard);
+        var arrivals = saved.Arrivals.ToArray();
+        var first = arrivals[0];
+        arrivals[0] = new ArenaArrival(1, 1, new ContentId("enemy.panther"), ArenaRole.Required,
+            first.Sector, true, 0, first.Price, first.Xp);
+        Reject(rows: arrivals);
+    }
+
+    [Test]
+    public void NextPlanWithRealCodecAndLocalReplacement()
+    {
+        var catalog = ArenaDiskTests.Catalog();
+        var type = typeof(LocalJsonSaveStore).Assembly.GetType("Soulvail.Game.Adapters.ArenaJson", true);
+        object codec = Activator.CreateInstance(type, catalog);
+        var encode = (Func<ArenaSnapshot, string>)type.GetMethod("Encode")
+            .CreateDelegate(typeof(Func<ArenaSnapshot, string>), codec);
+        var decode = (Func<string, ArenaSnapshot>)type.GetMethod("Decode")
+            .CreateDelegate(typeof(Func<string, ArenaSnapshot>), codec);
+        var directory = Environment.GetEnvironmentVariable("AR21_DIR");
+        using var report = directory == null ? null : new StreamWriter(Path.Combine(directory, "codec.csv"));
+        report?.WriteLine("revision,wave,bytes,encode,decode,write,init");
+        using var hub = new DomainEventHub();
+        var random = new SeededRandom(-505);
+        var composer = new ArenaComposer(catalog, random, hub);
+        var plan = new ArenaWavePlan();
+        string dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))).FullName;
+        try
+        {
+            var store = new LocalJsonSaveStore(dir, catalog);
+            for (int revision = 1; revision <= 120; revision++)
+            {
+                var sample = ArenaDiskTests.Snapshot(revision);
+                if (revision % 2 == 1)
+                    composer.TryNext(plan);
+                // Synthetic disk fixture with genuine resolved production plans.
+                var snapshot = new ArenaSnapshot(sample.Stamp, sample.HeroId, sample.Seed, sample.Phase, sample.Totals,
+                    plan.Freeze(), sample.Build, sample.RestSeconds);
+                long t = Stopwatch.GetTimestamp();
+                string json = encode(snapshot);
+                long enc = Stopwatch.GetTimestamp() - t;
+                t = Stopwatch.GetTimestamp();
+                var decoded = decode(json);
+                long dec = Stopwatch.GetTimestamp() - t;
+                Assert.IsTrue(snapshot.Matches(decoded));
+                t = Stopwatch.GetTimestamp();
+                ArenaDiskTests.Save(store, snapshot);
+                long write = Stopwatch.GetTimestamp() - t;
+                var loaded = store.LoadArena().Result.Value;
+                Assert.IsTrue(snapshot.Matches(loaded));
+                t = Stopwatch.GetTimestamp();
+                composer = new ArenaComposer(catalog, random, hub);
+                long init = Stopwatch.GetTimestamp() - t;
+                composer.Restore(loaded.Plan, plan);
+                long bytes = new FileInfo(Path.Combine(dir, "arena.json")).Length;
+                report?.WriteLine($"{revision},{plan.Wave},{bytes},{enc},{dec},{write},{init}");
+            }
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Test]
+    public void LastRepresentableBossAndTwoSuccessors()
+    {
+        using var hub = new DomainEventHub();
+        var composer = new ArenaComposer(ArenaDiskTests.Catalog(), new SeededRandom(42), hub);
+        var plan = new ArenaWavePlan();
+        for (int i = 0; i < 10; i++)
+            composer.TryNext(plan);
+        var boss = plan.Freeze();
+        const int boundary = int.MaxValue - 2;
+        var arithmetic = new ArenaPlan(boundary, boss.Objective, boss.FloorId, boss.Terrain, 0,
+            boss.Random, boss.Arrivals, boss.Bag, boss.Signatures, boss.RecentBosses, 20L * boundary);
+        composer.Restore(arithmetic, plan);
+        for (int i = 1; i <= 2; i++)
+        {
+            Assert.IsTrue(composer.TryNext(plan));
+            Assert.AreEqual(boundary + i, plan.Wave);
+            Assert.AreEqual(202, plan.Budget);
+            composer.Restore(plan.Freeze(), plan);
+        }
+        Assert.IsFalse(composer.TryNext(plan));
+        Assert.AreEqual(int.MaxValue, plan.Wave);
+    }
+
+    [TestCase(26, 172)]
+    [TestCase(49, 196)]
+    [TestCase(51, 202)]
+    [TestCase(int.MaxValue, 202)]
+    public void Plateau(int wave, int price)
+    {
+        Assert.AreEqual(price, ArenaRules.Budget(wave));
+        Assert.AreEqual(18, ArenaRules.Capacity(wave));
+        Assert.AreEqual(1.5f, ArenaRules.Hp(wave, true));
+        Assert.AreEqual(1.2f, ArenaRules.Damage(wave));
+    }
+}

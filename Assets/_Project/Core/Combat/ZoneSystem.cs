@@ -619,6 +619,13 @@ public sealed class ZoneSystem
         }
     }
 
+    internal void RetireAttacks()
+    {
+        for (int i = _count - 1; i >= 0; i--)
+            if (_sides[i] == ZoneSide.BurnsEnemies)
+                Retire(i);
+    }
+
     /// <summary>Drops the zone at <paramref name="index"/> and says so.</summary>
     /// <remarks>
     /// Shifted rather than swapped with the last entry, for <see cref="TimedEffects"/>'s reason: the

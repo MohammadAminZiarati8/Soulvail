@@ -97,6 +97,7 @@ public sealed class CombatBlackboard
 
     /// <summary>Living marked enemies within the player's weapon range.</summary>
     public int MarkedEnemies;
+    internal bool IsResting;
     public float LowestPetHpFraction = 1f;
 
     /// <summary>
@@ -247,6 +248,7 @@ public sealed class CombatBlackboard
         Veilrot = 0f;
         MinionCount = 0;
         IncomingProjectiles = 0;
+        IsResting = false;
         PlayerPosition = Vector3.Zero;
     }
 }

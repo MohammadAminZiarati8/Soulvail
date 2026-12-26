@@ -52,6 +52,7 @@ public sealed class TelegraphRings : IDisposable
 
     private readonly TelegraphRingView[] _reserved = new TelegraphRingView[Core.Save.ArenaPlan.MaxArrivals];
     private readonly IDisposable _reservation;
+    private readonly IDisposable _retired;
     private int _reservedCount;
     private readonly IDisposable _telegraphedSubscription;
     private readonly IDisposable _explodedSubscription;
@@ -103,6 +104,7 @@ public sealed class TelegraphRings : IDisposable
 
         _live = new List<TelegraphRingView>(prewarm);
 
+        _retired = hub.Subscribe<ArenaWorldRetired>(_ => ReleaseWorld());
         _reservation = hub.Subscribe<ArenaWarning>(OnReservation);
         _telegraphedSubscription = hub.Subscribe<SpawnTelegraphed>(OnTelegraphed);
         _explodedSubscription = hub.Subscribe<EnemyExploded>(OnExploded);
@@ -185,6 +187,7 @@ public sealed class TelegraphRings : IDisposable
 
         _disposed = true;
 
+        _retired.Dispose();
         _reservation.Dispose();
         Array.Clear(_reserved, 0, _reserved.Length);
         _reservedCount = 0;
@@ -196,6 +199,19 @@ public sealed class TelegraphRings : IDisposable
         _pool.Dispose();
 
         _live.Clear();
+    }
+
+    private void ReleaseWorld()
+    {
+        foreach (var ring in _live)
+            if (ring != null)
+                _pool.Release(ring);
+        _live.Clear();
+        foreach (var ring in _reserved)
+            if (ring != null)
+                _pool.Release(ring);
+        Array.Clear(_reserved, 0, _reserved.Length);
+        _reservedCount = 0;
     }
 
     private void OnReservation(ArenaWarning warning)

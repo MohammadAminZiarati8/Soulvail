@@ -141,6 +141,7 @@ public sealed class BossViews : IDisposable
     private readonly IDisposable _podDeathSubscription;
     private readonly IDisposable _podDespawnSubscription;
     private readonly IDisposable _podArrivalSubscription;
+    private readonly IDisposable _retired;
 
     private readonly Transform _parent;
 
@@ -318,6 +319,7 @@ public sealed class BossViews : IDisposable
         _podHatchedSubscription = hub.Subscribe<PodHatched>(evt => RetirePod(evt.Id));
         _podDeathSubscription = hub.Subscribe<EnemyDied>(evt => RetireBoss(evt.Id));
         _podDespawnSubscription = hub.Subscribe<EnemyDespawned>(evt => RetireBoss(evt.Id));
+        _retired = hub.Subscribe<ArenaWorldRetired>(_ => ReleaseWorld());
         _podArrivalSubscription = hub.Subscribe<StageArrived>(_ => ClearBossLeftovers());
     }
 
@@ -443,6 +445,7 @@ public sealed class BossViews : IDisposable
         _podHatchedSubscription.Dispose();
         _podDeathSubscription.Dispose();
         _podDespawnSubscription.Dispose();
+        _retired.Dispose();
         _podArrivalSubscription.Dispose();
         ClearPods();
         _podPool?.Dispose();
@@ -746,6 +749,35 @@ public sealed class BossViews : IDisposable
     {
         RetireBossPods(bossId);
         RetireSpray(bossId);
+    }
+
+    private void ReleaseWorld()
+    {
+        ClearBossLeftovers();
+        foreach (var view in _shockwaves.Values)
+            _shockwavePool.Release(view);
+        _shockwaves.Clear();
+        _lastRadius.Clear();
+        foreach (var view in _fissures.Values)
+            _fissurePool.Release(view);
+        _fissures.Clear();
+        foreach (var view in _beats.Values)
+            _beatPool.Release(view);
+        _beats.Clear();
+        foreach (var view in _bursts)
+            _burstPool.Release(view);
+        _bursts.Clear();
+        foreach (var view in _tongues)
+            _tonguePool.Release(view);
+        _tongues.Clear();
+        foreach (var view in _dust)
+            _dustPool.Release(view);
+        _dust.Clear();
+        _orphans.Clear();
+        foreach (var id in _lanes.Keys)
+            _orphans.Add(id);
+        foreach (var id in _orphans)
+            RetireLane(id);
     }
 
     private void ClearBossLeftovers()

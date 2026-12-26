@@ -143,6 +143,15 @@ namespace Soulvail.Game.Views
                     _bursts.Emit(Kind.Break, Feet + Vector3.up * 0.91f, Now, 1.4f);
             }));
             _subscriptions.Add(hub.Subscribe<WindBarrierExpired>(_ => _barrier.Clear()));
+            _subscriptions.Add(hub.Subscribe<ArenaWorldRetired>(_ =>
+            {
+                _meeting = float.NegativeInfinity;
+                _charging = default;
+                _cuts.Clear();
+                _bursts.Clear();
+                _contacts.Clear();
+                _mesh.Clear();
+            }));
             _subscriptions.Add(hub.Subscribe<StageCleared>(_ => ResetEffects()));
             _subscriptions.Add(hub.Subscribe<StageTransitionStarted>(_ => ResetEffects()));
             _subscriptions.Add(hub.Subscribe<StageArrived>(_ => ResetEffects()));

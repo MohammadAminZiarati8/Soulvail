@@ -24,7 +24,7 @@ public sealed class Whirlwind : IEffect
     public float DamageOfWeapon { get; }
 }
 
-public sealed class WhirlwindHandler : IEffectHandler<Whirlwind>
+public sealed class WhirlwindHandler : IEffectHandler<Whirlwind>, IEffectCastGuard<Whirlwind>
 {
     private const int MaxRings = 3;
 
@@ -50,6 +50,8 @@ public sealed class WhirlwindHandler : IEffectHandler<Whirlwind>
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _events = events ?? throw new ArgumentNullException(nameof(events));
     }
+
+    public bool CanCast(Whirlwind effect) => !_combat.Blackboard.IsResting;
 
     public void Apply(Whirlwind effect, object source)
     {

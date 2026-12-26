@@ -601,9 +601,14 @@ public sealed class ProjectileSystem
     /// </remarks>
     public void Clear()
     {
+        RetireWave();
+        _nextId = FirstId;
+    }
+
+    internal void RetireWave()
+    {
         _binds?.Clear();
         _count = 0;
-        _nextId = FirstId;
     }
 
     /// <summary>Ends only ricochets at a stage boundary, retiring their views as misses.</summary>

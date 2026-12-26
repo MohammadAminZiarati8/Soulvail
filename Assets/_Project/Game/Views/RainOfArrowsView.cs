@@ -34,6 +34,7 @@ namespace Soulvail.Game.Views
         private IDisposable _cast;
         private IDisposable _boundary;
         private IDisposable _arrived;
+        private IDisposable _retired;
         private IDisposable _ended;
         private float _clock;
         private float _elapsed;
@@ -57,6 +58,7 @@ namespace Soulvail.Game.Views
             _clock = session?.State?.Time ?? 0f;
             _cast = hub.Subscribe<RainOfArrowsCast>(OnCast);
             _boundary = hub.Subscribe<StageTransitionStarted>(_ => Clear());
+            _retired = hub.Subscribe<ArenaWorldRetired>(_ => Clear());
             _arrived = hub.Subscribe<StageArrived>(_ => Clear());
             _ended = hub.Subscribe<RunEnded>(_ => Clear());
         }
@@ -301,6 +303,7 @@ namespace Soulvail.Game.Views
         {
             _cast?.Dispose();
             _boundary?.Dispose();
+            _retired?.Dispose();
             _arrived?.Dispose();
             _ended?.Dispose();
             _cast = null;

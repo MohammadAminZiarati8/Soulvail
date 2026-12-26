@@ -96,6 +96,7 @@ public sealed class PetGlobView : ILateTickable, IDisposable
             hub.Subscribe<PetSpat>(OnSpat),
             hub.Subscribe<GlobLanded>(OnLanded),
             hub.Subscribe<StageTransitionStarted>(_ => Clear()),
+            hub.Subscribe<ArenaWorldRetired>(_ => Clear()),
             hub.Subscribe<StageArrived>(_ => Clear()),
             hub.Subscribe<RunEnded>(_ => Clear()),
         };

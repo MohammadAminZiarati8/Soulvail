@@ -1,5 +1,6 @@
 using System;
 using Soulvail.Core.Ai;
+using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
 using Soulvail.Core.Director;
 using Soulvail.Core.Events;
@@ -7,6 +8,8 @@ using Soulvail.Core.Ports;
 using Soulvail.Core.Save;
 
 namespace Soulvail.Core.Run;
+
+public enum ArenaRunPhase { Prepared, Combat, Recovery, Rest, Stopped }
 
 /// <summary>One floor, one live plan. Only the session advances this director.</summary>
 internal sealed class ArenaFlow : IDisposable
@@ -16,10 +19,14 @@ internal sealed class ArenaFlow : IDisposable
     private readonly EnemySystem _enemies;
     private readonly IDomainEvents _events;
     private readonly ArenaScore _score;
-    private bool _begin = true;
-    private bool _cleared;
+    private readonly CombatBlackboard _board;
+    private readonly Stat _restDuration = new(ArenaRules.OrdinaryRestSeconds);
+    private double _restLeft;
+    private double _combatSeconds;
+    private bool _begin;
 
-    internal ArenaFlow(ContentCatalog catalog, IRandom random, IDomainEvents events, EnemySystem enemies)
+    internal ArenaFlow(ContentCatalog catalog, IRandom random, IDomainEvents events, EnemySystem enemies,
+        CombatBlackboard board)
     {
         if (enemies.Registry.Capacity < 8)
             throw new ArgumentException("Arena requires room for the opening population.");
@@ -27,6 +34,7 @@ internal sealed class ArenaFlow : IDisposable
         _spawns = new ArenaSpawns(enemies, events);
         _events = events;
         _enemies = enemies;
+        _board = board;
         enemies.PrepareArena();
         _score = new ArenaScore(Plan);
         _composer.TryNext(Plan);
@@ -36,28 +44,35 @@ internal sealed class ArenaFlow : IDisposable
     internal ArenaTotals Totals => _score.Totals;
     internal int Warnings => _spawns.Pending;
     internal int Released => _spawns.Released;
-    internal bool Stopped { get; private set; }
+    internal ArenaRunPhase Phase { get; private set; }
+    internal bool Stopped => Phase == ArenaRunPhase.Stopped;
+    internal float RestRemaining => (float)_restLeft;
+    internal float CombatSeconds => (float)_combatSeconds;
     internal int Remaining { get; private set; }
-    internal bool BossReserved => _cleared && _composer.BossReserved;
+    internal bool BossReserved { get; private set; }
     internal int EnemyId(int ordinal) => _spawns.EnemyId(ordinal);
 
-    // One frame boundary between encounters. No preview, rest clock or durable write.
+    private void Admit()
+    {
+        _enemies.ResetArrivals();
+        _score.Admit();
+        _board.IsResting = false;
+        Phase = ArenaRunPhase.Combat;
+        Remaining = Plan.Count;
+        _begin = true;
+        _events.Publish(new ArenaWaveStarted(Plan.Wave, Plan.Count, Plan.Cost));
+    }
+
     internal void EnterFrame(WorldSnapshot world)
     {
-        if (_cleared)
-        {
-            _composer.TryNext(Plan);
-            _cleared = false;
-            _begin = true;
-        }
-        if (_begin)
-        {
-            _enemies.ResetArrivals();
-            _score.Admit();
-            Remaining = Plan.Count;
-            _events.Publish(new ArenaWaveStarted(Plan.Wave, Plan.Count, Plan.Cost));
-        }
+        if (Phase == ArenaRunPhase.Prepared)
+            Admit();
+        if (Stopped)
+            return;
         _score.Advance(world.Dt, false);
+        if (Phase == ArenaRunPhase.Rest)
+            return;
+        _combatSeconds += world.Dt;
 
         // A missing physical body cannot keep attacking from its last known pose.
         // Leave genuine deaths available for this frame's drain, including cone hits
@@ -80,6 +95,8 @@ internal sealed class ArenaFlow : IDisposable
 
     internal void Resolve(ReadOnlySpan<EnemyDeath> deaths)
     {
+        if (Phase != ArenaRunPhase.Combat)
+            return;
         _score.AddEffectiveDamage(_enemies.DrainFriendlyDamage());
         _spawns.BindBrood();
         foreach (ref readonly var death in deaths)
@@ -94,23 +111,63 @@ internal sealed class ArenaFlow : IDisposable
         }
     }
 
+    // Only the living post-drain path can retire a wave. The director slot
+    // belongs to recovery for this entire tick, even if a preview is ready.
+    internal bool BeginRecovery()
+    {
+        if (Phase != ArenaRunPhase.Combat || Remaining != 0)
+            return false;
+        _board.IsResting = true;
+        Phase = ArenaRunPhase.Recovery;
+        _spawns.Cancel();
+        return true;
+    }
+
     internal void Direct(WorldSnapshot world)
     {
-        // Remaining starts at the whole plan, including groups not yet eligible.
-        // A clear consumes this director slot. Nothing can reinforce behind it.
-        if (Remaining == 0)
+        if (Stopped)
+            return;
+        if (Phase == ArenaRunPhase.Recovery)
         {
             _score.Complete();
-            _cleared = true;
-            _spawns.Cancel();
-            for (int i = _enemies.Registry.AliveCount - 1; i >= 0; i--)
-            {
-                var agent = _enemies.Registry.Alive[i];
-                if (agent.IsSummon)
-                    _enemies.Despawn(agent.Id);
-            }
             _events.Publish(new ArenaWaveCleared(Plan.Wave));
+            if (Stopped)
+                return;
+            BossReserved = _composer.BossReserved;
+            if (BossReserved)
+                return;
+
+            _composer.TryNext(Plan);
+            _restLeft = _restDuration.Value;
+            Phase = ArenaRunPhase.Rest;
+            _events.Publish(new ArenaRestStarted(Plan.Wave, RestRemaining));
+            if (!Stopped && world.SpawnPoints?.Count == 12)
+            {
+                int seen = 0;
+                foreach (var arrival in Plan.Arrivals)
+                {
+                    if (Stopped)
+                        return;
+                    int sector = (int)arrival.Sector;
+                    if ((seen & (1 << sector)) != 0)
+                        continue;
+                    seen |= 1 << sector;
+                    _events.Publish(new ArenaSectorPreview(world.SpawnPoints[sector * 3 + 1]));
+                }
+            }
             return;
+        }
+        if (Phase == ArenaRunPhase.Rest)
+        {
+            // Sum float snapshots in double. Allow a single float rounding
+            // error at the deadline. Never run a second combat step for excess dt.
+            _restLeft -= world.Dt;
+            if (_restLeft > 1e-7)
+                return;
+            _restLeft = 0;
+            Admit();
+            if (Stopped)
+                return;
         }
 
         if (_begin)
@@ -132,7 +189,8 @@ internal sealed class ArenaFlow : IDisposable
 
     public void Dispose()
     {
-        Stopped = true;
+        Phase = ArenaRunPhase.Stopped;
+        _restLeft = 0;
         _spawns.Dispose();
     }
 }

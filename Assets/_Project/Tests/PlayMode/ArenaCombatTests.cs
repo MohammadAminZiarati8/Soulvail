@@ -117,16 +117,19 @@ public sealed class ArenaCombatTests
         hub.Subscribe<EnemySpawned>(_ => _spawns++);
         hub.Subscribe<EnemyDied>(_ => _kills++);
         hub.Subscribe<EnemyDamaged>(e => _damage += e.Amount);
+        hub.Subscribe<ArenaRestStarted>(e => Debug.Log($"AR13 {State.CharacterId} rest={e.PreviewWave} " +
+            $"seconds={e.Seconds} elapsed={State.ArenaTotals.Elapsed:F3} combat={State.ArenaCombatSeconds:F3} " +
+            $"HP={State.PlayerHp:F1} flow={State.FlowPoints}/{State.TranceRemaining} volley={State.VolleyShotsTowardNext}"));
         hub.Subscribe<ArenaWaveStarted>(e =>
         {
             _peak = 0;
             _starts++;
-            Debug.Log($"AR12 {State.CharacterId} wave={e.Wave} {State.ArenaObjective} start={State.Time:F3}");
+            Debug.Log($"AR13 {State.CharacterId} wave={e.Wave} {State.ArenaObjective} start={State.Time:F3}");
         });
         hub.Subscribe<ArenaWaveCleared>(e =>
         {
             _clears++;
-            Debug.Log($"AR12 {State.CharacterId} clear={e.Wave} time={State.Time:F3} peak={_peak} " +
+            Debug.Log($"AR13 {State.CharacterId} clear={e.Wave} time={State.Time:F3} peak={_peak} " +
                 $"arrivals={_spawns} deaths={_kills} damage={_damage:F4} warnings={_warnings} HP={State.PlayerHp:F1}");
         });
     }
@@ -210,6 +213,10 @@ public sealed class ArenaCombatTests
         yield return WaitFor(() => State.MovementSkillCooldownFraction > 0, "movement ability");
 
         bool fight = false, change = false, mixed = false, sampled = false;
+        bool admitted = false;
+        int rests = 0;
+        int retirements = 0;
+        hub.Subscribe<ArenaWorldRetired>(_ => retirements++);
         int previous = 0;
         float nextTap = 0;
         var catalog = Root().Resolve<ContentCatalog>();
@@ -226,7 +233,7 @@ public sealed class ArenaCombatTests
             _peak = Math.Max(_peak, active.count);
             if (!sampled && State.Time >= 6)
             {
-                Debug.Log($"AR12 {hero} normal t={State.Time:F3} living={active.count} pos={player.Position} " +
+                Debug.Log($"AR13 {hero} normal t={State.Time:F3} living={active.count} pos={player.Position} " +
                     $"attacks={attacks} tells={tells} damage={_damage:F2} hurt={hurt:F2}");
                 sampled = true;
                 Time.captureDeltaTime = .05f;
@@ -236,10 +243,25 @@ public sealed class ArenaCombatTests
                 Capture(camera, hero + "-fight");
                 fight = true;
             }
+            if (State.ArenaPhase == ArenaRunPhase.Rest && rests < State.ArenaWave)
+            {
+                rests++;
+                Assert.AreEqual(rests, retirements);
+                Assert.AreEqual(rests + 1, State.ArenaPreviewWave);
+                Assert.AreEqual(0, _marks.Count);
+                AssertClean(combat);
+                if (rests == 1)
+                    Capture(camera, hero + "-rest");
+            }
             if (!change && State.ArenaWave == 2 && State.ArenaWarnings > 0)
             {
                 Capture(camera, hero + "-transition");
                 change = true;
+            }
+            if (!admitted && State.ArenaWave == 2 && active.count > 0 && combat.Targeter.CurrentTargetId > 5)
+            {
+                Capture(camera, hero + "-admitted");
+                admitted = true;
             }
             if (!mixed && State.ArenaWave == 4 && active.count >= 3 &&
                 active.mixed && active.nearest.Blackboard.DistanceToPlayer < 5)
@@ -247,7 +269,7 @@ public sealed class ArenaCombatTests
                 Capture(camera, hero + "-mixed");
                 mixed = true;
             }
-            if (State.PlayerHpFraction < .35f)
+            if (State.ArenaPhase == ArenaRunPhase.Combat && State.PlayerHpFraction < .35f)
                 assist += combat.Health.Heal(State.PlayerMaxHp * .5f);
             if (State.SkillPoints > 0 && State.ManualSlotCount == 0 && tier <= branch.TierCount)
             {
@@ -259,7 +281,7 @@ public sealed class ArenaCombatTests
                     if (State.OwnedActiveCount > 0 || State.VolleyEvery > 0)
                     {
                         _session.SetAutoCast(id, false);
-                        Debug.Log($"AR12 {hero} manual {id}");
+                        Debug.Log($"AR13 {hero} manual {id}");
                     }
                 }
             }
@@ -282,15 +304,18 @@ public sealed class ArenaCombatTests
             if ((int)State.Time / 30 > previous)
             {
                 previous++;
-                Debug.Log($"AR12 {hero} t={State.Time} wave={State.ArenaWave} left={State.EnemiesLeft} " +
+                Debug.Log($"AR13 {hero} t={State.Time} wave={State.ArenaWave} left={State.EnemiesLeft} " +
                     $"position={player.Position} deaths={_kills} attacks={attacks} active={active.count}");
             }
             yield return null;
         }
         var t = State.ArenaTotals;
-        Debug.Log($"AR12 {hero} end={State.Time:F3} reached={t.Reached} cleared={t.Cleared} kills={t.Kills} " +
+        Debug.Log($"AR13 {hero} end={State.Time:F3} reached={t.Reached} cleared={t.Cleared} kills={t.Kills} " +
             $"damage={t.Damage:F4} hurt={hurt:F2} healAssist={assist:F2} attacks={attacks} arrows={arrows} " +
             $"axe={outbound}/{back} bites={bites} flow={flow} manual={manual} tells={tells}");
+        Assert.IsTrue(admitted);
+        Assert.AreEqual((3, 4), (rests, retirements));
+        Assert.AreEqual(7.5f, t.Elapsed - State.ArenaCombatSeconds, .001f);
         Assert.AreEqual((1, 4, 4, 28, 28, 1, 0), (_floors, _starts, _clears, _spawns, _kills, _ends, _legacy));
         Assert.IsTrue(State.ArenaBossReserved);
         Assert.AreEqual((4, 4, 28L, 20L), (t.Reached, t.Cleared, t.Kills, t.BaseDue));
@@ -308,6 +333,229 @@ public sealed class ArenaCombatTests
         Assert.AreEqual(profile, Bytes(LocalJsonSaveStore.ProfileFileName));
         Assert.AreEqual(stage, Bytes(LocalJsonSaveStore.RunFileName));
         Assert.IsFalse(File.Exists(Path.Combine(Application.persistentDataPath, LocalJsonSaveStore.ArenaFileName)));
+    }
+
+    private void AssertClean(PlayerCombat combat)
+    {
+        Assert.AreEqual((0, 0, 0, 0), (_scope.Resolve<EnemyViews>().Count,
+            _scope.Resolve<ProjectileViews>().Count, _scope.Resolve<ProjectileViews>().ImpactCount,
+            _scope.Resolve<TelegraphRings>().Count));
+        Assert.AreEqual((-1, -1), (combat.Targeter.CurrentTargetId, combat.Targeter.FocusedTargetId));
+        Assert.IsTrue(State.InFlightAxes.IsEmpty && State.InFlightCrescents.IsEmpty && State.InFlightGlobs.IsEmpty);
+        Assert.AreEqual(0, State.ArenaWarnings);
+        var reader = new AxeMasterCampaignDriver();
+        if (combat.Crescents != null)
+        {
+            var pool = reader.InScene<CrescentWaveViews>();
+            var meshes = reader.Read<CrescentWaveViews, MeshFilter[]>(pool, "_pool");
+            Assert.IsFalse(meshes.Any(mesh => mesh.gameObject.activeSelf));
+        }
+        foreach (var root in SceneManager.GetActiveScene().GetRootGameObjects())
+            foreach (var axe in root.GetComponentsInChildren<AxeView>(true))
+                Assert.That(axe.Id == 0 && !axe.gameObject.activeSelf);
+    }
+
+    [UnityTest, Timeout(240000)]
+    public IEnumerator MovingRestsAndHome([ValueSource(nameof(Heroes))] string hero)
+    {
+        yield return Launch(hero);
+        var stage = Bytes(LocalJsonSaveStore.RunFileName);
+        var profile = Bytes(LocalJsonSaveStore.ProfileFileName);
+        var driver = new AxeMasterCampaignDriver();
+        var pause = driver.InScene<PausePresenter>();
+        var skills = driver.InScene<SkillsPresenter>();
+        var tree = driver.InScene<TreeViewPresenter>();
+        var gate = _scope.Resolve<RunPause>();
+        var scene = LifetimeScope.Find<RunScope>();
+        var player = _scope.Resolve<PlayerView>();
+        var floor = _scope.Resolve<ArenaPool>().Active;
+        var camera = Camera.main;
+        camera.aspect = 16f / 9;
+        var combat = driver.Read<RunState, PlayerCombat>(State, "Combat", true);
+        var enemies = driver.Read<RunState, EnemySystem>(State, "Enemies", true);
+        var shots = driver.Read<RunState, ProjectileSystem>(State, "Projectiles", true);
+        var hub = _scope.Resolve<DomainEventHub>();
+        var pet = hero == "beastmaster" ? _scope.Resolve<PetViews>().Active.Single() : null;
+        int retired = 0, shades = 0, catches = 0;
+        hub.Subscribe<AxeCaught>(_ => catches++);
+        hub.Subscribe<ArenaWorldRetired>(_ => retired++);
+        hub.Subscribe<ShadeLoosed>(_ => shades++);
+        int subscriptions = hub.SubscriberCount<ArenaWorldRetired>();
+        var echo = driver.Read<RunSession, ShadeSystem>(_session, "_shades");
+
+        var views = _scope.Resolve<ProjectileViews>();
+        int poolSize = 0;
+        int retiredShot = 0;
+        for (int wave = 1; wave <= 3; wave++)
+        {
+            // Normal speed on the first boundary. Later groups still wait for
+            // production placement, telegraphs and stagger before the assisted clear.
+            if (wave > 1)
+                Time.captureDeltaTime = .05f;
+            Move(Vector2.zero);
+            float limit = State.Time + 25;
+            while (State.Time < limit && State.ArenaReleased < State.ArenaArrivals.Length)
+            {
+                if (wave > 1)
+                    FinishBodies(enemies, combat);
+                yield return null;
+            }
+            Assert.AreEqual(State.ArenaArrivals.Length, State.ArenaReleased);
+            var held = player.Position.x > 0 ? Vector2.left : Vector2.right;
+            Move(held);
+            yield return null;
+            yield return null;
+            if (wave == 1 && hero == "ranger")
+            {
+                echo.Spawn(ShadeKind.Image, State.PlayerPosition + System.Numerics.Vector3.UnitX,
+                    State.Time, 9f, .5f);
+                yield return null;
+            }
+            if (wave == 1 && hero == "beastmaster")
+            {
+                var axes = driver.Read<PlayerCombat, AxeSystem>(combat, "Axes", true);
+                if (State.InFlightAxes.IsEmpty)
+                    Assert.IsTrue(axes.TryThrow(State.PlayerPosition,
+                        State.PlayerPosition + System.Numerics.Vector3.UnitZ, 1, State.Time));
+                yield return WaitFor(() => !State.InFlightAxes.IsEmpty && State.InFlightAxes[0].Pass == AxePass.Back,
+                    "return before cleanup");
+            }
+            int caught = catches;
+            // A long-lived hostile shot must vanish before the next body can rent a view.
+            var id = shots.Fire(new Projectile(new ContentId("enemy.pitcher"), 1,
+                State.PlayerPosition + System.Numerics.Vector3.UnitZ * 5, State.PlayerPosition,
+                1f, .3f, 90, ShotSide.AtPlayer), State.Time);
+            Assert.Greater(views.Count, 0);
+            if (retiredShot != 0)
+            {
+                int live = views.Count;
+                Assert.Greater(id, retiredShot);
+                hub.Publish(new ProjectileImpacted(retiredShot, default, true));
+                Assert.AreEqual(live, views.Count);
+            }
+            retiredShot = id;
+            if (wave == 1)
+                Capture(camera, hero + "-incoming");
+            var before = player.Position;
+            FinishBodies(enemies, combat);
+            yield return WaitFor(() => State.ArenaPhase == ArenaRunPhase.Rest, "living clear");
+            Assert.AreEqual(wave, retired);
+            Assert.AreEqual(wave, _clears);
+            Assert.Greater((player.Position.x - before.x) * held.x, 0);
+            AssertClean(combat);
+            Assert.AreEqual(caught, catches);
+            if (wave == 1)
+                poolSize = views.PooledCount;
+            else
+                Assert.AreEqual(poolSize, views.PooledCount);
+            if (wave == 3)
+                break;
+
+            var saved = (State.Time, State.ArenaTotals, State.ArenaRestRemaining, player.Position,
+                State.MovementSkillCooldownFraction, State.PlayerHp);
+            pause.Open();
+            pause.OpenSkills();
+            Assert.IsTrue(skills.IsOpen);
+            pause.OpenTree();
+            Assert.IsFalse(tree.IsOpen);
+            Assert.Throws<InvalidOperationException>(() => gate.Pause(PauseReason.Tree));
+            yield return null;
+            skills.Close();
+            pause.Close();
+            tree.Open();
+            Assert.IsTrue(tree.IsOpen);
+            Assert.AreEqual(PauseReason.Tree, gate.Holder);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(saved, (State.Time, State.ArenaTotals, State.ArenaRestRemaining, player.Position,
+                State.MovementSkillCooldownFraction, State.PlayerHp));
+            tree.Close();
+            yield return WaitFor(() => State.ArenaRestRemaining < 1.7f, "rest movement");
+            Assert.Greater((player.Position.x - saved.Position.x) * held.x, 0);
+            if (wave == 1)
+            {
+                Assert.Greater(_scope.Resolve<ThreatArrows>().Count, 0);
+                Capture(camera, hero + "-moving");
+            }
+            if (pet != null)
+                Assert.AreSame(pet, _scope.Resolve<PetViews>().Active.Single());
+            if (hero == "ranger" && wave == 1)
+                Assert.AreEqual(1, echo.Standing.Length);
+            yield return WaitFor(() => State.ArenaRestRemaining <= .09f, "near expiry");
+            Assert.AreEqual(wave, State.ArenaWave);
+            var frozen = (State.Time, State.ArenaRestRemaining, player.Position);
+            scene.SendMessage("OnApplicationPause", true);
+            yield return null;
+            yield return null;
+            scene.SendMessage("OnApplicationPause", false);
+            yield return null;
+            Assert.AreEqual(frozen, (State.Time, State.ArenaRestRemaining, player.Position));
+            yield return WaitFor(() => State.ArenaWave == wave + 1, "automatic admission");
+            Assert.Greater((player.Position.x - frozen.Position.x) * held.x, 0);
+            Assert.AreEqual(wave + 1, _starts);
+            Assert.AreEqual(0, State.ArenaReleased);
+            Assert.Greater(State.ArenaWarnings, 0);
+            Assert.AreSame(floor, _scope.Resolve<ArenaPool>().Active);
+            Assert.AreSame(camera, Camera.main);
+            Assert.AreEqual(subscriptions, hub.SubscriberCount<ArenaWorldRetired>());
+            var t = State.ArenaTotals;
+            Assert.AreEqual((saved.ArenaTotals.Kills, saved.ArenaTotals.Damage, saved.PlayerHp),
+                (t.Kills, t.Damage, State.PlayerHp));
+            Assert.That(t.Elapsed - saved.ArenaTotals.Elapsed, Is.InRange(2.4998f, 2.5501f));
+            gate.Pause(PauseReason.Menu);
+            yield return null;
+            Assert.AreEqual(t, State.ArenaTotals);
+            gate.Resume(PauseReason.Menu);
+            Assert.AreEqual(0, views.Count);
+            Debug.Log($"AR13 moving {hero} wave={wave} elapsed={t.Elapsed:F4} dt={t.Elapsed - saved.ArenaTotals.Elapsed:F4} " +
+                $"x={before.x:F2}/{saved.Position.x:F2}/{player.Position.x:F2} hp={State.PlayerHp} kills={t.Kills} subs={subscriptions}");
+        }
+        Debug.Log($"AR13 {hero} forced retired={retired} shadeShots={shades} pool={poolSize} catches={catches}");
+        Move(Vector2.zero);
+        pause.Open();
+        driver.Read<PausePresenter, UnityEngine.UI.Button>(pause, "_quit").onClick.Invoke();
+        yield return WaitFor(MenuReady, "Home during rest");
+        Assert.IsFalse(_session.IsRunning);
+        Assert.AreEqual((1, 0, 1, 3), (_floors, _legacy, _ends, retired));
+        Assert.AreEqual(0, hub.SubscriberCount<ArenaWorldRetired>());
+        Assert.AreEqual(stage, Bytes(LocalJsonSaveStore.RunFileName));
+        Assert.AreEqual(profile, Bytes(LocalJsonSaveStore.ProfileFileName));
+        Assert.IsFalse(File.Exists(Path.Combine(Application.persistentDataPath, LocalJsonSaveStore.ArenaFileName)));
+    }
+
+    private void FinishBodies(EnemySystem enemies, PlayerCombat combat)
+    {
+        foreach (var a in enemies.Registry.Alive)
+            if (a.IsAlive)
+                enemies.ApplyDamage(a.Id, 10000, State.Time, combat);
+    }
+
+    [UnityTest]
+    public IEnumerator UnloadRequestedInsideRecovery()
+    {
+        yield return Launch("ranger");
+        Time.captureDeltaTime = .05f;
+        var stage = Bytes(LocalJsonSaveStore.RunFileName);
+        var profile = Bytes(LocalJsonSaveStore.ProfileFileName);
+        var driver = new AxeMasterCampaignDriver();
+        var pool = _scope.Resolve<ArenaPool>();
+        var combat = driver.Read<RunState, PlayerCombat>(State, "Combat", true);
+        var enemies = driver.Read<RunState, EnemySystem>(State, "Enemies", true);
+        var hub = _scope.Resolve<DomainEventHub>();
+        AsyncOperation load = null;
+        hub.Subscribe<ArenaWorldRetired>(_ =>
+        {
+            Assert.IsNull(load);
+            load = SceneManager.LoadSceneAsync(SceneLoader.Menu);
+        });
+        yield return WaitFor(() => State.ArenaReleased == 5, "last release");
+        FinishBodies(enemies, combat);
+        yield return WaitFor(MenuReady, "unload at retirement");
+        Assert.IsNotNull(load);
+        Assert.AreEqual((1, 1, 1, 0, 0), (_starts, _clears, _ends, _legacy, pool.Count));
+        Assert.AreEqual(0, hub.SubscriberCount<ArenaWorldRetired>());
+        Assert.AreEqual(profile, Bytes(LocalJsonSaveStore.ProfileFileName));
+        Assert.AreEqual(stage, Bytes(LocalJsonSaveStore.RunFileName));
     }
 
     [UnityTest]
@@ -337,7 +585,7 @@ public sealed class ArenaCombatTests
         yield return WaitFor(() => _marks.ContainsKey(marked.Key), "Hound forced replacement tell");
         var replacement = _marks[marked.Key];
         Assert.AreNotEqual(marked.Value, replacement);
-        Debug.Log($"AR12 Hound {marked.Key} {marked.Value} -> {replacement} time={State.Time:F3}");
+        Debug.Log($"AR13 Hound {marked.Key} {marked.Value} -> {replacement} time={State.Time:F3}");
         var direction = replacement.normalized;
         player.Teleport(replacement - direction * 7.5f);
         for (int i = 0; i < 10; i++)
@@ -401,7 +649,7 @@ public sealed class ArenaCombatTests
         for (int i = 0; i < 12; i++)
             yield return null;
         Capture(camera, "death");
-        Debug.Log($"AR12 death t={State.Time:F3} kills={end.Kills} damage={end.Damage} arrivals={_spawns}");
+        Debug.Log($"AR13 death t={State.Time:F3} kills={end.Kills} damage={end.Damage} arrivals={_spawns}");
         Assert.AreEqual(end, State.ArenaTotals);
         Assert.AreEqual(profile, Bytes(LocalJsonSaveStore.ProfileFileName));
         Assert.AreEqual(stage, Bytes(LocalJsonSaveStore.RunFileName));

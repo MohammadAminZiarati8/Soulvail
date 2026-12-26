@@ -22,6 +22,7 @@ public sealed class CrossfireView : ITickable, IDisposable
     private readonly IDisposable _fired;
     private readonly IDisposable _transition;
     private readonly IDisposable _arrived;
+    private readonly IDisposable _retired;
 
     public CrossfireView(DomainEventHub hub, Material material, Transform parent, int capacity)
     {
@@ -50,6 +51,7 @@ public sealed class CrossfireView : ITickable, IDisposable
         _root.SetActive(true);
         _fired = hub.Subscribe<ProjectileFired>(OnFired);
         _transition = hub.Subscribe<StageTransitionStarted>(_ => Clear());
+        _retired = hub.Subscribe<ArenaWorldRetired>(_ => Clear());
         _arrived = hub.Subscribe<StageArrived>(_ => Clear());
     }
 
@@ -105,6 +107,7 @@ public sealed class CrossfireView : ITickable, IDisposable
     {
         _fired.Dispose();
         _transition.Dispose();
+        _retired.Dispose();
         _arrived.Dispose();
 
         if (_root != null)

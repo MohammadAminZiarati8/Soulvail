@@ -1146,6 +1146,18 @@ public sealed class PetSystem
         SetQuarry(lead, target.Id);
     }
 
+    internal void RetireTargets()
+    {
+        _lastThrowTargetId = 0;
+        _spit.Clear();
+        CancelMaul();
+        // Let a committed leap finish physically, including Apex and Wild Swap.
+        // Its old victim can no longer receive a landing strike.
+        _leapTargetId = 0;
+        foreach (var pet in Pets)
+            SetQuarry(pet, 0);
+    }
+
     private void CancelMaul()
     {
         _maul = null;

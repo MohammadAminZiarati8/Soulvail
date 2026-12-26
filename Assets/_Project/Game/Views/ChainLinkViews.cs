@@ -40,6 +40,7 @@ public sealed class ChainLinkViews : IDisposable
     private readonly int[] _order;
     private readonly MaterialPropertyBlock _block = new MaterialPropertyBlock();
     private readonly IDisposable _litSubscription;
+    private readonly IDisposable _retired;
 
     private int _nextOrder;
     private bool _disposed;
@@ -93,6 +94,13 @@ public sealed class ChainLinkViews : IDisposable
 
         _holder.SetActive(true);
 
+        _retired = hub.Subscribe<ArenaWorldRetired>(_ =>
+        {
+            foreach (var line in _lines)
+                if (line != null)
+                    line.gameObject.SetActive(false);
+            ActiveCount = 0;
+        });
         _litSubscription = hub.Subscribe<EnemyChainLit>(OnChainLit);
     }
 
@@ -141,6 +149,7 @@ public sealed class ChainLinkViews : IDisposable
 
         _disposed = true;
 
+        _retired.Dispose();
         _litSubscription.Dispose();
 
         // Unity's ==: the scene may already have destroyed it on the way out.

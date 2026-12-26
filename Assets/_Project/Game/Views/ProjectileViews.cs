@@ -58,6 +58,7 @@ public sealed class ProjectileViews : IDisposable
     private readonly IDisposable _bindCastSubscription;
     private readonly IDisposable _bindBoundarySubscription;
     private readonly IDisposable _bindEndedSubscription;
+    private readonly IDisposable _retired;
     private int _lastPlayerShot;
     private readonly Dictionary<ProjectileView, TrailLook> _trailLooks = new();
     private PathLook _playerPathLook;
@@ -263,6 +264,7 @@ public sealed class ProjectileViews : IDisposable
         _bindCastSubscription = hub.Subscribe<SkillCast>(OnBindingCast);
         _bindBoundarySubscription = hub.Subscribe<StageTransitionStarted>(_ => ClearBoundaryEffects());
         _ricochetArrivedSubscription = hub.Subscribe<StageArrived>(_ => ClearRicochetSparks());
+        _retired = hub.Subscribe<ArenaWorldRetired>(_ => ReleaseWorld());
         _bindEndedSubscription = hub.Subscribe<RunEnded>(_ => ClearBoundaryEffects());
     }
 
@@ -427,22 +429,9 @@ public sealed class ProjectileViews : IDisposable
         _bindCastSubscription.Dispose();
         _bindBoundarySubscription.Dispose();
         _ricochetArrivedSubscription.Dispose();
+        _retired.Dispose();
         _bindEndedSubscription.Dispose();
-        ClearBindingArrows();
-
-        foreach (Rental rental in _byId.Values)
-        {
-            rental.Kind.Shots.Release(rental.View);
-        }
-
-        _byId.Clear();
-
-        foreach (LiveImpact live in _impacts)
-        {
-            live.Pool.Release(live.View);
-        }
-
-        _impacts.Clear();
+        ReleaseWorld();
 
         foreach (ShotKind kind in _kinds.Values)
         {
@@ -607,6 +596,21 @@ public sealed class ProjectileViews : IDisposable
         ImpactView impact = pool.Get();
         impact.Play(position, travel, viewer, id);
         _impacts.Add(new LiveImpact(impact, pool, ricochetSpark));
+    }
+
+    private void ReleaseWorld()
+    {
+        foreach (var entry in _byId)
+        {
+            RestoreBindingArrow(entry.Key);
+            var rental = entry.Value;
+            rental.Kind.Shots.Release(rental.View);
+        }
+        _lastPlayerShot = 0;
+        _byId.Clear();
+        foreach (var impact in _impacts)
+            impact.Pool.Release(impact.View);
+        _impacts.Clear();
     }
 
     private void ClearBoundaryEffects()

@@ -137,6 +137,9 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
     private readonly List<int> _alive = new List<int>(BootInstaller.SnapshotEnemyCapacity);
 
     private readonly Dictionary<int, Vector3> _warnings = new(8);
+    private readonly Vector3[] _sectors = new Vector3[4];
+    private int _sectorCount;
+    private readonly IDisposable _preview, _started, _ended;
     private readonly IDisposable _warningSubscription;
     private readonly IDisposable _spawnedSubscription;
     private readonly IDisposable _diedSubscription;
@@ -245,6 +248,13 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
         // Subscribed in the constructor, which is AR §18.1's rule: a subscriber that must hear the
         // opening of a run takes its subscription from the dependency chain, never from a Start of
         // its own, because VContainer orders no two entry points' Starts.
+        _preview = hub.Subscribe<ArenaSectorPreview>(e =>
+        {
+            if (_sectorCount < _sectors.Length)
+                _sectors[_sectorCount++] = e.Centre.ToUnity();
+        });
+        _started = hub.Subscribe<ArenaWaveStarted>(_ => _sectorCount = 0);
+        _ended = hub.Subscribe<RunEnded>(_ => _sectorCount = 0);
         _warningSubscription = hub.Subscribe<ArenaWarning>(OnWarning);
         _spawnedSubscription = hub.Subscribe<EnemySpawned>(OnSpawned);
 
@@ -284,6 +294,9 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
         Vector3 playerPosition = _player == null ? Vector3.zero : _player.Position;
 
         int used = 0;
+        for (int i = 0; i < _sectorCount; i++)
+            if (TryFrameDirection(_sectors[i], out Vector2 bearing))
+                Place(ArrowAt(used++), bearing, ThreatRange, Palette.Danger);
         foreach (var warning in _warnings)
             if (TryFrameDirection(warning.Value, out Vector2 direction))
                 Place(ArrowAt(used++), direction, NearMetres, Palette.Danger);
@@ -345,6 +358,9 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
 
         _disposed = true;
 
+        _preview.Dispose();
+        _started.Dispose();
+        _ended.Dispose();
         _warningSubscription.Dispose();
         _warnings.Clear();
         _spawnedSubscription.Dispose();

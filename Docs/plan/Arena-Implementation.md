@@ -1,6 +1,6 @@
 # Arena implementation plan
 
-**25 December 2026 · main at `a07047ad` plus AR12 · 10 of 30 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md), [AR05](Arena-AR05-Verification.md), [AR06](Arena-AR06-Verification.md), [AR07–08](Arena-AR07-08-Verification.md), [AR09](Arena-AR09-Verification.md), [AR10–11](Arena-AR10-11-Verification.md) and [AR12](Arena-AR12-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
+**26 December 2026 · main at `f733c27d` plus AR13 · 11 of 30 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md), [AR05](Arena-AR05-Verification.md), [AR06](Arena-AR06-Verification.md), [AR07–08](Arena-AR07-08-Verification.md), [AR09](Arena-AR09-Verification.md), [AR10–11](Arena-AR10-11-Verification.md), [AR12](Arena-AR12-Verification.md) and [AR13](Arena-AR13-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
 
 [Decisions](#decisions) · [Floor](#floor) · [Encounters](#encounters) · [Progression and economy](#progression-and-economy) · [Runtime](#runtime) · [Persistence](#persistence) · [Temporary UI](#temporary-ui) · [Execution](#execution) · [Tasks](#tasks) · [Verification matrix](#verification-matrix)
 
@@ -20,7 +20,7 @@ The current working copies of [Game Design sections 4.5–4.7](../GameDesign.md#
 
 | Gate | Recommendation and evidence for the owner | Stops |
 |---|---|---|
-| G0 · Plan | Owner approved AR01 through AR03 and authorized work through AR12. Wave-opening replay and access to later tasks remain separate decisions. Replaying a wave permits another attempt after interruption. A mid-fight restore would require a different save contract. | Stop before AR13 as requested |
+| G0 · Plan | Owner approved AR01 through AR03, accepted AR12 and authorized AR13 only. Wave-opening replay and access to later tasks remain separate decisions. Replaying a wave permits another attempt after interruption. A mid-fight restore would require a different save contract. | Stop before AR14 as requested |
 | G1 · First playable | After AR15–16, play a short run on all three heroes. Judge stopping and firing, route choice, break length and the first boss. Show the neutral greybox at phone scale. The owner will decide on a dedicated visual direction separately. | Opening experience review. Final art also requires explicit visual approval. |
 | G2 · Roster and fairness | After AR28–29, show two solo draws and the proposed pair, both kill orders and the worst warning overlap. Recommend allowing ordinary Sunscar enemies and selected non-final bosses before visiting that campaign. Keep both final reveals in Campaign. Review whether early spoilers and the pair feel right. | Shipping roster, pair frequency and final encounter tuning |
 | G3 · Playtest | After AR38–40, compare short and long runs, build timing, healing, dominant strategies, farm rates and restart time. Agree the desired pressure and provisional payout curve. Defer final economy prices until Relics can be measured. | Balance sign-off |
@@ -249,7 +249,7 @@ No new UI framework, permanent navigation replacement, elaborate animation, besp
 
 ## Execution
 
-**20 tasks remain, including 3 to the first playable review (G1).** Each checkbox is one task. A range such as AR07–08 combines the original IDs into one deliverable with one set of checks and one evidence entry. The 24 December review merged ten pairs and one group of three, preserving the original scope and review gates.
+**19 tasks remain, including 2 to the first playable review (G1).** Each checkbox is one task. A range such as AR07–08 combines the original IDs into one deliverable with one set of checks and one evidence entry. The 24 December review merged ten pairs and one group of three, preserving the original scope and review gates.
 
 Complete dependencies in order. **M** crosses a few systems. **L** touches lifecycle, persistence, combat timing or a broad verification surface. Each task gives its objective, implementation, acceptance criteria, automated scenarios, Editor review and main risk. Names for new tests are proposals.
 
@@ -404,7 +404,7 @@ Complete dependencies in order. **M** crosses a few systems. **L** touches lifec
 
   **Evidence · 25 December 2026** [AR12 report and captures](Arena-AR12-Verification.md) at `a07047ad` plus AR12, Windows Unity 6000.3.23f1. Full EditMode 9,244/9,353 with all 17 failures, 1 inconclusive and 91 skips matching AR01. Final ArenaFlow 21/21 and focused PlayMode 80/80. Every hero completed four assisted waves on one floor with 28 kills and 984 effective damage. Death took precedence over a simultaneous clear. Replay, allocation, stage isolation and save checks passed. No boss, settlement or public entry. Stop before AR13.
 
-- [ ] **AR13 · Preserve combat state through rests** · L · Depends on AR12. Make consecutive waves feel continuous.
+- [x] **AR13 · Preserve combat state through rests** · L · Depends on AR12. Make consecutive waves feel continuous.
 
   **Build** Extend `ArenaFlow`, `RunSession`, `EnemySystem` and affected projectile, hazard, target, pet and view lifetimes. Add a scoped wave cleanup signal for pooled views. Keep transient self-state, retire unbound attacks safely and advance only unpaused timers.
 
@@ -413,6 +413,8 @@ Complete dependencies in order. **M** crosses a few systems. **L** touches lifec
   **Tests** Repeated clear, cancelled projectile, zone, summon and warning, ID reuse, held input, pause nesting, pet down and revival, Flow, axe and shade continuity.
 
   **Editor** Cross five boundaries per hero while moving, casting and opening the tree. Watch trails and focus markers. **Risk** Stage cleanup silently resets hero resources.
+
+  **Evidence · 26 December 2026** [AR13 report and captures](Arena-AR13-Verification.md) at `f733c27d` plus AR13. All three heroes crossed five ordinary rests each on the AR09 floor, three through four-wave combat and two with controlled clears. The 2.5 s countdown carried movement and self-state. Recovery retired world attacks once. Replay, warmed allocations and save checks passed. Focused EditMode 227/227 and PlayMode 100/100. Full EditMode 9,272/9,381 with 17 failures, 1 inconclusive and 91 skips unchanged from AR01 and AR12. No boss, faster XP or public entry.
 
 - [ ] **AR14 · Accelerate XP and preserve all paths** · M · Depends on AR12. Reach 11 and 30 on the intended schedule.
 
@@ -657,4 +659,4 @@ The values here are hypotheses. Establish baseline on at least 12 paired seeds p
 | Mobile, pools and final regression | AR01, AR36, AR37, AR41–42 | Baseline deltas, no hot allocations, cap invariance, on-device performance and final evidence index |
 | Cloud independence and deferred systems | AR05, AR07–08, AR33–34, AR35, AR41–42 | No provider or paid service dependency. Offline starts and results work. Future sync, live optional double and Relic-loadout checks have explicit separate owners at release planning. |
 
-**Status** [AR12](Arena-AR12-Verification.md) verifies four real waves for all three heroes on the [AR09 floor](Arena-AR09-Verification.md). Practice stops at the reserved boss boundary. Public entry stays disabled. G1 awaits AR13, AR14 and AR15–16. AR13 is next and requires separate authorization.
+**Status** [AR13](Arena-AR13-Verification.md) verifies automatic rests for all three heroes across the four [AR12](Arena-AR12-Verification.md) waves on the [AR09 floor](Arena-AR09-Verification.md). Practice stops at the reserved boss boundary. Public entry stays disabled. G1 awaits AR14 and AR15–16. AR14 is next and requires separate authorization.

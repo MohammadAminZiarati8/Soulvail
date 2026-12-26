@@ -1730,6 +1730,16 @@ public sealed class EnemySystem
         Tornadoes.Tick(ctx, _playerPosition);
     }
 
+    internal void RetireWave()
+    {
+        // Despawn includes corpses and optional summons. Keep the registry's
+        // monotonic Arena IDs and release each physical rental without a death.
+        while (Registry.AliveCount > 0)
+            Despawn(Registry.Alive[Registry.AliveCount - 1].Id);
+        Tornadoes.Clear();
+        _deferredCount = 0;
+    }
+
     /// <summary>
     /// Empties the registry without announcing anything.
     /// </summary>

@@ -146,6 +146,11 @@ public sealed class RunState
     internal ArenaFlow Arena { get; set; }
     public ArenaTotals ArenaTotals => Arena?.Totals ?? default;
     public int ArenaWave => ArenaTotals.Reached;
+    public ArenaRunPhase? ArenaPhase => Arena?.Phase;
+    public float ArenaRestRemaining => Arena?.RestRemaining ?? 0;
+    public float ArenaCombatSeconds => Arena?.CombatSeconds ?? 0;
+    public int ArenaPreviewWave => ArenaPhase == ArenaRunPhase.Rest ? Arena.Plan.Wave : 0;
+    // During rest, the objective and arrivals (including sectors) describe the preview.
     public ArenaObjective ArenaObjective => Arena?.Plan.Objective ?? default;
     public ReadOnlySpan<ArenaArrival> ArenaArrivals => Arena == null ? default : Arena.Plan.Arrivals;
     public int ArenaWarnings => Arena?.Warnings ?? 0;

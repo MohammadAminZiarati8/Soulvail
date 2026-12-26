@@ -113,6 +113,15 @@ public sealed class HawkSystem
         _events.Publish(new HawkDove(_targetId, _from, _to));
     }
 
+    internal void CancelDive(float now)
+    {
+        if (_targetId == 0)
+            return;
+        _targetId = 0;
+        _climbFrom = now;
+        _climbStart = Position;
+    }
+
     public void Clear()
     {
         if (!IsAloft)

@@ -334,7 +334,23 @@ namespace Soulvail.Game.Composition
         [SerializeField] private Transform _arenaRoot;
 
         private bool _suspended;
-        private void OnApplicationPause(bool paused) => _suspended = paused;
+        private bool _skipResumeFrame;
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (_suspended && !paused)
+                _skipResumeFrame = true;
+            _suspended = paused;
+        }
+
+        private bool HoldArenaFrame()
+        {
+            if (_suspended)
+                return true;
+            bool skip = _skipResumeFrame;
+            _skipResumeFrame = false;
+            return skip;
+        }
 
         protected override void OnDestroy()
         {
@@ -1237,7 +1253,7 @@ namespace Soulvail.Game.Composition
             // Put cover on the ticker's constructor chain without growing its public signature:
             // BossViews is already required there, and both listeners must precede Start.
             builder.RegisterEntryPoint<RunTicker>(Lifetime.Scoped).AsSelf()
-                .WithParameter("suspended", (Func<bool>)(() => _suspended))
+                .WithParameter("suspended", (Func<bool>)HoldArenaFrame)
                 .WithParameter("bindingChains", resolver =>
                 {
                     if (_bindingChainPrefab == null)
@@ -1333,7 +1349,8 @@ namespace Soulvail.Game.Composition
             {
                 var session = container.Resolve<IRunSession>();
                 int capacity = CrescentWaveSystem.CapacityFor(weapon);
-                gameObject.AddComponent<CrescentWaveViews>().Construct(session, look.Crescent, capacity);
+                gameObject.AddComponent<CrescentWaveViews>().Construct(session, look.Crescent, capacity,
+                    container.Resolve<DomainEventHub>());
                 wind = Instantiate(_dervishEffectsPrefab, transform, false);
                 wind.Construct(session, container.Resolve<DomainEventHub>(), _playerView,
                     container.Resolve<EnemyViews>(), _camera, _coverLayer, capacity);

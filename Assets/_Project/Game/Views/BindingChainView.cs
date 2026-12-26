@@ -18,6 +18,7 @@ namespace Soulvail.Game.Views
         private Slot[] _slots;
         private EnemyViews _enemies;
         private IDisposable _bound, _status, _died, _despawned, _boundary, _arrived, _ended;
+        private IDisposable _retired;
 
         public int PoolSize => _slots?.Length ?? 0;
         public int ActiveCount { get; private set; }
@@ -31,6 +32,7 @@ namespace Soulvail.Game.Views
             _died = hub.Subscribe<EnemyDied>(e => Remove(e.Id));
             _despawned = hub.Subscribe<EnemyDespawned>(e => Remove(e.Id));
             _boundary = hub.Subscribe<StageTransitionStarted>(_ => Clear());
+            _retired = hub.Subscribe<ArenaWorldRetired>(_ => Clear());
             _arrived = hub.Subscribe<StageArrived>(_ => Clear());
             _ended = hub.Subscribe<RunEnded>(_ => Clear());
         }
@@ -232,6 +234,7 @@ namespace Soulvail.Game.Views
             _died?.Dispose();
             _despawned?.Dispose();
             _boundary?.Dispose();
+            _retired?.Dispose();
             _arrived?.Dispose();
             _ended?.Dispose();
             Clear();

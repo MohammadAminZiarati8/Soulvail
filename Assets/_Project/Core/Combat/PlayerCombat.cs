@@ -1720,6 +1720,31 @@ public sealed class PlayerCombat
         QueueDueEchoes(snapshot.PlayerPosition, enemies, now);
     }
 
+    internal void RetireTargets()
+    {
+        ClearPoison();
+        ClearShots();
+        _pendingEchoCount = 0;
+        Volley?.ClearRequest();
+        PendingConeRequestId = -1;
+        _chargeHitWindowUntil = float.NegativeInfinity;
+        _chargeHitCount = 0;
+        _bondShovePending = false;
+        Weapon.CancelDraw();
+        LastThrowTargetId = 0;
+        AxeMaster?.RetireFlights();
+        Dervish?.RetireAttacks();
+
+        bool changed = Targeter.CurrentTargetId >= 0 || Targeter.HasFocus;
+        Targeter.Reset();
+        FaceDirection = null;
+        UpdateBlackboard(0, Blackboard.PlayerPosition, Blackboard.MinionCount, null);
+        Blackboard.IncomingProjectiles = Blackboard.MarkedEnemies = Blackboard.MarkedInPounceReach = 0;
+        Blackboard.Bond = default;
+        if (changed)
+            _events.Publish(new TargetChanged(-1, false, false, -1));
+    }
+
     internal void ClearEchoes()
     {
         _pendingEchoCount = 0;

@@ -128,6 +128,14 @@ internal sealed class DervishCombat
             PlayerCombat.ShotDamage(_weapon.Damage.Value * damage), reach, _speed.Value, halfWidth, (int)_twinHits.Value));
     }
 
+    internal void RetireAttacks()
+    {
+        Cast?.Clear();
+        Waves.Clear();
+        Finale.Clear();
+        Orbit.ForgetContacts();
+    }
+
     internal void Clear()
     {
         Cast?.Clear();

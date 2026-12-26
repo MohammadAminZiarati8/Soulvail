@@ -59,6 +59,7 @@ namespace Soulvail.Game.Views
         private IDisposable _target;
         private IDisposable _clear;
         private IDisposable _arrived;
+        private IDisposable _retired;
         private IDisposable _death;
         private IDisposable _damage;
         private IDisposable _ended;
@@ -145,6 +146,14 @@ namespace Soulvail.Game.Views
             _target = hub.Subscribe<TargetChanged>(e => _hasTarget = e.Id >= 0);
             _clear = hub.Subscribe<StageCleared>(_ => ResetPose());
             _transition = hub.Subscribe<StageTransitionStarted>(_ => ResetPose());
+            _retired = hub.Subscribe<ArenaWorldRetired>(_ =>
+            {
+                _hasTarget = _casting = _cut = false;
+                _duration = _heldUntil = _weight = _castWeight = _turnSeconds = 0f;
+                _swing = _playing = _released = default;
+                _animator.SetLayerWeight(_strikes, 0f);
+                _animator.SetLayerWeight(_crosswind, 0f);
+            });
             _arrived = hub.Subscribe<StageArrived>(_ => ResetPose());
             _damage = hub.Subscribe<PlayerDamaged>(e =>
             {
@@ -189,6 +198,7 @@ namespace Soulvail.Game.Views
         {
             _target?.Dispose();
             _clear?.Dispose();
+            _retired?.Dispose();
             _arrived?.Dispose();
             _death?.Dispose();
             _damage?.Dispose();

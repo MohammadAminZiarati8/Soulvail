@@ -36,6 +36,7 @@ namespace Soulvail.Game.Views
         private IRunSession _session;
         private float _clock;
         private IDisposable _placed, _sprung, _expired, _boundary, _arrived, _ended;
+        private IDisposable _retired;
 
         public int PoolSize => _slots?.Length ?? 0;
         public int ActiveCount { get; private set; }
@@ -54,6 +55,7 @@ namespace Soulvail.Game.Views
             _sprung = hub.Subscribe<TrapSprung>(OnSprung);
             _expired = hub.Subscribe<TrapExpired>(e => Expire(e.Id));
             _boundary = hub.Subscribe<StageTransitionStarted>(_ => Clear());
+            _retired = hub.Subscribe<ArenaWorldRetired>(_ => Clear());
             _arrived = hub.Subscribe<StageArrived>(_ => Clear());
             _ended = hub.Subscribe<RunEnded>(_ => Clear());
         }
@@ -320,6 +322,7 @@ namespace Soulvail.Game.Views
             _sprung?.Dispose();
             _expired?.Dispose();
             _boundary?.Dispose();
+            _retired?.Dispose();
             _arrived?.Dispose();
             _ended?.Dispose();
             _placed = _sprung = _expired = _boundary = _arrived = _ended = null;

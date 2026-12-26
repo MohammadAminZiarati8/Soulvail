@@ -9,6 +9,26 @@ public readonly struct ArenaWaveStarted
     public ArenaWaveStarted(int wave, int bodies, int cost) => (Wave, Bodies, Cost) = (wave, bodies, cost);
 }
 
+public readonly struct ArenaWorldRetired
+{
+    public readonly int Wave;
+    public ArenaWorldRetired(int wave) => Wave = wave;
+}
+
+/// <summary>Coarse direction only. Never reserves a body or an exact marker.</summary>
+public readonly struct ArenaSectorPreview
+{
+    public readonly Vector3 Centre;
+    public ArenaSectorPreview(Vector3 centre) => Centre = centre;
+}
+
+public readonly struct ArenaRestStarted
+{
+    public readonly int PreviewWave;
+    public readonly float Seconds;
+    public ArenaRestStarted(int previewWave, float seconds) => (PreviewWave, Seconds) = (previewWave, seconds);
+}
+
 public readonly struct ArenaWaveCleared
 {
     public readonly int Wave;

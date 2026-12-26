@@ -1,4 +1,5 @@
 using Soulvail.Core.Combat;
+using Soulvail.Core.Events;
 using Soulvail.Core.Ports;
 using Soulvail.Game.Adapters;
 using UnityEngine;
@@ -21,10 +22,12 @@ namespace Soulvail.Game.Views
         private Mesh _diagonal;
         private Mesh _centre;
         private int _visible;
+        private System.IDisposable _retired;
 
-        public void Construct(IRunSession session, MeshFilter prefab, int capacity)
+        public void Construct(IRunSession session, MeshFilter prefab, int capacity, DomainEventHub events)
         {
             _session = session;
+            _retired = events.Subscribe<ArenaWorldRetired>(_ => Draw());
             var wind = new WindMesh(Vector3.up);
             wind.Edge(new Vector3(-1f, 0f, -0.5f), Vector3.zero, 0.6f, false);
             wind.Edge(Vector3.zero, Vector3.back * 0.38f, 1f, true);
@@ -142,6 +145,7 @@ namespace Soulvail.Game.Views
 
         private void OnDestroy()
         {
+            _retired?.Dispose();
             Destroy(_fan);
             Destroy(_razor);
             Destroy(_single);

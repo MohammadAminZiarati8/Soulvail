@@ -105,6 +105,14 @@ namespace Soulvail.Game.Views
                 events.Subscribe<PlayerDied>(OnDied),
                 events.Subscribe<RescueProgressed>(_ => _rescueAdvanced = true),
                 events.Subscribe<PetRose>(_ => StopRescue()),
+                events.Subscribe<ArenaWorldRetired>(_ =>
+                {
+                    if (!_whirling)
+                    {
+                        ReleasePair();
+                        _animator.Play(_empty, _throwLayer, 0f);
+                    }
+                }),
                 events.Subscribe<StageCleared>(_ => ResetHands()),
                 events.Subscribe<StageTransitionStarted>(_ => ResetHands()),
                 events.Subscribe<StageArrived>(_ => ResetHands()),

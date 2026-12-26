@@ -68,6 +68,13 @@ internal sealed class AxeMasterCombat
         _whirl.Tick(snapshot.Dt);
     }
 
+    internal void RetireFlights()
+    {
+        _pairWasAirborne = false;
+        _player.Axes.Recall();
+        _hurl.Clear();
+    }
+
     internal void Clear()
     {
         InPassage = true;

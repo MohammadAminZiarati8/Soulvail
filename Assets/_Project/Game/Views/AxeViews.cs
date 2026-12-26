@@ -55,6 +55,7 @@ public sealed class AxeViews : ILateTickable, IDisposable
             hub.Subscribe<AxeCaught>(evt => Find(evt.Id)?.Hide()),
             hub.Subscribe<StageCleared>(_ => Clear()),
             hub.Subscribe<StageTransitionStarted>(_ => Clear()),
+            hub.Subscribe<ArenaWorldRetired>(_ => Clear()),
             hub.Subscribe<StageArrived>(_ => Clear()),
             hub.Subscribe<PlayerDied>(_ => Clear()),
             hub.Subscribe<RunEnded>(_ => Clear()),

@@ -18,6 +18,7 @@ namespace Soulvail.Game.Views
         private readonly float[] _started = new float[PoolSize];
         private Action<bool> _spin;
         private IDisposable _ring, _cleared, _transition, _arrived, _died, _ended;
+        private IDisposable _retired;
         private int _active;
         private int _next;
 
@@ -34,6 +35,7 @@ namespace Soulvail.Game.Views
             _ring = hub.Subscribe<WhirlwindRingFired>(OnRing);
             _cleared = hub.Subscribe<StageCleared>(_ => Clear());
             _transition = hub.Subscribe<StageTransitionStarted>(_ => Clear());
+            _retired = hub.Subscribe<ArenaWorldRetired>(_ => Clear());
             _arrived = hub.Subscribe<StageArrived>(_ => Clear());
             _died = hub.Subscribe<PlayerDied>(_ => Clear());
             _ended = hub.Subscribe<RunEnded>(_ => Clear());
@@ -118,6 +120,7 @@ namespace Soulvail.Game.Views
             _ring?.Dispose();
             _cleared?.Dispose();
             _transition?.Dispose();
+            _retired?.Dispose();
             _arrived?.Dispose();
             _died?.Dispose();
             _ended?.Dispose();

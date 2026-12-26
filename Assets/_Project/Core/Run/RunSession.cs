@@ -1220,7 +1220,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
                 pets.Pets[0].MaxHp.ReserveCapacity(levels);
                 pets.Pets[0].ContactDamage.ReserveCapacity(levels);
             }
-            State.Arena = new ArenaFlow(_catalog, _random, _events, enemies);
+            State.Arena = new ArenaFlow(_catalog, _random, _events, enemies, combat.Blackboard);
             _events.Publish(new RunStarted(config.CharacterId, seed));
             IsRunning = true;
             _events.Publish(new StageArrived(1, mode.Arenas[0].ArenaId));
@@ -1348,6 +1348,8 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // up. Core never assigns a position to move anyone.
         State.PlayerPosition = snapshot.PlayerPosition;
         State.Arena?.EnterFrame(snapshot);
+        if (!IsRunning)
+            return;
 
         // **Immediately above the ingest, which is the whole of this step's ordering** (M5-03
         // rule 10, AR §18.1). Perception is where an enemy is told which way its quarry is, and it
@@ -1729,7 +1731,12 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // generator (ADR-0011).
         if (State.Arena is ArenaFlow arena)
         {
+            if (arena.BeginRecovery())
+                RetireArenaWorld();
             arena.Direct(snapshot);
+            if (arena.Stopped)
+                return;
+            State.EnemiesLeft = arena.Remaining;
             if (arena.BossReserved)
                 End();
             else
@@ -2515,6 +2522,24 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         _fissures.Clear();
         _lanes.Clear();
         _thorns.Clear();
+    }
+
+    private void RetireArenaWorld()
+    {
+        State.Enemies.RetireWave();
+        State.Projectiles.RetireWave();
+        State.Zones.RetireAttacks();
+        _traps.Clear();
+        _shockwaves.Clear();
+        _fissures.Clear();
+        _lanes.Clear();
+        _thorns.Clear();
+        _killshot.Clear();
+        _whirlwind.Clear();
+        _hawk.CancelDive(State.Time);
+        State.Pets?.RetireTargets();
+        State.Combat.RetireTargets();
+        _events.Publish(new ArenaWorldRetired(State.ArenaWave));
     }
 
     /// <summary>

@@ -225,6 +225,9 @@ public sealed class Weapon
         return new WeaponTick(swingStarted, damageFrame);
     }
 
+    // Cancel an unreleased hit without advancing the next legal swing.
+    internal void CancelDraw() => IsSwinging = false;
+
     // A foreground cast suspends both the unreleased draw and any remaining recovery.
     internal void DelaySwing(float seconds)
     {

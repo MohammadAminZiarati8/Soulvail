@@ -88,6 +88,8 @@ internal sealed class DancingOrbit : IEffectHandler<DancingBladesUpgrade>
         State = new BladeOrbit(centre, Count, _radius.Value, _start, _life, _width.Value);
     }
 
+    internal void ForgetContacts() => _contactCount = 0;
+
     internal void Clear()
     {
         State = default;

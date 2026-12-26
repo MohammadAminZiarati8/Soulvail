@@ -32,7 +32,7 @@ public sealed class PlaceSnare : IEffect
     }
 }
 
-public sealed class PlaceSnareHandler : IEffectHandler<PlaceSnare>
+public sealed class PlaceSnareHandler : IEffectHandler<PlaceSnare>, IEffectCastGuard<PlaceSnare>
 {
     private readonly TrapSystem _traps;
     private readonly SimulatedClock _clock;
@@ -46,6 +46,8 @@ public sealed class PlaceSnareHandler : IEffectHandler<PlaceSnare>
         _stats = stats ?? throw new ArgumentNullException(nameof(stats));
         _blackboard = blackboard ?? throw new ArgumentNullException(nameof(blackboard));
     }
+
+    public bool CanCast(PlaceSnare effect) => !_blackboard.IsResting;
 
     public void Apply(PlaceSnare effect, object source)
     {

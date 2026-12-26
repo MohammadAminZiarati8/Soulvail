@@ -162,6 +162,7 @@ namespace Soulvail.Game.Views
         private KillshotView _killshotView;
         private GameObject _killshotRoot;
         private IDisposable _killshotWind, _killshotFire, _killshotBoundary, _killshotArrived, _killshotEnded;
+        private IDisposable _retired;
         private IDisposable _killshotStageCleared;
         private const float BlockPopSeconds = 0.5f;
         private TextMeshPro _blockPop;
@@ -266,6 +267,7 @@ namespace Soulvail.Game.Views
             _killshotWind = hub.Subscribe<KillshotWindUp>(OnKillshotWindUp);
             _killshotFire = hub.Subscribe<KillshotFired>(_ => EndKillshot(true));
             _killshotBoundary = hub.Subscribe<StageTransitionStarted>(_ => CancelKillshot());
+            _retired = hub.Subscribe<ArenaWorldRetired>(_ => CancelKillshot());
             _killshotArrived = hub.Subscribe<StageArrived>(_ => CancelKillshot());
             _killshotEnded = hub.Subscribe<RunEnded>(_ => CancelKillshot());
             _killshotStageCleared = hub.Subscribe<StageCleared>(_ => CancelKillshot());
@@ -546,6 +548,7 @@ namespace Soulvail.Game.Views
             _killshotWind?.Dispose();
             _killshotFire?.Dispose();
             _killshotBoundary?.Dispose();
+            _retired?.Dispose();
             _killshotArrived?.Dispose();
             _killshotEnded?.Dispose();
             _killshotStageCleared?.Dispose();

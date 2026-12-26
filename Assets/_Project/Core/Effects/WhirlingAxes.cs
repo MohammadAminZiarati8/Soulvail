@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using System;
 using System.Numerics;
 using Soulvail.Core.Ai;
@@ -205,5 +206,26 @@ public sealed class WhirlingAxesHandler : IEffectHandler<WhirlingAxes>, IEffectC
                 return;
             }
         }
+    }
+
+    internal void Carry(HeroCarry c)
+    {
+        if (!c.Flag("whirl", _effect != null))
+            return;
+        var effect = c.Active<WhirlingAxes>(out var source);
+        int hits = c.Count("pulses", _hits, WhirlingAxes.BaseHits + (int)_extraHits.Value, WhirlingAxes.BaseHits);
+        double elapsed = c.Number("spin", _elapsed, 0, effect.SpinSeconds);
+        int due = (int)((elapsed + TimeTolerance) / ((double)effect.SpinSeconds / hits));
+        HeroCarry.Require(due < hits && _player.Axes.InHand + (_player.Axes.IsWhirling ? AxeSystem.MaxCarry : 0)
+            == AxeSystem.MaxCarry, "reserved axes");
+        if (!c.Reading)
+            return;
+        _effect = effect;
+        _source = source;
+        _hits = hits;
+        _pulses = due;
+        _elapsed = elapsed;
+        _player.Axes.ReserveForWhirl(this);
+        State = new WhirlingAxesChanged(true, _player.Blackboard.PlayerPosition, (float)elapsed);
     }
 }

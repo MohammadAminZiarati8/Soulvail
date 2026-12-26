@@ -74,6 +74,7 @@ public sealed class DecoyViews : IDisposable
     private readonly Dictionary<int, DecoyView> _byId = new Dictionary<int, DecoyView>();
 
     private readonly IDisposable _spawnedSubscription;
+    private readonly IDisposable _bound;
     private readonly IDisposable _expiredSubscription;
     private readonly IDisposable _stageSubscription;
 
@@ -123,6 +124,11 @@ public sealed class DecoyViews : IDisposable
         _pool = new ViewPool<DecoyView>(resolver, prefab, parent, prewarm);
 
         _spawnedSubscription = hub.Subscribe<DecoySpawned>(OnSpawned);
+        _bound = hub.Subscribe<ArenaShadeBound>(e =>
+        {
+            if (e.Lure.HasValue)
+                OnSpawned(e.Lure.Value);
+        });
         _expiredSubscription = hub.Subscribe<DecoyExpired>(OnExpired);
 
         // The payload is deliberately unread: which stage has begun and which arena it is fought in
@@ -164,6 +170,7 @@ public sealed class DecoyViews : IDisposable
         _disposed = true;
 
         _spawnedSubscription.Dispose();
+        _bound.Dispose();
         _expiredSubscription.Dispose();
         _stageSubscription.Dispose();
 

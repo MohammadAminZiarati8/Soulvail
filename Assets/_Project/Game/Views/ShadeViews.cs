@@ -17,6 +17,7 @@ public sealed class ShadeViews : ITickable, IDisposable
     private readonly ShadeBurstView[] _bursts = new ShadeBurstView[ShadeSystem.Capacity];
     private readonly IDisposable _burst;
     private readonly IDisposable _appeared;
+    private readonly IDisposable _bound;
     private readonly IDisposable _loosed;
     private readonly IDisposable _faded;
     private readonly IDisposable _transition;
@@ -35,6 +36,7 @@ public sealed class ShadeViews : ITickable, IDisposable
         }
 
         _appeared = hub.Subscribe<ShadeAppeared>(OnAppeared);
+        _bound = hub.Subscribe<ArenaShadeBound>(e => OnAppeared(e.Body));
         _loosed = hub.Subscribe<ShadeLoosed>(OnLoosed);
         _faded = hub.Subscribe<ShadeFaded>(OnFaded);
         _transition = hub.Subscribe<StageTransitionStarted>(_ => Clear());
@@ -193,6 +195,7 @@ public sealed class ShadeViews : ITickable, IDisposable
     public void Dispose()
     {
         _appeared.Dispose();
+        _bound.Dispose();
         _loosed.Dispose();
         _faded.Dispose();
         _transition.Dispose();

@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using System;
 using Soulvail.Core.Content;
 
@@ -285,5 +286,12 @@ public sealed class Weapon
 
         interval = 1f / rate;
         return true;
+    }
+
+    internal void Carry(HeroCarry c)
+    {
+        float ready = c.Until("swing", _nextSwingAt, 2f / _spec.SwingsPerSecond);
+        if (c.Reading)
+            _nextSwingAt = ready;
     }
 }

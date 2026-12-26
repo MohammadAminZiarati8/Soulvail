@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using System;
 using Soulvail.Core.Content;
 
@@ -428,5 +429,12 @@ public sealed class Targeter
         }
 
         return -1;
+    }
+
+    internal void Carry(HeroCarry c)
+    {
+        float phase = c.Scalar("selection", _sinceLastSelection, _spec.Cadence);
+        if (c.Reading)
+            _sinceLastSelection = phase;
     }
 }

@@ -120,6 +120,16 @@ namespace Soulvail.Game.Views
         /// <see cref="Step"/>.
         /// </para>
         /// </remarks>
+        internal float Remaining => _remaining;
+        internal Vector3 Destination => _destination;
+
+        internal void Restore(Core.Save.ArenaRecorder opening, IRunSession session)
+        {
+            Begin(opening.Travel, session);
+            _remaining = opening.TravelLeft;
+            _destination = opening.Destination.ToUnity();
+        }
+
         public bool IsActive => _remaining > 0f;
 
         /// <summary>

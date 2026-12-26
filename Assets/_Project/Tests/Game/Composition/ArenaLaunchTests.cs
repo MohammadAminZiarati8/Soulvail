@@ -311,6 +311,22 @@ public sealed class ArenaLaunchTests
         Assert.That(_disk.Writes, Is.Zero);
     }
 
+    [Test]
+    public void PreCarryLaterOpeningBlocksOnlyArena()
+    {
+        _wave = ArenaDiskTests.Snapshot(4);
+        StartBoth();
+        Assert.IsTrue(_arena.IsPresent);
+        var failure = Assert.Throws<InvalidOperationException>(() => _pending.Resume(_wave));
+        StringAssert.Contains("hero continuity", failure.InnerException.Message);
+        Assert.AreEqual(SaveStatus.Invalid, _arena.Status);
+        Assert.IsFalse(_pending.IsSet);
+        Assert.Throws<InvalidOperationException>(() => _pending.Set(ArenaSnapshot.Mode, _wave.HeroId, 1));
+        _pending.Resume(_campaign.Value);
+        Assert.AreEqual(_stage, _pending.Snapshot);
+        Assert.Zero(_disk.Writes);
+    }
+
     private void StartBoth(bool missing = false)
     {
         _disk.Run.SetResult(SaveRead<RunSnapshot>.Loaded(_stage));

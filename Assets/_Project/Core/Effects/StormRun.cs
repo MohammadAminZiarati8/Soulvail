@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using System;
 using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
@@ -68,6 +69,12 @@ internal sealed class StormRunHandler : IEffectHandler<StormRun>
             Clear();
         }
 
+        Install(effect, source, until);
+        _events.Publish(new StormRunChanged(true, until));
+    }
+
+    private void Install(StormRun effect, object source, float until)
+    {
         _timed.Hold(effect, source, until);
         if (!IsActive)
         {
@@ -77,8 +84,7 @@ internal sealed class StormRunHandler : IEffectHandler<StormRun>
         _effect = effect;
         _source = source;
         _until = until;
-        _status.Post(_statusId, isBuff: true, duration, stacks: 1);
-        _events.Publish(new StormRunChanged(true, until));
+        _status.Post(_statusId, isBuff: true, until - _clock.Now, stacks: 1);
     }
 
     public void Remove(StormRun effect, object source)
@@ -111,5 +117,15 @@ internal sealed class StormRunHandler : IEffectHandler<StormRun>
         {
             _timed.Release(_effect, _source);
         }
+    }
+
+    internal void Carry(HeroCarry c)
+    {
+        float until = c.Until("stormRun", IsActive ? _until : 0, _stats.StormRunSeconds.Value);
+        if (until == 0)
+            return;
+        var effect = c.Active<StormRun>(out var source, until);
+        if (c.Reading)
+            Install(effect, source, until);
     }
 }

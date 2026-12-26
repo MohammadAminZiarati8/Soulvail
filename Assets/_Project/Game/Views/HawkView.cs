@@ -19,6 +19,7 @@ namespace Soulvail.Game.Views
         [SerializeField] private SpriteRenderer _shadow;
         [SerializeField] private SpriteRenderer _burst;
 
+        private IDisposable _bound;
         private IDisposable _arrived;
         private IDisposable _left;
         private IDisposable _dove;
@@ -39,6 +40,14 @@ namespace Soulvail.Game.Views
         {
             _readPosition = readPosition;
             _camera = camera;
+            _bound = hub.Subscribe<ArenaHeroBound>(e =>
+            {
+                if (!e.Hawk)
+                    return;
+                Arrive();
+                _entering = false;
+                Step(0);
+            });
             _arrived = hub.Subscribe<HawkArrived>(_ => Arrive());
             _left = hub.Subscribe<HawkLeft>(_ => Leave());
             _dove = hub.Subscribe<HawkDove>(OnDive);
@@ -161,6 +170,7 @@ namespace Soulvail.Game.Views
 
         private void OnDestroy()
         {
+            _bound?.Dispose();
             _arrived?.Dispose();
             _left?.Dispose();
             _dove?.Dispose();

@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using System;
 using System.Numerics;
 using Soulvail.Core.Events;
@@ -91,5 +92,19 @@ internal sealed class WindBarrier
     {
         _health.RemoveGrantedShield(this);
         _until = float.NegativeInfinity;
+    }
+
+    internal float TimeLeft(float now) => MathF.Max(0, _until - now);
+
+    internal void Carry(HeroCarry c)
+    {
+        float amount = c.Scalar("windShield", Remaining, MathF.Round(Fraction.Value * _health.MaxHp.Value, 4));
+        float until = c.Until("windExpiry", _until, Seconds.Value);
+        HeroCarry.Require((amount > 0) == (until > 0), "Wind Barrier");
+        if (c.Reading && amount > 0)
+        {
+            _until = until;
+            _health.GrantShield(amount, this);
+        }
     }
 }

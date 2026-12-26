@@ -1,6 +1,6 @@
 # Arena implementation plan
 
-**26 December 2026 · main at `fcebf59e` plus AR17 · 14 of 30 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md), [AR05](Arena-AR05-Verification.md), [AR06](Arena-AR06-Verification.md), [AR07–08](Arena-AR07-08-Verification.md), [AR09](Arena-AR09-Verification.md), [AR10–11](Arena-AR10-11-Verification.md), [AR12](Arena-AR12-Verification.md), [AR13](Arena-AR13-Verification.md), [AR14](Arena-AR14-Verification.md), [AR15–16](Arena-AR15-16-Verification.md) and [AR17](Arena-AR17-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
+**26 December 2026 · main at `3175a1d7` plus AR18 · 15 of 30 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md), [AR05](Arena-AR05-Verification.md), [AR06](Arena-AR06-Verification.md), [AR07–08](Arena-AR07-08-Verification.md), [AR09](Arena-AR09-Verification.md), [AR10–11](Arena-AR10-11-Verification.md), [AR12](Arena-AR12-Verification.md), [AR13](Arena-AR13-Verification.md), [AR14](Arena-AR14-Verification.md), [AR15–16](Arena-AR15-16-Verification.md), [AR17](Arena-AR17-Verification.md) and [AR18](Arena-AR18-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
 
 [Decisions](#decisions) · [Floor](#floor) · [Encounters](#encounters) · [Progression and economy](#progression-and-economy) · [Runtime](#runtime) · [Persistence](#persistence) · [Temporary UI](#temporary-ui) · [Execution](#execution) · [Tasks](#tasks) · [Verification matrix](#verification-matrix)
 
@@ -21,7 +21,7 @@ The current working copies of [Game Design sections 4.5–4.7](../GameDesign.md#
 | Gate | Recommendation and evidence for the owner | Stops |
 |---|---|---|
 | G0 · Plan | Owner approved AR01 through AR03, accepted AR12 through AR15–16 and authorized opening replay in AR17. Later tasks require separate authorization. Replaying a wave permits another attempt after interruption. A mid-fight restore would require a different save contract. | Phase 3 implementation complete |
-| G1 · First playable | **Owner-approved on 26 December 2026.** The owner played the sheltered loop on Ranger, Beastmaster and Dervish and accepted the gameplay for continued development. | AR17 authorized. Balance and final environment art still need separate approval. |
+| G1 · First playable | **Owner-approved on 26 December 2026.** The owner played the sheltered loop on Ranger, Beastmaster and Dervish and accepted the gameplay for continued development. | AR17 and AR18 verified. Balance and final environment art still need separate approval. |
 | G2 · Roster and fairness | After AR28–29, show two solo draws and the proposed pair, both kill orders and the worst warning overlap. Recommend allowing ordinary Sunscar enemies and selected non-final bosses before visiting that campaign. Keep both final reveals in Campaign. Review whether early spoilers and the pair feel right. | Shipping roster, pair frequency and final encounter tuning |
 | G3 · Playtest | After AR38–40, compare short and long runs, build timing, healing, dominant strategies, farm rates and restart time. Agree the desired pressure and provisional payout curve. Defer final economy prices until Relics can be measured. | Balance sign-off |
 | G4 · Acceptance | After AR41–42, inspect player journeys, device evidence and open limitations. Record the owner's acceptance separately from automation and from other 1.0 dependencies. | Claiming Arena complete |
@@ -249,7 +249,7 @@ No new UI framework, permanent navigation replacement, elaborate animation, besp
 
 ## Execution
 
-**16 tasks remain. G1 is owner-approved. Phase 4 is in progress.** Each checkbox is one task. A range such as AR07–08 combines the original IDs into one deliverable with one set of checks and one evidence entry. The 24 December review merged ten pairs and one group of three, preserving the original scope and review gates.
+**15 tasks remain. G1 is owner-approved. Phase 4 is in progress.** Each checkbox is one task. A range such as AR07–08 combines the original IDs into one deliverable with one set of checks and one evidence entry. The 24 December review merged ten pairs and one group of three, preserving the original scope and review gates.
 
 Complete dependencies in order. **M** crosses a few systems. **L** touches lifecycle, persistence, combat timing or a broad verification surface. Each task gives its objective, implementation, acceptance criteria, automated scenarios, Editor review and main risk. Names for new tests are proposals.
 
@@ -454,7 +454,7 @@ Complete dependencies in order. **M** crosses a few systems. **L** touches lifec
 
   **Evidence · 26 December 2026** [AR17 report, restart steps, comparisons and captures](Arena-AR17-Verification.md) at `fcebf59e` plus AR17, Windows Unity 6000.3.23f1. The production writer captured generic openings through wave 6. A second Editor process reopened waves 1, 4, 5 and 6 twice per hero with identical files, warning approaches, first bodies, builds and stream positions. All seven paths passed controlled zero-rank and complete builds. Fixed Core replays matched every supported continuation. Croaker recovery and a single previous boss credit survived wave 6 replay. Hero-specific carry and interruption recovery remain open.
 
-- [ ] **AR18 · Restore hero-specific continuity** · L · Depends on AR17. Close resource-reset exploits.
+- [x] **AR18 · Restore hero-specific continuity** · L · Depends on AR17. Close resource-reset exploits.
 
   **Build** Add explicit carry fields and capture/restore methods only in affected `Core/Combat`, pet, progression and skill owners. Complete `ArenaSnapshot` v1 before release. Validate every duration, shield source and active form. Rebind the existing views without replaying casts.
 
@@ -463,6 +463,8 @@ Complete dependencies in order. **M** crosses a few systems. **L** touches lifec
   **Tests** Per-path continuous versus restored snapshots, buffs expiring exactly at entry, spent movement, shield, pet down, mount, transformation, Trance, Mark, shade, Storm, Manual slots and Campaign v8 semantics.
 
   **Editor** Compare side-by-side captures and first inputs after restart for every hero and path. **Risk** Derived stats apply twice or a live timed effect becomes permanent.
+
+  **Evidence · 26 December 2026** [AR18 report, field inventory, restart procedure, XML comparisons and captures](Arena-AR18-Verification.md) at `3175a1d7` plus AR18, Windows Unity 6000.3.23f1. Three assisted seed-17 journeys and seven controlled full paths produced 19 genuine openings. A different Editor process reopened each twice with unchanged Arena, Campaign and profile bytes before settlement. Timers, damaged and fallen pets, mounts, transformations, shields, resources, first inputs and all five streams matched. Croaker and post-boss checks passed. All 706 focused EditMode and 156 distinct automated PlayMode cases passed. Full EditMode retained the same 109 nonpassing rows. Later v1 openings missing carry are preserved and blocked. Camera framing can differ on entry. Device profiling and interrupted rest recovery remain separate.
 
 - [ ] **AR19–20 · Recover interrupted waves and protect both save slots** · L · Depends on AR07–08, AR17, AR18. Retain earned progress across interruptions and upgrades.
 
@@ -665,4 +667,4 @@ The values here are hypotheses. Establish baseline on at least 12 paired seeds p
 | Mobile, pools and final regression | AR01, AR36, AR37, AR41–42 | Baseline deltas, no hot allocations, cap invariance, on-device performance and final evidence index |
 | Cloud independence and deferred systems | AR05, AR07–08, AR33–34, AR35, AR41–42 | No provider or paid service dependency. Offline starts and results work. Future sync, live optional double and Relic-loadout checks have explicit separate owners at release planning. |
 
-**Status** G1 is owner-approved. Phase 4 is in progress with [AR17](Arena-AR17-Verification.md) complete. AR18 is next, subject to separate owner authorization. Public entry and public Resume remain disabled.
+**Status** G1 is owner-approved. Phase 4 is in progress with [AR17](Arena-AR17-Verification.md) and [AR18](Arena-AR18-Verification.md) complete. AR19–20 is next, subject to separate owner authorization. Public entry and public Resume remain disabled.

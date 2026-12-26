@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using System;
 using System.Numerics;
 using Soulvail.Core.Combat;
@@ -59,6 +60,7 @@ public sealed class PetSystem
     private Vector3 _spawnFacing;
     private Vector2 _leadFacing;
     private bool _spawnAnnounced;
+    private bool _restoring;
     private int _count;
     private int _nextId = 1;
     private int _lastThrowTargetId;
@@ -290,6 +292,8 @@ public sealed class PetSystem
 
     private void AnnouncePet(PetAgent pet)
     {
+        if (_restoring)
+            return;
         pet.Health.Reset();
         _events.Publish(new PetSpawned(pet.Id, pet.Position, _playerPosition, pet.Health.Fraction, pet.IsLead,
             pet.Kind));
@@ -1737,4 +1741,122 @@ public sealed class PetSystem
     }
 
     private static Vector2 Offset(Vector3 from, Vector3 to) => new Vector2(to.X - from.X, to.Z - from.Z);
+
+    private Vector3 _leapFrom;
+    private float _travelElapsed, _travelDuration;
+
+    internal void ResolvePose(int id, Vector3 position, Vector3 from, float elapsed)
+    {
+        int index = IndexOf(id);
+        if (index >= 0)
+            _pets[index].Position = position;
+        if (index == 0)
+        {
+            _leapFrom = from;
+            _travelElapsed = elapsed;
+        }
+    }
+
+    internal void Carry(HeroCarry c, EnemySystem enemies, ChargeSkill charge)
+    {
+        _bond.Carry(c);
+        if (c.Reading)
+        {
+            _challengeEnemies = _bond.ChallengeUntil > c.Now ? enemies : null;
+            // Resolve membership and share modifiers before reading any current HP.
+            _restoring = _spawnAnnounced = true;
+            MatchPackSize();
+            MatchBoar();
+            _spawnAnnounced = _restoring = false;
+        }
+        // A later pack purchase uses the original arrival direction, even after turning.
+        // Keep its last sensed centre separate from the controller's post-step pose.
+        var spawn = c.Direction("packOrigin", new Vector2(_spawnFacing.X, _spawnFacing.Z));
+        var sample = c.Point("packSample", _playerPosition);
+        var facing = c.Direction("formation", FormationFacing);
+        var leadFacing = c.Direction("leadFacing", _leadFacing);
+        float leap = c.Until("swapLeap", _leapUntil, charge.TravelDuration);
+        float immunity = c.Until("swapProtection", _swapImmuneUntil, charge.TravelDuration + SwapImmunityTrail);
+        HeroCarry.Require(leap > 0 ? leap == charge.GlideEndsAt && MathF.Abs(immunity - leap - SwapImmunityTrail) < .0001f :
+            immunity <= c.Now + SwapImmunityTrail, "swap leap");
+        if (leap > 0)
+        {
+            var landing = c.Point("landing", _leapLanding);
+            float elapsed = c.Scalar("leapSample", _travelElapsed, charge.TravelDuration);
+            var from = elapsed > 0 ? c.Point("leapFrom", _leapFrom) : default;
+            if (c.Reading)
+            {
+                _leapLanding = landing;
+                _leapFrom = from;
+                _travelDuration = charge.TravelDuration;
+                _travelElapsed = elapsed;
+            }
+        }
+        if (c.Reading)
+        {
+            _spawnFacing = new Vector3(spawn.X, 0, spawn.Y);
+            _playerPosition = sample;
+            _formation.Restore(facing);
+            _leadFacing = leadFacing;
+            _leapUntil = leap > 0 ? leap : float.NegativeInfinity;
+            _swapImmuneUntil = immunity > 0 ? immunity : float.NegativeInfinity;
+        }
+        c.Count("pack", _liveCount, _liveCount, _liveCount);
+        int ids = 0;
+        for (int i = 0; i < Capacity; i++)
+        {
+            if (!IsActive(i))
+                continue;
+            var pet = _pets[i];
+            int id = c.Count(pet.Kind.ToString(), pet.Id, _liveCount, 1);
+            HeroCarry.Require((ids & (1 << id)) == 0 && pet.IsLead == (id == 1), "pet identity");
+            ids |= 1 << id;
+            var position = c.Point("pet", pet.Position);
+            if (pet.IsLead && Ride.Mounted)
+                HeroCarry.Require(MathF.Abs(position.Y) <= .1f && leap == 0, "mounted pose");
+            float hp = c.Scalar("petHp", pet.Health.Current, pet.MaxHp.Value);
+            bool fallen = c.Flag("fallen", pet.State == PetState.Fallen);
+            bool healing = c.Flag("heel", pet.RecoveringAtHeel);
+            float rescue = c.Scalar("rescue", pet.RescueProgress, fallen ? 1 : 0);
+            HeroCarry.Require(rescue < 1 && fallen == (hp == 0) && (!pet.IsLead || !fallen || immunity == 0), "pet rescue");
+            HeroCarry.Require(!pet.IsLead || (!fallen || _bond.ApexUntil == 0 && leap == 0) &&
+                (Ride.Phase == RidePhase.OnFoot || !healing && hp / pet.MaxHp.Value >= pet.HeelAt.Value), "mount");
+            float bite = c.Until("bite", pet.NextBiteAt, pet.Spec.IsRanged ? pet.Spec.SpitInterval : pet.Spec.BiteInterval);
+            double bites = c.Number("bites", _biteCounts[i], 0, int.MaxValue);
+            HeroCarry.Require((int)bites == bites, "bite count");
+            float until = c.Until("frenzy", _frenzyBuffs[i].Until, fallen ? 0 : c.Stats.FrenzySeconds.Value);
+            float bonus = 0;
+            if (until > 0)
+            {
+                c.Active<Frenzy>(out _, until);
+                bonus = c.Scalar("bonus", _frenzyBuffs[i].Bonus, c.Stats.FrenzyBonus.Value, float.Epsilon);
+            }
+            if (c.Reading)
+            {
+                pet.Id = id;
+                pet.Position = position;
+                pet.Health.Restore(hp, 0);
+                pet.State = fallen ? PetState.Fallen : PetState.Heel;
+                pet.RecoveringAtHeel = healing;
+                pet.RescueProgress = rescue;
+                pet.NextBiteAt = bite;
+                _biteCounts[i] = (long)bites;
+                _frenzyBuffs[i] = (bonus, until);
+            }
+            pet.Health.Carry(c, pet.IsLead && immunity > 0, pet.IsLead && _bond.SpentStand && !fallen ? _bond.StandSeconds : 0);
+        }
+    }
+
+    internal void PresentOpening()
+    {
+        _spawnAnnounced = true;
+        foreach (var pet in Pets)
+        {
+            var body = new PetSpawned(pet.Id, pet.Position, null, pet.Health.Fraction, pet.IsLead, pet.Kind);
+            _events.Publish(new ArenaPetBound(body, pet.State == PetState.Fallen,
+                pet.RescueProgress, pet.RecoveringAtHeel, MathF.Max(0, _frenzyBuffs[IndexOf(pet.Id)].Until - _now),
+                pet.IsLead && _travelElapsed > 0 ? _travelDuration : 0, _leapLanding, _leapFrom, _travelElapsed,
+                pet.IsLead && Ride.Mounted, pet.IsLead ? pet.Health.HitProtectionRemaining : 0));
+        }
+    }
 }

@@ -1,5 +1,7 @@
 using System;
 using System.Numerics;
+using Soulvail.Core.Ai;
+using Soulvail.Core.Effects;
 using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
 using Soulvail.Core.Director;
@@ -16,8 +18,16 @@ public sealed class ArenaRecorder
     private ArenaSnapshot _accepted;
     private ArenaSnapshot? _pending;
 
-    internal ArenaRecorder(RunState state, IRandom random, ArenaSnapshot opening)
+    private readonly ContentCatalog _catalog;
+    private readonly PlayerStats _stats;
+    private readonly HawkSystem _hawk;
+
+    internal ArenaRecorder(RunState state, IRandom random, ArenaSnapshot opening,
+        ContentCatalog catalog, PlayerStats stats, HawkSystem hawk)
     {
+        _catalog = catalog;
+        _stats = stats;
+        _hawk = hawk;
         _state = state;
         _random = random;
         _accepted = opening;
@@ -51,6 +61,8 @@ public sealed class ArenaRecorder
         RequireHero(catalog, opening.HeroId);
         var t = opening.Totals;
         var build = opening.Build;
+        if ((t.Cleared == 0) != (build.Carry.Count == 0) || t.Cleared > 0 && !build.SimulatedTime.HasValue)
+            throw new ArgumentException("Missing or incompatible hero continuity at Arena opening.");
         if (opening.Phase != ArenaPhase.Opening || !ArenaRewards.Valid(opening) ||
             Math.Abs(build.Position.X) >= 18 || Math.Abs(build.Position.Y) >= 18 ||
             build.ElapsedSeconds.HasValue && (float)build.ElapsedSeconds.Value != t.Elapsed ||
@@ -70,6 +82,22 @@ public sealed class ArenaRecorder
     };
 
     public bool NeedsCapture => Waiting && !_pending.HasValue;
+
+    public void ResolveTravel(float remaining, Vector3 destination)
+    {
+        if (NeedsCapture && _state.ArenaPhase == ArenaRunPhase.Combat)
+            _state.Combat.Charge.ResolveTravel(remaining, destination);
+    }
+
+    public float TravelLeft => _state.Combat.Charge.TravelLeft;
+    public Vector3 Destination => _state.Combat.Charge.Destination;
+    public ChargeIntent Travel => _state.Combat.Charge.Travel;
+
+    public void ResolvePet(int id, Vector3 position, Vector3 from, float elapsed)
+    {
+        if (NeedsCapture && _state.ArenaPhase == ArenaRunPhase.Combat)
+            _state.Pets?.ResolvePose(id, position, from, elapsed);
+    }
 
     public ArenaSnapshot Capture(Vector3 resolvedPosition)
     {
@@ -112,7 +140,9 @@ public sealed class ArenaRecorder
         return new ArenaBuild(Flat(position), Flat(_state.PlayerFacing), Flat(_state.Motor.WalkVelocity),
             shared.PlayerHp, shared.PlayerShield, shared.Level, shared.Xp, shared.PendingLevelUps,
             _state.PathId, shared.TakenNodeIds, shared.ManualSkillIds, equipped, _accepted.Build.Loadout,
-            _state.Time, _state.Arena.ElapsedSeconds, _state.Arena.ExactCombatSeconds);
+            _state.Time, _state.Arena.ElapsedSeconds, _state.Arena.ExactCombatSeconds,
+            _state.ArenaPhase == ArenaRunPhase.Combat
+                ? new HeroCarry(_state, _catalog, _stats, _hawk).Transfer() : null);
     }
 
     private static Vector2 Flat(Vector3 value) => new(value.X, value.Z);

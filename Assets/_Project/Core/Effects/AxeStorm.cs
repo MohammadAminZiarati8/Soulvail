@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using System;
 using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
@@ -93,6 +94,12 @@ public sealed class AxeStormHandler : IEffectHandler<AxeStorm>, IEffectCastGuard
 
         float seconds = effect.Seconds + _extraSeconds.Value;
         float until = _clock.Now + seconds;
+        Install(effect, source, until);
+        _events.Publish(State);
+    }
+
+    private void Install(AxeStorm effect, object source, float until)
+    {
         _timed.Hold(effect, source, until);
         if (!State.Active)
         {
@@ -103,8 +110,7 @@ public sealed class AxeStormHandler : IEffectHandler<AxeStorm>, IEffectCastGuard
         _effect = effect;
         _source = source;
         State = new AxeStormChanged(true, until);
-        _status.Post(_statusId, isBuff: true, seconds, stacks: 1);
-        _events.Publish(State);
+        _status.Post(_statusId, isBuff: true, until - _clock.Now, stacks: 1);
     }
 
     public void Remove(AxeStorm effect, object source)
@@ -134,4 +140,14 @@ public sealed class AxeStormHandler : IEffectHandler<AxeStorm>, IEffectCastGuard
     }
 
     public void Clear() => Remove(_effect, _source);
+
+    internal void Carry(HeroCarry c)
+    {
+        float until = c.Until("axeStorm", State.Active ? State.Until : 0, AxeStorm.BaseSeconds + _extraSeconds.Value);
+        if (until == 0)
+            return;
+        var effect = c.Active<AxeStorm>(out var source, until);
+        if (c.Reading)
+            Install(effect, source, until);
+    }
 }

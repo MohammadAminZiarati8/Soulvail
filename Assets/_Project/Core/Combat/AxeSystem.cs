@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using System;
 using System.Numerics;
 using Soulvail.Core.Ai;
@@ -431,4 +432,6 @@ public sealed class AxeSystem
     }
 
     private static int CarryLimit(float carry) => (int)Math.Clamp(carry, 1f, MaxCarry);
+
+    internal void Carry(HeroCarry c) => _splitter.Carry(c);
 }

@@ -117,7 +117,9 @@ internal sealed class ArenaJson
             doc.Ids("manual", 1, slots: true, maximum: SkillRunner.MaxManualSlots),
             doc.Ids("equipped", 1, maximum: SkillRunner.MaxActives),
             doc.Ids("loadout", 1, maximum: SkillRunner.MaxActives),
-            enabled ? time : null, enabled ? elapsed : null, enabled ? combat : null);
+            enabled ? time : null, enabled ? elapsed : null, enabled ? combat : null,
+            doc.Has("carry") ? doc.ArrayOf("carry", ArenaBuild.MaxCarryFields,
+                row => new HeroField(row.Text("name"), row.Double("value"))) : null);
     }
 
     [Serializable]
@@ -158,6 +160,7 @@ internal sealed class ArenaJson
         public int level, pending;
         public string pathId;
         public string[] taken, manual, equipped, loadout;
+        public Field[] carry;
 
         public Boundary(ArenaPlan plan, ArenaBuild build)
         {
@@ -186,6 +189,7 @@ internal sealed class ArenaJson
             bag = plan.Bag.Select(value => new Card { card = value.ToString() }).ToArray();
             signatures = plan.Signatures.Select(value => new History { signature = value }).ToArray();
             recentBosses = plan.RecentBosses.Select(id => id.Value).ToArray();
+            carry = build.Carry.Select(field => new Field { name = field.Name, value = field.Value }).ToArray();
             clocks = build.SimulatedTime.HasValue;
             simulatedTime = build.SimulatedTime ?? 0;
             elapsedSeconds = build.ElapsedSeconds ?? 0;
@@ -218,6 +222,8 @@ internal sealed class ArenaJson
         public float delay;
     }
 
+    [Serializable]
+    private struct Field { public string name; public double value; }
     [Serializable]
     private struct Card { public string card; }
 

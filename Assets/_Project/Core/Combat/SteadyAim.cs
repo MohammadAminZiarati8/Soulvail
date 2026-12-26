@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using System;
 using Soulvail.Core.Content;
 using Soulvail.Core.Events;
@@ -100,6 +101,16 @@ public sealed class SteadyAim
         else
         {
             _status.Clear(_guardStatusId);
+        }
+    }
+
+    internal void Carry(HeroCarry c)
+    {
+        int count = c.Count("steady", Stacks, PerStack.Value > 0 ? Cap : 0);
+        if (c.Reading)
+        {
+            Stacks = count;
+            SyncStatus();
         }
     }
 }

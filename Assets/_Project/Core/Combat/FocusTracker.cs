@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using System;
 using Soulvail.Core.Content;
 using Soulvail.Core.Events;
@@ -270,5 +271,16 @@ public sealed class FocusTracker
         _lastPublishedLevel = Level;
 
         _events.Publish(new FocusRampChanged(Level));
+    }
+
+    internal void Carry(HeroCarry c)
+    {
+        float time = c.Scalar("stationary", StationaryTime, c.Now);
+        if (c.Reading)
+        {
+            StationaryTime = time;
+            Level = _lastPublishedLevel = _gain == 0 ? 0 : LevelAt(time);
+            ApplyModifier();
+        }
     }
 }

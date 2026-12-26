@@ -182,6 +182,8 @@ internal sealed class HoundFormView : IDisposable
         return true;
     }
 
+    internal void RestoreFeedback(ArenaPetBound opening) => _feedback?.Restore(opening);
+
     internal void StepFeedback(float dt, RunState state) =>
         _feedback?.Step(dt, _bond, state?.IsRideDashing == true);
 

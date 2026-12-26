@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using System;
 using Soulvail.Core.Content;
 
@@ -105,5 +106,20 @@ internal sealed class PerfectRhythm
         if (count == Cap && FullBonus.Value > 0f)
             _damage.Add(new Modifier(ModifierKind.PercentAdd, FullBonus.Value, this));
         _status?.Post(_id, true, float.PositiveInfinity, count);
+    }
+
+    internal void Carry(HeroCarry c)
+    {
+        int count = c.Count("perfect", Stacks, Cap);
+        if (count == 0)
+            return;
+        float interval = c.Flag("grace", _interval == _grace.Value) ? _grace.Value : _decay.Value;
+        float remaining = c.Scalar("decay", _remaining, interval, float.Epsilon);
+        if (c.Reading)
+        {
+            _remaining = remaining;
+            _interval = interval;
+            Set(count);
+        }
     }
 }

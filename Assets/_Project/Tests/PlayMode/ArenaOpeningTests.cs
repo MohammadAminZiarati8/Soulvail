@@ -28,7 +28,7 @@ namespace Soulvail.Tests.PlayMode;
 /// <summary>Replay disposable files under a new Boot, optionally in a second Editor process.</summary>
 [PrebuildSetup(typeof(SaveShelter))]
 [PostBuildCleanup(typeof(SaveShelter))]
-public sealed class ArenaOpeningTests
+public sealed partial class ArenaOpeningTests
 {
     private static readonly string[] Heroes = { "ranger", "beastmaster", "dervish" };
     private static readonly string[] Slots = { "profile.json", "run.json", "arena.json" };
@@ -44,7 +44,7 @@ public sealed class ArenaOpeningTests
     private PlayerView Player => _game.Scope.Resolve<PlayerView>();
     private ArenaSnapshot Saved => Root().Resolve<SavedArena>().Value;
     private static string Live(string name) => Path.Combine(Application.persistentDataPath, name);
-    private string Copy(int wave, string name) => Path.Combine(_directory, $"{_hero}-{wave}-{name}");
+    private string Copy(int wave, string name) => Path.Combine(_directory, $"{_path ?? _hero}-{wave}-{name}");
 
     private void Observe()
     {
@@ -53,6 +53,7 @@ public sealed class ArenaOpeningTests
         {
             _marker = _arrival = null;
             _attacks = _skills = 0;
+            _action = null;
             Pause.Pause(PauseReason.Menu);
         });
         hub.Subscribe<ArenaWarning>(e =>
@@ -82,13 +83,15 @@ public sealed class ArenaOpeningTests
         {
             if (!e.WasAuto && e.SkillId == State.ManualSlotAt(0))
                 _skills++;
+            if (!e.WasAuto && _path != null)
+                _action ??= e.SkillId.Value;
         });
         hub.Subscribe<RunSnapshotTaken>(_ => Assert.Fail("Campaign write during Arena"));
     }
 
     private void Shot(string label, Component panel = null)
     {
-        if (_hero == "ranger" || State.ArenaWave == 6 && label == "action")
+        if (_path == null && (_hero == "ranger" || State.ArenaWave == 6 && label == "action"))
             BondG5Tests.CapturePanel(panel ?? Ui.InScene<SkillArc>(), $"{_hero}-{State.ArenaWave}-{label}", State, true);
     }
 
@@ -111,12 +114,12 @@ public sealed class ArenaOpeningTests
         Assert.AreEqual(slot.Totals, State.ArenaTotals);
         Assert.AreEqual((b.Level, b.Xp, b.Pending, b.PathId, b.Hp, b.Shield),
             (State.Level, State.Xp, State.SkillPoints, State.PathId, State.PlayerHp, State.PlayerShield));
-        Assert.AreEqual(new[] { 1, 3, 5, 8, 11, 13 }[wave - 1], b.Level);
+        Assert.AreEqual(_path == null ? new[] { 1, 3, 5, 8, 11, 13 }[wave - 1] : 30, b.Level);
         Assert.AreEqual(b.Taken, State.TakenNodeIds);
         Assert.AreEqual(b.Manual, State.ManualSkillIds);
         foreach (var id in b.Equipped)
             Assert.AreEqual(!b.Manual.Contains(id), State.IsAutoCast(id));
-        if (wave > 1)
+        if (wave > 1 && _path == null)
             Assert.AreEqual(1, State.ManualSlotCount);
         Assert.AreEqual(b.SimulatedTime.Value, State.Time);
         Assert.AreEqual((float)b.CombatSeconds.Value, State.ArenaCombatSeconds);
@@ -127,9 +130,20 @@ public sealed class ArenaOpeningTests
         Assert.AreEqual(1, State.StageIndex);
         Assert.AreEqual((b.Position.X, b.Position.Y), (Player.Position.x, Player.Position.z));
         Assert.AreEqual((b.Position.X, b.Position.Y), (State.PlayerPosition.X, State.PlayerPosition.Z));
-        Assert.AreEqual((b.Velocity.X, b.Velocity.Y), (Player.Velocity.x, Player.Velocity.z));
-        Assert.AreEqual(b.Facing.X, Player.transform.forward.x, .001f);
-        Assert.AreEqual(b.Facing.Y, Player.transform.forward.z, .001f);
+        Assert.AreEqual((State.PlayerVelocity.X, State.PlayerVelocity.Z), (Player.Velocity.x, Player.Velocity.z));
+        if (wave == 6)
+            Assert.Positive(State.MovementSkillCooldownFraction);
+        if (!Ui.Combat.Charge.IsActive && !State.IsGliding && State.RidePhase == RidePhase.OnFoot)
+            Assert.AreEqual((b.Velocity.X, b.Velocity.Y), (Player.Velocity.x, Player.Velocity.z));
+        if (State.IsRideDashing)
+        {
+            Assert.AreEqual(System.Numerics.Vector2.Zero, b.Velocity);
+            Assert.AreEqual((float)b.Carry.Single(row => row.Name == "dashVelocity.z").Value, Player.Velocity.z);
+            Assert.AreEqual((float)b.Carry.Single(row => row.Name == "dashVelocity.x").Value, Player.Velocity.x);
+        }
+        var facing = Ui.Combat.Charge.IsActive && !State.IsGliding ? Ui.Combat.Charge.Direction : b.Facing;
+        Assert.AreEqual(facing.X, Player.transform.forward.x, .001f);
+        Assert.AreEqual(facing.Y, Player.transform.forward.z, .001f);
         Assert.IsFalse(Ui.InScene<BossBarView>().IsShown);
         var views = _game.Scope.Resolve<BossViews>();
         Assert.AreEqual((0, 0, 0, 0, 0), (views.BeatCount, views.FissureCount,
@@ -253,6 +267,8 @@ public sealed class ArenaOpeningTests
                 Assert.AreEqual(Saved.Build.Taken.Count + 1, State.TakenNodeCount);
                 Debug.Log($"AR17 {_hero} recovered={State.ArenaBossRecovery:R} hp={State.PlayerHp:R}");
                 Shot("recovery");
+                yield return WaitFor(() => State.ArenaRestRemaining < (_hero == "beastmaster" ? 5.3f : 1.4f), "post-boss spend");
+                _game.Run.MovementSkill();
             }
         }
     }
@@ -275,6 +291,7 @@ public sealed class ArenaOpeningTests
         var start = Player.Position;
         InputSystem.QueueStateEvent(_pad, new GamepadState { leftStick = Vector2.left });
         yield return WaitFor(() => Vector3.Distance(start, Player.Position) > .15f, "first movement");
+        yield return WaitFor(() => State.MovementSkillReadyCharges > 0, "movement recharge");
         int charges = State.MovementSkillReadyCharges;
         _game.Run.MovementSkill();
         yield return WaitFor(() => State.MovementSkillReadyCharges < charges, "movement skill");
@@ -359,6 +376,7 @@ public sealed class ArenaOpeningTests
     [UnityTest, Timeout(360000)]
     public IEnumerator Restart([ValueSource(nameof(Heroes))] string hero)
     {
+        _path = null;
         _hero = hero;
         Assert.IsTrue(Directory.Exists(Live(SaveShelter.FolderName)));
         _scale = Time.timeScale;

@@ -30,6 +30,14 @@ namespace Soulvail.Game.Views
             Clear();
             _subscriptions = new IDisposable[]
             {
+                hub.Subscribe<ArenaPetBound>(e =>
+                {
+                    if (e.Fallen)
+                    {
+                        OnFell(new PetFell(e.Id, e.Position));
+                        OnProgressed(new RescueProgressed(e.Id, e.Rescue));
+                    }
+                }),
                 hub.Subscribe<PetFell>(OnFell),
                 hub.Subscribe<RescueProgressed>(OnProgressed),
                 hub.Subscribe<PetRose>(OnRose),

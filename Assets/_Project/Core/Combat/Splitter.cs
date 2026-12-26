@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using System.Numerics;
 using Soulvail.Core.Ai;
 using Soulvail.Core.Effects;
@@ -53,5 +54,13 @@ internal sealed class Splitter
         float distance = away.Length();
         Vector2 direction = distance > 0f && !float.IsInfinity(distance) ? away / distance : Vector2.UnitY;
         _intents.EnemyKnockback(new EnemyKnockbackIntent(enemy.Id, direction, 1f));
+    }
+
+    internal void Carry(HeroCarry c)
+    {
+        // Rank one procs on the fifth pair. A subsequent upgrade leaves four earned pairs intact.
+        int pairs = c.Count("pairs", _pairs, _every.Value > 0 ? 4 : 0);
+        if (c.Reading)
+            _pairs = pairs;
     }
 }

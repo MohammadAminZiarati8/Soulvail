@@ -96,6 +96,13 @@ namespace Soulvail.Game.Views
                     _swap = _catalog != null && _catalog.TryGetCharacter(evt.CharacterId, out CharacterSpec character)
                         && character.MovementSkill.Kind == MovementSkillKind.Swap;
                 }),
+                events.Subscribe<ArenaHeroBound>(e =>
+                {
+                    if (e.Whirl.IsActive)
+                        OnWhirl(e.Whirl);
+                    if (e.Direction != default && _swap)
+                        PlaySwap(e.ChargePhase);
+                }),
                 events.Subscribe<ChargeStarted>(_ => PlaySwap()),
                 events.Subscribe<PlayerAttacked>(OnAttacked),
                 events.Subscribe<AxeThrown>(OnThrown),
@@ -155,13 +162,13 @@ namespace Soulvail.Game.Views
         private bool PriorityPose(AnimatorStateInfo state) =>
             state.fullPathHash == _jump || state.fullPathHash == _reaction || state.fullPathHash == _kneel;
 
-        private void PlaySwap()
+        private void PlaySwap(float phase = 0)
         {
             if (_swap && !_died)
             {
                 StopRescue();
                 _animator.SetLayerWeight(_throwLayer, 0f);
-                _animator.Play(_jump, 0, 0f);
+                _animator.Play(_jump, 0, phase);
             }
         }
 

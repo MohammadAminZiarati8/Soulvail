@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using System;
 using System.Numerics;
 using Soulvail.Core.Ai;
@@ -208,5 +209,31 @@ internal sealed class DancingOrbit : IEffectHandler<DancingBladesUpgrade>
         float b = Vector3.Dot(offset, delta);
         float d = b * b - delta.LengthSquared() * c;
         return b < 0f && d >= 0f ? c / (-b + MathF.Sqrt(d)) : float.PositiveInfinity;
+    }
+
+    internal void Carry(HeroCarry c, float weaponDamage)
+    {
+        if (!c.Flag("orbit", Active))
+            return;
+        int count = c.Count("blades", State.Count, Count, 3);
+        float radius = c.Scalar("radius", State.Radius, Radius);
+        float life = c.Scalar("life", _life, _duration.Value, float.Epsilon);
+        double age = c.Number("age", _age, 0, life);
+        c.Active<DancingBlades>(out _, c.Now + (life - (float)age));
+        float start = c.Scalar("angle", _start, MathF.PI, -MathF.PI);
+        float hit = c.Scalar("hit", _hit, PlayerCombat.ShotDamage(weaponDamage * _damage.Value), float.Epsilon);
+        Vector3 centre = c.Point("centre", State.Centre);
+        HeroCarry.Require((float)age < life && (count == 3 || count == 5) &&
+            (radius == 2.15f && life == 3f || count == 5 && radius == Radius && life == _duration.Value),
+            "Dancing Blades");
+        if (!c.Reading)
+            return;
+        _age = age;
+        _start = start;
+        _life = life;
+        _hit = hit;
+        _ready = true;
+        float angle = start + (float)age * (2f * MathF.PI * _turnsPerSecond.Value);
+        State = new BladeOrbit(centre, count, radius, angle, life - (float)age, _width.Value);
     }
 }

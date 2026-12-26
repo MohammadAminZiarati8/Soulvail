@@ -60,6 +60,11 @@ namespace Soulvail.Game.Views
             Unsubscribe();
             _subscriptions = new IDisposable[]
             {
+                hub.Subscribe<ArenaHeroBound>(e =>
+                {
+                    _up = e.BondBarrier > 0;
+                    Paint();
+                }),
                 hub.Subscribe<ShieldGranted>(OnGranted),
                 hub.Subscribe<ShieldGrantExpired>(OnExpired),
                 hub.Subscribe<BondBarrierBroke>(_ => Pop()),

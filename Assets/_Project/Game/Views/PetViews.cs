@@ -25,6 +25,7 @@ public sealed class PetViews : IDisposable
     private readonly ArenaPool _arenas;
     private readonly Camera _camera;
     private readonly Vector3 _bodyScale;
+    private readonly IDisposable _bound;
     private readonly IDisposable _spawned;
     private readonly IDisposable _despawned;
     private readonly IDisposable _bit;
@@ -73,6 +74,20 @@ public sealed class PetViews : IDisposable
             _boarPool = new ViewPool<PetView>(resolver, boarPrefab, parent, prewarm: 1);
         }
 
+        _bound = hub.Subscribe<ArenaPetBound>(e =>
+        {
+            OnSpawned(e.Body);
+            if (!_active.TryGetValue(e.Id, out var view))
+                return;
+            view.Forms?.RestoreFeedback(e);
+            view.SetHeeling(e.Healing);
+            if (e.Fallen)
+                view.Fall(OnFloor(e.Position.ToUnity()));
+            if (e.Frenzy > 0)
+                view.Frenzy(e.Frenzy, Time.time);
+            if (e.Leap > 0)
+                view.ResumeLeap(e.From.ToUnity(), OnFloor(e.Landing.ToUnity()), e.Leap, e.Elapsed);
+        });
         _spawned = hub.Subscribe<PetSpawned>(OnSpawned);
         _despawned = hub.Subscribe<PetDespawned>(OnDespawned);
         _bit = hub.Subscribe<PetBit>(OnBit);
@@ -138,6 +153,23 @@ public sealed class PetViews : IDisposable
 
     public void BindRider(BeastmasterAnimatorView body) => _forms?.BindRider(body);
 
+    internal void BindOpening(RunState state)
+    {
+        // A mounted pair shares one controller. Stage placement knows the floor, while the
+        // sampled lead includes the controller's actual clearance on the last rest step.
+        if (state.RidePhase == RidePhase.Mounted && _active.TryGetValue(1, out var lead))
+        {
+            var position = _player.Position;
+            position.y = lead.transform.position.y;
+            _player.Teleport(position);
+        }
+        foreach (var view in _active.Values)
+        {
+            view.Forms?.Step(0, state, null);
+            view.Forms?.StepFeedback(0, state);
+        }
+    }
+
     public void CopyInto(WorldSnapshot snapshot)
     {
         foreach (PetView view in _active.Values)
@@ -185,6 +217,7 @@ public sealed class PetViews : IDisposable
 
     public void Dispose()
     {
+        _bound?.Dispose();
         _spawned?.Dispose();
         _despawned?.Dispose();
         _bit?.Dispose();

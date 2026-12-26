@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using System;
 using System.Numerics;
 using Soulvail.Core.Combat;
@@ -111,5 +112,27 @@ public sealed class RideState
         velocity = _dashVelocity * MathF.Min(1f, _remaining / dt);
         _remaining = MathF.Max(0f, _remaining - dt);
         return true;
+    }
+
+    internal void Carry(HeroCarry c, bool apex)
+    {
+        _requested = false;
+        var phase = (RidePhase)c.Count("ride", (int)Phase, apex ? (int)RidePhase.Mounted : 0);
+        float ready = c.Until("dashReady", _readyAt, apex ? _dashCooldown.Value : 0);
+        float remaining = c.Scalar("dash", _remaining, phase == RidePhase.Mounted ? _dashSeconds.Value : 0);
+        if (remaining > 0)
+        {
+            var velocity = c.Point("rideVelocity", _dashVelocity, _dashDistance.Value / _dashSeconds.Value + .001f);
+            HeroCarry.Require(velocity.Y == 0 && ready > 0 &&
+                MathF.Abs(velocity.Length() - _dashDistance.Value / _dashSeconds.Value) < .001f, "ride dash");
+            if (c.Reading)
+                _dashVelocity = velocity;
+        }
+        if (c.Reading)
+        {
+            Phase = phase;
+            _readyAt = ready;
+            _remaining = remaining;
+        }
     }
 }

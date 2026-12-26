@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using System;
 using System.Numerics;
 using Soulvail.Core.Combat;
@@ -227,5 +228,25 @@ public sealed class HawkSystem
         }
 
         return nearest;
+    }
+
+    internal void Carry(HeroCarry c)
+    {
+        float until = c.Until("hawk", IsAloft ? _expiresAt : 0, _stats.HawkSeconds.Value);
+        if (until == 0)
+            return;
+        var call = c.Active<CallHawk>(out _, until);
+        float last = c.Scalar("dive", _lastDiveAt, c.Now);
+        float angle = c.Scalar("circle", _angle, c.Now + .001f);
+        var position = c.Point("hawkPose", Position, 22);
+        if (!c.Reading)
+            return;
+        IsAloft = true;
+        _expiresAt = until;
+        _lastDiveAt = last;
+        _angle = angle;
+        Position = position;
+        _damageOfWeapon = call.DamageOfWeapon;
+        _stunSeconds = call.StunSeconds;
     }
 }

@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -1201,6 +1202,25 @@ public sealed class SkillRunner
                 slot,
                 $"Manual slots are indexed from 0 and there are {MaxManualSlots} of them — S1 is "
                     + "slot 0. This is a screen addressing a button CC §6.2 does not draw.");
+        }
+    }
+
+    internal float ReadyDeadline(int index) => _readyAt[index];
+
+    internal void Carry(HeroCarry c)
+    {
+        if (c.Reading)
+            _now = c.Now;
+        float last = c.Scalar("cast", c.Now - _lastCastAt < AutoCastGap ? _lastCastAt : -1, c.Now, -1);
+        HeroCarry.Require(last == -1 || last >= 0 && c.Now - last < AutoCastGap &&
+            (_count > 0 || EquippedVolley.Value != null), "automatic spacing");
+        if (c.Reading)
+            _lastCastAt = last < 0 ? float.NegativeInfinity : last;
+        for (int i = 0; i < _count; i++)
+        {
+            float ready = c.Until(_specs[i].Id.Value, _readyAt[i], _specs[i].Active.Cooldown);
+            if (c.Reading)
+                _readyAt[i] = ready;
         }
     }
 }

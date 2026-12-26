@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using System;
 using Soulvail.Core.Content;
 using Soulvail.Core.Effects;
@@ -80,5 +81,19 @@ public sealed class BattleRhythm
         _expiresAt = 0f;
         _fireRate.RemoveAll(this);
         _status.Clear(_statusId);
+    }
+
+    internal void Carry(HeroCarry c)
+    {
+        int count = c.Count("rhythm", Stacks, (int)_maxStacks.Value);
+        float until = c.Until("rhythmExpiry", _expiresAt, Duration);
+        HeroCarry.Require((count > 0) == (until > 0), "Battle Rhythm");
+        if (!c.Reading || count == 0)
+            return;
+        Stacks = count;
+        _expiresAt = until;
+        RemainingSeconds = until - c.Now;
+        _fireRate.Add(new Modifier(ModifierKind.PercentAdd, count * BonusPerStack, this));
+        _status.Post(_statusId, true, RemainingSeconds, count);
     }
 }

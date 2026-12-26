@@ -76,7 +76,18 @@ public sealed class ArenaFlowTests
         if (opening is ArenaSnapshot saved)
         {
             _random.Restore(saved.Plan.Random);
+            int replayed = 0;
+            using var cast = _hub.Subscribe<SkillCast>(_ => replayed++);
+            using var roll = _hub.Subscribe<ChargeStarted>(_ => replayed++);
+            using var summon = _hub.Subscribe<PetSpawned>(_ => replayed++);
+            using var image = _hub.Subscribe<ShadeAppeared>(_ => replayed++);
+            using var decoy = _hub.Subscribe<DecoySpawned>(_ => replayed++);
+            using var storm = _hub.Subscribe<StormRunChanged>(_ => replayed++);
+            using var heal = _hub.Subscribe<ShieldGranted>(_ => replayed++);
+            using var transform = _hub.Subscribe<HoundFormChanged>(_ => replayed++);
             _run.Start(new RunConfig(saved.ModeId, saved.HeroId, seed, 1, SpawnPlan.Empty, null, arenaRestore: saved));
+            if (saved.Build.Carry.Count != 0)
+                Assert.Zero(replayed, "Opening binding must not replay gameplay events.");
             _world.PlayerPosition = State.PlayerPosition;
         }
         else
@@ -1891,5 +1902,777 @@ public sealed class ArenaFlowTests
         Start(hero: hero);
         AllocationAssert.None(ResolveFrame, 1400);
         Assert.AreEqual((6, 6, 1, 56L), (State.ArenaWave, State.ArenaTotals.Cleared, State.ArenaTotals.Bosses, State.ArenaTotals.BaseDue));
+    }
+
+    private void DevelopOpening(string key, bool firstSplitter = false)
+    {
+        var path = _catalog.Path(new ContentId("path." + key));
+        Start(opening: First(path.CharacterId));
+        Read<LevelTracker>("Progression").Grant(10000);
+        Step();
+        _run.ChoosePath(path.Id);
+        _catalog.TryGetTreeFor(State.CharacterId, out var tree);
+        foreach (var branch in tree.Branches.Concat(path.Skills.Select(skill => skill.Ranks)))
+            for (int tier = 1; tier <= branch.TierCount; tier++)
+            {
+                if (firstSplitter && tier > 1 && branch.Tier(1)[0].Value == "skill.axe-master.splitter")
+                    break;
+                _run.TakeNode(branch.Tier(tier)[0]);
+            }
+        for (int i = 0; i < State.OwnedActiveCount; i++)
+            _run.SetAutoCast(State.SkillIdAt(i), false);
+        if (State.VolleyEvery > 0)
+            _run.SetAutoCast(new ContentId("skill.ranger.volley"), false);
+        Until(() => State.ArenaReleased == 5);
+    }
+
+    [Test]
+    public void FourthPairSurvivesUpgradeAndRetirement()
+    {
+        DevelopOpening("axe-master", true);
+        AxeSystem Axes() => (AxeSystem)typeof(PlayerCombat).GetProperty("Axes", Internal).GetValue(_combat);
+        void Throw(bool heavy)
+        {
+            var axes = Axes();
+            Assert.AreEqual(2, axes.TryThrowPair(State.PlayerPosition, State.PlayerPosition + Vector3.UnitZ, 1, State.Time));
+            Assert.AreEqual(heavy, axes.InFlight[0].IsHeavy);
+            Assert.AreEqual(heavy, axes.InFlight[1].IsHeavy);
+        }
+        for (int i = 0; i < 4; i++)
+        {
+            Throw(false);
+            if (i < 3)
+                Axes().Recall();
+        }
+        Rest();
+        Assert.AreEqual(2, State.AxesInHand);
+        _run.TakeNode(new ContentId("skill.axe-master.splitter-2"));
+        var saved = Admit();
+        Assert.AreEqual(4, saved.Build.Carry.Single(x => x.Name == "pairs").Value);
+        for (int i = 0; i < 3; i++)
+        {
+            if (i > 0)
+            {
+                Stop();
+                Start(opening: saved);
+            }
+            Throw(true);
+            Axes().Recall();
+            Throw(false);
+        }
+    }
+
+    [TestCase("ranger.echo-archer")]
+    [TestCase("bladedancer")]
+    [TestCase("packleader")]
+    public void HeroInputAndNextComposition(string key)
+    {
+        DevelopOpening(key);
+        Rest();
+        var saved = Admit();
+        ArenaSnapshot next = default;
+        for (int pass = 0; pass <= 2; pass++)
+        {
+            if (pass > 0)
+            {
+                Stop();
+                Start(opening: saved);
+            }
+            _run.MovementSkill();
+            Step();
+            Assert.Zero(State.MovementSkillReadyCharges);
+            Assert.AreEqual(saved.Plan.Random, _random.Capture());
+            Until(() => State.ArenaReleased > 0);
+            Step(close: true);
+            Assert.AreEqual(saved.Plan.Random, _random.Capture());
+            var result = AdvanceOpening();
+            Assert.AreNotEqual(saved.Plan.Random.Spawn, result.Plan.Random.Spawn);
+            Assert.AreEqual((saved.Plan.Random.Misc, saved.Plan.Random.Affixes, saved.Plan.Random.Drops, saved.Plan.Random.Offers),
+                (result.Plan.Random.Misc, result.Plan.Random.Affixes, result.Plan.Random.Drops, result.Plan.Random.Offers));
+            if (pass == 0)
+                next = result;
+            else
+                Assert.IsTrue(next.Matches(result));
+        }
+    }
+
+    [Test]
+    public void ConsumedManualVolleyDoesNotReturn()
+    {
+        DevelopOpening("ranger.marksman");
+        Rest();
+        Until(() => State.ArenaRestRemaining <= .1f);
+        var volley = new ContentId("skill.ranger.volley");
+        for (int i = 0; i < State.VolleyEvery; i++)
+            _combat.Volley.Loose();
+        _run.CastSkillNow(volley);
+        Assert.IsTrue(_combat.Volley.Loose());
+        var saved = Admit();
+        for (int pass = 0; pass <= 2; pass++)
+        {
+            Stop();
+            Start(opening: saved);
+            Assert.Zero(State.VolleyShotsTowardNext);
+            Assert.IsFalse(State.IsVolleyReady);
+            _run.SetAutoCast(volley, true);
+            Assert.IsFalse(_combat.Volley.Loose());
+            Assert.AreEqual(1, State.VolleyShotsTowardNext);
+        }
+    }
+
+    [TestCase(-.001f)]
+    [TestCase(0f)]
+    [TestCase(.001f)]
+    public void ShieldDeadlineOnFirstFrame(float offset)
+    {
+        DevelopOpening("bladedancer");
+        Rest();
+        Until(() => State.ArenaRestRemaining <= .8f);
+        _run.MovementSkill();
+        var saved = Admit();
+        float expiry = (float)saved.Build.Carry.Single(x => x.Name == "windExpiry").Value;
+        Assert.Positive(State.PlayerGrantedShield);
+        Stop();
+        Start(opening: saved);
+        _blocked = true;
+        _world.Dt = expiry - State.Time + offset;
+        Step();
+        Assert.AreEqual(offset < 0, State.PlayerGrantedShield > 0);
+    }
+
+    [TestCase(0f)]
+    [TestCase(.05f)]
+    public void RefreshedSpeedExpiresOnAdmissionOrFirstTick(float delay)
+    {
+        DevelopOpening("ranger.skirmisher");
+        Rest();
+        _combat.HitAndRun.OnHit(State.Time);
+        _world.Dt = 1 + delay;
+        Step();
+        _combat.HitAndRun.OnHit(State.Time);
+        Assert.Positive(_combat.HitAndRun.SpeedBonus(State.Time));
+        _world.Dt = HitAndRun.BurstSeconds - delay;
+        Step();
+        var saved = Accept();
+        Assert.AreEqual(ArenaPhase.Opening, saved.Phase);
+        for (int pass = 0; pass <= 2; pass++)
+        {
+            if (pass > 0)
+            {
+                Stop();
+                Start(opening: saved);
+            }
+            Assert.AreEqual(delay > 0, _combat.HitAndRun.SpeedBonus(State.Time) > 0);
+            _world.Dt = .051f;
+            Step();
+            Assert.Zero(_combat.HitAndRun.SpeedBonus(State.Time));
+        }
+    }
+
+    [Test]
+    public void ImmediatePackPurchaseUsesOriginalArrivalBearing()
+    {
+        Start(opening: First(new ContentId("character.beastmaster")));
+        Read<LevelTracker>("Progression").Grant(10000);
+        Step();
+        _run.ChoosePath(new ContentId("path.packleader"));
+        Until(() => State.ArenaReleased == 5);
+        Rest();
+        _world.MoveInput = Vector2.UnitX;
+        var saved = Admit();
+        Assert.Greater(saved.Build.Facing.X, .9f);
+        Vector3 position = default;
+        for (int pass = 0; pass <= 2; pass++)
+        {
+            if (pass > 0)
+            {
+                Stop();
+                Start(opening: saved);
+            }
+            _run.TakeNode(new ContentId("skill.packleader.pack-hounds"));
+            var pets = Read<PetSystem>("Pets").Pets;
+            Assert.AreEqual(2, pets.Length);
+            if (pass == 0)
+                position = pets[1].Position;
+            else
+                Assert.AreEqual(position, pets[1].Position);
+        }
+    }
+
+    [TestCase("ranger.skirmisher", "skill.skirmisher.storm-run")]
+    [TestCase("packleader", "skill.packleader.hawk")]
+    [TestCase("axe-master", "skill.axe-master.axe-storm")]
+    [TestCase("soul-bond", "skill.soul-bond.apex-form")]
+    public void TimedOwnerCannotOutliveItsCommittedCooldown(string path, string skill)
+    {
+        DevelopOpening(path);
+        Rest();
+        CastOwned(skill.Substring("skill.".Length));
+        var saved = Admit();
+        Stop();
+        var fields = saved.Build.Carry.ToList();
+        fields[fields.FindIndex(row => row.Name == skill)] = new HeroField(skill, saved.Build.SimulatedTime.Value + .01f);
+        var broken = ReplaceCarry(saved, fields);
+        Assert.Throws<ArgumentException>(() => Start(opening: broken));
+        Assert.IsNull(_run.State);
+        Assert.Zero(_starts + _floors);
+    }
+
+    private ArenaSnapshot Accept()
+    {
+        var recorder = _run.OpeningRecorder;
+        var saved = recorder.Capture(_world.PlayerPosition);
+        recorder.Acknowledge(saved);
+        return saved;
+    }
+
+    private void Rest()
+    {
+        ResolveFrame();
+        Assert.AreEqual(ArenaPhase.Rest, Accept().Phase);
+    }
+
+    private ArenaSnapshot Admit()
+    {
+        Until(() => _run.OpeningRecorder.NeedsCapture);
+        var saved = Accept();
+        Assert.AreEqual(ArenaPhase.Opening, saved.Phase);
+        Assert.IsNotEmpty(saved.Build.Carry);
+        return saved;
+    }
+
+    private void CastOwned(string id)
+    {
+        var key = new ContentId("skill." + id);
+        var runner = Read<SkillRunner>("Skills");
+        Assert.IsTrue(runner.TryIndexOf(key, out int index), id);
+        Assert.IsTrue(runner.IsReady(index), id);
+        _run.CastSkillNow(key);
+        Assert.IsFalse(runner.IsReady(index), id);
+    }
+
+    private string Resources()
+    {
+        var c = _combat;
+        string facts = $"{State.Time:R}/{State.PlayerHp:R}/{State.PlayerGrantedShield:R}/" +
+            $"{State.MovementSkillReadyCharges}/{State.MovementSkillCooldownFraction:R}/{c.Charge.IsActive}/" +
+            $"{c.Health.IsInvulnerable}/{c.Charge.IsGuarding}/{c.Focus.StationaryTime:R}/{c.Weapon.FireRate.Value:R}/" +
+            $"{c.Weapon.FireRate.ModifierCount}/{c.Weapon.Damage.Value:R}/{State.VolleyShotsTowardNext}/{State.IsVolleyReady}/" +
+            $"{c.SteadyAim.Stacks}/{State.FlowPoints}/{State.TranceRemaining}/{State.PerfectRhythmStacks}/" +
+            $"{State.Orbit.Count}/{State.Orbit.Remaining:R}/{State.Orbit.Angle:R}/{State.AxesInHand}/{State.AxeStorm.Active}/" +
+            $"{State.WhirlingAxes.IsActive}/{State.ApexRemaining:R}/{State.RidePhase}/{State.IsRideDashing}/{State.StatusCount}";
+        for (int i = 0; i < State.OwnedActiveCount; i++)
+            facts += $"/{State.SkillIdAt(i)}={State.SkillCooldownFraction(i):R}";
+        foreach (var shade in SystemOf<ShadeSystem>("_shades").Standing)
+            facts += $"/{shade.Kind}/{shade.Position}/{shade.ExpiresAt:R}/{MathF.Max(State.Time, shade.NextShotAt):R}";
+        if (State.Character.Pet != null)
+        {
+            var pets = Read<PetSystem>("Pets");
+            foreach (var pet in pets.Pets)
+                facts += $"/{pet.Kind}/{pet.Id}/{pet.Health.Current:R}/{pet.MaxHp.Value:R}/{pet.State}/{pet.RescueProgress:R}/" +
+                    $"{pet.Position}/{pets.IsFrenzied(pet.Id, State.Time)}";
+        }
+        return facts;
+    }
+
+    [Test]
+    public void DevelopedOpeningMatchesRepeatedSimulation([ValueSource(nameof(Paths))] string key)
+    {
+        DevelopOpening(key);
+        if (key == "ranger.echo-archer")
+        {
+            Step(close: true);
+            CastOwned("echo-archer.mirror-image");
+            CastOwned("echo-archer.hall-of-mirrors");
+        }
+        if (key == "bladedancer")
+        {
+            // A full level-30 build can kill all five overlapping Frogs in one release.
+            // Keep the controlled victims alive long enough to earn Trance through actual hits.
+            foreach (var target in _enemies.Registry.Alive)
+            {
+                target.Health.MaxHp.Base = 1000;
+                target.Health.Heal(1000);
+            }
+            for (int i = 0; i < 160 && State.TranceRemaining == 0; i++)
+            {
+                Step(close: true);
+                _combat.Health.Heal(100);
+            }
+            Assert.Positive(State.TranceRemaining);
+            CastOwned("bladedancer.dancing-blades");
+            for (int i = 0; i < 8; i++)
+                Step(close: true);
+            Assert.Positive(State.Orbit.Count);
+        }
+        if (key == "axe-master")
+        {
+            var axes = (AxeSystem)typeof(PlayerCombat).GetProperty("Axes", Internal).GetValue(_combat);
+            Assert.Positive(axes.TryThrowPair(State.PlayerPosition, State.PlayerPosition + Vector3.UnitZ, 1, State.Time));
+            axes.HitResolver.Resolve(AxeHitKind.Skill, State.ArenaEnemyId(1), 1000, State.Time, _combat, _enemies);
+        }
+        Rest();
+        if (key == "soul-bond")
+        {
+            CastOwned("soul-bond.apex-form");
+            CastOwned("soul-bond.challenge");
+            Assert.IsTrue(_run.SetRide(true));
+        }
+        Until(() => State.ArenaRestRemaining <= .7f);
+        if (key == "packleader")
+        {
+            CastOwned("packleader.frenzy");
+            CastOwned("packleader.hawk");
+            var pets = Read<PetSystem>("Pets");
+            pets.ApplyDamage(2, 10000, State.Time, 0);
+            pets.AddRescueHeadStart(2, .4f);
+        }
+        if (key == "axe-master")
+        {
+            CastOwned("axe-master.axe-storm");
+            CastOwned("axe-master.whirling-axes");
+        }
+        if (key == "bladedancer")
+            _run.MovementSkill();
+        if (key == "ranger.skirmisher")
+        {
+            CastOwned("skirmisher.storm-run");
+            _run.MovementSkill();
+        }
+        Until(() => State.ArenaRestRemaining < .1f);
+        if (State.VolleyEvery > 0)
+            for (int i = 0; i < State.VolleyEvery; i++)
+                _combat.Volley.Loose();
+        if (key == "ranger.marksman")
+            _combat.SteadyAim.OnLoose();
+        if (key == "ranger.skirmisher")
+            _combat.HitAndRun.OnHit(State.Time);
+        if (key is not ("bladedancer" or "ranger.marksman"))
+            _run.MovementSkill();
+        var opening = Admit();
+        if (key == "ranger.skirmisher")
+            Assert.Zero(State.MovementSkillReadyCharges);
+        if (key == "bladedancer")
+        {
+            Assert.Positive(State.TranceRemaining);
+            Assert.Positive(State.WindBarrierRemaining);
+        }
+        var copy = opening.Build.Carry.ToArray();
+        var trace = new List<string>();
+        for (int pass = 0; pass <= 3; pass++)
+        {
+            if (pass > 0)
+            {
+                Stop();
+                Start(opening: opening);
+            }
+            Assert.AreEqual(opening.Plan.Random, _random.Capture());
+            // Hold physical admissions so every restored duration can be observed through expiry.
+            _blocked = true;
+            for (int i = 0; i <= 230; i++)
+            {
+                if (pass == 0)
+                    trace.Add(Resources());
+                else
+                    Assert.AreEqual(trace[i], Resources(), $"pass {pass}, step {i}");
+                if (i == 0)
+                    _run.MovementSkill();
+                if (i == 9)
+                    _combat.ApplyDamage(2, State.Time);
+                Step();
+            }
+            Assert.Zero(State.PlayerGrantedShield);
+            Assert.Zero(State.ApexRemaining);
+            Assert.AreEqual(RidePhase.OnFoot, State.RidePhase);
+            Assert.IsFalse(State.AxeStorm.Active || _combat.Health.IsInvulnerable);
+            Assert.AreEqual(State.MovementSkillMaxCharges, State.MovementSkillReadyCharges);
+            CollectionAssert.AreEqual(copy, opening.Build.Carry);
+        }
+        Stop();
+        Start(opening: opening);
+        _blocked = true;
+        AllocationAssert.None(() => Step(), 15);
+    }
+
+    private static ArenaSnapshot ReplaceCarry(ArenaSnapshot source, IReadOnlyList<HeroField> fields)
+    {
+        var b = source.Build;
+        var copy = new ArenaBuild(b.Position, b.Facing, b.Velocity, b.Hp, b.Shield, b.Level, b.Xp,
+            b.Pending, b.PathId, b.Taken, b.Manual, b.Equipped, b.Loadout, b.SimulatedTime,
+            b.ElapsedSeconds, b.CombatSeconds, fields);
+        return new ArenaSnapshot(source.Stamp, source.HeroId, source.Seed, ArenaPhase.Opening,
+            source.Totals, source.Plan, copy);
+    }
+
+    [TestCase("missing", 0)]
+    [TestCase("tail", 0)]
+    [TestCase("hero.character.beastmaster", 0)]
+    [TestCase("pack", 4)]
+    [TestCase("petHp", 100000)]
+    [TestCase("pet.x", 40)]
+    [TestCase("fallen", 1)]
+    [TestCase("rescue", .5)]
+    [TestCase("ride", 2)]
+    [TestCase("spent", 9)]
+    [TestCase("guard", 1000)]
+    [TestCase("refill", -1)]
+    [TestCase("bondShield", 500)]
+    [TestCase("apex", 1)]
+    [TestCase("frenzy", 10000)]
+    [TestCase("stands", 3)]
+    public void RefuseCarryBeforePublication(string key, double value)
+    {
+        Start(opening: First(new ContentId("character.beastmaster")));
+        var original = AdvanceOpening();
+        Stop();
+        var fields = original.Build.Carry.ToList();
+        if (key == "missing")
+            fields.Clear();
+        else if (key == "tail")
+            fields.Add(fields[0]);
+        else
+            fields[fields.FindIndex(row => row.Name == key)] = new HeroField(key, value);
+        var broken = ReplaceCarry(original, fields);
+        fields.Clear();
+        Assert.Throws<ArgumentException>(() => Start(opening: broken));
+        Assert.IsNull(_run.State);
+        Assert.Zero(_starts + _floors);
+        Assert.AreEqual(original.Plan.Random, _random.Capture());
+        Assert.IsNotEmpty(original.Build.Carry);
+    }
+
+    [Test]
+    public void CarryBounds()
+    {
+        Assert.Throws<ArgumentException>(() => new HeroField("timer", double.NaN));
+        Assert.Throws<ArgumentException>(() => new HeroField("timer", double.PositiveInfinity));
+        var first = First(new ContentId("character.ranger"));
+        Assert.Throws<ArgumentException>(() => ReplaceCarry(first, new HeroField[ArenaBuild.MaxCarryFields + 1]));
+    }
+
+    [TestCase(0, true)]
+    [TestCase(1, false)]
+    [TestCase(2, false)]
+    [TestCase(3, false)]
+    [TestCase(3, true)]
+    public void VolleyProgressAndDiscardedPress(int shots, bool auto)
+    {
+        DevelopOpening("ranger.marksman");
+        Rest();
+        var id = new ContentId("skill.ranger.volley");
+        _run.SetAutoCast(id, auto);
+        for (int i = 0; i < shots; i++)
+            _combat.Volley.Loose();
+        var opening = Admit();
+        for (int pass = 0; pass < 3; pass++)
+        {
+            Stop();
+            Start(opening: opening);
+            Assert.AreEqual((shots, shots == 3, auto),
+                (State.VolleyShotsTowardNext, State.IsVolleyReady, State.IsAutoCast(id)));
+            if (!auto && shots == 3)
+            {
+                _run.CastSkillNow(id);
+                Step();
+                Assert.IsTrue(State.IsVolleyReady);
+                Assert.IsFalse(_combat.Volley.Loose());
+                _run.CastSkillNow(id);
+                Assert.IsTrue(_combat.Volley.Loose());
+            }
+            else
+                Assert.AreEqual(shots == 3, _combat.Volley.Loose());
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void WoundedShieldAndSequentialRecharge(bool depleted)
+    {
+        DevelopOpening("axe-master");
+        Rest();
+        _run.MovementSkill();
+        Step();
+        Until(() => !_combat.Health.IsInvulnerable);
+        _combat.ApplyDamage(depleted ? 50 : 2, State.Time);
+        float shield = State.PlayerGrantedShield;
+        Assert.AreEqual(depleted, shield == 0);
+        var opening = Admit();
+        Stop();
+        Start(opening: opening);
+        Assert.AreEqual(shield, State.PlayerGrantedShield);
+        Assert.Zero(State.MovementSkillReadyCharges);
+        _run.MovementSkill();
+        Step();
+        Assert.IsFalse(_combat.Charge.IsActive);
+        Until(() => State.PlayerGrantedShield == 0);
+        Until(() => State.MovementSkillReadyCharges > 0);
+        Assert.IsFalse(_combat.Health.IsInvulnerable);
+    }
+
+    [TestCase(-.001f)]
+    [TestCase(0f)]
+    [TestCase(.001f)]
+    public void CommittedRechargeAndEffectEdges(float offset)
+    {
+        DevelopOpening("ranger.skirmisher");
+        Rest();
+        Until(() => State.ArenaRestRemaining <= .3f);
+        CastOwned("skirmisher.storm-run");
+        _run.MovementSkill();
+        var opening = Admit();
+        Assert.AreEqual(1, State.MovementSkillReadyCharges);
+        float Deadline(string name) => (float)opening.Build.Carry.Single(row => row.Name == name).Value;
+        var skill = new ContentId("skill.skirmisher.storm-run");
+        var reduced = _combat.Charge.Cooldown.Value;
+        for (int pass = 0; pass <= 2; pass++)
+        {
+            if (pass > 0)
+            {
+                Stop();
+                Start(opening: opening);
+            }
+            _blocked = true;
+            var runner = Read<SkillRunner>("Skills");
+            Assert.IsTrue(runner.TryIndexOf(skill, out int index));
+            _run.CastSkillNow(skill);
+            _run.SetAutoCast(skill, true);
+            Assert.IsFalse(runner.IsReady(index));
+            _run.SetAutoCast(skill, false);
+            void Advance(string name)
+            {
+                float target = Deadline(name) + offset;
+                _world.Dt = target - State.Time;
+                Step();
+                Assert.AreEqual(target, State.Time);
+            }
+            Advance("refill");
+            Assert.AreEqual(offset < 0 ? 1 : 2, State.MovementSkillReadyCharges);
+            Advance("stormRun");
+            Assert.AreEqual(offset < 0 ? reduced : 2 * reduced, _combat.Charge.Cooldown.Value, .0001f);
+            Advance(skill.Value);
+            Assert.AreEqual(offset >= 0, runner.IsReady(index));
+        }
+    }
+
+    [Test]
+    public void NoThirdLastStandOrFreeRecovery()
+    {
+        DevelopOpening("soul-bond");
+        var pets = Read<PetSystem>("Pets");
+        pets.ApplyDamage(1, 100000, State.Time, 0);
+        Until(() => !pets.Pets[0].Health.IsInvulnerable);
+        Rest();
+        Until(() => State.ArenaRestRemaining <= .15f);
+        pets.ApplyDamage(1, 100000, State.Time, 0);
+        var opening = Admit();
+        Assert.AreEqual(2, opening.Build.Carry.Single(x => x.Name == "stands").Value);
+        float hp = pets.Pets[0].Health.Current;
+        Assert.Less(hp, pets.Pets[0].MaxHp.Value);
+        for (int pass = 0; pass < 3; pass++)
+        {
+            Stop();
+            Start(opening: opening);
+            _blocked = true;
+            pets = Read<PetSystem>("Pets");
+            Assert.AreEqual(hp, pets.Pets[0].Health.Current);
+            Assert.IsTrue(pets.Pets[0].Health.IsInvulnerable);
+            Until(() => !pets.Pets[0].Health.IsInvulnerable);
+            pets.ApplyDamage(1, 100000, State.Time, 0);
+            Assert.AreEqual(PetState.Fallen, pets.Pets[0].State);
+        }
+    }
+
+    [Test]
+    public void FallenLeadNeedsProximityAndExactRescue()
+    {
+        DevelopOpening("axe-master");
+        Rest();
+        var pets = Read<PetSystem>("Pets");
+        _world.PlayerPosition = Vector3.UnitZ * 14;
+        pets.ApplyDamage(1, 100000, State.Time, 0);
+        pets.AddRescueHeadStart(1, .5f);
+        var opening = Admit();
+        for (int pass = 0; pass < 3; pass++)
+        {
+            Stop();
+            Start(opening: opening);
+            _blocked = true;
+            var lead = Read<PetSystem>("Pets").Pets[0];
+            Step();
+            Assert.AreEqual((PetState.Fallen, .5f, 0f), (lead.State, lead.RescueProgress, lead.Health.Current));
+            _world.PlayerPosition = lead.Position;
+            _world.Dt = lead.RescueSeconds.Value * .499f;
+            Step();
+            Assert.AreEqual(PetState.Fallen, lead.State);
+            _world.Dt = lead.RescueSeconds.Value * (1 - lead.RescueProgress);
+            Step();
+            Assert.AreNotEqual(PetState.Fallen, lead.State);
+            Assert.Positive(lead.Health.Current);
+            Assert.Zero(lead.RescueProgress);
+        }
+    }
+
+    [TestCase(0)]
+    [TestCase(1)]
+    [TestCase(2)]
+    public void EarnedFlowAndLastTranceRelease(int phase)
+    {
+        DevelopOpening("bladedancer");
+        foreach (var target in _enemies.Registry.Alive)
+        {
+            target.Health.MaxHp.Base = 1000;
+            target.Health.Heal(1000);
+        }
+        bool Ready() => phase switch
+        {
+            0 => State.FlowPoints == State.FlowThreshold - 1,
+            1 => State.TranceRemaining == 1,
+            _ => State.TranceRemaining > 0
+        };
+        for (int i = 0; i < 250 && !Ready(); i++)
+        {
+            Step(close: true);
+            _combat.Health.Heal(100);
+        }
+        Assert.IsTrue(Ready());
+        Rest();
+        var opening = Admit();
+        Assert.IsTrue(Ready());
+        int count = State.TranceRemaining;
+        string expected = null;
+        for (int pass = 0; pass < 3; pass++)
+        {
+            if (pass > 0)
+            {
+                Stop();
+                Start(opening: opening);
+            }
+            Assert.IsTrue(Ready());
+            Assert.AreEqual(count, State.TranceRemaining);
+            Until(() => State.ArenaReleased > 0);
+            string trace = "";
+            for (int i = 0; i < 50; i++)
+            {
+                Step(close: true);
+                trace += $"/{State.FlowPoints},{State.TranceRemaining},{State.InFlightCrescents.Length}";
+            }
+            if (pass == 0)
+                expected = trace;
+            else
+                Assert.AreEqual(expected, trace);
+            if (phase == 1)
+                StringAssert.Contains("/0,0,", trace);
+        }
+    }
+
+    [Test]
+    public void DevelopedOpeningCodecAndReconstructionCost()
+    {
+        DevelopOpening("packleader");
+        Rest();
+        CastOwned("packleader.frenzy");
+        CastOwned("packleader.hawk");
+        var saved = Admit();
+        Stop();
+        var type = typeof(LocalJsonSaveStore).Assembly.GetType("Soulvail.Game.Adapters.ArenaJson", true);
+        object codec = Activator.CreateInstance(type, _catalog);
+        var encode = (Func<ArenaSnapshot, string>)type.GetMethod("Encode")
+            .CreateDelegate(typeof(Func<ArenaSnapshot, string>), codec);
+        var decode = (Func<string, ArenaSnapshot>)type.GetMethod("Decode")
+            .CreateDelegate(typeof(Func<string, ArenaSnapshot>), codec);
+        var timer = new System.Diagnostics.Stopwatch();
+        long write = 0, read = 0, restore = 0;
+        for (int pass = 0; pass <= 20; pass++)
+        {
+            timer.Restart();
+            string json = encode(saved);
+            timer.Stop();
+            if (pass > 0)
+                write += timer.ElapsedTicks;
+            timer.Restart();
+            var copy = decode(json);
+            timer.Stop();
+            if (pass > 0)
+                read += timer.ElapsedTicks;
+            Assert.IsTrue(saved.Matches(copy));
+            timer.Restart();
+            Start(opening: copy);
+            timer.Stop();
+            if (pass > 0)
+                restore += timer.ElapsedTicks;
+            Assert.AreEqual(4, Read<PetSystem>("Pets").Pets.Length);
+            Stop();
+        }
+        double unit = 1000000.0 / System.Diagnostics.Stopwatch.Frequency / 20;
+        TestContext.WriteLine($"AR18 mean us encode={write * unit:F2} decode={read * unit:F2} restoreFixture={restore * unit:F2}");
+    }
+
+    [TestCase(.1f)]
+    [TestCase(.35f)]
+    public void LiveGlideLandsOnce(float remaining)
+    {
+        DevelopOpening("bladedancer");
+        Rest();
+        Until(() => State.ArenaRestRemaining <= remaining);
+        _run.MovementSkill();
+        var opening = Admit();
+        Assert.IsTrue(State.IsGliding);
+        var velocity = State.PlayerVelocity;
+        bool immune = _combat.Health.IsInvulnerable;
+        int grants = 0;
+        for (int pass = 0; pass <= 2; pass++)
+        {
+            if (pass > 0)
+            {
+                Stop();
+                Start(opening: opening);
+            }
+            Assert.IsTrue(State.IsGliding);
+            Assert.AreEqual(velocity, State.PlayerVelocity);
+            Assert.AreEqual(immune, _combat.Health.IsInvulnerable);
+            Assert.Zero(State.PlayerGrantedShield);
+            Assert.Zero(State.MovementSkillReadyCharges);
+            _hub.Subscribe<WindBarrierGranted>(_ => grants++);
+            _blocked = true;
+            Until(() => !State.IsGliding);
+            Assert.Positive(State.PlayerGrantedShield);
+            Assert.IsFalse(_combat.Health.IsInvulnerable);
+            Until(() => State.PlayerGrantedShield == 0);
+            Assert.AreEqual(pass + 1, grants);
+        }
+    }
+
+    [Test]
+    public void AutoGapAndChargedCastSurviveAdmission()
+    {
+        DevelopOpening("packleader");
+        Rest();
+        Until(() => State.ArenaRestRemaining <= .1f);
+        CastOwned("packleader.hawk");
+        var opening = Admit();
+        float cast = (float)opening.Build.Carry.Single(x => x.Name == "cast").Value;
+        Assert.Positive(cast);
+        var key = new ContentId("skill.packleader.frenzy");
+        for (int pass = 0; pass <= 2; pass++)
+        {
+            if (pass > 0)
+            {
+                Stop();
+                Start(opening: opening);
+            }
+            var skills = Read<SkillRunner>("Skills");
+            Assert.IsTrue(skills.TryIndexOf(key, out int index));
+            _run.SetAutoCast(key, true);
+            _world.Dt = cast + SkillRunner.AutoCastGap - State.Time - .001f;
+            Step();
+            Assert.IsTrue(skills.IsReady(index));
+            Assert.IsFalse(skills.Cast(index, State.Time, true));
+            _world.Dt = cast + SkillRunner.AutoCastGap - State.Time;
+            Step();
+            Assert.AreEqual(cast + SkillRunner.AutoCastGap, State.Time);
+            if (skills.IsReady(index))
+                Assert.IsTrue(skills.Cast(index, State.Time, true));
+            Assert.Positive(State.SkillCooldownFraction(index));
+        }
     }
 }

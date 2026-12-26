@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using System;
 using System.Numerics;
 using Soulvail.Core.Content;
@@ -141,6 +142,44 @@ public sealed class HitAndRun
         if (bonus > 0f)
         {
             _moveSpeed?.Add(new Modifier(ModifierKind.PercentMult, bonus, this));
+        }
+    }
+
+    internal void Carry(HeroCarry c)
+    {
+        // The player can buy Momentum immediately after admission. Include recent travel before purchase.
+        Vector3 position = c.Point("sample", _previousPosition);
+        float until = c.Until("speed", _burstUntil, HitSpeedBurst.Value > 0 ? BurstSeconds : 0);
+        if (c.Reading)
+        {
+            _hasPosition = true;
+            _previousPosition = position;
+            _burstUntil = until;
+            SetSpeedBonus(SpeedBonus(c.Now));
+            if (until > 0)
+                _status.Post(_statusId, true, until - c.Now, 1);
+        }
+        int count = 0;
+        foreach (var bucket in _distance)
+            if (bucket.Metres > 0 && c.Now < bucket.LastMove + WindowSeconds)
+                count++;
+        count = c.Count("buckets", count, BucketCount);
+        int next = 0;
+        for (int i = 0; i < count; i++)
+        {
+            if (!c.Reading)
+                while (_distance[next].Metres == 0 || c.Now >= _distance[next].LastMove + WindowSeconds)
+                    next++;
+            var b = _distance[next];
+            float last = c.Scalar("move", b.LastMove, c.Now);
+            float metres = c.Scalar("metres", b.Metres, MaxMetres);
+            long slice = (long)Math.Floor((double)last * BucketsPerSecond);
+            int slot = (int)(slice % BucketCount);
+            HeroCarry.Require(slot >= next && metres > 0 && last + WindowSeconds > c.Now, "distance history");
+            if (c.Reading)
+                _distance[slot] = (slice, last, metres);
+            next = slot + 1;
+            HeroCarry.Require(next < BucketCount || i + 1 == count, "distance count");
         }
     }
 }

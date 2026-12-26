@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using System;
 using Soulvail.Core.Content;
 
@@ -731,6 +732,19 @@ public sealed class Health
         if (_current > max)
         {
             _current = max;
+        }
+    }
+
+    internal float HitProtectionRemaining => MathF.Max(0, _iFramesUntil - _now);
+
+    internal void Carry(HeroCarry c, bool external, float protection = 0)
+    {
+        float until = c.Until("hitProtection", _iFramesUntil, MathF.Max(_hitIFrames, protection));
+        if (c.Reading)
+        {
+            _now = c.Now;
+            _iFramesUntil = until;
+            _externalInvulnerable = external;
         }
     }
 }

@@ -91,6 +91,13 @@ internal sealed class BondFeedback : IDisposable
             _health.Feedback = this;
     }
 
+    internal void Restore(ArenaPetBound opening)
+    {
+        _mounted = opening.Mounted;
+        if (opening.Stand > 0)
+            _guard.Show(Shield, opening.Stand);
+    }
+
     internal void Transforming()
     {
         if (_lead == null)

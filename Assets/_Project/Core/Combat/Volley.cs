@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using System;
 using Soulvail.Core.Content;
 using Soulvail.Core.Events;
@@ -259,5 +260,16 @@ public sealed class Volley
         IsReady = ready;
 
         _events.Publish(new VolleyReady(ready));
+    }
+
+    internal void Carry(HeroCarry c)
+    {
+        ClearRequest();
+        int shots = c.Count("volley", ShotsTowardNext, EveryCount == 0 ? 0 : 5);
+        if (c.Reading)
+        {
+            ShotsTowardNext = shots;
+            IsReady = EveryCount > 0 && shots >= EveryCount;
+        }
     }
 }

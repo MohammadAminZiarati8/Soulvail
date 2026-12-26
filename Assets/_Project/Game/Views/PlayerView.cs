@@ -182,6 +182,8 @@ namespace Soulvail.Game.Views
             }
         }
 
+        internal void RestoreVelocity(Vector3 sample) => _velocity = sample;
+
         internal void RestoreOpening(Core.Save.ArenaBuild build, float floorY)
         {
             Teleport(new Vector3(build.Position.X, floorY, build.Position.Y));

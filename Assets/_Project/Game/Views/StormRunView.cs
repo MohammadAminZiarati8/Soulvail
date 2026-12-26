@@ -17,12 +17,18 @@ namespace Soulvail.Game.Views
         [SerializeField] private ParticleSystem _trail;
         [SerializeField] private ParticleSystem _burst;
 
-        private readonly IDisposable[] _subscriptions = new IDisposable[8];
+        private readonly IDisposable[] _subscriptions = new IDisposable[9];
         private bool _active;
         private bool _rolling;
 
         public void Construct(DomainEventHub hub)
         {
+            _subscriptions[8] = hub.Subscribe<ArenaHeroBound>(e =>
+            {
+                SetActive(e.StormRun);
+                if (_active && e.Direction != default)
+                    OnRollStarted(new ChargeStarted(e.Direction));
+            });
             _subscriptions[0] = hub.Subscribe<StormRunChanged>(OnStormRun);
             _subscriptions[1] = hub.Subscribe<ChargeStarted>(OnRollStarted);
             _subscriptions[2] = hub.Subscribe<ChargeEnded>(_ => OnRollEnded());
@@ -33,14 +39,16 @@ namespace Soulvail.Game.Views
             _subscriptions[7] = hub.Subscribe<RunEnded>(_ => Clear());
         }
 
-        private void OnStormRun(StormRunChanged evt)
+        private void OnStormRun(StormRunChanged evt) => SetActive(evt.Active);
+
+        private void SetActive(bool active)
         {
-            if (!isActiveAndEnabled || _active == evt.Active)
+            if (!isActiveAndEnabled || _active == active)
             {
                 return;
             }
 
-            _active = evt.Active;
+            _active = active;
             if (_active)
             {
                 _aura.Play(false);

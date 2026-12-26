@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using System;
 using Soulvail.Core.Content;
 using Soulvail.Core.Events;
@@ -83,5 +84,20 @@ internal sealed class DervishFlow
     {
         Points = Remaining = 0;
         Next = CrescentStroke.Right;
+    }
+
+    internal void Carry(HeroCarry c)
+    {
+        int points = c.Count("flow", Points, Threshold - 1);
+        int remaining = c.Count("trance", Remaining, (int)Shots.Value);
+        var stroke = (CrescentStroke)c.Count("stroke", (int)Next, (int)CrescentStroke.TwinB);
+        HeroCarry.Require(remaining == 0 ? stroke != CrescentStroke.TwinB :
+            points == 0 && stroke is CrescentStroke.Twin or CrescentStroke.TwinB, "Trance");
+        if (c.Reading)
+        {
+            Points = points;
+            Remaining = remaining;
+            Next = stroke;
+        }
     }
 }

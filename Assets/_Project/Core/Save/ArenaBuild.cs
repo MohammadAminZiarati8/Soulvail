@@ -14,7 +14,8 @@ public sealed class ArenaBuild
     public ArenaBuild(Vector2 position, Vector2 facing, Vector2 velocity, float hp, float shield,
         int level, float xp, int pending, ContentId pathId, IReadOnlyList<ContentId> taken,
         IReadOnlyList<ContentId> manual, IReadOnlyList<ContentId> equipped, IReadOnlyList<ContentId> loadout,
-        float? simulatedTime = null, double? elapsedSeconds = null, double? combatSeconds = null)
+        float? simulatedTime = null, double? elapsedSeconds = null, double? combatSeconds = null,
+        IReadOnlyList<HeroField> carry = null)
     {
         if (!float.IsFinite(position.LengthSquared()) || !float.IsFinite(velocity.LengthSquared()) ||
             !(Math.Abs(facing.LengthSquared() - 1f) < 0.001f) || !float.IsFinite(hp) || hp <= 0 ||
@@ -33,6 +34,7 @@ public sealed class ArenaBuild
         SimulatedTime = simulatedTime;
         ElapsedSeconds = elapsedSeconds;
         CombatSeconds = combatSeconds;
+        Carry = ArenaSnapshot.Copy(carry ?? Array.Empty<HeroField>(), HeroCarry.Limit);
         Position = position;
         Facing = facing;
         Velocity = velocity;
@@ -53,6 +55,8 @@ public sealed class ArenaBuild
             throw new ArgumentException("Invalid Arena skill budget or layout.");
     }
 
+    public const int MaxCarryFields = HeroCarry.Limit;
+    public IReadOnlyList<HeroField> Carry { get; }
     public float? SimulatedTime { get; }
     public double? ElapsedSeconds { get; }
     public double? CombatSeconds { get; }
@@ -80,7 +84,7 @@ public sealed class ArenaBuild
         Hp == other.Hp && Shield == other.Shield && Level == other.Level && Xp == other.Xp &&
         Pending == other.Pending && PathId == other.PathId && Taken.SequenceEqual(other.Taken) &&
         Manual.SequenceEqual(other.Manual) && Equipped.SequenceEqual(other.Equipped) &&
-        Loadout.SequenceEqual(other.Loadout);
+        Loadout.SequenceEqual(other.Loadout) && Carry.SequenceEqual(other.Carry);
 
     internal void ValidateContent(ContentCatalog catalog, ModeSpec mode, CharacterSpec hero)
     {

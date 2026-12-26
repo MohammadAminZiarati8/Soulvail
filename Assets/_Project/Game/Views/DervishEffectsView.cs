@@ -135,6 +135,11 @@ namespace Soulvail.Game.Views
                 _landed = Feet;
                 _bursts.Emit(Kind.Dust, _landed, Now);
             }));
+            _subscriptions.Add(hub.Subscribe<ArenaHeroBound>(e =>
+            {
+                if (e.WindSeconds > 0)
+                    _barrier.Grant(Now, e.WindSeconds, e.WindAge);
+            }));
             _subscriptions.Add(hub.Subscribe<WindBarrierGranted>(e => _barrier.Grant(Now, e.Seconds)));
             _subscriptions.Add(hub.Subscribe<WindBarrierHit>(e =>
             {

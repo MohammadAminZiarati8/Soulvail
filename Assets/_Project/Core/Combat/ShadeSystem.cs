@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using System;
 using System.Numerics;
 using Soulvail.Core.Ai;
@@ -265,5 +266,62 @@ public sealed class ShadeSystem
         _count--;
         Array.Copy(_standing, index + 1, _standing, index, _count - index);
         _events.Publish(new ShadeFaded(shade.Id, shade.Position, expired));
+    }
+
+    internal void Carry(HeroCarry c)
+    {
+        int count = c.Count("shades", _count, Capacity);
+        Span<int> counts = stackalloc int[4];
+        counts.Clear();
+        for (int i = 0; i < count; i++)
+        {
+            var live = _standing[i];
+            var kind = (ShadeKind)c.Count("kind", (int)live.Kind, (int)ShadeKind.Hall);
+            float expires = c.Deadline("fade", live.ExpiresAt);
+            float limit, power;
+            int maximum;
+            switch (kind)
+            {
+                case ShadeKind.Image:
+                    power = c.Active<MirrorImage>(out _, expires).DamageOfWeapon;
+                    limit = c.Stats.MirrorImageSeconds.Value;
+                    maximum = (int)c.Stats.MirrorImageShades.Value;
+                    break;
+                case ShadeKind.Hall:
+                    power = c.Active<HallOfMirrors>(out _, expires).DamageOfWeapon + c.Stats.HallDamage.Value;
+                    limit = c.Stats.HallSeconds.Value;
+                    maximum = (int)c.Stats.HallShades.Value;
+                    break;
+                case ShadeKind.Decoy:
+                    power = 0;
+                    limit = c.Stats.Resolve(PlayerStat.DecoySeconds).Value;
+                    maximum = 1;
+                    break;
+                default:
+                    throw new ArgumentException("Crossfire cannot survive a rest.");
+            }
+            HeroCarry.Require(expires <= c.Now + limit, "shade lifetime");
+            float next = c.Until("arrow", live.NextShotAt, 1f / _character.Weapon.SwingsPerSecond);
+            float damage = c.Scalar("power", live.DamageOfWeapon, power);
+            var position = c.Point("shade", live.Position, 24);
+            HeroCarry.Require(++counts[(int)kind] <= maximum && expires > 0 &&
+                (kind == ShadeKind.Decoy ? next == 0 : damage > 0), "shade entitlement");
+            if (c.Reading)
+            {
+                int lure = kind == ShadeKind.Decoy ? _lures.Restore(position, expires) : LureSystem.NoLure;
+                _standing[_count++] = new Shade(_nextId++, kind, position, expires, damage, next, lure);
+            }
+        }
+    }
+
+    internal void PresentOpening(float now)
+    {
+        foreach (var shade in Standing)
+        {
+            DecoySpawned? lure = shade.LureId == LureSystem.NoLure ? null :
+                new DecoySpawned(shade.LureId, shade.Position, shade.ExpiresAt - now);
+            var body = new ShadeAppeared(shade.Id, shade.Kind, shade.Position, shade.ExpiresAt);
+            _events.Publish(new ArenaShadeBound(body, lure));
+        }
     }
 }

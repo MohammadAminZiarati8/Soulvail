@@ -98,6 +98,22 @@ namespace Soulvail.Game.Views
             _animator.Play(Locomotion, 0, 0f);
         }
 
+        internal Vector3 LeapFrom => _leapFrom;
+        internal float LeapElapsed => _leapSeconds > 0 ? _leapElapsed : 0;
+
+        internal void ResumeLeap(Vector3 from, Vector3 target, float seconds, float elapsed)
+        {
+            _leapFrom = from;
+            _leapTo = target;
+            _leapElapsed = elapsed;
+            _leapSeconds = seconds;
+            Velocity = (target - from) / seconds;
+            Vector3 flat = new(Velocity.x, 0, Velocity.z);
+            if (flat.sqrMagnitude > 0)
+                transform.rotation = Quaternion.LookRotation(flat);
+            StepLeap(0);
+        }
+
         public void Leap(Vector3 to, float seconds)
         {
             if (_fallen || !(seconds > 0f))

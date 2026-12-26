@@ -43,6 +43,9 @@ public sealed class PackFormation
         return right * local.X + forward * local.Y;
     }
 
+    // The opening already validated this unit vector. A second normalization can round it.
+    internal void Restore(Vector2 facing) => Facing = facing;
+
     /// <summary>Snaps the frame to a facing, for a fresh spawn. A zero facing keeps the current one.</summary>
     internal void Reset(Vector2 facing)
     {

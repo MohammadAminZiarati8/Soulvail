@@ -343,6 +343,13 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             _input.Enable();
             _session.Start(Config);
+            if (launch.Arena?.Build.Carry.Count > 0 && _session is RunSession restored)
+            {
+                _player.RestoreVelocity(restored.State.PlayerVelocity.ToUnity());
+                if (restored.OpeningRecorder.TravelLeft > 0)
+                    _charge.Restore(restored.OpeningRecorder, restored);
+                _petViews?.BindOpening(restored.State);
+            }
         }
         _pending.Cancel(launch);
     }
@@ -572,6 +579,10 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
 
     private async System.Threading.Tasks.Task CommitBoundary(ArenaRecorder recorder)
     {
+        recorder.ResolveTravel(_charge.Remaining, _charge.Destination.ToNum());
+        if (_petViews != null)
+            foreach (var view in _petViews.Active)
+                recorder.ResolvePet(view.Id, view.transform.position.ToNum(), view.LeapFrom.ToNum(), view.LeapElapsed);
         var p = _player.Position;
         if (!await _arenaWriter.CommitBoundary(recorder, new System.Numerics.Vector3(p.x, 0, p.z)))
             Debug.LogError($"Arena boundary held for recovery. {_arenaWriter.LastError}");

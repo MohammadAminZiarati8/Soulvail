@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using System;
 using System.Numerics;
 using Soulvail.Core.Ai;
@@ -343,5 +344,19 @@ public sealed class PlayerMotor
         float length = MathF.Sqrt(lengthSquared);
         direction = new Vector3(x / length, 0f, z / length);
         return true;
+    }
+
+    internal void Carry(HeroCarry c, ChargeSkill charge, RideState ride)
+    {
+        // A dash can finish inside this step. Its last sample is a sense, never walk inertia.
+        if (ride != null && c.Flag("rideSample", _appliedDrift != Vector3.Zero))
+        {
+            var sample = c.Point("dashVelocity", _appliedDrift, 50);
+            HeroCarry.Require(sample.Y == 0 && ride.Mounted && ride.Cooldown(c.Now) > 0, "dash sample");
+            if (c.Reading)
+                _appliedDrift = sample;
+        }
+        if (c.Reading && charge.IsGliding)
+            _glideVelocity = new Vector3(charge.Direction.X, 0, charge.Direction.Y) * charge.GlideSpeed.Value;
     }
 }

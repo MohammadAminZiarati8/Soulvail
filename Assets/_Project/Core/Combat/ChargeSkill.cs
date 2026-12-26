@@ -1,3 +1,5 @@
+using Soulvail.Core.Run;
+using Soulvail.Core.Save;
 using System;
 using System.Numerics;
 using Soulvail.Core.Content;
@@ -527,5 +529,62 @@ public sealed class ChargeSkill
         unit = v / MathF.Sqrt(lengthSquared);
 
         return true;
+    }
+
+    internal void Carry(HeroCarry c)
+    {
+        // A buffered command belongs to the rest input sample, never the first combat step.
+        _hasPress = false;
+        int spent = c.Count("spent", _spentCharges, MaxCharges);
+        float ready = c.Until("refill", _readyAt, _spec.Cooldown);
+        float active = c.Until("travel", _activeUntil, _spec.Duration);
+        float until = c.Until("protection", _invulnUntil,
+            IsWindGlide ? _spec.OpeningProtection : _spec.Duration + _spec.IFrameTrail);
+        float guard = c.Until("guard", _guardUntil, RollGuardSeconds.Value);
+        HeroCarry.Require((spent > 0) == (ready > 0) && (active == 0 || guard == 0 && spent > 0)
+            && (until == 0 || spent > 0), "charge stock");
+        HeroCarry.Require(IsWindGlide
+            ? until == 0 ? active == 0 || active - c.Now <= _spec.Duration - _spec.OpeningProtection + .001f :
+                active > 0 && MathF.Abs(active - until - (_spec.Duration - _spec.OpeningProtection)) < .001f
+            : active > 0 ? MathF.Abs(until - active - _spec.IFrameTrail) < .0001f : until <= c.Now + _spec.IFrameTrail, "protection");
+        if (active > 0 && !IsWindGlide)
+        {
+            float left = c.Scalar("controller", TravelLeft, active - c.Now + .001f);
+            var destination = _spec.Kind == MovementSkillKind.Swap && left > 0 ? c.Point("destination", Destination) : default;
+            if (c.Reading)
+                ResolveTravel(left, destination);
+        }
+        if (active > 0)
+        {
+            Vector2 direction = c.Direction("heading", Direction);
+            float distance = _spec.Kind == MovementSkillKind.Swap
+                ? c.Scalar("swap", Distance, 52) : _spec.Distance;
+            if (c.Reading)
+            {
+                Direction = direction;
+                Distance = distance;
+            }
+        }
+        if (!c.Reading)
+            return;
+        _now = c.Now;
+        _spentCharges = spent;
+        _readyAt = ready;
+        _activeUntil = active;
+        _invulnUntil = until;
+        _guardUntil = guard;
+        _guardPending = !IsWindGlide && IsActive;
+    }
+
+    internal float TravelDuration => _spec.Duration;
+
+    internal float TravelLeft { get; private set; }
+    internal Vector3 Destination { get; private set; }
+    internal ChargeIntent Travel => new(Direction, Distance, _spec.Duration, _spec.Kind == MovementSkillKind.Swap);
+
+    internal void ResolveTravel(float remaining, Vector3 destination)
+    {
+        TravelLeft = remaining;
+        Destination = destination;
     }
 }

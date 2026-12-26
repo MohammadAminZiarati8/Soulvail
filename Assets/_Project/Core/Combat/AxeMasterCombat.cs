@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using Soulvail.Core.Ai;
 using Soulvail.Core.Content;
 using Soulvail.Core.Effects;
@@ -103,5 +104,13 @@ internal sealed class AxeMasterCombat
         public bool CanCast(T effect) => !_owner.InPassage && _handler.CanCast(effect);
         public void Apply(T effect, object source) => _handler.Apply(effect, source);
         public void Remove(T effect, object source) => _handler.Remove(effect, source);
+    }
+
+    internal void Carry(HeroCarry c)
+    {
+        _player.Axes.Carry(c);
+        _rhythm.Carry(c);
+        _storm.Carry(c);
+        _whirl.Carry(c);
     }
 }

@@ -342,4 +342,13 @@ public sealed class LureSystem
                     + "so a non-finite one is a mis-wired clock rather than a long session.");
         }
     }
+
+    internal int Restore(Vector3 position, float expiry)
+    {
+        int id = _nextId++;
+        _ids[_count] = id;
+        _positions[_count] = position;
+        _expiresAt[_count++] = expiry;
+        return id;
+    }
 }

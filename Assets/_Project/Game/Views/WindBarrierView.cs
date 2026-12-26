@@ -16,9 +16,9 @@ internal sealed class WindBarrierView
     private Vector3 _toward;
     private bool _active;
 
-    internal void Grant(float now, float seconds)
+    internal void Grant(float now, float seconds, float age = 0)
     {
-        _start = now;
+        _start = now - age;
         _expiry = now + seconds;
         _hit = float.NegativeInfinity;
         _active = true;

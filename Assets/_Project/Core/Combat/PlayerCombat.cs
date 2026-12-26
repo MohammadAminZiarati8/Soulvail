@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using System;
 using System.Numerics;
 using Soulvail.Core.Ai;
@@ -3143,5 +3144,54 @@ public sealed class PlayerCombat
 
         _lastReportedShieldFraction = fraction;
         _events.Publish(new PlayerShieldChanged(fraction));
+    }
+
+    internal void Carry(HeroCarry c)
+    {
+        Charge.Carry(c);
+        Health.Carry(c, Charge.IsInvulnerable);
+        Targeter.Carry(c);
+        Focus.Carry(c);
+        Weapon.Carry(c);
+        if (c.Reading)
+        {
+            _wasChargeInvulnerable = Charge.IsInvulnerable;
+            _lastReportedShieldFraction = Health.ShieldFraction;
+            SyncSecondWindStatus();
+        }
+        if (Volley != null)
+        {
+            Volley.Carry(c);
+            SteadyAim.Carry(c);
+            HitAndRun.Carry(c);
+            int arrows = c.Count("echo", _basicArrowsTowardEcho, EchoEvery.Value > 0 ? 3 : 0);
+            float decoy = c.Until("decoyReady", _nextDecoyAt, DecoySeconds.Value > 0 ? 8 : 0);
+            if (c.Reading)
+            {
+                _basicArrowsTowardEcho = arrows;
+                _nextDecoyAt = decoy;
+            }
+            _stormRun.Carry(c);
+            _shades.Carry(c);
+        }
+        if (AxeMaster != null)
+        {
+            float amount = c.Scalar("bondShield", BondBarrier, MathF.Min(1, Charge.Barrier.Value) * Health.MaxHp.Value);
+            float until = c.Until("bondExpiry", _bondBarrierUntil, _movementSkill.Duration + _movementSkill.BarrierSeconds);
+            HeroCarry.Require((amount > 0) == (until > 0), "bond shield");
+            if (c.Reading && amount > 0)
+            {
+                Health.GrantShield(amount, _bondBarrier);
+                _bondBarrierUntil = until;
+            }
+            AxeMaster.Carry(c);
+        }
+        if (Dervish != null)
+        {
+            Dervish.Flow.Carry(c);
+            Dervish.Rhythm.Carry(c);
+            Dervish.Barrier.Carry(c);
+            Dervish.Orbit.Carry(c, Weapon.Damage.Value);
+        }
     }
 }

@@ -1040,6 +1040,9 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             mode.HasSanctum,
             pets);
 
+        combat.AttachStatus(initialState.Status);
+        stormRun.AttachStatus(initialState.Status);
+
         // Rehydrate into unpublished owners. A rejected rank, plan or vital
         // never replaces State, emits a lifecycle event or moves a cursor.
         if (config.ArenaRestore is ArenaSnapshot checkpointArena)
@@ -1080,6 +1083,8 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             combat.Health.Restore(build.Hp, build.Shield);
             initialState.PlayerPosition = new Vector3(build.Position.X, 0, build.Position.Y);
             combat.Blackboard.PlayerPosition = initialState.PlayerPosition;
+            if (build.Carry.Count != 0)
+                new HeroCarry(initialState, _catalog, playerStats, _hawk, build.Carry).Transfer();
         }
         if (!mode.UsesStages)
         {
@@ -1088,17 +1093,15 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             {
                 if (!_random.Capture().Equals(accepted.Plan.Random))
                     throw new ArgumentException("The scoped Arena random streams do not match the opening.");
-                initialState.ArenaRecorder = new ArenaRecorder(initialState, _random, accepted);
+                initialState.ArenaRecorder = new ArenaRecorder(initialState, _random, accepted, _catalog, playerStats, _hawk);
             }
         }
         State = initialState;
-        combat.AttachStatus(State.Status);
         enemies.AttachMotor(motor);
-        stormRun.AttachStatus(State.Status);
 
         // With the state, not with the session: a run that ended mid-dash must not make the first
         // tick of the next one think it has a motor to stop.
-        _wasCharging = false;
+        _wasCharging = combat.Charge.IsActive && !combat.Charge.IsWindGlide;
 
         // **Before RunStarted, and that is the whole of rule 2.** M1-17's HUD draws the bar it is
         // told about from inside that handler — it reads State.PlayerHp there — so applying the
@@ -1298,7 +1301,19 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             _events.Publish(new RunStarted(config.CharacterId, seed));
             IsRunning = true;
             _events.Publish(new StageArrived(1, mode.Arenas[0].ArenaId, config.ArenaRestore?.Build));
-            pets?.AnnounceSpawn();
+            if (config.ArenaRestore?.Build.Carry.Count > 0)
+            {
+                pets?.PresentOpening();
+                _shades.PresentOpening(State.Time);
+                var wind = combat.Dervish?.Barrier;
+                float seconds = wind?.TimeLeft(State.Time) ?? 0;
+                _events.Publish(new ArenaHeroBound(combat.BondBarrier, seconds, (wind?.Seconds.Value ?? 0) - seconds,
+                    _hawk.IsAloft, combat.Charge.IsActive ? combat.Charge.Direction : default,
+                    combat.Charge.IsActive ? 1 - (combat.Charge.GlideEndsAt - State.Time) / combat.Charge.TravelDuration : 0,
+                    State.IsVolleyReady, stormRun.IsActive, State.WhirlingAxes));
+            }
+            else
+                pets?.AnnounceSpawn();
             if (config.ArenaRestore.HasValue)
             {
                 State.EnemiesLeft = State.Arena.Plan.Count;

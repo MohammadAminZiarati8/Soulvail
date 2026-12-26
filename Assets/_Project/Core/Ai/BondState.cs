@@ -1,3 +1,4 @@
+using Soulvail.Core.Save;
 using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
 using Soulvail.Core.Effects;
@@ -41,11 +42,13 @@ internal sealed class BondState
     private readonly Stat _challengeDuration = new(0f);
     private readonly Stat _challengeReduction = new(0f);
 
+    private Challenge _challenge;
     public float ChallengeUntil { get; private set; }
     public float ChallengeDamageFactor => ChallengeUntil > 0f ? 1f - _challengeReduction.Value : 1f;
 
     public float StartChallenge(Challenge effect, float now)
     {
+        _challenge = effect;
         _challengeRadius.Base = effect.Radius;
         _challengeDuration.Base = effect.Duration;
         _challengeReduction.Base = effect.Reduction;
@@ -53,7 +56,11 @@ internal sealed class BondState
         return _challengeRadius.Value;
     }
 
-    public void StopChallenge() => ChallengeUntil = 0f;
+    public void StopChallenge()
+    {
+        _challenge = null;
+        ChallengeUntil = 0f;
+    }
 
     public BondState(PetAgent lead, IDomainEvents events)
     {
@@ -175,27 +182,32 @@ internal sealed class BondState
         ApexUntil = now + _apexDuration.Value;
         LastExit = ApexExitReason.None;
         if (cast != null)
-        {
-            _apex = cast;
-            _coneRadius.Base = cast.ConeRadius;
-            float previous = _lead.MaxHp.Value;
-            UpdatingGrowth = true;
-            try
-            {
-                _lead.MaxHp.Add(new Modifier(ModifierKind.PercentMult, cast.HpBonus, cast));
-                if (cast.DamageBonus > 0f)
-                {
-                    _lead.ContactDamage.Add(new Modifier(ModifierKind.PercentMult, cast.DamageBonus, cast));
-                }
-                _lead.Health.Heal(_lead.MaxHp.Value - previous);
-            }
-            finally
-            {
-                UpdatingGrowth = false;
-            }
-        }
+            Install(cast, true);
+
         _events.Publish(new HoundFormChanged(_lead.Id, BaseFormId, _fenrir));
         return true;
+    }
+
+    private void Install(ApexForm cast, bool grow)
+    {
+        _apex = cast;
+        _coneRadius.Base = cast.ConeRadius;
+        float previous = _lead.MaxHp.Value;
+        UpdatingGrowth = true;
+        try
+        {
+            _lead.MaxHp.Add(new Modifier(ModifierKind.PercentMult, cast.HpBonus, cast));
+            if (cast.DamageBonus > 0f)
+            {
+                _lead.ContactDamage.Add(new Modifier(ModifierKind.PercentMult, cast.DamageBonus, cast));
+            }
+            if (grow)
+                _lead.Health.Heal(_lead.MaxHp.Value - previous);
+        }
+        finally
+        {
+            UpdatingGrowth = false;
+        }
     }
 
     public void Expire(float now)
@@ -232,5 +244,47 @@ internal sealed class BondState
             }
         }
         _events.Publish(new HoundFormChanged(_lead.Id, _fenrir, BaseFormId, reason));
+    }
+
+    internal bool SpentStand => _standsUsed > 0;
+
+    internal void Carry(HeroCarry c)
+    {
+        int used = c.Count("stands", _standsUsed, _lastStand?.UsesPerStage ?? 0);
+        bool retreat = c.Flag("retreat", Retreating);
+        HeroCarry.Require(!retreat || used > 0, "Last Stand");
+        int rank = c.Count("apex", _apex?.Rank ?? 0, 3);
+        if (rank != 0)
+        {
+            float until = c.Deadline("formExpiry", ApexUntil);
+            var root = c.Active<ApexForm>(out _, until);
+            var form = c.Upgrade(root, effect => effect.Rank == rank);
+            HeroCarry.Require(until > 0 && until <= c.Now + form.Duration, "Apex lifetime");
+            if (c.Reading)
+            {
+                Ride.Configure(root);
+                ApexUntil = until;
+                Install(form, false);
+            }
+        }
+        int challenge = c.Count("challenge", _challenge?.Rank ?? 0, 3);
+        if (challenge > 0)
+        {
+            float until = c.Deadline("challengeExpiry", ChallengeUntil);
+            var effect = c.Upgrade(c.Active<Challenge>(out _, until), e => e.Rank == challenge);
+            HeroCarry.Require(until > 0 && until <= c.Now + effect.Duration, "Challenge lifetime");
+            if (c.Reading)
+            {
+                _challenge = effect;
+                _challengeReduction.Base = effect.Reduction;
+                ChallengeUntil = until;
+            }
+        }
+        Ride.Carry(c, rank > 0);
+        if (c.Reading)
+        {
+            _standsUsed = used;
+            Retreating = retreat;
+        }
     }
 }

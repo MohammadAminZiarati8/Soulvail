@@ -196,6 +196,7 @@ namespace Soulvail.Game.Views
         private IDisposable _targetSubscription;
         private IDisposable _firedSubscription;
         private IDisposable _holdSubscription;
+        private IDisposable _opening;
         private IDisposable _volleySubscription;
         private IDisposable _rollSubscription;
         private IDisposable _rollEndedSubscription;
@@ -230,6 +231,16 @@ namespace Soulvail.Game.Views
             _targetSubscription = hub.Subscribe<TargetChanged>(OnTargetChanged);
             _firedSubscription = hub.Subscribe<ProjectileFired>(OnFired);
             _holdSubscription = hub.Subscribe<HoldFireChanged>(OnHoldFireChanged);
+            _opening = hub.Subscribe<ArenaHeroBound>(e =>
+            {
+                if (_volleyGlow != null)
+                    _volleyGlow.SetActive(e.Volley);
+                if (e.Direction != default && isActiveAndEnabled && _animator != null)
+                {
+                    OnRollStarted(new ChargeStarted(e.Direction));
+                    _animator.Play("Base Layer.Dodge", 0, e.ChargePhase);
+                }
+            });
             _volleySubscription = hub.Subscribe<VolleyReady>(OnVolleyReady);
             _rollSubscription = hub.Subscribe<ChargeStarted>(OnRollStarted);
             _rollEndedSubscription = hub.Subscribe<ChargeEnded>(OnRollEnded);
@@ -597,6 +608,7 @@ namespace Soulvail.Game.Views
             _targetSubscription?.Dispose();
             _firedSubscription?.Dispose();
             _holdSubscription?.Dispose();
+            _opening?.Dispose();
             _volleySubscription?.Dispose();
             _rollSubscription?.Dispose();
             _rollEndedSubscription?.Dispose();

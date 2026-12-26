@@ -149,12 +149,28 @@ public sealed class ArenaScore
     }
 
     // Hold further simulation until this exact snapshot is acknowledged.
+    internal bool JournalDue => Fighting && _appointed == 1 &&
+        (_live == null ? _start.Plan.BossCount == 2 && _start.Totals.WaveBossCredits == 0 :
+            _live.Objective == ArenaObjective.DoubleBoss && _boundary.WaveBossCredits == 0);
+
+    internal ArenaSnapshot Journal(ArenaSnapshot opening)
+    {
+        if (!JournalDue || opening.Phase != ArenaPhase.Opening || opening.Plan.BossCount != 2)
+            throw new InvalidOperationException("No new appointed credit.");
+        var stamp = opening.Stamp;
+        var next = new ArenaStamp(stamp.Lineage, stamp.Sequence, stamp.AttemptId, checked(stamp.Revision + 1));
+        var journal = new ArenaSnapshot(next, opening.HeroId, opening.Seed, ArenaPhase.Opening,
+            Count(false, true), opening.Plan, opening.Build);
+        if (!journal.CanReplace(opening) || !ArenaRewards.Valid(journal))
+            throw new InvalidOperationException("Invalid Arena journal.");
+        return journal;
+    }
+
     public ArenaSnapshot? Journal()
     {
-        if (!Fighting || _start.Plan.BossCount != 2 || _appointed != 1 || _start.Totals.WaveBossCredits != 0)
+        if (!JournalDue)
             return null;
-        _start = new ArenaSnapshot(Next(), _start.HeroId, _start.Seed, ArenaPhase.Opening,
-            Count(false, true), _start.Plan, _start.Build);
+        _start = Journal(_start);
         return _start;
     }
 

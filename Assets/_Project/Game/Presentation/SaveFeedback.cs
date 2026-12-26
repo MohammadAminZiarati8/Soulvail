@@ -17,6 +17,7 @@ namespace Soulvail.Game.Presentation;
 /// <summary>Boot has no input module. Create a temporary one only while recovery needs it.</summary>
 public sealed class SaveFeedback : IStartable, IDisposable
 {
+    private readonly ArenaSaveWriter _arena;
     private readonly BootFlow _boot;
     private readonly ProfileStore _profiles;
     private readonly ILocalizer _text;
@@ -24,8 +25,9 @@ public sealed class SaveFeedback : IStartable, IDisposable
     private TMP_Text _message;
     private Button _retry;
 
-    public SaveFeedback(BootFlow boot, ProfileStore profiles, ILocalizer text)
+    public SaveFeedback(BootFlow boot, ProfileStore profiles, ILocalizer text, ArenaSaveWriter arena)
     {
+        _arena = arena;
         _boot = boot;
         _profiles = profiles;
         _text = text;
@@ -33,6 +35,7 @@ public sealed class SaveFeedback : IStartable, IDisposable
 
     public void Start()
     {
+        _arena.Changed += Draw;
         _boot.Changed += Draw;
         _profiles.PersistenceChanged += Draw;
         Draw();
@@ -40,6 +43,7 @@ public sealed class SaveFeedback : IStartable, IDisposable
 
     public void Dispose()
     {
+        _arena.Changed -= Draw;
         _boot.Changed -= Draw;
         _profiles.PersistenceChanged -= Draw;
         Hide();
@@ -57,7 +61,7 @@ public sealed class SaveFeedback : IStartable, IDisposable
 
     private void Draw()
     {
-        if (_boot.Ready && _profiles.LastError == null)
+        if (_boot.Ready && _profiles.LastError == null && !_arena.RequiresRetry)
         {
             Hide();
             return;
@@ -68,7 +72,8 @@ public sealed class SaveFeedback : IStartable, IDisposable
 
         bool profileOk = _boot.ProfileStatus is SaveStatus.Missing or SaveStatus.Loaded;
         bool runOk = _boot.RunStatus is SaveStatus.Missing or SaveStatus.Loaded;
-        LocKey message = _boot.Ready ? new("ui.save.pending")
+        LocKey message = _arena.RequiresRetry ? new("ui.save.arena")
+            : _boot.Ready ? new("ui.save.pending")
             : _boot.Loading ? new("ui.save.loading")
             : _boot.ProfileStatus == SaveStatus.Unsupported ? new("ui.save.profileVersion")
             : _boot.RunStatus == SaveStatus.Unsupported ? new("ui.save.runVersion")
@@ -78,13 +83,15 @@ public sealed class SaveFeedback : IStartable, IDisposable
             : runOk ? new("ui.save.profile") : new("ui.save.both");
         _message.text = _text.Get(message);
         _retry.gameObject.SetActive(!_boot.Loading);
-        _retry.interactable = _profiles.LastWrite.IsCompleted;
+        _retry.interactable = !_arena.Busy && _profiles.LastWrite.IsCompleted;
     }
 
     private void Retry()
     {
         if (!_boot.Ready)
             _boot.Retry();
+        else if (_arena.RequiresRetry)
+            _arena.Retry();
         else
         {
             _profiles.Retry();

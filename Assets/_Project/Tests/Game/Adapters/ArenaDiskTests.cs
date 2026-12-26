@@ -355,6 +355,27 @@ public sealed class ArenaDiskTests
     }
 
     [Test]
+    public void MissingParentAndInterruptedStageCleanup()
+    {
+        var path = Path.Combine(_root, "new", "saves");
+        var fresh = new LocalJsonSaveStore(path, _catalog);
+        Save(fresh, Snapshot(1));
+        Assert.IsTrue(Snapshot(1).Matches(fresh.LoadArena().Result.Value));
+        Advance(2);
+        byte[] before = File.ReadAllBytes(Arena);
+        File.Copy(Arena, Arena + ".tmp");
+        using (File.Open(Arena + ".tmp", FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.IsTrue(_store.SaveArena(Snapshot(3)).IsFaulted);
+            CollectionAssert.AreEqual(before, File.ReadAllBytes(Arena));
+            CollectionAssert.AreEqual(before, File.ReadAllBytes(Arena + ".tmp"));
+        }
+        Save(_store, Snapshot(3));
+        Assert.IsTrue(Snapshot(3).Matches(_store.LoadArena().Result.Value));
+        Assert.IsFalse(File.Exists(Arena + ".tmp"));
+    }
+
+    [Test]
     public void OrphanBackupAndReadFailuresCannotAuthorizeAStart()
     {
         Advance(1);
@@ -388,6 +409,84 @@ public sealed class ArenaDiskTests
         Assert.That(_store.ClearArena(Snapshot(1).Stamp).IsFaulted, Is.True);
         Assert.That(File.Exists(Arena), Is.False);
         Assert.That(File.ReadAllText(Arena + ".tmp"), Is.EqualTo(json));
+    }
+
+    [TestCase(".tmp")]
+    [TestCase(".backup")]
+    [TestCase(".bak")]
+    public void ConflictingSameRevisionCannotBeDiscarded(string suffix)
+    {
+        Advance(2);
+        var original = File.ReadAllText(Arena);
+        var conflict = original.Replace("\"seed\":-505", "\"seed\":-506");
+        Assert.AreNotEqual(original, conflict);
+        File.WriteAllText(Arena + suffix, conflict);
+        Assert.AreEqual(SaveStatus.RecoveryRequired, _store.LoadArena().Result.Status);
+        Assert.IsTrue(_store.SaveArena(Snapshot(3)).IsFaulted);
+        Assert.AreEqual(conflict, File.ReadAllText(Arena + suffix));
+        Assert.AreEqual(original, File.ReadAllText(Arena));
+    }
+
+    [Test]
+    public void OrphanSuccessorIsNotARecoverySource()
+    {
+        Advance(2);
+        var bytes = File.ReadAllBytes(Arena);
+        File.Move(Arena, Arena + ".tmp");
+        Assert.AreEqual(SaveStatus.RecoveryRequired, _store.LoadArena().Result.Status);
+        Assert.IsTrue(_store.SaveArena(Snapshot(1)).IsFaulted);
+        CollectionAssert.AreEqual(bytes, File.ReadAllBytes(Arena + ".tmp"));
+        Assert.IsFalse(File.Exists(Arena));
+    }
+
+    [Test]
+    public void LocalWriteLatency()
+    {
+        Advance(2);
+        const int count = 40;
+        var samples = new long[5][];
+        for (int i = 0; i < samples.Length; i++)
+            samples[i] = new long[count];
+        var timer = new System.Diagnostics.Stopwatch();
+        long created = 0, flushed = 0, replacing = 0, replaced = 0;
+        _store.ObserveWrite = (_, at) =>
+        {
+            switch (at)
+            {
+                case LocalJsonSaveStore.WriteStep.Create:
+                    created = timer.ElapsedTicks;
+                    break;
+                case LocalJsonSaveStore.WriteStep.Flushed:
+                    flushed = timer.ElapsedTicks;
+                    break;
+                case LocalJsonSaveStore.WriteStep.Replace:
+                    replacing = timer.ElapsedTicks;
+                    break;
+                case LocalJsonSaveStore.WriteStep.Replaced:
+                    replaced = timer.ElapsedTicks;
+                    break;
+            }
+        };
+        for (int i = 0; i < count; i++)
+        {
+            var next = Snapshot(i + 3);
+            timer.Restart();
+            Save(_store, next);
+            samples[0][i] = timer.ElapsedTicks;
+            samples[1][i] = flushed - created;
+            samples[2][i] = replaced - replacing;
+            samples[3][i] = samples[0][i] - replaced;
+            timer.Restart();
+            var disk = _store.LoadArena().Result;
+            samples[4][i] = timer.ElapsedTicks;
+            Assert.IsTrue(disk.Value.Matches(next));
+        }
+        foreach (var row in samples)
+        {
+            Array.Sort(row);
+            double us = 1000000.0 / System.Diagnostics.Stopwatch.Frequency;
+            TestContext.WriteLine($"AR19 disk n={count} p50={row[19] * us:F2} p95={row[37] * us:F2} max={row[39] * us:F2}");
+        }
     }
 
     [Test]

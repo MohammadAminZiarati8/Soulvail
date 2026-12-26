@@ -285,6 +285,8 @@ public sealed class ArenaJourneyTests
         var last = State.PlayerPosition;
         while (_game.Run.IsRunning && State.Time < 210)
         {
+            if (_game.Writing)
+                yield return _game.Acknowledged();
             _game.RecordBoundary();
             int w = State.ArenaWave;
             _travel += (State.PlayerPosition - last).Length();
@@ -443,6 +445,7 @@ public sealed class ArenaJourneyTests
             Capture("defeat");
         CheckCues();
         Assert.IsFalse(_bar.IsShown);
+        yield return _game.Acknowledged();
         int wallet = _game.Settle();
         Assert.AreEqual(balance, wallet);
         Assert.AreEqual((1, 0), (_ends, _legacy));
@@ -468,6 +471,8 @@ public sealed class ArenaJourneyTests
         Capture("fresh");
         while (_game.Run.IsRunning && State.Time < 160 && State.ArenaWave < 5)
         {
+            if (_game.Writing)
+                yield return _game.Acknowledged();
             _game.RecordBoundary();
             var enemy = Nearest();
             if (_hero == "dervish" && enemy != null)
@@ -503,13 +508,42 @@ public sealed class ArenaJourneyTests
         yield return _game.Begin(new ContentId("character.ranger"));
         Time.captureDeltaTime = .05f;
         yield return Launch(edge);
+        var writer = Root().Resolve<ArenaSaveWriter>();
+        var scope = Ui.InScene<RunScope>();
+        bool suspended = false;
+        int interruptions = 0;
+        void Background()
+        {
+            if (!writer.Busy || State.ArenaTotals.Bosses != 1)
+                return;
+            writer.Changed -= Background;
+            scope.SendMessage("OnApplicationPause", true);
+            scope.SendMessage("OnApplicationPause", true);
+            suspended = true;
+            interruptions++;
+        }
+        IEnumerator Foreground()
+        {
+            var frozen = (State.Time, State.ArenaTotals, State.ArenaRestRemaining);
+            yield return _game.Acknowledged();
+            Assert.Zero(Time.timeScale);
+            Assert.AreEqual(frozen, (State.Time, State.ArenaTotals, State.ArenaRestRemaining));
+            scope.SendMessage("OnApplicationPause", false);
+            suspended = false;
+        }
+        if (edge is "trade" or "rest")
+            writer.Changed += Background;
         bool displaced = false;
         int deaths = 0;
         var player = _game.Scope.Resolve<Soulvail.Game.Views.PlayerView>();
         _game.Scope.Resolve<DomainEventHub>().Subscribe<EnemyDied>(_ => deaths++);
         while (_game.Run.IsRunning && State.Time < 120)
         {
+            if (_game.Writing)
+                yield return _game.Acknowledged();
             _game.RecordBoundary();
+            if (suspended)
+                yield return Foreground();
             int w = State.ArenaWave;
             if (edge == "ordinary" && w == 4 && State.ArenaPhase == ArenaRunPhase.Rest ||
                 edge == "rest" && w == 5 && State.ArenaPhase == ArenaRunPhase.Rest && State.ArenaRestRemaining < .06f)
@@ -567,6 +601,20 @@ public sealed class ArenaJourneyTests
                 Assert.AreEqual(500, Root().Resolve<ProfileStore>().Current.Shards);
                 Assert.IsTrue(old.Matches(Root().Resolve<Soulvail.Core.Ports.ISaveStore>().LoadArena().Result.Value));
                 Assert.AreEqual(ArenaState.Active, Root().Resolve<ArenaSaveWriter>().State);
+                _game = new ArenaJourney();
+                yield return _game.Reopen(() => _game.Scope.Resolve<DomainEventHub>()
+                    .Subscribe<ArenaWaveStarted>(_ => _game.Scope.Resolve<RunPause>().Pause(PauseReason.Menu)));
+                Assert.AreEqual((5, 0, 0, 0), (State.ArenaWave, State.ArenaReleased, State.ArenaWarnings,
+                    Ui.Enemies.Registry.AliveCount));
+                Assert.AreEqual(old.Totals, State.ArenaTotals);
+                Assert.IsTrue(old.Matches(Root().Resolve<SavedArena>().Value));
+                var resumed = Ui.InScene<RunScope>();
+                resumed.SendMessage("OnApplicationFocus", false);
+                resumed.SendMessage("OnApplicationFocus", true);
+                _game.Scope.Resolve<RunPause>().Resume(PauseReason.Menu);
+                yield return WaitFor(() => State.ArenaWarnings > 0, "fresh warning after Quit");
+                Assert.Zero(State.ArenaReleased);
+                Assert.IsTrue(old.Matches(Root().Resolve<Soulvail.Core.Ports.ISaveStore>().LoadArena().Result.Value));
                 yield break;
             }
             var actor = Nearest();
@@ -585,6 +633,10 @@ public sealed class ArenaJourneyTests
             }
             yield return null;
         }
+        if (suspended)
+            yield return Foreground();
+        if (edge is "trade" or "rest")
+            Assert.AreEqual(1, interruptions);
         var t = State.ArenaTotals;
         Assert.AreEqual(deaths, t.Kills);
         Assert.AreEqual(edge is "trade" or "sixDeath" ? ArenaOutcome.Death : ArenaOutcome.Finish, State.ArenaOutcome);
@@ -657,6 +709,8 @@ public sealed class ArenaJourneyTests
                     Ui.Enemies.ApplyDamage(actor.Id, 10000, State.Time, Ui.Combat);
                 yield return null;
             }
+            if (_game.Writing)
+                yield return _game.Acknowledged();
             _game.RecordBoundary();
             Assert.AreEqual(1, State.ArenaTotals.Cleared);
             foreach (var key in new[] { Key.F, Key.N, Key.Y, Key.F, Key.Y })
@@ -707,6 +761,8 @@ public sealed class ArenaJourneyTests
         var tree = Ui.InScene<TreeViewPresenter>();
         while (_game.Run.IsRunning)
         {
+            if (_game.Writing)
+                yield return _game.Acknowledged();
             _game.RecordBoundary();
             if (ReviewInput(pause, skills, tree))
                 break;
@@ -716,6 +772,7 @@ public sealed class ArenaJourneyTests
             yield break;
         if (pause.IsOpen)
             pause.Close();
+        yield return _game.Acknowledged();
         var balance = _game.Settle();
         _readout.text = $"G1   {State.ArenaOutcome}   +{State.ArenaTotals.BaseDue}   Wallet {balance}";
         yield return new WaitForSecondsRealtime(4);

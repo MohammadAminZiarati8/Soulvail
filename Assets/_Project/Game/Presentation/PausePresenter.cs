@@ -694,7 +694,7 @@ namespace Soulvail.Game.Presentation
         /// </remarks>
         private void Quit()
         {
-            if (_quitting)
+            if (_quitting || _pause.Critical)
             {
                 return;
             }

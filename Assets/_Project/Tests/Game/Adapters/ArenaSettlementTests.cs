@@ -12,6 +12,7 @@ using Soulvail.Game.Adapters;
 using Soulvail.Game.Authoring;
 using Soulvail.Game.Composition;
 using UnityEditor;
+using Step = Soulvail.Game.Adapters.LocalJsonSaveStore.WriteStep;
 using UnityEngine;
 using UnityEngine.TestTools;
 
@@ -163,8 +164,8 @@ public sealed class ArenaSettlementTests
 
     private ArenaSnapshot Prepare(int seed = 708)
     {
-        var first = ArenaDiskTests.Snapshot(1);
-        return ArenaScore.Prepare(_profiles.Current.Arena, Guid.NewGuid(), Ranger, seed, first.Plan, first.Build);
+        using var hub = new DomainEventHub();
+        return ArenaRecorder.Prepare(_catalog, _profiles.Current.Arena, Guid.NewGuid(), Ranger, new SeededRandom(seed), hub);
     }
 
     private ArenaSnapshot Rest()
@@ -172,7 +173,8 @@ public sealed class ArenaSettlementTests
         var score = new ArenaScore(_saved.Value);
         score.Damage(120, 74.125, true);
         score.Advance(12.5f, false);
-        score.Kill(1, 1);
+        foreach (var target in _saved.Value.Plan.Arrivals)
+            score.Kill(1, target.Ordinal);
         return score.Clear(ArenaDiskTests.Snapshot(3).Plan, _saved.Value.Build, 2.5f);
     }
 
@@ -216,8 +218,38 @@ public sealed class ArenaSettlementTests
     public void ReplacementEdges([Values(Point.Prepare, Point.Bind, Point.Open, Point.Rest, Point.Next,
         Point.Terminal, Point.Pay, Point.Bonus, Point.Retire)] Point point, [Values] bool lostAck)
     {
+        Exercise(point, lostAck);
+    }
+
+    [Test]
+    public void ActualFileEdges([Values(Point.Prepare, Point.Bind, Point.Open, Point.Rest, Point.Next,
+        Point.Terminal, Point.Pay, Point.Bonus)] Point point,
+        [Values(Step.Create, Step.Partial, Step.Flushed, Step.Replace, Step.Replaced, Step.Verified)] Step step)
+    {
+        _disk.Interrupt = step;
+        bool durable = step is Step.Replaced or Step.Verified || point == Point.Prepare && step is Step.Flushed or Step.Replace;
+        Exercise(point, durable);
+    }
+
+    [TestCase(Step.Retire)]
+    [TestCase(Step.Retired)]
+    public void ActualRetirementEdges(Step step)
+    {
+        _disk.Interrupt = step;
+        Exercise(Point.Retire, step == Step.Retired);
+    }
+
+    private void Exercise(Point point, bool lostAck)
+    {
         _disk.PointToFail = point;
         _disk.After = lostAck;
+        _disk.AtFault = () =>
+        {
+            string Digest(string file) => File.Exists(file) ? Hash(file) : "-";
+            Assert.AreEqual(_campaignHash, Hash(Run));
+            TestContext.WriteLine($"AR19 files {point} {_disk.Interrupt} {Digest(Arena)} {Digest(Profile)} " +
+                $"{Digest(Arena + ".tmp")} {Digest(Profile + ".tmp")} {_campaignHash}");
+        };
         if (!lostAck && point is Point.Bind or Point.Pay or Point.Bonus)
             LogAssert.Expect(LogType.Error, new Regex("Could not save the player profile"));
 
@@ -230,6 +262,8 @@ public sealed class ArenaSettlementTests
             }
             Assert.That(_disk.Fired, Is.True);
             Assert.That(task.Result, Is.EqualTo(lostAck));
+            if (_disk.Interrupt is Step.Partial or Step.Flushed)
+                _disk.AtFault(); // the failing stream has now closed
             if (lostAck)
                 return;
             if (point == Point.Retire)
@@ -407,6 +441,30 @@ public sealed class ArenaSettlementTests
     }
 
     [Test]
+    public async Task CancelledBoundaryRetainsIntentAcrossSceneDisposal()
+    {
+        var terminal = ToTerminal();
+        var before = Hash(Arena);
+        _disk.Delay = Point.Terminal;
+        var payment = _writer.Commit(terminal);
+        var flush = _writer.FlushPending();
+        Assert.AreSame(flush, _writer.FlushPending());
+        Assert.IsFalse(flush.IsCompleted);
+        _boot.Dispose();
+        _disk.Release.SetCanceled();
+        Assert.IsFalse(await payment);
+        Assert.IsFalse(await flush);
+        Assert.IsTrue(_writer.RequiresRetry);
+        Assert.AreEqual(before, Hash(Arena));
+        Assert.AreEqual(500, Owner.Shards);
+        _disk.Delay = default;
+        Assert.IsTrue(await _writer.Retry());
+        Restart();
+        Assert.AreEqual(500 + terminal.Totals.BaseDue, Owner.Shards);
+        Assert.AreEqual(ArenaState.Paid, _writer.State);
+    }
+
+    [Test]
     public async Task DelayedWritesSurviveDisposalAndMergeConcurrentChanges([Values] bool delayProfile)
     {
         var terminal = ToTerminal();
@@ -448,6 +506,9 @@ public sealed class ArenaSettlementTests
             score.Advance(10, false);
             score.Damage(15, 10, true);
             score.Kill(wave, 1);
+            if (wave == 1)
+                for (int i = 2; i <= _saved.Value.Plan.Arrivals.Count; i++)
+                    score.Kill(wave, i);
             if (wave == 20)
             {
                 _disk.PointToFail = Point.Journal;
@@ -473,13 +534,7 @@ public sealed class ArenaSettlementTests
                 }
                 score.Kill(wave, 1);
             }
-            var preview = ArenaDiskTests.Snapshot(wave * 2 + 1).Plan;
-            if (wave == 19)
-                preview = new ArenaPlan(20, ArenaObjective.DoubleBoss, preview.FloorId, ArenaTerrain.Slabs,
-                    0, preview.Random, new[] { preview.Arrivals[0],
-                        new ArenaArrival(2, 1, new ContentId("boss.duneclaw"), ArenaRole.Boss,
-                            ArenaSector.West, false, 0, 0, 0) },
-                    preview.Bag, preview.Signatures, preview.RecentBosses);
+            var preview = NextPlan(wave);
             Save(score.Clear(preview, _saved.Value.Build, 2.5f));
             if (wave == 20)
                 Assert.That(_saved.Value.Totals.BaseDue, Is.EqualTo(310));
@@ -493,6 +548,164 @@ public sealed class ArenaSettlementTests
         Assert.That(_writer.Bonus(result.Stamp, ArenaBonus.Verified).Result, Is.True);
         Assert.That(Owner.Shards, Is.EqualTo(1510));
         Assert.That(Owner.Arena.Receipt.Value.BasePaid, Is.EqualTo(505));
+    }
+
+    private static ArenaPlan NextPlan(int wave)
+    {
+        var preview = ArenaDiskTests.Snapshot(wave * 2 + 1).Plan;
+        if (wave == 19)
+            preview = new ArenaPlan(20, ArenaObjective.DoubleBoss, preview.FloorId, ArenaTerrain.Slabs,
+                0, preview.Random, new[] { preview.Arrivals[0],
+                    new ArenaArrival(2, 1, new ContentId("boss.duneclaw"), ArenaRole.Boss,
+                        ArenaSector.West, false, 0, 0, 0) },
+                preview.Bag, preview.Signatures, preview.RecentBosses);
+        return preview;
+    }
+
+    private void ToPair()
+    {
+        Save(Prepare());
+        for (int wave = 1; wave <= 19; wave++)
+        {
+            var current = new ArenaScore(_saved.Value);
+            current.Advance(10, false);
+            current.Damage(10, 10, true);
+            foreach (var entry in _saved.Value.Plan.Arrivals)
+                Assert.IsTrue(current.Kill(wave, entry.Ordinal));
+            var preview = NextPlan(wave);
+            Save(current.Clear(preview, _saved.Value.Build, wave % 5 == 0 ? 6 : 2.5f));
+            Save(new ArenaScore(_saved.Value).Open(_saved.Value.Build));
+        }
+    }
+
+    [TestCase(1)]
+    [TestCase(2)]
+    public async Task SuspendBetweenCreditAndAcknowledgement(int first)
+    {
+        ToPair();
+        var before = Hash(Arena);
+        var play = new ArenaScore(_saved.Value);
+        Assert.IsTrue(play.Kill(20, first));
+        var journal = play.Journal().Value;
+        _disk.Delay = Point.Journal;
+        var pending = _writer.Commit(journal);
+        var flush = _writer.FlushPending();
+        using var pause = new RunPause();
+        pause.Pause(PauseReason.Menu);
+        for (int i = 0; i < 10; i++)
+        {
+            Assert.AreSame(flush, _writer.FlushPending());
+            Assert.IsFalse(await _writer.Retry());
+            play.Advance(120, pause.IsPaused);
+            Assert.AreEqual(journal.Totals.Elapsed, play.Totals.Elapsed);
+            Assert.AreEqual(before, Hash(Arena));
+        }
+        _disk.Release.SetResult(true);
+        Assert.IsTrue(await pending && await flush);
+        pause.Resume(PauseReason.Menu);
+        Restart();
+        Assert.IsTrue(journal.Matches(_saved.Value));
+        var replay = new ArenaScore(_saved.Value);
+        Assert.IsTrue(replay.Kill(20, 3 - first));
+        replay.Advance(120, false);
+        Assert.IsNull(replay.Journal());
+        Assert.Throws<InvalidOperationException>(() => replay.Clear(NextPlan(20), journal.Build, 6));
+        Assert.AreEqual(261, replay.Totals.BaseDue);
+        Assert.IsTrue(replay.Kill(20, first));
+        Save(replay.End(true, false));
+        Restart();
+        Assert.AreEqual(801, Owner.Shards);
+        Assert.AreEqual(2, _saved.Value.Totals.WaveBossCredits);
+        Assert.IsFalse(await _writer.Commit(journal));
+    }
+
+    [TestCase(1)]
+    [TestCase(2)]
+    public void OfflineOrdinalAndReceipt(int first)
+    {
+        string mode = Environment.GetEnvironmentVariable("SOULVAIL_AR17_PASS");
+        string path = mode is "write" or "read" ? Environment.GetEnvironmentVariable("AR17_DIR") :
+            Path.Combine(_root, "restart");
+        Directory.CreateDirectory(path);
+        string FileFor(string tag, string file) => Path.Combine(path, $"pair-{first}-{tag}-{Path.GetFileName(file)}");
+        void Keep(string tag)
+        {
+            foreach (string file in new[] { Profile, Run, Arena })
+                File.Copy(file, FileFor(tag, file), true);
+        }
+        void Reload(string tag)
+        {
+            foreach (string file in new[] { Profile, Run, Arena })
+                File.Copy(FileFor(tag, file), file, true);
+            _campaignHash = Hash(FileFor(tag, Run));
+            Restart();
+            Assert.AreEqual(Hash(FileFor(tag, Arena)), Hash(Arena));
+            Assert.AreEqual(_campaignHash, Hash(Run));
+        }
+        if (mode != "read")
+        {
+            ToPair();
+            var score = new ArenaScore(_saved.Value);
+            score.Advance(2, false);
+            score.Damage(8, 8, true);
+            Assert.IsTrue(score.Kill(20, first));
+            var journal = score.Journal().Value;
+            _disk.PointToFail = Point.Journal;
+            _disk.Interrupt = first == 1 ? Step.Partial : Step.Verified;
+            Assert.AreEqual(first == 2, _writer.Commit(journal).Result);
+            if (first == 1)
+                Assert.IsTrue(_writer.Retry().Result);
+            Keep("credit");
+            Assert.AreEqual((1, 23L, 190d, 261L), (journal.Totals.WaveBossCredits, journal.Totals.Kills,
+                journal.Totals.Damage, journal.Totals.BaseDue));
+            var terminal = new ArenaScore(journal).End(first == 1, first == 2);
+            _disk.SaveArena(terminal).GetAwaiter().GetResult();
+            Keep("terminal");
+            Restart();
+            Assert.AreEqual(761, Owner.Shards);
+            Keep("paid");
+            if (mode == "write")
+                return;
+        }
+        Reload("credit");
+        var credited = _saved.Value;
+        for (int repeat = 0; repeat < 10; repeat++)
+        {
+            Restart();
+            Assert.AreEqual(500, Owner.Shards);
+            Assert.AreEqual(ArenaState.Active, _writer.State);
+            Assert.AreEqual(Hash(FileFor("credit", Arena)), Hash(Arena));
+            Assert.AreEqual(Hash(FileFor("credit", Profile)), Hash(Profile));
+            Assert.IsTrue(credited.Matches(_saved.Value));
+            var replay = new ArenaScore(_saved.Value);
+            int next = repeat % 2 == 0 ? 3 - first : first;
+            Assert.IsTrue(replay.Kill(20, next));
+            Assert.IsNull(replay.Journal());
+            Assert.AreEqual(261, replay.Totals.BaseDue);
+            if (repeat == 9)
+            {
+                Assert.IsTrue(replay.Kill(20, 3 - next));
+                Save(replay.End(true, false));
+                Assert.AreEqual(801, Owner.Shards);
+            }
+        }
+        foreach (var tag in new[] { "terminal", "paid" })
+        {
+            Reload(tag);
+            for (int repeat = 0; repeat < 10; repeat++)
+            {
+                Assert.AreEqual(ArenaState.Paid, _writer.State);
+                Assert.AreEqual((761, 261, 20), (Owner.Shards, Owner.Arena.Receipt.Value.BasePaid, Owner.Arena.HighestWave));
+                Assert.AreEqual(Hash(FileFor("paid", Profile)), Hash(Profile));
+                Assert.IsFalse(_writer.Commit(credited).Result);
+                Restart();
+            }
+            var stamp = _saved.Value.Stamp;
+            Assert.IsTrue(_writer.Retire(stamp).Result);
+            Restart();
+            Assert.AreEqual(ArenaState.Retired, _writer.State);
+            Assert.IsFalse(_writer.Retire(stamp).Result);
+        }
     }
 
     [TestCase(20, 20, 310, 5, 0, 140, 170)]
@@ -650,11 +863,13 @@ public sealed class ArenaSettlementTests
         public override string Active => Menu;
     }
 
-    private sealed class FaultStore : ISaveStore
+    private sealed class FaultStore : IArenaBoundaryStore
     {
         private readonly ISaveStore _inner;
         public FaultStore(ISaveStore inner) => _inner = inner;
         public Point PointToFail;
+        public Step? Interrupt;
+        public Action AtFault;
         public bool After;
         public bool Fired;
         public Point Delay;
@@ -667,6 +882,31 @@ public sealed class ArenaSettlementTests
             if (point != PointToFail || Fired)
             {
                 await replace();
+                return;
+            }
+            if (Interrupt is Step step)
+            {
+                var store = (LocalJsonSaveStore)_inner;
+                store.ObserveWrite = (file, at) =>
+                {
+                    if (at != step)
+                        return;
+                    Fired = true;
+                    if (at is not (Step.Partial or Step.Flushed))
+                        AtFault?.Invoke();
+                    TestContext.WriteLine($"AR19 {point} {file} {at}");
+                    if (at == Step.Create)
+                        throw new UnauthorizedAccessException("simulated denied create");
+                    throw new IOException(at == Step.Partial ? "simulated disk full" : "interrupted " + at);
+                };
+                try
+                {
+                    await replace();
+                }
+                finally
+                {
+                    store.ObserveWrite = null;
+                }
                 return;
             }
             Fired = true;
@@ -687,13 +927,14 @@ public sealed class ArenaSettlementTests
         public Task<SaveRead<ArenaSnapshot>> LoadArena() => _inner.LoadArena();
         public Task SaveProfile(PlayerProfile p) => Write(p.Arena.Receipt is ArenaReceipt r
             ? r.BonusClaimed ? Point.Bonus : Point.Pay : Point.Bind, () => _inner.SaveProfile(p));
-        public Task SaveArena(ArenaSnapshot s) => Write(s.Phase switch
+        public Task SaveArena(ArenaSnapshot s) => SaveBoundary(s, null, null);
+        public Task SaveBoundary(ArenaSnapshot s, ArenaSnapshot? expected, ArenaProgress owner) => Write(s.Phase switch
         {
             ArenaPhase.Prepared => Point.Prepare,
             ArenaPhase.Terminal => Point.Terminal,
             ArenaPhase.Rest => Point.Rest,
             _ => s.Totals.WaveBossCredits > 0 ? Point.Journal : s.Totals.Reached == 1 ? Point.Open : Point.Next
-        }, () => _inner.SaveArena(s));
+        }, () => ((IArenaBoundaryStore)_inner).SaveBoundary(s, expected, owner));
         public Task ClearArena(ArenaStamp expected) => Write(Point.Retire, () => _inner.ClearArena(expected));
         public Task SaveRun(RunSnapshot run) => throw new AssertionException("Unexpected Campaign write");
         public Task ClearRun() => throw new AssertionException("Unexpected Campaign retirement");

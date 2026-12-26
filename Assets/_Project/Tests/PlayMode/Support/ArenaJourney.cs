@@ -125,11 +125,13 @@ internal sealed class ArenaJourney
         Assert.AreEqual(opening.Stamp, State.ArenaAttempt);
     }
 
-    private void Commit(ArenaSnapshot next)
+    internal bool Writing => Writer.Busy;
+
+    internal IEnumerator Acknowledged()
     {
-        Assert.IsTrue(Writer.Commit(next).GetAwaiter().GetResult(), Writer.LastError?.ToString());
-        CollectionAssert.AreEqual(_checkpoint, Checkpoint());
-        Assert.IsTrue(Saved.Matches(Disk.LoadArena().Result.Value));
+        yield return WaitFor(() => !Writing, "Arena write completion");
+        Assert.IsTrue(Writer.FlushPending().Result, Writer.LastError?.ToString());
+        Assert.IsFalse(Run.OpeningRecorder.Waiting);
     }
 
     // The test observes the production writer after the real ticker.
@@ -150,23 +152,19 @@ internal sealed class ArenaJourney
         Assert.AreEqual(_before.Shards, Profiles.Current.Shards);
     }
 
-    private ArenaStamp Next()
-    {
-        var stamp = Saved.Stamp;
-        Assert.IsTrue(stamp.SameAttempt(State.ArenaAttempt.Value));
-        return new ArenaStamp(stamp.Lineage, stamp.Sequence, stamp.AttemptId, stamp.Revision + 1);
-    }
-
     internal int Settle()
     {
         Assert.IsFalse(Run.IsRunning);
         Assert.AreNotEqual(ArenaOutcome.None, State.ArenaOutcome);
         Assert.IsFalse(Scope.Resolve<InputAdapter>().IsEnabled);
-        var terminal = new ArenaSnapshot(Next(), State.CharacterId, State.Seed, ArenaPhase.Terminal,
-            State.ArenaTotals, outcome: State.ArenaOutcome);
+        var terminal = Saved;
+        Assert.AreEqual(ArenaPhase.Terminal, terminal.Phase);
+        Assert.AreEqual(State.ArenaOutcome, terminal.Outcome);
+        Assert.AreEqual(State.ArenaTotals, terminal.Totals);
+        Assert.AreEqual(State.ArenaAttempt.Value, terminal.Stamp);
+        Assert.IsTrue(terminal.Matches(Disk.LoadArena().Result.Value));
         Assert.IsFalse(Ticker.FinishPractice(true));
         Run.End();
-        Commit(terminal);
         Assert.IsFalse(Writer.Commit(terminal).Result);
         Assert.IsTrue(Writer.Retry().Result);
         _lastPaid = terminal;

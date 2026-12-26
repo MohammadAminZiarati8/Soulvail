@@ -185,6 +185,64 @@ public sealed class ResumeFlowTests
         Assert.That(store.ProfileSaves, Is.EqualTo(1));
     }
 
+    [Test]
+    public void IndependentWireShapesReachBootAndSurviveRepeatedReads(
+        [NUnit.Framework.Range(1, 6)] int profile, [NUnit.Framework.Range(1, 8)] int stage)
+    {
+        string directory = System.IO.Directory.CreateDirectory(System.IO.Path.Combine(
+            System.IO.Path.GetTempPath(), "arena-legacy-" + Guid.NewGuid().ToString("N"))).FullName;
+        try
+        {
+            string fixtures = System.IO.Path.Combine(Application.dataPath, "../Docs/plan/Arena-AR19-20/golden");
+            var store = new LocalJsonSaveStore(directory);
+            string checkpoint = System.IO.Path.Combine(directory, "run.json");
+            string wallet = System.IO.Path.Combine(directory, "profile.json");
+            System.IO.File.Copy(System.IO.Path.Combine(fixtures, $"profile-{profile}.json"), wallet);
+            System.IO.File.Copy(System.IO.Path.Combine(fixtures, $"run-{stage}.json"), checkpoint);
+            byte[] runBytes = System.IO.File.ReadAllBytes(checkpoint);
+            byte[] profileBytes = System.IO.File.ReadAllBytes(wallet);
+            var catalog = BootCatalog();
+            Guid lineage = default;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                var profiles = new ProfileStore(store);
+                var saved = new SavedRun();
+                using var boot = new BootFlow(new RecordingLoader(), store, profiles, saved, Localizer(), catalog);
+                boot.Start();
+                boot.Attempt.GetAwaiter().GetResult();
+                Assert.IsTrue(boot.CampaignReady);
+                var p = profiles.Current;
+                Assert.AreEqual((6, false, profile >= 2, profile >= 3 ? 507 : 0, profile >= 4 ? "en" : ""),
+                    (p.Version, p.HapticsEnabled, p.SeenFirstActiveHint, p.Shards, p.Locale));
+                Assert.AreEqual(profile >= 5, p.Arena.Unlocked);
+                Assert.AreEqual(profile >= 5 ? 7 : 0, p.BestStage(ArenaAccess.Jungle));
+                Assert.AreNotEqual(Guid.Empty, p.Arena.Lineage);
+                if (profile == 6)
+                {
+                    Assert.IsTrue(p.Arena.Receipt.Value.BonusClaimed);
+                    Assert.AreEqual((1L, 6, 50), (p.Arena.SettledSequence, p.Arena.HighestWave, p.Arena.Receipt.Value.BasePaid));
+                }
+                var run = saved.Value;
+                Assert.AreEqual((8, 193, 1, 64f, 4.25f, stage >= 2 ? 2 : 1, stage >= 2 ? 1 : 0),
+                    (run.Version, run.Seed, run.StageIndex, run.PlayerHp, run.RunTime, run.Level, run.PendingLevelUps));
+                Assert.AreEqual(new RandomState(11, 22, 33, 44, 55), run.Random);
+                Assert.AreEqual(6, run.ManualSkillIds.Count);
+                CollectionAssert.AreEqual(runBytes, System.IO.File.ReadAllBytes(checkpoint));
+                if (pass > 0 || profile == 6)
+                    CollectionAssert.AreEqual(profileBytes, System.IO.File.ReadAllBytes(wallet));
+                if (pass > 0)
+                    Assert.AreEqual(lineage, p.Arena.Lineage);
+                profileBytes = System.IO.File.ReadAllBytes(wallet);
+                lineage = p.Arena.Lineage;
+                Assert.AreEqual(SaveStatus.Missing, store.LoadArena().Result.Status);
+            }
+        }
+        finally
+        {
+            System.IO.Directory.Delete(directory, true);
+        }
+    }
+
     private static PlayerProfile BoundProfile() =>
         PlayerProfile.Default.WithArena(new ArenaProgress(Guid.NewGuid(), false, Array.Empty<ArenaBest>()));
 

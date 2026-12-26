@@ -133,7 +133,7 @@ public sealed class RunConfig
             throw new ArgumentException("Invalid or conflicting Arena restore.", nameof(arenaRestore));
 
         ArenaRestore = arenaRestore;
-        ArenaCombat = arenaRestore?.Phase == ArenaPhase.Opening;
+        ArenaCombat = arenaRestore.HasValue;
         ModeId = modeId;
         CharacterId = characterId;
         Seed = seed;

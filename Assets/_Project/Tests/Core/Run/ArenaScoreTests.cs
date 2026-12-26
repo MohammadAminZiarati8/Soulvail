@@ -128,6 +128,41 @@ public sealed class ArenaScoreTests
         Assert.That(score.Clear(Plan(21), Build, 1).Totals.BaseDue, Is.EqualTo(310));
     }
 
+    [TestCase(1, false)]
+    [TestCase(2, false)]
+    [TestCase(1, true)]
+    [TestCase(2, true)]
+    public void AlternatingOrdinalsRequireBothInOnePass(int first, bool alternate)
+    {
+        var opening = new ArenaScore(Through(19, true)).Open(Build);
+        var score = new ArenaScore(opening);
+        Assert.IsTrue(score.Kill(20, first));
+        var journal = score.Journal().Value;
+        Assert.AreEqual(opening.Totals.Kills, journal.Totals.Kills);
+        for (int i = 0; i < 10; i++)
+        {
+            score = new ArenaScore(journal);
+            if (alternate)
+                first = 3 - first;
+            score.Advance(100, true);
+            Assert.AreEqual(opening.Totals.Elapsed, score.Totals.Elapsed);
+            Assert.IsFalse(score.Kill(19, first));
+            Assert.IsFalse(score.Kill(20, 3));
+            Assert.IsFalse(score.Kill(20, first, cleanup: true));
+            Assert.IsTrue(score.Kill(20, first));
+            Assert.IsFalse(score.Kill(20, first));
+            Assert.IsNull(score.Journal());
+            Assert.AreEqual((1, 261L, opening.Totals.Kills + 1),
+                (score.Totals.WaveBossCredits, score.Totals.BaseDue, score.Totals.Kills));
+        }
+        Assert.IsTrue(score.Kill(20, 3 - first));
+        var terminal = score.End(true, true);
+        Assert.AreEqual((ArenaOutcome.Death, 2, 19, 301L), (terminal.Outcome,
+            terminal.Totals.WaveBossCredits, terminal.Totals.Cleared, terminal.Totals.BaseDue));
+        Assert.IsFalse(score.Kill(20, first));
+        Assert.IsTrue(score.End(false, true).Matches(terminal));
+    }
+
     [Test]
     public void ExampleCRestAndReplayDiscardInterruptedFacts()
     {

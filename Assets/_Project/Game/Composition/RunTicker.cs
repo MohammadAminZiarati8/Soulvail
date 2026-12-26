@@ -147,16 +147,41 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
     private bool _heldForSuspension;
 
 #if UNITY_EDITOR
-    public bool FinishPractice(bool confirmed)
+    public bool FinishPractice(bool confirmed) => _launch?.ArenaPractice == true && FinishArena(confirmed);
+#endif
+
+    public bool FinishArena(bool confirmed)
     {
-        if (!confirmed || _launch?.ArenaPractice != true || _heldForSuspension ||
+        if (!confirmed || _launch?.IsArena != true || _heldForSuspension || _pause.Critical ||
             _pause.IsPaused && _pause.Holder != PauseReason.Menu || _session is not RunSession run ||
             !run.FinishArena(confirmed, _pause.Holder == PauseReason.Menu))
             return false;
         StopPracticeInput();
+        SubmitBoundary();
         return true;
     }
-#endif
+
+    public System.Threading.Tasks.Task<bool> OrderedSave { get; private set; } =
+        System.Threading.Tasks.Task.FromResult(true);
+
+    internal void Suspend(bool paused)
+    {
+        if (_launch?.IsArena != true)
+            return;
+        _heldForSuspension = paused;
+        _pause.Suspend(paused);
+        if (paused)
+        {
+            _skillArc.Clear();
+            Flush();
+        }
+    }
+
+    internal void Flush()
+    {
+        if (_launch?.Arena.HasValue == true)
+            OrderedSave = _arenaWriter.FlushPending();
+    }
 
     private void StopPracticeInput()
     {
@@ -336,9 +361,10 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
                 launch.Snapshot?.StageIndex ?? _catalog.Mode(launch.ModeId).StartingStage,
                 launch.IsArena ? SpawnPlan.Empty : _spawnPlan, launch.Snapshot,
                 launch.IsArena ? null : _shardWriter.ArchetypesAlreadyMet, launch.Arena);
-        // No public new-run or rest recovery. A bound combat opening always
-        // uses the same RunConfig, including the sheltered Editor route.
-        if (!launch.IsArena || launch.ArenaPractice || launch.Arena?.Phase == ArenaPhase.Opening)
+        // Only a reserved, validated boundary can enter the persistent route.
+        if (launch.Arena.HasValue)
+            _arenaWriter.Changed += OnSaveChanged;
+        if (!launch.IsArena || launch.ArenaPractice || launch.Arena.HasValue)
         {
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             _input.Enable();
@@ -463,6 +489,7 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
         if (!_session.IsRunning && _launch?.IsArena == true)
         {
             StopPracticeInput();
+            SubmitBoundary();
         }
 
         // The death frame. Core ended the run mid-tick, so the swing and the dash still sitting in
@@ -573,19 +600,30 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
 
         // Only here has the controller resolved the final rest move. No
         // warning, input or simulation can follow until this edge is durable.
-        if ((_session as RunSession)?.OpeningRecorder is { NeedsCapture: true } recorder)
-            _ = CommitBoundary(recorder);
+        SubmitBoundary();
     }
 
-    private async System.Threading.Tasks.Task CommitBoundary(ArenaRecorder recorder)
+    private void OnSaveChanged()
     {
+        if (_session is RunSession run && run.OpeningRecorder != null)
+        {
+            _pause.HoldSave(run.OpeningRecorder.Waiting);
+            Flush();
+        }
+    }
+
+    private void SubmitBoundary()
+    {
+        if ((_session as RunSession)?.OpeningRecorder is not { NeedsCapture: true } recorder)
+            return;
+        _skillArc.Clear();
+        _pause.HoldSave(true);
         recorder.ResolveTravel(_charge.Remaining, _charge.Destination.ToNum());
         if (_petViews != null)
             foreach (var view in _petViews.Active)
                 recorder.ResolvePet(view.Id, view.transform.position.ToNum(), view.LeapFrom.ToNum(), view.LeapElapsed);
         var p = _player.Position;
-        if (!await _arenaWriter.CommitBoundary(recorder, new System.Numerics.Vector3(p.x, 0, p.z)))
-            Debug.LogError($"Arena boundary held for recovery. {_arenaWriter.LastError}");
+        OrderedSave = _arenaWriter.CommitBoundary(recorder, new System.Numerics.Vector3(p.x, 0, p.z));
     }
 
     /// <summary>
@@ -950,6 +988,12 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
             _charge.Cancel();
         }
 
+        if (_launch?.Arena.HasValue == true)
+        {
+            Flush();
+            _arenaWriter.Changed -= OnSaveChanged;
+            _arenaWriter.Detach((_session as RunSession)?.OpeningRecorder);
+        }
         _session.End();
         if (_bindingChains != null)
         {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Reflection;
@@ -1904,6 +1905,81 @@ public sealed class ArenaFlowTests
         Assert.AreEqual((6, 6, 1, 56L), (State.ArenaWave, State.ArenaTotals.Cleared, State.ArenaTotals.Bosses, State.ArenaTotals.BaseDue));
     }
 
+    internal ArenaSnapshot[] MarksmanRest(int seed)
+    {
+        ReadContent();
+        var hero = new ContentId("character.ranger");
+        using var hub = new DomainEventHub();
+        var prepared = ArenaRecorder.Prepare(_catalog,
+            new ArenaProgress(Guid.NewGuid(), true, new[] { new ArenaBest(hero, 17) }),
+            Guid.NewGuid(), hero, new SeededRandom(seed), hub);
+        var opening = new ArenaScore(prepared).Open(prepared.Build);
+        Start(seed, opening: opening);
+        Read<LevelTracker>("Progression").Grant(10000);
+        Step();
+        _run.ChoosePath(new ContentId("path.ranger.marksman"));
+        Until(() => State.ArenaReleased == 5);
+        ResolveFrame();
+        var rest = Accept();
+        Stop();
+        return new[] { prepared, opening, rest };
+    }
+
+    [Test]
+    public void SameHeroAcrossIndependentSpecializations()
+    {
+        string directory = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "arena-hero-" +
+            Guid.NewGuid().ToString("N"))).FullName;
+        try
+        {
+            var saves = MarksmanRest(-505);
+            var store = new LocalJsonSaveStore(directory, _catalog);
+            var rest = saves[2];
+            var binding = new ArenaProgress(rest.Stamp.Lineage, true,
+                new[] { new ArenaBest(rest.HeroId, rest.Totals.PreviousBest) }, rest.Stamp.AttemptId);
+            store.SaveProfile(PlayerProfile.Default.WithArena(binding)).GetAwaiter().GetResult();
+            foreach (var snapshot in saves)
+                ArenaDiskTests.Save(store, snapshot);
+            byte[] Bytes(string file) => File.ReadAllBytes(Path.Combine(directory, file));
+            var arena = Bytes("arena.json");
+            var path = _catalog.Path(new ContentId("path.ranger.skirmisher"));
+            var root = new ContentId("skill.skirmisher.ricochet-shot");
+            var slots = new ContentId[SkillRunner.MaxManualSlots];
+            slots[0] = root;
+            var stage = new RunSnapshot(RunSnapshot.CurrentVersion, ArenaAccess.Jungle, rest.HeroId, 9, 1,
+                new SeededRandom(9).Capture(), 70, 0, 12, DateTimeOffset.UnixEpoch, 11, .25f, 9,
+                new[] { root }, slots, default, Array.Empty<ContentId>(), Array.Empty<ContentId>(), Array.Empty<ContentId>());
+            store.SaveRun(stage).GetAwaiter().GetResult();
+            var campaign = Bytes("run.json");
+            for (int pass = 0; pass < 2; pass++)
+            {
+                var disk = new LocalJsonSaveStore(directory, _catalog);
+                CollectionAssert.AreEqual(arena, Bytes("arena.json"));
+                Start(-505, opening: disk.LoadArena().Result.Value);
+                Assert.AreEqual(("path.ranger.marksman", rest.Build.Hp, -505),
+                    (State.PathId.Value, State.PlayerHp, State.Seed));
+                Assert.AreEqual(rest.Build.Manual, State.ManualSkillIds);
+                Step();
+                Stop();
+                CollectionAssert.AreEqual(campaign, Bytes("run.json"));
+                var saved = disk.LoadRun().Result.Value;
+                Start();
+                _run.End();
+                _random.Restore(saved.Random);
+                _run.Start(new RunConfig(saved.ModeId, saved.CharacterId, saved.Seed, 1, SpawnPlan.Empty, saved));
+                Assert.AreEqual((path.Id, 70f, 9, root), (State.PathId, State.PlayerHp, State.Seed, State.ManualSlotAt(0)));
+                Assert.IsFalse(State.IsAutoCast(root));
+                Stop();
+                CollectionAssert.AreEqual(arena, Bytes("arena.json"));
+                CollectionAssert.AreEqual(campaign, Bytes("run.json"));
+            }
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     private void DevelopOpening(string key, bool firstSplitter = false)
     {
         var path = _catalog.Path(new ContentId("path." + key));
@@ -2116,6 +2192,136 @@ public sealed class ArenaFlowTests
         Assert.Throws<ArgumentException>(() => Start(opening: broken));
         Assert.IsNull(_run.State);
         Assert.Zero(_starts + _floors);
+    }
+
+    [TestCase("ranger", int.MinValue)]
+    [TestCase("beastmaster", 0)]
+    [TestCase("dervish", int.MaxValue)]
+    public void RepeatedRestReconstructionMatchesContinuousAdmission(string hero, int seed)
+    {
+        Start(seed, opening: First(new ContentId("character." + hero), seed));
+        for (int wave = 1; wave <= 5; wave++)
+        {
+            if (wave == 5)
+            {
+                Boss();
+                _combat.ApplyDamage(42, State.Time);
+            }
+            while (!_run.OpeningRecorder.NeedsCapture)
+                ResolveFrame();
+            var recorder = _run.OpeningRecorder;
+            var rest = recorder.Capture(_world.PlayerPosition);
+            Assert.AreEqual(ArenaPhase.Rest, rest.Phase);
+            Assert.IsNotEmpty(rest.Build.Carry);
+            Assert.AreEqual(wave == 5 ? 6f : 2.5f, rest.RestSeconds);
+            Assert.AreEqual(wave == 5 ? State.PlayerMaxHp * .15f : 0f, rest.Recovered.Value, .0001f);
+            Assert.AreEqual(wave == 5 ? 50 : wave * 5, rest.Totals.BaseDue);
+            Assert.IsFalse(_run.FinishArena(true, true));
+            _run.MovementSkill();
+            Step();
+            Assert.AreEqual(rest.Build.SimulatedTime, State.Time);
+            recorder.Acknowledge(rest);
+            var expected = Admit();
+            for (int repeat = 0; repeat < 10; repeat++)
+            {
+                Stop();
+                Start(seed, opening: rest);
+                CompareOpening(rest);
+                Assert.AreEqual((0, 0, wave, wave + 1, rest.RestSeconds, rest.Recovered.Value),
+                    (_starts, _clears, State.ArenaWave, State.ArenaPreviewWave,
+                    State.ArenaRestRemaining, State.ArenaBossRecovery));
+                int previews = 0;
+                using var subscription = _hub.Subscribe<ArenaSectorPreview>(_ => previews++);
+                Step();
+                Assert.Positive(previews);
+                if (repeat == 0)
+                    AllocationAssert.None(() => Step(), 10);
+                Assert.AreEqual(wave, State.ArenaTotals.Reached);
+                Assert.IsTrue(Admit().Matches(expected), $"rest {wave} repeat {repeat}");
+            }
+        }
+        Assert.IsTrue(_run.FinishArena(true, true));
+        var end = _run.OpeningRecorder.Capture(default);
+        Assert.AreEqual((ArenaOutcome.Finish, 6, 5, 1, 50L), (end.Outcome, end.Totals.Reached,
+            end.Totals.Cleared, end.Totals.Bosses, end.Totals.BaseDue));
+    }
+
+    [TestCase(1, false)]
+    [TestCase(2, false)]
+    [TestCase(1, true)]
+    [TestCase(2, true)]
+    public void AppointedTestAgentsRestartTogether(int first, bool sameStep)
+    {
+        var template = ArenaDiskTests.Snapshot(40);
+        var plan = new ArenaPlan(20, ArenaObjective.DoubleBoss, template.Plan.FloorId, ArenaTerrain.Bare,
+            0, template.Plan.Random, new[] { template.Plan.Arrivals[0],
+                new ArenaArrival(2, 1, new ContentId("boss.duneclaw"), ArenaRole.Boss,
+                    ArenaSector.West, false, 0, 0, 0) },
+            template.Plan.Bag, template.Plan.Signatures, template.Plan.RecentBosses);
+        var accepted = new ArenaSnapshot(template.Stamp, template.HeroId, template.Seed,
+            ArenaPhase.Opening, new ArenaTotals(20, 19, 17, 19, 3, 0, 190, 190, 131, 90), plan, template.Build);
+        var buffer = new EnemyDeath[8];
+        for (int pass = 0; pass <= 10; pass++)
+        {
+            Start();
+            var score = new ArenaScore(accepted);
+            // Controlled appointments only. No director, attacks, bands or new playable content.
+            var a = _enemies.SpawnBoss(plan.Arrivals[0].Id, Vector3.UnitX * 5);
+            var b = _enemies.SpawnBoss(plan.Arrivals[1].Id, -Vector3.UnitX * 5);
+            Assert.IsTrue(a.IsAlive && b.IsAlive);
+            int next = (pass & 1) == 0 ? first : 3 - first;
+            int one = next == 1 ? a.Id : b.Id;
+            int two = next == 1 ? b.Id : a.Id;
+            Kill(one);
+            Kill(one);
+            if (sameStep || pass == 10)
+                Kill(two);
+            int count = _enemies.DrainDeaths(buffer);
+            Assert.AreEqual(sameStep || pass == 10 ? 2 : 1, count);
+            for (int i = 0; i < count; i++)
+            {
+                Assert.IsTrue(buffer[i].WasBoss);
+                int ordinal = buffer[i].Id == a.Id ? 1 : buffer[i].Id == b.Id ? 2 : 0;
+                Assert.IsTrue(score.Kill(20, ordinal));
+                Assert.IsFalse(score.Kill(20, ordinal));
+            }
+            if (count == 2)
+            {
+                var lethal = score.End(true, true);
+                Assert.AreEqual((301L, 19, 2), (lethal.Totals.BaseDue, lethal.Totals.Cleared, lethal.Totals.WaveBossCredits));
+                return;
+            }
+            if (pass == 0)
+                accepted = score.Journal().Value;
+            Assert.IsNull(score.Journal());
+            Assert.AreEqual((261L, 1, 19L), (accepted.Totals.BaseDue, accepted.Totals.WaveBossCredits, accepted.Totals.Kills));
+            Stop();
+        }
+    }
+
+    [TestCase("ranger")]
+    [TestCase("dervish")]
+    [TestCase("beastmaster")]
+    public void FrozenTerminalRetainsBossKillWithoutClearOrXp(string hero)
+    {
+        Start(opening: First(new ContentId("character." + hero)));
+        for (int i = 0; i < 4; i++)
+            AdvanceOpening();
+        int id = Boss().Id;
+        var before = (State.Level, State.Xp, State.SkillPoints);
+        Kill(id);
+        _combat.ApplyDamage(State.PlayerMaxHp * 2, State.Time);
+        Step();
+        var recorder = _run.OpeningRecorder;
+        var terminal = recorder.Capture(default);
+        Assert.AreEqual((5, 4, 1, 45L, ArenaOutcome.Death), (terminal.Totals.Reached, terminal.Totals.Cleared,
+            terminal.Totals.Bosses, terminal.Totals.BaseDue, terminal.Outcome));
+        Assert.AreEqual(before, (State.Level, State.Xp, State.SkillPoints));
+        Assert.Zero(State.ArenaBossRecovery);
+        Assert.IsFalse(_run.FinishArena(true, true));
+        Assert.Throws<InvalidOperationException>(() => recorder.Acknowledge(recorder.Accepted));
+        recorder.Acknowledge(terminal);
+        Assert.IsFalse(recorder.Waiting);
     }
 
     private ArenaSnapshot Accept()

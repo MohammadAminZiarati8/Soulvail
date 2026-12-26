@@ -200,11 +200,12 @@ public sealed partial class ArenaOpeningTests
     {
         yield return _game.Begin(hero);
         yield return _game.Start(hero, 17, Observe);
+        _game.Scope.Resolve<DomainEventHub>().Subscribe<ArenaRestStarted>(_ => Pause.Pause(PauseReason.Menu));
         var catalog = Root().Resolve<ContentCatalog>();
         catalog.TryGetTreeFor(hero, out var tree);
         for (int wave = 1; wave <= 6; wave++)
         {
-            yield return WaitFor(() => Pause.IsPaused && State.ArenaWave == wave, "opening before warning");
+            yield return WaitFor(() => Pause.Holder == PauseReason.Menu && !_game.Writing && State.ArenaWave == wave, "opening before warning");
             Camera.main.aspect = 16f / 9;
             if (wave is 1 or 4 or 5 or 6)
             {
@@ -236,7 +237,19 @@ public sealed partial class ArenaOpeningTests
                     Ui.Enemies.ApplyDamage(body.Id, 10000, State.Time, Ui.Combat);
                 yield return null;
             }
+            if (_game.Writing)
+                yield return _game.Acknowledged();
             Assert.AreEqual(ArenaRunPhase.Rest, State.ArenaPhase);
+            if (wave is 3 or 5)
+            {
+                foreach (var name in Slots)
+                    File.Copy(Live(name), Copy(-wave, name), true);
+                Assert.AreEqual(ArenaPhase.Rest, Saved.Phase);
+                Assert.AreEqual(State.ArenaBossRecovery, Saved.Recovered);
+                Assert.AreEqual(Saved.Build.Hp, State.PlayerHp);
+                File.WriteAllText(Copy(-wave, "probe"), Observed());
+            }
+            Pause.Resume(PauseReason.Menu);
             if (wave == 3)
             {
                 var branch = tree.Branches[1];
@@ -359,6 +372,7 @@ public sealed partial class ArenaOpeningTests
                     Shot("tree", Ui.InScene<TreeViewPresenter>());
                     Ui.CloseTree();
                     Assert.IsTrue(_game.Ticker.FinishPractice(true));
+                    yield return _game.Acknowledged();
                     Assert.AreEqual(550, _game.Settle());
                     yield return _game.Home(true);
                     yield return _game.ContinueCampaign();
@@ -399,7 +413,15 @@ public sealed partial class ArenaOpeningTests
                 yield return WaitFor(MenuReady, "leave continuous run");
             }
             if (pass != "write")
+            {
+                yield return RestartsAtRest();
+                if (hero == "ranger")
+                {
+                    yield return AlternateCampaign("mode.jungle", 19001);
+                    yield return AlternateCampaign("mode.sunscar", 19002);
+                }
                 yield return Replay();
+            }
         }
         finally
         {

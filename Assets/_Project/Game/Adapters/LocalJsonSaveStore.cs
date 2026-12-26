@@ -12,9 +12,21 @@ using UnityEngine;
 
 namespace Soulvail.Game.Adapters;
 
-/// <summary>Versioned local JSON. A failed read never authorizes replacement.</summary>
-public sealed class LocalJsonSaveStore : ISaveStore
+/// <summary>Compare the accepted slot and profile binding under the replacement lease.</summary>
+public interface IArenaBoundaryStore : ISaveStore
 {
+    Task SaveBoundary(ArenaSnapshot snapshot, ArenaSnapshot? expected, ArenaProgress owner);
+}
+
+/// <summary>Versioned local JSON. A failed read never authorizes replacement.</summary>
+public sealed class LocalJsonSaveStore : IArenaBoundaryStore
+{
+#if UNITY_EDITOR
+    // Isolated storage tests can interrupt an actual replacement without changing
+    // permissions or filling the drive. The player has no callback surface.
+    public enum WriteStep { Create, Partial, Flushed, Replace, Replaced, Verified, Retire, Retired }
+    public Action<string, WriteStep> ObserveWrite { private get; set; }
+#endif
     /// <summary>The run snapshot's file name, under the store's directory.</summary>
     public const string RunFileName = "run.json";
     public const string ArenaFileName = "arena.json";
@@ -220,14 +232,29 @@ public sealed class LocalJsonSaveStore : ISaveStore
         }
     }
 
-    public Task SaveArena(ArenaSnapshot snapshot)
+    public Task SaveArena(ArenaSnapshot snapshot) => SaveBoundary(snapshot, null, null);
+
+    // Check the exact predecessor inside the same lease as replacement. A second
+    // producer can have the same revision and different build or journal facts.
+    public Task SaveBoundary(ArenaSnapshot snapshot, ArenaSnapshot? expected, ArenaProgress owner)
     {
         try
         {
             using var lease = AcquireArena();
+            if (owner != null)
+            {
+                var profile = Read(_profilePath, DecodeProfile);
+                if (!profile.HasValue || profile.Value.Arena.Lineage != owner.Lineage ||
+                    profile.Value.Arena.SettledSequence != owner.SettledSequence ||
+                    profile.Value.Arena.ActiveAttempt != owner.ActiveAttempt || !profile.Value.Arena.Unlocked)
+                    throw new IOException("Arena binding changed before replacement.");
+            }
             string json = _arena.Encode(snapshot);
             return Write(_arenaPath, prior =>
             {
+                if (owner != null && (prior.HasValue != expected.HasValue ||
+                    prior.HasValue && !prior.Value.Matches(expected.Value)))
+                    throw new IOException("Arena predecessor changed before replacement.");
                 if (!snapshot.CanReplace(prior.HasValue ? prior.Value : null))
                     throw new IOException("Conflicting Arena attempt or revision.");
                 if (prior.HasValue)
@@ -254,7 +281,13 @@ public sealed class LocalJsonSaveStore : ISaveStore
                 throw new IOException("Only the expected Arena terminal can be retired.");
             CheckArenaEvidence(prior.Value, null);
             RemoveStaleTemporary(_arenaPath + TempSuffix, _arena.Decode);
+#if UNITY_EDITOR
+            ObserveWrite?.Invoke(ArenaFileName, WriteStep.Retire);
+#endif
             File.Delete(_arenaPath);
+#if UNITY_EDITOR
+            ObserveWrite?.Invoke(ArenaFileName, WriteStep.Retired);
+#endif
             return Task.CompletedTask;
         }
         catch (Exception error) when (IsStorageFailure(error))
@@ -287,12 +320,16 @@ public sealed class LocalJsonSaveStore : ISaveStore
                 continue;
             ArenaSnapshot candidate = other.Value;
             bool same = candidate.Stamp.SameAttempt(prior.Stamp);
+            if (same && candidate.Stamp.Revision == prior.Stamp.Revision && !candidate.Matches(prior))
+                throw new InvalidDataException($"Ambiguous Arena revision at {path}.");
             if (same && candidate.Stamp.Revision <= prior.Stamp.Revision &&
                 (candidate.Phase != ArenaPhase.Terminal || prior.Phase == ArenaPhase.Terminal))
                 continue;
             if (suffix == TempSuffix && retry != null && File.ReadAllText(path) == retry)
                 continue;
-            if (!same || candidate.Phase == ArenaPhase.Terminal || prior.Phase == ArenaPhase.Terminal)
+            if (!same || candidate.Phase == ArenaPhase.Terminal || prior.Phase == ArenaPhase.Terminal ||
+                candidate.Totals.WaveBossCredits > prior.Totals.WaveBossCredits ||
+                suffix != TempSuffix || !candidate.CanReplace(prior))
                 throw new InvalidDataException($"Conflicting Arena evidence at {path}.");
         }
     }
@@ -311,7 +348,7 @@ public sealed class LocalJsonSaveStore : ISaveStore
             // A retry can commit an intact staged terminal directly. Never delete that evidence
             // to create an identical temporary file.
             bool retry = path == _arenaPath && prior.HasValue && Present(temporary) &&
-                File.ReadAllBytes(temporary).AsSpan().SequenceEqual(bytes);
+                new FileInfo(temporary).Length == bytes.Length && File.ReadAllBytes(temporary).AsSpan().SequenceEqual(bytes);
             if (!retry)
             {
                 if (prior.HasValue)
@@ -324,9 +361,18 @@ public sealed class LocalJsonSaveStore : ISaveStore
                 RequireResolved(DecodeFile(temporary, decode));
                 VerifyBytes(temporary, bytes);
             }
+#if UNITY_EDITOR
+            ObserveWrite?.Invoke(Path.GetFileName(path), WriteStep.Replace);
+#endif
             Rename(temporary, path, prior.HasValue);
+#if UNITY_EDITOR
+            ObserveWrite?.Invoke(Path.GetFileName(path), WriteStep.Replaced);
+#endif
             if (path == _arenaPath || path == _profilePath)
                 VerifyBytes(path, bytes);
+#if UNITY_EDITOR
+            ObserveWrite?.Invoke(Path.GetFileName(path), WriteStep.Verified);
+#endif
             return Task.CompletedTask;
         }
         catch (Exception exception) when (IsStorageFailure(exception))
@@ -335,15 +381,31 @@ public sealed class LocalJsonSaveStore : ISaveStore
         }
     }
 
-    private static void Stage(string temporary, byte[] bytes)
+    private void Stage(string temporary, byte[] bytes)
     {
+#if UNITY_EDITOR
+        string name = Path.GetFileNameWithoutExtension(temporary);
+        ObserveWrite?.Invoke(name, WriteStep.Create);
+#endif
         var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         try
         {
             using (stream)
             {
-                stream.Write(bytes, 0, bytes.Length);
+                int offset = 0;
+#if UNITY_EDITOR
+                if (ObserveWrite != null)
+                {
+                    offset = bytes.Length / 2;
+                    stream.Write(bytes, 0, offset);
+                    ObserveWrite(name, WriteStep.Partial);
+                }
+#endif
+                stream.Write(bytes, offset, bytes.Length - offset);
                 stream.Flush(true);
+#if UNITY_EDITOR
+                ObserveWrite?.Invoke(name, WriteStep.Flushed);
+#endif
             }
         }
         catch (Exception error) when (IsStorageFailure(error))
@@ -413,7 +475,11 @@ public sealed class LocalJsonSaveStore : ISaveStore
 
             var result = DecodeFile(source, decode);
             if (source != path && result.HasValue)
+            {
+                if (result.Value is ArenaSnapshot staged && staged.Phase != ArenaPhase.Prepared)
+                    return SaveRead<T>.Failed(SaveStatus.RecoveryRequired, "Orphan Arena successor without predecessor.");
                 File.Move(source, path);
+            }
 
             return result;
         }
@@ -427,6 +493,8 @@ public sealed class LocalJsonSaveStore : ISaveStore
     {
         try
         {
+            if (new FileInfo(source).Length > 1024 * 1024)
+                throw new FormatException("Oversized local save.");
             string json = new System.Text.UTF8Encoding(false, true).GetString(File.ReadAllBytes(source));
             return SaveRead<T>.Loaded(decode(json.TrimStart('\uFEFF')));
         }
@@ -448,7 +516,7 @@ public sealed class LocalJsonSaveStore : ISaveStore
         if (replace)
         {
             // Windows can briefly deny removal even after two 1 ms retries. Back off
-            // for up to 15 ms in requested sleeps, only while both names still exist.
+            // for up to 63 ms in requested sleeps, only while both names still exist.
             for (int attempt = 0; ; attempt++)
             {
                 try
@@ -456,7 +524,7 @@ public sealed class LocalJsonSaveStore : ISaveStore
                     File.Replace(temporary, path, destinationBackupFileName: null);
                     return;
                 }
-                catch (IOException) when (Path.DirectorySeparatorChar == '\\' && attempt < 4 &&
+                catch (IOException) when (Path.DirectorySeparatorChar == '\\' && attempt < 6 &&
                     File.Exists(temporary) && File.Exists(path))
                 {
                     System.Threading.Thread.Sleep(1 << attempt);

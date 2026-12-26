@@ -96,15 +96,16 @@ public sealed class ArenaReloadTests
             AppDomain.CurrentDomain.SetData(Key, token);
             var catalog = ArenaDiskTests.Catalog();
             var store = new LocalJsonSaveStore(DirectoryFor(token), catalog);
-            var sample = ArenaDiskTests.Snapshot(1);
+            var saves = new Arena.ArenaFlowTests().MarksmanRest(-505);
+            var sample = saves[0];
             var progress = new ArenaProgress(sample.Stamp.Lineage, true,
                 new[] { new ArenaBest(sample.HeroId, sample.Totals.PreviousBest) }, sample.Stamp.AttemptId);
             var stage = ArenaDiskTests.Campaign(catalog);
             var owner = PlayerProfile.Default.WithUnlocked(new[] { stage.CharacterId }).WithShards(505);
             store.SaveProfile(owner.WithArena(progress)).GetAwaiter().GetResult();
             store.SaveRun(stage).GetAwaiter().GetResult();
-            for (int i = 1; i <= 3; i++)
-                ArenaDiskTests.Save(store, ArenaDiskTests.Snapshot(i));
+            foreach (var snapshot in saves)
+                ArenaDiskTests.Save(store, snapshot);
             foreach (string file in Directory.GetFiles(DirectoryFor(token)))
                 File.Copy(file, file + ".expected");
             EditorUtility.RequestScriptReload();

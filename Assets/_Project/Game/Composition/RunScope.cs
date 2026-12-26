@@ -333,6 +333,7 @@ namespace Soulvail.Game.Composition
                  "root without it, which is untidy rather than wrong.")]
         [SerializeField] private Transform _arenaRoot;
 
+        private RunTicker _ticker;
         private bool _suspended;
         private bool _skipResumeFrame;
 
@@ -341,7 +342,17 @@ namespace Soulvail.Game.Composition
             if (_suspended && !paused)
                 _skipResumeFrame = true;
             _suspended = paused;
+            _ticker?.Suspend(paused);
         }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            // Keyboard and Editor focus changes do not mean the OS suspended play.
+            if (!focused)
+                _ticker?.Flush();
+        }
+
+        private void OnApplicationQuit() => _ticker?.Flush();
 
         private bool HoldArenaFrame()
         {
@@ -1252,6 +1263,12 @@ namespace Soulvail.Game.Composition
 
             // Put cover on the ticker's constructor chain without growing its public signature:
             // BossViews is already required there, and both listeners must precede Start.
+            builder.RegisterBuildCallback(resolver =>
+            {
+                _ticker = resolver.Resolve<RunTicker>();
+                if (_suspended)
+                    _ticker.Suspend(true);
+            });
             builder.RegisterEntryPoint<RunTicker>(Lifetime.Scoped).AsSelf()
                 .WithParameter("suspended", (Func<bool>)HoldArenaFrame)
                 .WithParameter("bindingChains", resolver =>

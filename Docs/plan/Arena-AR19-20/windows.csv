@@ -1,0 +1,20 @@
+window,initial,pending,injection,observable_authority,recovery,executable
+1,Opening,none,interrupt during action,opening primary,replay accepted build and plan,ArenaOpeningTests.Restart
+2,Opening or rest,frozen successor,issue duplicate commands before capture,predecessor until write,refuse advancement and reentry,RepeatedRestReconstructionMatchesContinuousAdmission
+3,Active,terminal or credit,recreate without submitting,predecessor primary,no assumed progress from memory,OfflineOrdinalAndReceipt
+4,Active,terminal or credit,delay or cancel operation,prior primary and pending task,join or explicitly retry,CancelledBoundaryRetainsIntentAcrossSceneDisposal
+5,each predecessor,next revision or edit,deny Create,primary alone,release fault then retry,ActualFileEdges
+6,each predecessor,next revision or edit,partial real write and simulated disk full,primary survives and partial cleaned,retry same intent,ActualFileEdges
+7,each predecessor,next revision or edit,after staged flush,old primary and intact stage or initial preparation,validate and retry under lease,ActualFileEdges
+8,each predecessor,next revision or edit,before Replace,staged candidate and predecessor,exact retry or guarded blocking,ActualFileEdges
+9,Rest r7,Opening r8,live read handle denies replacement,accepted rest plus stage,hold simulation then press Retry,LockedAdmission
+10,each predecessor,next revision or edit,after rename,successor primary,reread exact replacement,ActualFileEdges
+11,Opening r12,terminal r13,lose verified completion,terminal on disk,read matching result before paying,RestartsAtRest
+12,credited Opening r41,none,reopen box with both alive,credited primary,no accumulation of opposite kills,OfflineOrdinalAndReceipt
+13,unpaid terminal,binding or payment interrupted,exit after terminal,terminal plus prior profile,reconcile on boot,ColdBootAfterInterruptedStep
+14,terminal,base or bonus,profile replaced then acknowledgement lost,matching profile receipt,reconcile once,ActualFileEdges
+15,terminal,payment plus profile edit,lose payment and readback,receipt may already be durable,merge acknowledged receipt and edit,LostPaymentAndReadbackThenPurchasePreservesReceipt
+16,Opening r2,Rest r3,lock stale temporary against deletion,primary and temporary unchanged,unlock then retry,MissingParentAndInterruptedStageCleanup
+17,Active,terminal or payment,dispose producer during delay,boot queue retains work,finish and merge subsequent edits,DelayedWritesSurviveDisposalAndMergeConcurrentChanges
+18,frozen opening or terminal,explicit retry,suspend and call again during wait,one gated task,settle or admit once,SuspendBetweenCreditAndAcknowledgement
+19,Paid r5,retire,before and after unlink,terminal or absent with receipt,retry exact stamp or confirm missing,ActualRetirementEdges

@@ -19,6 +19,31 @@ public sealed class ArenaSaveWriter
     private readonly ContentCatalog _catalog;
     private ArenaSnapshot? _pending;
     private bool _busy;
+    private ArenaRecorder _recorder;
+    private bool _liveBoundary;
+    private System.Numerics.Vector3 _position;
+    private Task<bool> _ordered = Task.FromResult(true);
+
+    public event Action Changed;
+    public bool Busy => _busy;
+    public bool RequiresRetry => !_busy && LastError != null && (_saved.Held ||
+        Committed is ArenaState.Terminal or ArenaState.Bound or ArenaState.Prepared);
+    // A write starts at capture. Suspension joins the existing work, including
+    // profile edits queued behind it, without scheduling a second replacement.
+    public Task<bool> FlushPending() => !_busy && _profiles.IsDirty ? Drain(_ordered) : _ordered;
+
+    private async Task<bool> Drain(Task<bool> boundary)
+    {
+        if (!await boundary)
+            return false;
+        return await _profiles.LastWrite;
+    }
+
+    public void Detach(ArenaRecorder owner)
+    {
+        if (_recorder == owner)
+            _recorder = null;
+    }
 
     public ArenaSaveWriter(ISaveStore store, ProfileStore profiles, SavedArena saved, ContentCatalog catalog)
     {
@@ -43,15 +68,15 @@ public sealed class ArenaSaveWriter
             attempt, hero, new SeededRandom(seed), events));
     }
 
-    public async Task<bool> CommitBoundary(ArenaRecorder recorder, System.Numerics.Vector3 position)
+    public Task<bool> CommitBoundary(ArenaRecorder recorder, System.Numerics.Vector3 position)
     {
-        if (!recorder.NeedsCapture)
-            return false;
-        var next = recorder.Capture(position);
-        if (!await Commit(next) || !_saved.IsPresent || !next.Matches(_saved.Value))
-            return false;
-        recorder.Acknowledge(_saved.Value);
-        return true;
+        if (!recorder.NeedsCapture || _busy || _saved.Held || !_saved.IsPresent ||
+            !recorder.Accepted.Matches(_saved.Value))
+            return Task.FromResult(false);
+        _recorder = recorder;
+        _liveBoundary = true;
+        _position = position;
+        return Retry();
     }
 
     public Task<bool> Commit(ArenaSnapshot next)
@@ -81,6 +106,8 @@ public sealed class ArenaSaveWriter
 
     private async Task Reconcile()
     {
+        if (_recorder?.NeedsCapture == true)
+            _pending = _recorder.Capture(_position);
         if (_pending.HasValue)
             await Flush();
         if (_profiles.IsDirty && !await _profiles.Retry())
@@ -103,11 +130,18 @@ public sealed class ArenaSaveWriter
         }
         if (state == ArenaState.Blocked)
             throw new InvalidOperationException("Arena requires recovery.");
+        if (_recorder != null)
+        {
+            _recorder.Acknowledge(_saved.Value);
+            _recorder = null;
+        }
     }
 
     private async Task Flush()
     {
         var next = _pending.Value;
+        if (_liveBoundary && next.Phase != ArenaPhase.Terminal)
+            RunInstaller.ValidateOpening(_catalog, next);
         await _profiles.RequireCurrentDisk();
         if (ArenaSettlement.Inspect(_profiles.Persisted.Value, next, _catalog) is not
             (ArenaState.Prepared or ArenaState.Active or ArenaState.Terminal))
@@ -115,7 +149,27 @@ public sealed class ArenaSaveWriter
 
         try
         {
-            await _store.SaveArena(next);
+            ArenaSnapshot? prior = _saved.IsPresent ? _saved.Value : null;
+            if (!next.CanReplace(prior))
+                throw new IOException("Arena predecessor changed.");
+            if (_store is IArenaBoundaryStore local)
+            {
+                var progress = _profiles.Persisted.Value.Arena;
+                Task Save() => local.SaveBoundary(next, prior, progress);
+                if (_liveBoundary)
+                    await Task.Run(Save);
+                else
+                    await Save();
+            }
+            else
+            {
+                var current = await _store.LoadArena();
+                if (current.Status == SaveStatus.Missing && !prior.HasValue ||
+                    prior.HasValue && current.HasValue && current.Value.Matches(prior.Value))
+                    await _store.SaveArena(next);
+                else
+                    throw new IOException("Arena predecessor changed.");
+            }
         }
         catch
         {
@@ -125,6 +179,7 @@ public sealed class ArenaSaveWriter
         }
         _saved.Apply(SaveRead<ArenaSnapshot>.Loaded(next));
         _pending = null;
+        _liveBoundary = false;
     }
 
     public Task<bool> Bonus(ArenaStamp expected, ArenaBonus confirmation)
@@ -173,13 +228,21 @@ public sealed class ArenaSaveWriter
         });
     }
 
-    private async Task<bool> Execute(Func<Task> operation)
+    private Task<bool> Execute(Func<Task> operation)
     {
         if (_busy || !_profiles.IsReady)
-            return false;
+            return Task.FromResult(false);
+        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ordered = completion.Task;
+        return Run(operation, completion);
+    }
+
+    private async Task<bool> Run(Func<Task> operation, TaskCompletionSource<bool> completion)
+    {
         _busy = _saved.Held = true;
         try
         {
+            Changed?.Invoke();
             await operation();
             LastError = null;
             return true;
@@ -192,7 +255,9 @@ public sealed class ArenaSaveWriter
         finally
         {
             _busy = false;
-            _saved.Held = _pending.HasValue || _profiles.IsDirty && LastError != null;
+            _saved.Held = _pending.HasValue || _recorder != null || _profiles.IsDirty && LastError != null;
+            completion.SetResult(LastError == null);
+            Changed?.Invoke();
         }
     }
 }

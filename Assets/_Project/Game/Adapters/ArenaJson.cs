@@ -21,7 +21,9 @@ internal sealed class ArenaJson
         snapshot.ValidateContent(_catalog);
         Header header = snapshot.Phase == ArenaPhase.Terminal
             ? new Header()
-            : new Checkpoint { boundary = new Boundary(snapshot.Plan, snapshot.Build) };
+            : snapshot.Recovered is float heal
+                ? new Transition { recovered = heal, boundary = new Boundary(snapshot.Plan, snapshot.Build) }
+                : new Checkpoint { boundary = new Boundary(snapshot.Plan, snapshot.Build) };
         header.version = snapshot.Version;
         header.rulesRevision = snapshot.RulesRevision;
         header.modeId = snapshot.ModeId.Value;
@@ -76,7 +78,7 @@ internal sealed class ArenaJson
 
         var snapshot = new ArenaSnapshot(stamp, doc.Id("heroId"), doc.Integer("seed"),
             doc.Choice<ArenaPhase>("phase"), totals, plan, build,
-            doc.Number("restSeconds"), doc.Choice<ArenaOutcome>("outcome"));
+            doc.Number("restSeconds"), doc.Choice<ArenaOutcome>("outcome"), doc.Has("recovered") ? doc.Number("recovered") : null);
         snapshot.ValidateContent(_catalog);
         return snapshot;
     }
@@ -137,7 +139,13 @@ internal sealed class ArenaJson
     }
 
     [Serializable]
-    private sealed class Checkpoint : Header
+    private sealed class Transition : Checkpoint
+    {
+        public float recovered;
+    }
+
+    [Serializable]
+    private class Checkpoint : Header
     {
         public Boundary boundary;
     }

@@ -1,6 +1,6 @@
 # Arena implementation plan
 
-**26 December 2026 · main at `3175a1d7` plus AR18 · 15 of 30 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md), [AR05](Arena-AR05-Verification.md), [AR06](Arena-AR06-Verification.md), [AR07–08](Arena-AR07-08-Verification.md), [AR09](Arena-AR09-Verification.md), [AR10–11](Arena-AR10-11-Verification.md), [AR12](Arena-AR12-Verification.md), [AR13](Arena-AR13-Verification.md), [AR14](Arena-AR14-Verification.md), [AR15–16](Arena-AR15-16-Verification.md), [AR17](Arena-AR17-Verification.md) and [AR18](Arena-AR18-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
+**26 December 2026 · main at `597594c6` plus AR19–20 · 16 of 30 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md), [AR05](Arena-AR05-Verification.md), [AR06](Arena-AR06-Verification.md), [AR07–08](Arena-AR07-08-Verification.md), [AR09](Arena-AR09-Verification.md), [AR10–11](Arena-AR10-11-Verification.md), [AR12](Arena-AR12-Verification.md), [AR13](Arena-AR13-Verification.md), [AR14](Arena-AR14-Verification.md), [AR15–16](Arena-AR15-16-Verification.md), [AR17](Arena-AR17-Verification.md), [AR18](Arena-AR18-Verification.md) and [AR19–20](Arena-AR19-20-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
 
 [Decisions](#decisions) · [Floor](#floor) · [Encounters](#encounters) · [Progression and economy](#progression-and-economy) · [Runtime](#runtime) · [Persistence](#persistence) · [Temporary UI](#temporary-ui) · [Execution](#execution) · [Tasks](#tasks) · [Verification matrix](#verification-matrix)
 
@@ -249,7 +249,7 @@ No new UI framework, permanent navigation replacement, elaborate animation, besp
 
 ## Execution
 
-**15 tasks remain. G1 is owner-approved. Phase 4 is in progress.** Each checkbox is one task. A range such as AR07–08 combines the original IDs into one deliverable with one set of checks and one evidence entry. The 24 December review merged ten pairs and one group of three, preserving the original scope and review gates.
+**14 tasks remain. G1 is owner-approved. Phase 4 is complete.** Each checkbox is one task. A range such as AR07–08 combines the original IDs into one deliverable with one set of checks and one evidence entry. The 24 December review merged ten pairs and one group of three, preserving the original scope and review gates.
 
 Complete dependencies in order. **M** crosses a few systems. **L** touches lifecycle, persistence, combat timing or a broad verification surface. Each task gives its objective, implementation, acceptance criteria, automated scenarios, Editor review and main risk. Names for new tests are proposals.
 
@@ -466,7 +466,7 @@ Complete dependencies in order. **M** crosses a few systems. **L** touches lifec
 
   **Evidence · 26 December 2026** [AR18 report, field inventory, restart procedure, XML comparisons and captures](Arena-AR18-Verification.md) at `3175a1d7` plus AR18, Windows Unity 6000.3.23f1. Three assisted seed-17 journeys and seven controlled full paths produced 19 genuine openings. A different Editor process reopened each twice with unchanged Arena, Campaign and profile bytes before settlement. Timers, damaged and fallen pets, mounts, transformations, shields, resources, first inputs and all five streams matched. Croaker and post-boss checks passed. All 706 focused EditMode and 156 distinct automated PlayMode cases passed. Full EditMode retained the same 109 nonpassing rows. Later v1 openings missing carry are preserved and blocked. Camera framing can differ on entry. Device profiling and interrupted rest recovery remain separate.
 
-- [ ] **AR19–20 · Recover interrupted waves and protect both save slots** · L · Depends on AR07–08, AR17, AR18. Retain earned progress across interruptions and upgrades.
+- [x] **AR19–20 · Recover interrupted waves and protect both save slots** · L · Depends on AR07–08, AR17, AR18. Retain earned progress across interruptions and upgrades.
 
   **Build** Wire `ArenaFlow` transition saves, boss ordinal journal, `RunPause`, `RunTicker` lifecycle and ordered `ArenaSaveWriter` flush. Stop simulation during critical transitions and offer retry on local error. Use two appointed test agents until AR28–29. Extend `Tests/Core/Save`, `Tests/Game/Adapters`, `Tests/Game/Composition/ResumeFlowTests.cs` and `Tests/PlayMode` with golden legacy fixtures and independent run journeys.
 
@@ -475,6 +475,8 @@ Complete dependencies in order. **M** crosses a few systems. **L** touches lifec
   **Tests** Interrupt before and after each credit. Test opposite kill order, expiry, tier changes, background time, repeated pause, failed replace, low disk, Finish at countdown zero and repeated terminal events. Cover profile v1–6, run v1–8 and Arena v1, neither/one/both slots, wrong slot, corrupt and future formats, same and different heroes and repeated restore.
 
   **Editor** Suspend during preview, rest, first boss kill and failed write. Check recovery messaging and amounts. Continue Jungle and Sunscar between Arena restarts with a different hero and path. Compare inactive file hashes before allowing new writes. **Risk** A stale opening can replace a newer clear or enable farming. An early write can conceal a restore error.
+
+  **Evidence** [AR19–20 verification](Arena-AR19-20-Verification.md) covers separate Editor restarts, rest and wave replay for all heroes, controlled appointed credits, interrupted replacements, receipts, legacy saves and independent Campaign Continue in both places.
 
 ### Phase 5 — Encounter variety
 
@@ -667,4 +669,4 @@ The values here are hypotheses. Establish baseline on at least 12 paired seeds p
 | Mobile, pools and final regression | AR01, AR36, AR37, AR41–42 | Baseline deltas, no hot allocations, cap invariance, on-device performance and final evidence index |
 | Cloud independence and deferred systems | AR05, AR07–08, AR33–34, AR35, AR41–42 | No provider or paid service dependency. Offline starts and results work. Future sync, live optional double and Relic-loadout checks have explicit separate owners at release planning. |
 
-**Status** G1 is owner-approved. Phase 4 is in progress with [AR17](Arena-AR17-Verification.md) and [AR18](Arena-AR18-Verification.md) complete. AR19–20 is next, subject to separate owner authorization. Public entry and public Resume remain disabled.
+**Status** G1 is owner-approved. Phase 4 — Save compatibility is complete through [AR19–20](Arena-AR19-20-Verification.md). Phase 5 — Encounter variety begins with AR21–22, subject to separate owner authorization. G2 is pending. Public entry and public Resume remain disabled.

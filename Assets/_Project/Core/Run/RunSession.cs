@@ -310,11 +310,10 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         };
     }
 
-#if UNITY_EDITOR
-    /// <summary>Terminal command for the sheltered first playable.</summary>
+    /// <summary>Only the explicit confirmation command can finish a living attempt.</summary>
     public bool FinishArena(bool confirmed, bool paused)
     {
-        if (!confirmed || !IsRunning || State.Arena == null || State.Combat.IsDead ||
+        if (_inArenaTick || !confirmed || !IsRunning || State.Arena == null || State.Combat.IsDead ||
             State.ArenaRecorder?.Waiting == true || State.ArenaOutcome != ArenaOutcome.None ||
             !(State.ArenaPhase == ArenaRunPhase.Rest || paused && State.ArenaPhase == ArenaRunPhase.Combat))
             return false;
@@ -326,7 +325,6 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         End();
         return true;
     }
-#endif
 
     public bool IsRunning { get; private set; }
 
@@ -1078,7 +1076,8 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             for (int i = 0; i < build.Manual.Count; i++)
                 if (skills.SlotAt(i) != build.Manual[i])
                     throw new ArgumentException("Unregistered Arena slot.");
-            if (build.Hp > combat.Health.MaxHp.Value || build.Shield > combat.Health.ShieldMax)
+            if (checkpointArena.Recovered > combat.Health.MaxHp.Value * ArenaBossRules.RecoveryFraction + .0001f ||
+                build.Hp > combat.Health.MaxHp.Value || build.Shield > combat.Health.ShieldMax)
                 throw new ArgumentException("Arena vitals exceed the restored build.");
             combat.Health.Restore(build.Hp, build.Shield);
             initialState.PlayerPosition = new Vector3(build.Position.X, 0, build.Position.Y);
@@ -1314,7 +1313,9 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             }
             else
                 pets?.AnnounceSpawn();
-            if (config.ArenaRestore.HasValue)
+            if (config.ArenaRestore?.Phase == ArenaPhase.Rest)
+                State.Arena.PresentRest();
+            else if (config.ArenaRestore.HasValue)
             {
                 State.EnemiesLeft = State.Arena.Plan.Count;
                 State.Arena.Admit(restored: true);
@@ -1428,6 +1429,29 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
 
     /// <inheritdoc />
     public void Tick(WorldSnapshot snapshot)
+    {
+        if (State?.Arena == null)
+        {
+            Simulate(snapshot);
+            return;
+        }
+        if (_inArenaTick)
+            return;
+        _inArenaTick = true;
+        try
+        {
+            Simulate(snapshot);
+        }
+        finally
+        {
+            _inArenaTick = false;
+        }
+    }
+
+    private bool _inArenaTick;
+    private bool CommandsHeld => OpeningRecorder != null && (_inArenaTick || OpeningRecorder.Waiting);
+
+    private void Simulate(WorldSnapshot snapshot)
     {
         if (!IsRunning)
         {
@@ -2162,6 +2186,8 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
     public void FocusTarget(Vector3 worldPoint)
     {
         RequireRunning(nameof(FocusTarget));
+        if (CommandsHeld)
+            return;
 
         State.Combat.FocusAt(worldPoint, State.Enemies.Registry.Alive);
     }
@@ -2170,6 +2196,8 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
     public void ClearFocus()
     {
         RequireRunning(nameof(ClearFocus));
+        if (CommandsHeld)
+            return;
 
         State.Combat.ClearFocus();
     }
@@ -2194,13 +2222,15 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
     public bool SetRide(bool requested)
     {
         RequireRunning(nameof(SetRide));
-        return State.Pets != null && (!requested || !State.Combat.IsDead)
+        return !CommandsHeld && State.Pets != null && (!requested || !State.Combat.IsDead)
             && State.Pets.SetRide(requested, State.Time);
     }
 
     public void MovementSkill()
     {
         RequireRunning(nameof(MovementSkill));
+        if (CommandsHeld)
+            return;
 
         if (!State.Combat.IsHeld && !State.Motor.IsHeld && State.Pets?.EnteringApex != true)
         {
@@ -2228,12 +2258,16 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
     public void CastSkillNow(ContentId skillId)
     {
         RequireRunning(nameof(CastSkillNow));
+        if (CommandsHeld)
+            return;
         State.Skills.CastNow(skillId, State.Time);
     }
 
     public void CastSkill(int slot)
     {
         RequireRunning(nameof(CastSkill));
+        if (CommandsHeld)
+            return;
 
         // The return is deliberately dropped. A cooling slot answers false and that is an ordinary
         // early tap (CC §6.2 draws it at 40 % opacity), not something an input adapter can act on —
@@ -2253,6 +2287,8 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
     public void SetAutoCast(ContentId skillId, bool auto)
     {
         RequireRunning(nameof(SetAutoCast));
+        if (CommandsHeld)
+            return;
 
         State.Skills.SetAutoCast(skillId, auto);
     }
@@ -2292,7 +2328,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
 
     public void ChoosePath(ContentId pathId)
     {
-        if (!IsRunning || !State.IsPathChoiceOpen)
+        if (!IsRunning || CommandsHeld || !State.IsPathChoiceOpen)
         {
             return;
         }
@@ -2316,6 +2352,8 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
     public void TakeNode(ContentId id)
     {
         RequireRunning(nameof(TakeNode));
+        if (CommandsHeld)
+            return;
 
         if (State.LevelUp is null)
         {

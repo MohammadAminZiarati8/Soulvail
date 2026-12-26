@@ -83,8 +83,12 @@ public readonly struct ArenaSnapshot
     public static readonly ContentId Mode = new("mode.arena");
 
     public ArenaSnapshot(ArenaStamp stamp, ContentId heroId, int seed, ArenaPhase phase, ArenaTotals totals,
-        ArenaPlan plan = null, ArenaBuild build = null, float restSeconds = 0, ArenaOutcome outcome = ArenaOutcome.None)
+        ArenaPlan plan = null, ArenaBuild build = null, float restSeconds = 0, ArenaOutcome outcome = ArenaOutcome.None, float? recovered = null)
     {
+        if (recovered is float heal && (phase != ArenaPhase.Rest || !float.IsFinite(heal) || heal < 0 ||
+            build == null || heal > build.Hp || totals.Cleared % 5 != 0 && heal != 0))
+            throw new ArgumentException("Invalid Arena clear recovery.");
+
         if (stamp.Revision < 1 || heroId.Value == null || !float.IsFinite(restSeconds) ||
             stamp.Revision < 1L + totals.Reached + totals.Cleared + (phase == ArenaPhase.Terminal ? 1 : 0) ||
             (phase == ArenaPhase.Rest ? restSeconds <= 0 : restSeconds != 0))
@@ -125,6 +129,7 @@ public readonly struct ArenaSnapshot
         Plan = plan;
         Build = build;
         RestSeconds = restSeconds;
+        Recovered = recovered;
         Outcome = outcome;
     }
 
@@ -138,12 +143,13 @@ public readonly struct ArenaSnapshot
     public ArenaTotals Totals { get; }
     public ArenaPlan Plan { get; }
     public ArenaBuild Build { get; }
+    public float? Recovered { get; }
     public float RestSeconds { get; }
     public ArenaOutcome Outcome { get; }
 
     public bool Matches(ArenaSnapshot other) => Stamp.SameAttempt(other.Stamp) &&
         Stamp.Revision == other.Stamp.Revision && HeroId == other.HeroId && Seed == other.Seed &&
-        Phase == other.Phase && Outcome == other.Outcome && RestSeconds == other.RestSeconds &&
+        Recovered == other.Recovered && Phase == other.Phase && Outcome == other.Outcome && RestSeconds == other.RestSeconds &&
         Totals.Equals(other.Totals) && (Phase == ArenaPhase.Terminal ||
             Plan.Matches(other.Plan) && Build.Matches(other.Build));
 

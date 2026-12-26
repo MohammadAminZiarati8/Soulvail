@@ -42,8 +42,8 @@ public sealed class PendingRun
 #if UNITY_EDITOR
     public RunLaunch ArenaPractice(ArenaSnapshot opening)
     {
-        if (opening.Phase != ArenaPhase.Opening)
-            throw new ArgumentException("Practice requires a combat opening.");
+        if (opening.Phase is not (ArenaPhase.Opening or ArenaPhase.Rest))
+            throw new ArgumentException("Practice requires a playable checkpoint.");
         return Reserve(new RunLaunch(opening, practice: true));
     }
 
@@ -65,7 +65,7 @@ public sealed class PendingRun
         _lineage = _profiles?.Current.Arena.Lineage ?? Guid.Empty;
         _campaignRevision = _saved?.Revision ?? 0;
         Validate(launch);
-        if (launch.Arena is ArenaSnapshot { Phase: ArenaPhase.Opening } opening)
+        if (launch.Arena is ArenaSnapshot opening)
         {
             try
             {

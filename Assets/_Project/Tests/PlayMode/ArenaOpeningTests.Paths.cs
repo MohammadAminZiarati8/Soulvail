@@ -60,7 +60,7 @@ public sealed partial class ArenaOpeningTests
         bool prepared = false;
         for (int wave = 1; wave <= 4; wave++)
         {
-            yield return WaitFor(() => Pause.IsPaused && State.ArenaWave == wave, "paused admission");
+            yield return WaitFor(() => Pause.Holder == PauseReason.Menu && !_game.Writing && State.ArenaWave == wave, "paused admission");
             Pause.Resume(PauseReason.Menu);
             float limit = State.Time + 40;
             while (State.ArenaPhase != ArenaRunPhase.Rest && State.Time < limit)
@@ -96,6 +96,8 @@ public sealed partial class ArenaOpeningTests
                 }
                 yield return null;
             }
+            if (_game.Writing)
+                yield return _game.Acknowledged();
             Assert.AreEqual(ArenaRunPhase.Rest, State.ArenaPhase);
             if (wave == 3)
             {
@@ -140,7 +142,7 @@ public sealed partial class ArenaOpeningTests
             Pets.ApplyDamage(1, 12, State.Time, 0);
         if (_path is not ("bladedancer" or "ranger.marksman"))
             _game.Run.MovementSkill();
-        yield return WaitFor(() => Pause.IsPaused && State.ArenaWave == 5, "developed opening");
+        yield return WaitFor(() => Pause.Holder == PauseReason.Menu && !_game.Writing && State.ArenaWave == 5, "developed opening");
         foreach (var name in Slots)
             File.Copy(Live(name), Copy(5, name), true);
     }

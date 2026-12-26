@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.IO;
 using NUnit.Framework;
-using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
 using Soulvail.Core.Ports;
 using Soulvail.Core.Run;
@@ -18,7 +17,6 @@ using UnityEngine.UI;
 using VContainer;
 using VContainer.Unity;
 using static Soulvail.Tests.PlayMode.BootSmokeTests;
-using Vector2 = System.Numerics.Vector2;
 
 namespace Soulvail.Tests.PlayMode;
 
@@ -27,7 +25,6 @@ namespace Soulvail.Tests.PlayMode;
 public sealed class ArenaRoutingTests
 {
     private static readonly ContentId Ranger = new("character.ranger");
-    private static readonly ContentId Frog = new("enemy.frog");
     private static readonly ContentId Floor = new("arena.greybox");
     private static string PathFor(string name) => Path.Combine(Application.persistentDataPath, name);
     private float _timeScale;
@@ -46,7 +43,8 @@ public sealed class ArenaRoutingTests
         var stage = new TestStart(catalog).At(ArenaAccess.Jungle, AxeMasterCampaignDriver.Beastmaster, 70801, default, 1);
         disk.SaveRun(stage).GetAwaiter().GetResult();
         var checkpoint = File.ReadAllBytes(PathFor(LocalJsonSaveStore.RunFileName));
-        var first = Attempt(new ArenaProgress(progress.Lineage, true, progress.Bests, Guid.NewGuid()), 1);
+        using var hub = new DomainEventHub();
+        var first = ArenaRecorder.Prepare(catalog, progress, Guid.NewGuid(), Ranger, new SeededRandom(-606), hub);
         disk.SaveArena(first).GetAwaiter().GetResult();
         yield return RestartRoot();
         yield return WaitFor(MenuReady, "bind prepared");
@@ -55,7 +53,8 @@ public sealed class ArenaRoutingTests
         Assert.That(writer.State, Is.EqualTo(ArenaState.Active));
         Assert.That(mirror.Value.Stamp.AttemptId, Is.EqualTo(first.Stamp.AttemptId));
         var score = new ArenaScore(mirror.Value);
-        score.Kill(1, 1);
+        foreach (var target in first.Plan.Arrivals)
+            score.Kill(1, target.Ordinal);
         var preview = new ArenaPlan(2, ArenaObjective.Normal, Floor, ArenaTerrain.Bare, 0,
             first.Plan.Random, first.Plan.Arrivals, first.Plan.Bag, first.Plan.Signatures, first.Plan.RecentBosses);
         Assert.That(writer.Commit(score.Clear(preview, first.Build, 2.5f)).Result, Is.True);
@@ -172,20 +171,6 @@ public sealed class ArenaRoutingTests
             yield return WaitFor(MenuReady, "return from Campaign");
             Unchanged();
         }
-    }
-
-    private static ArenaSnapshot Attempt(ArenaProgress progress, int revision)
-    {
-        var plan = new ArenaPlan(1, ArenaObjective.Normal, Floor, ArenaTerrain.Bare, 0,
-            new RandomState(61, 62, 63, 64, 65), new[]
-            {
-                new ArenaArrival(1, 1, Frog, ArenaRole.Required, ArenaSector.North, false, 0, 4, 81)
-            }, Array.Empty<ArenaObjective>(), Array.Empty<ulong>(), Array.Empty<ContentId>());
-        var build = new ArenaBuild(new Vector2(0, -6), Vector2.UnitY, Vector2.Zero, 75, 0, 1, 0, 0, default,
-            Array.Empty<ContentId>(), new ContentId[SkillRunner.MaxManualSlots], Array.Empty<ContentId>(), Array.Empty<ContentId>());
-        return new ArenaSnapshot(new ArenaStamp(progress.Lineage, 1, progress.ActiveAttempt, revision),
-            Ranger, -606, revision == 1 ? ArenaPhase.Prepared : ArenaPhase.Opening,
-            new ArenaTotals(revision - 1, 0, 0, 0, 0, 0, 0, 0, 0, 0), plan, build);
     }
 
     [UnityTearDown]

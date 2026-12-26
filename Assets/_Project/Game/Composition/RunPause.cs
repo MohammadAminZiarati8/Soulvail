@@ -108,7 +108,29 @@ public sealed class RunPause : IDisposable
     internal int Revision { get; private set; }
 
     /// <summary>Whether anything is holding the pause.</summary>
-    public bool IsPaused => _holder.HasValue;
+    public bool IsPaused => _holder.HasValue || Critical || _background;
+
+    internal bool Critical { get; private set; }
+    private bool _background;
+
+    internal void HoldSave(bool held) => SetHold(held, _background);
+    internal void Suspend(bool held) => SetHold(Critical, held);
+
+    private void SetHold(bool critical, bool background)
+    {
+        if (Critical == critical && _background == background)
+            return;
+        bool before = IsPaused;
+        Critical = critical;
+        _background = background;
+        Revision++;
+        if (before == IsPaused)
+            return;
+        if (IsPaused)
+            Freeze();
+        else
+            Restore();
+    }
 
     /// <summary>Who is holding it, or null when nothing is.</summary>
     public PauseReason? Holder => _holder;
@@ -134,8 +156,13 @@ public sealed class RunPause : IDisposable
         }
 
         Revision++;
+        if (!IsPaused)
+            Freeze();
         _holder = reason;
+    }
 
+    private void Freeze()
+    {
         // Read before written, so a Resume puts back whatever was actually there rather than the
         // values this class would have guessed.
         _restoreTimeScale = Time.timeScale;
@@ -166,7 +193,9 @@ public sealed class RunPause : IDisposable
                 $"The pause is held by {_holder.Value}, so {reason} cannot resume it.");
         }
 
-        Restore();
+        _holder = null;
+        if (!IsPaused)
+            Restore();
     }
 
     /// <summary>
@@ -179,8 +208,9 @@ public sealed class RunPause : IDisposable
     /// </remarks>
     public void Dispose()
     {
-        if (_holder.HasValue)
+        if (IsPaused)
         {
+            Critical = _background = false;
             Restore();
         }
     }

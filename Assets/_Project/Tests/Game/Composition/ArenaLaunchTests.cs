@@ -50,7 +50,12 @@ public sealed class ArenaLaunchTests
         _rate = Application.targetFrameRate;
         _scale = Time.timeScale;
         _stage = ArenaDiskTests.Campaign(_catalog);
-        _wave = ArenaDiskTests.Snapshot(3);
+        var sample = ArenaDiskTests.Snapshot(3);
+        using var hub = new DomainEventHub();
+        var prepared = ArenaRecorder.Prepare(_catalog,
+            new ArenaProgress(sample.Stamp.Lineage, true, new[] { new ArenaBest(sample.HeroId, 17) }),
+            sample.Stamp.AttemptId, sample.HeroId, new SeededRandom(sample.Seed), hub);
+        _wave = new ArenaScore(prepared).Open(prepared.Build);
         _owner = PlayerProfile.Default.WithUnlocked(new[] { _stage.CharacterId })
             .WithSelection(_stage.CharacterId, _stage.ModeId).WithShards(37)
             .WithArena(new ArenaProgress(_wave.Stamp.Lineage, true,
@@ -133,6 +138,21 @@ public sealed class ArenaLaunchTests
         }
         Assert.That(_pending.IsSet, Is.True);
         Assert.That(_disk.Writes, Is.Zero);
+    }
+
+    [Test]
+    public void BothDamagedSlotsStayBlocked()
+    {
+        LogAssert.Expect(LogType.Error, new Regex("Could not load the run"));
+        _disk.Run.SetResult(SaveRead<RunSnapshot>.Failed(SaveStatus.Corrupt, "run"));
+        _disk.Arena.SetResult(SaveRead<ArenaSnapshot>.Failed(SaveStatus.Unsupported, "arena"));
+        _flow.Start();
+        Assert.AreEqual((false, SaveStatus.Corrupt, SaveStatus.Unsupported),
+            (_flow.CampaignReady, _flow.RunStatus, _flow.ArenaStatus));
+        Assert.Throws<InvalidOperationException>(() => _pending.Resume(_wave));
+        Assert.Throws<InvalidOperationException>(() => _pending.Resume(_stage));
+        Assert.IsFalse(_pending.IsSet);
+        Assert.Zero(_disk.Writes);
     }
 
     [Test]
@@ -311,10 +331,11 @@ public sealed class ArenaLaunchTests
         Assert.That(_disk.Writes, Is.Zero);
     }
 
-    [Test]
-    public void PreCarryLaterOpeningBlocksOnlyArena()
+    [TestCase(3)]
+    [TestCase(4)]
+    public void PreCarryLaterOpeningBlocksOnlyArena(int revision)
     {
-        _wave = ArenaDiskTests.Snapshot(4);
+        _wave = ArenaDiskTests.Snapshot(revision);
         StartBoth();
         Assert.IsTrue(_arena.IsPresent);
         var failure = Assert.Throws<InvalidOperationException>(() => _pending.Resume(_wave));

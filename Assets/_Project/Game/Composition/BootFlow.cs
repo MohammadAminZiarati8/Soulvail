@@ -156,6 +156,10 @@ public sealed class BootFlow : IStartable, IDisposable
             try
             {
                 read.Value.ValidateContent(_catalog);
+                // A prepared file acquires ownership at boot. Prove the exact
+                // opening is playable before either half of the binding changes.
+                if (read.Value.Phase == ArenaPhase.Prepared)
+                    RunInstaller.ValidateOpening(_catalog, new Core.Run.ArenaScore(read.Value).Open(read.Value.Build));
             }
             catch (Exception error)
             {

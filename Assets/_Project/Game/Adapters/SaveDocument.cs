@@ -93,7 +93,7 @@ internal sealed class SaveDocument
     public ContentId Selection(string key) =>
         Text(key, 5) is { Length: > 0 } id ? new ContentId(id) : default;
 
-    public ContentId[] Ids(string key, int since, bool slots = false, int maximum = int.MaxValue)
+    public ContentId[] Ids(string key, int since, bool slots = false, int maximum = 4096)
     {
         if (Version < since)
             return Array.Empty<ContentId>();
@@ -141,7 +141,7 @@ internal sealed class SaveDocument
         if (Version < 6)
             return ArenaProgress.Empty;
 
-        ContentId[] heroes = Ids("arenaHeroIds", 6);
+        ContentId[] heroes = Ids("arenaHeroIds", 6, maximum: 256);
         var waves = (JArray)Require("arenaBestWaves", JTokenType.Array);
         if (waves.Count != heroes.Length)
             throw Invalid("arenaBestWaves");

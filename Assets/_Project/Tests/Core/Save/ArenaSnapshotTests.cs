@@ -15,6 +15,25 @@ public sealed class ArenaSnapshotTests
             default, Array.Empty<ContentId>(), slots, equipped, equipped);
 
     [Test]
+    public void HealingEvidenceIsBoundToOneRestAndCannotChangeUnderAcknowledgement()
+    {
+        var stamp = new ArenaStamp(Guid.NewGuid(), 1, Guid.NewGuid(), 11);
+        var build = Build(1, 0, 0, new ContentId[SkillRunner.MaxManualSlots], Array.Empty<ContentId>());
+        var plan = new ArenaPlan(6, ArenaObjective.Normal, new ContentId("arena.greybox"), ArenaTerrain.Bare,
+            0, default, new[] { new ArenaArrival(1, 1, new ContentId("enemy.frog"), ArenaRole.Required,
+                ArenaSector.West, false, 0, 4, 70) }, Array.Empty<ArenaObjective>(), Array.Empty<ulong>(),
+            Array.Empty<ContentId>());
+        var totals = new ArenaTotals(5, 5, 0, 29, 1, 0, 30, 1800, 25, 25);
+        ArenaSnapshot Rest(float? recovered) => new(stamp, new ContentId("character.ranger"), 17,
+            ArenaPhase.Rest, totals, plan, build, 6, recovered: recovered);
+        Assert.IsTrue(Rest(5).Matches(Rest(5)));
+        Assert.IsFalse(Rest(5).Matches(Rest(0)));
+        Assert.IsFalse(Rest(0).Matches(Rest(null)));
+        foreach (float invalid in new[] { -1f, 51f, float.NaN, float.PositiveInfinity })
+            Assert.Throws<ArgumentException>(() => Rest(invalid));
+    }
+
+    [Test]
     public void ManualHolesAndLoadoutAreFrozen()
     {
         var slots = new ContentId[SkillRunner.MaxManualSlots];

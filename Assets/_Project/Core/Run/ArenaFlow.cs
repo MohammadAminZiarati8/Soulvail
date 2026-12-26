@@ -54,6 +54,13 @@ internal sealed class ArenaFlow : IDisposable
         if (restore is ArenaSnapshot opening)
         {
             _bound = true;
+            if (opening.Phase == ArenaPhase.Rest)
+            {
+                _restLeft = opening.RestSeconds;
+                Recovered = opening.Recovered.Value;
+                _board.IsResting = true;
+                Phase = ArenaRunPhase.Rest;
+            }
             _composer.Load(opening.Plan, Plan);
             if (!_composer.AcceptsKills(opening.Totals.Kills))
                 throw new ArgumentException("Arena kill count disagrees with completed waves.");
@@ -80,6 +87,36 @@ internal sealed class ArenaFlow : IDisposable
     internal float Recovered { get; private set; }
     internal bool Horizon => Phase == ArenaRunPhase.Recovery && Plan.Wave == ArenaComposer.LastWave;
     internal int EnemyId(int ordinal) => _spawns.EnemyId(ordinal);
+
+    internal bool JournalDue => Phase == ArenaRunPhase.Combat && _score.JournalDue;
+    internal ArenaSnapshot Journal(ArenaSnapshot opening) => _score.Journal(opening);
+
+    internal void PresentRest()
+    {
+        _events.Publish(new ArenaRestStarted(Plan.Wave, RestRemaining));
+        _preview = true;
+    }
+
+    private bool _preview;
+
+    private void Preview(WorldSnapshot world)
+    {
+        if (!_preview || Stopped || world.SpawnPoints?.Count != 12)
+            return;
+        _preview = false;
+        int seen = 0;
+        foreach (var arrival in Plan.Arrivals)
+        {
+            if (Stopped)
+                return;
+            int sector = (int)arrival.Sector;
+            if ((seen & (1 << sector)) != 0)
+                continue;
+            seen |= 1 << sector;
+            _events.Publish(new ArenaSectorPreview(arrival.Sector == ArenaSector.Centre
+                ? System.Numerics.Vector3.Zero : world.SpawnPoints[sector * 3 + 1]));
+        }
+    }
 
     internal void Admit(bool restored = false)
     {
@@ -176,26 +213,15 @@ internal sealed class ArenaFlow : IDisposable
             _restLeft = boss ? _bossRest.Value : _restDuration.Value;
             Phase = ArenaRunPhase.Rest;
             AtBoundary = true;
-            _events.Publish(new ArenaRestStarted(Plan.Wave, RestRemaining));
-            if (!Stopped && world.SpawnPoints?.Count == 12)
-            {
-                int seen = 0;
-                foreach (var arrival in Plan.Arrivals)
-                {
-                    if (Stopped)
-                        return;
-                    int sector = (int)arrival.Sector;
-                    if ((seen & (1 << sector)) != 0)
-                        continue;
-                    seen |= 1 << sector;
-                    _events.Publish(new ArenaSectorPreview(arrival.Sector == ArenaSector.Centre
-                        ? System.Numerics.Vector3.Zero : world.SpawnPoints[sector * 3 + 1]));
-                }
-            }
+            PresentRest();
+            Preview(world);
             return;
         }
         if (Phase == ArenaRunPhase.Rest)
         {
+            Preview(world);
+            if (Stopped)
+                return;
             // Sum float snapshots in double. Allow a single float rounding
             // error at the deadline. Never run a second combat step for excess dt.
             _restLeft -= world.Dt;

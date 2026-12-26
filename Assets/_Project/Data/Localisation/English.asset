@@ -1467,6 +1467,8 @@ MonoBehaviour:
     _text: "Could not load your profile or checkpoint. Check storage and retry."
   - _key: ui.save.pending
     _text: "Changes are only in memory. Retry saving before closing the game."
+  - _key: ui.save.arena
+    _text: "Arena progress could not be saved. Check storage and retry before leaving."
   - _key: ui.save.retry
     _text: "Retry"
   - _key: ui.save.profileVersion

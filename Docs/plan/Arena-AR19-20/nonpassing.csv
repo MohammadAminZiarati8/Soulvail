@@ -1,0 +1,133 @@
+"test","result","label","failure"
+"Soulvail.Tests.Game.Art.CharacterPageArtTests.CharacterArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Character/CharacterPage_Background.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.CharacterPageArtTests.CharacterArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Character/CharacterPage_Pedestal.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.CharacterPageArtTests.CharacterArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Character/CharacterPage_ArrowLeft.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.CharacterPageArtTests.CharacterArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Character/CharacterPage_ArrowRight.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.CharacterPageArtTests.CharacterArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Character/CharacterPage_DotOff.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.CharacterPageArtTests.CharacterArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Character/CharacterPage_DotOn.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.CharacterPageArtTests.CharacterArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Character/CharacterPage_SkillFrame.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.CharacterPageArtTests.CharacterArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Character/CharacterPage_SkillFrameSelected.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.CharacterPageArtTests.CharacterArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Character/CharacterPage_LockBadge.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.CharacterPageArtTests.CharacterArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Character/CharacterPage_CostPill.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.CharacterPageArtTests.CharacterArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Character/CharacterPage_RoleRanged.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.CharacterPageArtTests.CharacterArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Popup/Button_Violet.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.CharacterPageArtTests.CharacterArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Popup/Button_Violet_Pressed.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.CharacterPageArtTests.CharacterArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Icons/Icon_SoulShard.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HomeArtTests.HomeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Home/TabBar_Heroes.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HomeArtTests.HomeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Home/TabBar_Play.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HomeArtTests.HomeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Home/TabBar_Places.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HomeArtTests.HomeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Home/TabBar_HeroesOn.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HomeArtTests.HomeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Home/TabBar_PlayOn.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HomeArtTests.HomeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Home/TabBar_PlacesOn.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HomeArtTests.HomeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Home/TabBar_Plate.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HomeArtTests.HomeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Home/PlaceCard_Frame.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HomeArtTests.HomeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Home/PlaceCard_FrameSelected.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HomeArtTests.HomeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Home/HeroCard_Frame.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HomeArtTests.HomeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Home/HeroCard_FrameSelected.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HomeArtTests.HomeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Home/PlaceCard_Jungle.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HomeArtTests.HomeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Home/PlaceCard_Soon.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HudArtTests.HudArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Hud/HealthBar_Frame.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HudArtTests.HudArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Hud/Fill_Bar.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HudArtTests.HudArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Hud/Gloss_Streak.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HudArtTests.HudArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Hud/XpStrip_Track.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HudArtTests.HudArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Hud/Fill_BarThin.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HudArtTests.HudArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Hud/LevelStar.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HudArtTests.HudArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Hud/SkillCell_Frame.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HudArtTests.HudArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Hud/ChargePip_Empty.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HudArtTests.HudArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Hud/ChargePip_Full.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HudArtTests.HudArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Hud/Sweep_Disc.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HudArtTests.HudArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Hud/Glow_Soft.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HudArtTests.HudArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Hud/Pill_Dark.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HudArtTests.HudArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Hud/Chip_Counter.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HudArtTests.HudArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Hud/Button_Pause.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HudArtTests.HudArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Hud/BossBar_Frame.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HudArtTests.HudArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Hud/BossBar_PhaseSeam.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HudArtTests.HudArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Icons/Icon_EnemiesLeft.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HudArtTests.HudArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Icons/Icon_Volley.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.HudArtTests.HudArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Icons/Icon_Placeholder.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.LowerControlsArtTests.LowerControlsArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Hud/Stick_Base.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.LowerControlsArtTests.LowerControlsArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Hud/Stick_Knob.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.LowerControlsArtTests.LowerControlsArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Hud/RollButton_Ready.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.LowerControlsArtTests.LowerControlsArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Hud/RollButton_Cooling.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.LowerControlsArtTests.LowerControlsArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Hud/RollButton_Pressed.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.LowerControlsArtTests.LowerControlsArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Hud/SkillButton_Ready.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.LowerControlsArtTests.LowerControlsArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Hud/SkillButton_Cooling.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.LowerControlsArtTests.LowerControlsArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Icons/Icon_Roll.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.LowerControlsArtTests.LowerControlsArt_TotalHudCountIsFortyThree","Failed",,"  Hud/ and Icons/ hold exactly 43 pieces: 19 from UI-01, 8 from UI-02a, 3 tree icons from UI-04a, the shard from UI-05a, 7 icons from UI-09a, the hasted chevron from ST-02, the poison drop from ST-03b, the Mark claw from BM-02b, the swap icon from BM-06c, and the cyan frenzy chevron from BT-06b.
+  Expected: property Length equal to 43
+  But was:  61
+"
+"Soulvail.Tests.Game.Art.MenuArtTests.MenuArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Menu/Button_Blue.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.MenuArtTests.MenuArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Menu/Button_Blue_Pressed.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.MenuArtTests.MenuArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Menu/Menu_TitlePlate.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.RunEndArtTests.RunEndArt_Glow_IsByteForByteTheScript","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.RunEndArtTests.RunEndArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/RunEnd/RunEnd_RibbonDefeat.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.RunEndArtTests.RunEndArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/RunEnd/RunEnd_RibbonVictory.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.RunEndArtTests.RunEndArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/RunEnd/RunEnd_EmblemDefeat.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.RunEndArtTests.RunEndArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/RunEnd/RunEnd_EmblemVictory.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.RunEndArtTests.RunEndArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Icons/Icon_Stage.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.RunEndArtTests.RunEndArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Icons/Icon_BossKill.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.RunEndArtTests.RunEndArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Icons/Icon_PlaceOpened.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.RunEndArtTests.RunEndArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Icons/Icon_Resume.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.RunEndArtTests.RunEndArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Icons/Icon_Skills.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.RunEndArtTests.RunEndArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Icons/Icon_Tree.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.RunEndArtTests.RunEndArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Icons/Icon_Quit.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.TreeArtTests.TreeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Popup/Popup_Panel.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.TreeArtTests.TreeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Popup/Popup_TitleRibbon.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.TreeArtTests.TreeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Popup/Button_Close.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.TreeArtTests.TreeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Popup/Button_Green.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.TreeArtTests.TreeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Popup/Button_Green_Pressed.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.TreeArtTests.TreeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Popup/Button_Grey.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.TreeArtTests.TreeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Popup/Card_Stone.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.TreeArtTests.TreeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Tree/TreeBlock_Panel.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.TreeArtTests.TreeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Tree/TreeTile_Taken.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.TreeArtTests.TreeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Tree/TreeTile_Available.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.TreeArtTests.TreeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Tree/TreeTile_Locked.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.TreeArtTests.TreeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Tree/TreeTile_SelectedRing.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.TreeArtTests.TreeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Tree/TreeBadge_Check.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.TreeArtTests.TreeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Tree/TreeBadge_Plus.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.TreeArtTests.TreeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Tree/TreeBadge_Lock.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.TreeArtTests.TreeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Tree/TreeLink_Lit.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.TreeArtTests.TreeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Tree/TreeLink_Dark.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.TreeArtTests.TreeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Tree/ClassPlate.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.TreeArtTests.TreeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Tree/Emblem_Ranger.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.TreeArtTests.TreeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Icons/Icon_SkillPoint.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.TreeArtTests.TreeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Icons/Icon_QuickDraw.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Art.TreeArtTests.TreeArt_IsByteForByteTheCut(""Assets/_Project/Art/UI/Icons/Icon_FleetFoot.png"")","Skipped","Ignored",
+"Soulvail.Tests.Game.Presentation.HeroGridTests.Card_Frame_IsSlicedAndOutset","Failed","Error","System.ArgumentOutOfRangeException : Index was out of range. Must be non-negative and less than the size of the collection.
+Parameter name: index"
+"Soulvail.Tests.Game.Presentation.HeroGridTests.Card_Locked_GreyWithPrice","Failed","Error","System.ArgumentOutOfRangeException : Index was out of range. Must be non-negative and less than the size of the collection.
+Parameter name: index"
+"Soulvail.Tests.Game.Presentation.HeroGridTests.Card_NoPortrait_FallsBackToTheEmblem","Failed","Error","System.ArgumentOutOfRangeException : Index was out of range. Must be non-negative and less than the size of the collection.
+Parameter name: index"
+"Soulvail.Tests.Game.Presentation.HeroGridTests.Card_Picked_ShowsSelectedFrame","Failed","Error","System.ArgumentOutOfRangeException : Index was out of range. Must be non-negative and less than the size of the collection.
+Parameter name: index"
+"Soulvail.Tests.Game.Presentation.HeroGridTests.Card_Tap_OpensPageOnThatClass","Failed","Error","System.ArgumentOutOfRangeException : Index was out of range. Must be non-negative and less than the size of the collection.
+Parameter name: index"
+"Soulvail.Tests.Game.Presentation.HeroGridTests.Card_WithPortrait_ShowsIt_StandingOnTheName","Failed","Error","System.ArgumentOutOfRangeException : Index was out of range. Must be non-negative and less than the size of the collection.
+Parameter name: index"
+"Soulvail.Tests.Game.Presentation.HeroGridTests.Grid_FitsPortrait(0)","Failed","Error","System.NullReferenceException : Object reference not set to an instance of an object"
+"Soulvail.Tests.Game.Presentation.HeroGridTests.Grid_FitsPortrait(1)","Failed","Error","System.NullReferenceException : Object reference not set to an instance of an object"
+"Soulvail.Tests.Game.Presentation.HeroGridTests.Grid_OneCardPerRosterClass_InOrder","Failed",,"  Expected: 4
+  But was:  0
+"
+"Soulvail.Tests.Game.Presentation.HeroGridTests.LockedCard_PortraitGreyed_PadlockOver","Failed","Error","System.ArgumentOutOfRangeException : Index was out of range. Must be non-negative and less than the size of the collection.
+Parameter name: index"
+"Soulvail.Tests.Game.Presentation.HeroGridTests.LockedCard_Unchanged_InsideTheFrame","Failed","Error","System.ArgumentOutOfRangeException : Index was out of range. Must be non-negative and less than the size of the collection.
+Parameter name: index"
+"Soulvail.Tests.Game.Presentation.HeroGridTests.Page_Choose_PicksAndReturnsHome_NoRun","Failed","Error","System.ArgumentOutOfRangeException : Index was out of range. Must be non-negative and less than the size of the collection.
+Parameter name: index"
+"Soulvail.Tests.Game.Presentation.PaletteTests.Palette_EssenceHasTwoReadersAndItsSummarySaysSo","Failed",,"  Expected: equivalent to < <Soulvail.Game.Presentation.RunEndPresenter>, <Soulvail.Game.Presentation.SanctumPresenter>, <Soulvail.Game.Controls.ServiceRow>, <Soulvail.Game.Presentation.HudPresenter>, <Soulvail.Game.Presentation.ClassSelectPresenter>, <Soulvail.Game.Controls.ClassCard>, <Soulvail.Game.Presentation.CharacterPage>, <Soulvail.Game.Presentation.HeroGrid>, <Soulvail.Game.Presentation.PlaceList> >
+  But was:  < <Soulvail.Game.Presentation.CharacterPage>, <Soulvail.Game.Presentation.ClassSelectPresenter>, <Soulvail.Game.Presentation.HeroDetailCard>, <Soulvail.Game.Presentation.HeroGrid>, <Soulvail.Game.Presentation.HeroStripView>, <Soulvail.Game.Presentation.HudPresenter>, <Soulvail.Game.Presentation.MenuTopBar>, <Soulvail.Game.Presentation.PlaceCardView>, <Soulvail.Game.Presentation.RunEndPresenter>, <Soulvail.Game.Presentation.SanctumPresenter>, <Soulvail.Game.Controls.ClassCard>, <Soulvail.Game.Controls.ServiceRow> >
+"
+"Soulvail.Tests.Game.Presentation.PaletteTests.Palette_IsTheOnlyPlayerCyanInTheBuild","Failed",,"  A serialized player cyan is back; read Palette.Player instead.
+  Expected: <empty>
+  But was:  < ""PlaceCard.prefab: m_Color: {r: 0.13333334, g: 0.827451, b: 0.93333334, a: 1}"", ""PlaceCard.prefab: m_fontColor: {r: 0.13333334, g: 0.827451, b: 0.93333334, a: 1}"", ""Menu.unity: m_fontColor: {r: 0.13333334, g: 0.827451, b: 0.93333334, a: 1}"", ""Menu.unity: m_fontColor: {r: 0.13333334, g: 0.827451, b: 0.93333334, a: 1}"", ""Menu.unity: m_fontColor: {r: 0.13333334, g: 0.827451, b: 0.93333334, a: 1}"", ""Menu.unity: m_Color: {r: 0.13333334, g: 0.827451, b: 0.93333334, a: 1}"", ""Menu.unity: m_Color: {r: 0.13333334, g: 0.827451, b: 0.93333334, a: 1}"", ""Menu.unity: m_Color: {r: 0.13333334, g: 0.827451, b: 0.93333334, a: 1}"" >
+"
+"Soulvail.Tests.Game.Views.EnemyHealthBarTests.Bar_IsSizedInDp(False,36.0f)","Failed",,"  Expected: (0.60, 0.60)
+  But was:  (0.60, 0.60)
+"
+"Soulvail.Tests.Game.Views.EnemyHealthBarTests.Bar_IsSizedInDp(True,48.0f)","Failed",,"  Expected: (0.60, 0.60)
+  But was:  (0.60, 0.60)
+"
+"Soulvail.Tests.Game.Views.PlayerAnimatorViewTests.Animator_AttackSpeedIsUnreachableFromAnEditorClock","Inconclusive",,

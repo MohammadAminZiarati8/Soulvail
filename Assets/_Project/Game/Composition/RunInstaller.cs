@@ -40,14 +40,25 @@ public static class RunInstaller
         if (snapshot.Version != RunSnapshot.CurrentVersion || snapshot.PlayerHp <= 0)
             throw new ArgumentException("Expected a living, migrated checkpoint.");
 
+        Probe(catalog, new RunConfig(snapshot.ModeId, snapshot.CharacterId, snapshot.Seed,
+            snapshot.StageIndex, SpawnPlan.Empty, snapshot), snapshot.Random);
+    }
+
+    internal static void ValidateOpening(ContentCatalog catalog, ArenaSnapshot opening) =>
+        Probe(catalog, new RunConfig(opening.ModeId, opening.HeroId, opening.Seed, 1, SpawnPlan.Empty,
+            null, arenaRestore: opening), opening.Plan.Random);
+
+    // Preflight on private, short-lived owners before reserving a live scene.
+    // In particular a rejected tree cannot publish events to a live HUD.
+    private static void Probe(ContentCatalog catalog, RunConfig config, RandomState streams)
+    {
         using var hub = new DomainEventHub();
-        var random = new SeededRandom(snapshot.Seed);
-        random.Restore(snapshot.Random);
+        var random = new SeededRandom(config.Seed);
+        random.Restore(streams);
         var session = new RunSession(catalog, random, hub, new IntentBuffer(),
             new RunRecorder(random, new UnityClock(), hub), BootInstaller.SnapshotEnemyCapacity,
             BootInstaller.DeviceEnemyCap, BootInstaller.ProjectileCapacity);
-        session.Start(new RunConfig(snapshot.ModeId, snapshot.CharacterId, snapshot.Seed,
-            snapshot.StageIndex, SpawnPlan.Empty, snapshot));
+        session.Start(config);
         session.End();
     }
 
@@ -175,7 +186,7 @@ public static class RunInstaller
         var random = new SeededRandom(launch.Seed);
         if (launch.Snapshot is RunSnapshot stage)
             random.Restore(stage.Random);
-        else if (!launch.ArenaPractice && launch.Arena is ArenaSnapshot arena)
+        else if (launch.Arena is ArenaSnapshot arena)
             random.Restore(arena.Plan.Random);
         return random;
     }

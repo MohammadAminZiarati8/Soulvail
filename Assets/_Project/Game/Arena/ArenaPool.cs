@@ -221,7 +221,10 @@ public sealed class ArenaPool : IDisposable
             Raise(next);
         }
 
-        _player.Teleport(next.HasEntry ? next.EntryPosition : next.PlayerStart);
+        if (evt.Opening != null)
+            _player.RestoreOpening(evt.Opening, next.PlayerStart.y);
+        else
+            _player.Teleport(next.HasEntry ? next.EntryPosition : next.PlayerStart);
 
         next.Seal();
 

@@ -133,12 +133,17 @@ public sealed class ArenaComposerTests
             Assert.IsTrue(composer.TryNext(plan));
             Assert.IsTrue(restored.TryNext(copy));
             Same(plan.Freeze(), copy.Freeze());
+            restored.Restore(plan.Freeze(), copy);
+            Assert.AreEqual(0, restored.Draws);
             Assert.AreEqual((5, ArenaObjective.Boss, 1, 0), (plan.Wave, plan.Objective, plan.Count, composer.Draws));
             Assert.AreEqual(("boss.croaker", ArenaRole.Boss), (plan.Arrivals[0].Id.Value, plan.Arrivals[0].Role));
             Assert.AreEqual(expected.Capture(), random.Capture());
             Assert.IsTrue(composer.TryNext(plan));
             Assert.IsTrue(restored.TryNext(copy));
             Same(plan.Freeze(), copy.Freeze());
+            restored.Restore(plan.Freeze(), copy);
+            Assert.AreEqual(0, restored.Draws);
+            Assert.IsFalse(restored.TryNext(copy));
             Assert.AreEqual((6, 50, 52, 9, 11), (plan.Wave, plan.Cost, plan.Budget, plan.Cap, plan.Count));
             Assert.That(composer.Draws, Is.InRange(1, 8));
             for (int i = 0; i < composer.Draws; i++)
@@ -260,7 +265,7 @@ public sealed class ArenaComposerTests
     }
 
     [Test]
-    public void DiskReplayThroughFourthOpeningKeepsBothHistoryAndAllFiveStreams()
+    public void DiskReplayThroughSixthOpeningKeepsBothHistoryAndAllFiveStreams()
     {
         using var hub = new DomainEventHub();
         var random = new SeededRandom(-505);
@@ -270,7 +275,7 @@ public sealed class ArenaComposerTests
         try
         {
             var store = new LocalJsonSaveStore(dir, _catalog);
-            for (int revision = 1; revision <= 8; revision++)
+            for (int revision = 1; revision <= 12; revision++)
             {
                 var sample = ArenaDiskTests.Snapshot(revision);
                 if (revision % 2 == 1)

@@ -34,6 +34,26 @@ public sealed class ArenaSaveWriter
         ? ArenaSettlement.Inspect(_profiles.Persisted.Value, _saved.IsPresent ? _saved.Value : null, _catalog)
         : ArenaState.Blocked;
 
+    public Task<bool> Prepare(ContentId hero, int seed, Guid attempt)
+    {
+        if (State is not (ArenaState.Empty or ArenaState.Retired) || _profiles.IsDirty)
+            return Task.FromResult(false);
+        using var events = new DomainEventHub();
+        return Commit(ArenaRecorder.Prepare(_catalog, _profiles.Persisted.Value.Arena,
+            attempt, hero, new SeededRandom(seed), events));
+    }
+
+    public async Task<bool> CommitBoundary(ArenaRecorder recorder, System.Numerics.Vector3 position)
+    {
+        if (!recorder.NeedsCapture)
+            return false;
+        var next = recorder.Capture(position);
+        if (!await Commit(next) || !_saved.IsPresent || !next.Matches(_saved.Value))
+            return false;
+        recorder.Acknowledge(_saved.Value);
+        return true;
+    }
+
     public Task<bool> Commit(ArenaSnapshot next)
     {
         if (_busy || _saved.Held || !_profiles.IsReady)

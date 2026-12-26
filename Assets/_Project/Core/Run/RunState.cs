@@ -159,7 +159,8 @@ public sealed class RunState
     public float ArenaBossRecovery => Arena?.Recovered ?? 0;
     public ArenaOutcome ArenaOutcome { get; internal set; }
     public ArenaStamp? ArenaAttempt { get; internal set; }
-    /// <summary>Immutable copy for development fixtures. Never invoked by Tick.</summary>
+    internal ArenaRecorder ArenaRecorder { get; set; }
+    /// <summary>Immutable copy for boundary capture. Never invoked by Tick.</summary>
     public ArenaPlan FreezeArenaPlan() => Arena.Plan.Freeze();
     public int ArenaEnemyId(int ordinal) => Arena?.EnemyId(ordinal) ?? 0;
 

@@ -29,6 +29,16 @@ public sealed class ArenaScore
         _boundary = new ArenaTotals(0, 0, previousBest, 0, 0, 0, 0, 0, 0, 0);
     }
 
+    internal ArenaScore(ArenaWavePlan live, ArenaSnapshot opening) : this(opening)
+    {
+        _live = live;
+        _boundary = opening.Totals;
+        _required = live.Count;
+        _elapsed = opening.Build.ElapsedSeconds ?? _boundary.Elapsed;
+    }
+
+    internal double ElapsedSeconds => _elapsed;
+
     internal void Admit()
     {
         if (_live.Wave != _boundary.Cleared + 1 || _boundary.Reached != _boundary.Cleared)

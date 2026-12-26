@@ -133,6 +133,7 @@ public sealed class RunConfig
             throw new ArgumentException("Invalid or conflicting Arena restore.", nameof(arenaRestore));
 
         ArenaRestore = arenaRestore;
+        ArenaCombat = arenaRestore?.Phase == ArenaPhase.Opening;
         ModeId = modeId;
         CharacterId = characterId;
         Seed = seed;
@@ -202,13 +203,11 @@ public sealed class RunConfig
     public ArenaSnapshot? ArenaRestore { get; }
 
     internal bool ArenaCombat { get; private set; }
-    internal ArenaSnapshot? PracticeOpening { get; private set; }
 
 #if UNITY_EDITOR
-    // A disposable new run only. Neither a stage request nor a stored Arena
-    // boundary may silently opt into the unfinished combat journey.
-    public static RunConfig ArenaPractice(ContentId hero, int seed, ArenaSnapshot? opening = null) =>
-        new RunConfig(ArenaSnapshot.Mode, hero, seed, 1, SpawnPlan.Empty, null) { ArenaCombat = true, PracticeOpening = opening };
+    // Unbound greybox drills never touch the slot.
+    public static RunConfig ArenaPractice(ContentId hero, int seed) =>
+        new RunConfig(ArenaSnapshot.Mode, hero, seed, 1, SpawnPlan.Empty, null) { ArenaCombat = true };
 #endif
 
     /// <summary>

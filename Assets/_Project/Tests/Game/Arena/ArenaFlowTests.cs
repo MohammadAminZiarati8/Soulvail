@@ -50,7 +50,7 @@ public sealed class ArenaFlowTests
         }
     }
 
-    private void Start(int seed = 9, string hero = "ranger")
+    private void Start(int seed = 9, string hero = "ranger", ArenaSnapshot? opening = null)
     {
         _floors = _starts = _clears = _ends = _legacy = 0;
         _blocked = false;
@@ -73,7 +73,14 @@ public sealed class ArenaFlowTests
             SpawnPoints = _pads,
             ClearApproach = (_, _, _) => !_blocked
         };
-        _run.Start(RunConfig.ArenaPractice(new ContentId("character." + hero), seed));
+        if (opening is ArenaSnapshot saved)
+        {
+            _random.Restore(saved.Plan.Random);
+            _run.Start(new RunConfig(saved.ModeId, saved.HeroId, seed, 1, SpawnPlan.Empty, null, arenaRestore: saved));
+            _world.PlayerPosition = State.PlayerPosition;
+        }
+        else
+            _run.Start(RunConfig.ArenaPractice(new ContentId("character." + hero), seed));
         _enemies = Read<EnemySystem>("Enemies");
         _combat = Read<PlayerCombat>("Combat");
     }
@@ -96,7 +103,7 @@ public sealed class ArenaFlowTests
                 continue;
             ref var sense = ref _world.AddEnemy();
             sense.Id = a.Id;
-            sense.Position = close ? Vector3.UnitX * 1.2f : a.Position;
+            sense.Position = close ? _world.PlayerPosition + Vector3.UnitX * 1.2f : a.Position;
             sense.HasLineOfSight = true;
         }
         _intents.Clear();
@@ -1476,6 +1483,279 @@ public sealed class ArenaFlowTests
         else
             _run.End();
         Assert.AreEqual((1, ArenaOutcome.None, 0f, 4), (_ends, State.ArenaOutcome, State.ArenaBossRecovery, _clears));
+    }
+
+    private ArenaSnapshot First(ContentId hero, int seed = 9)
+    {
+        using var hub = new DomainEventHub();
+        var random = new SeededRandom(seed);
+        // Pre-consume unrelated streams so a partial restore cannot hide behind default cursors.
+        random.Misc.NextFloat();
+        random.Affixes.NextFloat();
+        random.Offers.NextFloat();
+        random.Drops.NextFloat();
+        var prepared = ArenaRecorder.Prepare(_catalog,
+            new ArenaProgress(Guid.NewGuid(), true, new[] { new ArenaBest(hero, 17) }),
+            Guid.NewGuid(), hero, random, hub);
+        return new ArenaScore(prepared).Open(prepared.Build);
+    }
+
+    private ArenaSnapshot AdvanceOpening()
+    {
+        var recorder = _run.OpeningRecorder;
+        for (int i = 0; i < 500; i++)
+        {
+            ResolveFrame();
+            if (!recorder.NeedsCapture)
+                continue;
+            var saved = recorder.Capture(_world.PlayerPosition);
+            Assert.IsFalse(recorder.NeedsCapture);
+            Assert.Throws<InvalidOperationException>(() => recorder.Capture(default));
+            var before = State.Time;
+            Step();
+            Assert.AreEqual(before, State.Time);
+            Assert.Zero(State.ArenaWarnings);
+            recorder.Acknowledge(saved);
+            Assert.Throws<InvalidOperationException>(() => recorder.Acknowledge(saved));
+            if (saved.Phase == ArenaPhase.Opening)
+                return saved;
+        }
+        throw new AssertionException("Missing next opening");
+    }
+
+    private void CompareOpening(ArenaSnapshot saved)
+    {
+        var b = saved.Build;
+        Assert.AreEqual(saved.Stamp, State.ArenaAttempt);
+        Assert.AreEqual(saved.Totals, State.ArenaTotals);
+        Assert.AreEqual(saved.Plan.Random, _random.Capture());
+        Assert.AreEqual(saved.Plan.Signatures, State.FreezeArenaPlan().Signatures);
+        Assert.AreEqual(saved.Plan.Arrivals, State.ArenaArrivals.ToArray());
+        Assert.AreEqual((saved.HeroId, 1, b.PathId, b.Level, b.Xp, b.Pending, b.Hp, b.Shield),
+            (State.CharacterId, State.StageIndex, State.PathId, State.Level, State.Xp,
+                State.SkillPoints, State.PlayerHp, State.PlayerShield));
+        Assert.AreEqual(b.Taken, State.TakenNodeIds);
+        Assert.AreEqual(b.Manual, State.ManualSkillIds);
+        foreach (var id in b.Equipped)
+            Assert.AreEqual(!b.Manual.Contains(id), State.IsAutoCast(id), id.Value);
+        Assert.AreEqual(b.SimulatedTime.Value, State.Time);
+        Assert.AreEqual((float)b.CombatSeconds.Value, State.ArenaCombatSeconds);
+        Assert.AreEqual(new Vector3(b.Position.X, 0, b.Position.Y), State.PlayerPosition);
+        Assert.AreEqual(new Vector3(b.Facing.X, 0, b.Facing.Y), State.PlayerFacing);
+        Assert.AreEqual(new Vector3(b.Velocity.X, 0, b.Velocity.Y), State.PlayerVelocity);
+        Assert.AreEqual((0, 0, 0, 0, false), (State.ArenaWarnings, State.ArenaReleased,
+            _enemies.LivingCount(), _legacy, _run.OpeningRecorder.Waiting));
+    }
+
+    [TestCase(int.MinValue)]
+    [TestCase(int.MaxValue)]
+    [TestCase(0)]
+    [TestCase(-505)]
+    public void BoundReplayEverySuffixAndNextDraw(int seed)
+    {
+        var openings = new List<ArenaSnapshot> { First(new ContentId("character.ranger"), seed) };
+        Start(seed, opening: openings[0]);
+        for (int i = 1; i < 6; i++)
+            openings.Add(AdvanceOpening());
+        Stop();
+        for (int i = 0; i < openings.Count; i++)
+        {
+            var saved = openings[i];
+            Start(seed, opening: saved);
+            CompareOpening(saved);
+            Assert.AreEqual(new[] { 1, 3, 5, 8, 11, 13 }[i], State.Level);
+            Assert.AreEqual(new[] { 0, 5, 10, 15, 20, 50 }[i], State.ArenaTotals.BaseDue);
+            Assert.AreEqual(i == 5 ? 1 : 0, State.ArenaTotals.Bosses);
+            Step();
+            Assert.AreEqual(1, State.ArenaWarnings);
+            Assert.Zero(State.ArenaReleased);
+            Stop();
+            Start(seed, opening: saved);
+            CompareOpening(saved);
+            for (int j = i + 1; j < openings.Count; j++)
+            {
+                var next = AdvanceOpening();
+                Assert.IsTrue(next.Matches(openings[j]), $"seed {seed} from {i + 1} to {j + 1}");
+            }
+            var control = new SeededRandom(seed);
+            control.Restore(openings[5].Plan.Random);
+            Assert.AreEqual(control.Spawn.NextInt(0, 1000000), _random.Spawn.NextInt(0, 1000000));
+            Assert.AreEqual(control.Offers.NextFloat(), _random.Offers.NextFloat());
+            Assert.AreEqual(control.Affixes.NextFloat(), _random.Affixes.NextFloat());
+            Assert.AreEqual(control.Drops.NextFloat(), _random.Drops.NextFloat());
+            Assert.AreEqual(control.Misc.NextFloat(), _random.Misc.NextFloat());
+            Stop();
+        }
+    }
+
+    [Test]
+    public void RankZeroOrCompleteLoadout([ValueSource(nameof(Paths))] string key, [Values] bool full)
+    {
+        var path = _catalog.Path(new ContentId("path." + key));
+        Start(opening: First(path.CharacterId));
+        Read<LevelTracker>("Progression").Grant(full ? 10000 : 999);
+        Step();
+        _run.ChoosePath(path.Id);
+        if (full)
+        {
+            _catalog.TryGetTreeFor(State.CharacterId, out var tree);
+            foreach (var branch in tree.Branches.Concat(path.Skills.Select(skill => skill.Ranks)))
+                for (int tier = 1; tier <= branch.TierCount; tier++)
+                    _run.TakeNode(branch.Tier(tier)[0]);
+            _run.SetAutoCast(State.SkillIdAt(0), false);
+            _run.SetAutoCast(State.SkillIdAt(1), false);
+            _run.SetAutoCast(State.SkillIdAt(0), true);
+            if (State.VolleyEvery > 0)
+                _run.SetAutoCast(new ContentId("skill.ranger.volley"), false);
+        }
+        _world.MoveInput = Vector2.UnitX;
+        _world.PlayerPosition = new Vector3(3, 0, -4);
+        var saved = AdvanceOpening();
+        CompareOpening(saved);
+        var stats = (State.PlayerMaxHp, _combat.Weapon.Damage.Value, State.OwnedActiveCount,
+            State.VolleyEvery, _combat.Health.MaxHp.ModifierCount);
+        Assert.AreEqual(full ? 29 : 0, saved.Build.Taken.Count);
+        if (full)
+            _run.SetAutoCast(State.SkillIdAt(1), true);
+        else
+            _run.TakeNode(path.Skills[0].Ranks.Tier(1)[0]);
+        Stop();
+        Start(opening: saved);
+        CompareOpening(saved);
+        Assert.AreEqual(stats, (State.PlayerMaxHp, _combat.Weapon.Damage.Value, State.OwnedActiveCount,
+            State.VolleyEvery, _combat.Health.MaxHp.ModifierCount));
+        Assert.AreEqual(path.Id, State.PathId);
+        _world.MoveInput = -Vector2.UnitX;
+        Until(() => State.ArenaReleased > 0);
+        Assert.Less(State.PlayerVelocity.X, 0);
+        // Release the stick for stop-and-fire, and sense the target
+        // relative to the restored position, not the world origin.
+        _world.MoveInput = Vector2.Zero;
+        if (full)
+            _run.CastSkill(1);
+        for (int i = 0; i < 80 && State.ArenaTotals.Damage == saved.Totals.Damage; i++)
+            Step(close: true);
+        Assert.Greater(State.ArenaTotals.Damage, saved.Totals.Damage);
+    }
+
+    [TestCase("hp")]
+    [TestCase("shield")]
+    [TestCase("location")]
+    [TestCase("rank")]
+    [TestCase("equipment")]
+    [TestCase("history")]
+    [TestCase("kills")]
+    public void InvalidOpeningCannotStart(string fault)
+    {
+        var saved = First(new ContentId("character.ranger"));
+        var b = saved.Build;
+        var plan = saved.Plan;
+        var totals = saved.Totals;
+        if (fault == "history")
+            plan = ArenaDiskTests.Snapshot(2).Plan;
+        if (fault == "kills")
+            totals = new ArenaTotals(1, 0, 17, 1, 0, 0, 0, 0, 0, 0);
+        _catalog.TryGetTreeFor(saved.HeroId, out var tree);
+        bool node = fault is "rank" or "equipment";
+        var taken = node ? new[] { fault == "rank" ? tree.Branches[0].Tier(2)[0] :
+            new ContentId("skill.ranger.volley") } : Array.Empty<ContentId>();
+        var build = new ArenaBuild(fault == "location" ? new Vector2(30, 0) : b.Position, b.Facing, default,
+            fault == "hp" ? 10000 : b.Hp, fault == "shield" ? 10 : 0, node ? 2 : 1,
+            0, 0, default, taken, b.Manual, b.Equipped, b.Loadout);
+        var bad = new ArenaSnapshot(saved.Stamp, saved.HeroId, saved.Seed, ArenaPhase.Opening, totals, plan, build);
+        Assert.Throws<ArgumentException>(() => Start(opening: bad));
+        Assert.IsFalse(_run.IsRunning);
+        Assert.IsNull(_run.State);
+        Assert.AreEqual((0, 0, 0), (_floors, _starts, _legacy));
+        Assert.AreEqual(plan.Random, _random.Capture());
+    }
+
+    [Test]
+    public void StarterAndLaterPurchaseShareOneManualRegistration()
+    {
+        var saved = First(new ContentId("character.beastmaster"));
+        var b = saved.Build;
+        var active = new ContentId("skill.beastmaster.pounce");
+        var slots = new ContentId[SkillRunner.MaxManualSlots];
+        slots[3] = active;
+        var build = new ArenaBuild(b.Position, b.Facing, default, b.Hp, 0, 1, 0, 0, default,
+            b.Taken, slots, new[] { active }, new[] { active }, 0, 0, 0);
+        var controlled = new ArenaSnapshot(saved.Stamp, saved.HeroId, saved.Seed, ArenaPhase.Opening,
+            saved.Totals, saved.Plan, build);
+        Start(opening: controlled);
+        CompareOpening(controlled);
+        Read<LevelTracker>("Progression").Grant(524);
+        Step();
+        _catalog.TryGetTreeFor(saved.HeroId, out var tree);
+        for (int i = 1; i <= 3; i++)
+            _run.TakeNode(tree.Branches[1].Tier(i)[0]);
+        Assert.AreEqual(1, State.OwnedActiveCount);
+        var next = AdvanceOpening();
+        Assert.AreEqual(build.Loadout, next.Build.Loadout);
+        Stop();
+        Start(opening: next);
+        CompareOpening(next);
+        Assert.AreEqual(1, State.OwnedActiveCount);
+        Assert.AreEqual(active, State.ManualSlotAt(3));
+    }
+
+    [Test]
+    public void WarmRestoredWarningsAndCaptureCost()
+    {
+        var opening = First(new ContentId("character.ranger"));
+        var timer = new System.Diagnostics.Stopwatch();
+        long capture = 0, restore = 0;
+        for (int pass = 0; pass <= 20; pass++)
+        {
+            timer.Restart();
+            Start(opening: opening);
+            timer.Stop();
+            if (pass > 0)
+                restore += timer.ElapsedTicks;
+            _blocked = true;
+            if (pass == 1)
+                AllocationAssert.None(() => Step(), 40);
+            _blocked = false;
+            while (!_run.OpeningRecorder.NeedsCapture && State.Time < 20)
+                ResolveFrame();
+            timer.Restart();
+            var rest = _run.OpeningRecorder.Capture(State.PlayerPosition);
+            timer.Stop();
+            _run.OpeningRecorder.Acknowledge(rest);
+            while (!_run.OpeningRecorder.NeedsCapture && State.Time < 30)
+                Step();
+            timer.Restart();
+            var next = _run.OpeningRecorder.Capture(State.PlayerPosition);
+            timer.Stop();
+            if (pass > 0)
+                capture += timer.ElapsedTicks;
+            Assert.AreEqual(2, next.Plan.Wave);
+            Stop();
+        }
+        double unit = 1000000.0 / System.Diagnostics.Stopwatch.Frequency / 20;
+        TestContext.WriteLine($"AR17 mean us capture={capture * unit:F2} restoreFixture={restore * unit:F2}");
+    }
+
+    [TestCase(1f)]
+    [TestCase(89.99f)]
+    [TestCase(90f)]
+    public void NoHealthOrClockGiftOnRepeatedReopen(float hp)
+    {
+        var saved = First(new ContentId("character.ranger"));
+        var b = saved.Build;
+        var build = new ArenaBuild(b.Position, b.Facing, default, hp, 0, 1, 0, 0, default,
+            b.Taken, b.Manual, b.Equipped, b.Loadout, 0, 0, 0);
+        var controlled = new ArenaSnapshot(saved.Stamp, saved.HeroId, saved.Seed, ArenaPhase.Opening,
+            saved.Totals, saved.Plan, build);
+        for (int i = 0; i < 3; i++)
+        {
+            Start(opening: controlled);
+            CompareOpening(controlled);
+            Step();
+            Assert.AreEqual(hp, State.PlayerHp);
+            Assert.Zero(State.ArenaBossRecovery);
+            Stop();
+        }
     }
 
     private void ResolveFrame()

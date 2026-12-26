@@ -1,6 +1,6 @@
 # Arena implementation plan
 
-**26 December 2026 · main at `53c3838a` plus AR15–16 · 13 of 30 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md), [AR05](Arena-AR05-Verification.md), [AR06](Arena-AR06-Verification.md), [AR07–08](Arena-AR07-08-Verification.md), [AR09](Arena-AR09-Verification.md), [AR10–11](Arena-AR10-11-Verification.md), [AR12](Arena-AR12-Verification.md), [AR13](Arena-AR13-Verification.md), [AR14](Arena-AR14-Verification.md) and [AR15–16](Arena-AR15-16-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
+**26 December 2026 · main at `fcebf59e` plus AR17 · 14 of 30 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md), [AR05](Arena-AR05-Verification.md), [AR06](Arena-AR06-Verification.md), [AR07–08](Arena-AR07-08-Verification.md), [AR09](Arena-AR09-Verification.md), [AR10–11](Arena-AR10-11-Verification.md), [AR12](Arena-AR12-Verification.md), [AR13](Arena-AR13-Verification.md), [AR14](Arena-AR14-Verification.md), [AR15–16](Arena-AR15-16-Verification.md) and [AR17](Arena-AR17-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
 
 [Decisions](#decisions) · [Floor](#floor) · [Encounters](#encounters) · [Progression and economy](#progression-and-economy) · [Runtime](#runtime) · [Persistence](#persistence) · [Temporary UI](#temporary-ui) · [Execution](#execution) · [Tasks](#tasks) · [Verification matrix](#verification-matrix)
 
@@ -20,8 +20,8 @@ The current working copies of [Game Design sections 4.5–4.7](../GameDesign.md#
 
 | Gate | Recommendation and evidence for the owner | Stops |
 |---|---|---|
-| G0 · Plan | Owner approved AR01 through AR03, accepted AR12 through AR14 and authorized AR15–16 only. Wave-opening replay and access to later tasks remain separate decisions. Replaying a wave permits another attempt after interruption. A mid-fight restore would require a different save contract. | Phase 3 implementation complete |
-| G1 · First playable | After AR15–16, play a short run on all three heroes. Judge stopping and firing, route choice, break length and the first boss. Show the neutral greybox at phone scale. The owner will decide on a dedicated visual direction separately. | **Ready for owner review.** Stop before AR17. Final art also requires explicit visual approval. |
+| G0 · Plan | Owner approved AR01 through AR03, accepted AR12 through AR15–16 and authorized opening replay in AR17. Later tasks require separate authorization. Replaying a wave permits another attempt after interruption. A mid-fight restore would require a different save contract. | Phase 3 implementation complete |
+| G1 · First playable | **Owner-approved on 26 December 2026.** The owner played the sheltered loop on Ranger, Beastmaster and Dervish and accepted the gameplay for continued development. | AR17 authorized. Balance and final environment art still need separate approval. |
 | G2 · Roster and fairness | After AR28–29, show two solo draws and the proposed pair, both kill orders and the worst warning overlap. Recommend allowing ordinary Sunscar enemies and selected non-final bosses before visiting that campaign. Keep both final reveals in Campaign. Review whether early spoilers and the pair feel right. | Shipping roster, pair frequency and final encounter tuning |
 | G3 · Playtest | After AR38–40, compare short and long runs, build timing, healing, dominant strategies, farm rates and restart time. Agree the desired pressure and provisional payout curve. Defer final economy prices until Relics can be measured. | Balance sign-off |
 | G4 · Acceptance | After AR41–42, inspect player journeys, device evidence and open limitations. Record the owner's acceptance separately from automation and from other 1.0 dependencies. | Claiming Arena complete |
@@ -249,7 +249,7 @@ No new UI framework, permanent navigation replacement, elaborate animation, besp
 
 ## Execution
 
-**17 tasks remain. G1 is ready for owner review.** Each checkbox is one task. A range such as AR07–08 combines the original IDs into one deliverable with one set of checks and one evidence entry. The 24 December review merged ten pairs and one group of three, preserving the original scope and review gates.
+**16 tasks remain. G1 is owner-approved. Phase 4 is in progress.** Each checkbox is one task. A range such as AR07–08 combines the original IDs into one deliverable with one set of checks and one evidence entry. The 24 December review merged ten pairs and one group of three, preserving the original scope and review gates.
 
 Complete dependencies in order. **M** crosses a few systems. **L** touches lifecycle, persistence, combat timing or a broad verification surface. Each task gives its objective, implementation, acceptance criteria, automated scenarios, Editor review and main risk. Names for new tests are proposals.
 
@@ -438,11 +438,11 @@ Complete dependencies in order. **M** crosses a few systems. **L** touches lifec
 
   **Editor** Record a normal-speed run per hero. Beat and lose to Croaker on each hero, check walkable landings, HP deltas, phase cues and rest length, then demonstrate early death and fresh launch. Present floor and pacing evidence at G1. **Risk** A test shortcut can hide a wiring error or grant Campaign completion.
 
-  **Evidence · 26 December 2026** [AR15–16 report, review instructions and captures](Arena-AR15-16-Verification.md) at `53c3838a` plus AR15–16, Windows Unity 6000.3.23f1. All three heroes beat Croaker twice at normal speed with scripted inputs, reached level 13, recovered once, entered wave 6 and settled 50 Shards. Separate deaths paid 20 and a controlled lethal trade paid 45. All seven paths carried through controlled boss fights. The Arena variant uses native chained hops at 66% and 33% while Jungle stays single phase. Full EditMode 9,340/9,449 with unchanged baseline, final targeted EditMode 623/623. All 121 selected PlayMode cases passed across the documented runs and corrections. Pacing is earlier than the targets. G1 awaits owner review.
+  **Evidence · 26 December 2026** [AR15–16 report, review instructions and captures](Arena-AR15-16-Verification.md) at `53c3838a` plus AR15–16, Windows Unity 6000.3.23f1. All three heroes beat Croaker twice at normal speed with scripted inputs, reached level 13, recovered once, entered wave 6 and settled 50 Shards. Separate deaths paid 20 and a controlled lethal trade paid 45. All seven paths carried through controlled boss fights. The Arena variant uses native chained hops at 66% and 33% while Jungle stays single phase. Full EditMode 9,340/9,449 with unchanged baseline, final targeted EditMode 623/623. All 121 selected PlayMode cases passed across the documented runs and corrections. Pacing is earlier than the targets. The owner subsequently approved G1 on all three heroes.
 
 ### Phase 4 — Save compatibility
 
-- [ ] **AR17 · Capture and restore a wave opening** · L · Depends on AR15–16. Restart a wave without redrawing it.
+- [x] **AR17 · Capture and restore a wave opening** · L · Depends on AR15–16. Restart a wave without redrawing it.
 
   **Build** Factor reusable build capture from `Core/Save/RunRecorder.cs`. Add `ArenaRecorder` and restore in `RunSession`, `RunInstaller` and `ArenaSaveWriter`. Commit plan, history, clock, player pose, build, wallet delta and all RNG positions before first action. Never overwrite a just-loaded checkpoint on startup.
 
@@ -451,6 +451,8 @@ Complete dependencies in order. **M** crosses a few systems. **L** touches lifec
   **Tests** SeededRandomTests, save before any input, immediately after warning, repeated reopen, selected rank-zero path, manual skills, missing content and unsupported rules.
 
   **Editor** Restart the Editor play session at waves 1, 4 and 5. Compare JSON, warning sectors, first arrivals and following draw. **Risk** Legacy opening capture shifts RNG or loses a choice.
+
+  **Evidence · 26 December 2026** [AR17 report, restart steps, comparisons and captures](Arena-AR17-Verification.md) at `fcebf59e` plus AR17, Windows Unity 6000.3.23f1. The production writer captured generic openings through wave 6. A second Editor process reopened waves 1, 4, 5 and 6 twice per hero with identical files, warning approaches, first bodies, builds and stream positions. All seven paths passed controlled zero-rank and complete builds. Fixed Core replays matched every supported continuation. Croaker recovery and a single previous boss credit survived wave 6 replay. Hero-specific carry and interruption recovery remain open.
 
 - [ ] **AR18 · Restore hero-specific continuity** · L · Depends on AR17. Close resource-reset exploits.
 
@@ -663,4 +665,4 @@ The values here are hypotheses. Establish baseline on at least 12 paired seeds p
 | Mobile, pools and final regression | AR01, AR36, AR37, AR41–42 | Baseline deltas, no hot allocations, cap invariance, on-device performance and final evidence index |
 | Cloud independence and deferred systems | AR05, AR07–08, AR33–34, AR35, AR41–42 | No provider or paid service dependency. Offline starts and results work. Future sync, live optional double and Relic-loadout checks have explicit separate owners at release planning. |
 
-**Status** Phase 3 implementation is complete. [G1 · First playable](Arena-AR15-16-Verification.md) is ready for owner review. Public entry and live Resume stay disabled. AR17 is next only after G1 review and owner authorization.
+**Status** G1 is owner-approved. Phase 4 is in progress with [AR17](Arena-AR17-Verification.md) complete. AR18 is next, subject to separate owner authorization. Public entry and public Resume remain disabled.

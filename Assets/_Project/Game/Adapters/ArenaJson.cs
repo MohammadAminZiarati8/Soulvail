@@ -94,16 +94,31 @@ internal sealed class ArenaJson
         doc.ArrayOf("signatures", 2, row => row.Stream("signature")),
         doc.Ids("recentBosses", 1, maximum: 3));
 
-    private static ArenaBuild DecodeBuild(SaveDocument doc) => new(
-        new Vector2(doc.Number("x"), doc.Number("z")),
-        new Vector2(doc.Number("facingX"), doc.Number("facingZ")),
-        new Vector2(doc.Number("velocityX"), doc.Number("velocityZ")),
-        doc.Number("hp"), doc.Number("shield"), doc.Integer("level"), doc.Number("xp"), doc.Integer("pending"),
-        doc.Text("pathId") is { Length: > 0 } path ? new ContentId(path) : default,
-        doc.Ids("taken", 1, maximum: ArenaRules.MaxSkillPoints),
-        doc.Ids("manual", 1, slots: true, maximum: SkillRunner.MaxManualSlots),
-        doc.Ids("equipped", 1, maximum: SkillRunner.MaxActives),
-        doc.Ids("loadout", 1, maximum: SkillRunner.MaxActives));
+    private static ArenaBuild DecodeBuild(SaveDocument doc)
+    {
+        // Original v1 has none of these keys. Unity serializes a disabled
+        // tuple as false and three zeros when round-tripping old fixtures.
+        bool present = doc.Has("clocks");
+        bool enabled = present && doc.Flag("clocks");
+        float time = present ? doc.Number("simulatedTime") : 0;
+        double elapsed = present ? doc.Double("elapsedSeconds") : 0;
+        double combat = present ? doc.Double("combatSeconds") : 0;
+        if (!present && (doc.Has("simulatedTime") || doc.Has("elapsedSeconds") || doc.Has("combatSeconds")) ||
+            !enabled && (time != 0 || elapsed != 0 || combat != 0))
+            throw new ArgumentException("Inconsistent Arena clock fields.");
+
+        return new ArenaBuild(
+            new Vector2(doc.Number("x"), doc.Number("z")),
+            new Vector2(doc.Number("facingX"), doc.Number("facingZ")),
+            new Vector2(doc.Number("velocityX"), doc.Number("velocityZ")),
+            doc.Number("hp"), doc.Number("shield"), doc.Integer("level"), doc.Number("xp"), doc.Integer("pending"),
+            doc.Text("pathId") is { Length: > 0 } path ? new ContentId(path) : default,
+            doc.Ids("taken", 1, maximum: ArenaRules.MaxSkillPoints),
+            doc.Ids("manual", 1, slots: true, maximum: SkillRunner.MaxManualSlots),
+            doc.Ids("equipped", 1, maximum: SkillRunner.MaxActives),
+            doc.Ids("loadout", 1, maximum: SkillRunner.MaxActives),
+            enabled ? time : null, enabled ? elapsed : null, enabled ? combat : null);
+    }
 
     [Serializable]
     private class Header
@@ -137,6 +152,9 @@ internal sealed class ArenaJson
         public History[] signatures;
         public string[] recentBosses;
         public float x, z, facingX, facingZ, velocityX, velocityZ, hp, shield, xp;
+        public bool clocks;
+        public float simulatedTime;
+        public double elapsedSeconds, combatSeconds;
         public int level, pending;
         public string pathId;
         public string[] taken, manual, equipped, loadout;
@@ -168,6 +186,10 @@ internal sealed class ArenaJson
             bag = plan.Bag.Select(value => new Card { card = value.ToString() }).ToArray();
             signatures = plan.Signatures.Select(value => new History { signature = value }).ToArray();
             recentBosses = plan.RecentBosses.Select(id => id.Value).ToArray();
+            clocks = build.SimulatedTime.HasValue;
+            simulatedTime = build.SimulatedTime ?? 0;
+            elapsedSeconds = build.ElapsedSeconds ?? 0;
+            combatSeconds = build.CombatSeconds ?? 0;
             x = build.Position.X;
             z = build.Position.Y;
             facingX = build.Facing.X;

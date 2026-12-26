@@ -142,6 +142,7 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
     private readonly BootFlow _boot;
     private readonly RunLaunch _launch;
     private readonly Func<bool> _suspended;
+    private readonly ArenaSaveWriter _arenaWriter;
     private bool _started;
     private bool _heldForSuspension;
 
@@ -217,9 +218,10 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
         ChainLinkViews chainLinks = null,
         PetViews petViews = null,
         ShardbackProbeAdapter shardbackProbe = null,
-        BootFlow boot = null, RunLaunch launch = null, Func<bool> suspended = null)
+        BootFlow boot = null, RunLaunch launch = null, Func<bool> suspended = null, ArenaSaveWriter arenaWriter = null)
     {
         _suspended = suspended;
+        _arenaWriter = arenaWriter;
         _boot = boot;
         _launch = launch;
         _shardbackProbe = shardbackProbe;
@@ -328,14 +330,15 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
         _started = true;
         Config =
 #if UNITY_EDITOR
-            launch.ArenaPractice ? RunConfig.ArenaPractice(launch.CharacterId, launch.Seed, launch.Arena) :
+            launch.ArenaPractice && !launch.Arena.HasValue ? RunConfig.ArenaPractice(launch.CharacterId, launch.Seed) :
 #endif
             new RunConfig(launch.ModeId, launch.CharacterId, launch.Seed,
                 launch.Snapshot?.StageIndex ?? _catalog.Mode(launch.ModeId).StartingStage,
                 launch.IsArena ? SpawnPlan.Empty : _spawnPlan, launch.Snapshot,
                 launch.IsArena ? null : _shardWriter.ArchetypesAlreadyMet, launch.Arena);
-        // Ordinary Arena launch and Resume remain at the AR06 routing boundary.
-        if (!launch.IsArena || launch.ArenaPractice)
+        // No public new-run or rest recovery. A bound combat opening always
+        // uses the same RunConfig, including the sheltered Editor route.
+        if (!launch.IsArena || launch.ArenaPractice || launch.Arena?.Phase == ArenaPhase.Opening)
         {
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             _input.Enable();
@@ -418,10 +421,10 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
             return;
         }
 
-        if (_launch?.ArenaPractice == true)
+        if (_launch?.IsArena == true)
         {
             _heldForSuspension = _suspended?.Invoke() == true;
-            if (_pause.IsPaused || _heldForSuspension)
+            if (_pause.IsPaused || _heldForSuspension || (_session as RunSession)?.OpeningRecorder?.Waiting == true)
             {
                 _skillArc.Clear();
                 return;
@@ -450,7 +453,7 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
         _intents.Clear();
 
         _session.Tick(_snapshot);
-        if (!_session.IsRunning && _launch?.ArenaPractice == true)
+        if (!_session.IsRunning && _launch?.IsArena == true)
         {
             StopPracticeInput();
         }
@@ -560,6 +563,18 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
         ApplyKnockbacks();
         _bindingChains?.Step(_snapshot.Dt);
         _chainLinks?.Tick(_snapshot.Dt);
+
+        // Only here has the controller resolved the final rest move. No
+        // warning, input or simulation can follow until this edge is durable.
+        if ((_session as RunSession)?.OpeningRecorder is { NeedsCapture: true } recorder)
+            _ = CommitBoundary(recorder);
+    }
+
+    private async System.Threading.Tasks.Task CommitBoundary(ArenaRecorder recorder)
+    {
+        var p = _player.Position;
+        if (!await _arenaWriter.CommitBoundary(recorder, new System.Numerics.Vector3(p.x, 0, p.z)))
+            Debug.LogError($"Arena boundary held for recovery. {_arenaWriter.LastError}");
     }
 
     /// <summary>

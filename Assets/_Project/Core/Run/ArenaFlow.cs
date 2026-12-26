@@ -31,9 +31,13 @@ internal sealed class ArenaFlow : IDisposable
     private double _restLeft;
     private double _combatSeconds;
     private bool _begin;
+    private readonly bool _bound;
+    internal bool AtBoundary { get; private set; }
+    internal double ElapsedSeconds => _score.ElapsedSeconds;
+    internal double ExactCombatSeconds => _combatSeconds;
 
     internal ArenaFlow(ContentCatalog catalog, IRandom random, IDomainEvents events, EnemySystem enemies,
-        PlayerCombat combat, LevelTracker progression, int previousBest)
+        PlayerCombat combat, LevelTracker progression, ArenaSnapshot? restore)
     {
         if (enemies.Registry.Capacity < 9)
             throw new ArgumentException("Arena requires room for the opening population.");
@@ -47,8 +51,20 @@ internal sealed class ArenaFlow : IDisposable
         _profile = new ArenaXpProfile(catalog.Mode(ArenaSnapshot.Mode).Xp);
         _xp = new ArenaXpAllocation(catalog);
         enemies.PrepareArena(_composer.Bosses.Solo);
-        _score = new ArenaScore(Plan, previousBest);
-        _composer.TryNext(Plan);
+        if (restore is ArenaSnapshot opening)
+        {
+            _bound = true;
+            _composer.Load(opening.Plan, Plan);
+            if (!_composer.AcceptsKills(opening.Totals.Kills))
+                throw new ArgumentException("Arena kill count disagrees with completed waves.");
+            _score = new ArenaScore(Plan, opening);
+            _combatSeconds = opening.Build.CombatSeconds ?? opening.Totals.Elapsed;
+        }
+        else
+        {
+            _score = new ArenaScore(Plan, 0);
+            _composer.TryNext(Plan);
+        }
     }
 
     internal ArenaWavePlan Plan { get; } = new();
@@ -65,11 +81,12 @@ internal sealed class ArenaFlow : IDisposable
     internal bool Horizon => Phase == ArenaRunPhase.Recovery && Plan.Wave == ArenaComposer.LastWave;
     internal int EnemyId(int ordinal) => _spawns.EnemyId(ordinal);
 
-    private void Admit()
+    internal void Admit(bool restored = false)
     {
         _xp.Allocate(Plan.Arrivals, Plan.Objective, _profile.Budget(Plan.Wave, _progression.IsMaxLevel));
         _enemies.ResetArrivals();
-        _score.Admit();
+        if (!restored)
+            _score.Admit();
         _board.IsResting = false;
         Phase = ArenaRunPhase.Combat;
         Remaining = Plan.Count;
@@ -79,6 +96,7 @@ internal sealed class ArenaFlow : IDisposable
 
     internal void EnterFrame(WorldSnapshot world)
     {
+        AtBoundary = false;
         if (Phase == ArenaRunPhase.Prepared)
             Admit();
         if (Stopped)
@@ -157,6 +175,7 @@ internal sealed class ArenaFlow : IDisposable
                 return;
             _restLeft = boss ? _bossRest.Value : _restDuration.Value;
             Phase = ArenaRunPhase.Rest;
+            AtBoundary = true;
             _events.Publish(new ArenaRestStarted(Plan.Wave, RestRemaining));
             if (!Stopped && world.SpawnPoints?.Count == 12)
             {
@@ -184,7 +203,8 @@ internal sealed class ArenaFlow : IDisposable
                 return;
             _restLeft = 0;
             Admit();
-            if (Stopped)
+            AtBoundary = true;
+            if (Stopped || _bound)
                 return;
         }
 

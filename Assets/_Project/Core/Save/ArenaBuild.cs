@@ -13,7 +13,8 @@ public sealed class ArenaBuild
 {
     public ArenaBuild(Vector2 position, Vector2 facing, Vector2 velocity, float hp, float shield,
         int level, float xp, int pending, ContentId pathId, IReadOnlyList<ContentId> taken,
-        IReadOnlyList<ContentId> manual, IReadOnlyList<ContentId> equipped, IReadOnlyList<ContentId> loadout)
+        IReadOnlyList<ContentId> manual, IReadOnlyList<ContentId> equipped, IReadOnlyList<ContentId> loadout,
+        float? simulatedTime = null, double? elapsedSeconds = null, double? combatSeconds = null)
     {
         if (!float.IsFinite(position.LengthSquared()) || !float.IsFinite(velocity.LengthSquared()) ||
             !(Math.Abs(facing.LengthSquared() - 1f) < 0.001f) || !float.IsFinite(hp) || hp <= 0 ||
@@ -22,6 +23,16 @@ public sealed class ArenaBuild
             pathId.Value != null && level < ArenaRules.PathOpensAtLevel)
             throw new ArgumentException("Invalid Arena pose, vitals or level.");
 
+        // Older v1 fixtures have only the rounded score clock. New captures
+        // preserve the float deadline clock and both double accumulators.
+        if (simulatedTime.HasValue != elapsedSeconds.HasValue || elapsedSeconds.HasValue != combatSeconds.HasValue ||
+            simulatedTime.HasValue && (!float.IsFinite(simulatedTime.Value) || simulatedTime < 0 ||
+                !double.IsFinite(elapsedSeconds.Value) || elapsedSeconds < 0 ||
+                !double.IsFinite(combatSeconds.Value) || combatSeconds < 0 || combatSeconds > elapsedSeconds))
+            throw new ArgumentException("Invalid Arena clocks.");
+        SimulatedTime = simulatedTime;
+        ElapsedSeconds = elapsedSeconds;
+        CombatSeconds = combatSeconds;
         Position = position;
         Facing = facing;
         Velocity = velocity;
@@ -42,6 +53,9 @@ public sealed class ArenaBuild
             throw new ArgumentException("Invalid Arena skill budget or layout.");
     }
 
+    public float? SimulatedTime { get; }
+    public double? ElapsedSeconds { get; }
+    public double? CombatSeconds { get; }
     public Vector2 Position { get; }
     public Vector2 Facing { get; }
     public Vector2 Velocity { get; }
@@ -61,6 +75,7 @@ public sealed class ArenaBuild
         Taken.Take(previous.Taken.Count).SequenceEqual(previous.Taken);
 
     internal bool Matches(ArenaBuild other) =>
+        SimulatedTime == other.SimulatedTime && ElapsedSeconds == other.ElapsedSeconds && CombatSeconds == other.CombatSeconds &&
         Position == other.Position && Facing == other.Facing && Velocity == other.Velocity &&
         Hp == other.Hp && Shield == other.Shield && Level == other.Level && Xp == other.Xp &&
         Pending == other.Pending && PathId == other.PathId && Taken.SequenceEqual(other.Taken) &&

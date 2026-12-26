@@ -360,7 +360,8 @@ public sealed class LevelUpFlow
 
         SkillSpec spec = _tree.Rules.Skill(id);
 
-        if (spec.Kind == SkillKind.Active)
+        // A frozen Arena starter can also be the node just purchased.
+        if (spec.Kind == SkillKind.Active && !_runner.TryIndexOf(id, out _))
         {
             _runner.Add(spec);
         }

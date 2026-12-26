@@ -55,6 +55,8 @@ public sealed class SkillRunner
     private ContentId _volleyId;
     private int _volleyCasts;
 
+    internal ContentId EquippedVolley => _volley?.EveryCount > 0 ? _volleyId : default;
+
     internal void RegisterVolley(ContentId id, Volley volley)
     {
         _volleyId = id;

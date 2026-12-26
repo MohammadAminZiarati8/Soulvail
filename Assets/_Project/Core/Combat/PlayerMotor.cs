@@ -100,6 +100,16 @@ public sealed class PlayerMotor
     /// <summary>Current velocity in metres per second. Always on the ground plane: <c>Y == 0</c>.</summary>
     public Vector3 Velocity => (_glideVelocity ?? _velocity) + _appliedDrift;
 
+    // Only the walk integrator carries into the next input. Glide and mounted
+    // impulses have their own owners and must never turn into walking inertia.
+    internal Vector3 WalkVelocity => _velocity;
+
+    internal void RestoreMotion(Vector2 facing, Vector2 velocity)
+    {
+        _facing = new Vector3(facing.X, 0, facing.Y);
+        _velocity = new Vector3(velocity.X, 0, velocity.Y);
+    }
+
     /// <summary>Adds an external XZ velocity for the next motor tick.</summary>
     public void AddDrift(Vector2 velocityXZ) => _pendingDrift += velocityXZ;
 

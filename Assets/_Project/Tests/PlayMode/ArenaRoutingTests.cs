@@ -94,8 +94,12 @@ public sealed class ArenaRoutingTests
         disk.SaveProfile(bound).GetAwaiter().GetResult();
         game.Profile.Adopt(bound);
         Assert.That(File.Exists(PathFor(LocalJsonSaveStore.ArenaFileName)), Is.False);
-        disk.SaveArena(Attempt(progress, 1)).GetAwaiter().GetResult();
-        disk.SaveArena(Attempt(progress, 2)).GetAwaiter().GetResult();
+        using var hub = new DomainEventHub();
+        var prepared = ArenaRecorder.Prepare(catalog,
+            new ArenaProgress(progress.Lineage, true, progress.Bests), progress.ActiveAttempt,
+            Ranger, new SeededRandom(-606), hub);
+        disk.SaveArena(prepared).GetAwaiter().GetResult();
+        disk.SaveArena(new ArenaScore(prepared).Open(prepared.Build)).GetAwaiter().GetResult();
         var original = File.ReadAllBytes(PathFor(LocalJsonSaveStore.ArenaFileName));
 
         void Unchanged()
@@ -150,7 +154,9 @@ public sealed class ArenaRoutingTests
             Assert.That(config.ArenaRestore, Is.EqualTo(arena));
             Assert.That(config.Restore, Is.Null);
             Assert.That(run.Resolve<IRandom>().Capture(), Is.EqualTo(arena.Plan.Random));
-            Assert.That(run.Resolve<RunSession>().IsRunning || pending.IsSet, Is.False);
+            Assert.IsTrue(run.Resolve<RunSession>().IsRunning);
+            Assert.IsFalse(pending.IsSet);
+            Assert.AreEqual(arena.Stamp, run.Resolve<RunSession>().State.ArenaAttempt);
             yield return SceneManager.LoadSceneAsync(SceneLoader.Menu);
             yield return WaitFor(MenuReady, "leave fixture");
             Assert.That(File.ReadAllBytes(PathFor(LocalJsonSaveStore.RunFileName)), Is.EqualTo(checkpoint));

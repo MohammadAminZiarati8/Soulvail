@@ -2,11 +2,8 @@
 using System;
 using System.Collections;
 using System.IO;
-using System.Linq;
 using NUnit.Framework;
-using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
-using Soulvail.Core.Director;
 using Soulvail.Core.Ports;
 using Soulvail.Core.Run;
 using Soulvail.Core.Save;
@@ -19,11 +16,10 @@ using UnityEngine.UI;
 using VContainer;
 using VContainer.Unity;
 using static Soulvail.Tests.PlayMode.BootSmokeTests;
-using V2 = System.Numerics.Vector2;
 
 namespace Soulvail.Tests.PlayMode.Support;
 
-/// <summary>Disposable v1 boundaries only. No live restore, outcome synthesis or payment code.</summary>
+/// <summary>Sheltered entry and exit around production opening capture and replay.</summary>
 internal sealed class ArenaJourney
 {
     internal readonly AxeMasterCampaignDriver Controls = new();
@@ -72,14 +68,9 @@ internal sealed class ArenaJourney
     internal IEnumerator Start(ContentId hero, int seed, Action observe)
     {
         _before = Profiles.Current;
-        var plan = new ArenaWavePlan();
-        using var hub = new DomainEventHub();
-        Assert.IsTrue(new ArenaComposer(Catalog, new SeededRandom(seed), hub).TryNext(plan));
-        var empty = Array.Empty<ContentId>();
-        var build = new ArenaBuild(new V2(0, -6), V2.UnitY, default, Catalog.Character(hero).MaxHp,
-            0, 1, 0, 0, default, empty, new ContentId[SkillRunner.MaxManualSlots], empty, empty);
-        var prepared = ArenaScore.Prepare(_before.Arena, Guid.NewGuid(), hero, seed, plan.Freeze(), build);
-        Commit(prepared);
+        Assert.IsTrue(Writer.Prepare(hero, seed, Guid.NewGuid()).Result, Writer.LastError?.ToString());
+        CollectionAssert.AreEqual(_checkpoint, Checkpoint());
+        Assert.IsTrue(Saved.Matches(Disk.LoadArena().Result.Value));
         var opening = Saved;
         Assert.AreEqual(ArenaState.Active, Writer.State);
         if (_lastPaid is ArenaSnapshot stale)
@@ -88,8 +79,27 @@ internal sealed class ArenaJourney
             Assert.IsFalse(Writer.Commit(stale).Result);
             Assert.AreEqual(_before.Shards, Profiles.Current.Shards);
         }
+        yield return Enter(opening, observe);
+        Assert.AreEqual((1, 0, 0, 0L, 0f), (State.Level, State.SkillPoints, State.TakenNodeCount,
+            State.ArenaTotals.Kills, State.ArenaBossRecovery));
+        Assert.AreEqual((hero, seed, 1), (State.CharacterId, State.Seed, State.StageIndex));
+    }
+
+    internal IEnumerator Reopen(Action observe)
+    {
+        yield return RestartRoot();
+        yield return WaitFor(MenuReady, "reload Arena opening");
+        Assert.AreEqual(ArenaState.Active, Writer.State);
+        _before = Profiles.Current;
+        _checkpoint = Checkpoint();
+        _campaignSeed = Disk.LoadRun().Result.Value.Seed;
+        yield return Enter(Saved, observe);
+    }
+
+    private IEnumerator Enter(ArenaSnapshot opening, Action observe)
+    {
         Root().Resolve<PendingRun>().ArenaPractice(opening);
-        _boundary = 1;
+        _boundary = opening.Totals.Reached + opening.Totals.Cleared;
         void Observe(Scene scene, LoadSceneMode mode)
         {
             if (scene.name != SceneLoader.Run)
@@ -112,9 +122,7 @@ internal sealed class ArenaJourney
         var live = State.FreezeArenaPlan();
         Assert.AreEqual(opening.Plan.Random, live.Random);
         CollectionAssert.AreEqual(opening.Plan.Arrivals, live.Arrivals);
-        Assert.AreEqual((1, 0, 0, 0L, 0f), (State.Level, State.SkillPoints, State.TakenNodeCount,
-            State.ArenaTotals.Kills, State.ArenaBossRecovery));
-        Assert.AreEqual((hero, seed, 1), (State.CharacterId, State.Seed, State.StageIndex));
+        Assert.AreEqual(opening.Stamp, State.ArenaAttempt);
     }
 
     private void Commit(ArenaSnapshot next)
@@ -124,7 +132,7 @@ internal sealed class ArenaJourney
         Assert.IsTrue(Saved.Matches(Disk.LoadArena().Result.Value));
     }
 
-    // Called after the real ticker. One test-only copy per edge, never in Core.Tick.
+    // The test observes the production writer after the real ticker.
     internal void RecordBoundary()
     {
         if (!Run.IsRunning || State.ArenaWave == 0)
@@ -135,17 +143,9 @@ internal sealed class ArenaJourney
             return;
         Assert.AreEqual(_boundary + 1, edge);
         _boundary = edge;
-        bool rest = State.ArenaPhase == ArenaRunPhase.Rest;
-        var equipped = Enumerable.Range(0, State.OwnedActiveCount).Select(State.SkillIdAt).ToList();
-        if (State.VolleyEvery > 0)
-            equipped.Add(new ContentId("skill.ranger.volley"));
-        var facing = State.PlayerFacing;
-        var build = new ArenaBuild(new V2(State.PlayerPosition.X, State.PlayerPosition.Z),
-            new V2(facing.X, facing.Z), new V2(State.PlayerVelocity.X, State.PlayerVelocity.Z),
-            State.PlayerHp, State.PlayerShield, State.Level, State.Xp, State.SkillPoints,
-            State.PathId, State.TakenNodeIds, State.ManualSkillIds, equipped, Array.Empty<ContentId>());
-        Commit(new ArenaSnapshot(Next(), State.CharacterId, State.Seed, rest ? ArenaPhase.Rest : ArenaPhase.Opening,
-            totals, State.FreezeArenaPlan(), build, State.ArenaRestRemaining));
+        Assert.AreEqual(edge + 1, Saved.Stamp.Revision);
+        Assert.IsTrue(Saved.Matches(Disk.LoadArena().Result.Value));
+        CollectionAssert.AreEqual(_checkpoint, Checkpoint());
         Assert.AreEqual(ArenaState.Active, Writer.State);
         Assert.AreEqual(_before.Shards, Profiles.Current.Shards);
     }

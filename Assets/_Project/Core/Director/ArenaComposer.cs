@@ -17,6 +17,7 @@ public sealed class ArenaComposer
     private readonly ContentId _floor;
     private readonly IRandom _random;
     private readonly IDomainEvents _events;
+    private readonly int[] _requiredBefore = new int[LastWave + 1];
     private ulong _last;
     private ulong _older;
 
@@ -43,8 +44,14 @@ public sealed class ArenaComposer
         // All rotations and reflections share these costs, targets and pressure limits.
         // Validate every fallback even if the first seed never visits that card.
         var probe = new ArenaWavePlan();
+        // Every supported variant at a given depth has the same number
+        // of mandatory bodies. No repeats, splits or optional kills yet.
         for (int wave = 1; wave <= 4; wave++)
+        {
             Validate(wave, ArenaObjective.Normal);
+            _requiredBefore[wave + 1] = _requiredBefore[wave] + probe.Count;
+        }
+        _requiredBefore[6] = _requiredBefore[5] + 1;
         Validate(2, ArenaObjective.Horde);
         Validate(3, ArenaObjective.Ambush);
         Validate(6, ArenaObjective.Normal);
@@ -204,15 +211,25 @@ public sealed class ArenaComposer
     /// <summary>Accept only this block's templates. Never consume a draw or substitute a new recipe on load.</summary>
     public void Restore(ArenaPlan saved, ArenaWavePlan plan)
     {
+        Load(saved, plan);
+        _random.Restore(saved.Random);
+    }
+
+    // Scoped runs already have their five cursors installed by the composition root.
+    internal void Load(ArenaPlan saved, ArenaWavePlan plan)
+    {
         if (plan == null)
             throw new ArgumentNullException(nameof(plan));
-        if (saved == null || saved.Wave > 4 || saved.FloorId != _floor || saved.Terrain != ArenaTerrain.Bare ||
+        if (saved == null || saved.Wave > LastWave || saved.FloorId != _floor || saved.Terrain != ArenaTerrain.Bare ||
             saved.Bag.Count != 0 || saved.RecentBosses.Count != 0 || saved.Signatures.Count != Math.Min(saved.Wave, 2))
             throw new ArgumentException("Not a rules 1 opening.");
         ulong signature = saved.Signatures[^1];
         ulong previous = saved.Wave == 1 ? 0 : saved.Signatures[0];
         if (!Valid(signature, saved.Wave) || saved.Wave > 1 && (!Valid(previous, saved.Wave - 1) ||
-            (signature & 3) == (previous & 3)) || saved.Wave == 2 && (previous & 1) == (signature & 1))
+            saved.Wave <= 4 && (signature & 3) == (previous & 3)) ||
+            saved.Wave == 2 && (previous & 1) == (signature & 1) ||
+            saved.Wave == 4 && CardOf(previous) == ArenaObjective.Ambush &&
+                (signature & 3) == (ulong)Adjacent((int)(previous & 7)))
             throw new ArgumentException("Invalid opening history.");
         var expected = new ArenaWavePlan();
         Resolve(expected, saved.Wave, saved.Objective, (int)(signature & 7), previous, saved.Random);
@@ -231,8 +248,9 @@ public sealed class ArenaComposer
         plan.Signature = _last = signature;
         plan.Streams = saved.Random;
         Draws = 0;
-        _random.Restore(saved.Random);
     }
+
+    internal bool AcceptsKills(long kills) => kills == _requiredBefore[Wave];
 
     private static ArenaSector Adjacent(int orientation) =>
         (ArenaSector)((orientation + (orientation < 4 ? 1 : 3)) & 3);
@@ -242,6 +260,8 @@ public sealed class ArenaComposer
     private static bool Valid(ulong signature, int wave)
     {
         var card = CardOf(signature);
+        if (wave == 5)
+            return signature == (ulong)(5 * 256 + (int)ArenaObjective.Boss * 8);
         return signature >> 8 == (ulong)wave && (card == ArenaObjective.Normal ||
             wave == 2 && card == ArenaObjective.Horde || wave == 3 && card == ArenaObjective.Ambush);
     }

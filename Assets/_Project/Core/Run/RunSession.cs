@@ -315,7 +315,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
     public bool FinishArena(bool confirmed, bool paused)
     {
         if (!confirmed || !IsRunning || State.Arena == null || State.Combat.IsDead ||
-            State.ArenaOutcome != ArenaOutcome.None ||
+            State.ArenaRecorder?.Waiting == true || State.ArenaOutcome != ArenaOutcome.None ||
             !(State.ArenaPhase == ArenaRunPhase.Rest || paused && State.ArenaPhase == ArenaRunPhase.Combat))
             return false;
         // Physics can have reported a cone or charge since the last drain.
@@ -329,6 +329,8 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
 #endif
 
     public bool IsRunning { get; private set; }
+
+    public ArenaRecorder OpeningRecorder => State?.ArenaRecorder;
 
     /// <inheritdoc />
     public RunState State { get; private set; }
@@ -507,6 +509,9 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // validation block so that an ineligible mode throws with nothing announced (ledger row 3,
         // AR §18.1), while a snapshot must not be announced before the run it belongs to is. The
         // gap between the two is exactly the composition the snapshot must not include.
+        if (config.ArenaRestore is ArenaSnapshot saved)
+            ArenaRecorder.Validate(saved, _catalog);
+
         RandomState opening = _random.Capture();
 
         // **GD §13.4's Ordeals, one set per run, unconditionally** (M6-06a rule 5) — the wallet's
@@ -669,7 +674,15 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         PetSystem pets = character.Pet is null ? null
             : new PetSystem(character.Pet, character.Boar, _events, _intents);
         combat.AttachPets(pets);
-        pets?.PlaceBeside(Vector3.Zero, motor.Facing, 0f);
+        if (config.ArenaRestore is ArenaSnapshot source)
+        {
+            var position = source.Build.Position;
+            motor.RestoreMotion(source.Build.Facing, source.Build.Velocity);
+            pets?.PlaceBeside(new Vector3(position.X, 0, position.Y), motor.Facing,
+                source.Build.SimulatedTime ?? source.Totals.Elapsed);
+        }
+        else
+            pets?.PlaceBeside(Vector3.Zero, motor.Facing, 0f);
 
         // The second block is null for every class but the Gravecaller, and **null is a real answer
         // rather than a missing dependency** (rule 5): a ModifyStat aimed at Minions on a class that
@@ -687,7 +700,10 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // once a tick beside State.Time and read by the handler, because IEffectHandler<T>.Apply is
         // handed no clock and widening that signature would change every handler in the game
         // (M3-11a-ii, correction 2).
-        _clock = new SimulatedClock();
+        _clock = new SimulatedClock
+        {
+            Now = config.ArenaRestore?.Build.SimulatedTime ?? config.ArenaRestore?.Totals.Elapsed ?? 0
+        };
         _timed = new TimedEffects(effects);
         var status = new StatusBoard();
         if (combat.Dervish != null)
@@ -995,7 +1011,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             ? null
             : new SanctumShop(mode.Sanctum, essence, combat, veilrot, tree, levelUp, _events, character.Veilrot);
 
-        State = new RunState(
+        var initialState = new RunState(
             config.ModeId,
             config.CharacterId,
             seed,
@@ -1024,6 +1040,58 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             mode.HasSanctum,
             pets);
 
+        // Rehydrate into unpublished owners. A rejected rank, plan or vital
+        // never replaces State, emits a lifecycle event or moves a cursor.
+        if (config.ArenaRestore is ArenaSnapshot checkpointArena)
+        {
+            var build = checkpointArena.Build;
+            initialState.Time = _clock.Now;
+            progression.Restore(build.Level, build.Xp, build.Pending);
+            growth.Restore(progression.Level);
+            tree.SyncLevel(progression.Level);
+            if (build.PathId.Value != null)
+                path.Restore(build.PathId);
+            if (tree.Restore(build.Taken) != 0 || tree.TakenIds.Count + progression.PendingLevelUps != progression.Level - 1)
+                throw new ArgumentException("Invalid Arena rank budget.");
+            // The original available loadout is frozen independently from
+            // ranks. Only equipped base actives go into the live runner.
+            foreach (var id in build.Loadout)
+            {
+                if (!treeSpec.TryLocate(id, out _, out _))
+                    throw new ArgumentException("Foreign Arena loadout.");
+                for (int i = 0; i < build.Equipped.Count; i++)
+                    if (build.Equipped[i] == id)
+                        skills.Add(tree.Rules.Skill(id));
+            }
+            RegisterActives(tree, skills);
+            skills.Restore(build.Manual);
+            var volley = skills.EquippedVolley;
+            if (build.Equipped.Count != skills.Count + (volley.Value == null ? 0 : 1) ||
+                volley.Value != null && build.Equipped[^1] != volley)
+                throw new ArgumentException("Incomplete Arena equipment.");
+            for (int i = 0; i < skills.Count; i++)
+                if (skills.IdAt(i) != build.Equipped[i])
+                    throw new ArgumentException("Inconsistent Arena active order.");
+            for (int i = 0; i < build.Manual.Count; i++)
+                if (skills.SlotAt(i) != build.Manual[i])
+                    throw new ArgumentException("Unregistered Arena slot.");
+            if (build.Hp > combat.Health.MaxHp.Value || build.Shield > combat.Health.ShieldMax)
+                throw new ArgumentException("Arena vitals exceed the restored build.");
+            combat.Health.Restore(build.Hp, build.Shield);
+            initialState.PlayerPosition = new Vector3(build.Position.X, 0, build.Position.Y);
+            combat.Blackboard.PlayerPosition = initialState.PlayerPosition;
+        }
+        if (!mode.UsesStages)
+        {
+            initialState.Arena = new ArenaFlow(_catalog, _random, _events, enemies, combat, progression, config.ArenaRestore);
+            if (config.ArenaRestore is ArenaSnapshot accepted)
+            {
+                if (!_random.Capture().Equals(accepted.Plan.Random))
+                    throw new ArgumentException("The scoped Arena random streams do not match the opening.");
+                initialState.ArenaRecorder = new ArenaRecorder(initialState, _random, accepted);
+            }
+        }
+        State = initialState;
         combat.AttachStatus(State.Status);
         enemies.AttachMotor(motor);
         stormRun.AttachStatus(State.Status);
@@ -1121,17 +1189,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             // walks is the one Restore just filled.
             if (tree is not null)
             {
-                IReadOnlyList<ContentId> taken = tree.TakenIds;
-
-                for (int i = 0; i < taken.Count; i++)
-                {
-                    SkillSpec node = tree.Rules.Skill(taken[i]);
-
-                    if (node.Kind == SkillKind.Active)
-                    {
-                        skills.Add(node);
-                    }
-                }
+                RegisterActives(tree, skills);
             }
 
             // **Below the loop above and above Health.Restore, and the first half of that is an
@@ -1237,17 +1295,15 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
                 pets.Pets[0].MaxHp.ReserveCapacity(slots);
                 pets.Pets[0].ContactDamage.ReserveCapacity(slots);
             }
-            State.Arena = new ArenaFlow(_catalog, _random, _events, enemies, combat, progression,
-                config.PracticeOpening?.Totals.PreviousBest ?? 0);
-            State.ArenaAttempt = config.PracticeOpening?.Stamp;
-            if (config.PracticeOpening is ArenaSnapshot practice &&
-                (!State.FreezeArenaPlan().Matches(practice.Plan) || practice.HeroId != config.CharacterId ||
-                    practice.Seed != seed || practice.Phase != ArenaPhase.Opening || practice.Stamp.Revision != 2))
-                throw new InvalidOperationException("The disposable first opening does not match the live draw.");
             _events.Publish(new RunStarted(config.CharacterId, seed));
             IsRunning = true;
-            _events.Publish(new StageArrived(1, mode.Arenas[0].ArenaId));
+            _events.Publish(new StageArrived(1, mode.Arenas[0].ArenaId, config.ArenaRestore?.Build));
             pets?.AnnounceSpawn();
+            if (config.ArenaRestore.HasValue)
+            {
+                State.EnemiesLeft = State.Arena.Plan.Count;
+                State.Arena.Admit(restored: true);
+            }
             return;
         }
 
@@ -1345,6 +1401,16 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         pets?.AnnounceSpawn();
     }
 
+    private static void RegisterActives(SkillTree tree, SkillRunner skills)
+    {
+        for (int i = 0; i < tree.TakenIds.Count; i++)
+        {
+            SkillSpec node = tree.Rules.Skill(tree.TakenIds[i]);
+            if (node.Kind == SkillKind.Active && !skills.TryIndexOf(node.Id, out _))
+                skills.Add(node);
+        }
+    }
+
     /// <inheritdoc />
     public void Tick(WorldSnapshot snapshot)
     {
@@ -1358,7 +1424,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // this runs 60 times a second against one instance the builder owns for the whole run, so
         // a null could only ever be the first tick after a mis-wired scope — a failure that
         // arrives immediately and unmissably either way.
-        if (State.Arena != null && (State.Arena.Stopped || !(snapshot.Dt > 0) || !float.IsFinite(snapshot.Dt)))
+        if (State.Arena != null && (State.Arena.Stopped || State.ArenaRecorder?.Waiting == true || !(snapshot.Dt > 0) || !float.IsFinite(snapshot.Dt)))
             return;
         State.Time += snapshot.Dt;
 

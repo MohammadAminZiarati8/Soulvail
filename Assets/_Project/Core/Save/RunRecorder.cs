@@ -132,6 +132,7 @@ public sealed class RunRecorder
         // Not guarded here. RunSnapshot's constructor refuses a stage below 1 with the message that
         // explains why stages are numbered from 1, and a second copy of that rule here would be the
         // first place the two could disagree (AR §18.3).
+        var build = new BuildCapture(state);
         var snapshot = new RunSnapshot(
             RunSnapshot.CurrentVersion,
             state.ModeId,
@@ -143,8 +144,8 @@ public sealed class RunRecorder
             // Absolute, not fractions. `RunState` reports the shield as `PlayerShieldFraction` for
             // the HUD, and a fraction cannot be restored without the maximum that produced it —
             // which M3's tree moves. The narrow read beside `PlayerHp` is what rule 4 added.
-            state.PlayerHp,
-            state.PlayerShield,
+            build.PlayerHp,
+            build.PlayerShield,
 
             // Two clocks, neither derived from the other: simulated seconds the run has lasted, and
             // the wall-clock instant it was written at.
@@ -156,9 +157,9 @@ public sealed class RunRecorder
             // downstream of the tick's XP drain (AR §18.1, M3-01a), so the level a stage's *last*
             // kill earned is in the file that describes the next stage — not the one the player
             // had a frame ago.
-            state.Level,
-            state.Xp,
-            state.PendingLevelUps,
+            build.Level,
+            build.Xp,
+            build.PendingLevelUps,
 
             // **The tree's own view, in take order** (M3-03 rule 9). A read off `RunState` rather
             // than the tree itself, because the handle is internal and a recorder has no business
@@ -168,7 +169,7 @@ public sealed class RunRecorder
             // `RunSnapshot`'s constructor copies it, which is what the allocation note above is
             // about: the copy of an empty list is the shared zero-length array and costs nothing,
             // and the first run to take a node is the first boundary write to ask for heap.
-            state.TakenNodeIds,
+            build.TakenNodeIds,
 
             // **CC §6.2's four thumb positions, taken at the boundary like every other field**
             // (M3-07b rule 8). A read off `RunState` rather than the runner, for the reason the
@@ -178,7 +179,7 @@ public sealed class RunRecorder
             // and a run with no Manual skills still costs nothing because four empties are shared.
             // A run with no tree has no actives and therefore four empty slots, which is what a
             // snapshot of an M3-era run without content correctly says.
-            state.ManualSkillIds,
+            build.ManualSkillIds,
 
             // **Four real values and three real lists, and no placeholder left** (M6-01b rule 7;
             // M6-04 took the meter, M6-02b the two counters and the banishes, M6-05a the Pacts,

@@ -42,8 +42,8 @@ public sealed class PendingRun
 #if UNITY_EDITOR
     public RunLaunch ArenaPractice(ArenaSnapshot opening)
     {
-        if (opening.Phase != ArenaPhase.Opening || opening.Stamp.Revision != 2 || opening.Totals.Reached != 1)
-            throw new ArgumentException("Only a new disposable first opening can enter practice.");
+        if (opening.Phase != ArenaPhase.Opening)
+            throw new ArgumentException("Practice requires a combat opening.");
         return Reserve(new RunLaunch(opening, practice: true));
     }
 
@@ -65,6 +65,19 @@ public sealed class PendingRun
         _lineage = _profiles?.Current.Arena.Lineage ?? Guid.Empty;
         _campaignRevision = _saved?.Revision ?? 0;
         Validate(launch);
+        if (launch.Arena is ArenaSnapshot { Phase: ArenaPhase.Opening } opening)
+        {
+            try
+            {
+                RunInstaller.ValidateOpening(_catalog, opening);
+            }
+            catch (Exception error) when (error is ArgumentException or InvalidOperationException or
+                System.Collections.Generic.KeyNotFoundException or OverflowException)
+            {
+                _arena.Apply(SaveRead<ArenaSnapshot>.Failed(SaveStatus.Invalid, error.Message));
+                throw new InvalidOperationException("The saved Arena opening requires recovery.", error);
+            }
+        }
         return Request = launch;
     }
 
@@ -88,7 +101,7 @@ public sealed class PendingRun
             if (!_profiles.ArenaUnlocked || _profiles.IsDirty ||
                 !RunLaunch.CanUseArena(_catalog, profile, _arena) ||
                 _arena.IsPresent != launch.Arena.HasValue ||
-                _arena.IsPresent && !_arena.Value.Equals(launch.Arena.Value))
+                _arena.IsPresent && !_arena.Value.Matches(launch.Arena.Value))
                 throw new InvalidOperationException("Arena launch conflicts with the acknowledged attempt.");
         }
         else if (_saved.Blocked || !launch.Direct && _saved.Revision != _campaignRevision ||

@@ -182,6 +182,13 @@ namespace Soulvail.Game.Views
             }
         }
 
+        internal void RestoreOpening(Core.Save.ArenaBuild build, float floorY)
+        {
+            Teleport(new Vector3(build.Position.X, floorY, build.Position.Y));
+            transform.rotation = Quaternion.LookRotation(new Vector3(build.Facing.X, 0, build.Facing.Y));
+            _velocity = new Vector3(build.Velocity.X, 0, build.Velocity.Y);
+        }
+
         /// <summary>
         /// Puts the body down at <paramref name="position"/>, with no travel in between.
         /// </summary>

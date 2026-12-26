@@ -46,10 +46,13 @@ public readonly struct StageArrived
     /// <summary>Which arena it is fought in, or <c>default</c> while the roster is empty.</summary>
     public readonly ContentId ArenaId;
 
-    public StageArrived(int stage, ContentId arenaId)
+    public readonly Save.ArenaBuild Opening;
+
+    public StageArrived(int stage, ContentId arenaId, Save.ArenaBuild opening = null)
     {
         Stage = stage;
         ArenaId = arenaId;
+        Opening = opening;
     }
 }
 

@@ -96,6 +96,71 @@ public sealed class ArenaSettlementTests
         return BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(file))).Replace("-", "");
     }
 
+    [Test]
+    public void RealOpeningSurvivesFreshStoreAndProfileSelection()
+    {
+        Assert.AreEqual(Beastmaster, Owner.SelectedCharacterId);
+        Assert.IsTrue(_writer.Prepare(Ranger, int.MinValue, Guid.NewGuid()).Result);
+        var original = _saved.Value;
+        var bytes = Hash(Arena);
+        var bound = Hash(Profile);
+        Assert.AreEqual((Ranger, 2L, 500), (original.HeroId, original.Stamp.Revision, Owner.Shards));
+        for (int i = 0; i < 3; i++)
+        {
+            Restart();
+            var pending = new PendingRun(_catalog, _profiles, _campaign, _saved);
+            pending.Resume(original);
+            Assert.AreEqual(Ranger, pending.CharacterId);
+            Assert.IsTrue(_saved.Value.Matches(original));
+            Assert.IsFalse(_writer.Commit(original).Result);
+            Assert.IsFalse(_writer.Prepare(Beastmaster, 1, Guid.NewGuid()).Result);
+            Assert.AreEqual((bytes, bound), (Hash(Arena), Hash(Profile)));
+        }
+    }
+
+    [Test]
+    public void OriginalV1WithoutExactClocksLoadsWithoutRewriting()
+    {
+        Assert.IsTrue(_writer.Prepare(Ranger, 17, Guid.NewGuid()).Result);
+        string source = File.ReadAllText(Arena);
+        string legacy = Regex.Replace(source, "\"clocks\":true,.*?\"combatSeconds\":[^,]+,", "");
+        Assert.AreNotEqual(source, legacy);
+        File.WriteAllText(Arena, legacy);
+        Restart();
+        var pending = new PendingRun(_catalog, _profiles, _campaign, _saved);
+        pending.Resume(_saved.Value);
+        Assert.IsNull(pending.Arena.Value.Build.SimulatedTime);
+        Assert.AreEqual(legacy, File.ReadAllText(Arena));
+    }
+
+    [TestCase("hp", "9999")]
+    [TestCase("x", "24")]
+    [TestCase("combatSeconds", "5")]
+    [TestCase("elapsedSeconds", "40")]
+    [TestCase("simulatedTime", "-5")]
+    [TestCase("price", "8")]
+    [TestCase("role", "\"Support\"")]
+    [TestCase("objective", "\"Elite\"")]
+    public void CorruptOpeningBlocksOnlyArenaAndPreservesSource(string field, string replacement)
+    {
+        Assert.IsTrue(_writer.Prepare(Ranger, 9, Guid.NewGuid()).Result);
+        var source = File.ReadAllText(Arena);
+        var pattern = new Regex("\"" + field + "\":[^,}]+");
+        var changed = pattern.Replace(source, "\"" + field + "\":" + replacement, 1);
+        Assert.AreNotEqual(source, changed);
+        File.WriteAllText(Arena, changed);
+        var profile = Hash(Profile);
+        Restart();
+        var pending = new PendingRun(_catalog, _profiles, _campaign, _saved);
+        if (_saved.IsPresent)
+            Assert.Throws<InvalidOperationException>(() => pending.Resume(_saved.Value));
+        Assert.AreEqual(SaveStatus.Invalid, _saved.Status);
+        Assert.IsFalse(pending.IsSet);
+        Assert.IsFalse(_writer.Prepare(Ranger, 17, Guid.NewGuid()).Result);
+        pending.Resume(_campaign.Value);
+        Assert.AreEqual((changed, profile), (File.ReadAllText(Arena), Hash(Profile)));
+    }
+
     private ArenaSnapshot Prepare(int seed = 708)
     {
         var first = ArenaDiskTests.Snapshot(1);

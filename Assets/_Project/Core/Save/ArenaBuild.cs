@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
+using Soulvail.Core.Effects;
 
 namespace Soulvail.Core.Save;
 
@@ -83,9 +84,21 @@ public sealed class ArenaBuild
             if (!catalog.TryGetSkill(id, out _) || !inTree && !inPath)
                 throw new ArgumentException($"Unknown Arena rank '{id}'.");
         }
-        foreach (ContentId id in Loadout.Concat(Equipped))
+        foreach (ContentId id in Loadout)
             if (!catalog.TryGetSkill(id, out SkillSpec skill) || skill.Kind != SkillKind.Active)
                 throw new ArgumentException($"Unknown Arena active '{id}'.");
+        foreach (ContentId id in Equipped)
+        {
+            if (!catalog.TryGetSkill(id, out var skill))
+                throw new ArgumentException($"Unknown Arena active '{id}'.");
+            // RunSession registers the purchased Volley passive as a castable slot.
+            // It can be equipped in the tree, never supplied by a starting loadout.
+            if (skill.Kind == SkillKind.Active || hero.Volley != null && Taken.Contains(id) &&
+                tree != null && tree.TryLocate(id, out _, out _) && skill.Kind == SkillKind.Passive &&
+                skill.Effects.Any(effect => effect is ModifyStat { Target: StatTarget.Player, Stat: PlayerStat.VolleyEvery }))
+                continue;
+            throw new ArgumentException($"Invalid Arena equipped skill '{id}'.");
+        }
     }
 
     private static IReadOnlyList<ContentId> Ids(IReadOnlyList<ContentId> values, int limit, bool slots = false)

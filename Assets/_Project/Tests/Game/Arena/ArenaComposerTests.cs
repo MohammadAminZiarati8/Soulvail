@@ -39,6 +39,9 @@ public sealed class ArenaComposerTests
         });
         var plan = new ArenaWavePlan();
         var copy = new ArenaWavePlan();
+        var profile = new ArenaXpProfile(_catalog.Mode(ArenaSnapshot.Mode).Xp);
+        var allocation = new ArenaXpAllocation(_catalog);
+        var repeat = new ArenaXpAllocation(_catalog);
         for (int seed = 0; seed < 1000; seed++)
         {
             var random = new SeededRandom(seed);
@@ -52,6 +55,17 @@ public sealed class ArenaComposerTests
             {
                 Assert.IsTrue(composer.TryNext(plan));
                 Assert.IsTrue(restored.TryNext(copy));
+                int budget = profile.Budget(wave, false);
+                allocation.Allocate(plan.Arrivals, plan.Objective, budget);
+                repeat.Allocate(copy.Arrivals, copy.Objective, budget);
+                int sum = 0;
+                for (int slot = 1; slot <= plan.Count; slot++)
+                {
+                    int share = allocation.Share(slot);
+                    Assert.AreEqual(share, repeat.Share(slot));
+                    sum += share;
+                }
+                Assert.AreEqual(budget, sum);
                 Assert.AreEqual(composer.Draws, restored.Draws);
                 Assert.That(composer.Draws, Is.InRange(1, wave is 2 or 3 ? 9 : 8));
                 for (int i = 0; i < composer.Draws; i++)

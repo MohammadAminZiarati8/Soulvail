@@ -1210,17 +1210,17 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             _director = null;
             _flow = null;
             _canEarnArena = false;
-            // Growth appends one modifier per level. Reserve those bounded lists
-            // before the first kill, alongside the opening enemy pool.
-            int levels = mode.Xp.MaxLevel;
-            combat.Health.MaxHp.ReserveCapacity(levels);
-            combat.Weapon.Damage.ReserveCapacity(levels);
+            // Growth and purchased ranks can contribute to the same stat. Leave
+            // room for both before a late kill crosses several levels in one tick.
+            int slots = mode.Xp.MaxLevel + ArenaRules.MaxSkillPoints;
+            combat.Health.MaxHp.ReserveCapacity(slots);
+            combat.Weapon.Damage.ReserveCapacity(slots);
             if (pets != null)
             {
-                pets.Pets[0].MaxHp.ReserveCapacity(levels);
-                pets.Pets[0].ContactDamage.ReserveCapacity(levels);
+                pets.Pets[0].MaxHp.ReserveCapacity(slots);
+                pets.Pets[0].ContactDamage.ReserveCapacity(slots);
             }
-            State.Arena = new ArenaFlow(_catalog, _random, _events, enemies, combat.Blackboard);
+            State.Arena = new ArenaFlow(_catalog, _random, _events, enemies, combat.Blackboard, progression);
             _events.Publish(new RunStarted(config.CharacterId, seed));
             IsRunning = true;
             _events.Publish(new StageArrived(1, mode.Arenas[0].ArenaId));

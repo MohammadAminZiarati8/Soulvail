@@ -5,6 +5,7 @@ using Soulvail.Core.Content;
 using Soulvail.Core.Director;
 using Soulvail.Core.Events;
 using Soulvail.Core.Ports;
+using Soulvail.Core.Progression;
 using Soulvail.Core.Save;
 
 namespace Soulvail.Core.Run;
@@ -19,6 +20,9 @@ internal sealed class ArenaFlow : IDisposable
     private readonly EnemySystem _enemies;
     private readonly IDomainEvents _events;
     private readonly ArenaScore _score;
+    private readonly ArenaXpProfile _profile;
+    private readonly ArenaXpAllocation _xp;
+    private readonly LevelTracker _progression;
     private readonly CombatBlackboard _board;
     private readonly Stat _restDuration = new(ArenaRules.OrdinaryRestSeconds);
     private double _restLeft;
@@ -26,7 +30,7 @@ internal sealed class ArenaFlow : IDisposable
     private bool _begin;
 
     internal ArenaFlow(ContentCatalog catalog, IRandom random, IDomainEvents events, EnemySystem enemies,
-        CombatBlackboard board)
+        CombatBlackboard board, LevelTracker progression)
     {
         if (enemies.Registry.Capacity < 8)
             throw new ArgumentException("Arena requires room for the opening population.");
@@ -35,6 +39,9 @@ internal sealed class ArenaFlow : IDisposable
         _events = events;
         _enemies = enemies;
         _board = board;
+        _progression = progression;
+        _profile = new ArenaXpProfile(catalog.Mode(ArenaSnapshot.Mode).Xp);
+        _xp = new ArenaXpAllocation(catalog);
         enemies.PrepareArena();
         _score = new ArenaScore(Plan);
         _composer.TryNext(Plan);
@@ -54,6 +61,7 @@ internal sealed class ArenaFlow : IDisposable
 
     private void Admit()
     {
+        _xp.Allocate(Plan.Arrivals, Plan.Objective, _profile.Budget(Plan.Wave, _progression.IsMaxLevel));
         _enemies.ResetArrivals();
         _score.Admit();
         _board.IsResting = false;
@@ -102,10 +110,12 @@ internal sealed class ArenaFlow : IDisposable
         foreach (ref readonly var death in deaths)
         {
             if (death.Id == 0 || death.Id != EnemyId(death.Ordinal) || death.IsSummon ||
-                death.Source is DamageOwner.Cleanup or DamageOwner.Enemy ||
+                death.Source is not (DamageOwner.Friendly or DamageOwner.Pet) ||
                 !_score.Kill(Plan.Wave, death.Ordinal))
                 continue;
             int children = _spawns.ReserveBrood(death);
+            _xp.BindChildren(death.Ordinal, children);
+            _enemies.BankArenaKill(_xp.Share(death.Ordinal));
             _score.RequireChildren(children);
             Remaining += children - 1;
         }
@@ -190,6 +200,8 @@ internal sealed class ArenaFlow : IDisposable
     public void Dispose()
     {
         Phase = ArenaRunPhase.Stopped;
+        _enemies.DrainXp();
+        _enemies.DrainKills();
         _restLeft = 0;
         _spawns.Dispose();
     }

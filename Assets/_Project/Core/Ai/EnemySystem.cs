@@ -236,6 +236,15 @@ public sealed class EnemySystem
 
     internal void ResetArrivals() => Array.Clear(_remainingHp, 0, _remainingHp.Length);
 
+    internal void BankArenaKill(int share)
+    {
+        PendingXp += share;
+        PendingKills++;
+    }
+
+    internal bool AllowsKillEffect(int id) => _remainingHp == null ||
+        Registry.TryGet(id, out var agent) && agent.ArenaOrdinal > 0 && !agent.IsSummon;
+
     internal double DrainFriendlyDamage()
     {
         double damage = _friendlyDamage;
@@ -1208,16 +1217,10 @@ public sealed class EnemySystem
                 Tornadoes.Collapse(enemyId, now);
             }
 
-            // Every death pays, whoever caused it (M3-01a rule 3). This is the one door a death
-            // comes through (AR §18.2), so a Bloater that lit its own fuse, a Charge, a cone and
-            // M5-04's Wights all bank the same way without anybody having to ask who swung. A rule
-            // about *who* killed it would need a second mechanism the day minions exist, and GD §15
-            // says only that experience is granted on kill.
-            //
-            // Summons pay nothing. Campaign bosses bank a grant to be priced by progression.
-            bool eligible = _remainingHp == null || agent.ArenaOrdinal > 0 && !agent.IsSummon &&
-                source is DamageOwner.Friendly or DamageOwner.Pet;
-            if (eligible && agent.PaysXp)
+            // Stage modes credit deaths regardless of source. Summons give no XP.
+            // Campaign bosses bank a grant to be priced by progression.
+            // ArenaFlow banks both counters only after matching the death to a live appointment.
+            if (_remainingHp == null && agent.PaysXp)
             {
                 if (agent.XpShares.Count != 0)
                 {
@@ -1233,10 +1236,7 @@ public sealed class EnemySystem
                 }
             }
 
-            // On the same line and through the same door, so that "every death pays" is one rule
-            // with two currencies rather than two rules that can drift apart. Anything that ever
-            // becomes true of a kill is banked here.
-            if (eligible)
+            if (_remainingHp == null)
                 PendingKills++;
 
             // The third thing banked on that line, and the first that is not a number (M5-04b rule
@@ -1244,8 +1244,7 @@ public sealed class EnemySystem
             // can say where — so the death itself is written down and drained the same way, by a
             // pull from the tick rather than by core subscribing to its own event.
             //
-            // Above the publish, like the two counters and like Spawn's register-then-announce: by
-            // the time anything handles EnemyDied, everything this death is worth has been banked.
+            // Bank the fact before publishing. Arena resolves its entitlement in the death drain.
             Bank(agent, source);
 
             // Capture before clearing perception. A fuse may predate the current Challenge.

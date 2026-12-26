@@ -46,7 +46,8 @@ public sealed class AxeHitResolver
         DamageResult result = enemies.ApplyHeroDamage(enemyId, damage, now, player);
         if (result.Killed)
         {
-            _onAxeKill?.Invoke(now);
+            if (enemies.AllowsKillEffect(enemyId))
+                _onAxeKill?.Invoke(now);
         }
         else if (result.Applied > 0f)
         {

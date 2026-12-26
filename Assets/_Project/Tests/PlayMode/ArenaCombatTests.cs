@@ -9,6 +9,7 @@ using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
 using Soulvail.Core.Events;
 using Soulvail.Core.Ports;
+using Soulvail.Core.Progression;
 using Soulvail.Core.Run;
 using Soulvail.Core.Save;
 using Soulvail.Game.Adapters;
@@ -41,6 +42,7 @@ public sealed class ArenaCombatTests
     private readonly System.Collections.Generic.Dictionary<int, Vector3> _marks = new();
     private int _floors, _starts, _clears, _spawns, _kills, _legacy, _ends, _peak, _warnings;
     private double _damage;
+    private float _earned, _previous;
     private RunState State => _session.State;
 
     [UnitySetUp]
@@ -74,6 +76,7 @@ public sealed class ArenaCombatTests
         root.Resolve<SavedRun>().Set(stage);
         _floors = _starts = _clears = _spawns = _kills = _legacy = _ends = _peak = _warnings = 0;
         _damage = 0;
+        _earned = _previous = 0;
         _marks.Clear();
         root.Resolve<PendingRun>().ArenaPractice(hero, 9);
         SceneManager.sceneLoaded += Observe;
@@ -90,6 +93,7 @@ public sealed class ArenaCombatTests
         Assert.AreEqual(ArenaSnapshot.Mode, State.ModeId);
         Assert.AreEqual(hero, State.CharacterId);
         Assert.IsTrue(_scope.Resolve<InputAdapter>().IsEnabled);
+        Assert.AreEqual((1, 0f, 0, 0), (State.Level, State.Xp, State.SkillPoints, State.TakenNodeCount));
     }
 
     private void Observe(Scene scene, LoadSceneMode mode)
@@ -117,6 +121,7 @@ public sealed class ArenaCombatTests
         hub.Subscribe<EnemySpawned>(_ => _spawns++);
         hub.Subscribe<EnemyDied>(_ => _kills++);
         hub.Subscribe<EnemyDamaged>(e => _damage += e.Amount);
+        hub.Subscribe<XpChanged>(e => _earned += e.Gained);
         hub.Subscribe<ArenaRestStarted>(e => Debug.Log($"AR13 {State.CharacterId} rest={e.PreviewWave} " +
             $"seconds={e.Seconds} elapsed={State.ArenaTotals.Elapsed:F3} combat={State.ArenaCombatSeconds:F3} " +
             $"HP={State.PlayerHp:F1} flow={State.FlowPoints}/{State.TranceRemaining} volley={State.VolleyShotsTowardNext}"));
@@ -183,6 +188,22 @@ public sealed class ArenaCombatTests
         var reader = new AxeMasterCampaignDriver();
         var enemies = reader.Read<RunState, EnemySystem>(State, "Enemies", true);
         var combat = reader.Read<RunState, PlayerCombat>(State, "Combat", true);
+        float hpBase = State.PlayerMaxHp;
+        float damageBase = combat.Weapon.Damage.Base;
+        hub.Subscribe<ArenaWaveCleared>(e =>
+        {
+            int levels = State.Level - 1;
+            Debug.Log($"AR14 opening {hero} w={e.Wave} xp={_earned - _previous}/{_earned} " +
+                $"level={State.Level} carry={State.Xp:R} bank={State.SkillPoints} spent={State.TakenNodeCount} " +
+                $"hp={State.PlayerHp:F3}/{State.PlayerMaxHp:F3} weapon={damageBase}/{combat.Weapon.Damage.Value:F4} " +
+                $"elapsed={State.ArenaTotals.Elapsed:F3} combat={State.ArenaCombatSeconds:F3} path={State.IsPathChoiceOpen}");
+            Assert.AreEqual(new[] { 81, 130, 313, 475 }[e.Wave - 1], _earned - _previous);
+            Assert.AreEqual(new[] { 3, 5, 8, 11 }[e.Wave - 1], State.Level);
+            Assert.AreEqual(e.Wave == 4, State.IsPathChoiceOpen);
+            Assert.AreEqual(levels, State.SkillPoints + State.TakenNodeCount);
+            Assert.AreEqual(hpBase * (1 + levels * .03f), State.PlayerMaxHp, .001f);
+            _previous = _earned;
+        });
         int attacks = 0, arrows = 0, bites = 0, outbound = 0, back = 0, flow = 0, manual = 0, tells = 0;
         float hurt = 0, assist = 0;
         hub.Subscribe<EnemyTelegraph>(_ => tells++);
@@ -214,6 +235,7 @@ public sealed class ArenaCombatTests
 
         bool fight = false, change = false, mixed = false, sampled = false;
         bool admitted = false;
+        bool progression = false;
         int rests = 0;
         int retirements = 0;
         hub.Subscribe<ArenaWorldRetired>(_ => retirements++);
@@ -231,6 +253,13 @@ public sealed class ArenaCombatTests
             Assert.AreEqual(1, pool.Count);
             var active = ObserveEnemies(enemies, combat.Targeter.CurrentTargetId);
             _peak = Math.Max(_peak, active.count);
+            if (State.ArenaPhase == ArenaRunPhase.Rest)
+                Assert.AreEqual(_previous, _earned);
+            if (!progression && State.Level >= 5 && active.count > 1)
+            {
+                BondG5Tests.Capture(reader.InScene<SkillArc>(), hero + "-opening", State, true);
+                progression = true;
+            }
             if (!sampled && State.Time >= 6)
             {
                 Debug.Log($"AR13 {hero} normal t={State.Time:F3} living={active.count} pos={player.Position} " +
@@ -314,6 +343,8 @@ public sealed class ArenaCombatTests
             $"damage={t.Damage:F4} hurt={hurt:F2} healAssist={assist:F2} attacks={attacks} arrows={arrows} " +
             $"axe={outbound}/{back} bites={bites} flow={flow} manual={manual} tells={tells}");
         Assert.IsTrue(admitted);
+        Assert.IsTrue(progression);
+        Assert.AreEqual((999f, 11, default(ContentId)), (_earned, State.Level, State.PathId));
         Assert.AreEqual((3, 4), (rests, retirements));
         Assert.AreEqual(7.5f, t.Elapsed - State.ArenaCombatSeconds, .001f);
         Assert.AreEqual((1, 4, 4, 28, 28, 1, 0), (_floors, _starts, _clears, _spawns, _kills, _ends, _legacy));
@@ -330,6 +361,146 @@ public sealed class ArenaCombatTests
         if (hero == "dervish")
             Assert.Greater(flow, 0);
         Assert.IsFalse(_scope.Resolve<InputAdapter>().IsEnabled);
+        Assert.AreEqual(profile, Bytes(LocalJsonSaveStore.ProfileFileName));
+        Assert.AreEqual(stage, Bytes(LocalJsonSaveStore.RunFileName));
+        Assert.IsFalse(File.Exists(Path.Combine(Application.persistentDataPath, LocalJsonSaveStore.ArenaFileName)));
+    }
+
+    private static readonly string[] Paths =
+    {
+        "ranger.marksman", "ranger.skirmisher", "ranger.echo-archer",
+        "packleader", "axe-master", "soul-bond", "bladedancer"
+    };
+
+    [UnityTest, Timeout(120000)]
+    public IEnumerator ControlledPath([ValueSource(nameof(Paths))] string name)
+    {
+        var catalogId = new ContentId("path." + name);
+        string hero = name.StartsWith("ranger.", StringComparison.Ordinal) ? "ranger" :
+            name == "bladedancer" ? "dervish" : "beastmaster";
+        yield return Launch(hero);
+        Time.captureDeltaTime = .05f;
+        var driver = new AxeMasterCampaignDriver();
+        driver.AttachToRun(_session);
+        var stage = Bytes(LocalJsonSaveStore.RunFileName);
+        var profile = Bytes(LocalJsonSaveStore.ProfileFileName);
+        var catalog = Root().Resolve<ContentCatalog>();
+        var path = catalog.Path(catalogId);
+        Assert.IsTrue(catalog.TryGetTreeFor(State.CharacterId, out var tree));
+        int index = State.Character.PathIds.ToList().IndexOf(catalogId);
+        var tracker = driver.Read<RunState, LevelTracker>(State, "Progression", true);
+        var enemies = driver.Enemies;
+        var combat = driver.Combat;
+        var panel = driver.InScene<TreeViewPresenter>();
+        var cards = driver.Read<TreeViewPresenter, PathCardsView>(panel, "_pathCards");
+        var bar = driver.InScene<XpBarView>();
+        int choices = 0, levels = 0;
+        var hub = _scope.Resolve<DomainEventHub>();
+        hub.Subscribe<PathChosen>(_ => choices++);
+        hub.Subscribe<LeveledUp>(_ => levels++);
+
+        // The real fourth clear stops practice. Offset the first opening by 918 XP so
+        // the five appointed kills cross the same gate with a real rest still ahead.
+        tracker.Grant(918);
+        yield return null;
+        yield return WaitFor(() => State.Level == 10 && State.ArenaReleased == 5, "level ten and five appointments");
+        driver.OpenTree();
+        driver.Click(cards.Card(index), "preview locked path");
+        yield return null;
+        Assert.IsFalse(cards.ChooseEnabled);
+        Assert.IsFalse(State.IsPathChoiceOpen);
+        Assert.AreEqual(9, State.SkillPoints);
+        BondG5Tests.CapturePanel(panel, name + "-locked", State, true);
+        driver.CloseTree();
+        driver.Resume();
+        FinishBodies(enemies, combat);
+        yield return WaitFor(() => State.ArenaPhase == ArenaRunPhase.Rest, "path gate on last death");
+        Assert.AreEqual((11, 10, true, 999f), (State.Level, State.SkillPoints, State.IsPathChoiceOpen, _earned));
+        var frozen = (State.Time, State.ArenaRestRemaining, State.PlayerHp, State.MovementSkillCooldownFraction);
+        driver.OpenTree();
+        driver.Click(cards.Card(index), "preview eligible path");
+        yield return null;
+        Assert.IsTrue(cards.ChooseEnabled);
+        BondG5Tests.CapturePanel(panel, name + "-choice", State, true);
+        driver.Click(driver.Read<PathCardsView, UnityEngine.UI.Button>(cards, "_choose"), "choose path");
+        Assert.AreEqual((catalogId, 10, 0, 1), (State.PathId, State.SkillPoints, State.TakenNodeCount, choices));
+        driver.Learn(path.Skills[0].Ranks, 1);
+        Assert.AreEqual((9, 1), (State.SkillPoints, State.TakenNodeCount));
+        yield return null;
+        Assert.AreEqual(frozen, (State.Time, State.ArenaRestRemaining, State.PlayerHp, State.MovementSkillCooldownFraction));
+        driver.CloseTree();
+        driver.Resume();
+        yield return WaitFor(() => State.ArenaWave == 2, "carry selection and rank");
+        Assert.AreEqual((catalogId, 9, 1, 999f), (State.PathId, State.SkillPoints, State.TakenNodeCount, _earned));
+
+        tracker.Grant(8939 - 999);
+        yield return null;
+        yield return null;
+        Assert.AreEqual((30, 28, 29, true, 1f), (State.Level, State.SkillPoints, levels, bar.ShowsMax, bar.Fraction));
+        driver.OpenTree();
+        foreach (var branch in tree.Branches)
+            driver.Learn(branch, branch.TierCount);
+        var first = path.Skills[0].Ranks;
+        var detail = driver.Read<TreeViewPresenter, TreeDetailCard>(panel, "_card");
+        driver.Click(driver.Read<TreeNodeButton, UnityEngine.UI.Button>(driver.TreeRow(first.Tier(1)[0]), "_button"),
+            "inspect first skill again");
+        for (int rank = 2; rank <= first.TierCount; rank++)
+            driver.Click(driver.Read<TreeDetailCard, UnityEngine.UI.Button>(detail, "_learn"), "upgrade first skill");
+        foreach (var skill in path.Skills.Skip(1))
+            driver.Learn(skill.Ranks, skill.Ranks.TierCount);
+        Assert.AreEqual((0, 29), (State.SkillPoints, State.TakenNodeCount));
+        yield return null;
+        BondG5Tests.CapturePanel(panel, name + "-ranks", State, true);
+        driver.CloseTree();
+        driver.OpenSkills();
+        var active = Enumerable.Range(0, State.OwnedActiveCount).Select(State.SkillIdAt).ToArray();
+        var manual = active.First(id => path.TryLocate(id, out _, out _));
+        driver.SkillToggle(manual).isOn = false;
+        Assert.AreEqual(manual, State.ManualSlotAt(0));
+        Assert.IsTrue(active.Any(State.IsAutoCast));
+        yield return null;
+        BondG5Tests.CapturePanel(driver.InScene<SkillsPresenter>(), name + "-skills", State, true);
+        driver.CloseSkills();
+        var casts = new System.Collections.Generic.HashSet<ContentId>();
+        hub.Subscribe<SkillCast>(e => casts.Add(e.SkillId));
+        driver.Resume();
+        Move(Vector2.right, true);
+        yield return null;
+        Move(Vector2.zero);
+        float deadline = State.Time + 30;
+        bool captured = false;
+        while (_session.IsRunning && State.Time < deadline)
+        {
+            var group = ObserveEnemies(enemies, combat.Targeter.CurrentTargetId);
+            Vector2 stick = Vector2.zero;
+            if (group.count > 0)
+            {
+                var delta = group.target.Position - State.PlayerPosition;
+                if (delta.Length() > (hero == "dervish" ? 1.4f : 4f))
+                    stick = new Vector2(delta.X, delta.Z).normalized;
+                if (State.Time % .5f < .051f)
+                    driver.ArcPress(manual, false);
+                if (!captured && State.ArenaTotals.Damage > 180)
+                {
+                    BondG5Tests.Capture(driver.InScene<SkillArc>(), name + "-max", State, true);
+                    captured = true;
+                }
+            }
+            Move(stick);
+            if (captured && State.ArenaWave == 2 && State.ArenaPhase == ArenaRunPhase.Rest)
+                break;
+            yield return null;
+        }
+        Debug.Log($"AR14 controlled {name} bank={State.SkillPoints} taken={State.TakenNodeCount} " +
+            $"hp={State.PlayerHp}/{State.PlayerMaxHp} weapon={combat.Weapon.Damage.Value} manual={manual} " +
+            $"active={string.Join(",", active.Select(id => id.Value))} casts={string.Join(",", casts.Select(id => id.Value))} " +
+            $"kills={State.ArenaTotals.Kills} damage={State.ArenaTotals.Damage} t={State.Time:F3}");
+        Assert.IsTrue(captured);
+        Assert.IsTrue(casts.Any(id => path.TryLocate(id, out _, out _)));
+        Assert.Greater(State.ArenaTotals.Kills, 5);
+        Assert.AreEqual((30, 0f, 0, 29, 8939f, 29, 1, 0),
+            (State.Level, State.Xp, State.SkillPoints, State.TakenNodeCount, _earned, levels, choices, _legacy));
+        Assert.AreEqual(manual, State.ManualSlotAt(0));
         Assert.AreEqual(profile, Bytes(LocalJsonSaveStore.ProfileFileName));
         Assert.AreEqual(stage, Bytes(LocalJsonSaveStore.RunFileName));
         Assert.IsFalse(File.Exists(Path.Combine(Application.persistentDataPath, LocalJsonSaveStore.ArenaFileName)));

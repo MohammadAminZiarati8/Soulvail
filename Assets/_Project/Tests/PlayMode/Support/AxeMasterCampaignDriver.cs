@@ -46,6 +46,7 @@ internal sealed class AxeMasterCampaignDriver
     internal ISaveStore Disk => _boot.Resolve<ISaveStore>();
     internal ContentCatalog Catalog => _boot.Resolve<ContentCatalog>();
     internal RunSession Run { get; private set; }
+    internal void AttachToRun(RunSession run) => Run = run;
     internal RunState State => Run.State;
     internal DomainEventHub Hub => Resolve<DomainEventHub>();
     internal PlayerCombat Combat => Read<RunState, PlayerCombat>(State, "Combat", property: true);

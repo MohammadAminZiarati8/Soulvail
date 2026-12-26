@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using System.Reflection;
 using NUnit.Framework;
@@ -10,6 +11,7 @@ using Soulvail.Core.Director;
 using Soulvail.Core.Effects;
 using Soulvail.Core.Events;
 using Soulvail.Core.Ports;
+using Soulvail.Core.Progression;
 using Soulvail.Core.Run;
 using Soulvail.Core.Save;
 using Soulvail.Game.Adapters;
@@ -110,6 +112,326 @@ public sealed class ArenaFlowTests
 
     private void Kill(int id) => _enemies.ApplyDamage(id, 10000, State.Time, _combat);
 
+    private static readonly string[] Paths =
+    {
+        "ranger.marksman", "ranger.skirmisher", "ranger.echo-archer",
+        "packleader", "axe-master", "soul-bond", "bladedancer"
+    };
+
+    private PathSpec StartPath(string key)
+    {
+        var path = _catalog.Path(new ContentId("path." + key));
+        Start(hero: path.CharacterId.Value.Substring("character.".Length));
+        Assert.Contains(path.Id, State.PathCandidates.ToArray());
+        return path;
+    }
+
+    private void ValidateBuild()
+    {
+        // Exercise the existing v1 value and catalog guards without writing a checkpoint.
+        var active = Enumerable.Range(0, State.OwnedActiveCount).Select(State.SkillIdAt).ToList();
+        if (State.VolleyEvery > 0)
+            active.Add(new ContentId("skill.ranger.volley"));
+        var build = new ArenaBuild(default, Vector2.UnitY, default, State.PlayerHp, State.PlayerShield,
+            State.Level, State.Xp, State.SkillPoints, State.PathId, State.TakenNodeIds,
+            State.ManualSkillIds, active, Array.Empty<ContentId>());
+        var boundary = ArenaDiskTests.Snapshot(2);
+        new ArenaSnapshot(boundary.Stamp, State.CharacterId, 9, ArenaPhase.Opening,
+            boundary.Totals, boundary.Plan, build).ValidateContent(_catalog);
+        Assert.AreEqual(State.PathId, build.PathId);
+        Assert.AreEqual(State.Xp, build.Xp);
+        Assert.AreEqual(State.Level - 1, build.Pending + build.Taken.Count);
+    }
+
+    [Test]
+    public void DelayedChoiceAndEveryPurchaseAtCap([ValueSource(nameof(Paths))] string key)
+    {
+        var path = StartPath(key);
+        var tracker = Read<LevelTracker>("Progression");
+        var profile = new ArenaXpProfile(_catalog.Mode(State.ModeId).Xp);
+        float hp = State.PlayerMaxHp, damage = _combat.Weapon.Damage.Value;
+        var runner = Read<SkillRunner>("Skills");
+        for (int wave = 1; wave <= 12; wave++)
+        {
+            tracker.Grant(profile.Budget(wave, tracker.IsMaxLevel));
+            Step();
+            Assert.AreEqual((State.Level - 1, 0, false, State.Level >= 11),
+                (State.SkillPoints, State.TakenNodeCount, State.HasOffer, State.IsPathChoiceOpen));
+            Assert.AreEqual(hp * (1 + (State.Level - 1) * .03f), State.PlayerMaxHp, .001f);
+            Assert.AreEqual(damage * (1 + (State.Level - 1) * .02f), _combat.Weapon.Damage.Value, .001f);
+        }
+        Assert.AreEqual((30, 29, 0f, default(ContentId)), (State.Level, State.SkillPoints, State.Xp, State.PathId));
+        ValidateBuild();
+        _run.ChoosePath(path.Id);
+        ValidateBuild();
+        Assert.AreEqual((29, 29, path.Id), (State.SkillPoints, State.TreeNodeCount, State.PathId));
+        Assert.IsTrue(_catalog.TryGetTreeFor(State.CharacterId, out var tree));
+        foreach (var branch in tree.Branches.Concat(path.Skills.Select(skill => skill.Ranks)))
+        {
+            for (int rank = 1; rank <= branch.TierCount; rank++)
+            {
+                var id = branch.Tier(rank)[0];
+                Assert.IsTrue(State.IsNodeAvailable(id), id.Value);
+                _run.TakeNode(id);
+                Assert.AreEqual(29, State.SkillPoints + State.TakenNodeCount);
+                Assert.Throws<InvalidOperationException>(() => _run.TakeNode(id));
+            }
+        }
+        _run.SettleFullTree();
+        Assert.AreEqual((0, 29, 20), (State.SkillPoints, State.TakenNodeCount, path.NodeCount));
+        Assert.AreSame(runner, Read<SkillRunner>("Skills"));
+        Assert.GreaterOrEqual(State.OwnedActiveCount, 2);
+        ContentId first = State.SkillIdAt(0), second = State.SkillIdAt(1);
+        _run.SetAutoCast(first, false);
+        _run.SetAutoCast(second, false);
+        _run.SetAutoCast(first, true);
+        _run.SetAutoCast(second, false);
+        Assert.AreEqual((1, default(ContentId), second, true), (State.ManualSlotCount, State.ManualSlotAt(0),
+            State.ManualSlotAt(1), State.IsAutoCast(first)));
+        if (State.VolleyEvery > 0)
+        {
+            var volley = new ContentId("skill.ranger.volley");
+            _run.SetAutoCast(volley, false);
+            Assert.AreEqual(volley, State.ManualSlotAt(0));
+        }
+        ValidateBuild();
+        Until(() => State.ArenaReleased == 5);
+        for (int i = 1; i <= 5; i++)
+            Kill(State.ArenaEnemyId(i));
+        Step();
+        Until(() => State.ArenaWave == 2);
+        Assert.AreEqual((30, 0, 29, 0f, path.Id, second), (State.Level, State.SkillPoints,
+            State.TakenNodeCount, State.Xp, State.PathId, State.ManualSlotAt(1)));
+    }
+
+    [Test]
+    public void BaseOnlyThenFreeChoiceAndGates([ValueSource(nameof(Paths))] string key)
+    {
+        var path = StartPath(key);
+        var tracker = Read<LevelTracker>("Progression");
+        tracker.Grant(918);
+        Step();
+        _run.ChoosePath(path.Id);
+        Assert.AreEqual((10, 9, default(ContentId)), (State.Level, State.SkillPoints, State.PathId));
+        _catalog.TryGetTreeFor(State.CharacterId, out var tree);
+        _run.TakeNode(tree.Branches[0].Tier(1)[0]);
+        ValidateBuild();
+        tracker.Grant(81);
+        Step();
+        var movement = (State.MovementSkillCooldownFraction, State.MovementSkillReadyCharges, State.AxesInHand, State.FlowPoints);
+        var foreign = _catalog.Path(new ContentId(key == "bladedancer" ? "path.axe-master" : "path.bladedancer"));
+        _run.ChoosePath(foreign.Id);
+        Assert.IsTrue(State.IsPathChoiceOpen);
+        _run.ChoosePath(path.Id);
+        _run.ChoosePath(foreign.Id);
+        Assert.AreEqual((path.Id, 9, 1, false), (State.PathId, State.SkillPoints, State.TakenNodeCount, State.IsPathChoiceOpen));
+        ValidateBuild();
+        Assert.Throws<KeyNotFoundException>(() => _run.TakeNode(foreign.Skills[0].Ranks.Tier(1)[0]));
+        Assert.Throws<InvalidOperationException>(() => _run.TakeNode(path.Skills[0].Ranks.Tier(2)[0]));
+        Assert.Throws<InvalidOperationException>(() => _run.TakeNode(path.Skills[5].Ranks.Tier(1)[0]));
+        Assert.AreEqual(9, State.SkillPoints);
+        Assert.AreEqual(new[] { 11, 11, 14, 14, 17, 20 }, path.Skills.Select(skill => skill.UnlockLevel));
+        for (int level = 11; level <= 20; level++)
+        {
+            foreach (var skill in path.Skills)
+            {
+                var id = skill.Ranks.Tier(1)[0];
+                Assert.AreEqual(skill.UnlockLevel == level, State.IsNodeAvailable(id), id.Value);
+                if (skill.UnlockLevel == level)
+                    _run.TakeNode(id);
+            }
+            if (level == 11)
+                Assert.AreEqual(movement, (State.MovementSkillCooldownFraction, State.MovementSkillReadyCharges,
+                    State.AxesInHand, State.FlowPoints));
+            Assert.AreEqual(level - 1, State.SkillPoints + State.TakenNodeCount);
+            if (level < 20)
+            {
+                tracker.Grant(tracker.XpToNext);
+                Step();
+            }
+        }
+        Assert.AreEqual((20, 7, 12), (State.Level, State.TakenNodeCount, State.SkillPoints));
+        ValidateBuild();
+    }
+
+    [Test]
+    public void RemovedRankRefundOnlyOnLegacyRestore([ValueSource(nameof(Paths))] string key)
+    {
+        var path = StartPath(key);
+        var ranks = path.Skills[0].Ranks;
+        ContentId root = ranks.Tier(1)[0];
+        var removed = new ContentId(root.Value + "-" + (ranks.TierCount + 1));
+        void Restore(params ContentId[] taken)
+        {
+            _run.End();
+            var snapshot = new RunSnapshot(RunSnapshot.CurrentVersion, ArenaAccess.Jungle, path.CharacterId,
+                9, 1, _random.Capture(), 70, 0, 12, DateTimeOffset.UnixEpoch, 11, .25f, 10 - taken.Length, taken,
+                new ContentId[SkillRunner.MaxManualSlots], default, Array.Empty<ContentId>(),
+                Array.Empty<ContentId>(), Array.Empty<ContentId>());
+            _run.Start(new RunConfig(ArenaAccess.Jungle, path.CharacterId, 9, 1, SpawnPlan.Empty, snapshot));
+        }
+        Restore(root, removed);
+        Assert.AreEqual((path.Id, 9, 1), (State.PathId, State.SkillPoints, State.TakenNodeCount));
+        Restore(State.TakenNodeIds.ToArray());
+        Assert.AreEqual((path.Id, 9, 1), (State.PathId, State.SkillPoints, State.TakenNodeCount));
+        Assert.Throws<ArgumentException>(() => Restore(root, removed, removed));
+    }
+
+    [TestCase("ranger")]
+    [TestCase("beastmaster")]
+    [TestCase("dervish")]
+    public void SameFrameKillsGrowTwiceAndKeepMissingHealth(string hero)
+    {
+        Start(hero: hero);
+        Assert.AreEqual((1, 0f, 0, 0), (State.Level, State.Xp, State.SkillPoints, State.TakenNodeCount));
+        float hp = State.PlayerMaxHp;
+        var damage = _combat.Weapon.Damage;
+        damage.Add(new Modifier(ModifierKind.Flat, 3, this));
+        damage.Add(new Modifier(ModifierKind.PercentAdd, .1f, this));
+        damage.Add(new Modifier(ModifierKind.PercentMult, .25f, this));
+        Until(() => State.ArenaReleased == 5);
+        _combat.ApplyDamage(20, State.Time);
+        var runner = Read<SkillRunner>("Skills");
+        var levels = new List<int>();
+        var grants = new List<float>();
+        _hub.Subscribe<LeveledUp>(e => levels.Add(e.Level));
+        _hub.Subscribe<XpChanged>(e => grants.Add(e.Gained));
+        for (int i = 5; i >= 1; i--)
+            Kill(State.ArenaEnemyId(i));
+        Assert.AreEqual((0f, 0), (_enemies.PendingXp, _enemies.PendingKills));
+        _world.Dt = 0;
+        Step();
+        Assert.AreEqual(1, State.Level);
+        _world.Dt = .05f;
+        Step();
+        Assert.AreEqual(ArenaRunPhase.Rest, State.ArenaPhase);
+        Assert.AreEqual((3, 2, 0), (State.Level, State.SkillPoints, State.TakenNodeCount));
+        Assert.AreSame(runner, Read<SkillRunner>("Skills"));
+        Assert.AreSame(_combat, Read<PlayerCombat>("Combat"));
+        Assert.AreEqual(hp * 1.06f, State.PlayerMaxHp, .001f);
+        Assert.AreEqual(State.PlayerMaxHp - 20, State.PlayerHp, .001f);
+        Assert.AreEqual((damage.Base + 3) * 1.14f * 1.25f, damage.Value, .001f);
+        Until(() => State.ArenaWave == 2);
+        Assert.AreEqual(new[] { 2, 3 }, levels);
+        Assert.AreEqual(new[] { 81f }, grants);
+        Assert.AreEqual(State.PlayerMaxHp - 20, State.PlayerHp, .001f);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void IndividualSharesFollowOrdinalsNotKillOrder(bool reverse)
+    {
+        Start();
+        Until(() => State.ArenaReleased == 5);
+        var grants = new List<float>();
+        _hub.Subscribe<XpChanged>(e => grants.Add(e.Gained));
+        for (int i = 1; i <= 5; i++)
+        {
+            int ordinal = reverse ? 6 - i : i;
+            int id = State.ArenaEnemyId(ordinal);
+            if (i == 1)
+                _enemies.ApplyDamageFrom(id, 1000, State.Time, _combat, Vector3.Zero);
+            else
+                Kill(id);
+            Step();
+            Assert.AreEqual(i, grants.Count);
+            Assert.AreEqual(ordinal == 1 ? 17 : 16, grants[i - 1]);
+        }
+        Assert.AreEqual((3, 2, 1), (State.Level, State.SkillPoints, _clears));
+    }
+
+    [Test]
+    public void EnemyDamageAndUnappointedBodiesCannotFarmXpOrHealing()
+    {
+        Start();
+        Until(() => State.ArenaReleased == 5);
+        _combat.HealPerKill.Base = 4;
+        _combat.ApplyDamage(20, State.Time);
+        float hp = State.PlayerHp;
+        int first = State.ArenaEnemyId(1);
+        typeof(EnemySystem).GetMethod("SelfDamage", Internal).Invoke(_enemies, new object[] { first, 99f, State.Time, _combat });
+        var extra = _enemies.Spawn(new ContentId("enemy.frog"), Vector3.UnitZ * 10);
+        Kill(extra.Id);
+        Step();
+        Assert.AreEqual((0, 0f, hp, 0L, 36d, 5), (State.ArenaEnemyId(1), State.Xp, State.PlayerHp,
+            State.ArenaTotals.Kills, State.ArenaTotals.Damage, State.EnemiesLeft));
+        Until(() => State.ArenaEnemyId(1) != 0);
+        int fresh = State.ArenaEnemyId(1);
+        Assert.Greater(fresh, first);
+        _enemies.Poison(fresh, 1000, 1);
+        Until(() => State.ArenaTotals.Kills == 1);
+        Assert.AreEqual((17f, hp + 4, 72d), (State.Xp, State.PlayerHp, State.ArenaTotals.Damage));
+        Kill(State.ArenaEnemyId(2));
+        _run.End();
+        Assert.AreEqual((17f, hp + 4, 1L, 0), (State.Xp, State.PlayerHp, State.ArenaTotals.Kills, _clears));
+    }
+
+    [Test]
+    public void LateGrowthWithRanksAndRunningStormKeepsTheSameClocksAndHound()
+    {
+        Start(hero: "beastmaster");
+        var tracker = Read<LevelTracker>("Progression");
+        tracker.Grant(5917);
+        Step();
+        _run.ChoosePath(new ContentId("path.axe-master"));
+        _catalog.TryGetTreeFor(State.CharacterId, out var tree);
+        foreach (var branch in tree.Branches)
+            for (int i = 1; i <= branch.TierCount; i++)
+                _run.TakeNode(branch.Tier(i)[0]);
+        var storm = new ContentId("skill.axe-master.axe-storm");
+        _run.TakeNode(storm);
+        _run.SetAutoCast(storm, false);
+        _run.CastSkill(0);
+        _run.MovementSkill();
+        Step();
+        var pet = Read<PetSystem>("Pets").Pets[0];
+        var before = (State.MovementSkillCooldownFraction, State.MovementSkillReadyCharges, State.AxesInHand,
+            State.SkillCooldownFraction(State.OwnedActiveCount - 1), State.AxeStorm);
+        Assert.IsTrue(State.AxeStorm.Active);
+        Assert.Greater(before.MovementSkillCooldownFraction, 0);
+        Assert.Greater(before.Item4, 0);
+        int grant = 0;
+        AllocationAssert.None(() => tracker.Grant(++grant == 1 ? 1 : 3021), 1);
+        Assert.AreEqual((30, 19, 10), (State.Level, State.SkillPoints, State.TakenNodeCount));
+        Assert.AreEqual(before, (State.MovementSkillCooldownFraction, State.MovementSkillReadyCharges, State.AxesInHand,
+            State.SkillCooldownFraction(State.OwnedActiveCount - 1), State.AxeStorm));
+        Assert.AreSame(pet, Read<PetSystem>("Pets").Pets[0]);
+        Assert.AreEqual(storm, State.ManualSlotAt(0));
+    }
+
+    [Test]
+    public void CappedAxeKillsStillHealAndStackOnlyOnAppointments()
+    {
+        Start(hero: "beastmaster");
+        Read<LevelTracker>("Progression").Grant(8939);
+        Step();
+        _run.ChoosePath(new ContentId("path.axe-master"));
+        _run.TakeNode(new ContentId("skill.axe-master.battle-rhythm"));
+        var axes = (AxeSystem)typeof(PlayerCombat).GetProperty("Axes", Internal).GetValue(_combat);
+        void Hit(int id) => axes.HitResolver.Resolve(AxeHitKind.Skill, id, 1000, State.Time, _combat, _enemies);
+        int Stacks()
+        {
+            for (int i = 0; i < State.StatusCount; i++)
+                if (State.StatusAt(i).Id.Value == BattleRhythm.StatusKey)
+                    return State.StatusAt(i).Stacks;
+            return 0;
+        }
+        Until(() => State.ArenaReleased == 5);
+        _combat.HealPerKill.Base = 4;
+        _combat.ApplyDamage(20, State.Time);
+        float hp = State.PlayerHp;
+        int grants = 0;
+        _hub.Subscribe<XpChanged>(_ => grants++);
+        for (int i = 0; i < 3; i++)
+            Hit(_enemies.SpawnSummon(new ContentId("enemy.frog"), Vector3.UnitZ * 10).Id);
+        Step();
+        Assert.AreEqual((0, hp, 0L), (Stacks(), State.PlayerHp, State.ArenaTotals.Kills));
+        Hit(State.ArenaEnemyId(1));
+        Step();
+        Assert.AreEqual((1, hp + 4, 1L), (Stacks(), State.PlayerHp, State.ArenaTotals.Kills));
+        Assert.AreEqual((0, 0f, 0, 0f, 28), (grants, _enemies.PendingXp, _enemies.PendingKills, State.Xp, State.SkillPoints));
+    }
+
     [TestCase("ranger")]
     [TestCase("beastmaster")]
     [TestCase("dervish")]
@@ -191,6 +513,7 @@ public sealed class ArenaFlowTests
         Step();
         Assert.IsFalse(_run.IsRunning);
         Assert.AreEqual(before, (State.Level, State.Xp));
+        Assert.AreEqual((2, 1, 0f, 0), (State.Level, State.SkillPoints, _enemies.PendingXp, _enemies.PendingKills));
         var t = State.ArenaTotals;
         Assert.AreEqual(mutual ? 5 : 4, t.Kills);
         Assert.AreEqual(mutual ? 180 : 144, t.Damage);
@@ -235,6 +558,7 @@ public sealed class ArenaFlowTests
         _hub.Publish(new EnemyDamaged(final, 900, 0, true));
         Step();
         Assert.AreEqual((1L, 36d, 4), (State.ArenaTotals.Kills, State.ArenaTotals.Damage, State.EnemiesLeft));
+        Assert.AreEqual(17, State.Xp);
     }
 
     [Test]
@@ -253,6 +577,7 @@ public sealed class ArenaFlowTests
         Step();
         Assert.AreEqual(10, State.ArenaTotals.Damage);
         Assert.AreEqual(0, State.ArenaTotals.Kills);
+        Assert.AreEqual(0, State.Xp);
         _enemies.Execute(id, State.Time, _combat);
         Step();
         Assert.AreEqual((1L, 36d), (State.ArenaTotals.Kills, State.ArenaTotals.Damage));
@@ -272,6 +597,7 @@ public sealed class ArenaFlowTests
             Kill(State.ArenaEnemyId(i));
         Step();
         Assert.AreEqual((1, 5L, 216d, 0), (_clears, State.ArenaTotals.Kills, State.ArenaTotals.Damage, _enemies.LivingCount()));
+        Assert.AreEqual(3, State.Level);
     }
 
     [TestCase(.05f)]
@@ -279,6 +605,8 @@ public sealed class ArenaFlowTests
     public void FiniteSplitWaitsForBurstAndAllThreeChildren(float delta)
     {
         Start();
+        var grants = new List<float>();
+        _hub.Subscribe<XpChanged>(e => grants.Add(e.Gained));
         // No shipped opening draws a brood. Substitute the last body before
         // admission to exercise native child production without changing content.
         object arena = Read<object>("Arena");
@@ -307,6 +635,8 @@ public sealed class ArenaFlowTests
             Assert.AreEqual(8 - i, State.EnemiesLeft);
         }
         Assert.AreEqual((1, 8L), (_clears, State.ArenaTotals.Kills));
+        // 18:18:18:18:24:3:3:3 with 81 XP. Four Frogs receive 14, mother 19.
+        Assert.AreEqual(new[] { 42f, 33f, 2f, 2f, 2f }, grants);
     }
 
     private T SystemOf<T>(string field) =>
@@ -754,7 +1084,7 @@ public sealed class ArenaFlowTests
     [TestCase(-505)]
     public void IdenticalFactsRepeatAndPlacementCannotMoveTheNextDraw(int seed)
     {
-        var traces = new List<(int, int, int, ArenaTotals, RandomState, ArenaRunPhase?, float, int)>();
+        var traces = new List<(int, int, int, ArenaTotals, RandomState, ArenaRunPhase?, float, int, int, float, int)>();
         var plans = new List<ArenaArrival[]>();
         var draws = new List<RandomState>();
         RandomState final = default;
@@ -762,6 +1092,13 @@ public sealed class ArenaFlowTests
         {
             Start(seed);
             int bodies = 0;
+            float xp = 0;
+            _hub.Subscribe<XpChanged>(e => xp += e.Gained);
+            _hub.Subscribe<ArenaWaveCleared>(e =>
+            {
+                Assert.AreEqual(new[] { 81, 211, 524, 999 }[e.Wave - 1], xp);
+                Assert.AreEqual(new[] { 3, 5, 8, 11 }[e.Wave - 1], State.Level);
+            });
             Vector3 warning = default;
             _hub.Subscribe<ArenaWarning>(w =>
             {
@@ -803,7 +1140,8 @@ public sealed class ArenaFlowTests
                 }
                 ResolveFrame();
                 var trace = (State.ArenaReleased, State.EnemiesLeft, State.ArenaWarnings,
-                    State.ArenaTotals, _random.Capture(), State.ArenaPhase, State.ArenaRestRemaining, State.ArenaPreviewWave);
+                    State.ArenaTotals, _random.Capture(), State.ArenaPhase, State.ArenaRestRemaining, State.ArenaPreviewWave,
+                    State.Level, State.Xp, State.SkillPoints);
                 if (pass == 0)
                     traces.Add(trace);
                 if (pass == 1)
@@ -811,6 +1149,7 @@ public sealed class ArenaFlowTests
             }
             Assert.IsTrue(State.ArenaBossReserved);
             Assert.AreEqual((1, 4, 4, 1, 0), (_floors, _starts, _clears, _ends, _legacy));
+            Assert.IsTrue(State.IsPathChoiceOpen);
             Assert.AreEqual(28, bodies);
             Assert.AreEqual(28, State.ArenaTotals.Kills);
             Assert.AreEqual(984, State.ArenaTotals.Damage);

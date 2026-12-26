@@ -268,6 +268,32 @@ public sealed class ArenaDiskTests
     }
 
     [Test]
+    public void PurchasedVolleyCanOccupyAManualSlotButNotAStartingLoadout()
+    {
+        Advance(2);
+        var rest = Snapshot(3);
+        var slots = new ContentId[SkillRunner.MaxManualSlots];
+        var volley = new ContentId("skill.ranger.volley");
+        ArenaSnapshot WithSkill(ContentId id, bool starting)
+        {
+            slots[1] = id;
+            var equipped = new[] { id };
+            var build = new ArenaBuild(Vector2.Zero, Vector2.UnitX, Vector2.Zero, 95, 0,
+                3, .8799591f, 1, default, equipped, slots, equipped, starting ? equipped : Array.Empty<ContentId>());
+            return new ArenaSnapshot(rest.Stamp, rest.HeroId, rest.Seed, ArenaPhase.Rest,
+                rest.Totals, rest.Plan, build, 2.5f);
+        }
+        Assert.Throws<ArgumentException>(() => WithSkill(volley, true).ValidateContent(_catalog));
+        Assert.Throws<ArgumentException>(() => WithSkill(new ContentId("skill.ranger.quick-draw"), false)
+            .ValidateContent(_catalog));
+        var expected = WithSkill(volley, false);
+        Save(_store, expected);
+        var loaded = _store.LoadArena().Result.Value;
+        Assert.IsTrue(expected.Matches(loaded));
+        Assert.AreEqual(volley, loaded.Build.Manual[1]);
+    }
+
+    [Test]
     public void ActiveSkillsAndManualHolesSurviveJson()
     {
         var sample = Snapshot(1);

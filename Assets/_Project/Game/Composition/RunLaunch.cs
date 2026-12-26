@@ -26,7 +26,8 @@ public sealed class RunLaunch
         TestStart = testStart;
     }
 
-    internal RunLaunch(ArenaSnapshot arena) : this(arena.ModeId, arena.HeroId, arena.Seed)
+    internal RunLaunch(ArenaSnapshot arena, bool practice = false)
+        : this(arena.ModeId, arena.HeroId, arena.Seed, practice: practice)
     {
         if (arena.Phase is not (ArenaPhase.Opening or ArenaPhase.Rest))
             throw new ArgumentException("Expected a resumable Arena boundary.");

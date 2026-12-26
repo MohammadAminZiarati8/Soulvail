@@ -245,7 +245,7 @@ public sealed class ArenaCombatTests
         catalog.TryGetTreeFor(State.CharacterId, out var tree);
         var branch = tree.Branches[1];
         int tier = 1;
-        while (_session.IsRunning && State.Time < 240)
+        while (_session.IsRunning && _clears < 4 && State.Time < 240)
         {
             Assert.AreSame(floor, pool.Active);
             Assert.AreSame(camera, Camera.main);
@@ -347,8 +347,11 @@ public sealed class ArenaCombatTests
         Assert.AreEqual((999f, 11, default(ContentId)), (_earned, State.Level, State.PathId));
         Assert.AreEqual((3, 4), (rests, retirements));
         Assert.AreEqual(7.5f, t.Elapsed - State.ArenaCombatSeconds, .001f);
+        Assert.AreEqual(((ArenaRunPhase?)ArenaRunPhase.Rest, 5, ArenaObjective.Boss, 2.5f),
+            (State.ArenaPhase, State.ArenaPreviewWave, State.ArenaObjective, State.ArenaRestRemaining));
+        Assert.IsTrue(_scope.Resolve<RunTicker>().FinishPractice(true));
         Assert.AreEqual((1, 4, 4, 28, 28, 1, 0), (_floors, _starts, _clears, _spawns, _kills, _ends, _legacy));
-        Assert.IsTrue(State.ArenaBossReserved);
+        Assert.AreEqual(ArenaOutcome.Finish, State.ArenaOutcome);
         Assert.AreEqual((4, 4, 28L, 20L), (t.Reached, t.Cleared, t.Kills, t.BaseDue));
         Assert.AreEqual(_damage, t.Damage, .001);
         Assert.AreEqual(State.Time, t.Elapsed, .02);

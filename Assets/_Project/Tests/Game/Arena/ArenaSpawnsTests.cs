@@ -130,7 +130,7 @@ public sealed class ArenaSpawnsTests
         var uninterrupted = new ArenaComposer(_catalog, new SeededRandom(_random.Seed), _hub);
         var composer = new ArenaComposer(_catalog, _random, _hub);
         var expected = new ArenaWavePlan();
-        while (composer.TryNext(_plan))
+        while (composer.Wave < 4 && composer.TryNext(_plan))
         {
             Assert.IsTrue(uninterrupted.TryNext(expected));
             var actual = _plan.Freeze();

@@ -9,6 +9,7 @@ namespace Soulvail.Core.Director;
 /// <summary>Rules 1 opening cards. All selection ends before the first placement request.</summary>
 public sealed class ArenaComposer
 {
+    internal ArenaBossRules Bosses { get; }
     private const int TrialLimit = 8;
     private readonly EnemySpec _frog;
     private readonly EnemySpec _pitcher;
@@ -28,6 +29,7 @@ public sealed class ArenaComposer
         ModeSpec mode = catalog.Mode(ArenaSnapshot.Mode);
         if (mode.Arena?.BossEveryNWaves != 5 || mode.Roster.Count != 3)
             throw new ArgumentException("Expected the three opening enemies and the fifth-wave boss reserve.");
+        Bosses = new ArenaBossRules(catalog);
         _floor = mode.Arenas[0].ArenaId;
         var scaling = new ThreatBudget(mode.Scaling, 18);
         if (scaling.HpMultiplier(1) != 1 || scaling.DamageMultiplier(1) != 1 || scaling.SpeedMultiplier(1) != 1)
@@ -45,12 +47,13 @@ public sealed class ArenaComposer
             Validate(wave, ArenaObjective.Normal);
         Validate(2, ArenaObjective.Horde);
         Validate(3, ArenaObjective.Ambush);
+        Validate(6, ArenaObjective.Normal);
 
         void Validate(int wave, ArenaObjective card)
         {
             Resolve(probe, wave, card, 0, 0, default);
             if (probe.Cost > probe.Budget || probe.Budget - probe.Cost >= _frog.ThreatCost ||
-                probe.Cost * 10 < probe.Budget * 9 || probe.Count == 0 || probe.Cap > 8)
+                probe.Cost * 10 < probe.Budget * 9 || probe.Count == 0 || probe.Cap > 9)
                 throw new ArgumentException($"No valid fallback for opening {wave} {card}.");
         }
 
@@ -75,7 +78,7 @@ public sealed class ArenaComposer
 
     public int Wave { get; private set; }
     public int Draws { get; private set; }
-    public bool BossReserved => Wave == 4;
+    public const int LastWave = 6;
 
     /// <summary>Begin another block from the caller's current streams, without reseeding.</summary>
     public void Reset()
@@ -88,11 +91,20 @@ public sealed class ArenaComposer
     {
         if (plan == null)
             throw new ArgumentNullException(nameof(plan));
-        if (BossReserved)
+        if (Wave >= LastWave)
             return false;
 
         int wave = Wave + 1;
         Draws = 0;
+        if (ArenaBossRules.IsBossWave(wave))
+        {
+            Resolve(plan, wave, ArenaObjective.Boss, 0, _last, _random.Capture());
+            // A fixed centre appointment has neither an edge nor a random draw.
+            _older = _last;
+            _last = plan.Signature;
+            Wave = wave;
+            return true;
+        }
         ArenaObjective card = wave switch
         {
             2 when Draw(2) == 1 => ArenaObjective.Horde,
@@ -139,6 +151,8 @@ public sealed class ArenaComposer
         int edge = orientation & 3;
         if (wave == 1)
             return true;
+        if (wave == 6)
+            return edge != (int)(_older & 3) && edge != (int)Adjacent((int)(_older & 7));
         if (wave == 2)
             return (edge & 1) != (int)(_last & 1);
         // A fourth-wave lead also avoids the Ambush's actual second approach.
@@ -157,9 +171,16 @@ public sealed class ArenaComposer
         plan.Previous = previous;
         plan.Signature = (ulong)(wave * 256 + (int)card * 8 + orientation);
         plan.Streams = streams;
-        plan.Budget = wave switch { 1 => 20, 2 => 27, 3 => 35, _ => 44 };
-        plan.Cap = wave switch { 1 or 2 => 6, 3 => 7, _ => 8 };
-        int shooters = wave switch { 2 => 1, 4 => 2, _ => 0 };
+        if (card == ArenaObjective.Boss)
+        {
+            plan.Entries[0] = Bosses.Appointment;
+            plan.Budget = plan.Cost = Bosses.Appointment.Price;
+            plan.Cap = plan.Count = 1;
+            return;
+        }
+        plan.Budget = wave switch { 1 => 20, 2 => 27, 3 => 35, 6 => 52, _ => 44 };
+        plan.Cap = wave switch { 1 or 2 => 6, 3 => 7, 6 => 9, _ => 8 };
+        int shooters = wave switch { 2 => 1, 4 or 6 => 2, _ => 0 };
         int melee = (plan.Budget - shooters * _pitcher.ThreatCost) / _frog.ThreatCost;
         plan.Count = melee + shooters;
         int split = wave switch { 1 => melee, 2 => card == ArenaObjective.Horde ? 4 : 3, 3 => 4, _ => 5 };
@@ -170,10 +191,10 @@ public sealed class ArenaComposer
         {
             bool second = i >= split;
             bool shooter = wave == 2 && i == (card == ArenaObjective.Horde ? 5 : 3)
-                || wave == 4 && (i == split - 1 || i == plan.Count - 1);
+                || wave is 4 or 6 && (i == split - 1 || i == plan.Count - 1);
             EnemySpec spec = shooter ? _pitcher :
-                wave == 3 || wave == 4 && (i & 1) != 0 ? _scorpion : _frog;
-            bool flank = wave == 2 ? shooter : second && (card == ArenaObjective.Ambush || wave == 4);
+                wave == 3 || wave >= 4 && (i & 1) != 0 ? _scorpion : _frog;
+            bool flank = wave == 2 ? shooter : second && (card == ArenaObjective.Ambush || wave >= 4);
             plan.Entries[i] = new ArenaArrival(i + 1, second ? 2 : 1, spec.Id, ArenaRole.Required,
                 flank ? adjacent : first, false, second ? 8f : 0f, spec.ThreatCost, (int)spec.XpValue);
             plan.Cost += spec.ThreatCost;

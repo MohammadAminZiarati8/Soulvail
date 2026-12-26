@@ -227,11 +227,18 @@ public sealed class EnemySystem
     private double _friendlyDamage;
     private float[] _remainingHp;
 
-    internal void PrepareArena()
+    private BossBehaviour _solo;
+
+    internal void PrepareArena(BossSpec solo)
     {
         _remainingHp = new float[Save.ArenaPlan.MaxArrivals];
         Registry.WarmArena(Enemy(new ContentId("enemy.frog")), Enemy(new ContentId("enemy.pitcher")),
             Math.Min(18, Registry.Capacity), _scaling);
+        var body = Registry.PrepareSolo(Enemy(solo.EnemySpecId));
+        body.Health.MaxHp.ReserveCapacity(1);
+        body.ContactDamage.ReserveCapacity(1);
+        body.MoveSpeed.ReserveCapacity(1);
+        _solo = new BossBehaviour(body, solo, _bossInner(body, solo));
     }
 
     internal void ResetArrivals() => Array.Clear(_remainingHp, 0, _remainingHp.Length);
@@ -518,9 +525,9 @@ public sealed class EnemySystem
     private EnemyAgent Spawn(EnemySpec spec, Vector3 position, bool isSummon,
         HierophantBehaviour escortOwner = null, float hpBonus = 0f, float damageBonus = 0f,
         bool usesAuthoredMaxHp = false, ArraySegment<int> xpShares = default,
-        int ordinal = 0, int ownerId = 0)
+        int ordinal = 0, int ownerId = 0, bool solo = false)
     {
-        EnemyAgent agent = Registry.Spawn(spec, position);
+        EnemyAgent agent = Registry.Spawn(spec, position, solo);
         agent.XpShares = xpShares;
         agent.PaysXp = !isSummon;
         agent.IsSummon = isSummon;
@@ -636,15 +643,27 @@ public sealed class EnemySystem
     /// <exception cref="InvalidOperationException">The registry is full at its capacity.</exception>
     public EnemyAgent SpawnBoss(ContentId bossId, Vector3 position, IEnemyBehaviour inner = null)
     {
-        BossSpec boss = _catalog.Boss(bossId);
+        int unbound = 0;
+        return SpawnBoss(bossId, position, 0, ref unbound, inner);
+    }
 
-        EnemyAgent agent = Spawn(boss.EnemySpecId, position, isSummon: false,
-            usesAuthoredMaxHp: boss.UsesAuthoredMaxHp);
+    internal EnemyAgent SpawnBoss(ContentId bossId, Vector3 position, int ordinal, ref int binding,
+        IEnemyBehaviour inner = null)
+    {
+        BossSpec boss = _catalog.Boss(bossId);
+        if (ordinal > 0 && (_solo?.Spec.Id != bossId || binding != 0))
+            throw new InvalidOperationException("Expected an unbound Arena appointment.");
+        EnemyAgent agent = Spawn(Enemy(boss.EnemySpecId), position, isSummon: false,
+            usesAuthoredMaxHp: boss.UsesAuthoredMaxHp, ordinal: ordinal, solo: ordinal > 0);
+        binding = agent.Id;
 
         // After the spawn, because a behaviour holds the agent it drives and there is no agent to
         // hold until this line has run — see _bossInner. An explicit `inner` wins, so a fixture
         // that hands one over is never second-guessed.
-        var behaviour = new BossBehaviour(agent, boss, inner ?? _bossInner?.Invoke(agent, boss));
+        var behaviour = ordinal > 0 ? _solo :
+            new BossBehaviour(agent, boss, inner ?? _bossInner?.Invoke(agent, boss));
+        if (ordinal > 0)
+            behaviour.Reset();
 
         agent.Behaviour = behaviour;
 

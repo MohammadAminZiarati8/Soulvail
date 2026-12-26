@@ -464,7 +464,9 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
         blackboard.StateTimer = 0f;
 
         _airborne = true;
-        _landing = blackboard.PlayerPosition;
+        _landing = _agent.ArenaOrdinal > 0
+            ? Director.ArenaBossRules.Landing(blackboard.PlayerPosition, _agent.Spec.BodyRadius)
+            : blackboard.PlayerPosition;
 
         Vector3 from = _agent.Position;
 
@@ -508,7 +510,14 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
             return;
         }
 
-        Emit(_hopVelocity, Facing(_hopVelocity));
+        Vector3 velocity = _hopVelocity;
+        if (_agent.ArenaOrdinal > 0 && dt > 0)
+        {
+            // Recover from a blocked step and avoid overshooting on a long last frame.
+            velocity = (_landing - _agent.Position) / Math.Max(dt, SlamTelegraphSeconds - blackboard.StateTimer);
+            velocity.Y = 0;
+        }
+        Emit(velocity, Facing(_hopVelocity));
 
         blackboard.StateTimer += dt;
 

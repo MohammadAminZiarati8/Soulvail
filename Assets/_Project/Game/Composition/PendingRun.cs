@@ -40,6 +40,13 @@ public sealed class PendingRun
         Reserve(new RunLaunch(modeId, characterId, seed));
 
 #if UNITY_EDITOR
+    public RunLaunch ArenaPractice(ArenaSnapshot opening)
+    {
+        if (opening.Phase != ArenaPhase.Opening || opening.Stamp.Revision != 2 || opening.Totals.Reached != 1)
+            throw new ArgumentException("Only a new disposable first opening can enter practice.");
+        return Reserve(new RunLaunch(opening, practice: true));
+    }
+
     public RunLaunch ArenaPractice(ContentId hero, int seed) =>
         Reserve(new RunLaunch(ArenaSnapshot.Mode, hero, seed, practice: true));
 #endif

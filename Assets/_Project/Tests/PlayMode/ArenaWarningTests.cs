@@ -233,7 +233,7 @@ public sealed class ArenaWarningTests
         player.Teleport(Vector3.forward * 8);
         yield return WaitFor(() => Vector2.Distance(camera.WorldToViewportPoint(player.Position),
             new Vector2(.5f, .5f)) < .01f, "Settle for mixed approach");
-        while (composer.TryNext(plan))
+        while (composer.Wave < 4 && composer.TryNext(plan))
         {
             var saved = plan.Freeze();
             if (plan.Wave == 4)

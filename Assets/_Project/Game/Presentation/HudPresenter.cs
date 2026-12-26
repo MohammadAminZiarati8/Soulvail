@@ -346,6 +346,7 @@ namespace Soulvail.Game.Presentation
         private IDisposable _bossBeatEndedSubscription;
         private IDisposable _enemyDamagedSubscription;
         private IDisposable _enemyDiedSubscription;
+        private IDisposable _bossDespawn, _bossEnd, _arenaClear;
         private IDisposable _essenceSubscription;
         private IDisposable _veilrotSubscription;
         private IDisposable _claimingSubscription;
@@ -458,6 +459,14 @@ namespace Soulvail.Game.Presentation
             _bossBeatEndedSubscription = hub.Subscribe<BossBeatEnded>(OnBossBeatEnded);
             _enemyDamagedSubscription = hub.Subscribe<EnemyDamaged>(OnEnemyDamaged);
             _enemyDiedSubscription = hub.Subscribe<EnemyDied>(OnEnemyDied);
+            _bossDespawn = hub.Subscribe<EnemyDespawned>(e => HideBoss(e.Id));
+            _bossEnd = hub.Subscribe<RunEnded>(_ => HideBoss(_bossId));
+            // Level growth publishes before kill sustain and boss recovery.
+            _arenaClear = hub.Subscribe<ArenaWaveCleared>(_ =>
+            {
+                _hp.Set(_session.State.PlayerHpFraction);
+                WriteHp();
+            });
 
             // GD §16.1's economy readouts (M6-03b rule 2). Each event carries the value after the
             // movement, so nothing here keeps a sum; RunStarted seeds all three from the run.
@@ -558,6 +567,9 @@ namespace Soulvail.Game.Presentation
             _bossBeatEndedSubscription?.Dispose();
             _enemyDamagedSubscription?.Dispose();
             _enemyDiedSubscription?.Dispose();
+            _bossDespawn?.Dispose();
+            _bossEnd?.Dispose();
+            _arenaClear?.Dispose();
             _essenceSubscription?.Dispose();
             _veilrotSubscription?.Dispose();
             _claimingSubscription?.Dispose();
@@ -577,6 +589,7 @@ namespace Soulvail.Game.Presentation
             _bossBeatEndedSubscription = null;
             _enemyDamagedSubscription = null;
             _enemyDiedSubscription = null;
+            _bossDespawn = _bossEnd = _arenaClear = null;
             _startedSubscription = null;
             _damagedSubscription = null;
             _shieldSubscription = null;
@@ -834,6 +847,9 @@ namespace Soulvail.Game.Presentation
         /// </remarks>
         private void OnBossPhaseChanged(BossPhaseChanged evt)
         {
+            if (_session?.State is { ArenaPhase: not null } arena &&
+                (arena.ArenaObjective != Core.Save.ArenaObjective.Boss || arena.ArenaEnemyId(1) != evt.EnemyId))
+                return;
             if (_bossBar == null || evt.EnemyId == _bossId)
             {
                 return;
@@ -845,6 +861,8 @@ namespace Soulvail.Game.Presentation
             // refuses to draw (BossSpec makes it unreachable from an asset), and remembering the id
             // anyway would make this class deaf to the next honest event about the same boss.
             _bossId = _bossBar.IsShown ? evt.EnemyId : NoBoss;
+            if (_bossId != NoBoss && _session?.State is { ArenaPhase: not null } live)
+                _bossBar.SetFraction(live.ArenaBossHealth);
         }
 
         /// <summary>Rule 5: the boss cannot be hurt, and the band says so.</summary>
@@ -901,9 +919,11 @@ namespace Soulvail.Game.Presentation
         /// had not finished. There is no <c>BossDied</c> — this is it, with the id the phase event has
         /// been naming all fight.
         /// </remarks>
-        private void OnEnemyDied(EnemyDied evt)
+        private void OnEnemyDied(EnemyDied evt) => HideBoss(evt.Id);
+
+        private void HideBoss(int id)
         {
-            if (_bossBar == null || _bossId == NoBoss || evt.Id != _bossId)
+            if (_bossBar == null || _bossId == NoBoss || id != _bossId)
             {
                 return;
             }

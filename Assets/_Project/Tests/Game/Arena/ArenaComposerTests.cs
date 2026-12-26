@@ -130,9 +130,22 @@ public sealed class ArenaComposerTests
                 Assert.AreEqual(0, restored.Draws);
                 Same(saved, copy.Freeze());
             }
-            Assert.IsTrue(composer.BossReserved);
+            Assert.IsTrue(composer.TryNext(plan));
+            Assert.IsTrue(restored.TryNext(copy));
+            Same(plan.Freeze(), copy.Freeze());
+            Assert.AreEqual((5, ArenaObjective.Boss, 1, 0), (plan.Wave, plan.Objective, plan.Count, composer.Draws));
+            Assert.AreEqual(("boss.croaker", ArenaRole.Boss), (plan.Arrivals[0].Id.Value, plan.Arrivals[0].Role));
+            Assert.AreEqual(expected.Capture(), random.Capture());
+            Assert.IsTrue(composer.TryNext(plan));
+            Assert.IsTrue(restored.TryNext(copy));
+            Same(plan.Freeze(), copy.Freeze());
+            Assert.AreEqual((6, 50, 52, 9, 11), (plan.Wave, plan.Cost, plan.Budget, plan.Cap, plan.Count));
+            Assert.That(composer.Draws, Is.InRange(1, 8));
+            for (int i = 0; i < composer.Draws; i++)
+                expected.Spawn.NextInt(0, 8);
+            Assert.AreEqual(expected.Capture(), random.Capture());
             Assert.IsFalse(composer.TryNext(plan));
-            Assert.AreEqual(4, plan.Wave);
+            Assert.AreEqual(6, plan.Wave);
             float next = expected.Spawn.NextFloat();
             Assert.AreEqual(next, random.Spawn.NextFloat());
             Assert.AreEqual(next, replay.Spawn.NextFloat());
@@ -286,7 +299,7 @@ public sealed class ArenaComposerTests
         AllocationAssert.None(() =>
         {
             composer.Reset();
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < ArenaComposer.LastWave; i++)
                 composer.TryNext(plan);
         });
     }

@@ -78,6 +78,18 @@ public sealed class EnemyRegistry
         }
     }
 
+    // The prebuilt boss graph holds this exact agent. Keep its rental separate
+    // so even an unrelated spawn during repair cannot borrow the appointment.
+    private EnemyAgent _soloBody;
+
+    internal EnemyAgent PrepareSolo(EnemySpec body) => _soloBody = new EnemyAgent(FirstId, body, default);
+
+    private void Return(EnemyAgent agent)
+    {
+        if (agent != _soloBody)
+            _free[_freeCount++] = agent;
+    }
+
     /// <param name="capacity">
     /// The most enemies that may exist at once. Matches the snapshot's enemy capacity, because an
     /// enemy core knows about but the snapshot cannot carry is one core is blind to the position of.
@@ -155,7 +167,9 @@ public sealed class EnemyRegistry
     /// against <see cref="Capacity"/> first — the concurrency cap is a design decision (GD §11),
     /// so respecting it is choosing which enemies matter rather than hoping.
     /// </exception>
-    public EnemyAgent Spawn(EnemySpec spec, Vector3 position)
+    public EnemyAgent Spawn(EnemySpec spec, Vector3 position) => Spawn(spec, position, false);
+
+    internal EnemyAgent Spawn(EnemySpec spec, Vector3 position, bool solo)
     {
         if (spec is null)
         {
@@ -178,7 +192,14 @@ public sealed class EnemyRegistry
 
         EnemyAgent agent;
 
-        if (_freeCount > 0)
+        if (solo)
+        {
+            if (_soloBody == null || (_byId.TryGetValue(_soloBody.Id, out var current) && current == _soloBody))
+                throw new InvalidOperationException("Expected a free Arena boss body.");
+            agent = _soloBody;
+            agent.Initialise(id, spec, position);
+        }
+        else if (_freeCount > 0)
         {
             _freeCount--;
             agent = _free[_freeCount];
@@ -243,8 +264,7 @@ public sealed class EnemyRegistry
         _aliveCount--;
         _registered[_aliveCount] = null;
 
-        _free[_freeCount] = agent;
-        _freeCount++;
+        Return(agent);
 
         return true;
     }
@@ -274,8 +294,7 @@ public sealed class EnemyRegistry
         // the capacity check created it — so the free list cannot overflow here.
         for (int i = 0; i < _aliveCount; i++)
         {
-            _free[_freeCount] = _registered[i];
-            _freeCount++;
+            Return(_registered[i]);
             _registered[i] = null;
         }
 

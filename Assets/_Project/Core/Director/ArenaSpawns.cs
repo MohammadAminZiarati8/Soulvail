@@ -35,7 +35,7 @@ public sealed class ArenaSpawns : IDisposable
     }
 
     private readonly Slot[] _slots = new Slot[ArenaPlan.MaxArrivals];
-    private readonly double[] _cooldown = new double[Pads];
+    private readonly double[] _cooldown = new double[Pads + ArenaBossRules.PadCount];
     private readonly EnemySystem _enemies;
     private readonly IDomainEvents _events;
     private int _wave, _count, _cap, _split, _budget, _planned;
@@ -132,7 +132,8 @@ public sealed class ArenaSpawns : IDisposable
         _split = 0;
         foreach (ArenaArrival entry in plan.Arrivals)
         {
-            var spec = _enemies.Enemy(entry.Id);
+            var spec = _enemies.Enemy(entry.Role == ArenaRole.Boss
+                ? _enemies.Boss(entry.Id).EnemySpecId : entry.Id);
             if (entry.Group == 1)
                 _split++;
             _slots[_count++] = new Slot
@@ -164,7 +165,7 @@ public sealed class ArenaSpawns : IDisposable
     {
         for (int i = 0; i < _count; i++)
             Withdraw(ref _slots[i]);
-        Array.Clear(_cooldown, 0, Pads);
+        Array.Clear(_cooldown, 0, _cooldown.Length);
         _count = Released = 0;
     }
 
@@ -206,11 +207,16 @@ public sealed class ArenaSpawns : IDisposable
                 continue;
             }
             double age = _now - s.Warned;
-            if (i == head && age >= WarningSeconds && _now >= _nextBody)
+            bool boss = s.Entry.Role == ArenaRole.Boss;
+            float duration = boss ? ArenaBossRules.WarningSeconds : WarningSeconds;
+            if (i == head && age >= duration && _now >= _nextBody)
             {
                 _cooldown[s.Marker] = _now + WarningSeconds;
                 Withdraw(ref s);
-                s.EnemyId = _enemies.SpawnArrival(s.Entry.Id, s.Position, s.Entry.Ordinal, s.Parent).Id;
+                if (boss)
+                    _enemies.SpawnBoss(s.Entry.Id, s.Position, s.Entry.Ordinal, ref s.EnemyId);
+                else
+                    s.EnemyId = _enemies.SpawnArrival(s.Entry.Id, s.Position, s.Entry.Ordinal, s.Parent).Id;
                 head++;
                 while (head < limit && (_slots[head].EnemyId != 0 || _slots[head].AwaitingBurst))
                     head++;
@@ -219,7 +225,7 @@ public sealed class ArenaSpawns : IDisposable
                 _nextBody = _now + SpawnInterval;
             }
             else
-                _events.Publish(new ArenaWarning(i + 1, s.Position, (float)Math.Min(1, age / WarningSeconds)));
+                _events.Publish(new ArenaWarning(i + 1, s.Position, (float)Math.Min(1, age / duration)));
         }
 
         if (head >= limit || _now < _nextSignal)
@@ -254,7 +260,7 @@ public sealed class ArenaSpawns : IDisposable
                 if (_firstSignal < 0)
                     _firstSignal = _now;
                 slot.Marker = marker;
-                slot.Position = world.SpawnPoints[marker];
+                slot.Position = Position(world, marker);
                 slot.Warned = _now;
                 Pending++;
                 _events.Publish(new ArenaWarning(i + 1, slot.Position, 0));
@@ -290,6 +296,29 @@ public sealed class ArenaSpawns : IDisposable
     {
         if (scan)
             FullScans++;
+        if (_slots[index].Entry.Role == ArenaRole.Boss)
+        {
+            // Centre first. After displacement prefer the farthest safe pad
+            // so that repeatedly crossing the old circle cannot pin the tell.
+            int best = -1;
+            float distance = -1;
+            for (int pad = scan ? 0 : Pads; pad < _cooldown.Length; pad++)
+            {
+                if (!Safe(world, index, pad))
+                    continue;
+                if (pad == Pads && !_slots[index].Displaced)
+                    return pad;
+                float d = DistanceSquaredXZ(Position(world, pad), world.PlayerPosition);
+                if (d > distance)
+                {
+                    best = pad;
+                    distance = d;
+                }
+            }
+            // A hero straddling centre can invalidate both six-metre pads
+            // on alternate steps. Include all baked entries on the full scan.
+            return best;
+        }
         int first = (int)_slots[index].Entry.Sector;
         // A trailing Frog can briefly wait for its own line to advance. A displaced
         // warning or a camper at the lead gets an immediate alternate.
@@ -328,9 +357,12 @@ public sealed class ArenaSpawns : IDisposable
         return cost <= _budget && shooters <= 3;
     }
 
+    private static Vector3 Position(WorldSnapshot world, int pad) =>
+        pad < Pads ? world.SpawnPoints[pad] : ArenaBossRules.Pad(pad - Pads);
+
     private bool Safe(WorldSnapshot world, int index, int pad)
     {
-        Vector3 p = world.SpawnPoints[pad];
+        Vector3 p = Position(world, pad);
         float radius = _slots[index].Radius;
         if (_cooldown[pad] > _now || !Apart(p, world.PlayerPosition, MinPlayerDistance, radius + PlayerRadius))
             return false;
@@ -356,9 +388,14 @@ public sealed class ArenaSpawns : IDisposable
             if (!Apart(p, world.Minions[i].Position, MinSpawnSeparation, radius + .6f))
                 return false;
 
-        return world.ClearApproach(p, world.PlayerPosition, radius) &&
+        // The player can hug a corner more tightly than Croaker. Probe to
+        // his actual inset landing instead of pushing a boss-width box into the wall.
+        bool boss = _slots[index].Entry.Role == ArenaRole.Boss;
+        var destination = boss ? ArenaBossRules.Landing(world.PlayerPosition, radius / 1.1f) : world.PlayerPosition;
+        return world.ClearApproach(p, destination, radius) &&
             (Exit(world, Vector3.UnitX) || Exit(world, -Vector3.UnitX) ||
-             Exit(world, Vector3.UnitZ) || Exit(world, -Vector3.UnitZ));
+             Exit(world, Vector3.UnitZ) || Exit(world, -Vector3.UnitZ) ||
+             boss && world.PlayerPosition.LengthSquared() > 1 && Exit(world, Vector3.Normalize(-world.PlayerPosition)));
     }
 
     private bool Exit(WorldSnapshot world, Vector3 direction)

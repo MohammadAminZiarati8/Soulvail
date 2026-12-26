@@ -143,6 +143,26 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
     private readonly RunLaunch _launch;
     private readonly Func<bool> _suspended;
     private bool _started;
+    private bool _heldForSuspension;
+
+#if UNITY_EDITOR
+    public bool FinishPractice(bool confirmed)
+    {
+        if (!confirmed || _launch?.ArenaPractice != true || _heldForSuspension ||
+            _pause.IsPaused && _pause.Holder != PauseReason.Menu || _session is not RunSession run ||
+            !run.FinishArena(confirmed, _pause.Holder == PauseReason.Menu))
+            return false;
+        StopPracticeInput();
+        return true;
+    }
+#endif
+
+    private void StopPracticeInput()
+    {
+        _input.Disable();
+        _skillArc.Clear();
+        _intents.Clear();
+    }
 
     public RunConfig Config { get; private set; }
     private readonly BindingChainView _bindingChains;
@@ -308,7 +328,7 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
         _started = true;
         Config =
 #if UNITY_EDITOR
-            launch.ArenaPractice ? RunConfig.ArenaPractice(launch.CharacterId, launch.Seed) :
+            launch.ArenaPractice ? RunConfig.ArenaPractice(launch.CharacterId, launch.Seed, launch.Arena) :
 #endif
             new RunConfig(launch.ModeId, launch.CharacterId, launch.Seed,
                 launch.Snapshot?.StageIndex ?? _catalog.Mode(launch.ModeId).StartingStage,
@@ -398,10 +418,14 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
             return;
         }
 
-        if (_launch?.ArenaPractice == true && (_pause.IsPaused || _suspended?.Invoke() == true))
+        if (_launch?.ArenaPractice == true)
         {
-            _skillArc.Clear();
-            return;
+            _heldForSuspension = _suspended?.Invoke() == true;
+            if (_pause.IsPaused || _heldForSuspension)
+            {
+                _skillArc.Clear();
+                return;
+            }
         }
         LevelUpPhase();
 
@@ -428,9 +452,7 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
         _session.Tick(_snapshot);
         if (!_session.IsRunning && _launch?.ArenaPractice == true)
         {
-            _input.Disable();
-            _skillArc.Clear();
-            _intents.Clear();
+            StopPracticeInput();
         }
 
         // The death frame. Core ended the run mid-tick, so the swing and the dash still sitting in

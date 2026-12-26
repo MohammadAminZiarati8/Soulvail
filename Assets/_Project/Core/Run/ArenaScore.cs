@@ -23,13 +23,18 @@ public sealed class ArenaScore
     private ArenaTotals _boundary;
     private int _required;
 
-    internal ArenaScore(ArenaWavePlan live) => _live = live;
+    internal ArenaScore(ArenaWavePlan live, int previousBest)
+    {
+        _live = live;
+        _boundary = new ArenaTotals(0, 0, previousBest, 0, 0, 0, 0, 0, 0, 0);
+    }
 
     internal void Admit()
     {
         if (_live.Wave != _boundary.Cleared + 1 || _boundary.Reached != _boundary.Cleared)
             throw new InvalidOperationException("Expected the next opening.");
         _boundary = Opening(_live.Wave);
+        _appointed = 0;
         _required = _live.Count;
         _killed = 0;
     }
@@ -43,6 +48,7 @@ public sealed class ArenaScore
         if (!Fighting || _killed != (1UL << _required) - 1)
             throw new InvalidOperationException("Missing an objective kill.");
         _boundary = Count(true, false);
+        _appointed = 0;
     }
 
     public ArenaScore(ArenaSnapshot start)
@@ -107,7 +113,8 @@ public sealed class ArenaScore
             return false;
         _kills = checked(_kills + 1);
         _killed |= bit;
-        if (_live == null && _start.Plan.Arrivals[ordinal - 1].Role == ArenaRole.Boss)
+        if (_live == null ? _start.Plan.Arrivals[ordinal - 1].Role == ArenaRole.Boss :
+            ordinal <= _live.Count && _live.Arrivals[ordinal - 1].Role == ArenaRole.Boss)
             _appointed++;
         return true;
     }

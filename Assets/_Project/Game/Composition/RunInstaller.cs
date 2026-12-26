@@ -175,7 +175,7 @@ public static class RunInstaller
         var random = new SeededRandom(launch.Seed);
         if (launch.Snapshot is RunSnapshot stage)
             random.Restore(stage.Random);
-        else if (launch.Arena is ArenaSnapshot arena)
+        else if (!launch.ArenaPractice && launch.Arena is ArenaSnapshot arena)
             random.Restore(arena.Plan.Random);
         return random;
     }

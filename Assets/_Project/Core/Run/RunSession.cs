@@ -310,7 +310,24 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         };
     }
 
-    /// <inheritdoc />
+#if UNITY_EDITOR
+    /// <summary>Terminal command for the sheltered first playable.</summary>
+    public bool FinishArena(bool confirmed, bool paused)
+    {
+        if (!confirmed || !IsRunning || State.Arena == null || State.Combat.IsDead ||
+            State.ArenaOutcome != ArenaOutcome.None ||
+            !(State.ArenaPhase == ArenaRunPhase.Rest || paused && State.ArenaPhase == ArenaRunPhase.Combat))
+            return false;
+        // Physics can have reported a cone or charge since the last drain.
+        // Settle already resolved hits without advancing the simulation.
+        int count = State.Enemies.DrainDeaths(_deaths);
+        State.Arena.Resolve(_deaths.AsSpan(0, count));
+        State.ArenaOutcome = ArenaOutcome.Finish;
+        End();
+        return true;
+    }
+#endif
+
     public bool IsRunning { get; private set; }
 
     /// <inheritdoc />
@@ -1220,7 +1237,13 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
                 pets.Pets[0].MaxHp.ReserveCapacity(slots);
                 pets.Pets[0].ContactDamage.ReserveCapacity(slots);
             }
-            State.Arena = new ArenaFlow(_catalog, _random, _events, enemies, combat.Blackboard, progression);
+            State.Arena = new ArenaFlow(_catalog, _random, _events, enemies, combat, progression,
+                config.PracticeOpening?.Totals.PreviousBest ?? 0);
+            State.ArenaAttempt = config.PracticeOpening?.Stamp;
+            if (config.PracticeOpening is ArenaSnapshot practice &&
+                (!State.FreezeArenaPlan().Matches(practice.Plan) || practice.HeroId != config.CharacterId ||
+                    practice.Seed != seed || practice.Phase != ArenaPhase.Opening || practice.Stamp.Revision != 2))
+                throw new InvalidOperationException("The disposable first opening does not match the live draw.");
             _events.Publish(new RunStarted(config.CharacterId, seed));
             IsRunning = true;
             _events.Publish(new StageArrived(1, mode.Arenas[0].ArenaId));
@@ -1674,6 +1697,8 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             // GD §14.1's arithmetic at the call site.
             if (State.Arena == null)
                 PublishPayout();
+            else
+                State.ArenaOutcome = ArenaOutcome.Death;
 
             End();
             return;
@@ -1737,7 +1762,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             if (arena.Stopped)
                 return;
             State.EnemiesLeft = arena.Remaining;
-            if (arena.BossReserved)
+            if (arena.Horizon)
                 End();
             else
                 TickBody(snapshot, false);
@@ -2441,7 +2466,10 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             return;
         }
 
+        bool leaveCombat = State.ArenaPhase == ArenaRunPhase.Combat && State.ArenaOutcome != ArenaOutcome.None;
         State.Arena?.Dispose();
+        if (leaveCombat)
+            RetireArenaWorld();
         _killshot.Clear();
         _whirlwind.Clear();
         _shades.Clear();

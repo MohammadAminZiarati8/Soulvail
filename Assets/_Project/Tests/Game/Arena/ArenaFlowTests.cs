@@ -1017,13 +1017,13 @@ public sealed class ArenaFlowTests
             clears = 0;
             if (pass == 0)
             {
-                for (int i = 0; i < 800; i++)
+                for (int i = 0; i < 1400; i++)
                     ActiveFrame();
                 Stop();
             }
             else
-                AllocationAssert.None(ActiveFrame, 800);
-            Assert.AreEqual((4, 4, 1), (clears, _clears, _ends));
+                AllocationAssert.None(ActiveFrame, 1400);
+            Assert.AreEqual((6, 6, 1), (clears, _clears, _ends));
         }
     }
 
@@ -1069,6 +1069,415 @@ public sealed class ArenaFlowTests
         Assert.AreEqual(duringCleanup ? 0 : 1, _clears);
     }
 
+    private void BeforeBoss()
+    {
+        for (int i = 0; i < 800 && _clears < 4; i++)
+            ResolveFrame();
+        Assert.AreEqual((4, 4, 20L, 5, ArenaObjective.Boss, 2.5f),
+            (State.ArenaWave, _clears, State.ArenaTotals.BaseDue, State.ArenaPreviewWave,
+                State.ArenaObjective, State.ArenaRestRemaining));
+        Assert.AreEqual(0, State.ArenaWarnings);
+        Assert.IsTrue(State.IsPathChoiceOpen);
+    }
+
+    private EnemyAgent Boss()
+    {
+        Until(() => State.ArenaWave == 5 && State.ArenaReleased == 1);
+        Assert.IsTrue(_enemies.Registry.TryGet(State.ArenaEnemyId(1), out var agent));
+        Assert.AreEqual(("enemy.croaker", 864f, 12f, 1, 0), (agent.Spec.Id.Value, agent.Health.MaxHp.Value,
+            agent.ContactDamage.Value, State.EnemiesLeft, State.ArenaWarnings));
+        Assert.IsInstanceOf<CroakerBehaviour>(((BossBehaviour)agent.Behaviour).Inner);
+        return agent;
+    }
+
+    [Test]
+    public void CadenceIsIndependentOfTheG1Horizon()
+    {
+        for (int wave = -5; wave <= 105; wave++)
+            Assert.AreEqual(wave >= 5 && wave % 5 == 0, ArenaBossRules.IsBossWave(wave));
+        Assert.AreEqual(1, _catalog.Boss(new ContentId("boss.croaker")).Phases.Count);
+    }
+
+    [Test]
+    public void ExactBossWarningDisplacesBeforeReleaseAndRepairRetainsDamage()
+    {
+        Start();
+        BeforeBoss();
+        Vector3 pad = default;
+        int signals = 0, cancelled = 0;
+        _hub.Subscribe<ArenaWarning>(e =>
+        {
+            if (e.Progress == 0)
+            {
+                pad = e.Position;
+                signals++;
+            }
+            if (e.Progress < 0)
+                cancelled++;
+        });
+        _world.PlayerPosition = -6 * Vector3.UnitZ;
+        Until(() => State.ArenaWave == 5);
+        Assert.AreEqual(Vector3.Zero, pad);
+        var before = (_random.Capture(), State.PlayerHp, State.Level, State.Xp);
+        _world.Dt = 1.3999f;
+        Step();
+        Assert.AreEqual((1, 0), (signals, State.ArenaReleased));
+        _world.PlayerPosition = pad;
+        _world.Dt = .001f;
+        Step();
+        Assert.AreEqual((2, 1, 0), (signals, cancelled, State.ArenaReleased));
+        Assert.AreEqual(6, pad.Length());
+        _world.AddPet().Position = pad;
+        _world.Dt = 1.4f;
+        Step();
+        Assert.AreEqual((3, 2, 0), (signals, cancelled, State.ArenaReleased));
+        Assert.AreNotEqual(pad, _world.Pets[0].Position);
+        _world.PetCount = 0;
+        Step();
+        Assert.AreEqual(before, (_random.Capture(), State.PlayerHp, State.Level, State.Xp));
+        Assert.AreEqual((3, 3, 1), (signals, cancelled, State.ArenaReleased));
+        _world.Dt = .05f;
+        int old = Boss().Id;
+        _enemies.ApplyDamage(old, 80, State.Time, _combat);
+        Step(missing: old);
+        Assert.AreEqual((0, 0, 20L), (State.ArenaReleased, State.ArenaTotals.Bosses, State.ArenaTotals.BaseDue));
+        Kill(old);
+        var debug = _enemies.Spawn(new ContentId("enemy.frog"), Vector3.UnitZ * 14);
+        Step();
+        Assert.AreEqual(0, State.ArenaReleased, "Respect the solo pressure cap.");
+        _enemies.Despawn(debug.Id);
+        var renewed = Boss();
+        Assert.AreNotSame(debug, renewed);
+        Assert.Greater(renewed.Id, old);
+        Assert.AreEqual(784, renewed.Health.Current);
+        var extra = _enemies.SpawnBoss(new ContentId("boss.croaker"), Vector3.UnitX * 14);
+        var summon = _enemies.SpawnSummon(new ContentId("enemy.frog"), Vector3.UnitZ * 10);
+        Kill(extra.Id);
+        Step();
+        Assert.AreEqual((1, 0, 28L), (State.EnemiesLeft, State.ArenaTotals.Bosses, State.ArenaTotals.Kills));
+        Kill(renewed.Id);
+        Kill(renewed.Id);
+        Assert.IsTrue(summon.IsAlive);
+        Step();
+        Assert.AreEqual((29L, 1, 50L, 13), (State.ArenaTotals.Kills, State.ArenaTotals.Bosses,
+            State.ArenaTotals.BaseDue, State.Level));
+    }
+
+    [Test]
+    public void StraddlingCentreCannotPinTheBossWarning()
+    {
+        Start();
+        BeforeBoss();
+        Vector3 pad = default;
+        _hub.Subscribe<ArenaWarning>(e =>
+        {
+            if (e.Progress == 0)
+                pad = e.Position;
+        });
+        Until(() => State.ArenaWave == 5);
+        var streams = _random.Capture();
+        _world.Dt = .36f;
+        for (int i = 0; i < 6; i++)
+        {
+            _world.PlayerPosition = Vector3.UnitX * Math.Sign(pad.X) * .01f;
+            Step();
+            Assert.AreEqual((1, 0, 0), (State.ArenaWarnings, State.ArenaReleased, _enemies.LivingCount()));
+        }
+        Assert.GreaterOrEqual(pad.Length(), 16);
+        _world.Dt = 1.4f;
+        Step();
+        Assert.AreEqual((0, 1, 1), (State.ArenaWarnings, State.ArenaReleased, _enemies.LivingCount()));
+        Assert.AreEqual(streams, _random.Capture());
+    }
+
+    [TestCase("ranger", 0, 0, 0)]
+    [TestCase("ranger", 1, 0, 7)]
+    [TestCase("dervish", 14, 4, 0)]
+    [TestCase("beastmaster", 80, 5, 9)]
+    [TestCase("ranger", -1, 3, 0)]
+    public void LivingRecoveryAfterGrowthAndSustain(string hero, int missing, int sustain, int shield)
+    {
+        Start(hero: hero);
+        BeforeBoss();
+        int id = Boss().Id;
+        if (sustain > 0)
+            _combat.Health.MaxHp.Add(new Modifier(ModifierKind.PercentMult, .25f, this));
+        float max = State.PlayerMaxHp;
+        // A stat modifier changes the ceiling. Set up the requested deficit
+        // from the actual current health after applying the modifier.
+        _combat.Health.Heal(max);
+        Assert.AreEqual(max, State.PlayerHp);
+        if (missing != 0)
+            _combat.ApplyDamage(missing > 0 ? missing : max - 1, State.Time);
+        if (shield > 0)
+            Read<EffectRegistry>("Effects").Apply(new GrantShield(shield, 10), this);
+        _combat.HealPerKill.Base = sustain;
+        if (sustain > 0)
+        {
+            _combat.HealPerKill.Base--;
+            _combat.HealPerKill.Add(new Modifier(ModifierKind.Flat, 1, this));
+        }
+        float lost = max - State.PlayerHp;
+        if (missing < 0)
+            Assert.AreEqual(1, State.PlayerHp, .001f);
+        float start = State.ArenaTotals.Elapsed;
+        Kill(id);
+        Step();
+        Assert.Greater(State.PlayerMaxHp, max);
+        float room = Math.Max(0, lost - sustain);
+        float expected = Math.Min(room, State.PlayerMaxHp * .15f);
+        Assert.AreEqual(expected, State.ArenaBossRecovery, .001f);
+        Assert.AreEqual(State.PlayerMaxHp - room + expected, State.PlayerHp, .001f);
+        Assert.AreEqual(shield, State.PlayerGrantedShield);
+        Assert.AreEqual((5, 5, 1, 0, 50L, 13, 12, 6, 6f), (State.ArenaWave, _clears, State.ArenaTotals.Bosses,
+            State.ArenaTotals.WaveBossCredits, State.ArenaTotals.BaseDue, State.Level, State.SkillPoints,
+            State.ArenaPreviewWave, State.ArenaRestRemaining));
+        var after = (State.PlayerHp, State.Level, State.Xp, State.ArenaBossRecovery);
+        _world.Dt = .17f;
+        for (int i = 0; i < 35; i++)
+            Step();
+        Assert.AreEqual(.05f, State.ArenaRestRemaining, .00001f);
+        Assert.AreEqual(5, State.ArenaWave);
+        _world.Dt = 0;
+        Step();
+        _world.Dt = .051f;
+        Step();
+        Assert.AreEqual((6, 6, 5, 1, 50L), (State.ArenaWave, _starts, _clears, State.ArenaWarnings, State.ArenaTotals.BaseDue));
+        Assert.AreEqual(after, (State.PlayerHp, State.Level, State.Xp, State.ArenaBossRecovery));
+        Assert.AreEqual(start + .05f + 6.001f, State.ArenaTotals.Elapsed, .001f);
+        Assert.IsTrue(State.IsPathChoiceOpen);
+    }
+
+    [Test]
+    public void FallenHoundGetsNoBossResurrection()
+    {
+        Start(hero: "beastmaster");
+        BeforeBoss();
+        var boss = Boss();
+        var pets = Read<PetSystem>("Pets");
+        var lead = pets.Pets[0];
+        _world.PlayerPosition = lead.Position + Vector3.UnitZ * 10;
+        Assert.IsTrue(pets.ApplyDamage(lead.Id, 10000, State.Time, boss.Id).Killed);
+        Kill(boss.Id);
+        Step();
+        Assert.AreEqual(PetState.Fallen, lead.State);
+        Assert.AreEqual(6f, State.ArenaRestRemaining);
+        Assert.AreSame(lead, pets.Pets[0]);
+    }
+
+    [TestCase("shot", 45)]
+    [TestCase("lane", 45)]
+    [TestCase("landing", 45)]
+    [TestCase("alive", 20)]
+    public void LethalExchangeKeepsOnlyEarnedCredits(string hostile, int due)
+    {
+        Start();
+        BeforeBoss();
+        var boss = Boss();
+        _combat.HealPerKill.Base = 100;
+        var before = (State.Level, State.SkillPoints, State.Xp);
+        if (hostile == "landing")
+            SystemOf<FissureSystem>("_fissures").Open(default, 3, .01f, 2, 900, State.Time);
+        else if (hostile == "lane")
+            SystemOf<LaneSystem>("_lanes").Open(-Vector3.UnitX, Vector3.UnitX, 9, 1, .01f, 900, State.Time);
+        else
+            Read<ProjectileSystem>("Projectiles").Fire(new Projectile(new ContentId("shot.test"), boss.Id,
+                Vector3.UnitX, Vector3.Zero, 1000, .5f, 900, ShotSide.AtPlayer), State.Time);
+        if (hostile != "alive")
+            Kill(boss.Id);
+        Step();
+        var t = State.ArenaTotals;
+        Assert.AreEqual((ArenaOutcome.Death, 5, 4, (long)due, due == 45 ? 1 : 0, 0f, 0f),
+            (State.ArenaOutcome, t.Reached, t.Cleared, t.BaseDue, t.Bosses, State.PlayerHp, State.ArenaBossRecovery));
+        Assert.AreEqual(before, (State.Level, State.SkillPoints, State.Xp));
+        Assert.AreEqual((1, 4, 0, 0f, 0), (_ends, _clears, State.ArenaWarnings, _enemies.PendingXp, _enemies.PendingKills));
+        Assert.IsFalse(_run.FinishArena(true, true));
+        Assert.IsFalse(_intents.HasPlayerMove);
+        Kill(boss.Id);
+        _run.End();
+        Assert.AreEqual(t, State.ArenaTotals);
+    }
+
+    [TestCase(17.5f, 17.5f)]
+    [TestCase(-17.5f, 17.5f)]
+    [TestCase(-17.5f, -17.5f)]
+    [TestCase(17.5f, -17.5f)]
+    [TestCase(17.5f, 0)]
+    public void HopLocksInsideTheRimAndDeathRetiresIt(float x, float z)
+    {
+        Start();
+        BeforeBoss();
+        var boss = Boss();
+        var target = _world.PlayerPosition = new Vector3(x, 0, z);
+        var cracks = SystemOf<FissureSystem>("_fissures");
+        for (int i = 0; i < 10 && cracks.ActiveCount == 0; i++)
+        {
+            _world.EnemyCount = 0;
+            ref var sensed = ref _world.AddEnemy();
+            sensed.Id = boss.Id;
+            sensed.Position = target * .8f;
+            sensed.HasLineOfSight = true;
+            _intents.Clear();
+            _run.Tick(_world);
+        }
+        Assert.AreEqual(1, cracks.ActiveCount);
+        var lockPoint = cracks.PositionAt(0);
+        Assert.AreEqual(Math.Sign(x) * 17.032f, lockPoint.X, .001f);
+        Assert.AreEqual(Math.Sign(z) * 17.032f, lockPoint.Z, .001f);
+        _world.PlayerPosition = Vector3.Zero;
+        Step();
+        Assert.AreEqual(lockPoint, cracks.PositionAt(0));
+        Kill(boss.Id);
+        Step();
+        Assert.AreEqual((0, 0, 0), (cracks.ActiveCount, SystemOf<ShockwaveSystem>("_shockwaves").ActiveCount,
+            SystemOf<LaneSystem>("_lanes").ActiveCount));
+        Assert.AreEqual(ArenaRunPhase.Rest, State.ArenaPhase);
+    }
+
+    [TestCase(CroakerState.Lash)]
+    [TestCase(CroakerState.Recover)]
+    public void PersistentKillRetiresLashOrRingBeforeAnotherHit(CroakerState state)
+    {
+        Start();
+        BeforeBoss();
+        var boss = Boss();
+        var inner = (CroakerBehaviour)((BossBehaviour)boss.Behaviour).Inner;
+        _world.PlayerPosition = boss.Position + Vector3.UnitX * 5;
+        Until(() => inner.State == state);
+        if (state == CroakerState.Lash)
+            Assert.AreEqual(1, SystemOf<LaneSystem>("_lanes").ActiveCount);
+        else
+            Assert.AreEqual(1, SystemOf<ShockwaveSystem>("_shockwaves").ActiveCount);
+        var zones = Read<ZoneSystem>("Zones");
+        zones.Spawn(10, 1, 2000, .04f, State.Time, this, ZoneSide.BurnsEnemies);
+        Step();
+        Assert.AreEqual((1, 5, 50L), (State.ArenaTotals.Bosses, _clears, State.ArenaTotals.BaseDue));
+        Assert.AreEqual((0, 0), (SystemOf<LaneSystem>("_lanes").ActiveCount,
+            SystemOf<ShockwaveSystem>("_shockwaves").ActiveCount));
+        var after = (State.PlayerHp, State.ArenaTotals.Damage, State.Xp);
+        Until(() => State.ArenaWave == 6);
+        Assert.AreEqual(after, (State.PlayerHp, State.ArenaTotals.Damage, State.Xp));
+    }
+
+    [TestCase(300, 1)]
+    [TestCase(610, 2)]
+    public void BeatRejectsDamageAndLargeHitsSelectTheDeepestPhase(int hit, int target)
+    {
+        Start();
+        BeforeBoss();
+        var boss = Boss();
+        var ai = (BossBehaviour)boss.Behaviour;
+        _enemies.ApplyDamage(boss.Id, hit, State.Time, _combat);
+        Step();
+        Assert.AreEqual((target, true, false), (ai.Phase, ai.IsInBeat, boss.IsVulnerable));
+        Kill(boss.Id);
+        Assert.AreEqual(864 - hit, boss.Health.Current);
+        _world.Dt = 0;
+        Step();
+        Assert.IsTrue(ai.IsInBeat);
+        _world.Dt = .05f;
+        Until(() => !ai.IsInBeat && boss.IsVulnerable);
+        Assert.AreEqual(CroakerState.Croak, ((CroakerBehaviour)ai.Inner).State);
+        Kill(boss.Id);
+        Step();
+        Assert.AreEqual(50, State.ArenaTotals.BaseDue);
+    }
+
+    [Test]
+    public void PathCombatAndPostBossCarry([ValueSource(nameof(Paths))] string key)
+    {
+        var path = StartPath(key);
+        BeforeBoss();
+        _run.ChoosePath(path.Id);
+        for (int i = 0; i < 2; i++)
+        {
+            var ranks = path.Skills[i].Ranks;
+            for (int rank = 1; rank <= ranks.TierCount; rank++)
+                _run.TakeNode(ranks.Tier(rank)[0]);
+        }
+        var taken = State.TakenNodeIds.ToArray();
+        var runner = Read<SkillRunner>("Skills");
+        var pets = Read<PetSystem>("Pets");
+        var equipped = Enumerable.Range(0, State.OwnedActiveCount).Select(State.SkillIdAt).ToArray();
+        if (equipped.Length > 0)
+            _run.SetAutoCast(equipped[0], false);
+        var manual = State.ManualSkillIds.ToArray();
+        var boss = Boss();
+        for (int i = 0; i < 120 && boss.IsAlive; i++)
+        {
+            if (i == 5 && State.ManualSlotCount > 0)
+                _run.CastSkill(0);
+            Step(close: true);
+        }
+        Assert.Less(boss.Health.Current, 864, key);
+        TestContext.WriteLine($"{key} 6s hp={boss.Health.Current} axes={State.AxesInHand} flow={State.FlowPoints} " +
+            $"actives={string.Join(",", equipped)} ranks={string.Join(",", taken)}");
+        Until(() => !boss.IsAlive || boss.IsVulnerable);
+        if (boss.IsAlive)
+            Kill(boss.Id);
+        Step();
+        Assert.AreEqual((13, 12 - taken.Length, 50L), (State.Level, State.SkillPoints, State.ArenaTotals.BaseDue));
+        Until(() => State.ArenaWave == 6);
+        Assert.AreSame(runner, Read<SkillRunner>("Skills"));
+        Assert.AreSame(pets, Read<PetSystem>("Pets"));
+        Assert.AreEqual(path.Id, State.PathId);
+        CollectionAssert.AreEqual(taken, State.TakenNodeIds);
+        CollectionAssert.AreEqual(manual, State.ManualSkillIds);
+        CollectionAssert.AreEqual(equipped, Enumerable.Range(0, State.OwnedActiveCount).Select(State.SkillIdAt));
+        if (equipped.Length > 0)
+            Assert.IsFalse(State.IsAutoCast(equipped[0]));
+        ValidateBuild();
+    }
+
+    [TestCase("ranger")]
+    [TestCase("dervish")]
+    [TestCase("beastmaster")]
+    public void WarmBossGraphAndBothBeats(string hero)
+    {
+        for (int pass = 0; pass < 2; pass++)
+        {
+            Start(hero: hero);
+            BeforeBoss();
+            var boss = Boss();
+            int frame = 0;
+            void Fight()
+            {
+                if (frame == 2 || frame == 50)
+                    _enemies.ApplyDamage(boss.Id, 300, State.Time, _combat);
+                frame++;
+                Step();
+            }
+            if (pass == 0)
+            {
+                for (int i = 0; i < 90; i++)
+                    Fight();
+            }
+            else
+                AllocationAssert.None(Fight, 90);
+            Assert.AreEqual(2, ((BossBehaviour)boss.Behaviour).Phase);
+            Stop();
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void GenericTeardownDoesNotConfirmOrHeal(bool inRecovery)
+    {
+        Start();
+        BeforeBoss();
+        int id = Boss().Id;
+        _combat.ApplyDamage(50, State.Time);
+        if (inRecovery)
+        {
+            _hub.Subscribe<ArenaWorldRetired>(_ => _run.End());
+            Kill(id);
+            Step();
+        }
+        else
+            _run.End();
+        Assert.AreEqual((1, ArenaOutcome.None, 0f, 4), (_ends, State.ArenaOutcome, State.ArenaBossRecovery, _clears));
+    }
+
     private void ResolveFrame()
     {
         if (!_run.IsRunning)
@@ -1096,8 +1505,8 @@ public sealed class ArenaFlowTests
             _hub.Subscribe<XpChanged>(e => xp += e.Gained);
             _hub.Subscribe<ArenaWaveCleared>(e =>
             {
-                Assert.AreEqual(new[] { 81, 211, 524, 999 }[e.Wave - 1], xp);
-                Assert.AreEqual(new[] { 3, 5, 8, 11 }[e.Wave - 1], State.Level);
+                Assert.AreEqual(new[] { 81, 211, 524, 999, 1417, 2209 }[e.Wave - 1], xp);
+                Assert.AreEqual(new[] { 3, 5, 8, 11, 13, 16 }[e.Wave - 1], State.Level);
             });
             Vector3 warning = default;
             _hub.Subscribe<ArenaWarning>(w =>
@@ -1121,7 +1530,8 @@ public sealed class ArenaFlowTests
             _hub.Subscribe<EnemySpawned>(s =>
             {
                 bodies++;
-                Assert.AreEqual(plans[State.ArenaWave - 1][State.ArenaReleased].Id, s.SpecId);
+                var entry = plans[State.ArenaWave - 1][State.ArenaReleased];
+                Assert.AreEqual(entry.Role == ArenaRole.Boss ? _catalog.Boss(entry.Id).EnemySpecId : entry.Id, s.SpecId);
             });
             _blocked = pass == 2;
             for (int i = 0; i < 1000 && _run.IsRunning; i++)
@@ -1147,12 +1557,12 @@ public sealed class ArenaFlowTests
                 if (pass == 1)
                     Assert.AreEqual(traces[i], trace);
             }
-            Assert.IsTrue(State.ArenaBossReserved);
-            Assert.AreEqual((1, 4, 4, 1, 0), (_floors, _starts, _clears, _ends, _legacy));
+            Assert.AreEqual((6, 6, 1, 56L), (State.ArenaWave, State.ArenaTotals.Cleared, State.ArenaTotals.Bosses, State.ArenaTotals.BaseDue));
+            Assert.AreEqual((1, 6, 6, 1, 0), (_floors, _starts, _clears, _ends, _legacy));
             Assert.IsTrue(State.IsPathChoiceOpen);
-            Assert.AreEqual(28, bodies);
-            Assert.AreEqual(28, State.ArenaTotals.Kills);
-            Assert.AreEqual(984, State.ArenaTotals.Damage);
+            Assert.AreEqual(40, bodies);
+            Assert.AreEqual(40, State.ArenaTotals.Kills);
+            Assert.AreEqual(984 + 864 + 380, State.ArenaTotals.Damage);
             if (pass == 0)
                 final = _random.Capture();
             Assert.AreEqual(final, _random.Capture());
@@ -1199,7 +1609,7 @@ public sealed class ArenaFlowTests
     public void WarmCombatIncludingDrawsAndTerminal(string hero)
     {
         Start(hero: hero);
-        AllocationAssert.None(ResolveFrame, 900);
-        Assert.IsTrue(State.ArenaBossReserved);
+        AllocationAssert.None(ResolveFrame, 1400);
+        Assert.AreEqual((6, 6, 1, 56L), (State.ArenaWave, State.ArenaTotals.Cleared, State.ArenaTotals.Bosses, State.ArenaTotals.BaseDue));
     }
 }

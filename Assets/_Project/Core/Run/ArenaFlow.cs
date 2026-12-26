@@ -25,25 +25,29 @@ internal sealed class ArenaFlow : IDisposable
     private readonly LevelTracker _progression;
     private readonly CombatBlackboard _board;
     private readonly Stat _restDuration = new(ArenaRules.OrdinaryRestSeconds);
+    private readonly Stat _bossRest = new(ArenaBossRules.RestSeconds);
+    private readonly Stat _recovery = new(ArenaBossRules.RecoveryFraction);
+    private readonly PlayerCombat _combat;
     private double _restLeft;
     private double _combatSeconds;
     private bool _begin;
 
     internal ArenaFlow(ContentCatalog catalog, IRandom random, IDomainEvents events, EnemySystem enemies,
-        CombatBlackboard board, LevelTracker progression)
+        PlayerCombat combat, LevelTracker progression, int previousBest)
     {
-        if (enemies.Registry.Capacity < 8)
+        if (enemies.Registry.Capacity < 9)
             throw new ArgumentException("Arena requires room for the opening population.");
         _composer = new ArenaComposer(catalog, random, events);
         _spawns = new ArenaSpawns(enemies, events);
         _events = events;
         _enemies = enemies;
-        _board = board;
+        _combat = combat;
+        _board = combat.Blackboard;
         _progression = progression;
         _profile = new ArenaXpProfile(catalog.Mode(ArenaSnapshot.Mode).Xp);
         _xp = new ArenaXpAllocation(catalog);
-        enemies.PrepareArena();
-        _score = new ArenaScore(Plan);
+        enemies.PrepareArena(_composer.Bosses.Solo);
+        _score = new ArenaScore(Plan, previousBest);
         _composer.TryNext(Plan);
     }
 
@@ -56,7 +60,9 @@ internal sealed class ArenaFlow : IDisposable
     internal float RestRemaining => (float)_restLeft;
     internal float CombatSeconds => (float)_combatSeconds;
     internal int Remaining { get; private set; }
-    internal bool BossReserved { get; private set; }
+    internal float BossHealth => _enemies.Registry.TryGet(EnemyId(1), out var agent) ? agent.Health.Fraction : 0;
+    internal float Recovered { get; private set; }
+    internal bool Horizon => Phase == ArenaRunPhase.Recovery && Plan.Wave == ArenaComposer.LastWave;
     internal int EnemyId(int ordinal) => _spawns.EnemyId(ordinal);
 
     private void Admit()
@@ -110,6 +116,7 @@ internal sealed class ArenaFlow : IDisposable
         foreach (ref readonly var death in deaths)
         {
             if (death.Id == 0 || death.Id != EnemyId(death.Ordinal) || death.IsSummon ||
+                death.WasBoss != (death.Ordinal <= Plan.Count && Plan.Arrivals[death.Ordinal - 1].Role == ArenaRole.Boss) ||
                 death.Source is not (DamageOwner.Friendly or DamageOwner.Pet) ||
                 !_score.Kill(Plan.Wave, death.Ordinal))
                 continue;
@@ -140,15 +147,15 @@ internal sealed class ArenaFlow : IDisposable
         if (Phase == ArenaRunPhase.Recovery)
         {
             _score.Complete();
+            bool boss = Plan.Objective == ArenaObjective.Boss;
+            if (boss)
+                Recovered = _combat.Health.Heal(_combat.Health.MaxHp.Value * _recovery.Value);
             _events.Publish(new ArenaWaveCleared(Plan.Wave));
             if (Stopped)
                 return;
-            BossReserved = _composer.BossReserved;
-            if (BossReserved)
+            if (!_composer.TryNext(Plan))
                 return;
-
-            _composer.TryNext(Plan);
-            _restLeft = _restDuration.Value;
+            _restLeft = boss ? _bossRest.Value : _restDuration.Value;
             Phase = ArenaRunPhase.Rest;
             _events.Publish(new ArenaRestStarted(Plan.Wave, RestRemaining));
             if (!Stopped && world.SpawnPoints?.Count == 12)
@@ -162,7 +169,8 @@ internal sealed class ArenaFlow : IDisposable
                     if ((seen & (1 << sector)) != 0)
                         continue;
                     seen |= 1 << sector;
-                    _events.Publish(new ArenaSectorPreview(world.SpawnPoints[sector * 3 + 1]));
+                    _events.Publish(new ArenaSectorPreview(arrival.Sector == ArenaSector.Centre
+                        ? System.Numerics.Vector3.Zero : world.SpawnPoints[sector * 3 + 1]));
                 }
             }
             return;

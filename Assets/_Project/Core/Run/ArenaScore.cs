@@ -53,9 +53,22 @@ public sealed class ArenaScore
 
     internal void RequireChildren(int count) => _required = checked(_required + count);
 
-    internal void Complete()
+    internal void Complete(double seconds)
     {
-        if (!Fighting || _killed != (1UL << _required) - 1)
+        if (!Fighting)
+            throw new InvalidOperationException("No active objective.");
+        if (_live.Objective == ArenaObjective.Survival)
+        {
+            if (seconds < _live.Duration)
+                throw new InvalidOperationException("Survival time has not elapsed.");
+        }
+        else if (_live.Objective == ArenaObjective.Hunt)
+        {
+            foreach (var row in _live.Arrivals)
+                if (row.Role == ArenaRole.Marked && !HasKill(row.Ordinal))
+                    throw new InvalidOperationException("Missing a Hunt target.");
+        }
+        else if (_killed != (1UL << _required) - 1)
             throw new InvalidOperationException("Missing an objective kill.");
         _boundary = Count(true, false);
         _appointed = 0;

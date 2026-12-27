@@ -1,0 +1,7 @@
+card,seed,gapEnds,maxAbsence,drawableInGap,minPerSeed,maxPerSeed
+Normal,413,91,24,21,10,19
+Horde,7,67,28,26,8,19
+Ambush,171,73,43,42,3,17
+Elite,151,68,50,47,5,17
+Survival,808,99,33,32,5,18
+Hunt,669,63,40,39,4,17

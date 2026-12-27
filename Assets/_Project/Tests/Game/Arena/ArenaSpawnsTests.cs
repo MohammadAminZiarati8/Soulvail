@@ -363,7 +363,7 @@ public sealed class ArenaSpawnsTests
     [Test]
     public void PlateauEliteSharesTheLastTwoPlacesWithSummonsAndClaims()
     {
-        var composer = new ArenaComposer(_catalog, new SeededRandom(0), _hub);
+        var composer = new ArenaComposer(_catalog, new SeededRandom(7), _hub);
         for (int wave = 1; wave <= 52; wave++)
             composer.TryNext(_plan);
         Assert.AreEqual(ArenaObjective.Elite, _plan.Objective);

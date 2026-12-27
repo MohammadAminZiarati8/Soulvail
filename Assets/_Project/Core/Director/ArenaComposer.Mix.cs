@@ -10,16 +10,28 @@ public sealed partial class ArenaComposer
     private readonly EnemySpec[] _pool = new EnemySpec[17];
     private readonly int[] _choices = new int[17];
     private readonly ArenaObjective[] _cards =
-        { ArenaObjective.Normal, ArenaObjective.Horde, ArenaObjective.Ambush, ArenaObjective.Elite };
-    private const int FullBag = 1 << (int)ArenaObjective.Normal | 1 << (int)ArenaObjective.Horde |
+        { ArenaObjective.Normal, ArenaObjective.Horde, ArenaObjective.Ambush, ArenaObjective.Elite,
+            ArenaObjective.Survival, ArenaObjective.Hunt };
+    private const int LegacyBag = 1 << (int)ArenaObjective.Normal | 1 << (int)ArenaObjective.Horde |
         1 << (int)ArenaObjective.Ambush | 1 << (int)ArenaObjective.Elite;
+    private const int SixCards = LegacyBag | 1 << (int)ArenaObjective.Survival | 1 << (int)ArenaObjective.Hunt;
     private int _bag;
+    private static bool Eligible(ArenaObjective card, int wave) => card switch
+    {
+        ArenaObjective.Survival => wave >= 7,
+        ArenaObjective.Hunt => wave >= 8,
+        ArenaObjective.Elite => wave >= 6,
+        ArenaObjective.Ambush => wave >= 3,
+        ArenaObjective.Horde => wave >= 2,
+        _ => card == ArenaObjective.Normal
+    };
+
     private static int Bit(ArenaObjective card) => 1 << (int)card;
     private static int Weight(ArenaObjective card) => card switch
     {
         ArenaObjective.Normal => 4,
         ArenaObjective.Horde => 3,
-        ArenaObjective.Ambush or ArenaObjective.Elite => 2,
+        ArenaObjective.Ambush or ArenaObjective.Elite or ArenaObjective.Survival or ArenaObjective.Hunt => 2,
         _ => 0
     };
 
@@ -56,6 +68,8 @@ public sealed partial class ArenaComposer
                 continue;
             foreach (var card in _cards)
             {
+                if (!Eligible(card, wave))
+                    continue;
                 Build(probe, wave, card, 0, true);
                 if (!Legal(probe, out _))
                     throw new ArgumentException($"No safe Arena fallback for {wave} {card}.");
@@ -83,10 +97,13 @@ public sealed partial class ArenaComposer
     private ArenaObjective Pick(int wave)
     {
         if (wave % 5 == 1)
-            _bag = FullBag;
-        int available = _bag;
-        if (wave > 6)
-            available &= ~Bit(CardOf(_last));
+            _bag = SixCards;
+        // The persisted remainder includes locked cards. Eligibility changes at the draw,
+        // never by refilling the bag halfway through a block.
+        int available = _bag & ~Bit(CardOf(_last));
+        foreach (var card in _cards)
+            if (!Eligible(card, wave))
+                available &= ~Bit(card);
         int sum = 0;
         foreach (var card in _cards)
             if ((available & Bit(card)) != 0)
@@ -206,6 +223,8 @@ public sealed partial class ArenaComposer
         int band = ArenaRules.Band(wave);
         bool horde = card == ArenaObjective.Horde;
         bool formation = card == ArenaObjective.Elite;
+        bool survival = card == ArenaObjective.Survival;
+        bool teaching = band == 1 && (survival || card == ArenaObjective.Hunt);
         plan.Wave = wave;
         plan.Floor = _floor;
         plan.Cap = ArenaRules.Capacity(wave);
@@ -213,7 +232,7 @@ public sealed partial class ArenaComposer
         plan.Objective = card;
         plan.Count = plan.Cost = 0;
         var pressure = new Pressure();
-        int eliteCount = formation ? (band == 1 ? 1 : 2) :
+        int eliteCount = teaching ? 0 : formation ? (band == 1 ? 1 : 2) :
             band == 1 ? (wave >= 7 && !horde ? 1 : 0) : band == 2 ? 1 : 2;
         if (eliteCount > 0)
             Add(fallback || horde && band >= 4 || Draw(2) == 1 ? 8 : 3, true);
@@ -232,10 +251,17 @@ public sealed partial class ArenaComposer
             plan.Entries[1] = lead;
         }
 
-        int maxGroups = band <= 2 ? 3 : band == 5 && !horde ? 5 : 4;
+        int maxGroups = survival ? ArenaRules.SurvivalGroups(wave) : band <= 2 ? 3 : band == 5 && !horde ? 5 : 4;
         int left;
         while ((left = plan.Budget - plan.Cost) >= 4 && plan.Count < maxGroups * 8)
         {
+            if (fallback)
+            {
+                // Both fillers are ordinary melee with no children or role claims.
+                // The complete rescue recipe still passes Legal at every budget.
+                Add(left >= 6 ? 3 : 0, false);
+                continue;
+            }
             int choices = 0;
             for (int i = 0; i < (band == 1 ? 12 : _pool.Length); i++)
             {
@@ -249,12 +275,11 @@ public sealed partial class ArenaComposer
             }
             if (choices == 0)
                 break;
-            int choice = fallback ? (left >= 6 ? 3 : 0) : _choices[Draw(choices)];
-            Add(choice, false);
+            Add(_choices[Draw(choices)], false);
         }
         int min = Math.Max((plan.Count + 7) / 8, band <= 2 ? 2 : 3);
-        int groups = min;
-        if (!fallback && min < maxGroups && plan.Count >= (min + 1) * 2)
+        int groups = survival ? maxGroups : min;
+        if (!survival && !fallback && min < maxGroups && plan.Count >= (min + 1) * 2)
             groups += Draw(Math.Min(maxGroups, plan.Count / 2) - min + 1);
         int flanks = card == ArenaObjective.Ambush && band >= 2 ? 3 : 2;
         int delay = 0;
@@ -263,13 +288,32 @@ public sealed partial class ArenaComposer
         {
             int group = 1 + i * groups / plan.Count;
             if (group != previous && previous != 0)
-                delay += fallback || horde ? 7 : 7 + Draw(4);
+                delay += survival ? 8 : fallback || horde ? 7 : 7 + Draw(4);
             previous = group;
             int turn = (group - 1) % flanks;
             var sector = (ArenaSector)((orientation + (orientation < 4 ? turn : -turn)) & 3);
             var row = plan.Entries[i];
             plan.Entries[i] = new ArenaArrival(i + 1, group, row.Id, ArenaRole.Required, sector, row.Elite,
                 delay, row.Price, row.Xp);
+        }
+
+        if (card == ArenaObjective.Hunt)
+        {
+            // Reserve target access before a later escort, split or summon can consume
+            // capacity. The opening pulse always contains two eligible primaries.
+            int candidates = 0;
+            for (int i = 0; i < plan.Count && plan.Entries[i].Group == 1; i++)
+                if (ArenaRules.CanMark(Find(plan.Entries[i].Id, band)))
+                    _choices[candidates++] = i;
+            for (int n = 0; n < ArenaRules.HuntTargets(wave); n++)
+            {
+                int pick = fallback ? 0 : Draw(candidates);
+                int i = _choices[pick];
+                _choices[pick] = _choices[--candidates];
+                var row = plan.Entries[i];
+                plan.Entries[i] = new ArenaArrival(row.Ordinal, row.Group, row.Id, ArenaRole.Marked,
+                    row.Sector, row.Elite, row.Delay, row.Price, row.Xp);
+            }
         }
 
         void Add(int index, bool elite)
@@ -284,6 +328,14 @@ public sealed partial class ArenaComposer
         }
     }
 
+    private EnemySpec Find(ContentId id, int band)
+    {
+        for (int i = 0; i < (band == 1 ? 12 : _pool.Length); i++)
+            if (_pool[i].Id == id)
+                return _pool[i];
+        return null;
+    }
+
     private bool Legal(ArenaWavePlan plan, out int required)
     {
         required = 0;
@@ -293,18 +345,24 @@ public sealed partial class ArenaComposer
         float delay = 0;
         var sector = ArenaSector.Centre;
         var pressure = new Pressure();
-        if (Weight(plan.Objective) == 0 || plan.Count < 2 || plan.Entries[1].Id != _scorpion.Id && plan.Entries[0].Id != _scorpion.Id ||
+        bool hunt = plan.Objective == ArenaObjective.Hunt;
+        bool survival = plan.Objective == ArenaObjective.Survival;
+        int targets = 0;
+        if (!Eligible(plan.Objective, wave) || plan.Count < 2 || plan.Entries[1].Id != _scorpion.Id && plan.Entries[0].Id != _scorpion.Id ||
             plan.Objective == ArenaObjective.Elite && !plan.Entries[0].Elite)
             return false;
         foreach (var row in plan.Arrivals)
         {
-            EnemySpec spec = null;
-            for (int i = 0; i < (band == 1 ? 12 : _pool.Length); i++)
-                if (_pool[i].Id == row.Id)
-                    spec = _pool[i];
-            if (spec == null || row.Role != ArenaRole.Required || row.Sector == ArenaSector.Centre ||
+            var spec = Find(row.Id, band);
+            if (spec == null || row.Sector == ArenaSector.Centre ||
                 row.Price != ArenaRules.Price(spec, row.Elite) || row.Xp != spec.XpValue ||
                 !pressure.Accept(spec, row.Elite))
+                return false;
+            if (row.Role == ArenaRole.Marked && hunt && row.Group == 1 && ArenaRules.CanMark(spec))
+                targets++;
+            else if (row.Role != ArenaRole.Required)
+                return false;
+            if (survival && row.Delay != (row.Group - 1) * 8)
                 return false;
             if (row.Group != group)
             {
@@ -322,7 +380,10 @@ public sealed partial class ArenaComposer
             cost += row.Price;
         }
         required = plan.Count + pressure.Children;
-        return required <= ArenaPlan.MaxArrivals && edges != 15 && plan.Budget - cost is >= 0 and < 4 &&
+        return (!survival || group == ArenaRules.SurvivalGroups(wave)) &&
+            (!hunt || targets == ArenaRules.HuntTargets(wave) && targets < plan.Count) &&
+            (!(hunt || survival) || band > 1 || pressure.Elites == 0) &&
+            required <= ArenaPlan.MaxArrivals && edges != 15 && plan.Budget - cost is >= 0 and < 4 &&
             group >= (band <= 2 ? 2 : 3) && group <= (band <= 2 ? 3 : band < 5 ? 4 : 5) &&
             (plan.Objective != ArenaObjective.Horde || group <= 4 && pressure.Cheap * 4 >= 3 * plan.Count) &&
             (band > 1 || pressure.Elites <= 1) && pressure.Elites < plan.Count;
@@ -343,6 +404,8 @@ public sealed partial class ArenaComposer
             Mix((int)entry.Delay);
             Mix((int)entry.Sector);
             Mix(entry.Price);
+            if (entry.Role == ArenaRole.Marked)
+                Mix(entry.Ordinal);
         }
         return (hash << 8) | ((ulong)plan.Objective << 3) | (ulong)plan.Entries[0].Sector;
 
@@ -359,17 +422,34 @@ public sealed partial class ArenaComposer
         SetBag(probe, bag);
         ulong older = saved.Signatures[0], last = saved.Signatures[1];
         long before = saved.RequiredBefore;
+        int slot = saved.Wave % 5;
+        int oldSize = boss ? 0 : 4 - slot;
+        bool legacy = saved.Bag.Count == oldSize;
+        // Four-card blocks and six-card blocks have disjoint remainder sizes at every
+        // slot (including the boss). Finish an old block verbatim before the next refill.
+        int lastRegular = boss ? saved.Wave - 1 : saved.Wave;
+        var recent = CardOf(last);
+        var prior = CardOf(older);
+        // Each full post-teaching block has at least two full clears, one Hunt
+        // kill (or another clear), and one boss. Survival alone can earn zero.
+        long completed = saved.Wave - 6L;
+        long minimum = legacy ? completed : Math.Max(completed, completed / 5 * 6 + Math.Max(0, completed % 5 - 1));
         if (saved.RecentBosses.Count != 1 || saved.RecentBosses[0] != Bosses.Appointment.Id ||
-            saved.Bag.Count != probe.BagCount || saved.Bag.Count != (boss ? 0 : 4 - saved.Wave % 5) ||
-            Weight(CardOf(older)) == 0 || Weight(CardOf(last)) == 0 ||
+            saved.Bag.Count != probe.BagCount || !legacy && (saved.Wave == 5 || saved.Bag.Count != oldSize + 2) ||
+            legacy && ((bag | Bit(recent) | Bit(prior)) & ~LegacyBag) != 0 ||
+            !Eligible(recent, lastRegular) || !Eligible(prior, lastRegular - (slot == 1 ? 2 : 1)) ||
+            !legacy && (saved.Wave < 7 && (bag & Bit(ArenaObjective.Survival)) == 0 ||
+                saved.Wave < 8 && (bag & Bit(ArenaObjective.Hunt)) == 0) ||
+            (bag & Bit(recent)) != 0 || slot != 1 && (bag & Bit(prior)) != 0 ||
             (saved.Wave == 5 ? before != 28 || !Valid(older, 3) || !Valid(last, 4) :
-                before < 29L + (saved.Wave - 6) || before > 29L + (saved.Wave - 6L) * ArenaPlan.MaxArrivals) ||
-            saved.Wave > 6 && CardOf(older) == CardOf(last))
+                before < 29L + minimum || before > 29L + completed * ArenaPlan.MaxArrivals) ||
+            (saved.Wave > 6 || !legacy) && prior == recent)
             throw new ArgumentException("Incompatible Arena history.");
         int required;
         if (boss)
         {
             Resolve(probe, saved.Wave, ArenaObjective.Boss, 0, older, saved.Random);
+            SetBag(probe, bag);
             required = 1;
         }
         else

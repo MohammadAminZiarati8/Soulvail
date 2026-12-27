@@ -20,6 +20,18 @@ public sealed class ArenaRules
     public static int Band(int wave) => wave > 0 ? Math.Min(5, (wave - 1) / 5)
         : throw new ArgumentOutOfRangeException(nameof(wave));
 
+    public static int SurvivalSeconds(int wave) => Band(wave) switch { 1 => 25, 2 or 3 => 30, _ => 35 };
+    public static int SurvivalGroups(int wave) => Band(wave) >= 3 ? 4 : 3;
+    public static int HuntTargets(int wave) => Band(wave) >= 2 ? 2 : 1;
+
+    // Only vetted primaries. Keep reflective Glassbacks and split families as escorts.
+    public static bool CanMark(EnemySpec spec) => spec.Brood == null && !spec.IsElite &&
+        spec.Behaviour != EnemyBehaviourKind.Boss && spec.Id.Value is
+            "enemy.frog" or "enemy.scorpion" or "enemy.pitcher" or "enemy.bullfrog" or
+            "enemy.beetle" or "enemy.jackal" or "enemy.panther" or "enemy.thorn_pitcher" or
+            "enemy.mossguard" or "enemy.shaman" or "enemy.jackal-priest" or "enemy.hooktail-scorpion" or
+            "enemy.viper" or "enemy.crosswind-viper" or "enemy.twinshot-bombardier";
+
     public static int Budget(int wave) => Band(wave) switch
     {
         0 => wave switch { 1 => 20, 2 => 27, 3 => 35, _ => 44 },

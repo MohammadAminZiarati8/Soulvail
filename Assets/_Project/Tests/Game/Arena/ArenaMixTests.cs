@@ -22,7 +22,7 @@ public sealed class ArenaMixTests
         var catalog = ArenaDiskTests.Catalog();
         var mixed = new HashSet<ContentId>();
         static bool Same(ArenaPlan a, ArenaPlan b) =>
-            a.Wave == b.Wave && a.Objective == b.Objective && a.Random.Equals(b.Random) &&
+            a.Wave == b.Wave && a.Duration == b.Duration && a.Objective == b.Objective && a.Random.Equals(b.Random) &&
             a.RequiredBefore == b.RequiredBefore && a.Bag.SequenceEqual(b.Bag) &&
             a.Signatures.SequenceEqual(b.Signatures) && a.RecentBosses.SequenceEqual(b.RecentBosses) &&
             a.Arrivals.SequenceEqual(b.Arrivals);
@@ -36,13 +36,14 @@ public sealed class ArenaMixTests
         var control = new ArenaWavePlan();
         var directory = Environment.GetEnvironmentVariable("AR21_DIR");
         using var report = directory == null ? null : new StreamWriter(Path.Combine(directory, "sweep.csv"));
-        report?.WriteLine("seed,wave,card,budget,cost,cap,total,rejections,trialsHex,invalidMask,fallback,draws,spawn,ticks,restore,recipe");
+        report?.WriteLine("seed,wave,card,budget,cost,cap,total,rejections,trialsHex,invalidMask,fallback,draws,spawn,ticks,restore,duration,bag,recipe");
         ArenaDrawRetry retry = default;
         using var sub = hub.Subscribe<ArenaDrawRetry>(e => retry = e);
         var slots = new HashSet<ArenaObjective>();
         foreach (int seed in Enumerable.Range(0, 1000).Concat(new[] { -1, -505, int.MinValue, int.MaxValue }))
         {
             var random = new SeededRandom(seed);
+            var initial = random.Capture();
             var composer = new ArenaComposer(catalog, random, hub);
             var replay = new ArenaComposer(reversed, new SeededRandom(seed), silent);
             int last = -1, older = -1;
@@ -64,6 +65,10 @@ public sealed class ArenaMixTests
                 if (!Same(save, control.Freeze()) || replay.Draws != 0 ||
                     wave > 5 && kills != save.RequiredBefore)
                     Assert.Fail($"History or replay mismatch {seed}/{wave}");
+                if (save.Random.Offers != initial.Offers || save.Random.Affixes != initial.Affixes ||
+                    save.Random.Drops != initial.Drops || save.Random.Misc != initial.Misc ||
+                    wave > 5 && save.Bag.Count != (wave % 5 == 0 ? 2 : 6 - wave % 5))
+                    Assert.Fail($"Unexpected cursor or remainder {seed}/{wave}");
                 if (wave % 5 == 0)
                 {
                     if (plan.Objective != ArenaObjective.Boss || plan.Count != 1 ||
@@ -79,7 +84,7 @@ public sealed class ArenaMixTests
                     if (retry.Fallback)
                         fallback++;
                     int lead = (int)plan.Arrivals[0].Sector;
-                    if (wave >= 6 && (lead == last || lead == older || wave > 6 && previous == plan.Objective ||
+                    if (wave >= 6 && (lead == last || lead == older || previous == plan.Objective ||
                         !slots.Add(plan.Objective)))
                         Assert.Fail($"Repeated draw {seed}/{wave}");
                     older = last;
@@ -87,10 +92,25 @@ public sealed class ArenaMixTests
                     previous = plan.Objective;
                     int cost = 0, elites = 0, ranged = 0, area = 0, support = 0, cheap = 0, required = 0;
                     int flanks = 0;
+                    int marks = 0;
+                    if (save.Objective == ArenaObjective.Survival && (wave < 7 ||
+                        save.Duration != (wave < 11 ? 25 : wave < 21 ? 30 : 35) ||
+                        save.Arrivals.Last().Group != (wave < 16 ? 3 : 4)) ||
+                        save.Objective == ArenaObjective.Hunt && wave < 8 ||
+                        save.Objective == ArenaObjective.Hazard || save.Bag.Contains(save.Objective) && wave >= 6)
+                        Assert.Fail($"Objective eligibility {seed}/{wave}");
                     bool jungle = false, sunscar = false;
                     foreach (var a in plan.Arrivals)
                     {
                         var spec = catalog.Enemy(a.Id);
+                        if (a.Role == ArenaRole.Marked)
+                        {
+                            marks++;
+                            if (!ArenaRules.CanMark(spec) || a.Group != 1)
+                                Assert.Fail($"Illegal target {seed}/{wave}");
+                        }
+                        if (save.Objective == ArenaObjective.Survival && a.Delay != 8 * (a.Group - 1))
+                            Assert.Fail($"Unexpected pulse {seed}/{wave}");
                         mixed.Add(a.Id);
                         jungle |= a.Id.Value is "enemy.frog" or "enemy.pitcher" or "enemy.bullfrog" or
                             "enemy.mossguard" or "enemy.shaman" or "enemy.panther" or "enemy.thorn_pitcher";
@@ -119,6 +139,8 @@ public sealed class ArenaMixTests
                     if (retry.Fallback && (retry.Rejections != 8 || retry.Cost != cost ||
                         retry.Budget != plan.Budget || retry.Objective != plan.Objective))
                         Assert.Fail($"Inconsistent fallback {seed}/{wave}");
+                    if (marks != (save.Objective == ArenaObjective.Hunt ? wave >= 11 ? 2 : 1 : 0) || marks >= plan.Count)
+                        Assert.Fail($"Invalid targets {seed}/{wave}");
                     kills += required;
                     if (required > 40 || elites > 2 || support > 1 || area > 2 || ranged > 3 ||
                         plan.Cap > 18 || cost != plan.Cost || plan.Budget - cost is < 0 or > 3 ||
@@ -129,9 +151,9 @@ public sealed class ArenaMixTests
                 if (report != null)
                 {
                     string recipe = string.Join("|", save.Arrivals.Select(a =>
-                        $"{a.Group}:{(int)a.Sector}:{a.Delay}:{a.Id.Value.Substring(a.Id.Value.IndexOf('.') + 1)}{(a.Elite ? "*" : "")}"));
+                        $"{a.Group}:{(int)a.Sector}:{a.Delay}:{a.Id.Value.Substring(a.Id.Value.IndexOf('.') + 1)}{(a.Elite ? "*" : "")}{(a.Role == ArenaRole.Marked ? "!" : "")}"));
                     report.WriteLine($"{seed},{wave},{plan.Objective},{plan.Budget},{plan.Cost},{plan.Cap},{plan.Count}," +
-                        $"{retry.Rejections},{retry.Orientations:X8},{retry.InvalidRecipes},{retry.Fallback},{composer.Draws},{save.Random.Spawn},{elapsed},{restore},{recipe}");
+                        $"{retry.Rejections},{retry.Orientations:X8},{retry.InvalidRecipes},{retry.Fallback},{composer.Draws},{save.Random.Spawn},{elapsed},{restore},{save.Duration},{string.Join("|", save.Bag)},{recipe}");
                 }
             }
         }

@@ -1,0 +1,677 @@
+#if UNITY_EDITOR
+using System.Collections;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using Soulvail.Core.Ai;
+using Soulvail.Core.Content;
+using Soulvail.Core.Events;
+using Soulvail.Core.Run;
+using Soulvail.Core.Save;
+using Soulvail.Game.Adapters;
+using Soulvail.Game.Composition;
+using Soulvail.Game.Presentation;
+using Soulvail.Game.Views;
+using Soulvail.Tests.PlayMode.Support;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using VContainer;
+using static Soulvail.Tests.PlayMode.BootSmokeTests;
+using Point = System.Numerics.Vector3;
+
+namespace Soulvail.Tests.PlayMode;
+
+public sealed partial class ArenaOpeningTests
+{
+    private ThreatArrows Arrows => _game.Scope.Resolve<ThreatArrows>();
+    private HuntMarker[] Markers => Ui.Read<ThreatArrows, RectTransform>(Arrows, "_parent")
+        .GetComponentsInChildren<HuntMarker>(true);
+
+    private void CheckMarkers()
+    {
+        Arrows.LateTick();
+        var markers = Markers;
+        Assert.AreEqual(2, markers.Length);
+        for (int i = 0; i < 2; i++)
+        {
+            int id = State.ArenaHuntTarget(i);
+            var marker = markers[i];
+            Assert.AreEqual(id, marker.EnemyId);
+            Assert.AreEqual(id > 0, marker.gameObject.activeSelf);
+            Assert.IsFalse(marker.raycastTarget);
+            if (id > 0)
+                Assert.IsTrue(Views.TryGet(id, out var view) && view.Id == id);
+        }
+    }
+
+    private void Landscape(string tag)
+    {
+        foreach (int width in new[] { 1080, 1600 })
+        {
+            Camera.main.aspect = width / 720f;
+            BondG5Tests.CapturePanel(Ui.InScene<SkillArc>(), $"hunt-{_label}-{State.ArenaWave}-{tag}-{width}",
+                State, true, CheckMarkers, width);
+        }
+        Camera.main.aspect = 16f / 9;
+    }
+
+    private IEnumerator HoldObjective()
+    {
+        Ui.OpenPause();
+        var before = (State.Time, State.ArenaSurvivalRemaining, State.ArenaHuntTarget(0),
+            State.ArenaHuntTarget(1), State.ArenaWarnings, State.PlayerPosition, State.ArenaTotals);
+        yield return null;
+        CheckMarkers();
+        BondG5Tests.CapturePanel(Ui.InScene<PausePresenter>(), $"mix-{_label}-{State.ArenaWave}-pause",
+            State, true, CheckMarkers);
+        Ui.OpenSkills();
+        yield return null;
+        Ui.CloseSkills();
+        Ui.Resume();
+        Ui.OpenTree();
+        yield return null;
+        Ui.CloseTree();
+        var scope = Ui.InScene<RunScope>();
+        scope.SendMessage("OnApplicationPause", true);
+        yield return null;
+        scope.SendMessage("OnApplicationPause", false);
+        yield return null;
+        Assert.AreEqual(before, (State.Time, State.ArenaSurvivalRemaining, State.ArenaHuntTarget(0),
+            State.ArenaHuntTarget(1), State.ArenaWarnings, State.PlayerPosition, State.ArenaTotals));
+        Ui.Resume();
+    }
+
+    private IEnumerator ReopenObjective(int wave, string incident)
+    {
+        if (!Pause.IsPaused)
+            Pause.Pause(PauseReason.Menu);
+        CheckFiles(wave);
+        Debug.Log($"AR23 interrupted={incident} hero={_hero} wave={wave} time={State.ArenaSurvivalRemaining:F3} " +
+            $"first={State.ArenaHuntTarget(0)} second={State.ArenaHuntTarget(1)} alive={Ui.Enemies.LivingCount()} " +
+            $"warnings={State.ArenaWarnings} kills={State.ArenaTotals.Kills} xp={_earned}");
+        yield return SceneManager.LoadSceneAsync(SceneLoader.Menu);
+        yield return WaitFor(MenuReady, "abandon objective");
+        CheckFiles(wave);
+        _game = new ArenaJourney();
+        yield return _game.Reopen(WatchMixed);
+        yield return WaitFor(() => Pause.Holder == PauseReason.Menu && !_game.Writing, "reopen objective");
+        MixedBoundary(wave);
+        CheckMarkers();
+    }
+
+    private IEnumerator InterruptObjectives(int wave)
+    {
+        yield return WaitFor(() => Pause.Holder == PauseReason.Menu && !_game.Writing, "saved objective");
+        MixedBoundary(wave);
+        if (_label == "first")
+        {
+            yield return InterruptMixed(wave, "warning");
+            yield return Arrival(wave, false);
+            if (wave == 7)
+            {
+                yield return ReopenObjective(wave, "first-body");
+                yield return Arrival(wave, false);
+                PierceLive(State.ArenaEnemyId(1));
+                yield return null;
+                Assert.Greater(_earned, 0);
+                yield return ReopenObjective(wave, "paid-kill");
+                yield return Arrival(wave, false);
+                yield return Kite(wave);
+            }
+            else if (wave == 11)
+            {
+                yield return WaitFor(() => State.ArenaReleased >= 2, "Elite pressure");
+                Ui.Enemies.ApplyGuardPiercingDamage(State.ArenaEnemyId(2), 8, State.Time, Ui.Combat);
+                yield return ReopenObjective(wave, "damaged-elite");
+            }
+            else if (wave == 8)
+            {
+                Assert.Zero(State.ArenaHuntTarget(0));
+                yield return ReopenObjective(wave, "delayed");
+                yield return Arrival(wave, false);
+                yield return WaitFor(() => State.ArenaHuntTarget(0) > 0, "shooter");
+                yield return HoldObjective();
+                yield return HuntFocus(wave, 4);
+            }
+            else
+            {
+                yield return WaitFor(() => State.ArenaHuntTarget(1) > 0, "two live targets");
+                CheckMarkers();
+                Landscape("pair");
+                RecycleTargets();
+                yield return ReopenObjective(wave, "two-alive");
+                yield return Arrival(wave, false);
+                PierceLive(State.ArenaHuntTarget(0));
+                yield return null;
+                Assert.AreEqual(1, State.EnemiesLeft);
+                Assert.Zero(State.ArenaHuntTarget(1));
+                yield return ReopenObjective(wave, "one-paid");
+                yield return Arrival(wave, false);
+                yield return WaitFor(() => State.ArenaHuntTarget(1) > 0, "promoted target");
+                yield return HuntFocus(wave, 2);
+                yield return Arrival(wave, false);
+                yield return WaitFor(() => State.ArenaHuntTarget(1) > 0, "double kill");
+                yield return RetryObjective(wave, true);
+            }
+        }
+        else
+        {
+            yield return Arrival(wave, false);
+            if (wave == 8)
+            {
+                yield return WaitFor(() => State.ArenaReleased >= 4, "identical Bullfrogs");
+                int right = State.ArenaHuntTarget(0);
+                int wrong = State.ArenaEnemyId(4);
+                Assert.AreEqual(Saved.Plan.Arrivals[0].Id, Saved.Plan.Arrivals[3].Id);
+                Assert.IsTrue(Ui.Enemies.Registry.TryGet(right, out var leader));
+                Assert.IsTrue(Ui.Enemies.Registry.TryGet(wrong, out var twin));
+                var midpoint = (leader.Position + twin.Position).ToUnity() * .5f;
+                Player.Teleport(midpoint - midpoint.normalized * 3);
+                yield return null;
+                CheckMarkers();
+                Landscape("identical");
+                Assert.IsTrue(leader.IsAlive && twin.IsAlive);
+                PierceLive(wrong);
+                yield return null;
+                Assert.AreEqual(right, State.ArenaHuntTarget(0));
+                Assert.Zero(_earned);
+                Assert.AreEqual(1, State.EnemiesLeft);
+                yield return ReopenObjective(wave, "wrong-twin");
+            }
+            else
+            {
+                yield return WaitFor(() => State.ArenaHuntTarget(1) > 0, "two marks");
+                if (wave == 14)
+                {
+                    yield return WaitFor(() => State.ArenaReleased == 4, "Hunt Brood");
+                    Assert.IsTrue(Ui.Enemies.Registry.TryGet(State.ArenaEnemyId(4), out var parent));
+                    Ui.Enemies.SpawnSummon(new ContentId("enemy.frog"), Point.UnitZ * 5);
+                    PierceLive(parent.Id);
+                    yield return null;
+                    Assert.IsTrue(parent.BroodPending);
+                    Assert.AreEqual(2, State.EnemiesLeft);
+                    yield return ReopenObjective(wave, "escort-family");
+                    yield return Arrival(wave, false);
+                    yield return WaitFor(() => State.ArenaHuntTarget(1) > 0, "Jackal again");
+                }
+                int index = _label == "repeat" ? 1 : 0;
+                PierceLive(State.ArenaHuntTarget(index));
+                yield return null;
+                CheckMarkers();
+                Assert.AreEqual(1, State.EnemiesLeft);
+                FrameMixed("one-left");
+                yield return ReopenObjective(wave, "one-left");
+            }
+        }
+    }
+
+    private void PierceLive(int id) =>
+        Ui.Enemies.ApplyGuardPiercingDamage(id, 10000, State.Time, Ui.Combat);
+
+    private IEnumerator HuntFocus(int wave, int ordinal)
+    {
+        int id = State.ArenaEnemyId(ordinal);
+        Assert.IsTrue(Ui.Enemies.Registry.TryGet(id, out var actor));
+        Ui.Enemies.ApplyGuardPiercingDamage(id, 4, State.Time, Ui.Combat);
+        float hp = actor.Health.Current;
+        Assert.Positive(hp);
+        Assert.IsTrue(Ui.Enemies.Despawn(id));
+        yield return null;
+        Assert.Zero(State.ArenaEnemyId(ordinal));
+        CheckMarkers();
+        yield return ReopenObjective(wave, "repair");
+        yield return Arrival(wave, false);
+        yield return WaitFor(() => State.ArenaEnemyId(ordinal) > 0, "marked again");
+        id = State.ArenaEnemyId(ordinal);
+        Assert.IsTrue(Ui.Enemies.Registry.TryGet(id, out actor));
+        Ui.Enemies.ApplyGuardPiercingDamage(id, 4, State.Time, Ui.Combat);
+        hp = actor.Health.Current;
+        float lost = State.Time;
+        Assert.IsTrue(Ui.Enemies.Despawn(id));
+        yield return null;
+        yield return WaitFor(() => State.ArenaEnemyId(ordinal) > 0, "repair placement");
+        int fresh = State.ArenaEnemyId(ordinal);
+        Assert.AreNotEqual(id, fresh);
+        Assert.GreaterOrEqual(State.Time - lost, 1);
+        Assert.IsTrue(Ui.Enemies.Registry.TryGet(fresh, out actor));
+        Assert.AreEqual(hp, actor.Health.Current);
+        Debug.Log($"AR23 repair={wave} ordinal={ordinal} old={id} new={fresh} hp={hp} delay={State.Time - lost:F2}");
+        CheckMarkers();
+        Landscape("edge");
+        var p = actor.Position.ToUnity();
+        Player.Teleport(p - p.normalized * 4);
+        yield return null;
+        yield return null;
+        _game.Run.FocusTarget(actor.Position);
+        yield return null;
+        CheckMarkers();
+        Landscape("focus");
+        Assert.AreEqual(fresh, Ui.Combat.Targeter.FocusedTargetId);
+        yield return WaitFor(() => State.ArenaReleased >= 4, "escort");
+        int escort = State.ArenaEnemyId(3);
+        Assert.IsTrue(Ui.Enemies.Registry.TryGet(escort, out var guard));
+        Player.Teleport(guard.Position.ToUnity() * .75f);
+        yield return null;
+        _game.Run.FocusTarget(guard.Position);
+        yield return null;
+        Assert.AreEqual(escort, Ui.Combat.Targeter.FocusedTargetId);
+        CheckMarkers();
+        FrameMixed("escort-focus");
+        yield return ReopenObjective(wave, "focus");
+    }
+
+    private IEnumerator Kite(int wave)
+    {
+        // Only this disposable interruption suppresses firing. Production movement,
+        // AI, collision, elapsed time, progression and the disk writer remain live.
+        Ui.Combat.Weapon.FireRate.Base = 0;
+        Player.Teleport(new Vector3(12, 0, 12));
+        float distance = 0;
+        var last = Player.Position;
+        while (State.ArenaSurvivalRemaining > .15f)
+        {
+            float t = State.Time - _began;
+            var stick = ((int)(t / 3) % 4) switch
+            {
+                0 => Vector2.left, 1 => Vector2.down, 2 => Vector2.right, _ => Vector2.up
+            };
+            InputSystem.QueueStateEvent(_pad, new GamepadState { leftStick = stick });
+            Ui.Combat.Health.Heal(100);
+            yield return null;
+            distance += Vector3.Distance(last, Player.Position);
+            last = Player.Position;
+        }
+        InputSystem.QueueStateEvent(_pad, new GamepadState());
+        Assert.AreEqual(Saved.Totals.Kills, State.ArenaTotals.Kills);
+        Assert.Greater(distance, 5);
+        Assert.Positive(Ui.Enemies.LivingCount());
+        yield return HoldObjective();
+        FrameMixed("kite");
+        Debug.Log($"AR23 kite={wave} distance={distance:F2} alive={Ui.Enemies.LivingCount()} remaining={State.ArenaSurvivalRemaining:F3}");
+        yield return ReopenObjective(wave, "near-expiry");
+        Ui.Combat.Weapon.FireRate.Base = 0;
+        yield return Arrival(wave, false);
+        var summon = Ui.Enemies.SpawnSummon(new ContentId("enemy.frog"), State.PlayerPosition + Point.UnitZ * 5);
+        while (State.ArenaSurvivalRemaining > .2f)
+        {
+            Ui.Combat.Health.Heal(100);
+            yield return null;
+        }
+        Assert.AreEqual(Saved.Totals.Kills, State.ArenaTotals.Kills);
+        Assert.Positive(Ui.Enemies.LivingCount());
+        FrameMixed("zero-kill");
+        Assert.IsTrue(summon.IsAlive);
+        yield return RetryObjective(wave, false);
+    }
+    private void SenseLiveEnemies(WorldSnapshot world)
+    {
+        world.EnemyCount = 0;
+        foreach (var actor in Ui.Enemies.Registry.Alive)
+        {
+            ref var sense = ref world.AddEnemy();
+            sense.Id = actor.Id;
+            sense.Position = actor.Position;
+            sense.HasLineOfSight = true;
+        }
+    }
+
+    private void RecycleTargets()
+    {
+        // Accelerated simulation through the same session and Unity event subscribers.
+        // Keep only the two first claims available, at their real authored pads.
+        var pads = new Point[12];
+        for (int i = 0; i < 3; i++)
+        {
+            pads[i] = new Point(i * 9 - 9, 0, 16);
+            pads[i + 3] = new Point(16, 0, i * 9 - 9);
+            pads[i + 6] = new Point(i * 9 - 9, 0, -16);
+            pads[i + 9] = new Point(-16, 0, i * 9 - 9);
+        }
+        var world = new WorldSnapshot(64)
+        {
+            PlayerPosition = State.PlayerPosition, Dt = .25f, HostileClaims = ArenaRules.Capacity(State.ArenaWave) - 2,
+            SpawnPoints = pads, ClearApproach = (_, _, _) => true
+        };
+        var sink = _game.Scope.Resolve<IntentBuffer>();
+        Ui.Combat.Weapon.FireRate.Base = 0;
+        var kills = State.ArenaTotals.Kills;
+        for (int index = 0; index < 2; index++)
+        {
+            int id = State.ArenaHuntTarget(index);
+            Assert.IsTrue(Ui.Enemies.Registry.TryGet(id, out var agent));
+            Assert.IsTrue(Views.TryGet(id, out var view));
+            Assert.AreEqual(index == 1, agent.IsElite);
+            for (int n = 0; n < 104; n++)
+            {
+                Assert.IsTrue(Ui.Enemies.Despawn(id));
+                Assert.Zero(Markers[index].EnemyId);
+                Assert.IsFalse(view.gameObject.activeSelf);
+                int old = id;
+                for (int frame = 0; id == old || id == 0; frame++)
+                {
+                    Assert.Less(frame, 12);
+                    SenseLiveEnemies(world);
+                    sink.Clear();
+                    _game.Run.Tick(world);
+                    id = State.ArenaHuntTarget(index);
+                }
+                Assert.Greater(id, old);
+                Assert.IsTrue(Ui.Enemies.Registry.TryGet(id, out var replacement));
+                Assert.IsTrue(Views.TryGet(id, out var rental));
+                Assert.AreSame(agent, replacement);
+                Assert.AreSame(view, rental);
+                CheckMarkers();
+                Assert.AreEqual(kills, State.ArenaTotals.Kills);
+            }
+            Debug.Log($"AR23 rentals={agent.Spec.Id.Value} elite={agent.IsElite} cycles=104 final={id}");
+        }
+        sink.Clear();
+    }
+
+    private IEnumerator RetryObjective(int wave, bool hunt)
+    {
+        var writer = Root().Resolve<ArenaSaveWriter>();
+        using (File.Open(Live("arena.json"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            if (hunt)
+            {
+                PierceLive(State.ArenaHuntTarget(0));
+                PierceLive(State.ArenaHuntTarget(1));
+            }
+            yield return WaitFor(() => writer.RequiresRetry, "locked objective clear");
+            Assert.AreEqual(ArenaRunPhase.Rest, State.ArenaPhase);
+            CheckFiles(wave);
+            CheckMarkers();
+            Assert.Zero(Views.Count);
+            Assert.Zero(Ui.Enemies.LivingCount());
+            Assert.Zero(State.ArenaWarnings);
+            var held = (State.Time, State.ArenaTotals, State.Level, State.SkillPoints);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(held, (State.Time, State.ArenaTotals, State.Level, State.SkillPoints));
+            Assert.IsFalse(_game.Ticker.FinishPractice(true));
+        }
+        Ui.Click(GameObject.Find("Save feedback/Notice/Retry save").GetComponent<UnityEngine.UI.Button>(),
+            "retry objective boundary");
+        yield return _game.Acknowledged();
+        Assert.AreEqual(ArenaPhase.Rest, Saved.Phase);
+        Assert.AreEqual(wave, Saved.Totals.Cleared);
+        Assert.AreEqual(hunt ? 664 : 1004, _earned);
+        Assert.AreEqual(Saved.Totals.Kills, Saved.Plan.RequiredBefore);
+        Debug.Log($"AR23 retry={wave} revision={Saved.Stamp.Revision} kills={Saved.Totals.Kills} earned={_earned} due={Saved.Totals.BaseDue}");
+        FrameMixed("retry");
+        var rest = Saved;
+        CheckCampaign(wave);
+        yield return SceneManager.LoadSceneAsync(SceneLoader.Menu);
+        yield return WaitFor(MenuReady, "leave rest");
+        _game = new ArenaJourney();
+        yield return _game.Reopen(() =>
+        {
+            WatchMixed();
+            _game.Scope.Resolve<DomainEventHub>().Subscribe<ArenaRestStarted>(_ => Pause.Pause(PauseReason.Menu));
+        });
+        Assert.IsTrue(rest.Matches(Saved));
+        Assert.AreEqual(rest.Totals, State.ArenaTotals);
+        Assert.AreEqual(rest.Plan.Arrivals, State.FreezeArenaPlan().Arrivals);
+        CheckCampaign(wave);
+        Pause.Resume(PauseReason.Menu);
+        yield return WaitFor(() => State.ArenaWave == wave + 1 && !_game.Writing, "next opening");
+        Assert.AreEqual(rest.Plan.Arrivals, Saved.Plan.Arrivals);
+        Assert.AreEqual(rest.Plan.Random, Saved.Plan.Random);
+        yield return SceneManager.LoadSceneAsync(SceneLoader.Menu);
+        yield return WaitFor(MenuReady, "restore control");
+        foreach (var name in Slots)
+            File.Copy(Copy(wave, name), Live(name), true);
+        _game = new ArenaJourney();
+        yield return _game.Reopen(WatchMixed);
+        MixedBoundary(wave);
+    }
+
+    [UnityTest, Timeout(600000)]
+    public IEnumerator ObjectiveEdges() => MixedDraw("edges");
+
+    private IEnumerator EdgeOpening(int wave)
+    {
+        foreach (var name in Slots)
+            File.Copy(Copy(wave, name), Live(name), true);
+        _game = new ArenaJourney();
+        yield return _game.Reopen(WatchMixed);
+        yield return WaitFor(() => Pause.Holder == PauseReason.Menu && !_game.Writing, "edge opening");
+        MixedBoundary(wave);
+        Ui.Combat.Weapon.FireRate.Base = 0;
+        yield return Arrival(wave, false);
+    }
+
+    private int Fill(int count)
+    {
+        int last = 0;
+        while (Ui.Enemies.LivingCount() < count)
+            last = Ui.Enemies.SpawnSummon(new ContentId("enemy.frog"), new Point(-12, 0, 10)).Id;
+        return last;
+    }
+
+    private IEnumerator ReplayEdges()
+    {
+        _restored = true;
+        yield return EdgeOpening(8);
+        Fill(ArenaRules.Capacity(8));
+        float first = State.Time;
+        while (State.Time < first + 2)
+            yield return null;
+        Assert.AreEqual(1, State.ArenaReleased);
+        Assert.Zero(State.ArenaHuntTarget(0));
+        yield return ReopenObjective(8, "blocked-summons");
+        yield return Arrival(8, false);
+        yield return WaitFor(() => State.ArenaHuntTarget(0) > 0, "Jackal");
+        int id = State.ArenaHuntTarget(0);
+        Assert.IsTrue(Ui.Enemies.Registry.TryGet(id, out var marked));
+        marked.Health.SetExternalInvulnerable(true);
+        PierceLive(id);
+        Assert.IsTrue(marked.IsAlive);
+        CheckMarkers();
+        yield return ReopenObjective(8, "protected");
+        Ui.Combat.Weapon.FireRate.Base = 0;
+        yield return Arrival(8, false);
+        yield return WaitFor(() => State.ArenaHuntTarget(0) > 0, "Jackal rental");
+        yield return CompareRentals();
+        yield return ReopenObjective(8, "unmarked-rental");
+        yield return Arrival(8, false);
+        yield return WaitFor(() => State.ArenaHuntTarget(0) > 0, "last target");
+        yield return SettleEdge(false);
+        yield return EdgeOpening(8);
+        yield return SettleEdge(true);
+
+        yield return EdgeOpening(9);
+        yield return WaitFor(() => State.ArenaReleased == 4, "Survival Brood");
+        Assert.IsTrue(Ui.Enemies.Registry.TryGet(State.ArenaEnemyId(4), out var parent));
+        PierceLive(parent.Id);
+        yield return null;
+        Assert.IsTrue(parent.BroodPending);
+        yield return ReopenObjective(9, "pending-split");
+        Ui.Combat.Weapon.FireRate.Base = 0;
+        yield return Arrival(9, false);
+        yield return WaitFor(() => State.ArenaReleased == 4, "first group");
+        Fill(ArenaRules.Capacity(9));
+        while (State.ArenaSurvivalRemaining > 12.5f)
+        {
+            Ui.Combat.Health.Heal(100);
+            yield return null;
+        }
+        Assert.AreEqual(4, State.ArenaReleased);
+        Assert.Zero(State.ArenaWarnings);
+        // Stress the hard registry limit only while held, without simulating an
+        // over-cap encounter or asking the director to create an illegal plan.
+        Pause.Pause(PauseReason.Menu);
+        Fill(Ui.Enemies.Registry.Capacity);
+        Assert.AreEqual(Ui.Enemies.Registry.Capacity, Ui.Enemies.Registry.AliveCount);
+        yield return ReopenObjective(9, "full-midway");
+        yield return Arrival(9, false);
+        yield return SettleEdge(false);
+        yield return EdgeOpening(9);
+        yield return SettleEdge(true);
+        yield return EdgeOpening(9);
+        PierceLive(State.ArenaEnemyId(1));
+        yield return null;
+        float paid = _earned;
+        Assert.That(paid, Is.InRange(1f, 736f));
+        while (State.ArenaPhase == ArenaRunPhase.Combat && State.Time - _began < 26)
+        {
+            Ui.Combat.Health.Heal(100);
+            yield return null;
+        }
+        yield return _game.Acknowledged();
+        Assert.AreEqual(9, Saved.Totals.Cleared);
+        Assert.AreEqual(45, Saved.Totals.Kills);
+        Assert.AreEqual(1473, _earned);
+        Debug.Log($"AR23 partial=9 kills=1 paid={paid} expiry={_earned - paid} due={Saved.Totals.BaseDue}");
+        yield return SceneManager.LoadSceneAsync(SceneLoader.Menu);
+        yield return WaitFor(MenuReady, "leave partial clear");
+        yield return EdgeOpening(9);
+        yield return DelayUntilLastStep();
+        CheckFiles(9);
+        FrameMixed("cancel");
+        yield return ReopenObjective(9, "last-step");
+        Ui.Combat.Weapon.FireRate.Base = 0;
+        yield return Arrival(9, false);
+        yield return DelayUntilLastStep();
+        int releases = _materialized;
+        FrameMixed("reserved");
+        // Overshoot on purpose. The ordinary ticker clamps its delta below the
+        // remaining warning time, so supply just the final snapshot directly.
+        _game.Scope.Resolve<IntentBuffer>().Clear();
+        var final = new WorldSnapshot(64) { Dt = .25f, PlayerPosition = State.PlayerPosition };
+        SenseLiveEnemies(final);
+        _game.Run.Tick(final);
+        Assert.AreEqual(ArenaRunPhase.Rest, State.ArenaPhase);
+        Assert.Zero(State.ArenaWarnings);
+        Assert.Zero(Ui.Enemies.LivingCount());
+        Assert.AreEqual(releases, _materialized);
+        // Complete the ticker's submission half after supplying our own delta.
+        Assert.IsTrue(_game.Run.OpeningRecorder.NeedsCapture);
+        _game.Ticker.GetType().GetMethod("SubmitBoundary",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+            .Invoke(_game.Ticker, null);
+        yield return null;
+        yield return _game.Acknowledged();
+        Assert.AreEqual(9, Saved.Totals.Cleared);
+        Assert.AreEqual(1473, _earned);
+        FrameMixed("cancelled");
+        CheckCampaign(9);
+        Debug.Log($"AR23 cancelled=9 released={releases} earned={_earned} next={Saved.Plan.Objective}");
+        Assert.IsTrue(_game.Ticker.FinishPractice(true));
+        yield return _game.Acknowledged();
+        Assert.AreEqual(500 + State.ArenaTotals.BaseDue, _game.Settle());
+        yield return _game.Home(true);
+        yield return _game.ContinueCampaign();
+        yield return null;
+        Assert.IsEmpty(Ui.InScene<SkillArc>().GetComponentInParent<Canvas>().rootCanvas
+            .GetComponentsInChildren<HuntMarker>(true));
+        BondG5Tests.CapturePanel(Ui.InScene<SkillArc>(), "edge-jungle", null, true);
+    }
+
+    private IEnumerator CompareRentals()
+    {
+        // Recreate a tight formation on the real floor while held. The extra Jackals
+        // are controlled rentals and never enter a simulated step or score a kill.
+        Pause.Pause(PauseReason.Menu);
+        int id = State.ArenaHuntTarget(0);
+        Assert.IsTrue(Views.TryGet(id, out var view));
+        Assert.IsTrue(Ui.Enemies.Registry.TryGet(id, out var marked));
+        var spec = marked.Spec.Id;
+        var centre = Player.Position + Vector3.forward * 3;
+        view.transform.position = centre + Vector3.left * 2;
+        Ui.Enemies.SpawnSummon(spec, (centre + Vector3.right * 2).ToNum());
+        yield return null;
+        Landscape("same-spec");
+        Assert.IsTrue(Ui.Enemies.Despawn(id));
+        CheckMarkers();
+        var spawn = typeof(EnemySystem).GetMethod("SpawnArrival",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        var ordinary = (EnemyAgent)spawn.Invoke(Ui.Enemies, new object[]
+            { spec, (centre + Vector3.left * 2).ToNum(), 0, 0, 8, false });
+        Assert.AreSame(marked, ordinary);
+        Assert.IsTrue(Views.TryGet(ordinary.Id, out var reused));
+        Assert.AreSame(view, reused);
+        Assert.IsFalse(ordinary.IsSummon || ordinary.IsElite);
+        yield return null;
+        CheckMarkers();
+        Assert.Zero(State.ArenaHuntTarget(0));
+        Assert.AreEqual(1, State.EnemiesLeft);
+        Assert.Zero(_earned);
+        Assert.AreEqual(Saved.Totals.Kills, State.ArenaTotals.Kills);
+        FrameMixed("ordinary-reuse");
+    }
+
+    private IEnumerator DelayUntilLastStep()
+    {
+        yield return WaitFor(() => State.ArenaReleased == 4, "hold last two pulses");
+        int extra = Fill(ArenaRules.Capacity(9));
+        while (State.ArenaSurvivalRemaining > 1.18f)
+        {
+            Ui.Combat.Health.Heal(100);
+            yield return null;
+        }
+        Assert.IsTrue(Ui.Enemies.Despawn(extra));
+        yield return null;
+        Assert.Positive(State.ArenaWarnings);
+        while (State.ArenaSurvivalRemaining > .2f)
+        {
+            Ui.Combat.Health.Heal(100);
+            yield return null;
+        }
+        Assert.Positive(State.ArenaWarnings);
+    }
+
+    private IEnumerator SettleEdge(bool finish)
+    {
+        var before = Saved.Totals;
+        if (finish)
+        {
+            Assert.IsFalse(_game.Ticker.FinishPractice(true));
+            Ui.OpenPause();
+            Assert.IsFalse(_game.Ticker.FinishPractice(false));
+            Assert.IsTrue(_game.Ticker.FinishPractice(true));
+        }
+        else
+            Ui.Combat.ApplyDamage(State.PlayerMaxHp * 2, State.Time);
+        yield return WaitFor(() => !_game.Run.IsRunning, "objective terminal");
+        yield return _game.Acknowledged();
+        Assert.AreEqual(finish ? ArenaOutcome.Finish : ArenaOutcome.Death, State.ArenaOutcome);
+        Assert.IsTrue(Markers.All(m => m.EnemyId == 0 && !m.gameObject.activeSelf));
+        Assert.AreEqual(before.Cleared, State.ArenaTotals.Cleared);
+        Assert.AreEqual(before.BaseDue, State.ArenaTotals.BaseDue);
+        Assert.AreEqual(500 + before.BaseDue, _game.Settle());
+        Debug.Log($"AR23 terminal={State.ArenaOutcome} wave={before.Reached} due={before.BaseDue}");
+        yield return _game.Home(true);
+    }
+
+    private IEnumerator PersistedRest(int wave)
+    {
+        foreach (var name in Slots)
+            File.Copy(Copy(-wave, name), Live(name), true);
+        _game = new ArenaJourney();
+        yield return _game.Reopen(() =>
+        {
+            WatchMixed();
+            _game.Scope.Resolve<DomainEventHub>().Subscribe<ArenaRestStarted>(_ => Pause.Pause(PauseReason.Menu));
+        });
+        CheckFiles(-wave);
+        var rest = Saved;
+        Assert.AreEqual(rest.Totals, State.ArenaTotals);
+        Assert.AreEqual(rest.Plan.Arrivals, State.FreezeArenaPlan().Arrivals);
+        Assert.AreEqual(rest.Plan.Random, _game.Scope.Resolve<Soulvail.Core.Ports.IRandom>().Capture());
+        Pause.Resume(PauseReason.Menu);
+        yield return WaitFor(() => State.ArenaWave == wave + 1 && !_game.Writing, "admit after interrupted rest");
+        Assert.AreEqual(rest.Plan.Arrivals, Saved.Plan.Arrivals);
+        Assert.AreEqual(rest.Plan.Random, Saved.Plan.Random);
+        Assert.AreEqual(rest.Totals.Kills, Saved.Totals.Kills);
+        CheckCampaign(wave);
+        Debug.Log($"AR23 rest={wave} revision={rest.Stamp.Revision} next={Saved.Plan.Objective} due={rest.Totals.BaseDue}");
+        yield return SceneManager.LoadSceneAsync(SceneLoader.Menu);
+        yield return WaitFor(MenuReady, "leave reopened rest");
+    }
+}
+#endif

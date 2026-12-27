@@ -8,6 +8,7 @@ using NUnit.Framework;
 using Soulvail.Core.Ai;
 using Soulvail.Core.Content;
 using Soulvail.Core.Events;
+using Soulvail.Core.Director;
 using Soulvail.Core.Ports;
 using Soulvail.Core.Progression;
 using Soulvail.Core.Run;
@@ -41,6 +42,7 @@ public sealed partial class ArenaOpeningTests
     }
 
     private bool _restored;
+    private bool Historical => Environment.GetEnvironmentVariable("AR23_HISTORY") == "1";
     private string _label;
     private EnemyViews Views => _game.Scope.Resolve<EnemyViews>();
 
@@ -58,6 +60,11 @@ public sealed partial class ArenaOpeningTests
             _materialized = _threat = _spawnCost = 0;
         });
         hub.Subscribe<XpChanged>(e => _earned += e.Gained);
+        hub.Subscribe<ArenaWarning>(e =>
+        {
+            if (e.Progress == 0 && State.ArenaObjective is ArenaObjective.Survival or ArenaObjective.Hunt)
+                Debug.Log($"AR23 warning={e.Ordinal} time={State.Time - _began:F3} pos={e.Position}");
+        });
         hub.Subscribe<ArenaWaveStarted>(e => _threat = e.Cost);
         hub.Subscribe<PlayerDamaged>(e => _hurt += e.ToHp);
         hub.Subscribe<ArenaPlacementStalled>(_ => _stalls++);
@@ -69,6 +76,8 @@ public sealed partial class ArenaOpeningTests
             Assert.AreEqual(e.IsElite, agent.IsElite);
             if (!agent.IsSummon)
             {
+                if (State.ArenaObjective is ArenaObjective.Survival or ArenaObjective.Hunt)
+                    Debug.Log($"AR23 body={e.Id} type={e.SpecId.Value} time={State.Time - _began:F3} elite={e.IsElite}");
                 if (_materialized++ != 0)
                     _shortest = Math.Min(_shortest, State.Time - _previousSpawn);
                 _previousSpawn = State.Time;
@@ -86,10 +95,11 @@ public sealed partial class ArenaOpeningTests
 
     private void FrameMixed(string tag)
     {
-        if (_label == "repeat" && tag != "pressure")
+        if (_label == "repeat" && tag != "pressure" && tag != "one-left" && tag != "recovered")
             return;
         BondG5Tests.CapturePanel(Ui.InScene<SkillArc>(),
-            $"mix-{_label}-{State.ArenaWave}-{tag}", State, true);
+            $"mix-{_label}-{State.ArenaWave}-{tag}", State, true,
+            _game.Scope.Resolve<ThreatArrows>().LateTick);
     }
 
     private void VerifyBodies()
@@ -178,6 +188,13 @@ public sealed partial class ArenaOpeningTests
         Assert.AreEqual(build.SimulatedTime.Value, State.Time);
         var plan = State.FreezeArenaPlan();
         Assert.AreEqual(slot.Plan.Arrivals, plan.Arrivals);
+        Assert.AreEqual((slot.Plan.Objective, slot.Plan.Duration, slot.Plan.RequiredBefore),
+            (plan.Objective, plan.Duration, plan.RequiredBefore));
+        if (wave >= 5)
+            Assert.AreEqual(slot.Totals.Kills, plan.RequiredBefore);
+        Assert.AreEqual(plan.Duration, State.ArenaSurvivalRemaining);
+        if (plan.Objective == ArenaObjective.Hunt)
+            Assert.AreEqual(plan.Arrivals.Count(a => a.Role == ArenaRole.Marked), State.EnemiesLeft);
         Assert.AreEqual(slot.Plan.Bag, plan.Bag);
         Assert.AreEqual(slot.Plan.Signatures, plan.Signatures);
         Assert.AreEqual(slot.Plan.Random, _game.Scope.Resolve<IRandom>().Capture());
@@ -206,6 +223,9 @@ public sealed partial class ArenaOpeningTests
             _game.RecordBoundary();
         var opening = Saved;
         var plan = opening.Plan;
+        bool objective = plan.Objective is ArenaObjective.Hunt or ArenaObjective.Survival;
+        if (objective)
+            FrameMixed(_restored ? "restored" : "entry");
         yield return Arrival(wave, !_restored);
         Assert.GreaterOrEqual(_first, wave % 5 == 0 ? 1.39f : .99f);
         float start = _began;
@@ -215,9 +235,65 @@ public sealed partial class ArenaOpeningTests
         var origin = Player.Position;
         float travel = 0;
         string times = "";
+        bool late = false, middle = false, ending = false, focused = false;
+        int alive = 0, pending = 0;
+        float killXp = 0;
+        var markers = Markers;
+        Assert.AreEqual(2, markers.Length);
+        float markTime = -1, markDamage = -1, markKill = -1;
+        int marked = 0;
         while (State.ArenaPhase == ArenaRunPhase.Combat && State.Time < start + 80)
         {
             float t = State.Time - start;
+            alive = Ui.Enemies.LivingCount();
+            pending = State.ArenaWarnings;
+            killXp = _earned;
+            if (plan.Objective == ArenaObjective.Survival)
+            {
+                if (!middle && t >= 8.15f)
+                {
+                    FrameMixed("second");
+                    middle = true;
+                }
+                if (!late && t >= 16.15f)
+                {
+                    FrameMixed("third");
+                    late = true;
+                }
+                if (!ending && State.ArenaSurvivalRemaining <= .5f)
+                {
+                    FrameMixed("expiry");
+                    ending = true;
+                }
+            }
+            if (plan.Objective == ArenaObjective.Hunt)
+            {
+                int count = 0;
+                for (int i = 0; i < 2; i++)
+                {
+                    int target = State.ArenaHuntTarget(i);
+                    if (target == 0 || !Ui.Enemies.Registry.TryGet(target, out var mob) || !mob.IsAlive)
+                        continue;
+                    count++;
+                    if (markTime < 0)
+                        markTime = t;
+                    if (mob.Health.Current < mob.Health.MaxHp.Value && markDamage < 0)
+                        markDamage = t;
+                    if (!focused && t > 2.75f)
+                    {
+                        _game.Run.FocusTarget(mob.Position);
+                        focused = true;
+                    }
+                }
+                if (count > marked || count < marked && count > 0)
+                {
+                    if (count < marked)
+                        markKill = t;
+                    marked = count;
+                    CheckMarkers();
+                    FrameMixed(count == 2 ? "two" : markKill < 0 ? "one" : "remaining");
+                }
+            }
             if (!InRange())
                 outOfReach += State.Time - sampled;
             sampled = State.Time;
@@ -273,9 +349,27 @@ public sealed partial class ArenaOpeningTests
             Assert.AreEqual(110, State.ArenaTotals.BaseDue);
         CheckCampaign(wave);
         _game.RecordBoundary();
-        if (wave is 5 or 6 or 10 || plan.Objective == ArenaObjective.Elite)
+        if (objective)
+        {
+            double seconds = Saved.Build.CombatSeconds.Value - opening.Build.CombatSeconds.Value;
+            if (plan.Objective == ArenaObjective.Survival)
+                Assert.That(seconds, Is.InRange((double)plan.Duration, plan.Duration + .051));
+            Assert.IsTrue(markers.All(m => m.EnemyId == 0 && !m.gameObject.activeSelf));
+            Assert.Zero(State.ArenaWarnings);
+            Assert.AreEqual(State.ArenaTotals.Kills, Saved.Plan.RequiredBefore);
+            if (!_restored)
+                foreach (var name in Slots)
+                    File.Copy(Live(name), Copy(-wave, name), true);
+            Debug.Log($"AR23 edge={_label} wave={wave} card={plan.Objective} live={alive} warnings={pending} " +
+                $"beforeXp={killXp} totalXp={_earned} firstMark={markTime:F2} markDamage={markDamage:F2} " +
+                $"firstKill={markKill:F2} combat={seconds:F3} kills={State.ArenaTotals.Kills - opening.Totals.Kills}");
+        }
+        if (objective || wave is 5 or 6 or 10 || plan.Objective == ArenaObjective.Elite)
             FrameMixed("rest");
-        Assert.AreEqual(_threat, _spawnCost);
+        if (objective)
+            Assert.That(_spawnCost, Is.InRange(1, _threat));
+        else
+            Assert.AreEqual(_threat, _spawnCost);
         int expected = new ArenaXpProfile(Root().Resolve<ContentCatalog>().Mode(ArenaSnapshot.Mode).Xp).Budget(wave, false);
         Assert.AreEqual(expected, _earned);
         Assert.GreaterOrEqual(_shortest, .349f);
@@ -283,7 +377,22 @@ public sealed partial class ArenaOpeningTests
             $"xp={_earned}/{expected} gap={_shortest:F3} travel={travel:F2} outside={outOfReach:F2}");
         var next = Saved.Plan;
         string future = $"{next.Wave}/{next.Objective}/{next.Random.Spawn}/{Recipe(next)}";
-        if (_restored)
+        if (!Historical)
+            future += $"/{next.Duration}/{string.Join("|", next.Bag)}/{string.Join("|", next.Arrivals.Select(a => a.Role))}";
+        if (_restored && wave >= 10 && wave % 5 == 0 && plan.Bag.Count == 0)
+        {
+            // Historical control stops at the last four-card block. The subsequent
+            // refill uses the new vocabulary from the saved Spawn cursor.
+            using var hub = new DomainEventHub();
+            var composer = new ArenaComposer(Root().Resolve<ContentCatalog>(), new SeededRandom(opening.Seed), hub);
+            var expectedPlan = new ArenaWavePlan();
+            composer.Restore(plan, expectedPlan);
+            Assert.IsTrue(composer.TryNext(expectedPlan));
+            Assert.AreEqual(5, next.Bag.Count);
+            Assert.AreEqual(expectedPlan.Freeze().Arrivals, next.Arrivals);
+            Assert.AreEqual(expectedPlan.Freeze().Random, next.Random);
+        }
+        else if (_restored)
             Assert.AreEqual(File.ReadAllText(Copy(wave, "future")), future);
         else
             File.WriteAllText(Copy(wave, "future"), future);
@@ -378,13 +487,15 @@ public sealed partial class ArenaOpeningTests
         _path = "mix-" + label;
         _hero = label == "other" ? "beastmaster" : label == "repeat" ? "dervish" : "ranger";
         var hero = new ContentId("character." + _hero);
-        int seed = label == "other" ? 17 : 0;
+        int seed = label == "edges" ? 24 : label == "other" ? 27 : 19;
         Assert.IsTrue(Directory.Exists(Live(SaveShelter.FolderName)));
         _scale = Time.timeScale;
         _capture = Time.captureDeltaTime;
         Time.captureDeltaTime = .1f;
         _pad = InputSystem.AddDevice<Gamepad>();
         string mode = Environment.GetEnvironmentVariable("SOULVAIL_AR17_PASS");
+        if (label == "edges" && Historical)
+            mode = null;
         _directory = mode is "write" or "read" ? Environment.GetEnvironmentVariable("AR17_DIR") :
             Path.Combine(Application.temporaryCachePath, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_directory);
@@ -394,13 +505,23 @@ public sealed partial class ArenaOpeningTests
             if (_restored)
             {
                 yield return LoadBoot(PlayerProfile.Default);
-                foreach (int wave in label == "first" ? new[] { 6, 7, 8, 9, 10, 11, 12, 13 } : new[] { 9 })
+                if (label == "edges")
                 {
+                    yield return ReplayEdges();
+                    yield break;
+                }
+                int[] selection = Historical
+                    ? label == "first" ? new[] { 6, 7, 8, 9, 10, 11, 12, 13 } : new[] { 9 }
+                    : label == "first" ? new[] { 7, 8, 10, 11, 12 } : label == "other" ? new[] { 8, 14 } : new[] { 12 };
+                foreach (int wave in selection)
+                {
+                    if (!Historical && wave != 10)
+                        yield return PersistedRest(wave);
                     _game = new ArenaJourney();
                     foreach (var name in Slots)
                         File.Copy(Copy(wave, name), Live(name), true);
                     yield return _game.Reopen(WatchMixed);
-                    if (label == "first")
+                    if (Historical && label == "first")
                     {
                         if (wave == 6)
                         {
@@ -422,6 +543,8 @@ public sealed partial class ArenaOpeningTests
                         if (wave == 13)
                             yield return InterruptMixed(wave, "pair");
                     }
+                    if (!Historical && wave != 10)
+                        yield return InterruptObjectives(wave);
                     yield return MixedCombat(wave);
                     yield return UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(SceneLoader.Menu);
                     yield return WaitFor(MenuReady, "leave mixed replay");
@@ -432,7 +555,7 @@ public sealed partial class ArenaOpeningTests
                 _game = new ArenaJourney();
                 yield return _game.Begin(hero);
                 yield return _game.Start(hero, seed, WatchMixed);
-                int end = label == "repeat" ? 10 : 14;
+                int end = label == "edges" ? 10 : label == "repeat" ? 12 : 14;
                 for (int wave = 1; wave <= end; wave++)
                 {
                     yield return MixedCombat(wave);
@@ -449,6 +572,8 @@ public sealed partial class ArenaOpeningTests
                 yield return _game.Acknowledged();
                 Assert.AreEqual(500 + State.ArenaTotals.BaseDue, _game.Settle());
                 yield return _game.Home(false);
+                if (label == "edges")
+                    yield return ReplayEdges();
             }
         }
         finally

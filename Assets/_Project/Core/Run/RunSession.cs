@@ -1317,8 +1317,8 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
                 State.Arena.PresentRest();
             else if (config.ArenaRestore.HasValue)
             {
-                State.EnemiesLeft = State.Arena.Plan.Count;
                 State.Arena.Admit(restored: true);
+                State.EnemiesLeft = State.Arena.Remaining;
             }
             return;
         }
@@ -1826,7 +1826,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // Called unconditionally: a tick with no kills drains zero, and Grant is silent for
         // anything that is not greater than zero, so there is no branch here for a caller to get
         // wrong.
-        State.Progression.Grant(State.Enemies.DrainXp());
+        State.Progression.Grant(State.Enemies.DrainXp() + (State.Arena?.DrainExpiry() ?? 0));
         int bossRewards = State.Enemies.DrainBossRewards();
         for (int i = 0; i < bossRewards; i++)
         {

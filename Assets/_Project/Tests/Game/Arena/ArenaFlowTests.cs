@@ -22,7 +22,7 @@ using Soulvail.Tests.Game.Adapters;
 
 namespace Soulvail.Tests.Game.Arena;
 
-public sealed class ArenaFlowTests
+public sealed partial class ArenaFlowTests
 {
     private const BindingFlags Internal = BindingFlags.Instance | BindingFlags.NonPublic;
     private ContentCatalog _catalog;
@@ -1880,7 +1880,7 @@ public sealed class ArenaFlowTests
     [TestCase(false)]
     public void FinalBroodPairCannotLoseChildrenOrOutliveDefeat(bool lethal)
     {
-        const int seed = 10;
+        const int seed = 536;
         Start(seed);
         while (_clears < 5 && State.Time < 150)
             ResolveFrame();
@@ -1888,11 +1888,10 @@ public sealed class ArenaFlowTests
         foreach (var actor in _enemies.Registry.Alive)
             if (actor.IsAlive)
                 Kill(actor.Id);
-        Until(() => State.ArenaReleased == 5);
-        Kill(State.ArenaEnemyId(4));
-        Kill(State.ArenaEnemyId(5));
         Until(() => State.ArenaReleased == 7);
-        int a = State.ArenaEnemyId(6), b = State.ArenaEnemyId(7);
+        Kill(State.ArenaEnemyId(6));
+        Kill(State.ArenaEnemyId(7));
+        int a = State.ArenaEnemyId(4), b = State.ArenaEnemyId(5);
         Assert.IsTrue(_enemies.Registry.TryGet(a, out var mother));
         Assert.AreEqual("enemy.brood", mother.Spec.Id.Value);
         Kill(a);
@@ -1965,7 +1964,7 @@ public sealed class ArenaFlowTests
         var opening = First(hero, seed);
         var directory = Environment.GetEnvironmentVariable("AR21_DIR");
         using var report = directory == null ? null : new StreamWriter(Path.Combine(directory, "century.csv"));
-        report?.WriteLine("wave,bodies,children,elites,peak,peakWarnings,cap,level,pending,kills,bosses,baseDue,frames,warningTicks,tickTicks,restTicks,admitTicks,restoreTicks,peakAlive,peakElite,peakRange,peakArea,peakSupport,stalls,planned,spent,earned,entitled");
+        report?.WriteLine("wave,bodies,children,elites,peak,peakWarnings,cap,level,pending,kills,bosses,baseDue,frames,warningTicks,tickTicks,restTicks,admitTicks,restoreTicks,peakAlive,peakElite,peakRange,peakArea,peakSupport,stalls,planned,spent,earned,entitled,objective,killed,aliveAtEnd,pendingAtEnd,groups,childrenReleased,peakThreat,seconds,completionTicks");
         long T() => System.Diagnostics.Stopwatch.GetTimestamp();
         Start(seed, opening: opening);
         int allChildren = 0, pairs = 0;
@@ -1982,6 +1981,10 @@ public sealed class ArenaFlowTests
             int extra = plan.Arrivals.Sum(a => a.Role == ArenaRole.Boss ? 0 : _catalog.Enemy(a.Id).Brood?.Count ?? 0);
             int cap = wave % 5 == 0 ? 1 : ArenaRules.Capacity(wave);
             int frames = 0, peak = 0, warnings = 0, splits = 0, elites = 0, group = 0;
+            Assert.AreEqual(plan.Objective, State.ArenaObjective);
+            int aliveAtEnd = 0, pendingAtEnd = 0, peakThreat = 0, killed = 0;
+            long completion = 0;
+            _hub.Subscribe<EnemyDied>(_ => killed++);
             int peakAlive = 0, peakElite = 0, peakRange = 0, peakArea = 0, peakSupport = 0, stalls = 0, spent = 0;
             _hub.Subscribe<ArenaPlacementStalled>(_ => stalls++);
             float priorSignal = -100;
@@ -2021,19 +2024,27 @@ public sealed class ArenaFlowTests
                 _combat.Health.Heal(100);
                 t = T();
                 Step();
-                elapsed += T() - t;
+                completion = T() - t;
+                elapsed += completion;
                 frames++;
                 peak = Math.Max(peak, State.ArenaWarnings + _enemies.LivingCount());
                 warnings = Math.Max(warnings, State.ArenaWarnings);
-                int promoted = 0, ranged = 0, area = 0, support = 0;
+                int promoted = 0, ranged = 0, area = 0, support = 0, threat = 0;
                 foreach (var actor in _enemies.Registry.Alive)
                 {
                     if (!actor.IsAlive)
                         continue;
+                    threat += ArenaRules.Price(actor.Spec, actor.IsElite);
                     promoted += actor.IsElite ? 1 : 0;
                     ranged += ArenaRules.Ranged(actor.Spec) ? 1 : 0;
                     area += ArenaRules.Area(actor.Spec) ? 1 : 0;
                     support += ArenaRules.Support(actor.Spec) ? 1 : 0;
+                }
+                peakThreat = Math.Max(peakThreat, threat);
+                if (State.ArenaPhase == ArenaRunPhase.Combat)
+                {
+                    aliveAtEnd = _enemies.LivingCount();
+                    pendingAtEnd = State.ArenaWarnings;
                 }
                 peakAlive = Math.Max(peakAlive, _enemies.LivingCount());
                 peakElite = Math.Max(peakElite, promoted);
@@ -2044,13 +2055,31 @@ public sealed class ArenaFlowTests
             }
             Assert.Less(frames, 2000, $"Wave {wave}");
             Assert.AreEqual(ArenaRunPhase.Rest, State.ArenaPhase);
-            Assert.AreEqual(plan.Arrivals.Last().Group, group);
+            bool partial = plan.Objective is ArenaObjective.Hunt or ArenaObjective.Survival;
+            Assert.Zero(_enemies.Registry.AliveCount);
+            Assert.Zero(State.ArenaWarnings);
+            if (!partial)
+                Assert.AreEqual(plan.Arrivals.Last().Group, group);
             Assert.IsTrue(peakElite <= 2 && peakRange <= 3 && peakArea <= 2 && peakSupport <= 1);
             int planned = plan.Arrivals.Sum(a => a.Price);
-            Assert.AreEqual(planned, spent);
-            Assert.AreEqual(extra, splits);
-            Assert.AreEqual(plan.Arrivals.Count(a => a.Elite), elites);
-            Assert.AreEqual(opening.Totals.Kills + plan.Arrivals.Count + extra, State.ArenaTotals.Kills);
+            Assert.AreEqual(opening.Totals.Kills + killed, State.ArenaTotals.Kills);
+            if (!partial)
+            {
+                Assert.AreEqual(planned, spent);
+                Assert.AreEqual(extra, splits);
+                Assert.AreEqual(plan.Arrivals.Count(a => a.Elite), elites);
+                Assert.AreEqual(plan.Arrivals.Count + extra, killed);
+            }
+            else
+            {
+                Assert.LessOrEqual(spent, planned);
+                Assert.LessOrEqual(splits, extra);
+                Assert.LessOrEqual(killed, plan.Arrivals.Count + splits);
+                if (plan.Objective == ArenaObjective.Survival)
+                    Assert.AreEqual(plan.Duration, (frames + 1) * _world.Dt, .001f);
+                else
+                    Assert.GreaterOrEqual(killed, plan.Arrivals.Count(a => a.Role == ArenaRole.Marked));
+            }
             Assert.AreEqual(profile.Budget(wave, false), earned - before);
             Assert.AreEqual(wave / 5, State.ArenaTotals.Bosses);
             if (wave >= 12)
@@ -2073,7 +2102,8 @@ public sealed class ArenaFlowTests
                 $"{State.Level},{State.SkillPoints},{State.ArenaTotals.Kills},{State.ArenaTotals.Bosses}," +
                 $"{State.ArenaTotals.BaseDue},{frames},{first},{elapsed},{capture},{admit},{restore}," +
                 $"{peakAlive},{peakElite},{peakRange},{peakArea},{peakSupport},{stalls},{planned},{spent}," +
-                $"{earned - before},{profile.Budget(wave, false)}");
+                $"{earned - before},{profile.Budget(wave, false)},{plan.Objective},{killed},{aliveAtEnd}," +
+                $"{pendingAtEnd},{group},{splits},{peakThreat},{(frames + 1) * _world.Dt:F2},{completion}");
         }
         Assert.Positive(pairs);
         Assert.Positive(allChildren);

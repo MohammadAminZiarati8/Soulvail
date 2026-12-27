@@ -147,7 +147,7 @@ public sealed class ArenaComposerTests
             Assert.AreEqual(0, restored.Draws);
             Assert.AreEqual((6, 52, 9), (plan.Wave, plan.Budget, plan.Cap));
             Assert.That(plan.Cost, Is.InRange(49, 52));
-            Assert.AreEqual(3, plan.Freeze().Bag.Count);
+            Assert.AreEqual(5, plan.Freeze().Bag.Count);
             for (int i = 0; i < composer.Draws; i++)
                 expected.Spawn.NextInt(0, 8);
             Assert.AreEqual(expected.Capture(), random.Capture());

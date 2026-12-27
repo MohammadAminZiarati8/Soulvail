@@ -30,6 +30,37 @@ internal sealed class ArenaFlow : IDisposable
     private readonly PlayerCombat _combat;
     private double _restLeft;
     private double _combatSeconds;
+    private double _waveSeconds;
+    private int _xpLeft;
+    private bool Survival => Plan.Objective == ArenaObjective.Survival;
+    private bool Hunt => Plan.Objective == ArenaObjective.Hunt;
+    internal float TimeLeft => Phase == ArenaRunPhase.Combat && Survival
+        ? (float)Math.Max(0, Plan.Duration - _waveSeconds) : 0;
+    private bool Completed => Survival ? _waveSeconds >= Plan.Duration : Remaining == 0;
+
+    // RunSession drains this with kill XP only after the lethal-frame check.
+    internal int DrainExpiry()
+    {
+        if (Phase != ArenaRunPhase.Combat || !Survival || !Completed)
+            return 0;
+        int grant = _xpLeft;
+        _xpLeft = 0;
+        return grant;
+    }
+
+    internal int HuntTarget(int index)
+    {
+        if (Phase == ArenaRunPhase.Combat && Hunt)
+            foreach (var row in Plan.Arrivals)
+                if (row.Role == ArenaRole.Marked && index-- == 0)
+                {
+                    int id = EnemyId(row.Ordinal);
+                    return !_score.HasKill(row.Ordinal) && _enemies.Registry.TryGet(id, out var agent) &&
+                        agent.ArenaOrdinal == row.Ordinal && agent.IsAlive ? id : 0;
+                }
+        return 0;
+    }
+
     private bool _begin;
     private readonly bool _bound;
     internal bool AtBoundary { get; private set; }
@@ -120,13 +151,15 @@ internal sealed class ArenaFlow : IDisposable
 
     internal void Admit(bool restored = false)
     {
-        _xp.Allocate(Plan.Arrivals, Plan.Objective, _profile.Budget(Plan.Wave, _progression.IsMaxLevel));
+        _waveSeconds = 0;
+        _xpLeft = _profile.Budget(Plan.Wave, _progression.IsMaxLevel);
+        _xp.Allocate(Plan.Arrivals, Plan.Objective, _xpLeft);
         _enemies.ResetArrivals();
         if (!restored)
             _score.Admit();
         _board.IsResting = false;
         Phase = ArenaRunPhase.Combat;
-        Remaining = Plan.Count;
+        Remaining = Survival ? 0 : Hunt ? ArenaRules.HuntTargets(Plan.Wave) : Plan.Count;
         _begin = true;
         _events.Publish(new ArenaWaveStarted(Plan.Wave, Plan.Count, Plan.Cost));
     }
@@ -142,6 +175,7 @@ internal sealed class ArenaFlow : IDisposable
         if (Phase == ArenaRunPhase.Rest)
             return;
         _combatSeconds += world.Dt;
+        _waveSeconds += world.Dt;
 
         // A missing physical body cannot keep attacking from its last known pose.
         // Leave genuine deaths available for this frame's drain, including cone hits
@@ -176,10 +210,20 @@ internal sealed class ArenaFlow : IDisposable
                 !_score.Kill(Plan.Wave, death.Ordinal))
                 continue;
             int children = _spawns.ReserveBrood(death);
-            _xp.BindChildren(death.Ordinal, children);
-            _enemies.BankArenaKill(_xp.Share(death.Ordinal));
+            // Hunt escorts and their children remain genuine kills, with no shares.
+            if (!Hunt)
+                _xp.BindChildren(death.Ordinal, children);
+            int share = _xp.Share(death.Ordinal);
+            _xpLeft -= share;
+            _enemies.BankArenaKill(share);
             _score.RequireChildren(children);
-            Remaining += children - 1;
+            if (Hunt)
+            {
+                if (death.Ordinal <= Plan.Count && Plan.Arrivals[death.Ordinal - 1].Role == ArenaRole.Marked)
+                    Remaining--;
+            }
+            else if (!Survival)
+                Remaining += children - 1;
         }
     }
 
@@ -187,7 +231,7 @@ internal sealed class ArenaFlow : IDisposable
     // belongs to recovery for this entire tick, even if a preview is ready.
     internal bool BeginRecovery()
     {
-        if (Phase != ArenaRunPhase.Combat || Remaining != 0)
+        if (Phase != ArenaRunPhase.Combat || !Completed)
             return false;
         _board.IsResting = true;
         Phase = ArenaRunPhase.Recovery;
@@ -201,7 +245,7 @@ internal sealed class ArenaFlow : IDisposable
             return;
         if (Phase == ArenaRunPhase.Recovery)
         {
-            _score.Complete();
+            _score.Complete(_waveSeconds);
             bool boss = Plan.Objective == ArenaObjective.Boss;
             Recovered = 0;
             if (boss)
@@ -209,7 +253,7 @@ internal sealed class ArenaFlow : IDisposable
             _events.Publish(new ArenaWaveCleared(Plan.Wave));
             if (Stopped)
                 return;
-            if (!_composer.TryNext(Plan))
+            if (!_composer.TryNext(Plan, _score.Totals.Kills))
                 return;
             _restLeft = boss ? _bossRest.Value : _restDuration.Value;
             Phase = ArenaRunPhase.Rest;
@@ -238,7 +282,7 @@ internal sealed class ArenaFlow : IDisposable
         if (_begin)
         {
             _begin = false;
-            _spawns.Begin(Plan, world);
+            _spawns.Begin(Plan, world, _waveSeconds);
             return;
         }
 
@@ -249,7 +293,7 @@ internal sealed class ArenaFlow : IDisposable
                 (!_enemies.Registry.TryGet(id, out var agent) || !agent.IsAlive))
                 _spawns.Repair(ordinal);
         }
-        _spawns.Tick(world);
+        _spawns.Tick(world, _waveSeconds);
     }
 
     public void Dispose()

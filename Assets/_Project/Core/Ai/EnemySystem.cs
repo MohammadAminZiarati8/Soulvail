@@ -794,6 +794,11 @@ public sealed class EnemySystem
     {
         if (Registry.TryGet(id, out EnemyAgent agent))
         {
+            // Refresh a wounded appointment after support healing. Zero means
+            // full health, so a healthy rental never carries a previous maximum.
+            if (_remainingHp != null && agent.ArenaOrdinal > 0 && agent.IsAlive)
+                _remainingHp[agent.ArenaOrdinal - 1] = agent.Health.Current < agent.Health.MaxHp.Value
+                    ? agent.Health.Current : 0;
             if (agent.Behaviour is BossBehaviour { Inner: HierophantBehaviour hierophant })
                 hierophant.SuspendWard(hierophant.LastTickTime, _events);
             if (agent.Behaviour is BossBehaviour { Inner: MatriarchBehaviour matriarch })

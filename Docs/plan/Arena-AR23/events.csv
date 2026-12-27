@@ -1,0 +1,209 @@
+job,sequence,wave,card,warning,time,pos,body,type,elite
+write,first,7,Survival,1,0.050,"<-16, 0, 0>",,,
+write,first,7,Survival,2,0.400,"<-16, 0, 9>",,,
+write,first,7,Survival,3,0.750,"<-16, 0, -9>",,,
+write,first,7,Survival,,1.050,,40,enemy.frog,False
+write,first,7,Survival,,1.400,,41,enemy.scorpion,False
+write,first,7,Survival,,1.750,,42,enemy.beetle,False
+write,first,7,Survival,4,8.000,"<0, 0, 16>",,,
+write,first,7,Survival,5,8.351,"<9, 0, 16>",,,
+write,first,7,Survival,6,8.701,"<-9, 0, 16>",,,
+write,first,7,Survival,,9.001,,43,enemy.mossguard,False
+write,first,7,Survival,,9.351,,44,enemy.pitcher,False
+write,first,7,Survival,,9.701,,45,enemy.frog,False
+write,first,7,Survival,7,16.001,"<-16, 0, 9>",,,
+write,first,7,Survival,8,16.351,"<-16, 0, -9>",,,
+write,first,7,Survival,9,16.701,"<-9, 0, 16>",,,
+write,first,7,Survival,,17.001,,46,enemy.panther,False
+write,first,7,Survival,,17.351,,47,enemy.beetle,False
+write,first,7,Survival,,17.701,,48,enemy.frog,False
+write,first,8,Hunt,1,0.050,"<0, 0, -16>",,,
+write,first,8,Hunt,2,0.400,"<9, 0, -16>",,,
+write,first,8,Hunt,3,0.750,"<-9, 0, -16>",,,
+write,first,8,Hunt,,1.050,,49,enemy.frog,False
+write,first,8,Hunt,4,1.100,"<-16, 0, 0>",,,
+write,first,8,Hunt,,1.400,,50,enemy.scorpion,False
+write,first,8,Hunt,5,1.450,"<-16, 0, 9>",,,
+write,first,8,Hunt,,1.750,,51,enemy.jackal,False
+write,first,8,Hunt,,2.100,,52,enemy.pitcher,False
+write,first,8,Hunt,,2.450,,53,enemy.scorpion,False
+write,first,8,Hunt,6,6.100,"<-16, 0, -9>",,,
+write,first,11,Survival,1,0.050,"<-16, 0, 0>",,,
+write,first,11,Survival,2,0.400,"<-16, 0, 9>",,,
+write,first,11,Survival,3,0.750,"<-16, 0, -9>",,,
+write,first,11,Survival,,1.050,,66,enemy.scorpion,False
+write,first,11,Survival,,1.400,,67,enemy.bullfrog,True
+write,first,11,Survival,,1.750,,68,enemy.jackal,False
+write,first,11,Survival,4,8.000,"<0, 0, -16>",,,
+write,first,11,Survival,5,8.351,"<9, 0, -16>",,,
+write,first,11,Survival,6,8.701,"<-9, 0, -16>",,,
+write,first,11,Survival,,9.001,,69,enemy.beetle,False
+write,first,11,Survival,,9.351,,70,enemy.beetle,False
+write,first,11,Survival,,9.701,,71,enemy.glassback,False
+write,first,11,Survival,7,16.001,"<-16, 0, 0>",,,
+write,first,11,Survival,8,16.351,"<-16, 0, 9>",,,
+write,first,11,Survival,9,16.701,"<-16, 0, -9>",,,
+write,first,11,Survival,,17.001,,72,enemy.panther,False
+write,first,11,Survival,,17.351,,73,enemy.shaman,False
+write,first,11,Survival,,17.701,,74,enemy.mossguard,False
+write,first,12,Hunt,1,0.050,"<16, 0, 0>",,,
+write,first,12,Hunt,2,0.400,"<16, 0, 9>",,,
+write,first,12,Hunt,3,0.750,"<16, 0, -9>",,,
+write,first,12,Hunt,,1.050,,75,enemy.scorpion,False
+write,first,12,Hunt,4,1.100,"<0, 0, -16>",,,
+write,first,12,Hunt,,1.400,,76,enemy.mossguard,True
+write,first,12,Hunt,5,1.450,"<9, 0, -16>",,,
+write,first,12,Hunt,,1.750,,77,enemy.jackal,False
+write,first,12,Hunt,,2.100,,78,enemy.jackal-priest,False
+write,first,12,Hunt,,2.450,,79,enemy.twinshot-bombardier,False
+write,other,7,Survival,1,0.050,"<0, 0, -16>",,,
+write,other,7,Survival,2,0.400,"<9, 0, -16>",,,
+write,other,7,Survival,3,0.750,"<-9, 0, -16>",,,
+write,other,7,Survival,,1.050,,37,enemy.bullfrog,False
+write,other,7,Survival,,1.400,,38,enemy.scorpion,False
+write,other,7,Survival,,1.750,,39,enemy.jackal,False
+write,other,7,Survival,4,8.000,"<-16, 0, 0>",,,
+write,other,7,Survival,5,8.351,"<-16, 0, 9>",,,
+write,other,7,Survival,6,8.701,"<-16, 0, -9>",,,
+write,other,7,Survival,,9.001,,40,enemy.mossguard,False
+write,other,7,Survival,,9.351,,41,enemy.mossguard,False
+write,other,7,Survival,,9.701,,42,enemy.jackal,False
+write,other,7,Survival,7,16.001,"<9, 0, -16>",,,
+write,other,7,Survival,8,16.351,"<-9, 0, -16>",,,
+write,other,7,Survival,,17.001,,43,enemy.frog,False
+write,other,7,Survival,,17.351,,44,enemy.scorpion,False
+write,other,8,Hunt,1,0.050,"<16, 0, 0>",,,
+write,other,8,Hunt,2,0.400,"<16, 0, 9>",,,
+write,other,8,Hunt,3,0.750,"<16, 0, -9>",,,
+write,other,8,Hunt,,1.050,,45,enemy.bullfrog,False
+write,other,8,Hunt,4,1.100,"<0, 0, -16>",,,
+write,other,8,Hunt,,1.400,,46,enemy.scorpion,False
+write,other,8,Hunt,5,1.450,"<9, 0, -16>",,,
+write,other,8,Hunt,,1.750,,47,enemy.pitcher,False
+write,other,8,Hunt,6,1.800,"<-9, 0, -16>",,,
+write,other,8,Hunt,,2.100,,48,enemy.bullfrog,False
+write,other,8,Hunt,,2.450,,49,enemy.bullfrog,False
+write,other,8,Hunt,,2.800,,50,enemy.bullfrog,False
+write,other,12,Survival,1,0.050,"<0, 0, 16>",,,
+write,other,12,Survival,2,0.400,"<9, 0, 16>",,,
+write,other,12,Survival,3,0.750,"<-9, 0, 16>",,,
+write,other,12,Survival,,1.050,,75,enemy.scorpion,False
+write,other,12,Survival,4,1.100,"<16, 0, 0>",,,
+write,other,12,Survival,,1.400,,76,enemy.bullfrog,True
+write,other,12,Survival,,1.750,,77,enemy.jackal,False
+write,other,12,Survival,,2.100,,78,enemy.crosswind-viper,False
+write,other,12,Survival,5,8.000,"<16, 0, 9>",,,
+write,other,12,Survival,6,8.351,"<16, 0, -9>",,,
+write,other,12,Survival,7,8.701,"<16, 0, 0>",,,
+write,other,12,Survival,,9.001,,79,enemy.shaman,False
+write,other,12,Survival,8,9.051,"<9, 0, -16>",,,
+write,other,12,Survival,,9.351,,80,enemy.twinshot-bombardier,False
+write,other,12,Survival,,9.701,,81,enemy.glassback,False
+write,other,12,Survival,,10.051,,82,enemy.mossguard,False
+write,other,12,Survival,9,16.001,"<-9, 0, 16>",,,
+write,other,12,Survival,10,16.351,"<0, 0, 16>",,,
+write,other,12,Survival,11,16.701,"<9, 0, 16>",,,
+write,other,12,Survival,,17.001,,83,enemy.bullfrog,False
+write,other,12,Survival,,17.351,,84,enemy.frog,False
+write,other,12,Survival,,17.701,,85,enemy.bullfrog,False
+write,other,14,Hunt,1,0.050,"<16, 0, 0>",,,
+write,other,14,Hunt,2,0.400,"<16, 0, 9>",,,
+write,other,14,Hunt,3,0.750,"<16, 0, -9>",,,
+write,other,14,Hunt,,1.050,,106,enemy.scorpion,False
+write,other,14,Hunt,4,1.100,"<0, 0, -16>",,,
+write,other,14,Hunt,,1.400,,107,enemy.mossguard,True
+write,other,14,Hunt,,1.750,,108,enemy.jackal,False
+write,other,14,Hunt,,2.100,,109,enemy.brood,False
+write,repeat,7,Survival,1,0.050,"<-16, 0, 0>",,,
+write,repeat,7,Survival,2,0.400,"<-16, 0, 9>",,,
+write,repeat,7,Survival,3,0.750,"<-16, 0, -9>",,,
+write,repeat,7,Survival,,1.050,,40,enemy.frog,False
+write,repeat,7,Survival,,1.400,,41,enemy.scorpion,False
+write,repeat,7,Survival,,1.750,,42,enemy.beetle,False
+write,repeat,7,Survival,4,8.000,"<0, 0, 16>",,,
+write,repeat,7,Survival,5,8.351,"<9, 0, 16>",,,
+write,repeat,7,Survival,6,8.701,"<-9, 0, 16>",,,
+write,repeat,7,Survival,,9.001,,43,enemy.mossguard,False
+write,repeat,7,Survival,,9.351,,44,enemy.pitcher,False
+write,repeat,7,Survival,,9.701,,45,enemy.frog,False
+write,repeat,7,Survival,7,16.001,"<-16, 0, 9>",,,
+write,repeat,7,Survival,8,16.351,"<-16, 0, -9>",,,
+write,repeat,7,Survival,9,16.701,"<-9, 0, 16>",,,
+write,repeat,7,Survival,,17.001,,46,enemy.panther,False
+write,repeat,7,Survival,,17.351,,47,enemy.beetle,False
+write,repeat,7,Survival,,17.701,,48,enemy.frog,False
+write,repeat,8,Hunt,1,0.050,"<0, 0, -16>",,,
+write,repeat,8,Hunt,2,0.400,"<9, 0, -16>",,,
+write,repeat,8,Hunt,3,0.750,"<-9, 0, -16>",,,
+write,repeat,8,Hunt,,1.050,,49,enemy.frog,False
+write,repeat,8,Hunt,4,1.100,"<-16, 0, 0>",,,
+write,repeat,8,Hunt,,1.400,,50,enemy.scorpion,False
+write,repeat,8,Hunt,5,1.450,"<-16, 0, 9>",,,
+write,repeat,8,Hunt,,1.750,,51,enemy.jackal,False
+write,repeat,8,Hunt,,2.100,,52,enemy.pitcher,False
+write,repeat,8,Hunt,,2.450,,53,enemy.scorpion,False
+write,repeat,8,Hunt,6,6.050,"<-16, 0, -9>",,,
+write,repeat,11,Survival,1,0.050,"<-16, 0, 0>",,,
+write,repeat,11,Survival,2,0.400,"<-16, 0, 9>",,,
+write,repeat,11,Survival,3,0.750,"<-16, 0, -9>",,,
+write,repeat,11,Survival,,1.050,,66,enemy.scorpion,False
+write,repeat,11,Survival,,1.400,,67,enemy.bullfrog,True
+write,repeat,11,Survival,,1.750,,68,enemy.jackal,False
+write,repeat,11,Survival,4,8.000,"<0, 0, -16>",,,
+write,repeat,11,Survival,5,8.351,"<9, 0, -16>",,,
+write,repeat,11,Survival,6,8.701,"<-9, 0, -16>",,,
+write,repeat,11,Survival,,9.001,,69,enemy.beetle,False
+write,repeat,11,Survival,,9.351,,70,enemy.beetle,False
+write,repeat,11,Survival,,9.701,,71,enemy.glassback,False
+write,repeat,11,Survival,7,16.001,"<-16, 0, 0>",,,
+write,repeat,11,Survival,8,16.351,"<-16, 0, 9>",,,
+write,repeat,11,Survival,9,16.701,"<-16, 0, -9>",,,
+write,repeat,11,Survival,,17.001,,72,enemy.panther,False
+write,repeat,11,Survival,,17.351,,73,enemy.shaman,False
+write,repeat,11,Survival,,17.701,,74,enemy.mossguard,False
+write,repeat,12,Hunt,1,0.050,"<16, 0, 0>",,,
+write,repeat,12,Hunt,2,0.400,"<16, 0, 9>",,,
+write,repeat,12,Hunt,3,0.750,"<16, 0, -9>",,,
+write,repeat,12,Hunt,,1.050,,75,enemy.scorpion,False
+write,repeat,12,Hunt,4,1.100,"<0, 0, -16>",,,
+write,repeat,12,Hunt,,1.400,,76,enemy.mossguard,True
+write,repeat,12,Hunt,5,1.450,"<9, 0, -16>",,,
+write,repeat,12,Hunt,,1.750,,77,enemy.jackal,False
+write,repeat,12,Hunt,,2.100,,78,enemy.jackal-priest,False
+write,repeat,12,Hunt,,2.450,,79,enemy.twinshot-bombardier,False
+edges,edges,8,Hunt,1,0.050,"<-16, 0, 0>",,,
+edges,edges,8,Hunt,2,0.400,"<-16, 0, 9>",,,
+edges,edges,8,Hunt,3,0.750,"<-16, 0, -9>",,,
+edges,edges,8,Hunt,,1.050,,44,enemy.frog,False
+edges,edges,8,Hunt,4,1.100,"<0, 0, 16>",,,
+edges,edges,8,Hunt,,1.400,,45,enemy.scorpion,False
+edges,edges,8,Hunt,,1.750,,46,enemy.jackal,False
+edges,edges,8,Hunt,,2.100,,47,enemy.mossguard,False
+edges,edges,9,Survival,1,0.050,"<0, 0, 16>",,,
+edges,edges,9,Survival,2,0.400,"<9, 0, 16>",,,
+edges,edges,9,Survival,3,0.750,"<-9, 0, 16>",,,
+edges,edges,9,Survival,,1.050,,48,enemy.bullfrog,False
+edges,edges,9,Survival,4,1.100,"<16, 0, 0>",,,
+edges,edges,9,Survival,,1.400,,49,enemy.scorpion,False
+edges,edges,9,Survival,,1.750,,50,enemy.beetle,False
+edges,edges,9,Survival,,2.100,,51,enemy.brood,False
+edges,edges,9,Survival,12,6.600,"<-9, 0, 16>",,,
+edges,edges,9,Survival,13,6.950,"<9, 0, 16>",,,
+edges,edges,9,Survival,14,7.300,"<16, 0, 9>",,,
+edges,edges,9,Survival,,7.600,,52,enemy.scorpling,False
+edges,edges,9,Survival,,7.950,,53,enemy.scorpling,False
+edges,edges,9,Survival,5,8.000,"<16, 0, -9>",,,
+edges,edges,9,Survival,6,8.351,"<16, 0, 0>",,,
+edges,edges,9,Survival,7,8.701,"<0, 0, -16>",,,
+edges,edges,9,Survival,,9.001,,54,enemy.pitcher,False
+edges,edges,9,Survival,8,9.051,"<9, 0, -16>",,,
+edges,edges,9,Survival,,9.351,,55,enemy.pitcher,False
+edges,edges,9,Survival,,9.701,,56,enemy.frog,False
+edges,edges,9,Survival,,10.051,,57,enemy.shaman,False
+edges,edges,9,Survival,,10.401,,58,enemy.scorpling,False
+edges,edges,9,Survival,9,16.001,"<0, 0, 16>",,,
+edges,edges,9,Survival,10,16.351,"<9, 0, 16>",,,
+edges,edges,9,Survival,11,16.701,"<16, 0, 9>",,,
+edges,edges,9,Survival,,17.001,,59,enemy.frog,False
+edges,edges,9,Survival,,17.351,,60,enemy.scorpion,False
+edges,edges,9,Survival,,17.701,,61,enemy.scorpion,False

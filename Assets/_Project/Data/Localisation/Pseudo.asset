@@ -482,6 +482,10 @@ MonoBehaviour:
     _text: "[V\xE9\xEElr\xF4t \xB7\xB7\xB7]"
   - _key: ui.hud.claimed
     _text: "[\xC7l\xE1\xEEm\xE9d \xB7\xB7\xB7]"
+  - _key: ui.hud.survive
+    _text: "[S\xDBRV\xCEV\xC9 \xB7\xB7\xB7]"
+  - _key: ui.hud.hunt
+    _text: "[H\xDB\xD1T \xB7\xB7]"
   - _key: ui.hud.stage
     _text: "[ST\xC1G\xC9 {0:0} \xB7\xB7\xB7\xB7]"
   - _key: ui.hud.wave

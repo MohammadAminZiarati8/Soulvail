@@ -445,6 +445,10 @@ MonoBehaviour:
     _text: Veilrot
   - _key: ui.hud.claimed
     _text: Claimed
+  - _key: ui.hud.survive
+    _text: SURVIVE
+  - _key: ui.hud.hunt
+    _text: HUNT
   - _key: ui.hud.stage
     _text: STAGE {0:0}
   - _key: ui.hud.wave

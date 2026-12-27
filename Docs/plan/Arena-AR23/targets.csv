@@ -1,0 +1,18 @@
+id,origin,cost,light,behaviour,elite,marks,eligible
+beetle,Sunscar,7,1,shoot,0,2545,True
+brood,Sunscar,12,0,chase,0,0,False
+bullfrog,Jungle,6,0,chase,1,4315,True
+crosswind-viper,Sunscar,9,1,lunge,0,359,True
+frog,Jungle,4,1,chase,0,555,True
+glassback,Sunscar,8,1,chase,0,0,False
+hooktail-scorpion,Sunscar,4,1,chase,0,472,True
+jackal,Sunscar,7,1,shoot,0,2524,True
+jackal-priest,Sunscar,16,0,support,0,377,True
+mossguard,Jungle,14,0,frontal shield,1,4269,True
+panther,Jungle,9,1,lunge,0,403,True
+pitcher,Jungle,7,1,shoot,0,448,True
+scorpion,Sunscar,4,1,chase,0,4468,True
+shaman,Jungle,16,0,support,0,428,True
+thorn_pitcher,Jungle,10,1,shoot,0,411,True
+twinshot-bombardier,Sunscar,7,1,shoot,0,428,True
+viper,Sunscar,9,1,lunge,0,408,True

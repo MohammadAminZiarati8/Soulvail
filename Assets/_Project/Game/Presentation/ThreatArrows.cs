@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Soulvail.Core.Events;
+using Soulvail.Core.Ports;
 using Soulvail.Game.Adapters;
 using Soulvail.Game.Composition;
 using Soulvail.Game.Views;
@@ -129,6 +130,8 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
     /// the list itself never grows while a wave is on screen.
     /// </summary>
     private readonly List<Arrow> _arrows;
+    private readonly IRunSession _session;
+    private readonly HuntMarker[] _hunt = new HuntMarker[2];
 
     /// <summary>
     /// Who is alive, in spawn order. Sized to the snapshot's enemy capacity for the reason the path
@@ -192,7 +195,7 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
         PlayerView player,
         DomainEventHub hub,
         Func<float> clock,
-        int prewarm = 8)
+        int prewarm = 8, IRunSession session = null)
     {
         _resolver = resolver ?? throw new ArgumentNullException(nameof(resolver));
 
@@ -231,6 +234,7 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
                 "An arrow count cannot be negative.");
         }
 
+        _session = session;
         _prefab = arrowPrefab;
         _parent = parent;
         _camera = camera;
@@ -253,7 +257,13 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
             if (_sectorCount < _sectors.Length)
                 _sectors[_sectorCount++] = e.Centre.ToUnity();
         });
-        _started = hub.Subscribe<ArenaWaveStarted>(_ => _sectorCount = 0);
+        _started = hub.Subscribe<ArenaWaveStarted>(_ =>
+        {
+            _sectorCount = 0;
+            if (_hunt[0] == null)
+                for (int i = 0; i < _hunt.Length; i++)
+                    _hunt[i] = HuntMarker.Create(_parent);
+        });
         _ended = hub.Subscribe<RunEnded>(_ => _sectorCount = 0);
         _warningSubscription = hub.Subscribe<ArenaWarning>(OnWarning);
         _spawnedSubscription = hub.Subscribe<EnemySpawned>(OnSpawned);
@@ -285,6 +295,18 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
         if (_disposed)
         {
             return;
+        }
+
+        for (int i = 0; i < _hunt.Length; i++)
+        {
+            var marker = _hunt[i];
+            if (marker == null)
+                continue;
+            int id = _session?.State?.ArenaHuntTarget(i) ?? 0;
+            if (id > 0 && _alive.Contains(id) && _views.TryGet(id, out var target) && target != null && target.Id == id)
+                marker.Track(id, target.Position, _camera, _parent, i == 0 ? null : _hunt[0]);
+            else
+                marker.Hide();
         }
 
         float now = _clock();
@@ -323,6 +345,8 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
             }
 
             bool held = id == _heldFocusId;
+            if (!held && (_hunt[0]?.EnemyId == id || _hunt[1]?.EnemyId == id))
+                continue;
 
             float distance = DistanceXZ(playerPosition, position);
 
@@ -391,6 +415,15 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
             }
         }
 
+        foreach (var marker in _hunt)
+            if (marker != null)
+            {
+                marker.Hide();
+                if (Application.isPlaying)
+                    UnityEngine.Object.Destroy(marker.gameObject);
+                else
+                    UnityEngine.Object.DestroyImmediate(marker.gameObject);
+            }
         _arrows.Clear();
         _alive.Clear();
 
@@ -758,6 +791,9 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
     /// </remarks>
     private void Retire(int id)
     {
+        foreach (var marker in _hunt)
+            if (marker != null && marker.EnemyId == id)
+                marker.Hide();
         if (_alive.Remove(id))
         {
             RecountSurvivors();

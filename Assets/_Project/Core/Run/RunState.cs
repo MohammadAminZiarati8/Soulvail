@@ -147,6 +147,8 @@ public sealed class RunState
     public ArenaTotals ArenaTotals => Arena?.Totals ?? default;
     public int ArenaWave => ArenaTotals.Reached;
     public ArenaRunPhase? ArenaPhase => Arena?.Phase;
+    public float ArenaSurvivalRemaining => Arena?.TimeLeft ?? 0;
+    public int ArenaHuntTarget(int index) => Arena?.HuntTarget(index) ?? 0;
     public float ArenaRestRemaining => Arena?.RestRemaining ?? 0;
     public float ArenaCombatSeconds => Arena?.CombatSeconds ?? 0;
     public int ArenaPreviewWave => ArenaPhase == ArenaRunPhase.Rest ? Arena.Plan.Wave : 0;

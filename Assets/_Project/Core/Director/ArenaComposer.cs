@@ -92,7 +92,11 @@ public sealed partial class ArenaComposer
         _before = _required = _bag = 0;
     }
 
-    public bool TryNext(ArenaWavePlan plan)
+    // Offline draws model a full harvest. Live play supplies the acknowledged combat tally,
+    // including optional kills and excluding every cancelled body.
+    public bool TryNext(ArenaWavePlan plan) => TryNext(plan, _before + _required);
+
+    internal bool TryNext(ArenaWavePlan plan, long kills)
     {
         if (plan == null)
             throw new ArgumentNullException(nameof(plan));
@@ -101,7 +105,7 @@ public sealed partial class ArenaComposer
 
         int wave = Wave + 1;
         Draws = 0;
-        _before += _required;
+        _before = kills;
         if (wave >= 5)
         {
             Compose(plan, wave);
@@ -247,7 +251,7 @@ public sealed partial class ArenaComposer
         plan.RequiredBefore = plan.BagCount = 0;
         _before = saved.Wave switch { 1 => 0, 2 => 5, 3 => 11, 4 => 19, 5 => 28, _ => 29 };
         _required = saved.Arrivals.Count;
-        _bag = saved.Wave == 6 ? FullBag & ~Bit(ArenaObjective.Normal) : 0;
+        _bag = saved.Wave == 6 ? LegacyBag & ~Bit(ArenaObjective.Normal) : 0;
         for (int i = 0; i < saved.Arrivals.Count; i++)
             plan.Entries[i] = saved.Arrivals[i];
         plan.Count = saved.Arrivals.Count;

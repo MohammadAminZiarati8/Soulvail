@@ -39,6 +39,7 @@ public sealed class ArenaSpawns : IDisposable
     private readonly IDomainEvents _events;
     private int _wave, _count, _cap, _group, _budget, _planned;
     private bool _expanded, _disposed;
+    private int _duration;
     private double _now, _nextSignal, _nextBody, _firstSignal;
 
     public ArenaSpawns(EnemySystem enemies, IDomainEvents events)
@@ -116,7 +117,9 @@ public sealed class ArenaSpawns : IDisposable
         }
     }
 
-    public void Begin(ArenaWavePlan plan, WorldSnapshot world)
+    public void Begin(ArenaWavePlan plan, WorldSnapshot world) => Begin(plan, world, 0);
+
+    internal void Begin(ArenaWavePlan plan, WorldSnapshot world, double elapsed)
     {
         if (_disposed)
             throw new ObjectDisposedException(nameof(ArenaSpawns));
@@ -143,18 +146,23 @@ public sealed class ArenaSpawns : IDisposable
             };
         }
         Relocations = FullScans = 0;
-        _now = _nextSignal = _nextBody = 0;
+        _duration = plan.Duration;
+        _now = _duration > 0 ? elapsed : 0;
+        _nextSignal = _nextBody = 0;
         _firstSignal = -1;
         Advance(world);
     }
 
     /// <summary>Held pause omits Tick. A zero-delta frame also freezes the exact reservation.</summary>
-    public void Tick(WorldSnapshot world)
+    public void Tick(WorldSnapshot world) => Tick(world, _now + world.Dt);
+
+    internal void Tick(WorldSnapshot world, double elapsed)
     {
-        if (Released >= _count || !(world.Dt > 0) || !float.IsFinite(world.Dt))
+        if (!(world.Dt > 0) || !float.IsFinite(world.Dt))
             return;
-        _now += world.Dt;
-        Advance(world);
+        _now = _duration > 0 ? elapsed : _now + world.Dt;
+        if (Released < _count)
+            Advance(world);
     }
 
     public void Cancel()
@@ -173,10 +181,19 @@ public sealed class ArenaSpawns : IDisposable
 
     private void Advance(WorldSnapshot world)
     {
+        if (_duration > 0 && _now >= _duration)
+            return;
         bool valid = ValidFloor(world) && _enemies.Depth == 1;
         int available = Math.Min(_cap - _enemies.LivingCount() - Math.Clamp(world.HostileClaims, 0, _cap),
             _enemies.Registry.Capacity - _enemies.Registry.AliveCount);
-        if (NextEligible())
+        if (_duration > 0)
+        {
+            // Eligibility follows the absolute combat schedule even if the opening is
+            // blocked. The ordered queue still issues at most one warning per interval.
+            for (int i = 0; i < _planned && _slots[i].Entry.Delay <= _now; i++)
+                _group = _slots[i].Entry.Group;
+        }
+        else if (NextEligible())
         {
             _group++;
             _firstSignal = -1;
@@ -225,7 +242,7 @@ public sealed class ArenaSpawns : IDisposable
                 _events.Publish(new ArenaWarning(i + 1, s.Position, (float)Math.Min(1, age / duration)));
         }
 
-        if (head >= limit || _now < _nextSignal)
+        if (head >= limit || _now < _nextSignal || _duration > 0 && _now + WarningSeconds >= _duration)
             return;
         for (int i = head; i < limit; i++)
         {

@@ -3,6 +3,7 @@ using Soulvail.Core.Content;
 using Soulvail.Core.Events;
 using Soulvail.Core.Ports;
 using Soulvail.Core.Run;
+using Soulvail.Core.Save;
 using Soulvail.Game.Adapters;
 using Soulvail.Game.Controls;
 using TMPro;
@@ -118,6 +119,9 @@ namespace Soulvail.Game.Presentation
 
         /// <summary>The count last written, or −1 so the first frame always writes.</summary>
         private int _shownLeft = -1;
+        private ArenaObjective? _objective;
+        private int _value;
+        private string _survive, _hunt;
 
         /// <summary>Canvas units per dp, as of the last <see cref="Place"/>. Zero before it.</summary>
         private float _pxPerDp;
@@ -219,7 +223,37 @@ namespace Soulvail.Game.Presentation
         /// </remarks>
         private void Update()
         {
-            DrawEnemies();
+            var state = _session?.State;
+            ArenaObjective? objective = state?.ArenaPhase == ArenaRunPhase.Combat &&
+                state.ArenaObjective is ArenaObjective.Survival or ArenaObjective.Hunt ? state.ArenaObjective : null;
+            if (objective != _objective)
+            {
+                _objective = objective;
+                _value = -1;
+                if (!objective.HasValue)
+                    DrawStage();
+                else
+                {
+                    bool timed = objective == ArenaObjective.Survival;
+                    _stageText.SetText(timed ? _survive ??= Word(new LocKey("ui.hud.survive")) :
+                        _hunt ??= Word(new LocKey("ui.hud.hunt")));
+                    _stageText.rectTransform.anchorMin = new Vector2(0, LineSplit);
+                    SizeText(_stageText, CaptionSizeDp);
+                    SetShown(_waveText.gameObject, true);
+                    SetShown(_enemiesChip.gameObject, false);
+                }
+            }
+            if (!objective.HasValue)
+            {
+                DrawEnemies();
+                return;
+            }
+            int value = objective == ArenaObjective.Survival ? Mathf.CeilToInt(state.ArenaSurvivalRemaining) : state.EnemiesLeft;
+            if (_value != value)
+            {
+                _value = value;
+                _waveText.SetText(CountFormat, value);
+            }
         }
 
         private void OnRunStarted(RunStarted evt)

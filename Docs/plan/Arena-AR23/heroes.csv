@@ -1,0 +1,10 @@
+job,path,skill,elite,hp,attacks,dealt,hitLoss,elapsed
+integration,,,False,64.480,5,,22.40,4.20
+integration,,,True,77.376,6,,33.60,5.15
+integration,ranger.marksman,skill.marksman.rain-of-arrows,,156.299973,5,131.01895904541016,,
+integration,ranger.skirmisher,skill.skirmisher.ricochet-shot,,156.299973,5,137.71499824523926,,
+integration,ranger.echo-archer,skill.echo-archer.mirror-image,,156.299973,5,172.5,,
+integration,packleader,skill.packleader.frenzy,,186.999969,2,172.50000476837158,,
+integration,axe-master,skill.axe-master.axe-storm,,186.999969,3,124.64999294281006,,
+integration,soul-bond,skill.soul-bond.challenge,,188.695374,3,172.50000667572021,,
+integration,bladedancer,skill.bladedancer.dancing-blades,,174.999969,5,123.57400417327881,,

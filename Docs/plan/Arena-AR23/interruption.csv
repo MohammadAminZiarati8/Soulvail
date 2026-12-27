@@ -1,0 +1,91 @@
+job,action,details
+read,rest,rest=7 revision=15 next=Hunt due=62
+read,interrupted,interrupted=warning wave=7 released=0 warnings=1 alive=0 kills=39
+read,interrupted,interrupted=first-body hero=ranger wave=7 time=23.950 first=0 second=0 alive=1 warnings=2 kills=39 xp=0
+read,interrupted,interrupted=paid-kill hero=ranger wave=7 time=23.900 first=0 second=0 alive=0 warnings=2 kills=40 xp=47
+read,kite,kite=7 distance=75.74 alive=9 remaining=0.150
+read,interrupted,interrupted=near-expiry hero=ranger wave=7 time=0.150 first=0 second=0 alive=9 warnings=0 kills=39 xp=0
+read,retry,retry=7 revision=15 kills=39 earned=1004 due=62
+read,rest,rest=8 revision=17 next=Normal due=68
+read,interrupted,interrupted=warning wave=8 released=0 warnings=1 alive=0 kills=48
+read,interrupted,interrupted=delayed hero=ranger wave=8 time=0.000 first=0 second=0 alive=1 warnings=2 kills=48 xp=0
+read,interrupted,interrupted=repair hero=ranger wave=8 time=0.000 first=0 second=0 alive=3 warnings=2 kills=48 xp=0
+read,repair,repair=8 ordinal=4 old=4 new=5 hp=26.24 delay=1.05
+read,interrupted,interrupted=focus hero=ranger wave=8 time=0.000 first=5 second=0 alive=4 warnings=1 kills=48 xp=0
+read,rest,rest=11 revision=23 next=Hunt due=118
+read,interrupted,interrupted=warning wave=11 released=0 warnings=1 alive=0 kills=64
+read,interrupted,interrupted=damaged-elite hero=ranger wave=11 time=28.600 first=0 second=0 alive=2 warnings=1 kills=64 xp=0
+read,rest,rest=12 revision=25 next=Normal due=126
+read,interrupted,interrupted=warning wave=12 released=0 warnings=1 alive=0 kills=73
+read,rentals,rentals=enemy.scorpion elite=False cycles=104 final=106
+read,rentals,rentals=enemy.mossguard elite=True cycles=104 final=210
+read,interrupted,interrupted=two-alive hero=ranger wave=12 time=0.000 first=106 second=210 alive=2 warnings=0 kills=73 xp=0
+read,interrupted,interrupted=one-paid hero=ranger wave=12 time=0.000 first=0 second=0 alive=0 warnings=3 kills=74 xp=249
+read,interrupted,interrupted=repair hero=ranger wave=12 time=0.000 first=1 second=0 alive=1 warnings=3 kills=73 xp=0
+read,repair,repair=12 ordinal=2 old=2 new=3 hp=121.28 delay=1.05
+read,interrupted,interrupted=focus hero=ranger wave=12 time=0.000 first=1 second=3 alive=4 warnings=1 kills=73 xp=0
+read,retry,retry=12 revision=25 kills=75 earned=664 due=126
+read,rest,rest=8 revision=17 next=Elite due=68
+read,interrupted,interrupted=wrong-twin hero=beastmaster wave=8 time=0.000 first=1 second=0 alive=3 warnings=2 kills=45 xp=0
+read,rest,rest=14 revision=29 next=Boss due=142
+read,interrupted,interrupted=one-left hero=beastmaster wave=14 time=0.000 first=0 second=3 alive=2 warnings=1 kills=101 xp=0
+read,rest,rest=12 revision=25 next=Normal due=126
+read,interrupted,interrupted=one-left hero=dervish wave=12 time=0.000 first=1 second=0 alive=1 warnings=3 kills=74 xp=415
+edges,interrupted,interrupted=blocked-summons hero=ranger wave=8 time=0.000 first=0 second=0 alive=10 warnings=0 kills=43 xp=0
+edges,interrupted,interrupted=protected hero=ranger wave=8 time=0.000 first=3 second=0 alive=3 warnings=1 kills=43 xp=0
+edges,terminal,terminal=Death wave=8 due=62
+repeat,rest,rest=7 revision=15 next=Hunt due=62
+repeat,interrupted,interrupted=warning wave=7 released=0 warnings=1 alive=0 kills=39
+repeat,interrupted,interrupted=first-body hero=ranger wave=7 time=23.950 first=0 second=0 alive=1 warnings=2 kills=39 xp=0
+repeat,interrupted,interrupted=paid-kill hero=ranger wave=7 time=23.900 first=0 second=0 alive=0 warnings=2 kills=40 xp=47
+repeat,kite,kite=7 distance=75.74 alive=9 remaining=0.150
+repeat,interrupted,interrupted=near-expiry hero=ranger wave=7 time=0.150 first=0 second=0 alive=9 warnings=0 kills=39 xp=0
+repeat,retry,retry=7 revision=15 kills=39 earned=1004 due=62
+repeat,rest,rest=8 revision=17 next=Normal due=68
+repeat,interrupted,interrupted=warning wave=8 released=0 warnings=1 alive=0 kills=48
+repeat,interrupted,interrupted=delayed hero=ranger wave=8 time=0.000 first=0 second=0 alive=1 warnings=2 kills=48 xp=0
+repeat,interrupted,interrupted=repair hero=ranger wave=8 time=0.000 first=0 second=0 alive=3 warnings=2 kills=48 xp=0
+repeat,repair,repair=8 ordinal=4 old=4 new=5 hp=26.24 delay=1.05
+repeat,interrupted,interrupted=focus hero=ranger wave=8 time=0.000 first=5 second=0 alive=4 warnings=1 kills=48 xp=0
+repeat,rest,rest=11 revision=23 next=Hunt due=118
+repeat,interrupted,interrupted=warning wave=11 released=0 warnings=1 alive=0 kills=64
+repeat,interrupted,interrupted=damaged-elite hero=ranger wave=11 time=28.600 first=0 second=0 alive=2 warnings=1 kills=64 xp=0
+repeat,rest,rest=12 revision=25 next=Normal due=126
+repeat,interrupted,interrupted=warning wave=12 released=0 warnings=1 alive=0 kills=73
+repeat,rentals,rentals=enemy.scorpion elite=False cycles=104 final=106
+repeat,rentals,rentals=enemy.mossguard elite=True cycles=104 final=210
+repeat,interrupted,interrupted=two-alive hero=ranger wave=12 time=0.000 first=106 second=210 alive=2 warnings=0 kills=73 xp=0
+repeat,interrupted,interrupted=one-paid hero=ranger wave=12 time=0.000 first=0 second=0 alive=0 warnings=3 kills=74 xp=249
+repeat,interrupted,interrupted=repair hero=ranger wave=12 time=0.000 first=1 second=0 alive=1 warnings=3 kills=73 xp=0
+repeat,repair,repair=12 ordinal=2 old=2 new=3 hp=121.28 delay=1.05
+repeat,interrupted,interrupted=focus hero=ranger wave=12 time=0.000 first=1 second=3 alive=4 warnings=1 kills=73 xp=0
+repeat,retry,retry=12 revision=25 kills=75 earned=664 due=126
+repeat,rest,rest=8 revision=17 next=Elite due=68
+repeat,interrupted,interrupted=wrong-twin hero=beastmaster wave=8 time=0.000 first=1 second=0 alive=3 warnings=2 kills=45 xp=0
+repeat,rest,rest=14 revision=29 next=Boss due=142
+repeat,interrupted,interrupted=escort-family hero=beastmaster wave=14 time=0.000 first=1 second=3 alive=4 warnings=0 kills=101 xp=0
+repeat,interrupted,interrupted=one-left hero=beastmaster wave=14 time=0.000 first=0 second=3 alive=2 warnings=1 kills=101 xp=0
+repeat,rest,rest=12 revision=25 next=Normal due=126
+repeat,interrupted,interrupted=one-left hero=dervish wave=12 time=0.000 first=1 second=0 alive=1 warnings=3 kills=74 xp=415
+edgeRead,interrupted,interrupted=blocked-summons hero=ranger wave=8 time=0.000 first=0 second=0 alive=10 warnings=0 kills=43 xp=0
+edgeRead,interrupted,interrupted=protected hero=ranger wave=8 time=0.000 first=3 second=0 alive=3 warnings=1 kills=43 xp=0
+edgeRead,terminal,terminal=Death wave=8 due=62
+edgeRead,terminal,terminal=Finish wave=8 due=62
+edgeRead,interrupted,interrupted=pending-split hero=ranger wave=9 time=22.850 first=0 second=0 alive=3 warnings=0 kills=45 xp=74
+edgeRead,interrupted,interrupted=full-midway hero=ranger wave=9 time=12.500 first=0 second=0 alive=64 warnings=0 kills=44 xp=0
+edgeRead,terminal,terminal=Death wave=9 due=68
+edgeRead,terminal,terminal=Finish wave=9 due=68
+edgeRead,interrupted,interrupted=last-step hero=ranger wave=9 time=0.200 first=0 second=0 alive=10 warnings=1 kills=44 xp=0
+edgeRead,cancelled,cancelled=9 released=4 earned=1473 next=Boss
+rentals,interrupted,interrupted=blocked-summons hero=ranger wave=8 time=0.000 first=0 second=0 alive=10 warnings=0 kills=43 xp=0
+rentals,interrupted,interrupted=protected hero=ranger wave=8 time=0.000 first=3 second=0 alive=3 warnings=1 kills=43 xp=0
+rentals,interrupted,interrupted=unmarked-rental hero=ranger wave=8 time=0.000 first=0 second=0 alive=4 warnings=1 kills=43 xp=0
+rentals,terminal,terminal=Death wave=8 due=62
+rentals,terminal,terminal=Finish wave=8 due=62
+rentals,interrupted,interrupted=pending-split hero=ranger wave=9 time=22.850 first=0 second=0 alive=3 warnings=0 kills=45 xp=74
+rentals,interrupted,interrupted=full-midway hero=ranger wave=9 time=12.500 first=0 second=0 alive=64 warnings=0 kills=44 xp=0
+rentals,terminal,terminal=Death wave=9 due=68
+rentals,terminal,terminal=Finish wave=9 due=68
+rentals,partial,partial=9 kills=1 paid=68 expiry=1405 due=74
+rentals,interrupted,interrupted=last-step hero=ranger wave=9 time=0.200 first=0 second=0 alive=10 warnings=1 kills=44 xp=0
+rentals,cancelled,cancelled=9 released=4 earned=1473 next=Boss

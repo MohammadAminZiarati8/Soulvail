@@ -134,7 +134,12 @@ public sealed partial class ArenaComposer
         }
         if (ArenaBossRules.IsBossWave(wave))
         {
-            Resolve(plan, wave, ArenaObjective.Boss, 0, _older, _random.Capture());
+            var solo = Bosses.Select(wave, _random.Seed, _lastBoss);
+            _lastBoss = solo.Id;
+            BuildBoss(plan, wave, solo, (ArenaSector)(ModeSpec.Mix(wave, _random.Seed) & 3), true);
+            if (Bosses.Duneclaw == null)
+                _events.Publish(new ArenaDrawRetry(_random.Seed, wave, 0, 0, true,
+                    ArenaObjective.Boss, 1, plan.Cost, plan.Budget, 0, 1));
             _required = 1;
         }
         else
@@ -180,9 +185,43 @@ public sealed partial class ArenaComposer
         plan.Previous = _older;
         plan.Signature = _last;
         plan.RequiredBefore = _before;
-        plan.LastBoss = Bosses.Appointment.Id;
+        plan.LastBoss = _lastBoss;
         plan.Streams = _random.Capture();
         SetBag(plan, _bag);
+    }
+
+    private void BuildBoss(ArenaWavePlan plan, int wave, ArenaArrival solo, ArenaSector sector, bool support)
+    {
+        plan.Wave = wave;
+        plan.Floor = _floor;
+        plan.Objective = ArenaObjective.Boss;
+        plan.Entries[0] = solo;
+        plan.Count = 1;
+        plan.Cap = solo.Id == Bosses.Solo.Id ? 1 : 4;
+        plan.Budget = plan.Cost = solo.Price;
+        int budget = ArenaBossRules.SupportBudget(wave);
+        if (!support || budget == 0)
+            return;
+        if (sector is < ArenaSector.North or > ArenaSector.West)
+            throw new ArgumentException("Invalid Arena support sector.");
+        // One flank, walking melee only. Leave room for all three native summons.
+        plan.Budget += budget;
+        Add(_frog);
+        Add(_pool[3]);
+        if (wave > 20)
+        {
+            Add(_scorpion);
+            Add(_frog);
+        }
+
+        void Add(EnemySpec spec)
+        {
+            plan.Entries[plan.Count] = new ArenaArrival(plan.Count + 1, 2, spec.Id, ArenaRole.Support,
+                sector, false, 0, spec.ThreatCost, 0);
+            plan.Count++;
+            plan.Cap++;
+            plan.Cost += spec.ThreatCost;
+        }
     }
 
     private bool FreshLead(int orientation, int wave)
@@ -438,7 +477,7 @@ public sealed partial class ArenaComposer
         // kill (or another clear), and one boss. Survival alone can earn zero.
         long completed = saved.Wave - 6L;
         long minimum = legacy ? completed : Math.Max(completed, completed / 5 * 6 + Math.Max(0, completed % 5 - 1));
-        if (saved.RecentBosses.Count != 1 || saved.RecentBosses[0] != Bosses.Appointment.Id ||
+        if (saved.RecentBosses.Count != 1 || !Bosses.Compatible(saved.RecentBosses[0]) ||
             saved.Bag.Count != probe.BagCount || !legacy && (saved.Wave == 5 || !six && !seven) ||
             six && ((bag | Bit(recent) | Bit(prior)) & ~SixCards) != 0 ||
             legacy && ((bag | Bit(recent) | Bit(prior)) & ~LegacyBag) != 0 ||
@@ -453,8 +492,11 @@ public sealed partial class ArenaComposer
         int required;
         if (boss)
         {
-            Resolve(probe, saved.Wave, ArenaObjective.Boss, 0, older, saved.Random);
-            SetBag(probe, bag);
+            // Pre-AR26 openings can have a lone Croaker even in late bands.
+            bool support = saved.Arrivals.Count > 1;
+            var solo = Bosses.Require(saved.RecentBosses[0]);
+            BuildBoss(probe, saved.Wave, solo, support ? saved.Arrivals[1].Sector : ArenaSector.North,
+                support || solo.Id != Bosses.Solo.Id);
             required = 1;
         }
         else
@@ -477,7 +519,7 @@ public sealed partial class ArenaComposer
         probe.Previous = older;
         probe.Signature = last;
         probe.RequiredBefore = before;
-        probe.LastBoss = Bosses.Appointment.Id;
+        probe.LastBoss = saved.RecentBosses[0];
         probe.Streams = saved.Random;
         if (!probe.Freeze().Matches(saved))
             throw new ArgumentException("Incompatible Arena plan.");
@@ -487,7 +529,7 @@ public sealed partial class ArenaComposer
         plan.RequiredBefore = _before = before;
         _required = required;
         SetBag(plan, _bag = bag);
-        plan.LastBoss = probe.LastBoss;
+        plan.LastBoss = _lastBoss = probe.LastBoss;
         plan.Streams = probe.Streams;
         plan.Wave = Wave = probe.Wave;
         plan.Cap = probe.Cap;

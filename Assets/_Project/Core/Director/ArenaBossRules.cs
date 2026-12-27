@@ -5,7 +5,7 @@ using Soulvail.Core.Save;
 
 namespace Soulvail.Core.Director;
 
-/// <summary>The G1 appointment. Cadence is independent of the playable horizon.</summary>
+/// <summary>Vetted single-boss encounters on the neutral floor.</summary>
 public sealed class ArenaBossRules
 {
     public const float WarningSeconds = 1.4f;
@@ -31,7 +31,7 @@ public sealed class ArenaBossRules
         return new Vector3(Math.Clamp(target.X, -limit, limit), 0, Math.Clamp(target.Z, -limit, limit));
     }
 
-    internal ArenaBossRules(ContentCatalog catalog)
+    internal ArenaBossRules(ContentCatalog catalog, bool slabs)
     {
         var native = catalog.Boss(new ContentId("boss.croaker"));
         var body = catalog.Enemy(native.EnemySpecId);
@@ -43,8 +43,48 @@ public sealed class ArenaBossRules
         Solo = new BossSpec(native.Id, body.Id,
             new[] { native.Phases[0], new BossPhaseSpec(.66f), new BossPhaseSpec(.33f) },
             native.BeatSeconds, native.SpawnsCentral, native.UsesAuthoredMaxHp);
-        Appointment = new ArenaArrival(1, 1, Solo.Id, ArenaRole.Boss, ArenaSector.Centre,
-            false, 0, body.ThreatCost, 1);
+        Appointment = Arrival(Solo, body);
+
+        if (slabs && catalog.TryGetBoss(new ContentId("boss.duneclaw"), out var dune) &&
+            dune.EnemySpecId.Value == "enemy.duneclaw" && catalog.TryGetEnemy(dune.EnemySpecId, out var sand) &&
+            sand.Behaviour == EnemyBehaviourKind.Boss && sand.Brood == null && dune.BeatSeconds == 1.5f &&
+            dune.Phases.Count == 3 && dune.Phases[1].EntersBelow == .66f && dune.Phases[2].EntersBelow == .33f &&
+            dune.Phases[0].SummonedBodyCount == 0 && dune.Phases[2].SummonedBodyCount == 0 &&
+            dune.Phases[1].Summons.Count == 1 && dune.Phases[1].Summons[0].Count == 3 &&
+            dune.Phases[1].Summons[0].SpecId.Value == "enemy.scorpling" &&
+            catalog.TryGetEnemy(dune.Phases[1].Summons[0].SpecId, out var child) && child.Brood == null &&
+            child.Behaviour == EnemyBehaviourKind.Chaser)
+        {
+            Duneclaw = dune;
+            _slabs = Arrival(dune, sand);
+        }
+    }
+
+    private static ArenaArrival Arrival(BossSpec boss, EnemySpec body) =>
+        new(1, 1, boss.Id, ArenaRole.Boss, ArenaSector.Centre, false, 0, body.ThreatCost, 1);
+
+    internal BossSpec Duneclaw { get; }
+    private readonly ArenaArrival _slabs;
+
+    internal bool Compatible(ContentId id) => id == Solo.Id || Duneclaw != null && id == Duneclaw.Id;
+
+    internal ArenaArrival Select(int wave, int seed, ContentId last)
+    {
+        if (!IsBossWave(wave))
+            throw new ArgumentOutOfRangeException(nameof(wave));
+        // ModeSpec's seed permutation has exactly half its outputs on each side.
+        // Leave the five saved cursors and the regular objective sequence untouched.
+        return Duneclaw != null && (last == Solo.Id || last != Duneclaw.Id && (ModeSpec.Mix(wave, seed) & 1) != 0)
+            ? _slabs : Appointment;
+    }
+
+    internal static int SupportBudget(int wave) => wave < 15 ? 0 : wave <= 20 ? 12 : 20;
+
+    internal ArenaArrival Require(ContentId id)
+    {
+        if (!Compatible(id))
+            throw new ArgumentException("Unavailable Arena boss.");
+        return id == Solo.Id ? Appointment : _slabs;
     }
 
     internal BossSpec Solo { get; }

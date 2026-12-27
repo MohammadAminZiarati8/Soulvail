@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using Soulvail.Core.Events;
+using Soulvail.Core.Ports;
 using Soulvail.Core.Run;
 
 namespace Soulvail.Core.Ai;
@@ -31,6 +32,8 @@ public sealed class DuneclawBehaviour : IEnemyBehaviour, IBossPhaseListener
     public int Phase { get; private set; }
     public bool IsArmed { get; private set; }
     public bool IsRecovering { get; private set; }
+    // The final phase's short sweep-to-slam gap belongs to the combo.
+    internal bool InOpening => IsRecovering && (Phase < 2 || _next == DuneclawMove.Sweep);
 
     public void Tick(in EnemyTickContext ctx)
     {
@@ -134,6 +137,58 @@ public sealed class DuneclawBehaviour : IEnemyBehaviour, IBossPhaseListener
         _next = sweep ? DuneclawMove.Slam : DuneclawMove.Sweep;
         IsArmed = false;
         IsRecovering = true;
+    }
+
+    // Retain the native ring wherever possible. Near a wall, rotate on it
+    // instead of clamping a Scorpling onto its mother, a sibling or the hero.
+    internal bool TryArenaSummon(in EnemyTickContext ctx, float angle, float radius, out Vector3 at)
+    {
+        // A hero on the inside diagonal can occupy most of the remaining
+        // arc at a corner. Only then widen the search for the next child.
+        return TryRing(ctx, angle, radius, BossBehaviour.AddRingRadius, out at) ||
+            TryRing(ctx, angle, radius, BossBehaviour.AddRingRadius + 1.5f, out at);
+    }
+
+    private bool TryRing(in EnemyTickContext ctx, float angle, float radius, float distance, out Vector3 at)
+    {
+        const int steps = 48;
+        float inset = 18 - 1.1f * radius;
+        for (int i = 0; i < steps; i++)
+        {
+            float turn = angle + (i % 2 == 0 ? -i / 2 : (i + 1) / 2) * (2 * MathF.PI / steps);
+            at = _agent.Position + new Vector3(MathF.Cos(turn), 0, MathF.Sin(turn)) * distance;
+            if (Math.Abs(at.X) > inset || Math.Abs(at.Z) > inset ||
+                DistanceSquared(at, ctx.Player.Blackboard.PlayerPosition) < 4)
+                continue;
+            bool clear = true;
+            foreach (var actor in ctx.Enemies.Registry.Alive)
+            {
+                float gap = (actor.Spec.BodyRadius + radius) * 1.1f;
+                if (actor.IsAlive && DistanceSquared(at, actor.Position) < gap * gap)
+                {
+                    clear = false;
+                    break;
+                }
+            }
+            if (clear)
+                return true;
+        }
+        at = default;
+        return false;
+    }
+
+    // Arena validates the pair atomically on the release frame. The native
+    // impact and reset paths consume exactly the same slab slots as Campaign.
+    internal void PlaceArenaSlabs(Vector3 left, Vector3 right, IDomainEvents events)
+    {
+        _initialised = _placed = true;
+        _slabs[0] = left;
+        _slabs[1] = right;
+        for (int i = 0; i < _slabs.Length; i++)
+        {
+            _intact[i] = true;
+            events.Publish(new DuneclawSlabPlaced(_agent.Id, i, _slabs[i]));
+        }
     }
 
     private void PlaceSlabs(in EnemyTickContext ctx)

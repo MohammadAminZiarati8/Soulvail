@@ -346,6 +346,8 @@ public sealed class BossBehaviour : IEnemyBehaviour
         EnemyRegistry registry = ctx.Enemies.Registry;
 
         int room = registry.Capacity - registry.AliveCount;
+        if (_agent.ArenaOrdinal > 0)
+            room = Math.Min(room, ctx.Enemies.ArenaSummonRoom - ctx.Enemies.LivingCount());
 
         if (room <= 0)
         {
@@ -369,6 +371,9 @@ public sealed class BossBehaviour : IEnemyBehaviour
                     centre.Y,
                     centre.Z + (MathF.Sin(angle) * AddRingRadius));
 
+                if (_agent.ArenaOrdinal > 0 && Inner is DuneclawBehaviour sand &&
+                    !sand.TryArenaSummon(ctx, angle, ctx.Enemies.Enemy(wave.SpecId).BodyRadius, out at))
+                    continue;
                 if (Inner is ISummonPlacer placer)
                 {
                     at = placer.PlaceAdd(ctx, at);

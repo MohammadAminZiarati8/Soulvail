@@ -72,9 +72,10 @@ public sealed partial class ArenaOpeningTests
             Assert.GreaterOrEqual(State.Time - _warning, State.ArenaWave % 5 == 0 ? 1.399f : .999f);
             if (State.ArenaWave % 5 == 0)
             {
-                Assert.AreEqual("enemy.croaker", e.SpecId.Value);
+                bool dune = State.ArenaArrivals[0].Id.Value == "boss.duneclaw";
+                Assert.AreEqual(dune ? "enemy.duneclaw" : "enemy.croaker", e.SpecId.Value);
                 Assert.IsTrue(Ui.Enemies.Registry.TryGet(e.Id, out var boss));
-                Assert.AreEqual(864, boss.Health.Current);
+                Assert.AreEqual(dune ? 1000 : 864, boss.Health.Current);
             }
         });
         hub.Subscribe<PlayerAttacked>(_ => _attacks++);

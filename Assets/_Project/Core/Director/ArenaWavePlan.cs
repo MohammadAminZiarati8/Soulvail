@@ -19,6 +19,8 @@ public sealed class ArenaWavePlan
     internal ulong Signature;
     internal RandomState Streams;
 
+    public ArenaTerrain Terrain => Objective == ArenaObjective.Boss && Entries[0].Id.Value == "boss.duneclaw"
+        ? ArenaTerrain.Slabs : ArenaTerrain.Bare;
     public int Duration => Objective == ArenaObjective.Survival ? ArenaRules.SurvivalSeconds(Wave) : 0;
     public int Wave { get; internal set; }
     public int Budget { get; internal set; }
@@ -33,7 +35,7 @@ public sealed class ArenaWavePlan
     {
         if (Wave == 0)
             throw new InvalidOperationException("No opening has been drawn.");
-        return new ArenaPlan(Wave, Objective, Floor, ArenaTerrain.Bare, Duration, Streams,
+        return new ArenaPlan(Wave, Objective, Floor, Terrain, Duration, Streams,
             new ArraySegment<ArenaArrival>(Entries, 0, Count), new ArraySegment<ArenaObjective>(Bag, 0, BagCount),
             Wave == 1 ? new[] { Signature } : new[] { Previous, Signature }, Expanded ? new[] { LastBoss } : Array.Empty<ContentId>(), RequiredBefore);
     }

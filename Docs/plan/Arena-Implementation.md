@@ -1,6 +1,6 @@
 # Arena implementation plan
 
-**27 December 2026 · main at `9019a23f` plus AR24–25 · 19 of 30 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md), [AR05](Arena-AR05-Verification.md), [AR06](Arena-AR06-Verification.md), [AR07–08](Arena-AR07-08-Verification.md), [AR09](Arena-AR09-Verification.md), [AR10–11](Arena-AR10-11-Verification.md), [AR12](Arena-AR12-Verification.md), [AR13](Arena-AR13-Verification.md), [AR14](Arena-AR14-Verification.md), [AR15–16](Arena-AR15-16-Verification.md), [AR17](Arena-AR17-Verification.md), [AR18](Arena-AR18-Verification.md), [AR19–20](Arena-AR19-20-Verification.md), [AR21–22](Arena-AR21-22-Verification.md), [AR23](Arena-AR23-Verification.md) and [AR24–25](Arena-AR24-25-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
+**27 December 2026 · main at `2c36866c` plus AR26 · 20 of 30 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md), [AR05](Arena-AR05-Verification.md), [AR06](Arena-AR06-Verification.md), [AR07–08](Arena-AR07-08-Verification.md), [AR09](Arena-AR09-Verification.md), [AR10–11](Arena-AR10-11-Verification.md), [AR12](Arena-AR12-Verification.md), [AR13](Arena-AR13-Verification.md), [AR14](Arena-AR14-Verification.md), [AR15–16](Arena-AR15-16-Verification.md), [AR17](Arena-AR17-Verification.md), [AR18](Arena-AR18-Verification.md), [AR19–20](Arena-AR19-20-Verification.md), [AR21–22](Arena-AR21-22-Verification.md), [AR23](Arena-AR23-Verification.md), [AR24–25](Arena-AR24-25-Verification.md) and [AR26](Arena-AR26-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
 
 [Decisions](#decisions) · [Floor](#floor) · [Encounters](#encounters) · [Progression and economy](#progression-and-economy) · [Runtime](#runtime) · [Persistence](#persistence) · [Temporary UI](#temporary-ui) · [Execution](#execution) · [Tasks](#tasks) · [Verification matrix](#verification-matrix)
 
@@ -249,7 +249,7 @@ No new UI framework, permanent navigation replacement, elaborate animation, besp
 
 ## Execution
 
-**11 tasks remain. G1 is owner-approved. Phase 5 is complete and G2 is pending.** Each checkbox is one task. A range such as AR07–08 combines the original IDs into one deliverable with one set of checks and one evidence entry. The 24 December review merged ten pairs and one group of three, preserving the original scope and review gates.
+**10 tasks remain. G1 is owner-approved. Phase 5 is complete and G2 is pending.** Each checkbox is one task. A range such as AR07–08 combines the original IDs into one deliverable with one set of checks and one evidence entry. The 24 December review merged ten pairs and one group of three, preserving the original scope and review gates.
 
 Complete dependencies in order. **M** crosses a few systems. **L** touches lifecycle, persistence, combat timing or a broad verification surface. Each task gives its objective, implementation, acceptance criteria, automated scenarios, Editor review and main risk. Names for new tests are proposals.
 
@@ -518,7 +518,7 @@ Complete dependencies in order. **M** crosses a few systems. **L** touches lifec
 
 ### Phase 6 — Boss integration
 
-- [ ] **AR26 · Randomize compatible solo bosses and support** · L · Depends on AR15–16, AR24–25. Bring the second campaign into the boss draw.
+- [x] **AR26 · Randomize compatible solo bosses and support** · L · Depends on AR15–16, AR24–25. Bring the second campaign into the boss draw.
 
   **Build** Extend `ArenaBossRules` and the mode pool. Validate Duneclaw in `DuneclawBehaviour` and `DuneclawView` with actual slab placement and native brood. Add bounded support after recovery. Keep incompatible scenery-dependent candidates excluded.
 
@@ -527,6 +527,8 @@ Complete dependencies in order. **M** crosses a few systems. **L** touches lifec
   **Tests** Eligibility, missing terrain, sole fallback, repeated seed, 66%/33% crossings, three summons with reservations, support timing, Duneclaw slab and Croaker regressions.
 
   **Editor** Beat each solo with every hero. Record slab bait, failure to bait, natural openings and the next clear floor. **Risk** A boss depends on its original campaign geometry.
+
+  **Evidence · 27 December 2026** [AR26 verification and captures](Arena-AR26-Verification.md) at `2c36866c` plus this change, Windows Unity 6000.3.23f1. Final EditMode 1,448/1,448 and latest distinct PlayMode 32/32. Across 1,004 seeds and 100,400 waves all 20,080 fifth slots filled, with no eligible repeat. Six gameplay victories at wave 5 with seeds 9 and 1. Separate assisted tests verified slab bait and miss, three summons, optional support at 15/20/25, cleanup, interruption and fresh-process replay. Original save hash and absences verified. Device readability remains open. Stop before AR27.
 
 - [ ] **AR27 · Scope boss-owned enemies and effects** · L · Depends on AR26. Remove shared single-boss cleanup assumptions.
 
@@ -675,4 +677,4 @@ The values here are hypotheses. Establish baseline on at least 12 paired seeds p
 | Mobile, pools and final regression | AR01, AR36, AR37, AR41–42 | Baseline deltas, no hot allocations, cap invariance, on-device performance and final evidence index |
 | Cloud independence and deferred systems | AR05, AR07–08, AR33–34, AR35, AR41–42 | No provider or paid service dependency. Offline starts and results work. Future sync, live optional double and Relic-loadout checks have explicit separate owners at release planning. |
 
-**Status** G1 is owner-approved. Phase 4 — Save compatibility is complete through [AR19–20](Arena-AR19-20-Verification.md). Phase 5 — Encounter variety is complete through [AR24–25](Arena-AR24-25-Verification.md). AR26 is next, subject to separate owner authorization. G2 is pending. Public entry and public Resume remain disabled.
+**Status** G1 is owner-approved. Phase 4 — Save compatibility is complete through [AR19–20](Arena-AR19-20-Verification.md). Phase 5 — Encounter variety is complete through [AR24–25](Arena-AR24-25-Verification.md). Phase 6 has verified [AR26](Arena-AR26-Verification.md). AR27 is next, subject to separate owner authorization. G2 is pending. Public entry and public Resume remain disabled.

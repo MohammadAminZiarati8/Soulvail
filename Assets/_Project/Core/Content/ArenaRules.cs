@@ -70,7 +70,7 @@ public sealed class ArenaRules
     public static bool Area(EnemySpec spec) => spec.Id.Value is "enemy.thorn_pitcher" or "enemy.twinshot-bombardier";
     public static bool Support(EnemySpec spec) => spec.Behaviour == EnemyBehaviourKind.Shaman;
 
-    public ArenaRules(int bossEveryNWaves)
+    public ArenaRules(int bossEveryNWaves, ContentId[] solos = null, bool slabs = false)
     {
         if (bossEveryNWaves != 5)
         {
@@ -79,7 +79,13 @@ public sealed class ArenaRules
         }
 
         BossEveryNWaves = bossEveryNWaves;
+        // Croaker remains the safe fallback for old definitions without a pool.
+        if (solos is { Length: > 0 } && Array.FindIndex(solos, id => id.Value == "boss.croaker") < 0)
+            throw new ArgumentException("Arena requires its bare-floor fallback.");
+        HasDuneclaw = slabs && solos != null && Array.Exists(solos, id => id.Value == "boss.duneclaw");
     }
+
+    public bool HasDuneclaw { get; }
 
     public int BossEveryNWaves { get; }
 

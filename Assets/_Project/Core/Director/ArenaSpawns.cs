@@ -40,6 +40,9 @@ public sealed class ArenaSpawns : IDisposable
     private readonly IDomainEvents _events;
     private int _wave, _count, _cap, _group, _budget, _planned;
     private bool _expanded, _disposed;
+    private bool _bossWave, _slabs, _recovering;
+    private readonly DuneclawStats _sand = new();
+    private Vector3 _left, _right;
     private int _duration;
     private double _now, _nextSignal, _nextBody, _firstSignal;
 
@@ -60,6 +63,19 @@ public sealed class ArenaSpawns : IDisposable
     internal void Repair(int ordinal)
     {
         ref Slot slot = ref _slots[ordinal - 1];
+        if (slot.Entry.Role == ArenaRole.Boss)
+        {
+            // A lost solo rental may leave its previous phase's brood occupying
+            // the very slots needed for repair. Never issue kills for their removal.
+            for (int i = _enemies.Registry.AliveCount - 1; i >= 0; i--)
+            {
+                var actor = _enemies.Registry.Alive[i];
+                if (actor.IsSummon && actor.OwnerId == slot.EnemyId)
+                    _enemies.Despawn(actor.Id);
+            }
+            for (int i = 1; i < _count; i++)
+                Withdraw(ref _slots[i]);
+        }
         slot.EnemyId = 0;
         slot.Requested = -1;
         slot.Displaced = true;
@@ -134,6 +150,9 @@ public sealed class ArenaSpawns : IDisposable
         _budget = plan.Budget - plan.ReservedThreat;
         _group = 1;
         _expanded = plan.Expanded;
+        _bossWave = plan.Objective == ArenaObjective.Boss;
+        _slabs = plan.Terrain == ArenaTerrain.Slabs;
+        _recovering = false;
         _enemies.WarnBrood(_expanded);
         foreach (ArenaArrival entry in plan.Arrivals)
         {
@@ -189,7 +208,43 @@ public sealed class ArenaSpawns : IDisposable
         bool valid = ValidFloor(world) && _enemies.Depth == 1;
         int available = Math.Min(_cap - _enemies.LivingCount() - Math.Clamp(world.HostileClaims, 0, _cap),
             _enemies.Registry.Capacity - _enemies.Registry.AliveCount);
-        if (_duration > 0)
+        if (_bossWave)
+        {
+            // Reserve the entire brood before promising a marker, including
+            // while the boss itself is still waiting for a safe pad.
+            if (_slots[0].EnemyId == 0)
+            {
+                _group = 1;
+                _recovering = false;
+                if (_slabs)
+                    available -= 3;
+            }
+            else if (_enemies.Registry.TryGet(_slots[0].EnemyId, out var body) && body.IsAlive &&
+                body.Behaviour is BossBehaviour boss)
+            {
+                if (_slabs && boss.Phase == 0)
+                    available -= 3;
+                bool recovery = boss.Inner is CroakerBehaviour { State: CroakerState.Recover }
+                    or DuneclawBehaviour { InOpening: true };
+                if (_recovering && !recovery && !boss.IsInBeat)
+                    _group = 2;
+                _recovering = recovery && !boss.IsInBeat;
+                if (boss.IsInBeat)
+                {
+                    // A suspended group is not a placement stall. Restart the
+                    // full warning and retry clocks only after the beat.
+                    for (int i = 1; i < _count; i++)
+                    {
+                        Withdraw(ref _slots[i]);
+                        _slots[i].Requested = -1;
+                    }
+                    return;
+                }
+            }
+            else
+                valid = false;
+        }
+        else if (_duration > 0)
         {
             // Eligibility follows the absolute combat schedule even if the opening is
             // blocked. The ordered queue still issues at most one warning per interval.
@@ -230,7 +285,11 @@ public sealed class ArenaSpawns : IDisposable
                 _cooldown[s.Marker] = _now + WarningSeconds;
                 Withdraw(ref s);
                 if (boss)
-                    _enemies.SpawnBoss(s.Entry.Id, s.Position, s.Entry.Ordinal, ref s.EnemyId);
+                {
+                    var actor = _enemies.SpawnBoss(s.Entry.Id, s.Position, s.Entry.Ordinal, ref s.EnemyId);
+                    if (actor.Behaviour is BossBehaviour { Inner: DuneclawBehaviour sand })
+                        sand.PlaceArenaSlabs(_left, _right, _events);
+                }
                 else
                     s.EnemyId = _enemies.SpawnArrival(s.Entry.Id, s.Position, s.Entry.Ordinal, s.Parent,
                         _expanded ? _wave : 0, s.Entry.Elite).Id;
@@ -369,7 +428,7 @@ public sealed class ArenaSpawns : IDisposable
         int shooters = 0, supports = 0, areas = 0, elites = 0;
         foreach (EnemyAgent actor in _enemies.Registry.Alive)
         {
-            if (actor.IsAlive)
+            if (actor.IsAlive && !(_bossWave && actor.IsSummon))
                 Count(actor.Spec, actor.IsElite && ArenaRules.CanPromote(actor.Spec));
         }
         for (int i = 0; i < _count; i++)
@@ -435,9 +494,42 @@ public sealed class ArenaSpawns : IDisposable
         bool boss = _slots[index].Entry.Role == ArenaRole.Boss;
         var destination = boss || _expanded ? ArenaBossRules.Landing(world.PlayerPosition, radius / 1.1f) : world.PlayerPosition;
         return world.ClearApproach(p, destination, radius) &&
+            (!boss || !_slabs || Slabs(world, p)) &&
             (Exit(world, Vector3.UnitX) || Exit(world, -Vector3.UnitX) ||
              Exit(world, Vector3.UnitZ) || Exit(world, -Vector3.UnitZ) ||
              boss && world.PlayerPosition.LengthSquared() > 1 && Exit(world, Vector3.Normalize(-world.PlayerPosition)));
+    }
+
+    // ClearApproach checks exact NavMesh placement, a clear segment and cover.
+    // Prefer the native lateral layout, rotating inwards at the perimeter.
+    private bool Slabs(WorldSnapshot world, Vector3 boss)
+    {
+        var delta = world.PlayerPosition - boss;
+        var side = Vector3.Normalize(new Vector3(delta.Z, 0, -delta.X));
+        float distance = _sand.SlabOffset.Value;
+        float spacing = _sand.SlabMinimumSpacing.Value;
+        int found = 0;
+        for (int i = 0; i < 8; i++)
+        {
+            float radians = (i / 2) * MathF.PI / 4;
+            float x = MathF.Cos(radians), z = MathF.Sin(radians);
+            var p = boss + new Vector3(side.X * x - side.Z * z, 0, side.X * z + side.Z * x)
+                * (i % 2 == 0 ? -distance : distance);
+            if (!(Math.Abs(p.X) <= 16 && Math.Abs(p.Z) <= 16) ||
+                !Apart(p, boss, spacing, 0) || !Apart(p, world.PlayerPosition, spacing, 0) ||
+                found != 0 && !Apart(p, _left, spacing, 0) ||
+                !world.ClearApproach(p, world.PlayerPosition, PlayerRadius) ||
+                !world.ClearApproach(p, boss, PlayerRadius))
+                continue;
+            if (found++ == 0)
+                _left = p;
+            else
+            {
+                _right = p;
+                return true;
+            }
+        }
+        return false;
     }
 
     private bool Exit(WorldSnapshot world, Vector3 direction)

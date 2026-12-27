@@ -229,7 +229,11 @@ public sealed class EnemySystem
 
     private BossBehaviour _solo;
 
-    internal void PrepareArena(BossSpec solo)
+    private BossBehaviour _sand;
+    private bool _soloDefeated;
+    internal int ArenaSummonRoom { get; set; } = int.MaxValue;
+
+    internal void PrepareArena(BossSpec solo, BossSpec duneclaw)
     {
         _remainingHp = new float[Save.ArenaPlan.MaxArrivals];
         Registry.WarmArena(Enemy(new ContentId("enemy.frog")), Enemy(new ContentId("enemy.pitcher")),
@@ -239,12 +243,19 @@ public sealed class EnemySystem
         body.ContactDamage.ReserveCapacity(1);
         body.MoveSpeed.ReserveCapacity(1);
         _solo = new BossBehaviour(body, solo, _bossInner(body, solo));
+        // Mutually exclusive graphs share the dedicated solo rental.
+        if (duneclaw != null)
+            _sand = new BossBehaviour(body, duneclaw, _bossInner(body, duneclaw));
     }
 
     private bool _warnBrood;
     internal void WarnBrood(bool enabled) => _warnBrood = enabled;
 
-    internal void ResetArrivals() => Array.Clear(_remainingHp, 0, _remainingHp.Length);
+    internal void ResetArrivals()
+    {
+        _soloDefeated = false;
+        Array.Clear(_remainingHp, 0, _remainingHp.Length);
+    }
 
     internal void BankArenaKill(int share)
     {
@@ -666,7 +677,8 @@ public sealed class EnemySystem
         IEnemyBehaviour inner = null)
     {
         BossSpec boss = _catalog.Boss(bossId);
-        if (ordinal > 0 && (_solo?.Spec.Id != bossId || binding != 0))
+        var prepared = _solo?.Spec.Id == bossId ? _solo : _sand;
+        if (ordinal > 0 && (prepared?.Spec.Id != bossId || binding != 0))
             throw new InvalidOperationException("Expected an unbound Arena appointment.");
         EnemyAgent agent = Spawn(Enemy(boss.EnemySpecId), position, isSummon: false,
             usesAuthoredMaxHp: boss.UsesAuthoredMaxHp, ordinal: ordinal, solo: ordinal > 0);
@@ -675,7 +687,7 @@ public sealed class EnemySystem
         // After the spawn, because a behaviour holds the agent it drives and there is no agent to
         // hold until this line has run — see _bossInner. An explicit `inner` wins, so a fixture
         // that hands one over is never second-guessed.
-        var behaviour = ordinal > 0 ? _solo :
+        var behaviour = ordinal > 0 ? prepared :
             new BossBehaviour(agent, boss, inner ?? _bossInner?.Invoke(agent, boss));
         if (ordinal > 0)
             behaviour.Reset();
@@ -1338,7 +1350,9 @@ public sealed class EnemySystem
             }
 
             // JG-26d rule 2: last, so the boss's own EnemyDied comes first.
-            if (agent.Spec.Behaviour == EnemyBehaviourKind.Boss && matriarch is null && king is null)
+            if (agent.ArenaOrdinal > 0 && agent.Behaviour is BossBehaviour && source is DamageOwner.Friendly or DamageOwner.Pet)
+                _soloDefeated = true; // RetireWave removes the brood and escorts silently after the death drain.
+            else if (agent.Spec.Behaviour == EnemyBehaviourKind.Boss && matriarch is null && king is null)
             {
                 KillSummons(now, player, agent.Id);
             }
@@ -1600,6 +1614,8 @@ public sealed class EnemySystem
     /// </remarks>
     public void Tick(in EnemyTickContext ctx)
     {
+        if (_soloDefeated)
+            return;
         SweepCorpses(ctx.Now);
 
         ReadOnlySpan<EnemyAgent> agents = Registry.Alive;

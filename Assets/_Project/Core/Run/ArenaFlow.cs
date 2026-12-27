@@ -84,7 +84,7 @@ internal sealed class ArenaFlow : IDisposable
         _progression = progression;
         _profile = new ArenaXpProfile(catalog.Mode(ArenaSnapshot.Mode).Xp);
         _xp = new ArenaXpAllocation(catalog);
-        enemies.PrepareArena(_composer.Bosses.Solo);
+        enemies.PrepareArena(_composer.Bosses.Solo, _composer.Bosses.Duneclaw);
         if (restore is ArenaSnapshot opening)
         {
             _bound = true;
@@ -167,7 +167,7 @@ internal sealed class ArenaFlow : IDisposable
             _score.Admit();
         _board.IsResting = false;
         Phase = ArenaRunPhase.Combat;
-        Remaining = Survival ? 0 : Hunt ? ArenaRules.HuntTargets(Plan.Wave) : Plan.Count;
+        Remaining = Plan.Objective == ArenaObjective.Boss ? 1 : Survival ? 0 : Hunt ? ArenaRules.HuntTargets(Plan.Wave) : Plan.Count;
         _begin = true;
         _events.Publish(new ArenaWaveStarted(Plan.Wave, Plan.Count, Plan.Cost));
     }
@@ -184,6 +184,8 @@ internal sealed class ArenaFlow : IDisposable
             return;
         _combatSeconds += world.Dt;
         _waveSeconds += world.Dt;
+        if (Plan.Objective == ArenaObjective.Boss)
+            _enemies.ArenaSummonRoom = Plan.Cap - _spawns.Pending - Math.Clamp(world.HostileClaims, 0, Plan.Cap);
 
         // A missing physical body cannot keep attacking from its last known pose.
         // Leave genuine deaths available for this frame's drain, including cone hits
@@ -236,7 +238,7 @@ internal sealed class ArenaFlow : IDisposable
                 if (death.Ordinal <= Plan.Count && Plan.Arrivals[death.Ordinal - 1].Role == ArenaRole.Marked)
                     Remaining--;
             }
-            else if (!Survival)
+            else if (!Survival && (Plan.Objective != ArenaObjective.Boss || death.WasBoss))
                 Remaining += children - 1;
         }
     }

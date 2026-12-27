@@ -21,6 +21,7 @@ public sealed partial class ArenaComposer
     private int _required;
     private ulong _last;
     private ulong _older;
+    private ContentId _lastBoss;
 
     public ArenaComposer(ContentCatalog catalog, IRandom random, IDomainEvents events)
     {
@@ -31,7 +32,7 @@ public sealed partial class ArenaComposer
         ModeSpec mode = catalog.Mode(ArenaSnapshot.Mode);
         if (mode.Arena?.BossEveryNWaves != 5 || mode.Roster.Count != 17)
             throw new ArgumentException("Expected the vetted Arena roster and the fifth-wave boss reserve.");
-        Bosses = new ArenaBossRules(catalog);
+        Bosses = new ArenaBossRules(catalog, mode.Arena.HasDuneclaw && mode.Arenas[0].ArenaId.Value == "arena.greybox");
         _floor = mode.Arenas[0].ArenaId;
         var scaling = new ThreatBudget(mode.Scaling, 18);
         if (scaling.HpMultiplier(1) != 1 || scaling.DamageMultiplier(1) != 1 || scaling.SpeedMultiplier(1) != 1)
@@ -89,6 +90,7 @@ public sealed partial class ArenaComposer
     {
         Wave = Draws = 0;
         _older = _last = 0;
+        _lastBoss = default;
         _before = _required = _bag = 0;
     }
 
@@ -225,7 +227,7 @@ public sealed partial class ArenaComposer
     {
         if (plan == null)
             throw new ArgumentNullException(nameof(plan));
-        if (saved == null || saved.FloorId != _floor || saved.Terrain != ArenaTerrain.Bare ||
+        if (saved == null || saved.FloorId != _floor ||
             saved.Signatures.Count != Math.Min(saved.Wave, 2))
             throw new ArgumentException("Not a rules 1 opening.");
         if (saved.Wave >= 5 && saved.RecentBosses.Count != 0)
@@ -248,6 +250,7 @@ public sealed partial class ArenaComposer
         if (!expected.Freeze().Matches(saved))
             throw new ArgumentException("Incompatible opening arrivals.");
         plan.LastBoss = default;
+        _lastBoss = saved.Wave >= 5 ? Bosses.Solo.Id : default;
         plan.RequiredBefore = plan.BagCount = 0;
         _before = saved.Wave switch { 1 => 0, 2 => 5, 3 => 11, 4 => 19, 5 => 28, _ => 29 };
         _required = saved.Arrivals.Count;

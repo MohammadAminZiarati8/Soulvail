@@ -1665,7 +1665,7 @@ public sealed class ModeSpec
     /// not be: this answer has to be the same for a resumed run as for the one that saved it, which
     /// a stream position cannot promise (ADR-0011 covers the draws; this is not one).
     /// </remarks>
-    private static uint Mix(int stage, int seed)
+    internal static uint Mix(int stage, int seed)
     {
         unchecked
         {

@@ -138,7 +138,8 @@ public sealed class ArenaComposerTests
             restored.Restore(plan.Freeze(), copy);
             Assert.AreEqual(0, restored.Draws);
             Assert.AreEqual((5, ArenaObjective.Boss, 1, 0), (plan.Wave, plan.Objective, plan.Count, composer.Draws));
-            Assert.AreEqual(("boss.croaker", ArenaRole.Boss), (plan.Arrivals[0].Id.Value, plan.Arrivals[0].Role));
+            Assert.AreEqual(ArenaRole.Boss, plan.Arrivals[0].Role);
+            Assert.AreEqual(plan.Terrain == ArenaTerrain.Slabs ? "boss.duneclaw" : "boss.croaker", plan.Arrivals[0].Id.Value);
             Assert.AreEqual(expected.Capture(), random.Capture());
             Assert.IsTrue(composer.TryNext(plan));
             Assert.IsTrue(restored.TryNext(copy));
@@ -269,6 +270,68 @@ public sealed class ArenaComposerTests
     {
         var mode = _catalog.Mode(ArenaSnapshot.Mode);
         Assert.Catch<ArgumentException>(() => Create(_catalog.Enemies.Where(e => e.Id.Value != missing).ToArray(), mode));
+    }
+
+    [TestCase(false, "boss.duneclaw")]
+    [TestCase(true, "boss.apex")]
+    [TestCase(true, "boss.warlord")]
+    [TestCase(true, "boss.buried_king_prototype")]
+    [TestCase(true, "boss.buried_king")]
+    public void NoCompatibleSecondSoloRepeatsOnlyTheBareFallback(bool slabs, string candidate)
+    {
+        var mode = _catalog.Mode(ArenaSnapshot.Mode);
+        var rules = new ArenaRules(5, new[] { new ContentId("boss.croaker"), new ContentId(candidate) }, slabs);
+        var bare = new ModeSpec(mode.Id, mode.NameKey, 1, true, 1, mode.Scaling, mode.Xp, mode.Roster,
+            mode.Arenas, hasVeilrot: false, hasSanctum: false, hasFreePick: true, isListed: false, arenaRules: rules);
+        var catalog = new ContentCatalog(_catalog.Characters, _catalog.Enemies,
+            _catalog.Modes.Select(m => m.UsesStages ? m : bare).ToArray(), _catalog.Skills,
+            _catalog.Trees, _catalog.Bosses, _catalog.Paths);
+        using var hub = new DomainEventHub();
+        var composer = new ArenaComposer(catalog, new SeededRandom(1), hub);
+        var plan = new ArenaWavePlan();
+        for (int wave = 1; wave <= 50; wave++)
+        {
+            composer.TryNext(plan);
+            if (wave % 5 == 0)
+                Assert.AreEqual(("boss.croaker", ArenaTerrain.Bare), (plan.Arrivals[0].Id.Value, plan.Terrain));
+            composer.Restore(plan.Freeze(), plan);
+        }
+        var normal = new ArenaComposer(_catalog, new SeededRandom(1), hub);
+        for (int wave = 1; wave <= 5; wave++)
+            normal.TryNext(plan);
+        Assert.Throws<ArgumentException>(() => composer.Restore(plan.Freeze(), plan));
+    }
+
+    [TestCase(1, 5)]
+    [TestCase(9, 15)]
+    [TestCase(1, 20)]
+    public void RejectWrongTerrainOrPriceAndKeepOldSoloCroaker(int seed, int wave)
+    {
+        using var hub = new DomainEventHub();
+        var rng = new SeededRandom(seed);
+        var composer = new ArenaComposer(_catalog, rng, hub);
+        var plan = new ArenaWavePlan();
+        for (int i = 0; i < wave; i++)
+            composer.TryNext(plan);
+        var p = plan.Freeze();
+        ArenaPlan With(ArenaTerrain terrain, ArenaArrival[] entries) =>
+            new(wave, p.Objective, p.FloorId, terrain, 0, p.Random, entries, p.Bag, p.Signatures, p.RecentBosses, p.RequiredBefore);
+        foreach (var t in new[] { ArenaTerrain.Bare, ArenaTerrain.Slabs, ArenaTerrain.Cover })
+            if (t != p.Terrain)
+                Assert.Throws<ArgumentException>(() => composer.Restore(With(t, p.Arrivals.ToArray()), plan));
+        if (wave == 5)
+            return;
+        var rows = p.Arrivals.ToArray();
+        var a = rows[1];
+        rows[1] = new ArenaArrival(2, 2, a.Id, a.Role, a.Sector, false, 0, 100, a.Xp);
+        Assert.Throws<ArgumentException>(() => composer.Restore(With(p.Terrain, rows), plan));
+        var old = With(ArenaTerrain.Bare, new[] { rows[0] });
+        composer.Restore(old, plan);
+        Same(old, plan.Freeze());
+        Assert.AreEqual(p.Random, rng.Capture());
+        for (int i = 0; i < 5; i++)
+            composer.TryNext(plan);
+        Assert.AreEqual("boss.duneclaw", plan.Arrivals[0].Id.Value);
     }
 
     private void Create(EnemySpec[] enemies, ModeSpec mode)

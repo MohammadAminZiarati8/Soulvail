@@ -302,7 +302,7 @@ public sealed class ModeDefinitionTests
         // ships true, so the row above cannot tell a bound key from a misspelled one for either.
         //
         // Reserialising drops unknown keys and adds newly declared fields. JG-12a deliberately
-        // leaves assets unchanged. Pin both omitted defaults, including AR02's disabled Arena.
+        // leaves assets unchanged. Pin the omitted defaults, including the disabled Arena rules.
         string before = System.IO.File.ReadAllText(DescentPath);
 
         try
@@ -319,6 +319,10 @@ public sealed class ModeDefinitionTests
             {
                 expected = expected.Replace("  _isCampaign: 0\n", "  _isCampaign: 0\n  _arenaBossEveryNWaves: 0\n");
             }
+
+            if (!before.Contains("  _arenaSoloBosses:"))
+                expected = expected.Replace("  _arenaBossEveryNWaves: 0\n",
+                    "  _arenaBossEveryNWaves: 0\n  _arenaSoloBosses: []\n  _arenaSlabs: 0\n");
 
             Assert.That(after, Is.EqualTo(expected),
                 "Reserialising Descent.asset dropped or changed an authored key, or added a field " +

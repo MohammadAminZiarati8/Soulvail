@@ -127,7 +127,7 @@ namespace Soulvail.Game.Views
             _slabDust[evt.Slot].Play(true);
         }
 
-        private void ClearSlabs()
+        private void ClearSlabs(bool reattach = true)
         {
             for (int i = 0; i < _slabs.Length; i++)
             {
@@ -137,7 +137,10 @@ namespace Soulvail.Game.Views
                 }
                 _slabDust[i].Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 _slabs[i].gameObject.SetActive(false);
-                _slabs[i].SetParent(transform, false);
+                // A scene unload disables the entire Enemies hierarchy at once.
+                // Unity forbids reparenting under a disabling or dying object.
+                if (reattach && gameObject.activeInHierarchy && _slabs[i].parent != transform)
+                    _slabs[i].SetParent(transform, false);
                 _slabTiles[i].SetActive(false);
             }
         }
@@ -409,7 +412,11 @@ namespace Soulvail.Game.Views
 
         private void OnDestroy()
         {
-            ClearSlabs();
+            ClearSlabs(reattach: false);
+            if (Application.isPlaying)
+                foreach (var slab in _slabs)
+                    if (slab != null && slab.parent != transform && (slab.parent == null || slab.parent.gameObject.activeInHierarchy))
+                        Destroy(slab.gameObject);
             DisposeSubscriptions();
             if (_mesh != null)
             {

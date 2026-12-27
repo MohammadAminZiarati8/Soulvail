@@ -22,7 +22,7 @@ public sealed class ArenaMixTests
         var catalog = ArenaDiskTests.Catalog();
         var mixed = new HashSet<ContentId>();
         static bool Same(ArenaPlan a, ArenaPlan b) =>
-            a.Wave == b.Wave && a.Duration == b.Duration && a.Objective == b.Objective && a.Random.Equals(b.Random) &&
+            a.Wave == b.Wave && a.Terrain == b.Terrain && a.Duration == b.Duration && a.Objective == b.Objective && a.Random.Equals(b.Random) &&
             a.RequiredBefore == b.RequiredBefore && a.Bag.SequenceEqual(b.Bag) &&
             a.Signatures.SequenceEqual(b.Signatures) && a.RecentBosses.SequenceEqual(b.RecentBosses) &&
             a.Arrivals.SequenceEqual(b.Arrivals);
@@ -30,7 +30,7 @@ public sealed class ArenaMixTests
         using var silent = new DomainEventHub();
         var reversed = new ContentCatalog(catalog.Characters, catalog.Enemies.Reverse().ToArray(),
             catalog.Modes.Reverse().ToArray(), catalog.Skills, catalog.Trees, catalog.Bosses, catalog.Paths);
-        int fallback = 0;
+        int fallback = 0, dunes = 0;
         var first = new int[7];
         var plan = new ArenaWavePlan();
         var control = new ArenaWavePlan();
@@ -48,6 +48,7 @@ public sealed class ArenaMixTests
             var replay = new ArenaComposer(reversed, new SeededRandom(seed), silent);
             int last = -1, older = -1;
             long kills = 0;
+            string previousBoss = null;
             ArenaObjective previous = ArenaObjective.Boss;
             for (int wave = 1; wave <= 100; wave++)
             {
@@ -71,9 +72,20 @@ public sealed class ArenaMixTests
                     Assert.Fail($"Unexpected cursor or remainder {seed}/{wave}");
                 if (wave % 5 == 0)
                 {
-                    if (plan.Objective != ArenaObjective.Boss || plan.Count != 1 ||
-                        plan.Arrivals[0].Id.Value != "boss.croaker" || wave > 5 && slots.Count != 4)
+                    string id = plan.Arrivals[0].Id.Value;
+                    bool dune = id == "boss.duneclaw";
+                    if (wave == 5 && dune)
+                        dunes++;
+                    if (plan.Objective != ArenaObjective.Boss || id == previousBoss ||
+                        !dune && id != "boss.croaker" || wave > 5 && slots.Count != 4 ||
+                        save.RecentBosses.Single().Value != id ||
+                        save.Terrain != (dune ? ArenaTerrain.Slabs : ArenaTerrain.Bare) ||
+                        plan.Count != (wave < 15 ? 1 : wave <= 20 ? 3 : 5) ||
+                        plan.Cap != plan.Count + (dune ? 3 : 0) ||
+                        save.Arrivals.Skip(1).Any(a => a.Role != ArenaRole.Support || a.Group != 2 || a.Xp != 0) ||
+                        save.Arrivals.Skip(1).Sum(a => a.Price) > (wave <= 20 ? 12 : 20))
                         Assert.Fail($"Appointment or block {seed}/{wave}");
+                    previousBoss = id;
                     slots.Clear();
                     kills++;
                 }
@@ -160,6 +172,8 @@ public sealed class ArenaMixTests
             }
         }
         TestContext.WriteLine($"ticks/s={Stopwatch.Frequency} fallback={fallback} slots={string.Join(",", first)}");
+        TestContext.WriteLine($"Duneclaw first {dunes}/1004");
+        Assert.That(dunes, Is.InRange(445, 559));
         Assert.Less(fallback, 804);
         Assert.AreEqual(17, mixed.Count);
         Assert.Greater(first[0], first[1]);
@@ -330,7 +344,7 @@ public sealed class ArenaMixTests
         using var hub = new DomainEventHub();
         var composer = new ArenaComposer(ArenaDiskTests.Catalog(), new SeededRandom(42), hub);
         var plan = new ArenaWavePlan();
-        for (int i = 0; i < 10; i++)
+        for (int i = 0; i < 30; i++)
             composer.TryNext(plan);
         var boss = plan.Freeze();
         const int boundary = int.MaxValue - 2;

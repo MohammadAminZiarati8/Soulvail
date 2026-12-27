@@ -44,7 +44,12 @@ public sealed class ArenaJourneyTests
     private Text _readout;
     private SkillArc _arc;
     private BossBarView _bar;
-    private bool _confirming;
+    private bool _confirming, _sand;
+    private int _brood, _slabs;
+    private float _armedAt;
+    private DuneclawMove _tell;
+    private bool _armed;
+    private Soulvail.Game.Views.DuneclawView _sandView;
 
     [UnitySetUp]
     public IEnumerator Setup()
@@ -52,6 +57,7 @@ public sealed class ArenaJourneyTests
         _scale = Time.timeScale;
         _capture = Time.captureDeltaTime;
         _game = new ArenaJourney();
+        _sand = false;
         _pad = InputSystem.AddDevice<Gamepad>();
         yield return null;
     }
@@ -116,11 +122,34 @@ public sealed class ArenaJourneyTests
         });
         hub.Subscribe<BossPhaseChanged>(e =>
         {
+            _armed = false;
             Assert.AreEqual(State.ArenaEnemyId(1), e.EnemyId);
             Assert.AreEqual(_phases++, e.Phase);
             Assert.AreEqual(3, e.OfPhases);
             Assert.GreaterOrEqual(State.Time - _warning, 1.3999f);
             Trace("phase" + e.Phase);
+        });
+        hub.Subscribe<DuneclawSlabPlaced>(e =>
+        {
+            _slabs++;
+            Trace($"slab {e.Slot} {e.Position}");
+        });
+        hub.Subscribe<DuneclawArmed>(e =>
+        {
+            _armed = true;
+            _armedAt = State.Time;
+            _tell = e.Move;
+            Trace($"arm {e.Move}");
+        });
+        hub.Subscribe<DuneclawImpact>(e =>
+        {
+            _armed = false;
+            Trace($"impact {e.Move} recovery={e.RecoverySeconds}");
+        });
+        hub.Subscribe<EnemySpawned>(e =>
+        {
+            if (e.SpecId.Value == "enemy.scorpling" && State.ArenaWave == 5)
+                _brood++;
         });
         hub.Subscribe<EnemyTelegraph>(e =>
         {
@@ -143,7 +172,7 @@ public sealed class ArenaJourneyTests
         });
         hub.Subscribe<EnemyDied>(e =>
         {
-            if (State.ArenaWave == 5)
+            if (State.ArenaWave == 5 && e.Id == State.ArenaEnemyId(1))
             {
                 _preKill = State.PlayerHp;
                 Trace("boss death");
@@ -185,7 +214,7 @@ public sealed class ArenaJourneyTests
 
     private void Capture(string name, Component panel = null)
     {
-        if (!_frames.Add(name) || _label != "win" && name != "defeat" && name != "paid" && name != "fresh" && name != "last" && _label != "corner")
+        if (!_frames.Add(name) || _label != "win" && _label != "dune" && name != "defeat" && name != "paid" && name != "fresh" && name != "last" && _label != "corner")
             return;
         BondG5Tests.CapturePanel(panel ?? _arc, $"{_hero}-{_label}-{name}", State, true);
     }
@@ -315,6 +344,25 @@ public sealed class ArenaJourneyTests
                 chosen = true;
             }
             var enemy = Nearest();
+            if (_sand && w == 5 && !rest && Ui.Enemies.Registry.TryGet(State.ArenaEnemyId(1), out var sand))
+            {
+                if (_sandView == null)
+                {
+                    Assert.IsTrue(_game.Scope.Resolve<Soulvail.Game.Views.EnemyViews>().TryGet(sand.Id, out var view));
+                    _sandView = view.GetComponent<Soulvail.Game.Views.DuneclawView>();
+                    Assert.NotNull(_sandView);
+                }
+                if (_armed && _hero != "ranger" && _phases == 1 && State.Time - _armedAt < .95f)
+                    Capture($"trail-{_tell}-{Mathf.FloorToInt((State.Time - _armedAt) * 6)}");
+                if (_armed && State.Time - _armedAt > .5f)
+                {
+                    Assert.IsTrue(_sandView.IsShowing || State.Time - _armedAt >= .9f);
+                    Capture(_tell.ToString());
+                }
+                if (_sandView.State == "Pinned")
+                    Capture("pin");
+                Assert.AreEqual(sand.Health.Fraction, _bar.Fraction, .001f);
+            }
             if (w == 5 && !rest)
             {
                 if (enemy == null && State.Time - _warning > .65f)
@@ -322,13 +370,15 @@ public sealed class ArenaJourneyTests
                 if (enemy != null)
                 {
                     Assert.IsTrue(_bar.IsShown);
-                    Assert.AreEqual(enemy.Health.Fraction, _bar.Fraction, .001f);
+                    if (!_sand)
+                        Assert.AreEqual(enemy.Health.Fraction, _bar.Fraction, .001f);
                     Assert.LessOrEqual(Math.Abs(enemy.Position.X), 17.2f);
                     Assert.LessOrEqual(Math.Abs(enemy.Position.Z), 17.2f);
                     Capture("arrival");
                     if (lose && State.PlayerHp < 25)
                         Capture("last");
-                    if (enemy.Behaviour is BossBehaviour { IsInBeat: true } boss)
+                    if (Ui.Enemies.Registry.TryGet(State.ArenaEnemyId(1), out var owner) &&
+                        owner.Behaviour is BossBehaviour { IsInBeat: true } boss)
                         Capture("phase" + boss.Phase);
                     if (_move == CroakerBehaviour.SlamMove && State.Time - _cast > .44f)
                         Capture(State.Time - _cast < .9f ? "hop" : "landing");
@@ -341,6 +391,11 @@ public sealed class ArenaJourneyTests
                 Assert.IsFalse(_bar.IsShown);
                 CheckCues();
                 Assert.AreEqual(State.PlayerHpFraction, hpBar.Fraction, .0001f);
+                if (_sand)
+                {
+                    Assert.AreEqual((2, 3), (_slabs, _brood));
+                    Assert.IsFalse(_sandView.isActiveAndEnabled || _sandView.IsShowing);
+                }
                 Capture("victory");
                 if (State.ArenaRestRemaining < 3)
                     Capture("rest5");
@@ -381,6 +436,8 @@ public sealed class ArenaJourneyTests
                     if ((State.PlayerPosition + new System.Numerics.Vector3(stick.x, 0, stick.y) * 4).Length() > 15)
                         stick = new Vector2(-State.PlayerPosition.X, -State.PlayerPosition.Z).normalized;
                 }
+                if (w == 5 && _sand && _armed && State.Time - _armedAt < .8f)
+                    stick = side;
                 if (w == 5 && lose)
                     stick = d > .9f ? toward : side;
                 else if (w == 5 && _move is CroakerBehaviour.SlamMove or CroakerBehaviour.LashMove &&
@@ -422,7 +479,8 @@ public sealed class ArenaJourneyTests
         var t = State.ArenaTotals;
         Assert.AreEqual(lose ? (5, 4, 0, 20L, ArenaOutcome.Death) : (6, 5, 1, 50L, ArenaOutcome.Finish),
             (t.Reached, t.Cleared, t.Bosses, t.BaseDue, State.ArenaOutcome));
-        Assert.Greater(_hops, 0);
+        if (!_sand)
+            Assert.Greater(_hops, 0);
         if (!lose)
             Assert.AreEqual(3, _phases);
         yield return Pay(lose ? 520 : 550, true);
@@ -457,12 +515,27 @@ public sealed class ArenaJourneyTests
     }
 
     [UnityTest, Timeout(600000)]
+    public IEnumerator DuneVictory([ValueSource(nameof(Heroes))] string hero)
+    {
+        _hero = hero;
+        _sand = true;
+        _slabs = _brood = 0;
+        _sandView = null;
+        yield return _game.Begin(new ContentId("character." + hero));
+        Time.captureDeltaTime = .05f;
+        yield return Launch("dune", 1);
+        _readout.enabled = false;
+        yield return Fight(false);
+    }
+
+    [UnityTest, Timeout(600000)]
     public IEnumerator Victory([ValueSource(nameof(Heroes))] string hero)
     {
         _hero = hero;
         yield return _game.Begin(new ContentId("character." + hero));
         Time.captureDeltaTime = Environment.GetEnvironmentVariable("SOULVAIL_G1_NORMAL") == "1" ? 0 : .05f;
         yield return Launch("win");
+        _readout.enabled = false;
         yield return Fight(false);
         Time.captureDeltaTime = .05f;
         yield return Launch("early", 16);

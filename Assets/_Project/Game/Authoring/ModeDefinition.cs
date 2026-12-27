@@ -55,6 +55,8 @@ namespace Soulvail.Game.Authoring
 
         [Tooltip("0 keeps stage progression. Set to 5 for Arena with a boss every fifth wave.")]
         [SerializeField, Min(0)] private int _arenaBossEveryNWaves;
+        [SerializeField] private string[] _arenaSoloBosses = Array.Empty<string>();
+        [SerializeField] private bool _arenaSlabs;
 
         [Tooltip("The last stage a finite mode has. Ignored while Is Endless is on.")]
         [SerializeField, Min(1)] private int _finalStage = 1;
@@ -189,7 +191,8 @@ namespace Soulvail.Game.Authoring
                     BuildScriptedStages(),
                     BuildLevelGrowth(),
                     campaignXp,
-                    _arenaBossEveryNWaves == 0 ? null : new ArenaRules(_arenaBossEveryNWaves));
+                    _arenaBossEveryNWaves == 0 ? null : new ArenaRules(_arenaBossEveryNWaves,
+                        Array.ConvertAll(_arenaSoloBosses, id => new ContentId(id)), _arenaSlabs));
             }
             catch (ArgumentException inner)
             {

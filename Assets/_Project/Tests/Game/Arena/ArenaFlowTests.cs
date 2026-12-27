@@ -1873,7 +1873,7 @@ public sealed partial class ArenaFlowTests
         Assert.IsFalse(replacement.CrowdControl.IsStunned);
         Assert.AreEqual(hp, replacement.Health.Current);
         Assert.AreEqual(before, (State.Level, State.Xp, State.ArenaTotals.Kills, State.EnemiesLeft));
-        Assert.AreEqual(1848 + 10, State.ArenaTotals.Damage, .001);
+        Assert.AreEqual(984 + 1000 + 10, State.ArenaTotals.Damage, .001);
     }
 
     [TestCase(true)]
@@ -1979,7 +1979,8 @@ public sealed partial class ArenaFlowTests
             _hub.Subscribe<XpChanged>(e => earned += e.Gained);
             var plan = opening.Plan;
             int extra = plan.Arrivals.Sum(a => a.Role == ArenaRole.Boss ? 0 : _catalog.Enemy(a.Id).Brood?.Count ?? 0);
-            int cap = wave % 5 == 0 ? 1 : ArenaRules.Capacity(wave);
+            int cap = wave % 5 == 0 ? plan.Arrivals.Count + (plan.Terrain == ArenaTerrain.Slabs ? 3 : 0)
+                : ArenaRules.Capacity(wave);
             int frames = 0, peak = 0, warnings = 0, splits = 0, elites = 0, group = 0;
             Assert.AreEqual(plan.Objective, State.ArenaObjective);
             int aliveAtEnd = 0, pendingAtEnd = 0, peakThreat = 0, killed = 0;
@@ -2055,7 +2056,8 @@ public sealed partial class ArenaFlowTests
             }
             Assert.Less(frames, 2000, $"Wave {wave}");
             Assert.AreEqual(ArenaRunPhase.Rest, State.ArenaPhase);
-            bool partial = plan.Objective is ArenaObjective.Hunt or ArenaObjective.Survival;
+            bool partial = plan.Objective is ArenaObjective.Hunt or ArenaObjective.Survival ||
+                plan.Objective == ArenaObjective.Boss && wave >= 15;
             Assert.Zero(_enemies.Registry.AliveCount);
             Assert.Zero(State.ArenaWarnings);
             if (!partial)
@@ -2077,6 +2079,8 @@ public sealed partial class ArenaFlowTests
                 Assert.LessOrEqual(killed, plan.Arrivals.Count + splits);
                 if (plan.Objective == ArenaObjective.Survival)
                     Assert.AreEqual(plan.Duration, (frames + 1) * _world.Dt, .001f);
+                else if (plan.Objective == ArenaObjective.Boss)
+                    Assert.GreaterOrEqual(killed, 1);
                 else
                     Assert.GreaterOrEqual(killed, plan.Arrivals.Count(a => a.Role == ArenaRole.Marked));
             }
@@ -2551,7 +2555,7 @@ public sealed partial class ArenaFlowTests
         {
             if (wave == 5)
             {
-                Boss();
+                Until(() => State.ArenaWave == 5 && State.ArenaReleased == 1);
                 _combat.ApplyDamage(42, State.Time);
             }
             while (!_run.OpeningRecorder.NeedsCapture)

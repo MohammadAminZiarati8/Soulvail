@@ -241,7 +241,7 @@ public sealed class WarlordBehaviour : IEnemyBehaviour, IBossPhaseListener, ILan
                     // keeps Open's positive-duration contract and makes it due on this tick.
                     ctx.Lanes.Open(_origin, new Vector3(_aim.X, 0f, _aim.Y), _laneLength,
                         ChargeHalfWidth, MathF.Max(float.Epsilon, _remaining),
-                        _agent.ContactDamage.Value * ChargeDamageScale, ctx.Now);
+                        _agent.ContactDamage.Value * ChargeDamageScale, ctx.Now, ownerId: _agent.Id);
                 }
                 _laneOpened = true;
             }
@@ -390,7 +390,7 @@ public sealed class WarlordBehaviour : IEnemyBehaviour, IBossPhaseListener, ILan
 
         for (int i = 0; i < picked; i++)
         {
-            _guardIds[GuardCount++] = ctx.Enemies.SpawnSummon(_guardId, _picks[i]).Id;
+            _guardIds[GuardCount++] = ctx.Enemies.SpawnSummon(_guardId, _picks[i], _agent.Id).Id;
         }
 
         Move = WarlordMove.None;

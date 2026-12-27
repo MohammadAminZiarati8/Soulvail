@@ -176,7 +176,7 @@ public sealed class MatriarchBehaviour : IEnemyBehaviour, IBossPhaseListener, IB
         while (_broodCount < BroodCap && registry.AliveCount < registry.Capacity
             && TryFindBroodSpot(ctx, hero, out Vector3 spot))
         {
-            EnemyAgent add = ctx.Enemies.SpawnSummon(_vultureId, spot);
+            EnemyAgent add = ctx.Enemies.SpawnSummon(_vultureId, spot, _agent.Id);
             if (add.IsAlive)
             {
                 _broodIds[_broodCount++] = add.Id;

@@ -197,7 +197,7 @@ public sealed class StalkerBehaviour : IEnemyBehaviour
             spec.StrikeHalfWidth,
             _agent.Spec.WindupTime,
             _agent.ContactDamage.Value,
-            ctx.Now);
+            ctx.Now, ownerId: _agent.Id);
 
         Emit(ctx, Vector2.Zero, _line);
     }

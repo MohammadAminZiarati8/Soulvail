@@ -219,6 +219,13 @@ public sealed class SlamImpactTests
             Assert.That(views.Dust(0).transform.position, Is.EqualTo(new Vector3(2f, 0f, 5f)),
                 "The ground bursts at the ring's origin.");
 
+            var survivor = views.Dust(0);
+            hub.Publish(new ShockwaveEmitted(5, default, 7f, 6f, ownerId: 42));
+            Assert.AreEqual(2, views.DustCount);
+            hub.Publish(new EnemyDespawned(42));
+            Assert.AreEqual(1, views.DustCount);
+            Assert.AreSame(survivor, views.Dust(0));
+
             views.Step(SlamDustView.Lifetime + 0.01f);
 
             Assert.That(views.DustCount, Is.EqualTo(0), "Gone, and back in the pool.");

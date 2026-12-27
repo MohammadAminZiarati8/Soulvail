@@ -482,7 +482,7 @@ public sealed class WardenBehaviour : IEnemyBehaviour
             // The agent's stat, so GD §12.3's d(n) and M7-02's affixes are already in it.
             _agent.ContactDamage.Value,
             ShockwaveThickness,
-            _now);
+            _now, ownerId: _agent.Id);
 
         _nextSlamAt = _now + SlamCooldown;
 
@@ -522,7 +522,7 @@ public sealed class WardenBehaviour : IEnemyBehaviour
             TelegraphSeconds,
             FissureOpenSeconds,
             _agent.ContactDamage.Value,
-            _now);
+            _now, ownerId: _agent.Id);
 
         _nextFissureAt = _now + FissureCooldown;
 

@@ -88,13 +88,13 @@ public sealed class BossViews : IDisposable
     private readonly ViewPool<TongueView> _tonguePool;
 
     /// <summary>Tongues out of the mouth right now, stepped until they are back in.</summary>
-    private readonly List<TongueView> _tongues = new List<TongueView>();
+    private readonly List<(int Owner, TongueView View)> _tongues = new();
 
     /// <summary>The landing bursts (JG-06b), or null when the run was composed without one.</summary>
     private readonly ViewPool<SlamDustView> _dustPool;
 
     /// <summary>Bursts on the ground right now, stepped until they have gone.</summary>
-    private readonly List<SlamDustView> _dust = new List<SlamDustView>();
+    private readonly List<(int Owner, SlamDustView View)> _dust = new();
 
     /// <summary>The camera's landing thud (JG-06b), or null.</summary>
     private readonly CameraShake _shake;
@@ -132,7 +132,7 @@ public sealed class BossViews : IDisposable
     private readonly IDisposable _sprayFiredSubscription;
     private readonly IDisposable _sprayClearedSubscription;
     private readonly ViewPool<SprayBurstView> _burstPool;
-    private readonly List<SprayBurstView> _bursts = new List<SprayBurstView>();
+    private readonly List<(int Owner, SprayBurstView View)> _bursts = new();
 
     private readonly ViewPool<SeedPodView> _podPool;
     private readonly Dictionary<int, (int BossId, SeedPodView View)> _pods = new Dictionary<int, (int, SeedPodView)>();
@@ -336,13 +336,13 @@ public sealed class BossViews : IDisposable
     public int TongueCount => _tongues.Count;
 
     /// <summary>The tongue at <paramref name="index"/> of <see cref="TongueCount"/>.</summary>
-    public TongueView Tongue(int index) => _tongues[index];
+    public TongueView Tongue(int index) => _tongues[index].View;
 
     /// <summary>How many landing bursts are on the ground right now (JG-06b).</summary>
     public int DustCount => _dust.Count;
 
     /// <summary>The burst at <paramref name="index"/> of <see cref="DustCount"/>.</summary>
-    public SlamDustView Dust(int index) => _dust[index];
+    public SlamDustView Dust(int index) => _dust[index].View;
 
     /// <summary>How many bosses are wearing a shell right now.</summary>
     public int BeatCount => _beats.Count;
@@ -543,7 +543,7 @@ public sealed class BossViews : IDisposable
 
         dust.Play(evt.Origin.ToUnity(), evt.Id);
 
-        _dust.Add(dust);
+        _dust.Add((evt.OwnerId, dust));
     }
 
     /// <summary>Steps every burst on the ground and pools the ones that have gone.</summary>
@@ -551,7 +551,7 @@ public sealed class BossViews : IDisposable
     {
         for (int i = _dust.Count - 1; i >= 0; i--)
         {
-            SlamDustView dust = _dust[i];
+            SlamDustView dust = _dust[i].View;
 
             if (dust != null && dust.Step(dt))
             {
@@ -747,6 +747,25 @@ public sealed class BossViews : IDisposable
     /// </summary>
     private void RetireBoss(int bossId)
     {
+        for (int i = _dust.Count - 1; i >= 0; i--)
+            if (_dust[i].Owner == bossId)
+            {
+                _dustPool.Release(_dust[i].View);
+                _dust.RemoveAt(i);
+            }
+        for (int i = _tongues.Count - 1; i >= 0; i--)
+            if (_tongues[i].Owner == bossId)
+            {
+                _tonguePool.Release(_tongues[i].View);
+                _tongues.RemoveAt(i);
+            }
+        for (int i = _bursts.Count - 1; i >= 0; i--)
+            if (_bursts[i].Owner == bossId)
+            {
+                _burstPool.Release(_bursts[i].View);
+                _bursts.RemoveAt(i);
+            }
+        RetireBeat(bossId);
         RetireBossPods(bossId);
         RetireSpray(bossId);
     }
@@ -764,13 +783,13 @@ public sealed class BossViews : IDisposable
         foreach (var view in _beats.Values)
             _beatPool.Release(view);
         _beats.Clear();
-        foreach (var view in _bursts)
+        foreach (var (_, view) in _bursts)
             _burstPool.Release(view);
         _bursts.Clear();
-        foreach (var view in _tongues)
+        foreach (var (_, view) in _tongues)
             _tonguePool.Release(view);
         _tongues.Clear();
-        foreach (var view in _dust)
+        foreach (var (_, view) in _dust)
             _dustPool.Release(view);
         _dust.Clear();
         _orphans.Clear();
@@ -845,7 +864,7 @@ public sealed class BossViews : IDisposable
             {
                 SprayBurstView burst = _burstPool.Get();
                 burst.Play(view);
-                _bursts.Add(burst);
+                _bursts.Add((evt.Id, burst));
             }
 
             view.Fire();
@@ -886,7 +905,7 @@ public sealed class BossViews : IDisposable
 
         for (int i = _bursts.Count - 1; i >= 0; i--)
         {
-            SprayBurstView burst = _bursts[i];
+            SprayBurstView burst = _bursts[i].View;
             if (burst != null)
             {
                 burst.Step(dt);
@@ -920,6 +939,7 @@ public sealed class BossViews : IDisposable
         strip.Origin = evt.Origin.ToUnity();
         strip.Direction = new Vector2(evt.Direction.X, evt.Direction.Y);
         strip.Length = evt.Length;
+        strip.OwnerId = evt.OwnerId;
         strip.Tongue = evt.Tongue;
 
         var direction = new Vector3(evt.Direction.X, 0f, evt.Direction.Y);
@@ -977,7 +997,7 @@ public sealed class BossViews : IDisposable
 
         tongue.Fire(strip.Origin, strip.Direction, strip.Length);
 
-        _tongues.Add(tongue);
+        _tongues.Add((strip.OwnerId, tongue));
     }
 
     /// <summary>Steps every tongue out of the mouth and pools the ones back in.</summary>
@@ -985,7 +1005,7 @@ public sealed class BossViews : IDisposable
     {
         for (int i = _tongues.Count - 1; i >= 0; i--)
         {
-            TongueView tongue = _tongues[i];
+            TongueView tongue = _tongues[i].View;
 
             // Unity's ==, for a body destroyed under a frame that is still finishing.
             if (tongue != null)
@@ -1271,6 +1291,7 @@ public sealed class BossViews : IDisposable
     /// <summary>One lane's body and its clock.</summary>
     private sealed class LaneStrip
     {
+        public int OwnerId { get; set; }
         public MeshRenderer Renderer { get; set; }
 
         /// <summary>The arm, from <c>LaneArmed</c> — always greater than zero.</summary>

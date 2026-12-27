@@ -365,6 +365,13 @@ public sealed class SprayConeViewTests
             Assert.That(ring.Fill, Is.Zero);
             rings.Step(1f);
             Assert.That(ring.Fill, Is.EqualTo(0.5f));
+            var other = shots.Fire(new Projectile(id, 8, System.Numerics.Vector3.Zero,
+                System.Numerics.Vector3.UnitX, 1, 1, 1), 0);
+            Assert.AreEqual(2, rings.Count);
+            hub.Publish(new ProjectileImpacted(other, default, false));
+            hub.Publish(new ProjectileImpacted(other, default, false));
+            Assert.AreEqual(1, rings.Count);
+            Assert.IsTrue(ring.IsLive);
             rings.Step(1f);
             Assert.That(rings.Count, Is.Zero);
         }

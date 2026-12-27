@@ -15,8 +15,7 @@ using Soulvail.Tests.Core.Support;
 namespace Soulvail.Tests.Core.Ai;
 
 /// <summary>
-/// JG-26d: when any boss dies, everything it summoned dies on the same tick — an ordinary death
-/// that pays no experience and never explodes.
+/// AR27. Only genuine deaths generate combat credit.
 /// </summary>
 /// <remarks>
 /// The <c>Session_</c> rows run a whole <see cref="RunSession"/>, because the boss-behaviour map
@@ -102,14 +101,14 @@ public sealed class BossAddsDieTests
     // ---- Rule 2 ----------------------------------------------------------------------------------
 
     [Test]
-    public void BossDeath_KillsEveryLivingSummon_AfterTheBoss()
+    public void BossDeath_RetiresOwnedSummons()
     {
         EnemySystem system = System();
         PlayerCombat player = Player();
 
         EnemyAgent boss = system.SpawnBoss(new ContentId(BossId), new Vector3(0f, 0f, 5f));
-        EnemyAgent first = system.SpawnSummon(new ContentId(HuskId), new Vector3(3f, 0f, 0f));
-        EnemyAgent second = system.SpawnSummon(new ContentId(HuskId), new Vector3(-3f, 0f, 0f));
+        EnemyAgent first = system.SpawnSummon(new ContentId(HuskId), new Vector3(3f, 0f, 0f), boss.Id);
+        EnemyAgent second = system.SpawnSummon(new ContentId(HuskId), new Vector3(-3f, 0f, 0f), boss.Id);
 
         DamageResult result = system.ApplyDamage(boss.Id, Lethal, 1f, player);
 
@@ -119,37 +118,33 @@ public sealed class BossAddsDieTests
 
         IReadOnlyList<EnemyDied> died = _events.Of<EnemyDied>();
 
-        Assert.That(died.Count, Is.EqualTo(3));
+        Assert.That(died.Count, Is.EqualTo(1));
         Assert.That(died[0].Id, Is.EqualTo(boss.Id), "The boss's own death comes first.");
-        Assert.That(died[1].Id, Is.EqualTo(first.Id), "Then the summons, in registry order.");
-        Assert.That(died[2].Id, Is.EqualTo(second.Id));
     }
 
     // ---- Rule 3 ----------------------------------------------------------------------------------
 
     [Test]
-    public void BossDeath_SummonsPublishDied_CountAsKills_PayNoXp()
+    public void BossDeath_SummonsPayNothingAndPublishNoDeath()
     {
         EnemySystem system = System();
         PlayerCombat player = Player();
 
         EnemyAgent boss = system.SpawnBoss(new ContentId(BossId), new Vector3(0f, 0f, 5f));
-        system.SpawnSummon(new ContentId(HuskId), new Vector3(3f, 0f, 0f));
-        system.SpawnSummon(new ContentId(HuskId), new Vector3(-3f, 0f, 0f));
+        system.SpawnSummon(new ContentId(HuskId), new Vector3(3f, 0f, 0f), boss.Id);
+        system.SpawnSummon(new ContentId(HuskId), new Vector3(-3f, 0f, 0f), boss.Id);
 
         system.ApplyDamage(boss.Id, Lethal, 1f, player);
 
-        Assert.That(_events.Count<EnemyDied>(), Is.EqualTo(3));
-        Assert.That(system.DrainKills(), Is.EqualTo(3));
+        Assert.That(_events.Count<EnemyDied>(), Is.EqualTo(1));
+        Assert.That(system.DrainKills(), Is.EqualTo(1));
         Assert.That(system.DrainXp(), Is.EqualTo(BossXp), "The boss pays; its summons pay nothing.");
 
         var deaths = new EnemyDeath[Capacity];
         int count = system.DrainDeaths(deaths);
 
-        Assert.That(count, Is.EqualTo(3));
+        Assert.That(count, Is.EqualTo(1));
         Assert.That(deaths[0].WasBoss, Is.True);
-        Assert.That(deaths[1].SpecId.Value, Is.EqualTo(HuskId));
-        Assert.That(deaths[2].SpecId.Value, Is.EqualTo(HuskId));
     }
 
     // ---- Rule 4 ----------------------------------------------------------------------------------
@@ -164,7 +159,7 @@ public sealed class BossAddsDieTests
         EnemyAgent boss = system.SpawnBoss(new ContentId(BossId), new Vector3(0f, 0f, 5f));
 
         // At the player's feet, inside its 40 m blast: an ordinary death here would hurt.
-        EnemyAgent bomb = system.SpawnSummon(new ContentId(BombId), new Vector3(0f, 0f, 1f));
+        EnemyAgent bomb = system.SpawnSummon(new ContentId(BombId), new Vector3(0f, 0f, 1f), boss.Id);
 
         system.ApplyDamage(boss.Id, Lethal, 1f, player);
 
@@ -185,7 +180,7 @@ public sealed class BossAddsDieTests
         EnemyAgent boss = system.SpawnBoss(new ContentId(BossId), new Vector3(0f, 0f, 5f));
         EnemyAgent wave = system.Spawn(new ContentId(HuskId), new Vector3(3f, 0f, 0f));
         EnemyAgent elite = system.Spawn(new ContentId(EliteId), new Vector3(-3f, 0f, 0f));
-        EnemyAgent add = system.SpawnSummon(new ContentId(HuskId), new Vector3(0f, 0f, 3f));
+        EnemyAgent add = system.SpawnSummon(new ContentId(HuskId), new Vector3(0f, 0f, 3f), boss.Id);
 
         system.ApplyDamage(boss.Id, Lethal, 1f, player);
 
@@ -201,8 +196,8 @@ public sealed class BossAddsDieTests
         PlayerCombat player = Player();
 
         EnemyAgent boss = system.SpawnBoss(new ContentId(BossId), new Vector3(0f, 0f, 5f));
-        EnemyAgent first = system.SpawnSummon(new ContentId(HuskId), new Vector3(3f, 0f, 0f));
-        EnemyAgent second = system.SpawnSummon(new ContentId(HuskId), new Vector3(-3f, 0f, 0f));
+        EnemyAgent first = system.SpawnSummon(new ContentId(HuskId), new Vector3(3f, 0f, 0f), boss.Id);
+        EnemyAgent second = system.SpawnSummon(new ContentId(HuskId), new Vector3(-3f, 0f, 0f), boss.Id);
 
         system.ApplyDamage(first.Id, Lethal, 1f, player);
 
@@ -220,8 +215,8 @@ public sealed class BossAddsDieTests
         RunSession session = BossStageSession(BossId, BossBodyId);
         (EnemySystem enemies, PlayerCombat player, EnemyAgent boss) = StandTheBossUp(session, BossBodyId);
 
-        enemies.SpawnSummon(new ContentId(HuskId), new Vector3(3f, 0f, 0f));
-        enemies.SpawnSummon(new ContentId(HuskId), new Vector3(-3f, 0f, 0f));
+        enemies.SpawnSummon(new ContentId(HuskId), new Vector3(3f, 0f, 0f), boss.Id);
+        enemies.SpawnSummon(new ContentId(HuskId), new Vector3(-3f, 0f, 0f), boss.Id);
 
         Assert.That(_events.Count<StageCleared>(), Is.Zero, "Sanity: nothing has cleared yet.");
 
@@ -247,7 +242,7 @@ public sealed class BossAddsDieTests
             Is.Not.Null,
             "Sanity: the factory built this boss's behaviour.");
 
-        EnemyAgent add = enemies.SpawnSummon(new ContentId(HuskId), new Vector3(3f, 0f, 0f));
+        EnemyAgent add = enemies.SpawnSummon(new ContentId(HuskId), new Vector3(3f, 0f, 0f), boss.Id);
 
         KillBoss(enemies, player, boss, session);
 
@@ -255,6 +250,81 @@ public sealed class BossAddsDieTests
     }
 
     // ---- Fixture: one EnemySystem ------------------------------------------------------------------
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void SameFrameRetirementPreservesTheOtherOwnerAndEarnedDeaths(bool reverse)
+    {
+        var world = System();
+        var player = Player();
+        var rings = new ShockwaveSystem(_events);
+        var lines = new LaneSystem(_events);
+        var cracks = new FissureSystem(_events);
+        var walls = new ThornSystem(_events);
+        var shots = new ProjectileSystem(_events, 8);
+        typeof(EnemySystem).GetMethod("BindAttacks", BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(world, new object[] { shots, rings, cracks, lines, walls });
+        var a = world.SpawnBoss(new ContentId(BossId), Vector3.UnitX);
+        var b = world.SpawnBoss(new ContentId(BossId), -Vector3.UnitX);
+        var support = world.Spawn(new ContentId(HuskId), Vector3.Zero);
+        EnemyAgent Arm(EnemyAgent owner)
+        {
+            var p = owner.Position;
+            rings.Emit(p, 1, 5, 1, 1, 0, owner.Id);
+            lines.Open(p, Vector3.UnitZ, 5, 1, 1, 1, 0, ownerId: owner.Id);
+            cracks.Open(p, 1, 1, 1, 1, 0, owner.Id);
+            walls.Open(p, Vector2.UnitX, 5, 1, 1, 1, 1, 0, owner.Id);
+            shots.Fire(new Projectile(owner.Spec.Id, owner.Id, p, Vector3.Zero, 1, 1, 1), 0);
+            return world.SpawnSummon(new ContentId(HuskId), p, owner.Id);
+        }
+
+        var left = Arm(a);
+        var right = Arm(b);
+        var first = reverse ? b : a;
+        var last = reverse ? a : b;
+        var survivor = reverse ? left : right;
+        var earned = world.SpawnSummon(new ContentId(HuskId), Vector3.Zero, first.Id);
+        world.ApplyDamageFrom(earned.Id, Lethal, 0, player, Vector3.Zero);
+        world.ApplyDamage(first.Id, Lethal, 0, player);
+        Assert.IsTrue(survivor.IsAlive && last.IsAlive && support.IsAlive);
+        Assert.IsFalse((reverse ? right : left).IsAlive);
+        Assert.AreEqual((1, 1, 1, 1, 1), (rings.ActiveCount, lines.ActiveCount,
+            cracks.ActiveCount, walls.ActiveCount, shots.InFlightCount));
+        Assert.AreEqual(last.Position, cracks.PositionAt(0));
+        Assert.AreEqual(last.Position, lines.OriginAt(0));
+        Assert.AreEqual(last.Position, rings.OriginAt(0));
+        world.ApplyDamage(last.Id, Lethal, 0, player);
+        Assert.AreEqual((0, 0, 0, 0, 0), (rings.ActiveCount, lines.ActiveCount,
+            cracks.ActiveCount, walls.ActiveCount, shots.InFlightCount));
+        Assert.AreEqual(3, world.DrainKills());
+        Assert.AreEqual(2 * BossXp, world.DrainXp());
+        var deaths = new EnemyDeath[Capacity];
+        Assert.AreEqual(3, world.DrainDeaths(deaths));
+        Assert.AreEqual(DamageOwner.Pet, deaths[0].Source);
+        Assert.IsTrue(deaths[1].WasBoss && deaths[2].WasBoss && support.IsAlive);
+    }
+
+    [Test]
+    public void OldOwnerCannotReachNewRental()
+    {
+        var world = System();
+        int old = 0;
+        for (int i = 0; i < 64; i++)
+        {
+            var boss = world.SpawnBoss(new ContentId(BossId), Vector3.Zero);
+            Assert.Greater(boss.Id, old);
+            if (old != 0)
+            {
+                Assert.IsNull(world.SpawnSummon(new ContentId(HuskId), Vector3.Zero, old));
+                Assert.IsFalse(world.Despawn(old));
+            }
+            old = boss.Id;
+            var child = world.SpawnSummon(new ContentId(HuskId), Vector3.Zero, old);
+            Assert.IsTrue(world.Despawn(old));
+            Assert.IsFalse(child.IsAlive);
+            world.Clear();
+        }
+    }
 
     private const float BossXp = 300f;
 

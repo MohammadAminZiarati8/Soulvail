@@ -65,6 +65,8 @@ public sealed class EnemyRegistry
     private int _nextId = FirstId;
     private bool _continuousIds;
 
+    internal void PreserveIds() => _continuousIds = true;
+
     // Exercise both opening behaviours on each pooled body before the first tick.
     internal void WarmArena(EnemySpec melee, EnemySpec ranged, int count, DepthScaling scaling)
     {
@@ -188,7 +190,7 @@ public sealed class EnemyRegistry
         // the next one. An event or a view still holding it resolves to nothing, which is the truth,
         // rather than to a stranger.
         int id = _nextId;
-        _nextId++;
+        _nextId = checked(id + 1);
 
         EnemyAgent agent;
 

@@ -188,16 +188,39 @@ public sealed class BroodDropTests
     public void TakenByBoss_DropsNothing()
     {
         EnemyAgent boss = _enemies.SpawnBoss(_bossId, Vector3.Zero);
-        EnemyAgent mother = _enemies.SpawnSummon(_motherId, Vector3.Zero);
+        EnemyAgent mother = _enemies.SpawnSummon(_motherId, Vector3.Zero, boss.Id);
         _events.Clear();
 
         _enemies.ApplyDamage(boss.Id, 1000f, 0f, _player);
         Tick(1f);
 
-        Assert.That(_events.Count<EnemyDied>(), Is.EqualTo(2));
+        Assert.That(_events.Count<EnemyDied>(), Is.EqualTo(1));
         Assert.That(mother.BroodPending, Is.False);
         Assert.That(_events.Count<EnemyBroodSwelling>(), Is.Zero);
         Assert.That(_events.Count<EnemySpawned>(), Is.Zero);
+    }
+
+    [Test]
+    public void PendingBroodStopsOnlyForTheRetiredOwner()
+    {
+        var a = _enemies.SpawnBoss(_bossId, Vector3.Zero);
+        var b = _enemies.SpawnBoss(_bossId, Vector3.UnitX);
+        var first = _enemies.SpawnSummon(_motherId, Vector3.Zero, a.Id);
+        var second = _enemies.SpawnSummon(_motherId, Vector3.UnitX, b.Id);
+        Kill(first, 0);
+        Kill(second, 0);
+        Assert.IsTrue(first.BroodPending && second.BroodPending);
+        _enemies.ApplyDamage(a.Id, 1000, 0, _player);
+        Assert.IsFalse(first.BroodPending);
+        Tick(Delay);
+        Assert.AreEqual(1, _events.Count<EnemyBroodBurst>());
+        Assert.AreEqual(Count, second.Brood.Length);
+        foreach (int id in second.Brood)
+        {
+            Assert.IsTrue(_enemies.Registry.TryGet(id, out var child));
+            Assert.AreEqual(b.Id, child.OwnerId);
+        }
+        Assert.AreEqual(3, _enemies.DrainKills());
     }
 
     [Test]

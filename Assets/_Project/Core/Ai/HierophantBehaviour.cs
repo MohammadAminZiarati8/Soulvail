@@ -144,9 +144,9 @@ public sealed class HierophantBehaviour : IEnemyBehaviour, IBossPhaseListener
             Vector3 offset = new(_facing.Y * BossBehaviour.AddRingRadius, 0f,
                 -_facing.X * BossBehaviour.AddRingRadius);
             _priestId = ctx.Enemies.SpawnEscort(_priestSpec, EscortPosition(_agent.Position + offset),
-                this, _stats.AddBonus.Value, 0f).Id;
+                _agent.Id, this, _stats.AddBonus.Value, 0f).Id;
             _slingerId = ctx.Enemies.SpawnEscort(_slingerSpec, EscortPosition(_agent.Position - offset),
-                this, _stats.AddBonus.Value, _stats.AddBonus.Value).Id;
+                _agent.Id, this, _stats.AddBonus.Value, _stats.AddBonus.Value).Id;
             _wardBroken = _healAttempted = false;
         }
 

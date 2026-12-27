@@ -298,7 +298,7 @@ public sealed class LungerBehaviour : IEnemyBehaviour
             Lunge.HalfWidth,
             _agent.Spec.WindupTime,
             _agent.ContactDamage.Value,
-            _now) != 0;
+            _now, ownerId: _agent.Id) != 0;
     }
 
     /// <summary>Rule 3: stand facing the committed line until the lane is due.</summary>

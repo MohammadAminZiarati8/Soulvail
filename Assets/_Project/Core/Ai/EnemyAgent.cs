@@ -239,9 +239,7 @@ public sealed class EnemyAgent
     internal ArraySegment<int> XpShares { get; set; }
 
     /// <summary>
-    /// True only for a body <c>EnemySystem.SpawnSummon</c> made, this life: a boss's add. When any boss
-    /// dies, every living summon dies with it (JG-26d). Cleared by <c>Initialise</c>, so a pooled body
-    /// a wave reuses is not a summon.
+    /// Summons pay no XP. OwnerId identifies their summoner for this rental only.
     /// </summary>
     public bool IsSummon { get; internal set; }
     public bool IsElite { get; internal set; }

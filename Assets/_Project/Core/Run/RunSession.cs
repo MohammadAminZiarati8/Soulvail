@@ -657,6 +657,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // Built after the census and stats: binds share projectile lifetime and resolve after hits.
         _binds = new BindResolver(enemies, playerStats, combat.Blackboard, _events, _intents, _projectileCapacity);
         var projectiles = new ProjectileSystem(_events, _projectileCapacity, _binds);
+        enemies.BindAttacks(projectiles, _shockwaves, _fissures, _lanes, _thorns);
 
         // **What a Wight is born with, this run** (M5-06a rules 1 and 4). Built here rather than
         // inside MinionSystem because two things need the same instance: the army, which re-bases
@@ -1739,6 +1740,8 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         State.Arena?.Strike(snapshot, State, _lanes.ActiveCount != 0 || _shockwaves.ActiveCount != 0 ||
             _fissures.ActiveCount != 0 || _thorns.ActiveCount != 0);
         State.Projectiles.Tick(State.Time, State.PlayerPosition, State.Combat, State.Enemies);
+        // A pet or projectile can retire a brood after the AI pass.
+        State.Enemies.DrainDeferredDespawns();
 
         foreach (EnemyAgent agent in State.Enemies.Registry.Alive)
         {

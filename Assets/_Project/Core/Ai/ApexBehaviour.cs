@@ -303,7 +303,7 @@ public sealed class ApexBehaviour : IEnemyBehaviour, IBossPhaseListener, ILaneSt
                     // Open's positive-duration contract and makes the lane due on this tick.
                     _lanes.Open(_origin, new Vector3(_aim.X, 0f, _aim.Y), _laneLength,
                         _stats.DashHalfWidth.Value, MathF.Max(float.Epsilon, _remaining),
-                        _agent.ContactDamage.Value * _stats.DashDamageScale.Value, ctx.Now);
+                        _agent.ContactDamage.Value * _stats.DashDamageScale.Value, ctx.Now, ownerId: _agent.Id);
                 }
 
                 _laneOpened = true;

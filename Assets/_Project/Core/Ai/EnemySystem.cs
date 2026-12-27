@@ -223,7 +223,21 @@ public sealed class EnemySystem
     private readonly Veilrot _veilrot;
     private readonly bool _usesCampaignBossXp;
     private int _pendingBossRewards;
-    private int _actingOwner;
+    private ProjectileSystem _shots;
+    private ShockwaveSystem _rings;
+    private FissureSystem _cracks;
+    private LaneSystem _lines;
+    private ThornSystem _walls;
+
+    internal void BindAttacks(ProjectileSystem shots, ShockwaveSystem rings, FissureSystem cracks,
+        LaneSystem lines, ThornSystem walls)
+    {
+        _shots = shots;
+        _rings = rings;
+        _cracks = cracks;
+        _lines = lines;
+        _walls = walls;
+    }
     private double _friendlyDamage;
     private float[] _remainingHp;
 
@@ -394,6 +408,7 @@ public sealed class EnemySystem
         _usesCampaignBossXp = usesCampaignBossXp;
 
         Registry = new EnemyRegistry(capacity);
+        Registry.PreserveIds();
         Tornadoes = new TornadoField(_events);
 
         // Sized to the registry it drains into, because nothing can be queued that is not
@@ -551,7 +566,7 @@ public sealed class EnemySystem
         agent.XpShares = xpShares;
         agent.PaysXp = !isSummon;
         agent.IsSummon = isSummon;
-        agent.OwnerId = isSummon && ownerId == 0 ? _actingOwner : ownerId;
+        agent.OwnerId = ownerId;
         agent.ArenaOrdinal = ordinal;
         agent.EscortOwner = escortOwner;
 
@@ -620,14 +635,17 @@ public sealed class EnemySystem
     /// no experience when it dies (<see cref="EnemyAgent.PaysXp"/>). Every boss summons through
     /// here, so the rule holds for each one without its behaviour having to remember it.
     /// </summary>
-    /// <exception cref="KeyNotFoundException">As <see cref="Spawn"/>.</exception>
-    /// <exception cref="InvalidOperationException">As <see cref="Spawn"/>.</exception>
-    public EnemyAgent SpawnSummon(ContentId specId, Vector3 position) =>
-        Spawn(specId, position, isSummon: true);
+    /// <returns>The new rental, or null if a delayed request names a retired owner.</returns>
+    public EnemyAgent SpawnSummon(ContentId specId, Vector3 position, int ownerId = 0)
+    {
+        if (ownerId != 0 && !TryLiving(ownerId, out _))
+            return null;
+        return Spawn(Enemy(specId), position, true, ownerId: ownerId);
+    }
 
-    internal EnemyAgent SpawnEscort(ContentId specId, Vector3 position, HierophantBehaviour owner,
+    internal EnemyAgent SpawnEscort(ContentId specId, Vector3 position, int ownerId, HierophantBehaviour owner,
         float hpBonus, float damageBonus) =>
-        Spawn(specId, position, isSummon: true, owner, hpBonus, damageBonus);
+        Spawn(Enemy(specId), position, true, owner, hpBonus, damageBonus, ownerId: ownerId);
 
     /// <summary>The authored boss data used by the director before spawning its body.</summary>
     internal BossSpec Boss(ContentId bossId) => _catalog.Boss(bossId);
@@ -739,10 +757,8 @@ public sealed class EnemySystem
     /// order is what <c>TargetScorer</c>'s tie-break reads.
     /// </para>
     /// <para>
-    /// <b>Queued twice is not an error and costs one extra <see cref="Despawn"/> that answers
-    /// false</b>, which is that method's own bargain. The drain runs inside <see cref="Tick"/>, so
-    /// an id queued outside one waits until the next — there is no path to that in a live run,
-    /// because the only caller is a behaviour.
+    /// Phase and death cleanup can request the same rental in one step. Keep just one entry.
+    /// The session also drains after pet and projectile damage, before the death ledger is read.
     /// </para>
     /// </remarks>
     /// <exception cref="InvalidOperationException">
@@ -752,12 +768,14 @@ public sealed class EnemySystem
     /// </exception>
     public void DespawnAtEndOfTick(int id)
     {
+        for (int i = 0; i < _deferredCount; i++)
+            if (_deferredDespawn[i] == id)
+                return;
         if (_deferredCount >= _deferredDespawn.Length)
         {
             throw new InvalidOperationException(
                 $"More than {_deferredDespawn.Length} despawns were queued in one tick, which is "
-                    + "more agents than the registry can hold. Something is queuing the same id "
-                    + "repeatedly.");
+                    + "more agents than the registry can hold.");
         }
 
         _deferredDespawn[_deferredCount] = id;
@@ -817,6 +835,10 @@ public sealed class EnemySystem
                 matriarch.ClearEncounter();
             if (agent.Behaviour is BossBehaviour { Inner: BuriedKingBehaviour king })
                 king.ClearEncounter(_events);
+            if (agent.Behaviour is BossBehaviour && agent.IsAlive)
+                RetireOwner(id);
+            if (agent.IsSummon)
+                CancelAttacks(id);
             agent.EscortOwner?.OnEscortDespawn(id, Registry, _events);
 
             if (agent.Spec.Mend is not null && agent.Behaviour is ShamanBehaviour priest)
@@ -1352,32 +1374,37 @@ public sealed class EnemySystem
             // JG-26d rule 2: last, so the boss's own EnemyDied comes first.
             if (agent.ArenaOrdinal > 0 && agent.Behaviour is BossBehaviour && source is DamageOwner.Friendly or DamageOwner.Pet)
                 _soloDefeated = true; // RetireWave removes the brood and escorts silently after the death drain.
-            else if (agent.Spec.Behaviour == EnemyBehaviourKind.Boss && matriarch is null && king is null)
-            {
-                KillSummons(now, player, agent.Id);
-            }
+            else if (agent.Behaviour is BossBehaviour)
+                RetireOwner(enemyId);
         }
 
         return result;
     }
 
-    /// <summary>
-    /// JG-26d rules 2–4: every living summon dies, in registry order, through the execute path —
-    /// an ordinary death (event, kill, banked death, no XP) without its explosion. A death leaves the
-    /// corpse registered, so the walk mutates no registry and is safe from inside the behaviour pass;
-    /// <c>Execute</c> refuses bosses, so it never recurses.
-    /// </summary>
-    private void KillSummons(float now, PlayerCombat player, int ownerId)
+    private void CancelAttacks(int id)
     {
-        ReadOnlySpan<EnemyAgent> agents = Registry.Alive;
+        _shots?.Cancel(id);
+        _rings?.RetireOwner(id);
+        _cracks?.RetireOwner(id);
+        _lines?.RetireOwner(id);
+        _walls?.RetireOwner(id);
+    }
 
-        for (int i = 0; i < agents.Length; i++)
+    // Mark immediately, compact only after all readers have finished walking the registry.
+    // Already earned deaths stay in the ledger. Unhatched brood cannot repopulate the fight.
+    private void RetireOwner(int ownerId)
+    {
+        CancelAttacks(ownerId);
+        foreach (var add in Registry.Alive)
         {
-            EnemyAgent other = agents[i];
-
-            if (other.IsSummon && other.IsAlive && (_remainingHp == null || other.OwnerId == ownerId))
+            if (!add.IsSummon || add.OwnerId != ownerId)
+                continue;
+            CancelAttacks(add.Id);
+            add.BroodBurstAt = float.PositiveInfinity;
+            if (add.IsAlive)
             {
-                ResolveDamage(other.Id, 0f, now, player, execute: true, explode: false, source: DamageOwner.Cleanup);
+                add.Health.Restore(0f, 0f);
+                DespawnAtEndOfTick(add.Id);
             }
         }
     }
@@ -1759,16 +1786,7 @@ public sealed class EnemySystem
                                 + "the one place that holds both its BossSpec and its body.");
                     }
 
-                    // Phase adds and inner behaviour summons share this exact owner.
-                    _actingOwner = agent.Id;
-                    try
-                    {
-                        agent.Behaviour.Tick(behaviourCtx);
-                    }
-                    finally
-                    {
-                        _actingOwner = 0;
-                    }
+                    agent.Behaviour.Tick(behaviourCtx);
                     break;
 
                 default:
@@ -2095,7 +2113,7 @@ public sealed class EnemySystem
     /// that queued another despawn would be queuing it for the next tick rather than growing the
     /// list this one is walking.
     /// </remarks>
-    private void DrainDeferredDespawns()
+    internal void DrainDeferredDespawns()
     {
         int count = _deferredCount;
 
@@ -2193,7 +2211,7 @@ public sealed class EnemySystem
                 float angle = facing + child * step;
                 Vector3 offset = new Vector3(MathF.Sin(angle), 0f, MathF.Cos(angle)) * brood.DropRadius;
                 EnemyAgent agent = mother.IsSummon
-                    ? Spawn(Enemy(brood.Child), center + offset, true, ownerId: mother.Id)
+                    ? Spawn(Enemy(brood.Child), center + offset, true, ownerId: mother.OwnerId != 0 ? mother.OwnerId : mother.Id)
                     : Spawn(Enemy(brood.Child), center + offset, false,
                         xpShares: mother.XpShares.Count == 0 ? default : mother.XpShares.Slice(child + 1, 1),
                         ordinal: mother.FirstChildOrdinal == 0 ? 0 : mother.FirstChildOrdinal + child,

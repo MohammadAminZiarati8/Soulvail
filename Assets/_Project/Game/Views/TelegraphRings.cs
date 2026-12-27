@@ -48,7 +48,7 @@ public sealed class TelegraphRings : IDisposable
     /// The rings in service. A list rather than a dictionary because nothing is ever looked up:
     /// walked once a frame by index and nowhere else.
     /// </summary>
-    private readonly List<TelegraphRingView> _live;
+    private readonly List<(TelegraphRingView Ring, int Shot, int Leaper)> _live;
 
     private readonly TelegraphRingView[] _reserved = new TelegraphRingView[Core.Save.ArenaPlan.MaxArrivals];
     private readonly IDisposable _reservation;
@@ -57,7 +57,7 @@ public sealed class TelegraphRings : IDisposable
     private readonly IDisposable _telegraphedSubscription;
     private readonly IDisposable _explodedSubscription;
 
-    private readonly IDisposable _projectileSubscription;
+    private readonly IDisposable _projectileSubscription, _impact, _departed;
     private readonly IDisposable _leapSubscription;
     private readonly EnemyLookBook _looks;
 
@@ -103,7 +103,7 @@ public sealed class TelegraphRings : IDisposable
         // parent is normalised to the scene root.
         _pool = new ViewPool<TelegraphRingView>(resolver, prefab, parent, prewarm);
 
-        _live = new List<TelegraphRingView>(prewarm);
+        _live = new List<(TelegraphRingView Ring, int Shot, int Leaper)>(prewarm);
 
         // Resolve the strike listener before the first wave. RunScope owns disposal.
         _preview = hub.Subscribe<ArenaSectorPreview>(Preview);
@@ -113,6 +113,8 @@ public sealed class TelegraphRings : IDisposable
         _reservation = hub.Subscribe<ArenaWarning>(OnReservation);
         _telegraphedSubscription = hub.Subscribe<SpawnTelegraphed>(OnTelegraphed);
         _explodedSubscription = hub.Subscribe<EnemyExploded>(OnExploded);
+        _impact = hub.Subscribe<ProjectileImpacted>(e => ReleaseCue(e.Id, 0));
+        _departed = hub.Subscribe<EnemyDespawned>(e => ReleaseCue(0, e.Id));
         _looks = looks;
         _projectileSubscription = hub.Subscribe<ProjectileFired>(OnProjectileFired);
         _leapSubscription = hub.Subscribe<EnemyLeapAimed>(OnLeapAimed);
@@ -150,7 +152,7 @@ public sealed class TelegraphRings : IDisposable
     {
         for (int i = _live.Count - 1; i >= 0; i--)
         {
-            TelegraphRingView ring = _live[i];
+            TelegraphRingView ring = _live[i].Ring;
 
             // Unity's ==: a destroyed body is a live reference that only compares equal to null
             // through the engine's operator, and the pool is entitled to have been disposed out from
@@ -201,6 +203,8 @@ public sealed class TelegraphRings : IDisposable
         _reservedCount = 0;
         _telegraphedSubscription.Dispose();
         _explodedSubscription.Dispose();
+        _impact.Dispose();
+        _departed.Dispose();
         _projectileSubscription.Dispose();
         _leapSubscription.Dispose();
 
@@ -211,7 +215,7 @@ public sealed class TelegraphRings : IDisposable
 
     private void ReleaseWorld()
     {
-        foreach (var ring in _live)
+        foreach (var (ring, _, _) in _live)
             if (ring != null)
                 _pool.Release(ring);
         _live.Clear();
@@ -290,7 +294,7 @@ public sealed class TelegraphRings : IDisposable
         // Eleven objects called "TelegraphRing" in the hierarchy are unreadable the moment one of
         // them misbehaves. Editor-only because it allocates a string per ring, which a wave should
         // not pay for on a phone — ProjectileViews' rule, for its reason.
-        _live[_live.Count - 1].name = $"Ring {evt.SpecId}";
+        _live[_live.Count - 1].Ring.name = $"Ring {evt.SpecId}";
 #endif
     }
 
@@ -299,7 +303,7 @@ public sealed class TelegraphRings : IDisposable
     {
         if (_looks != null && _looks.For(evt.SpecId).MarksLanding)
         {
-            Rent(evt.Target.ToUnity(), evt.Radius, evt.FlightTime, fills: true);
+            Rent(evt.Target.ToUnity(), evt.Radius, evt.FlightTime, fills: true, shot: evt.Id);
         }
     }
 
@@ -309,7 +313,7 @@ public sealed class TelegraphRings : IDisposable
     /// </summary>
     private void OnLeapAimed(EnemyLeapAimed evt)
     {
-        Rent(evt.Target.ToUnity(), evt.Radius, evt.CrouchSeconds + evt.AirSeconds, fills: true);
+        Rent(evt.Target.ToUnity(), evt.Radius, evt.CrouchSeconds + evt.AirSeconds, fills: true, leaper: evt.Id);
     }
 
     /// <summary>
@@ -335,7 +339,7 @@ public sealed class TelegraphRings : IDisposable
             fills: false);
 
 #if UNITY_EDITOR
-        _live[_live.Count - 1].name = $"Blast {evt.SpecId}";
+        _live[_live.Count - 1].Ring.name = $"Blast {evt.SpecId}";
 #endif
     }
 
@@ -347,7 +351,7 @@ public sealed class TelegraphRings : IDisposable
     /// the whole of why there is no id here: the only thing that can happen to it next is running
     /// out.
     /// </remarks>
-    private void Rent(Vector3 centre, float radius, float duration, bool fills)
+    private void Rent(Vector3 centre, float radius, float duration, bool fills, int shot = 0, int leaper = 0)
     {
         TelegraphRingView ring = _pool.Get();
 
@@ -356,6 +360,19 @@ public sealed class TelegraphRings : IDisposable
         // Views/Presentation seam. Both now read one file that reads nobody.
         ring.Bind(centre, radius, duration, fills, Palette.Danger);
 
-        _live.Add(ring);
+        _live.Add((ring, shot, leaper));
+    }
+
+    private void ReleaseCue(int shot, int leaper)
+    {
+        for (int i = _live.Count - 1; i >= 0; i--)
+        {
+            var cue = _live[i];
+            if (cue.Shot != shot || cue.Leaper != leaper)
+                continue;
+            _live.RemoveAt(i);
+            if (cue.Ring != null)
+                _pool.Release(cue.Ring);
+        }
     }
 }

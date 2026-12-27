@@ -301,7 +301,7 @@ public sealed class ThornheartBehaviour : IEnemyBehaviour, IBossPhaseListener, I
                 continue;
             }
 
-            int pod = ctx.Enemies.SpawnSummon(_podId, at).Id;
+            int pod = ctx.Enemies.SpawnSummon(_podId, at, _agent.Id).Id;
             _podIds[PodCount] = pod;
             _podRipensAt[PodCount] = ctx.Now + PodRipenSeconds;
             PodCount++;
@@ -378,7 +378,7 @@ public sealed class ThornheartBehaviour : IEnemyBehaviour, IBossPhaseListener, I
 
             float angle = i * (2f * MathF.PI / RootlingsPerPod);
             Vector3 spot = at + (new Vector3(MathF.Cos(angle), 0f, MathF.Sin(angle)) * RootlingRing);
-            _rootlingIds[_rootlingCount++] = ctx.Enemies.SpawnSummon(_rootlingId, spot).Id;
+            _rootlingIds[_rootlingCount++] = ctx.Enemies.SpawnSummon(_rootlingId, spot, _agent.Id).Id;
         }
     }
 
@@ -440,7 +440,7 @@ public sealed class ThornheartBehaviour : IEnemyBehaviour, IBossPhaseListener, I
         _remaining = AttackGap;
         _slamWall = 0;
         CloseHeart();
-        _thorns.WitherAll();
+        _thorns.RetireOwner(_agent.Id);
         DropRing();
         _ringUp = phase >= 1;
     }

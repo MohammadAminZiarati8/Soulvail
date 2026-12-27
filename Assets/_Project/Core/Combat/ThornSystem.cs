@@ -243,6 +243,13 @@ public sealed class ThornSystem
         return false;
     }
 
+    internal void RetireOwner(int ownerId)
+    {
+        for (int i = _count - 1; i >= 0; i--)
+            if (_owners[i] == ownerId)
+                Wither(_ids[i]);
+    }
+
     /// <summary>Whether the wall <paramref name="id"/> is still arming or standing.</summary>
     public bool IsLive(int id) => SlotOf(id) >= 0;
 

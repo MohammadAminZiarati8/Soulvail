@@ -261,8 +261,11 @@ public readonly struct ShockwaveEmitted
     /// </summary>
     public readonly float Thickness;
 
-    public ShockwaveEmitted(int id, Vector3 origin, float speed, float maxRadius, float thickness = 0f)
+    public readonly int OwnerId;
+
+    public ShockwaveEmitted(int id, Vector3 origin, float speed, float maxRadius, float thickness = 0f, int ownerId = 0)
     {
+        OwnerId = ownerId;
         Id = id;
         Origin = origin;
         Speed = speed;
@@ -384,6 +387,8 @@ public readonly struct LaneArmed
     /// </summary>
     public readonly bool Tongue;
 
+    public readonly int OwnerId;
+
     public LaneArmed(
         int id,
         Vector3 origin,
@@ -391,8 +396,9 @@ public readonly struct LaneArmed
         float length,
         float halfWidth,
         float armSeconds,
-        bool tongue = false)
+        bool tongue = false, int ownerId = 0)
     {
+        OwnerId = ownerId;
         Id = id;
         Origin = origin;
         Direction = direction;

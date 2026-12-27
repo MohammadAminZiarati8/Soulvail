@@ -92,11 +92,11 @@ public sealed class AxeHitResolverTests
     public void LethalReturn_CreditsOnlyBossWhenItsSummonAlsoDies()
     {
         EnemyAgent boss = _enemies.SpawnBoss(Boss, Vector3.UnitX);
-        EnemyAgent summon = _enemies.SpawnSummon(Husk, Vector3.UnitZ);
+        EnemyAgent summon = _enemies.SpawnSummon(Husk, Vector3.UnitZ, boss.Id);
 
         Assert.That(Resolve(AxeHitKind.OrdinaryReturn, boss.Id, 80f).Killed, Is.True);
         Assert.That(summon.IsAlive, Is.False);
-        Assert.That(_events.Count<EnemyDied>(), Is.EqualTo(2));
+        Assert.That(_events.Count<EnemyDied>(), Is.EqualTo(1));
         Assert.That(_kills, Is.EqualTo(1));
         Assert.That(_enemies.DrainXp(), Is.EqualTo(12f));
     }

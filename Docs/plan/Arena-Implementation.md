@@ -1,6 +1,6 @@
 # Arena implementation plan
 
-**27 December 2026 · main at `2c36866c` plus AR26 · 20 of 30 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md), [AR05](Arena-AR05-Verification.md), [AR06](Arena-AR06-Verification.md), [AR07–08](Arena-AR07-08-Verification.md), [AR09](Arena-AR09-Verification.md), [AR10–11](Arena-AR10-11-Verification.md), [AR12](Arena-AR12-Verification.md), [AR13](Arena-AR13-Verification.md), [AR14](Arena-AR14-Verification.md), [AR15–16](Arena-AR15-16-Verification.md), [AR17](Arena-AR17-Verification.md), [AR18](Arena-AR18-Verification.md), [AR19–20](Arena-AR19-20-Verification.md), [AR21–22](Arena-AR21-22-Verification.md), [AR23](Arena-AR23-Verification.md), [AR24–25](Arena-AR24-25-Verification.md) and [AR26](Arena-AR26-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
+**28 December 2026 · main at `64364731` plus AR27 · 21 of 30 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md), [AR05](Arena-AR05-Verification.md), [AR06](Arena-AR06-Verification.md), [AR07–08](Arena-AR07-08-Verification.md), [AR09](Arena-AR09-Verification.md), [AR10–11](Arena-AR10-11-Verification.md), [AR12](Arena-AR12-Verification.md), [AR13](Arena-AR13-Verification.md), [AR14](Arena-AR14-Verification.md), [AR15–16](Arena-AR15-16-Verification.md), [AR17](Arena-AR17-Verification.md), [AR18](Arena-AR18-Verification.md), [AR19–20](Arena-AR19-20-Verification.md), [AR21–22](Arena-AR21-22-Verification.md), [AR23](Arena-AR23-Verification.md), [AR24–25](Arena-AR24-25-Verification.md), [AR26](Arena-AR26-Verification.md) and [AR27](Arena-AR27-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
 
 [Decisions](#decisions) · [Floor](#floor) · [Encounters](#encounters) · [Progression and economy](#progression-and-economy) · [Runtime](#runtime) · [Persistence](#persistence) · [Temporary UI](#temporary-ui) · [Execution](#execution) · [Tasks](#tasks) · [Verification matrix](#verification-matrix)
 
@@ -249,7 +249,7 @@ No new UI framework, permanent navigation replacement, elaborate animation, besp
 
 ## Execution
 
-**10 tasks remain. G1 is owner-approved. Phase 5 is complete and G2 is pending.** Each checkbox is one task. A range such as AR07–08 combines the original IDs into one deliverable with one set of checks and one evidence entry. The 24 December review merged ten pairs and one group of three, preserving the original scope and review gates.
+**9 tasks remain. G1 is owner-approved. Phase 5 is complete and G2 is pending.** Each checkbox is one task. A range such as AR07–08 combines the original IDs into one deliverable with one set of checks and one evidence entry. The 24 December review merged ten pairs and one group of three, preserving the original scope and review gates.
 
 Complete dependencies in order. **M** crosses a few systems. **L** touches lifecycle, persistence, combat timing or a broad verification surface. Each task gives its objective, implementation, acceptance criteria, automated scenarios, Editor review and main risk. Names for new tests are proposals.
 
@@ -530,7 +530,7 @@ Complete dependencies in order. **M** crosses a few systems. **L** touches lifec
 
   **Evidence · 27 December 2026** [AR26 verification and captures](Arena-AR26-Verification.md) at `2c36866c` plus this change, Windows Unity 6000.3.23f1. Final EditMode 1,448/1,448 and latest distinct PlayMode 32/32. Across 1,004 seeds and 100,400 waves all 20,080 fifth slots filled, with no eligible repeat. Six gameplay victories at wave 5 with seeds 9 and 1. Separate assisted tests verified slab bait and miss, three summons, optional support at 15/20/25, cleanup, interruption and fresh-process replay. Original save hash and absences verified. Device readability remains open. Stop before AR27.
 
-- [ ] **AR27 · Scope boss-owned enemies and effects** · L · Depends on AR26. Remove shared single-boss cleanup assumptions.
+- [x] **AR27 · Scope boss-owned enemies and effects** · L · Depends on AR26. Remove shared single-boss cleanup assumptions.
 
   **Build** Trace `EnemySystem.KillSummons`, `SpawnSummon`, `IBossAddOwner`, boss phase callbacks, attack systems and `BossViews`. Carry stable owner handles through additions, hazards and teardown. Keep Campaign's verified solo behaviour.
 
@@ -539,6 +539,8 @@ Complete dependencies in order. **M** crosses a few systems. **L** touches lifec
   **Tests** Owner-scoped adds for two fixture bosses, owner reuse, same-frame deaths, support independence, silent retirement, affected BossAddsDieTests and PlayMode checks for Campaign summon cleanup and the surviving fixture boss.
 
   **Editor** Defeat either owner first with live adds and verify surviving views, collisions and health. **Risk** Global cleanup writes false player kills.
+
+  **Evidence · 28 December 2026** [AR27 checks and captures](Arena-AR27-Verification.md) at `64364731` plus this change, Windows Unity 6000.3.23f1. Latest distinct EditMode 5,554/5,554 and PlayMode 34/34. Both fixture orders preserved three Scorplings, survivor health, warnings and attacks. Campaign stage 5, six Arena victories on seeds 1 and 9, three losses and fresh-process support replay passed. Real profile hash and absences verified. No phone or G2 review. Stop before AR28–29.
 
 - [ ] **AR28–29 · Make Double Boss readable and score both kills** · L · Depends on AR19–20, AR27. Prove counterplay and both kill orders for G2.
 
@@ -677,4 +679,4 @@ The values here are hypotheses. Establish baseline on at least 12 paired seeds p
 | Mobile, pools and final regression | AR01, AR36, AR37, AR41–42 | Baseline deltas, no hot allocations, cap invariance, on-device performance and final evidence index |
 | Cloud independence and deferred systems | AR05, AR07–08, AR33–34, AR35, AR41–42 | No provider or paid service dependency. Offline starts and results work. Future sync, live optional double and Relic-loadout checks have explicit separate owners at release planning. |
 
-**Status** G1 is owner-approved. Phase 4 — Save compatibility is complete through [AR19–20](Arena-AR19-20-Verification.md). Phase 5 — Encounter variety is complete through [AR24–25](Arena-AR24-25-Verification.md). Phase 6 has verified [AR26](Arena-AR26-Verification.md). AR27 is next, subject to separate owner authorization. G2 is pending. Public entry and public Resume remain disabled.
+**Status** G1 is owner-approved. Phase 4 — Save compatibility is complete through [AR19–20](Arena-AR19-20-Verification.md). Phase 5 — Encounter variety is complete through [AR24–25](Arena-AR24-25-Verification.md). Phase 6 has verified [AR26](Arena-AR26-Verification.md) and [AR27](Arena-AR27-Verification.md). AR28–29 is next, subject to separate owner authorization. G2 is pending. Public entry and public Resume remain disabled.

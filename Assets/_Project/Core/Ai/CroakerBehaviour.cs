@@ -484,7 +484,7 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
             SlamTelegraphSeconds,
             FissureOpenSeconds,
             _agent.ContactDamage.Value,
-            _now);
+            _now, ownerId: _agent.Id);
     }
 
     /// <summary>Rules 3 and 4: fly the hop, land in a ring, and either hop again or recover.</summary>
@@ -533,7 +533,7 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
             ShockwaveMaxRadius,
             _agent.ContactDamage.Value,
             ShockwaveThickness,
-            _now);
+            _now, ownerId: _agent.Id);
 
         _hopsLanded++;
         _airborne = false;
@@ -571,7 +571,7 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
             LashTelegraphSeconds,
             _agent.ContactDamage.Value,
             _now,
-            tongue: true);
+            tongue: true, ownerId: _agent.Id);
     }
 
     /// <summary>Rooted until the tongue lands, then back to approaching.</summary>

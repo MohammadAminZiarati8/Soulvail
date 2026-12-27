@@ -56,6 +56,7 @@ public sealed class LaneSystem
 
     private readonly IDomainEvents _events;
 
+    private readonly int[] _owners = new int[Capacity];
     private readonly int[] _ids = new int[Capacity];
     private readonly Vector3[] _origins = new Vector3[Capacity];
     private readonly Vector2[] _directions = new Vector2[Capacity];
@@ -91,6 +92,42 @@ public sealed class LaneSystem
 
     /// <summary>How many lanes are open right now, arming ones included.</summary>
     public int ActiveCount => _count;
+
+    private void CopySlot(int read, int write)
+    {
+        _owners[write] = _owners[read];
+        _ids[write] = _ids[read];
+        _origins[write] = _origins[read];
+        _directions[write] = _directions[read];
+        _lengths[write] = _lengths[read];
+        _halfWidths[write] = _halfWidths[read];
+        _damages[write] = _damages[read];
+        _receivers[write] = _receivers[read];
+        _firesAt[write] = _firesAt[read];
+        _closesAt[write] = _closesAt[read];
+        _firedAt[write] = _firedAt[read];
+    }
+
+    internal void RetireOwner(int ownerId)
+    {
+        Span<int> removed = stackalloc int[Capacity];
+        int count = 0, write = 0;
+        for (int read = 0; read < _count; read++)
+        {
+            if (_owners[read] == ownerId)
+                removed[count++] = _ids[read];
+            else
+            {
+                if (read != write)
+                    CopySlot(read, write);
+                write++;
+            }
+        }
+        Array.Clear(_receivers, write, _count - write);
+        _count = write;
+        for (int i = 0; i < count; i++)
+            _events.Publish(new LaneClosed(removed[i]));
+    }
 
     /// <summary>Where the lane at <paramref name="index"/> starts, in world metres.</summary>
     /// <remarks>An index in opening order, not a handle — <see cref="FissureSystem.PositionAt"/>'s rule.</remarks>
@@ -169,16 +206,16 @@ public sealed class LaneSystem
         float armSeconds,
         float damage,
         float now,
-        bool tongue = false) =>
-        OpenLane(origin, direction, length, halfWidth, armSeconds, damage, now, tongue, default);
+        bool tongue = false, int ownerId = 0) =>
+        OpenLane(origin, direction, length, halfWidth, armSeconds, damage, now, tongue, default, ownerId);
 
     internal int OpenDive(Vector3 origin, Vector3 direction, float length, float halfWidth, float armSeconds,
         float damage, float now, ChallengeTarget target, PetSystem pets, int enemyId) =>
         OpenLane(origin, direction, length, halfWidth, armSeconds, damage, now, false,
-            target.IsPet ? new Receiver(target, pets, enemyId) : default);
+            target.IsPet ? new Receiver(target, pets, enemyId) : default, enemyId);
 
     private int OpenLane(Vector3 origin, Vector3 direction, float length, float halfWidth, float armSeconds,
-        float damage, float now, bool tongue, Receiver receiver)
+        float damage, float now, bool tongue, Receiver receiver, int ownerId)
     {
         RequireFinite(origin, nameof(origin));
         RequireFinite(direction, nameof(direction));
@@ -209,6 +246,7 @@ public sealed class LaneSystem
         _nextId++;
 
         int slot = _count;
+        _owners[slot] = ownerId;
 
         _ids[slot] = id;
         _origins[slot] = origin;
@@ -224,7 +262,7 @@ public sealed class LaneSystem
         _count++;
 
         // After the entry exists, so a listener reading ActiveCount from inside it counts this one.
-        _events.Publish(new LaneArmed(id, origin, flat, length, halfWidth, armSeconds, tongue));
+        _events.Publish(new LaneArmed(id, origin, flat, length, halfWidth, armSeconds, tongue, ownerId));
 
         return id;
     }
@@ -280,16 +318,7 @@ public sealed class LaneSystem
 
             if (write != read)
             {
-                _ids[write] = _ids[read];
-                _origins[write] = _origins[read];
-                _directions[write] = _directions[read];
-                _lengths[write] = _lengths[read];
-                _halfWidths[write] = _halfWidths[read];
-                _damages[write] = _damages[read];
-                _receivers[write] = _receivers[read];
-                _firesAt[write] = _firesAt[read];
-                _closesAt[write] = _closesAt[read];
-                _firedAt[write] = _firedAt[read];
+                CopySlot(read, write);
             }
 
             write++;

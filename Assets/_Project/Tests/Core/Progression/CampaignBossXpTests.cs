@@ -133,9 +133,9 @@ public sealed class CampaignBossXpTests
         (RunSession session, EnemySystem enemies, PlayerCombat player, EnemyAgent boss) =
             BossStage(Mode(_profile), events);
         EnemyAgent secondBoss = bossCount == 2 ? enemies.SpawnBoss(_bossId, Vector3.UnitX) : null;
-        EnemyAgent summon = enemies.SpawnSummon(_huskId, Vector3.UnitX);
+        EnemyAgent summon = enemies.SpawnSummon(_huskId, Vector3.UnitX, boss.Id);
         var escort = (EnemyAgent)typeof(EnemySystem).GetMethod("SpawnEscort", InternalInstance)
-            .Invoke(enemies, new object[] { _escortId, Vector3.UnitX, null, 0f, 0f });
+            .Invoke(enemies, new object[] { _escortId, Vector3.UnitX, boss.Id, null, 0f, 0f });
 
         Assert.That(enemies.ApplyDamage(escort.Id, Lethal, session.State.Time, player).Killed, Is.True);
         session.Tick(Snapshot(0.1f));

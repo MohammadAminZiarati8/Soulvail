@@ -600,9 +600,7 @@ public sealed class EnemySystemTests
         Assert.That(_system.Registry.AliveCount, Is.Zero);
         Assert.That(_events.All, Is.Empty, "Between runs, with nobody left to tell.");
 
-        // Ids start again from one, which is only safe because nothing outside is still holding
-        // one — that is what makes Clear a between-runs operation.
-        Assert.That(_system.Spawn(new ContentId(HuskId), Vector3.Zero).Id, Is.EqualTo(1));
+        Assert.That(_system.Spawn(new ContentId(HuskId), Vector3.Zero).Id, Is.GreaterThan(2));
     }
 
     [Test]

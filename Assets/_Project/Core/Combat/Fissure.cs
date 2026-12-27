@@ -62,6 +62,7 @@ public sealed class FissureSystem
 
     private readonly IDomainEvents _events;
 
+    private readonly int[] _owners = new int[Capacity];
     private readonly int[] _ids = new int[Capacity];
     private readonly Vector3[] _positions = new Vector3[Capacity];
     private readonly float[] _radii = new float[Capacity];
@@ -101,6 +102,38 @@ public sealed class FissureSystem
 
     /// <summary>How many cracks are open right now, arming ones included.</summary>
     public int ActiveCount => _count;
+
+    private void CopySlot(int read, int write)
+    {
+        _owners[write] = _owners[read];
+        _ids[write] = _ids[read];
+        _positions[write] = _positions[read];
+        _radii[write] = _radii[read];
+        _damages[write] = _damages[read];
+        _firesAt[write] = _firesAt[read];
+        _closesAt[write] = _closesAt[read];
+        _firedAt[write] = _firedAt[read];
+    }
+
+    internal void RetireOwner(int ownerId)
+    {
+        Span<int> removed = stackalloc int[Capacity];
+        int count = 0, write = 0;
+        for (int read = 0; read < _count; read++)
+        {
+            if (_owners[read] == ownerId)
+                removed[count++] = _ids[read];
+            else
+            {
+                if (read != write)
+                    CopySlot(read, write);
+                write++;
+            }
+        }
+        _count = write;
+        for (int i = 0; i < count; i++)
+            _events.Publish(new FissureClosed(removed[i]));
+    }
 
     /// <summary>Where the fissure at <paramref name="index"/> opened, in world metres.</summary>
     /// <remarks>
@@ -172,7 +205,7 @@ public sealed class FissureSystem
         float armSeconds,
         float openSeconds,
         float damage,
-        float now)
+        float now, int ownerId = 0)
     {
         RequireFinite(at);
         Positive(radius, nameof(radius));
@@ -190,6 +223,7 @@ public sealed class FissureSystem
         _nextId++;
 
         int slot = _count;
+        _owners[slot] = ownerId;
 
         _ids[slot] = id;
         _positions[slot] = at;
@@ -269,13 +303,7 @@ public sealed class FissureSystem
 
             if (write != read)
             {
-                _ids[write] = _ids[read];
-                _positions[write] = _positions[read];
-                _radii[write] = _radii[read];
-                _damages[write] = _damages[read];
-                _firesAt[write] = _firesAt[read];
-                _closesAt[write] = _closesAt[read];
-                _firedAt[write] = _firedAt[read];
+                CopySlot(read, write);
             }
 
             write++;

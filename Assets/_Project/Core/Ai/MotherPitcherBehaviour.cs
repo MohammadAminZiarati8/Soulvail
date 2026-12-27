@@ -240,7 +240,7 @@ public sealed class MotherPitcherBehaviour : IEnemyBehaviour, IBossPhaseListener
 
             if (ctx.Enemies.Registry.AliveCount < ctx.Enemies.Registry.Capacity)
             {
-                ctx.Enemies.SpawnSummon(_frogId, _podSpots[i]);
+                ctx.Enemies.SpawnSummon(_frogId, _podSpots[i], _agent.Id);
             }
 
             int id = _podIds[i];

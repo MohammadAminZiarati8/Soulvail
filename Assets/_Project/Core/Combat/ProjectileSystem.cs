@@ -355,7 +355,7 @@ public sealed class ProjectileSystem
     /// both, at the cost of one more array of the same capacity.
     /// </para>
     /// </remarks>
-    private readonly InFlight[] _landing;
+    private readonly InFlight[] _landing, _cancelled;
 
     private int _count;
 
@@ -390,6 +390,7 @@ public sealed class ProjectileSystem
 
         _shots = new InFlight[capacity];
         _landing = new InFlight[capacity];
+        _cancelled = new InFlight[capacity];
     }
 
     /// <summary>The most shots that may be in the air at once.</summary>
@@ -627,7 +628,10 @@ public sealed class ProjectileSystem
     }
 
     /// <summary>Ends only ricochets at a stage boundary, retiring their views as misses.</summary>
-    public void ClearRicochets()
+    public void ClearRicochets() => Cancel(0);
+
+    // Keep the landing batch intact when a friendly impact kills a boss mid-pass.
+    internal void Cancel(int ownerId)
     {
         int count = _count;
         int write = 0;
@@ -635,9 +639,10 @@ public sealed class ProjectileSystem
         for (int read = 0; read < count; read++)
         {
             InFlight flight = _shots[read];
-            if (flight.Chain.IsActive)
+            if (ownerId == 0 ? flight.Chain.IsActive :
+                flight.Shot.Side == ShotSide.AtPlayer && flight.Shot.SourceId == ownerId)
             {
-                _landing[cancelled++] = flight;
+                _cancelled[cancelled++] = flight;
             }
             else
             {
@@ -648,7 +653,7 @@ public sealed class ProjectileSystem
         _count = write;
         for (int i = 0; i < cancelled; i++)
         {
-            InFlight flight = _landing[i];
+            InFlight flight = _cancelled[i];
             _events.Publish(new ProjectileImpacted(flight.Id, flight.PositionAt(flight.SweptTo), false));
         }
     }

@@ -431,7 +431,7 @@ public sealed class GravemawBehaviour : IEnemyBehaviour, IBossPhaseListener, IBo
             return;
         }
 
-        _shockwaves.Emit(RingCentre, speed, reach, damage, thickness, ctx.Now);
+        _shockwaves.Emit(RingCentre, speed, reach, damage, thickness, ctx.Now, ownerId: _agent.Id);
     }
 
     // Rule 4: one rock at the quarry, the rest paired outward across the line, the Warlord's lob.
@@ -581,7 +581,7 @@ public sealed class GravemawBehaviour : IEnemyBehaviour, IBossPhaseListener, IBo
 
             if (registry.AliveCount < registry.Capacity && _liveCount < AddCapacity)
             {
-                _addIds[_liveCount++] = ctx.Enemies.SpawnSummon(_addId, _crackAt[i]).Id;
+                _addIds[_liveCount++] = ctx.Enemies.SpawnSummon(_addId, _crackAt[i], _agent.Id).Id;
             }
         }
 

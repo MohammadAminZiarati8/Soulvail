@@ -78,6 +78,7 @@ public sealed class ShockwaveSystem
 
     private readonly IDomainEvents _events;
 
+    private readonly int[] _owners = new int[Capacity];
     private readonly int[] _ids = new int[Capacity];
     private readonly Vector3[] _origins = new Vector3[Capacity];
     private readonly float[] _speeds = new float[Capacity];
@@ -120,6 +121,39 @@ public sealed class ShockwaveSystem
 
     /// <summary>How many rings are expanding right now.</summary>
     public int ActiveCount => _count;
+
+    private void CopySlot(int read, int write)
+    {
+        _owners[write] = _owners[read];
+        _ids[write] = _ids[read];
+        _origins[write] = _origins[read];
+        _speeds[write] = _speeds[read];
+        _maxRadii[write] = _maxRadii[read];
+        _damages[write] = _damages[read];
+        _halfThickness[write] = _halfThickness[read];
+        _emittedAt[write] = _emittedAt[read];
+        _bitten[write] = _bitten[read];
+    }
+
+    internal void RetireOwner(int ownerId)
+    {
+        Span<int> removed = stackalloc int[Capacity];
+        int count = 0, write = 0;
+        for (int read = 0; read < _count; read++)
+        {
+            if (_owners[read] == ownerId)
+                removed[count++] = _ids[read];
+            else
+            {
+                if (read != write)
+                    CopySlot(read, write);
+                write++;
+            }
+        }
+        _count = write;
+        for (int i = 0; i < count; i++)
+            _events.Publish(new ShockwavePassed(removed[i]));
+    }
 
     /// <summary>Where the ring at <paramref name="index"/> expands from, in world metres.</summary>
     /// <remarks>
@@ -187,7 +221,7 @@ public sealed class ShockwaveSystem
         float maxRadius,
         float damage,
         float thickness,
-        float now)
+        float now, int ownerId = 0)
     {
         RequireFinite(origin);
         Positive(speed, nameof(speed));
@@ -207,6 +241,7 @@ public sealed class ShockwaveSystem
         _nextId++;
 
         int slot = _count;
+        _owners[slot] = ownerId;
 
         _ids[slot] = id;
         _origins[slot] = origin;
@@ -221,7 +256,7 @@ public sealed class ShockwaveSystem
 
         // After the entry exists, so a listener reading ActiveCount from inside it counts this one
         // — ZoneSystem.Spawn's rule, one layer over.
-        _events.Publish(new ShockwaveEmitted(id, origin, speed, maxRadius, thickness));
+        _events.Publish(new ShockwaveEmitted(id, origin, speed, maxRadius, thickness, ownerId));
 
         return id;
     }
@@ -289,14 +324,7 @@ public sealed class ShockwaveSystem
 
             if (write != read)
             {
-                _ids[write] = _ids[read];
-                _origins[write] = _origins[read];
-                _speeds[write] = _speeds[read];
-                _maxRadii[write] = _maxRadii[read];
-                _damages[write] = _damages[read];
-                _halfThickness[write] = _halfThickness[read];
-                _emittedAt[write] = _emittedAt[read];
-                _bitten[write] = _bitten[read];
+                CopySlot(read, write);
             }
 
             write++;

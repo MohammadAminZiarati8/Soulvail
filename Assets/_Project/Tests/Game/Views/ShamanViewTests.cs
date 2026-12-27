@@ -75,6 +75,20 @@ public sealed class ShamanViewTests
     }
 
     [Test]
+    public void SceneUnloadRetiresDetachedPulseWithoutReparentingDuringDisable()
+    {
+        _hub.Publish(new ShamanPulsed(17, Num.Vector3.Zero, 8, 2));
+        _view.Step(.1f);
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        typeof(ShamanView).GetMethod("OnDisable", flags).Invoke(_view, null);
+        Assert.IsNull(_ring.parent);
+        Assert.IsFalse(_ring.gameObject.activeSelf);
+        Assert.Zero(_hub.SubscriberCount<ShamanPulsed>());
+        typeof(ShamanView).GetMethod("OnDestroy", flags).Invoke(_view, null);
+        Assert.IsTrue(_ring == null);
+    }
+
+    [Test]
     public void ShamanView_PulseIsNoTelegraph()
     {
         Assert.That(_ring.GetComponents<Component>(), Has.Length.EqualTo(2), "Only a transform and a line renderer.");

@@ -119,7 +119,7 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
 
     private readonly IObjectResolver _resolver;
     private readonly RectTransform _prefab;
-    private readonly RectTransform _parent;
+    private readonly RectTransform _parent, _canvas;
     private readonly Camera _camera;
     private readonly EnemyViews _views;
     private readonly PlayerView _player;
@@ -139,8 +139,11 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
     /// </summary>
     private readonly List<int> _alive = new List<int>(BootInstaller.SnapshotEnemyCapacity);
 
-    private readonly Dictionary<int, Vector3> _warnings = new(8);
-    private readonly Vector3[] _sectors = new Vector3[4];
+    private readonly Dictionary<int, ArenaWarning> _warnings = new(8);
+    private readonly ArenaSectorPreview[] _sectors = new ArenaSectorPreview[4];
+    private readonly ArrivalMarker[] _arrivals = new ArrivalMarker[Core.Content.ArenaRules.BodyLimit];
+    private readonly (Vector2 Point, Vector2 Bearing, ArenaApproach Shape)[] _groups =
+        new (Vector2, Vector2, ArenaApproach)[Core.Content.ArenaRules.BodyLimit];
     private int _sectorCount;
     private readonly IDisposable _preview, _started, _ended;
     private readonly IDisposable _warningSubscription;
@@ -237,6 +240,7 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
         _session = session;
         _prefab = arrowPrefab;
         _parent = parent;
+        _canvas = parent.GetComponentInParent<Canvas>(true)?.rootCanvas.transform as RectTransform ?? parent;
         _camera = camera;
         _views = views ?? throw new ArgumentNullException(nameof(views));
         _player = player;
@@ -255,7 +259,7 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
         _preview = hub.Subscribe<ArenaSectorPreview>(e =>
         {
             if (_sectorCount < _sectors.Length)
-                _sectors[_sectorCount++] = e.Centre.ToUnity();
+                _sectors[_sectorCount++] = e;
         });
         _started = hub.Subscribe<ArenaWaveStarted>(_ =>
         {
@@ -316,12 +320,7 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
         Vector3 playerPosition = _player == null ? Vector3.zero : _player.Position;
 
         int used = 0;
-        for (int i = 0; i < _sectorCount; i++)
-            if (TryFrameDirection(_sectors[i], out Vector2 bearing))
-                Place(ArrowAt(used++), bearing, ThreatRange, Palette.Danger);
-        foreach (var warning in _warnings)
-            if (TryFrameDirection(warning.Value, out Vector2 direction))
-                Place(ArrowAt(used++), direction, NearMetres, Palette.Danger);
+        int arrivals = DrawArrivals();
 
         for (int i = 0; i < _alive.Count; i++)
         {
@@ -367,7 +366,7 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
             Hide(_arrows[i]);
         }
 
-        Count = used;
+        Count = used + arrivals;
     }
 
     /// <summary>
@@ -415,6 +414,15 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
             }
         }
 
+        foreach (var badge in _arrivals)
+            if (badge != null)
+            {
+                badge.gameObject.SetActive(false);
+                if (Application.isPlaying)
+                    UnityEngine.Object.Destroy(badge.gameObject);
+                else
+                    UnityEngine.Object.DestroyImmediate(badge.gameObject);
+            }
         foreach (var marker in _hunt)
             if (marker != null)
             {
@@ -763,12 +771,81 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
         return new Arrow(instance, instance.GetComponentsInChildren<Graphic>(includeInactive: true));
     }
 
+    private int DrawArrivals()
+    {
+        int count = 0;
+        var rect = _parent.rect;
+        float scale = Mathf.Clamp(rect.height / 640f, .65f, 2);
+        for (int i = 0; i < _sectorCount; i++)
+            Group(_sectors[i].Centre.ToUnity(), _sectors[i].Approach);
+        foreach (var pair in _warnings)
+            Group(pair.Value.Position.ToUnity(), pair.Value.Approach);
+        for (int i = 0; i < count; i++)
+        {
+            var group = _groups[i];
+            var marker = _arrivals[i] ??= ArrivalMarker.Create(_parent);
+            marker.Place(group.Point, group.Bearing, group.Shape, scale);
+        }
+        for (int i = count; i < _arrivals.Length && _arrivals[i] != null; i++)
+            if (_arrivals[i].gameObject.activeSelf)
+                _arrivals[i].gameObject.SetActive(false);
+        return count;
+
+        void Group(Vector3 position, ArenaApproach shape)
+        {
+            float x = Mathf.Max(0, rect.width / 2 - 36 * scale);
+            float y = Mathf.Max(0, rect.height / 2 - 36 * scale);
+            float top = Mathf.Max(0, y - 64 * scale);
+            Vector2 point, bearing, target = default;
+            bool outside = TryFrameDirection(position, out Vector2 direction);
+            if (outside)
+            {
+                bearing = new Vector2(direction.x * _camera.aspect, direction.y);
+                point = OnBorder(bearing, x, y);
+            }
+            else
+            {
+                Vector3 v = _camera.WorldToViewportPoint(position);
+                // Keep the glyph clear of the exact ring and any attack filling it.
+                var canvasPoint = _canvas.rect.min + Vector2.Scale(_canvas.rect.size, v);
+                point = _parent.InverseTransformPoint(_canvas.TransformPoint(canvasPoint));
+                target = point - rect.center;
+                // Flip below the ring when the header blocks the space above it.
+                float lift = 64 * scale;
+                point = target + Vector2.up * (target.y + lift <= top ? lift : -lift);
+                bearing = default;
+            }
+            point.x = Mathf.Clamp(point.x, -x, x);
+            // Reserve the top row for health, XP and the objective chip.
+            point.y = Mathf.Clamp(point.y, -y, top);
+            if (point.x > x - 300 * scale)
+                point.y = Mathf.Max(point.y, Mathf.Min(top, -y + 300 * scale));
+            if (point.x < -x + 210 * scale)
+                point.y = Mathf.Max(point.y, Mathf.Min(top, -y + 220 * scale));
+            if (!outside)
+            {
+                if ((target - point).sqrMagnitude < 55 * 55 * scale * scale)
+                    point.x = Mathf.Clamp(target.x + (target.x > 0 ? -90 : 90) * scale, -x, x);
+                bearing = target - point;
+            }
+            point += rect.center;
+            for (int i = 0; i < count; i++)
+                if ((_groups[i].Point - point).sqrMagnitude < 60 * 60 * scale * scale)
+                {
+                    _groups[i].Shape |= shape;
+                    return;
+                }
+            if (count < _groups.Length)
+                _groups[count++] = (point, bearing, shape);
+        }
+    }
+
     private void OnWarning(ArenaWarning warning)
     {
         if (warning.Progress < 0)
             _warnings.Remove(warning.Ordinal);
         else if (warning.Progress == 0)
-            _warnings[warning.Ordinal] = warning.Position.ToUnity();
+            _warnings[warning.Ordinal] = warning;
     }
 
     private void OnSpawned(EnemySpawned evt)

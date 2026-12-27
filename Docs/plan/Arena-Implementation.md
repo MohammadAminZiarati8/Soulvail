@@ -1,6 +1,6 @@
 # Arena implementation plan
 
-**27 December 2026 · main at `5e04bf6c` plus AR23 · 18 of 30 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md), [AR05](Arena-AR05-Verification.md), [AR06](Arena-AR06-Verification.md), [AR07–08](Arena-AR07-08-Verification.md), [AR09](Arena-AR09-Verification.md), [AR10–11](Arena-AR10-11-Verification.md), [AR12](Arena-AR12-Verification.md), [AR13](Arena-AR13-Verification.md), [AR14](Arena-AR14-Verification.md), [AR15–16](Arena-AR15-16-Verification.md), [AR17](Arena-AR17-Verification.md), [AR18](Arena-AR18-Verification.md), [AR19–20](Arena-AR19-20-Verification.md) [AR21–22](Arena-AR21-22-Verification.md) and [AR23](Arena-AR23-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
+**27 December 2026 · main at `9019a23f` plus AR24–25 · 19 of 30 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md), [AR05](Arena-AR05-Verification.md), [AR06](Arena-AR06-Verification.md), [AR07–08](Arena-AR07-08-Verification.md), [AR09](Arena-AR09-Verification.md), [AR10–11](Arena-AR10-11-Verification.md), [AR12](Arena-AR12-Verification.md), [AR13](Arena-AR13-Verification.md), [AR14](Arena-AR14-Verification.md), [AR15–16](Arena-AR15-16-Verification.md), [AR17](Arena-AR17-Verification.md), [AR18](Arena-AR18-Verification.md), [AR19–20](Arena-AR19-20-Verification.md), [AR21–22](Arena-AR21-22-Verification.md), [AR23](Arena-AR23-Verification.md) and [AR24–25](Arena-AR24-25-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
 
 [Decisions](#decisions) · [Floor](#floor) · [Encounters](#encounters) · [Progression and economy](#progression-and-economy) · [Runtime](#runtime) · [Persistence](#persistence) · [Temporary UI](#temporary-ui) · [Execution](#execution) · [Tasks](#tasks) · [Verification matrix](#verification-matrix)
 
@@ -249,7 +249,7 @@ No new UI framework, permanent navigation replacement, elaborate animation, besp
 
 ## Execution
 
-**12 tasks remain. G1 is owner-approved. Phase 4 is complete and Phase 5 is in progress.** Each checkbox is one task. A range such as AR07–08 combines the original IDs into one deliverable with one set of checks and one evidence entry. The 24 December review merged ten pairs and one group of three, preserving the original scope and review gates.
+**11 tasks remain. G1 is owner-approved. Phase 5 is complete and G2 is pending.** Each checkbox is one task. A range such as AR07–08 combines the original IDs into one deliverable with one set of checks and one evidence entry. The 24 December review merged ten pairs and one group of three, preserving the original scope and review gates.
 
 Complete dependencies in order. **M** crosses a few systems. **L** touches lifecycle, persistence, combat timing or a broad verification surface. Each task gives its objective, implementation, acceptance criteria, automated scenarios, Editor review and main risk. Names for new tests are proposals.
 
@@ -504,7 +504,7 @@ Complete dependencies in order. **M** crosses a few systems. **L** touches lifec
 
   **Evidence** [AR23 verification](Arena-AR23-Verification.md) covers six-card composition over 100,400 waves, 100 controlled gameplay waves, zero-kill and crowded expiry, exact Hunt identities, both kill orders, repair and pooled markers, separate Editor restarts with historical and current files, XP, settlement and the full EditMode baseline. Desktop captures do not establish device readability.
 
-- [ ] **AR24–25 · Show all seven objectives and make hazards avoidable** · M · Depends on AR10–11, AR21–22, AR23. Keep warnings legible at phone scale.
+- [x] **AR24–25 · Show all seven objectives and make hazards avoidable** · M · Depends on AR10–11, AR21–22, AR23. Keep warnings legible at phone scale.
 
   **Build** Schedule one bounded hazard in Core using existing impact and player damage handling. Check escape routes against speed, bounds, simultaneous attacks and rest before arming. Pool warning and fade in `Game/Views` and `RunScope`. Reuse `StageReadout`, `HudPresenter`, `ThreatArrows`, `TelegraphRings` and existing text controls for objective, count or timer, sector preview, directional melee/ranged shapes and Hunt marker. Update `English.asset` and `Pseudo.asset`.
 
@@ -513,6 +513,8 @@ Complete dependencies in order. **M** crosses a few systems. **L** touches lifec
   **Tests** Geometric edges, warning duration, protected frames, shields, simultaneous hazards, no reachable escape, pause, cleanup and repeated pooled reuse. Cover presenter binding and unbinding, timer rounding, edge projection, grouped warnings, localization key parity, safe areas and PlayMode cycling through every type.
 
   **Editor** Walk clear from the centre and corners on each hero with the movement skill on cooldown, including under axe and crescent trails. Identify every objective without debug text on narrow and wide landscape screens in both orientations, muted and with Pseudo. **Risk** Warnings can mask attacks, intercept input or disagree with the damage footprint.
+
+  **Evidence · 27 December 2026** [AR24–25 verification and captures](Arena-AR24-25-Verification.md) at `9019a23f` plus this change, Windows Unity 6000.3.23f1. Latest distinct results 1,382/1,382 EditMode and 122/122 PlayMode including targeted reruns. 100,400 draws, 9,399 Hazards, independent save replay, seed 298 with 15 cooldown walks, two lane cancellations and 56 muted objective layouts. Original save hash and absences verified. Physical phone readability remains open. Stop before AR26.
 
 ### Phase 6 — Boss integration
 
@@ -673,4 +675,4 @@ The values here are hypotheses. Establish baseline on at least 12 paired seeds p
 | Mobile, pools and final regression | AR01, AR36, AR37, AR41–42 | Baseline deltas, no hot allocations, cap invariance, on-device performance and final evidence index |
 | Cloud independence and deferred systems | AR05, AR07–08, AR33–34, AR35, AR41–42 | No provider or paid service dependency. Offline starts and results work. Future sync, live optional double and Relic-loadout checks have explicit separate owners at release planning. |
 
-**Status** G1 is owner-approved. Phase 4 — Save compatibility is complete through [AR19–20](Arena-AR19-20-Verification.md). Phase 5 — Encounter variety is in progress. [AR21–22](Arena-AR21-22-Verification.md) and [AR23](Arena-AR23-Verification.md) are complete. AR24–25 is next, subject to separate owner authorization. G2 is pending. Public entry and public Resume remain disabled.
+**Status** G1 is owner-approved. Phase 4 — Save compatibility is complete through [AR19–20](Arena-AR19-20-Verification.md). Phase 5 — Encounter variety is complete through [AR24–25](Arena-AR24-25-Verification.md). AR26 is next, subject to separate owner authorization. G2 is pending. Public entry and public Resume remain disabled.

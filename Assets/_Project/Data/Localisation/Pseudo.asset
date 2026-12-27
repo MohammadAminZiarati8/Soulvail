@@ -482,6 +482,24 @@ MonoBehaviour:
     _text: "[V\xE9\xEElr\xF4t \xB7\xB7\xB7]"
   - _key: ui.hud.claimed
     _text: "[\xC7l\xE1\xEEm\xE9d \xB7\xB7\xB7]"
+  - _key: ui.hud.normal
+    _text: "[\xD1\xD4RM\xC1L \xB7\xB7\xB7]"
+  - _key: ui.hud.horde
+    _text: "[H\xD4RD\xC9 \xB7\xB7]"
+  - _key: ui.hud.ambush
+    _text: "[\xC1MB\xDBSH \xB7\xB7\xB7]"
+  - _key: ui.hud.elite
+    _text: "[\xC9L\xCET\xC9 \xB7\xB7]"
+  - _key: ui.hud.hazard
+    _text: "[H\xC1Z\xC1RD \xB7\xB7\xB7]"
+  - _key: ui.hud.boss-wave
+    _text: "[B\xD4SS \xB7\xB7]"
+  - _key: ui.hud.arena-wave
+    _text: "[W\xC1V\xC9 {0:0} \xB7\xB7\xB7\xB7]"
+  - _key: ui.hud.next-wave
+    _text: "[\xD1\xC9XT {0:0} \xB7\xB7\xB7\xB7]"
+  - _key: ui.hud.arena-seconds
+    _text: "[{0:0}s \xB7\xB7\xB7]"
   - _key: ui.hud.survive
     _text: "[S\xDBRV\xCEV\xC9 \xB7\xB7\xB7]"
   - _key: ui.hud.hunt

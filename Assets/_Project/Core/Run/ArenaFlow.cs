@@ -20,6 +20,7 @@ internal sealed class ArenaFlow : IDisposable
     private readonly EnemySystem _enemies;
     private readonly IDomainEvents _events;
     private readonly ArenaScore _score;
+    private readonly ArenaStrike _strike;
     private readonly ArenaXpProfile _profile;
     private readonly ArenaXpAllocation _xp;
     private readonly LevelTracker _progression;
@@ -74,6 +75,8 @@ internal sealed class ArenaFlow : IDisposable
             throw new ArgumentException("Arena requires room for all Arena bands.");
         _composer = new ArenaComposer(catalog, random, events);
         _spawns = new ArenaSpawns(enemies, events);
+        _strike = new ArenaStrike(events);
+        _strike.Reset();
         _events = events;
         _enemies = enemies;
         _combat = combat;
@@ -144,8 +147,13 @@ internal sealed class ArenaFlow : IDisposable
             if ((seen & (1 << sector)) != 0)
                 continue;
             seen |= 1 << sector;
+            var approach = ArenaApproach.None;
+            foreach (var row in Plan.Arrivals)
+                if (row.Sector == arrival.Sector)
+                    approach |= row.Role != ArenaRole.Boss && ArenaRules.Ranged(_enemies.Enemy(row.Id))
+                        ? ArenaApproach.Ranged : ArenaApproach.Melee;
             _events.Publish(new ArenaSectorPreview(arrival.Sector == ArenaSector.Centre
-                ? System.Numerics.Vector3.Zero : world.SpawnPoints[sector * 3 + 1]));
+                ? System.Numerics.Vector3.Zero : world.SpawnPoints[sector * 3 + 1], approach));
         }
     }
 
@@ -196,6 +204,12 @@ internal sealed class ArenaFlow : IDisposable
         return false;
     }
 
+    internal void Strike(WorldSnapshot world, RunState state, bool otherGroundAttack)
+    {
+        if (Phase == ArenaRunPhase.Combat && Plan.Objective == ArenaObjective.Hazard)
+            _strike.Tick(_waveSeconds, world, state, otherGroundAttack);
+    }
+
     internal void Resolve(ReadOnlySpan<EnemyDeath> deaths)
     {
         if (Phase != ArenaRunPhase.Combat)
@@ -235,6 +249,7 @@ internal sealed class ArenaFlow : IDisposable
             return false;
         _board.IsResting = true;
         Phase = ArenaRunPhase.Recovery;
+        _strike.Reset();
         _spawns.Cancel();
         return true;
     }
@@ -302,6 +317,7 @@ internal sealed class ArenaFlow : IDisposable
         _enemies.DrainXp();
         _enemies.DrainKills();
         _restLeft = 0;
+        _strike.Reset();
         _spawns.Dispose();
     }
 }

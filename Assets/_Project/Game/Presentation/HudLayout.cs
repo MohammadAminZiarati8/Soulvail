@@ -229,6 +229,7 @@ public static class HudLayout
     public const float PauseSizeDp = 44f;
 
     /// <summary>The stage chip's width: room for <em>Wave 5/5</em> at 14 dp.</summary>
+    public const float ArenaChipWidthDp = 142f;
     public const float StageChipWidthDp = 80f;
 
     /// <summary>The stage chip's height: two lines, on the star's centre line.</summary>

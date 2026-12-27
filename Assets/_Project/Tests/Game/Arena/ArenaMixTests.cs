@@ -31,7 +31,7 @@ public sealed class ArenaMixTests
         var reversed = new ContentCatalog(catalog.Characters, catalog.Enemies.Reverse().ToArray(),
             catalog.Modes.Reverse().ToArray(), catalog.Skills, catalog.Trees, catalog.Bosses, catalog.Paths);
         int fallback = 0;
-        var first = new int[6];
+        var first = new int[7];
         var plan = new ArenaWavePlan();
         var control = new ArenaWavePlan();
         var directory = Environment.GetEnvironmentVariable("AR21_DIR");
@@ -67,7 +67,7 @@ public sealed class ArenaMixTests
                     Assert.Fail($"History or replay mismatch {seed}/{wave}");
                 if (save.Random.Offers != initial.Offers || save.Random.Affixes != initial.Affixes ||
                     save.Random.Drops != initial.Drops || save.Random.Misc != initial.Misc ||
-                    wave > 5 && save.Bag.Count != (wave % 5 == 0 ? 2 : 6 - wave % 5))
+                    wave > 5 && save.Bag.Count != ((wave >= 11 ? 7 : 6) - (wave % 5 == 0 ? 4 : wave % 5)))
                     Assert.Fail($"Unexpected cursor or remainder {seed}/{wave}");
                 if (wave % 5 == 0)
                 {
@@ -97,7 +97,7 @@ public sealed class ArenaMixTests
                         save.Duration != (wave < 11 ? 25 : wave < 21 ? 30 : 35) ||
                         save.Arrivals.Last().Group != (wave < 16 ? 3 : 4)) ||
                         save.Objective == ArenaObjective.Hunt && wave < 8 ||
-                        save.Objective == ArenaObjective.Hazard || save.Bag.Contains(save.Objective) && wave >= 6)
+                        save.Objective == ArenaObjective.Hazard && wave < 11 || save.Bag.Contains(save.Objective) && wave >= 6)
                         Assert.Fail($"Objective eligibility {seed}/{wave}");
                     bool jungle = false, sunscar = false;
                     foreach (var a in plan.Arrivals)
@@ -136,6 +136,8 @@ public sealed class ArenaMixTests
                         Assert.Fail($"Single roster {seed}/{wave}");
                     if (plan.Objective == ArenaObjective.Ambush && (flanks & (flanks - 1)) == 0)
                         Assert.Fail($"Single Ambush edge {seed}/{wave}");
+                    if (plan.Objective == ArenaObjective.Hazard)
+                        cost += (int)Math.Ceiling(plan.Budget * .15m);
                     if (retry.Fallback && (retry.Rejections != 8 || retry.Cost != cost ||
                         retry.Budget != plan.Budget || retry.Objective != plan.Objective))
                         Assert.Fail($"Inconsistent fallback {seed}/{wave}");
@@ -163,6 +165,41 @@ public sealed class ArenaMixTests
         Assert.Greater(first[0], first[1]);
         Assert.Greater(first[1], first[2]);
         Assert.Greater(first[1], first[5]);
+        Assert.Greater(first[(int)ArenaObjective.Hazard], 0);
+    }
+
+    [Test]
+    public void SixCardOpeningKeepsItsAcceptedBlockUntilRefill()
+    {
+        // AR23 seed 19 shares W11's rows and Spawn cursor with the new draw.
+        // Its six-card bag and full-harvest signature are different.
+        using var hub = new DomainEventHub();
+        var composer = new ArenaComposer(ArenaDiskTests.Catalog(), new SeededRandom(19), hub);
+        var plan = new ArenaWavePlan();
+        for (int wave = 1; wave <= 11; wave++)
+            composer.TryNext(plan);
+        var p = plan.Freeze();
+        Assert.AreEqual(72, p.RequiredBefore);
+        Assert.AreEqual(9516624980053792021UL, p.Random.Spawn);
+        var old = new ArenaPlan(11, ArenaObjective.Survival, p.FloorId, p.Terrain, 30, p.Random, p.Arrivals,
+            p.Bag.Where(c => c != ArenaObjective.Hazard).ToArray(),
+            new[] { p.Signatures[0], 13110561509313814043UL }, p.RecentBosses, 72);
+        composer.Restore(old, plan);
+        Assert.AreEqual(0, composer.Draws);
+        for (int wave = 12; wave <= 16; wave++)
+        {
+            Assert.IsTrue(composer.TryNext(plan));
+            if (wave == 12)
+            {
+                Assert.AreEqual(ArenaObjective.Hunt, plan.Objective);
+                Assert.AreEqual(2576941917356560581UL, plan.Freeze().Random.Spawn);
+            }
+            if (wave < 16)
+                Assert.IsFalse(plan.Freeze().Bag.Contains(ArenaObjective.Hazard));
+            else
+                Assert.AreEqual(6, plan.Freeze().Bag.Count);
+            composer.Restore(plan.Freeze(), plan);
+        }
     }
 
     [Test]

@@ -126,6 +126,28 @@ public sealed class TelegraphRingsTests
     }
 
     [Test]
+    public void PreviewReturnsToPoolBeforeExactWarningsAndAttacksStayLive()
+    {
+        _rings = Census(4);
+        for (int n = 0; n < 104; n++)
+        {
+            _hub.Publish(new ArenaSectorPreview(Vector3.UnitX * 16));
+            _hub.Publish(new ArenaSectorPreview(Vector3.UnitZ * 16));
+            Assert.AreEqual(2, Live().Length);
+            _hub.Publish(new ArenaWaveStarted(n + 1, 2, 8));
+            Assert.AreEqual(4, _rings.PooledCount);
+            _hub.Publish(new ArenaWarning(1, Vector3.UnitX * 16, 0));
+            Explode(Vector3.Zero, 3);
+            _hub.Publish(new ArenaWarning(1, Vector3.UnitX * 16, -1));
+            _hub.Publish(new ArenaWarning(1, -Vector3.UnitX * 16, 0));
+            Assert.AreEqual(2, Live().Length);
+            Assert.AreEqual(-16, Live(1).transform.position.x);
+            _hub.Publish(new ArenaWorldRetired(n + 1));
+            Assert.AreEqual(4, _rings.PooledCount);
+        }
+    }
+
+    [Test]
     public void Telegraphed_RentsAFillingRing()
     {
         _rings = Census(prewarm: 1);

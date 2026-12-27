@@ -99,8 +99,20 @@ namespace Soulvail.Game.Views
         public void OnSpawn() => Subscribe();
         public void OnDespawn() { ResetVisuals(); Unsubscribe(); _boundId = EnemyView.Unbound; }
         private void OnEnable() { Subscribe(); }
-        private void OnDisable() { ResetVisuals(); Unsubscribe(); _boundId = EnemyView.Unbound; }
-        private void OnDestroy() => Unsubscribe();
+        // Unity forbids reparenting into a hierarchy during deactivation. A
+        // normal pool return already parks the ring in OnDespawn. Scene unload
+        // may skip that callback, leaving a world-space pulse owned by this view.
+        private void OnDisable() { ResetVisuals(park: false); Unsubscribe(); _boundId = EnemyView.Unbound; }
+        private void OnDestroy()
+        {
+            Unsubscribe();
+            if (_ring == null || _ring.parent != null)
+                return;
+            if (Application.isPlaying)
+                Destroy(_ring.gameObject);
+            else
+                DestroyImmediate(_ring.gameObject);
+        }
 
         private void Subscribe()
         {
@@ -169,7 +181,7 @@ namespace Soulvail.Game.Views
             _seed.SetPropertyBlock(_seedBlock);
         }
 
-        private void ResetVisuals()
+        private void ResetVisuals(bool park = true)
         {
             StopCast();
             _pulsing = false;
@@ -178,7 +190,8 @@ namespace Soulvail.Game.Views
             if (_ring != null)
             {
                 _ring.gameObject.SetActive(false);
-                _ring.SetParent(transform, false);
+                if (park && _ring.parent != transform)
+                    _ring.SetParent(transform, false);
                 _ring.localPosition = Vector3.up * .035f;
                 _ring.localScale = Vector3.zero;
             }

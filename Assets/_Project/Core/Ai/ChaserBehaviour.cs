@@ -209,6 +209,15 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
     /// <summary>Which part of the loop this enemy is in.</summary>
     public ChaserState State => _machine.Current;
 
+    // Earliest bite of an already committed leap. Flight starts on the last crouch step.
+    internal float LeapRemaining => State switch
+    {
+        ChaserState.Crouch => _agent.Spec.Leap.CrouchSeconds - _agent.Blackboard.StateTimer + _agent.Spec.Leap.AirSeconds,
+        ChaserState.Air => _leapRemaining <= ArrivedEpsilon ? 0 : MathF.Max(0, _airEndsAt - _now),
+        ChaserState.Land => 0,
+        _ => float.PositiveInfinity
+    };
+
     internal bool IsShining => State == ChaserState.Shine;
 
     internal float DistanceToHero { get; set; } = float.PositiveInfinity;

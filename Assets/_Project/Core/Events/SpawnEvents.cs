@@ -15,11 +15,16 @@ public readonly struct ArenaWorldRetired
     public ArenaWorldRetired(int wave) => Wave = wave;
 }
 
+[System.Flags]
+public enum ArenaApproach { None = 0, Melee = 1, Ranged = 2 }
+
 /// <summary>Coarse direction only. Never reserves a body or an exact marker.</summary>
 public readonly struct ArenaSectorPreview
 {
     public readonly Vector3 Centre;
-    public ArenaSectorPreview(Vector3 centre) => Centre = centre;
+    public readonly ArenaApproach Approach;
+    public ArenaSectorPreview(Vector3 centre, ArenaApproach approach = ArenaApproach.Melee) =>
+        (Centre, Approach) = (centre, approach);
 }
 
 public readonly struct ArenaRestStarted
@@ -42,8 +47,9 @@ public readonly struct ArenaWarning
     public readonly Vector3 Position;
     public readonly float Progress;
 
-    public ArenaWarning(int ordinal, Vector3 position, float progress) =>
-        (Ordinal, Position, Progress) = (ordinal, position, progress);
+    public readonly ArenaApproach Approach;
+    public ArenaWarning(int ordinal, Vector3 position, float progress, ArenaApproach approach = ArenaApproach.Melee) =>
+        (Ordinal, Position, Progress, Approach) = (ordinal, position, progress, approach);
 }
 
 public readonly struct ArenaDrawRetry

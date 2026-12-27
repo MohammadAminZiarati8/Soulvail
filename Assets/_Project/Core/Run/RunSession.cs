@@ -1736,6 +1736,8 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         //
         // Core decides arrivals and damage. Binds resolve after hits; only an obstacle anchor
         // asks the body for a fact, to be consumed during the next projectile step.
+        State.Arena?.Strike(snapshot, State, _lanes.ActiveCount != 0 || _shockwaves.ActiveCount != 0 ||
+            _fissures.ActiveCount != 0 || _thorns.ActiveCount != 0);
         State.Projectiles.Tick(State.Time, State.PlayerPosition, State.Combat, State.Enemies);
 
         foreach (EnemyAgent agent in State.Enemies.Registry.Alive)

@@ -14,13 +14,14 @@ namespace Soulvail.Core.Director;
 public sealed class ArenaSpawns : IDisposable
 {
     public const float WarningSeconds = 1f;
-    private const float PlayerRadius = .495f;
+    internal const float PlayerRadius = .495f;
     private const float WalkClear = 2f;
     private const int Pads = 12;
 
     private struct Slot
     {
         public ArenaArrival Entry;
+        public ArenaApproach Approach;
         public float Radius;
         public int Marker;
         public Vector3 Position;
@@ -83,6 +84,7 @@ public sealed class ArenaSpawns : IDisposable
         {
             _slots[_count] = new Slot
             {
+                Approach = ArenaApproach.Melee,
                 Entry = new ArenaArrival(_count + 1, parent.Group, child.Id, ArenaRole.Required,
                     parent.Sector, false, 0, child.ThreatCost, (int)child.XpValue),
                 Parent = death.Id,
@@ -129,7 +131,7 @@ public sealed class ArenaSpawns : IDisposable
         _wave = plan.Wave;
         _cap = plan.Cap;
         _planned = plan.Count;
-        _budget = plan.Budget;
+        _budget = plan.Budget - plan.ReservedThreat;
         _group = 1;
         _expanded = plan.Expanded;
         _enemies.WarnBrood(_expanded);
@@ -140,6 +142,7 @@ public sealed class ArenaSpawns : IDisposable
             _slots[_count++] = new Slot
             {
                 Entry = entry,
+                Approach = ArenaRules.Ranged(spec) ? ArenaApproach.Ranged : ArenaApproach.Melee,
                 Radius = spec.BodyRadius * 1.1f,
                 Marker = -1,
                 Requested = -1
@@ -239,7 +242,7 @@ public sealed class ArenaSpawns : IDisposable
                 _nextBody = _now + SpawnInterval;
             }
             else
-                _events.Publish(new ArenaWarning(i + 1, s.Position, (float)Math.Min(1, age / duration)));
+                _events.Publish(new ArenaWarning(i + 1, s.Position, (float)Math.Min(1, age / duration), s.Approach));
         }
 
         if (head >= limit || _now < _nextSignal || _duration > 0 && _now + WarningSeconds >= _duration)
@@ -277,7 +280,7 @@ public sealed class ArenaSpawns : IDisposable
                 slot.Position = Position(world, marker);
                 slot.Warned = _now;
                 Pending++;
-                _events.Publish(new ArenaWarning(i + 1, slot.Position, 0));
+                _events.Publish(new ArenaWarning(i + 1, slot.Position, 0, slot.Approach));
                 _nextSignal = _now + SpawnInterval;
             }
             break;
@@ -315,7 +318,7 @@ public sealed class ArenaSpawns : IDisposable
             return;
         slot.Marker = -1;
         Pending--;
-        _events.Publish(new ArenaWarning(slot.Entry.Ordinal, slot.Position, -1));
+        _events.Publish(new ArenaWarning(slot.Entry.Ordinal, slot.Position, -1, slot.Approach));
     }
 
     private int Select(WorldSnapshot world, int index, bool scan)

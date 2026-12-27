@@ -611,7 +611,7 @@ namespace Soulvail.Game.Presentation
 
         private void OnRunStarted(RunStarted evt)
         {
-            if (_showFlow != (_session?.State?.FlowThreshold > 0))
+            if (_session?.State?.ArenaPhase != null || _showFlow != (_session?.State?.FlowThreshold > 0))
             {
                 Place();
             }
@@ -622,8 +622,9 @@ namespace Soulvail.Game.Presentation
         private void LateUpdate()
         {
             if (_showFlow)
-            {
                 DrawFlow(_session.State);
+            if (_showFlow || _session?.State?.ArenaPhase != null)
+            {
                 // Partial absorption and silent stage cleanup can both change this segment.
                 float grant = _session.State.PlayerGrantedShield;
                 if (grant != _shownGrant)
@@ -1232,6 +1233,8 @@ namespace Soulvail.Game.Presentation
             {
                 float left = _marginDp.x + _starSizeDp + _gapDp;
                 float reserve = _rightReserveDp + (_showFlow ? HudLayout.TranceBadgeDp + HudLayout.GapDp : 0f);
+                if (_session?.State?.ArenaPhase != null)
+                    reserve += HudLayout.ArenaChipWidthDp - HudLayout.StageChipWidthDp;
                 float width = HudLayout.BarWidth(SafeWidthDp(pxPerDp), left, _barSizeDp.x, reserve);
 
                 // On the star's centre line, so the two read as one badge-and-bar rather than as a bar

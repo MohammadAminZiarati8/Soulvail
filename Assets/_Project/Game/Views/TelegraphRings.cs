@@ -90,7 +90,8 @@ public sealed class TelegraphRings : IDisposable
         Transform parent,
         DomainEventHub hub,
         int prewarm = 8,
-        EnemyLookBook looks = null)
+        EnemyLookBook looks = null,
+        ArenaStrikeView strike = null)
     {
         if (hub is null)
         {
@@ -104,6 +105,10 @@ public sealed class TelegraphRings : IDisposable
 
         _live = new List<TelegraphRingView>(prewarm);
 
+        // Resolve the strike listener before the first wave. RunScope owns disposal.
+        _preview = hub.Subscribe<ArenaSectorPreview>(Preview);
+        _wave = hub.Subscribe<ArenaWaveStarted>(_ => ClearPreview());
+        _ended = hub.Subscribe<RunEnded>(_ => ClearPreview());
         _retired = hub.Subscribe<ArenaWorldRetired>(_ => ReleaseWorld());
         _reservation = hub.Subscribe<ArenaWarning>(OnReservation);
         _telegraphedSubscription = hub.Subscribe<SpawnTelegraphed>(OnTelegraphed);
@@ -113,7 +118,7 @@ public sealed class TelegraphRings : IDisposable
         _leapSubscription = hub.Subscribe<EnemyLeapAimed>(OnLeapAimed);
     }
 
-    /// <summary>How many rings are currently drawn on the floor.</summary>
+    /// <summary>Active attack and exact arrival rings. Rest previews are outside combat capacity.</summary>
     public int Count => _live.Count + _reservedCount;
 
     /// <summary>How many bodies are sitting in the pool, waiting to be rented.</summary>
@@ -187,6 +192,9 @@ public sealed class TelegraphRings : IDisposable
 
         _disposed = true;
 
+        _preview.Dispose();
+        _wave.Dispose();
+        _ended.Dispose();
         _retired.Dispose();
         _reservation.Dispose();
         Array.Clear(_reserved, 0, _reserved.Length);
@@ -212,6 +220,29 @@ public sealed class TelegraphRings : IDisposable
                 _pool.Release(ring);
         Array.Clear(_reserved, 0, _reserved.Length);
         _reservedCount = 0;
+    }
+
+    private readonly IDisposable _preview, _wave, _ended;
+    private readonly TelegraphRingView[] _rim = new TelegraphRingView[4];
+    private int _rimCount;
+
+    private void Preview(ArenaSectorPreview preview)
+    {
+        if (_rimCount >= _rim.Length)
+            return;
+        var ring = _pool.Get();
+        _rim[_rimCount++] = ring;
+        ring.Bind(preview.Centre.ToUnity(), 1.65f, 1, true, Palette.Danger);
+        ring.ShowReservation(.55f);
+    }
+
+    private void ClearPreview()
+    {
+        while (_rimCount > 0)
+        {
+            _pool.Release(_rim[--_rimCount]);
+            _rim[_rimCount] = null;
+        }
     }
 
     private void OnReservation(ArenaWarning warning)

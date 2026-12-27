@@ -398,6 +398,21 @@ public sealed class ProjectileSystem
     /// <summary>How many shots are in the air right now.</summary>
     public int InFlightCount => _count;
 
+    // AtPlayer damage tests the landing disc, never the tracer. Conservatively
+    // reserve the entire escape segment for the lifetime of the warning.
+    internal bool ThreatensWalk(Vector3 from, Vector3 to, float deadline)
+    {
+        for (int i = 0; i < _count; i++)
+        {
+            ref readonly var flight = ref _shots[i];
+            var shot = flight.Shot;
+            if (shot.Side == ShotSide.AtPlayer && !flight.Target.IsPet && flight.ArrivesAt <= deadline &&
+                ArenaStrike.Intersects(from, to, shot.Target, shot.Radius))
+                return true;
+        }
+        return false;
+    }
+
     /// <summary>
     /// Puts a shot in the air and publishes <c>ProjectileFired</c>.
     /// </summary>

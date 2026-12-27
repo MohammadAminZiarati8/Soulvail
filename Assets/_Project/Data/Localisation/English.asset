@@ -445,6 +445,24 @@ MonoBehaviour:
     _text: Veilrot
   - _key: ui.hud.claimed
     _text: Claimed
+  - _key: ui.hud.normal
+    _text: NORMAL
+  - _key: ui.hud.horde
+    _text: HORDE
+  - _key: ui.hud.ambush
+    _text: AMBUSH
+  - _key: ui.hud.elite
+    _text: ELITE
+  - _key: ui.hud.hazard
+    _text: HAZARD
+  - _key: ui.hud.boss-wave
+    _text: BOSS
+  - _key: ui.hud.arena-wave
+    _text: WAVE {0:0}
+  - _key: ui.hud.next-wave
+    _text: NEXT {0:0}
+  - _key: ui.hud.arena-seconds
+    _text: "{0:0}s"
   - _key: ui.hud.survive
     _text: SURVIVE
   - _key: ui.hud.hunt

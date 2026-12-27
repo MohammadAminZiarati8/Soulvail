@@ -120,8 +120,9 @@ namespace Soulvail.Game.Presentation
         /// <summary>The count last written, or −1 so the first frame always writes.</summary>
         private int _shownLeft = -1;
         private ArenaObjective? _objective;
-        private int _value;
-        private string _survive, _hunt;
+        private int _value, _arenaWave;
+        private bool _rest;
+        private string _objectiveFormat;
 
         /// <summary>Canvas units per dp, as of the last <see cref="Place"/>. Zero before it.</summary>
         private float _pxPerDp;
@@ -151,6 +152,7 @@ namespace Soulvail.Game.Presentation
         [Inject]
         public void Construct(DomainEventHub hub, IRunSession session, ILocalizer localizer)
         {
+            _objective = null;
             _session = session ?? throw new ArgumentNullException(nameof(session));
             _localizer = localizer ?? throw new ArgumentNullException(nameof(localizer));
 
@@ -224,36 +226,65 @@ namespace Soulvail.Game.Presentation
         private void Update()
         {
             var state = _session?.State;
-            ArenaObjective? objective = state?.ArenaPhase == ArenaRunPhase.Combat &&
-                state.ArenaObjective is ArenaObjective.Survival or ArenaObjective.Hunt ? state.ArenaObjective : null;
-            if (objective != _objective)
+            if (state?.ArenaPhase is not (ArenaRunPhase.Combat or ArenaRunPhase.Rest))
             {
-                _objective = objective;
-                _value = -1;
-                if (!objective.HasValue)
-                    DrawStage();
-                else
+                if (_objective.HasValue)
                 {
-                    bool timed = objective == ArenaObjective.Survival;
-                    _stageText.SetText(timed ? _survive ??= Word(new LocKey("ui.hud.survive")) :
-                        _hunt ??= Word(new LocKey("ui.hud.hunt")));
-                    _stageText.rectTransform.anchorMin = new Vector2(0, LineSplit);
-                    SizeText(_stageText, CaptionSizeDp);
-                    SetShown(_waveText.gameObject, true);
-                    SetShown(_enemiesChip.gameObject, false);
+                    _objective = null;
+                    _waveText.margin = _stageText.margin = Vector4.zero;
+                    Place();
+                    DrawStage();
                 }
-            }
-            if (!objective.HasValue)
-            {
                 DrawEnemies();
                 return;
             }
-            int value = objective == ArenaObjective.Survival ? Mathf.CeilToInt(state.ArenaSurvivalRemaining) : state.EnemiesLeft;
+
+            bool rest = state.ArenaPhase == ArenaRunPhase.Rest;
+            int wave = rest ? state.ArenaPreviewWave : state.ArenaWave;
+            var objective = state.ArenaObjective;
+            bool timed = rest || objective == ArenaObjective.Survival;
+            if (objective != _objective || wave != _arenaWave || rest != _rest)
+            {
+                _objective = objective;
+                _arenaWave = wave;
+                _rest = rest;
+                _value = -1;
+                PlaceFromRight(_stageChip, new Vector2(_stageChipInsetDp.x, HudLayout.RowTopDp),
+                    new Vector2(HudLayout.ArenaChipWidthDp, HudLayout.StarSizeDp), _pxPerDp);
+                _stageText.rectTransform.anchorMin = new Vector2(0, LineSplit);
+                _stageText.SetText(Word(rest ? new LocKey("ui.hud.next-wave") : new LocKey("ui.hud.arena-wave")), wave);
+                _objectiveFormat = Word(objective switch
+                {
+                    ArenaObjective.Horde => new LocKey("ui.hud.horde"),
+                    ArenaObjective.Ambush => new LocKey("ui.hud.ambush"),
+                    ArenaObjective.Elite => new LocKey("ui.hud.elite"),
+                    ArenaObjective.Hunt => new LocKey("ui.hud.hunt"),
+                    ArenaObjective.Survival => new LocKey("ui.hud.survive"),
+                    ArenaObjective.Hazard => new LocKey("ui.hud.hazard"),
+                    ArenaObjective.Boss => new LocKey("ui.hud.boss-wave"),
+                    _ => new LocKey("ui.hud.normal")
+                }) + "  " + (timed ? Word(new LocKey("ui.hud.arena-seconds")) : CountFormat);
+                SetShown(_waveText.gameObject, true);
+                SetShown(_enemiesChip.gameObject, false);
+                FitLine(_stageText, 15);
+                FitLine(_waveText, 17);
+            }
+            int value = timed ? Mathf.CeilToInt(rest ? state.ArenaRestRemaining : state.ArenaSurvivalRemaining)
+                : state.EnemiesLeft;
             if (_value != value)
             {
                 _value = value;
-                _waveText.SetText(CountFormat, value);
+                _waveText.SetText(_objectiveFormat, value);
             }
+        }
+
+        private void FitLine(TMP_Text label, float max)
+        {
+            label.margin = new Vector4(10, 0, 10, 0) * _pxPerDp;
+            label.fontSizeMin = CaptionSizeDp * _pxPerDp;
+            label.fontSizeMax = max * _pxPerDp;
+            label.enableAutoSizing = true;
+            label.raycastTarget = false;
         }
 
         private void OnRunStarted(RunStarted evt)

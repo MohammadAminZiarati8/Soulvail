@@ -106,7 +106,7 @@ public sealed partial class ArenaOpeningTests
     {
         yield return WaitFor(() => Pause.Holder == PauseReason.Menu && !_game.Writing, "saved objective");
         MixedBoundary(wave);
-        if (_label == "first")
+        if (_label is "first" or "pair")
         {
             yield return InterruptMixed(wave, "warning");
             yield return Arrival(wave, false);

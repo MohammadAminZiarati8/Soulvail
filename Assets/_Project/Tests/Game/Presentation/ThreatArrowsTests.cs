@@ -141,6 +141,51 @@ public sealed class ThreatArrowsTests
 
     // ---- The census -----------------------------------------------------------------------------
 
+    [TestCase(720, 1)]
+    [TestCase(1480, -1)]
+    public void MixedBearingTracksWithdrawalAndRelocation(int width, int side)
+    {
+        _parent.sizeDelta = new Vector2(width, 540);
+        _camera.aspect = width / 540f;
+        _arrows = Arrows();
+        var east = new Vector3(side * 40, 0, 5);
+        _hub.Publish(new ArenaWarning(1, east, 0));
+        _hub.Publish(new ArenaWarning(2, east, 0, ArenaApproach.Ranged));
+        _arrows.LateTick();
+        Assert.AreEqual(1, _arrows.Count);
+        var badge = _parent.GetComponentInChildren<ArrivalMarker>();
+        Assert.IsFalse(badge.raycastTarget);
+        Assert.AreEqual(ArenaApproach.Ranged | ArenaApproach.Melee, badge.Approach);
+        Assert.Greater(side * badge.rectTransform.localPosition.x, width / 2 - 60);
+        _hub.Publish(new EnemyDespawned(42));
+        Assert.IsTrue(badge != null);
+        _hub.Publish(new ArenaWarning(1, east, -1));
+        _arrows.LateTick();
+        Assert.AreEqual(ArenaApproach.Ranged, badge.Approach);
+        _hub.Publish(new ArenaWarning(2, east, -1));
+        _hub.Publish(new ArenaWarning(2, -east, 0, ArenaApproach.Ranged));
+        _arrows.LateTick();
+        Assert.Less(side * badge.rectTransform.localPosition.x, 0);
+        Assert.IsTrue(_parent.rect.Contains(badge.rectTransform.localPosition));
+        _hub.Publish(new ArenaWarning(2, -east, -1));
+        var north = new Vector3(0, 40, 5);
+        _hub.Publish(new ArenaWarning(2, north, 0));
+        _arrows.LateTick();
+        Assert.That(badge.rectTransform.localPosition.y, Is.InRange(150f, 190f));
+        _hub.Publish(new ArenaWarning(2, north, -1));
+        var high = new Vector3(0, 2, 5);
+        _hub.Publish(new ArenaWarning(2, high, 0));
+        _arrows.LateTick();
+        Assert.That(badge.rectTransform.localPosition.y, Is.InRange(125f, 140f));
+        Assert.Greater(badge.rectTransform.up.y, .99f);
+        _hub.Publish(new ArenaWarning(2, high, -1));
+        _arrows.LateTick();
+        Assert.IsFalse(badge.gameObject.activeSelf);
+        _arrows.Dispose();
+        _hub.Publish(new ArenaSectorPreview(east));
+        Assert.IsTrue(badge == null);
+    }
+
     [Test]
     public void Arrow_ForAnOffScreenEnemyInRange()
     {

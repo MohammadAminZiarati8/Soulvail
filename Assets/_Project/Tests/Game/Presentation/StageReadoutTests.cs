@@ -96,6 +96,24 @@ public sealed class StageReadoutTests
     // ---- The stage chip (rules 1, 2) -------------------------------------------------------------
 
     [Test]
+    public void RebindingMovesAllReadoutSubscriptionsAndTeardownRemovesThem()
+    {
+        Build(stage: 1, Shipped());
+        using var next = new DomainEventHub();
+        int before = _hub.SubscriberCount<StageArrived>();
+        _readout.Construct(next, _session, Shipped());
+        _readout.Construct(next, _session, Shipped());
+        Assert.AreEqual(before - 1, _hub.SubscriberCount<StageArrived>());
+        Assert.AreEqual(1, next.SubscriberCount<RunStarted>());
+        Assert.AreEqual(1, next.SubscriberCount<StageArrived>());
+        Assert.AreEqual(1, next.SubscriberCount<WaveStarted>());
+        Invoke(_readout, "OnDestroy");
+        Assert.Zero(next.SubscriberCount<RunStarted>());
+        Assert.Zero(next.SubscriberCount<StageArrived>());
+        Assert.Zero(next.SubscriberCount<WaveStarted>());
+    }
+
+    [Test]
     public void Stage_ArrivalReadsTheStageAlone()
     {
         Build(stage: 1, Shipped());

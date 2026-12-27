@@ -1,0 +1,17 @@
+job,fullName,outcome
+core,Soulvail.Tests.Game.Arena.ArenaSpawnsTests.PlateauEliteSharesTheLastTwoPlacesWithSummonsAndClaims,Failed
+walk,"Soulvail.Tests.PlayMode.ArenaOpeningTests.WalkAndRead(""ranger"")",Failed
+walk,"Soulvail.Tests.PlayMode.ArenaOpeningTests.WalkAndRead(""beastmaster"")",Failed
+walk,"Soulvail.Tests.PlayMode.ArenaOpeningTests.WalkAndRead(""dervish"")",Failed
+walk2,"Soulvail.Tests.PlayMode.ArenaOpeningTests.WalkAndRead(""ranger"")",Failed
+walk2,"Soulvail.Tests.PlayMode.ArenaOpeningTests.WalkAndRead(""beastmaster"")",Failed
+walk2,"Soulvail.Tests.PlayMode.ArenaOpeningTests.WalkAndRead(""dervish"")",Failed
+walk3,"Soulvail.Tests.PlayMode.ArenaOpeningTests.WalkAndRead(""ranger"")",Failed
+walk3,"Soulvail.Tests.PlayMode.ArenaOpeningTests.WalkAndRead(""beastmaster"")",Failed
+walk3,"Soulvail.Tests.PlayMode.ArenaOpeningTests.WalkAndRead(""dervish"")",Failed
+walk4,"Soulvail.Tests.PlayMode.ArenaOpeningTests.WalkAndRead(""ranger"")",Failed
+walk4,"Soulvail.Tests.PlayMode.ArenaOpeningTests.WalkAndRead(""beastmaster"")",Failed
+walk6,"Soulvail.Tests.PlayMode.ArenaOpeningTests.WalkAndRead(""ranger"")",Failed
+walk6,"Soulvail.Tests.PlayMode.ArenaOpeningTests.WalkAndRead(""beastmaster"")",Failed
+integration,"Soulvail.Tests.PlayMode.ArenaOpeningTests.MixedSkills(""bladedancer"")",Failed
+views,Soulvail.Tests.Game.Views.ShamanViewTests.SceneUnloadRetiresDetachedPulseWithoutReparentingDuringDisable,Failed

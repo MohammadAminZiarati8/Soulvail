@@ -22,6 +22,7 @@ public sealed class ArenaWavePlan
     public int Duration => Objective == ArenaObjective.Survival ? ArenaRules.SurvivalSeconds(Wave) : 0;
     public int Wave { get; internal set; }
     public int Budget { get; internal set; }
+    public int ReservedThreat => Objective == ArenaObjective.Hazard ? (Budget * 15 + 99) / 100 : 0;
     public int Cost { get; internal set; }
     public int Cap { get; internal set; }
     public int Count { get; internal set; }

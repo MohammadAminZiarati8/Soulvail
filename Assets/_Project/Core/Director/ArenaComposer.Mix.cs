@@ -11,7 +11,7 @@ public sealed partial class ArenaComposer
     private readonly int[] _choices = new int[17];
     private readonly ArenaObjective[] _cards =
         { ArenaObjective.Normal, ArenaObjective.Horde, ArenaObjective.Ambush, ArenaObjective.Elite,
-            ArenaObjective.Survival, ArenaObjective.Hunt };
+            ArenaObjective.Survival, ArenaObjective.Hunt, ArenaObjective.Hazard };
     private const int LegacyBag = 1 << (int)ArenaObjective.Normal | 1 << (int)ArenaObjective.Horde |
         1 << (int)ArenaObjective.Ambush | 1 << (int)ArenaObjective.Elite;
     private const int SixCards = LegacyBag | 1 << (int)ArenaObjective.Survival | 1 << (int)ArenaObjective.Hunt;
@@ -20,6 +20,7 @@ public sealed partial class ArenaComposer
     {
         ArenaObjective.Survival => wave >= 7,
         ArenaObjective.Hunt => wave >= 8,
+        ArenaObjective.Hazard => wave >= 11,
         ArenaObjective.Elite => wave >= 6,
         ArenaObjective.Ambush => wave >= 3,
         ArenaObjective.Horde => wave >= 2,
@@ -31,7 +32,7 @@ public sealed partial class ArenaComposer
     {
         ArenaObjective.Normal => 4,
         ArenaObjective.Horde => 3,
-        ArenaObjective.Ambush or ArenaObjective.Elite or ArenaObjective.Survival or ArenaObjective.Hunt => 2,
+        ArenaObjective.Ambush or ArenaObjective.Elite or ArenaObjective.Survival or ArenaObjective.Hunt or ArenaObjective.Hazard => 2,
         _ => 0
     };
 
@@ -97,7 +98,7 @@ public sealed partial class ArenaComposer
     private ArenaObjective Pick(int wave)
     {
         if (wave % 5 == 1)
-            _bag = SixCards;
+            _bag = wave >= 11 ? SixCards | Bit(ArenaObjective.Hazard) : SixCards;
         // The persisted remainder includes locked cards. Eligibility changes at the draw,
         // never by refilling the bag halfway through a block.
         int available = _bag & ~Bit(CardOf(_last));
@@ -230,7 +231,8 @@ public sealed partial class ArenaComposer
         plan.Cap = ArenaRules.Capacity(wave);
         plan.Budget = ArenaRules.Budget(wave);
         plan.Objective = card;
-        plan.Count = plan.Cost = 0;
+        plan.Count = 0;
+        plan.Cost = plan.ReservedThreat;
         var pressure = new Pressure();
         int eliteCount = teaching ? 0 : formation ? (band == 1 ? 1 : 2) :
             band == 1 ? (wave >= 7 && !horde ? 1 : 0) : band == 2 ? 1 : 2;
@@ -341,7 +343,7 @@ public sealed partial class ArenaComposer
         required = 0;
         int wave = plan.Wave;
         int band = ArenaRules.Band(wave);
-        int cost = 0, group = 0, size = 0, edges = 0;
+        int cost = plan.ReservedThreat, group = 0, size = 0, edges = 0;
         float delay = 0;
         var sector = ArenaSector.Centre;
         var pressure = new Pressure();
@@ -425,8 +427,10 @@ public sealed partial class ArenaComposer
         int slot = saved.Wave % 5;
         int oldSize = boss ? 0 : 4 - slot;
         bool legacy = saved.Bag.Count == oldSize;
-        // Four-card blocks and six-card blocks have disjoint remainder sizes at every
-        // slot (including the boss). Finish an old block verbatim before the next refill.
+        // Each generation leaves a different remainder, including at the boss.
+        // Consume an accepted four- or six-card block verbatim until refill.
+        bool six = saved.Bag.Count == oldSize + 2;
+        bool seven = saved.Wave >= 11 && saved.Bag.Count == oldSize + 3;
         int lastRegular = boss ? saved.Wave - 1 : saved.Wave;
         var recent = CardOf(last);
         var prior = CardOf(older);
@@ -435,7 +439,8 @@ public sealed partial class ArenaComposer
         long completed = saved.Wave - 6L;
         long minimum = legacy ? completed : Math.Max(completed, completed / 5 * 6 + Math.Max(0, completed % 5 - 1));
         if (saved.RecentBosses.Count != 1 || saved.RecentBosses[0] != Bosses.Appointment.Id ||
-            saved.Bag.Count != probe.BagCount || !legacy && (saved.Wave == 5 || saved.Bag.Count != oldSize + 2) ||
+            saved.Bag.Count != probe.BagCount || !legacy && (saved.Wave == 5 || !six && !seven) ||
+            six && ((bag | Bit(recent) | Bit(prior)) & ~SixCards) != 0 ||
             legacy && ((bag | Bit(recent) | Bit(prior)) & ~LegacyBag) != 0 ||
             !Eligible(recent, lastRegular) || !Eligible(prior, lastRegular - (slot == 1 ? 2 : 1)) ||
             !legacy && (saved.Wave < 7 && (bag & Bit(ArenaObjective.Survival)) == 0 ||
@@ -458,6 +463,7 @@ public sealed partial class ArenaComposer
             probe.Objective = saved.Objective;
             probe.Cap = ArenaRules.Capacity(saved.Wave);
             probe.Budget = ArenaRules.Budget(saved.Wave);
+            probe.Cost = probe.ReservedThreat;
             probe.Floor = _floor;
             foreach (var row in saved.Arrivals)
             {

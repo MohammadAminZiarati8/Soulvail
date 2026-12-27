@@ -369,7 +369,8 @@ public sealed partial class ArenaOpeningTests
         if (objective)
             Assert.That(_spawnCost, Is.InRange(1, _threat));
         else
-            Assert.AreEqual(_threat, _spawnCost);
+            Assert.AreEqual(_threat, _spawnCost + (plan.Objective == ArenaObjective.Hazard
+                ? (ArenaRules.Budget(wave) * 15 + 99) / 100 : 0));
         int expected = new ArenaXpProfile(Root().Resolve<ContentCatalog>().Mode(ArenaSnapshot.Mode).Xp).Budget(wave, false);
         Assert.AreEqual(expected, _earned);
         Assert.GreaterOrEqual(_shortest, .349f);
@@ -388,7 +389,7 @@ public sealed partial class ArenaOpeningTests
             var expectedPlan = new ArenaWavePlan();
             composer.Restore(plan, expectedPlan);
             Assert.IsTrue(composer.TryNext(expectedPlan));
-            Assert.AreEqual(5, next.Bag.Count);
+            Assert.AreEqual(6, next.Bag.Count);
             Assert.AreEqual(expectedPlan.Freeze().Arrivals, next.Arrivals);
             Assert.AreEqual(expectedPlan.Freeze().Random, next.Random);
         }
@@ -485,9 +486,18 @@ public sealed partial class ArenaOpeningTests
     {
         _label = label;
         _path = "mix-" + label;
-        _hero = label == "other" ? "beastmaster" : label == "repeat" ? "dervish" : "ranger";
+        _hero = label is "other" or "family" ? "beastmaster" : label == "repeat" ? "dervish" : "ranger";
         var hero = new ContentId("character." + _hero);
-        int seed = label == "edges" ? 24 : label == "other" ? 27 : 19;
+        // Preserve the original teaching controls. The seven-card refill
+        // changes which seeds exercise the promoted pair and the Brood escort.
+        int seed = label switch
+        {
+            "edges" => 24,
+            "other" => 27,
+            "pair" or "repeat" when !Historical => 7,
+            "family" => 189,
+            _ => 19
+        };
         Assert.IsTrue(Directory.Exists(Live(SaveShelter.FolderName)));
         _scale = Time.timeScale;
         _capture = Time.captureDeltaTime;
@@ -512,7 +522,13 @@ public sealed partial class ArenaOpeningTests
                 }
                 int[] selection = Historical
                     ? label == "first" ? new[] { 6, 7, 8, 9, 10, 11, 12, 13 } : new[] { 9 }
-                    : label == "first" ? new[] { 7, 8, 10, 11, 12 } : label == "other" ? new[] { 8, 14 } : new[] { 12 };
+                    : label switch
+                    {
+                        "first" => new[] { 7, 8, 10, 11 },
+                        "other" => new[] { 8 },
+                        "family" => new[] { 14 },
+                        _ => new[] { 12 }
+                    };
                 foreach (int wave in selection)
                 {
                     if (!Historical && wave != 10)
@@ -555,14 +571,14 @@ public sealed partial class ArenaOpeningTests
                 _game = new ArenaJourney();
                 yield return _game.Begin(hero);
                 yield return _game.Start(hero, seed, WatchMixed);
-                int end = label == "edges" ? 10 : label == "repeat" ? 12 : 14;
+                int end = label == "edges" ? 10 : label is "repeat" or "pair" ? 12 : 14;
                 for (int wave = 1; wave <= end; wave++)
                 {
                     yield return MixedCombat(wave);
                     Player.Teleport(new Vector3(0, 0, -6));
                     if (wave == 4)
                     {
-                        string key = label == "first" ? "ranger.marksman" : label == "other" ? "axe-master" : "bladedancer";
+                        string key = _hero == "ranger" ? "ranger.marksman" : _hero == "beastmaster" ? "axe-master" : "bladedancer";
                         var path = Root().Resolve<ContentCatalog>().Path(new ContentId("path." + key));
                         _game.Run.ChoosePath(path.Id);
                     }
@@ -759,6 +775,8 @@ public sealed partial class ArenaOpeningTests
     }
 
     private static readonly bool[] Promotions = { false, true };
-    private static readonly string[] MixedLabels = { "first", "other", "repeat" };
+    private static string[] MixedLabels => Environment.GetEnvironmentVariable("AR23_HISTORY") == "1"
+        ? new[] { "first", "other", "repeat" }
+        : new[] { "first", "other", "repeat", "pair", "family" };
 }
 #endif

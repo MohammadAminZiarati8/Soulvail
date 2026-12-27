@@ -1128,6 +1128,9 @@ namespace Soulvail.Game.Composition
             // decal root rather than the arena's: an arena is torn down and raised again at every
             // stage boundary (M2-11a), and a ring parented to one would be destroyed mid-life by a
             // swap it has nothing to do with.
+            builder.Register<ArenaStrikeView>(Lifetime.Scoped)
+                .WithParameter("source", _fissurePrefab)
+                .WithParameter("parent", _decalRoot);
             builder.Register<TelegraphRings>(Lifetime.Scoped)
                 .WithParameter("prefab", _telegraphRingPrefab)
                 .WithParameter("parent", _decalRoot)

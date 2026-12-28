@@ -47,7 +47,7 @@ internal sealed class ArenaMenu
             return label;
         }
 
-        Row("Title", .83f, .99f, 27, Palette.Player).text = Get("mode.arena.name");
+        Row("Title", .83f, .99f, 27, Palette.Player).text = _text.Get(new LocKey("mode.arena.name"));
         _hero = ArenaControls.Button(resume, panel.transform, "ArenaHero", heroes, out _heroName);
         Stretch((RectTransform)_hero.transform, 0, .62f, 1, .84f, 19, 0);
         _best = Row("Personal", .50f, .62f, 19, Palette.HudText);
@@ -77,12 +77,10 @@ internal sealed class ArenaMenu
         rect.offsetMax = new Vector2(-x, -y);
     }
 
-    private string Get(string key) => _text.Get(new LocKey(key));
-    private string Format(string key, params object[] args) => _text.Format(new LocKey(key), args);
     private string Name(ContentId hero) => _text.Get(_catalog.Character(hero).NameKey);
 
     internal void SetCampaignEnabled(bool value) => _campaign.interactable = value;
-    internal void ShowFailure() => _status.text = Get("ui.arena.failed");
+    internal void ShowFailure() => _status.text = _text.Get(new LocKey("ui.arena.failed"));
 
     internal bool Matches(ArenaState state, ContentId hero, SavedArena slot) =>
         _action.interactable && _shown == state && hero == _selected &&
@@ -98,7 +96,7 @@ internal sealed class ArenaMenu
         _campaign.gameObject.SetActive(hasCampaign);
         _campaign.interactable = !starting;
         if (hasCampaign)
-            _destination.text = Format("ui.menu.destination",
+            _destination.text = _text.Format(new LocKey("ui.menu.destination"),
                 _text.Get(_catalog.Mode(campaign.Value.ModeId).NameKey), campaign.Value.StageIndex);
 
         var profile = profiles.Current;
@@ -113,34 +111,34 @@ internal sealed class ArenaMenu
         bool locked = !profiles.ArenaUnlocked;
         bool ready = RunLaunch.CanUseArena(_catalog, profile, slot);
         _hero.interactable = !busy;
-        _heroName.text = Format(active ? "ui.arena.records" : "ui.arena.hero", Name(hero));
+        _heroName.text = _text.Format(active ? new LocKey("ui.arena.records") : new LocKey("ui.arena.hero"), Name(hero));
         int best = ArenaSettlement.BestWave(profile, saved, _catalog, hero);
         int overall = ArenaSettlement.BestWave(profile, saved, _catalog);
-        _best.text = best == 0 ? Get("ui.arena.noBest") : Format("ui.arena.best", best);
-        _overall.text = overall == 0 ? Get("ui.arena.noOverall") : Format("ui.arena.overall", overall);
-        _shortcutLabel.text = active ? Format("ui.arena.link", slot.Value.Totals.Reached)
-            : Get(locked ? "ui.arena.lockedLink" : "mode.arena.name");
+        _best.text = best == 0 ? _text.Get(new LocKey("ui.arena.noBest")) : _text.Format(new LocKey("ui.arena.best"), best);
+        _overall.text = overall == 0 ? _text.Get(new LocKey("ui.arena.noOverall")) : _text.Format(new LocKey("ui.arena.overall"), overall);
+        _shortcutLabel.text = active ? _text.Format(new LocKey("ui.arena.link"), slot.Value.Totals.Reached)
+            : _text.Get(locked ? new LocKey("ui.arena.lockedLink") : new LocKey("mode.arena.name"));
         _shortcut.interactable = !starting;
         _action.interactable = !locked && !busy && (paid || ready && (active || eligible));
         _action.image.color = _action.interactable ? Color.white : Palette.Neutral;
-        _actionLabel.text = Get(locked ? "ui.heroes.locked" : busy ? "ui.arena.saving" :
-            paid ? "ui.result.view" : !ready || !active && !eligible ? "ui.arena.unavailable" :
-            active ? "ui.arena.resume" : "ui.arena.start");
+        _actionLabel.text = _text.Get(locked ? new LocKey("ui.heroes.locked") : busy ? new LocKey("ui.arena.saving") :
+            paid ? new LocKey("ui.result.view") : !ready || !active && !eligible ? new LocKey("ui.arena.unavailable") :
+            active ? new LocKey("ui.arena.resume") : new LocKey("ui.arena.start"));
         _status.color = paid ? Palette.Essence : Palette.PlayerGhost;
         if (locked)
-            _status.text = Get("ui.arena.locked");
+            _status.text = _text.Get(new LocKey("ui.arena.locked"));
         else if (paid)
-            _status.text = Format("ui.arena.paid", profiles.Persisted.Value.Arena.Receipt.Value.TotalPaid);
+            _status.text = _text.Format(new LocKey("ui.arena.paid"), profiles.Persisted.Value.Arena.Receipt.Value.TotalPaid);
         else if (!ready)
-            _status.text = Get(busy || loading ? "ui.save.loading" : "ui.arena.recovery");
+            _status.text = _text.Get(busy || loading ? new LocKey("ui.save.loading") : new LocKey("ui.arena.recovery"));
         else if (active)
         {
             var run = slot.Value;
-            string key = run.Phase != ArenaPhase.Rest ? "ui.arena.opening" :
-                ArenaBossRules.IsBossWave(run.Totals.Cleared) ? "ui.arena.bossRest" : "ui.arena.rest";
-            _status.text = Format(key, Name(run.HeroId), run.Totals.Reached);
+            LocKey key = run.Phase != ArenaPhase.Rest ? new LocKey("ui.arena.opening") :
+                ArenaBossRules.IsBossWave(run.Totals.Cleared) ? new LocKey("ui.arena.bossRest") : new LocKey("ui.arena.rest");
+            _status.text = _text.Format(key, Name(run.HeroId), run.Totals.Reached);
         }
         else
-            _status.text = Get(eligible ? "ui.arena.free" : "ui.arena.choose");
+            _status.text = _text.Get(eligible ? new LocKey("ui.arena.free") : new LocKey("ui.arena.choose"));
     }
 }

@@ -19,7 +19,7 @@ namespace Soulvail.Game.Presentation
         private bool _savingBonus;
         private bool _retired;
         private Guid _nextAttempt;
-        private string _notice;
+        private LocKey? _notice;
 
         internal void Recover(SceneLoader loader, ILocalizer localizer, ContentCatalog catalog,
             ArenaSaveWriter arena, SavedArena slot, PendingRun pending, IArenaBonusSource source)
@@ -90,8 +90,9 @@ namespace Soulvail.Game.Presentation
             bool waiting = _request != null;
             bool enabled = !_leaving && !Saving && !_pending.IsSet;
             var offer = enabled && !waiting ? Offer() : ArenaOffer.Unavailable;
-            string status = _leaving || Saving ? "saving" : waiting ? "waiting" :
-                _notice ?? (receipt.BonusClaimed ? "claimed" : receipt.BasePaid == 0 ? "zero" : "offline");
+            LocKey status = _leaving || Saving ? new LocKey("ui.result.saving") :
+                waiting ? new LocKey("ui.result.waiting") :
+                _notice ?? new LocKey("ui.result.banked");
             DrawPayment(receipt, status, offer, enabled);
         }
 
@@ -138,23 +139,24 @@ namespace Soulvail.Game.Presentation
                     return;
                 if (!response.Result.Equals(stamp) || response.Decision != ArenaBonus.Verified)
                 {
-                    _notice = response.Decision is ArenaBonus.Cancelled or ArenaBonus.Skipped ? "cancelled" : "failed";
+                    _notice = response.Decision is ArenaBonus.Cancelled or ArenaBonus.Skipped
+                        ? new LocKey("ui.result.cancelled") : new LocKey("ui.result.failed");
                     return;
                 }
                 _savingBonus = true;
                 RefreshResult();
                 if (!await _arena.Bonus(stamp, response.Decision))
-                    _notice = _arena.RequiresRetry ? null : "failed";
+                    _notice = _arena.RequiresRetry ? null : new LocKey("ui.result.failed");
             }
             catch (OperationCanceledException)
             {
                 if (_request == request)
-                    _notice = "cancelled";
+                    _notice = new LocKey("ui.result.cancelled");
             }
             catch (Exception)
             {
                 if (_request == request)
-                    _notice = "failed";
+                    _notice = new LocKey("ui.result.failed");
             }
             finally
             {
@@ -184,7 +186,7 @@ namespace Soulvail.Game.Presentation
                 {
                     if (!await _arena.Retire(terminal.Stamp))
                     {
-                        _notice = "retireFailed";
+                        _notice = new LocKey("ui.result.retireFailed");
                         return;
                     }
                     _retired = true;
@@ -195,7 +197,7 @@ namespace Soulvail.Game.Presentation
                 {
                     if (!_arena.CanRetry(terminal))
                     {
-                        _notice = "launchFailed";
+                        _notice = new LocKey("ui.result.launchFailed");
                         return;
                     }
                     if (_arena.State == ArenaState.Retired)
@@ -204,7 +206,7 @@ namespace Soulvail.Game.Presentation
                         int seed = Environment.TickCount;
                         if (!await _arena.Prepare(terminal.HeroId, seed == terminal.Seed ? ~seed : seed, _nextAttempt))
                         {
-                            _notice = "launchFailed";
+                            _notice = new LocKey("ui.result.launchFailed");
                             return;
                         }
                     }
@@ -212,7 +214,7 @@ namespace Soulvail.Game.Presentation
                     if (this == null || !isActiveAndEnabled || _arena.State != ArenaState.Active ||
                         _slot.Value.Stamp.AttemptId != _nextAttempt)
                     {
-                        _notice = "launchFailed";
+                        _notice = new LocKey("ui.result.launchFailed");
                         return;
                     }
                     launch = _pending.Resume(_slot.Value);
@@ -222,7 +224,7 @@ namespace Soulvail.Game.Presentation
             catch (Exception error)
             {
                 _pending.Cancel(launch);
-                _notice = retry ? "launchFailed" : "homeFailed";
+                _notice = retry ? new LocKey("ui.result.launchFailed") : new LocKey("ui.result.homeFailed");
                 Debug.LogWarning($"Arena exit failed. {error.Message}");
             }
             finally

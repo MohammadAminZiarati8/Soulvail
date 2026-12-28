@@ -103,7 +103,7 @@ internal sealed class AxeMasterCampaignDriver
             TapTab(Tab.Play);
     }
 
-    private void SelectPlace(ContentId place)
+    internal void SelectPlace(ContentId place)
     {
         var menu = InScene<MenuPresenter>();
         TapTab(Tab.Places);

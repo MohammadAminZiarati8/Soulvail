@@ -135,8 +135,11 @@ namespace Soulvail.Game.Presentation
                 {
                     // Keep the full silhouette inside the original Heroes pedestal framing.
                     Body.transform.localScale = Vector3.one * 0.66f;
-                    animator.Update(0f);
                 }
+
+                // The menu camera can render before the first animation update on a scene handoff.
+                if (animator.isActiveAndEnabled && animator.runtimeAnimatorController != null)
+                    animator.Update(0f);
             }
 
             SetCamera(true);

@@ -252,6 +252,19 @@ namespace Soulvail.Game.Controls
             PlaceAt(_knob, _originPx + Vector2.ClampMagnitude(deltaPx, knobRadiusDp * pxPerDp));
         }
 
+        // A backgrounded touch can end without a pointer-up reaching the HUD.
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused)
+                Release();
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused)
+                Release();
+        }
+
         /// <summary>Releases the stick when the finger that owns it lifts. Other ups are not ours.</summary>
         public void OnPointerUp(PointerEventData eventData)
         {

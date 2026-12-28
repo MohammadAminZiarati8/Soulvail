@@ -26,8 +26,8 @@ namespace Soulvail.Game.Presentation
             rect.offsetMin = rect.offsetMax = Vector2.zero;
         }
 
-        private string ResultText(string key, params object[] args) =>
-            _localizer.Format(new LocKey("ui.result." + key), args);
+        private string ResultText(LocKey key, params object[] args) =>
+            _localizer.Format(key, args);
 
         private static void Fit(TMP_Text label, float max)
         {
@@ -44,7 +44,7 @@ namespace Soulvail.Game.Presentation
         private string Duration(float seconds)
         {
             if (seconds >= long.MaxValue)
-                return ResultText("seconds", seconds.ToString("0.#####E+0", CultureInfo.CurrentCulture));
+                return ResultText(new LocKey("ui.result.seconds"), seconds.ToString("0.#####E+0", CultureInfo.CurrentCulture));
             long whole = (long)seconds;
             return $"{whole / 3600:00}:{whole / 60 % 60:00}:{whole % 60:00}";
         }
@@ -66,7 +66,8 @@ namespace Soulvail.Game.Presentation
             _ribbon.type = Image.Type.Sliced;
             Stretch(_ribbon.rectTransform, .19f, .837f, .81f, .992f);
             HudLayout.FitSlices(_ribbon);
-            _title.text = ResultText(death ? "death" : "finish", _localizer.Get(_catalog.Character(terminal.HeroId).NameKey));
+            _title.text = ResultText(death ? new LocKey("ui.result.death") : new LocKey("ui.result.finish"),
+                _localizer.Get(_catalog.Character(terminal.HeroId).NameKey));
             Stretch(_title.rectTransform, .092f, .31f, .908f, .96f);
             Fit(_title, 72);
 
@@ -116,8 +117,9 @@ namespace Soulvail.Game.Presentation
                 stone.pixelsPerUnitMultiplier = 2.5f;
             }
 
-            TMP_Text Row(string key, int index, object value, bool reward = false)
+            TMP_Text Row(LocKey label, int index, object value, bool reward = false)
             {
+                string key = label.Key["ui.result.".Length..];
                 var row = new GameObject(key, typeof(RectTransform)).GetComponent<RectTransform>();
                 row.SetParent(reward ? rewards : combat, false);
                 float height = reward ? .23f : .184f;
@@ -133,7 +135,7 @@ namespace Soulvail.Game.Presentation
                 }
                 bool longNumber = key is "kills" or "damage" or "time";
                 float split = longNumber ? .44f : .594f;
-                Text(row, "Label", ResultText(key), 42, Palette.HudCaption, .045f, .04f, split, .96f)
+                Text(row, "Label", ResultText(label), 42, Palette.HudCaption, .045f, .04f, split, .96f)
                     .alignment = TextAlignmentOptions.MidlineLeft;
                 var amount = Text(row, "Value", value.ToString(), 46, reward ? Palette.Essence : Palette.HudText,
                     split + .012f, .04f, .955f, .96f);
@@ -141,13 +143,13 @@ namespace Soulvail.Game.Presentation
                 return amount;
             }
 
-            TMP_Text Highlight(string key, bool reward, Image icon, long number)
+            TMP_Text Highlight(LocKey label, bool reward, Image icon, long number)
             {
-                var row = Pill(key, reward, .73f, .85f);
+                var row = Pill(label.Key["ui.result.".Length..], reward, .73f, .85f);
                 icon.transform.SetParent(row, false);
                 icon.preserveAspect = true;
                 Stretch(icon.rectTransform, .022f, .14f, .14f, .86f);
-                Text(row, "Label", ResultText(key), 50, Palette.HudText, .15f, .05f, .548f, .95f)
+                Text(row, "Label", ResultText(label), 50, Palette.HudText, .15f, .05f, .548f, .95f)
                     .alignment = TextAlignmentOptions.MidlineLeft;
                 var amount = Text(row, "Value", number.ToString(), 78, reward ? Palette.Essence : Palette.Player,
                     .59f, .03f, .95f, .97f);
@@ -155,25 +157,26 @@ namespace Soulvail.Game.Presentation
                 return amount;
             }
 
-            Highlight("reached", false, _depthIcon, t.Reached);
-            _credited = Highlight("credited", true, _shardIcon, 0);
-            string previous = t.PreviousBest == 0 ? ResultText("none") : t.PreviousBest.ToString();
-            string record = t.PreviousBest == 0 ? ResultText("first") : t.Reached > t.PreviousBest ?
-                ResultText("new", t.Reached - t.PreviousBest) : t.Reached == t.PreviousBest ?
-                ResultText("tie") : ResultText("best");
-            Text(safe, "Previous", ResultText("previous", previous), 39, Palette.Ink, .089f, .64f, .317f, .728f);
+            Highlight(new LocKey("ui.result.reached"), false, _depthIcon, t.Reached);
+            _credited = Highlight(new LocKey("ui.result.credited"), true, _shardIcon, 0);
+            string previous = t.PreviousBest == 0 ? ResultText(new LocKey("ui.result.none")) : t.PreviousBest.ToString();
+            string record = t.PreviousBest == 0 ? ResultText(new LocKey("ui.result.first")) : t.Reached > t.PreviousBest ?
+                ResultText(new LocKey("ui.result.new"), t.Reached - t.PreviousBest) : t.Reached == t.PreviousBest ?
+                ResultText(new LocKey("ui.result.tie")) : ResultText(new LocKey("ui.result.best"));
+            Text(safe, "Previous", ResultText(new LocKey("ui.result.previous"), previous),
+                39, Palette.Ink, .089f, .64f, .317f, .728f);
             Text(safe, "Record", record, 42, Palette.PlayerLow, .327f, .64f, .51f, .728f);
-            Text(safe, "Rates", ResultText("rates", ArenaRewards.MaxClearRate, ArenaRewards.MaxBossRate),
+            Text(safe, "Rates", ResultText(new LocKey("ui.result.rates"), ArenaRewards.MaxClearRate, ArenaRewards.MaxBossRate),
                 37, Palette.Ink, .53f, .64f, .91f, .728f);
-            Row("cleared", 0, t.Cleared);
-            Row("time", 1, Duration(t.Elapsed));
-            Row("kills", 2, t.Kills);
-            Row("bosses", 3, t.Bosses);
-            Row("damage", 4, t.Damage.ToString(t.Damage >= 1e15 ? "0.#####E+0" : "0.##"));
-            Row("wavePay", 0, t.ClearShards, true);
-            Row("bossPay", 1, t.BossShards, true);
-            Row("base", 2, t.BaseDue, true);
-            _bonusAmount = Row("bonus", 3, 0, true);
+            Row(new LocKey("ui.result.cleared"), 0, t.Cleared);
+            Row(new LocKey("ui.result.time"), 1, Duration(t.Elapsed));
+            Row(new LocKey("ui.result.kills"), 2, t.Kills);
+            Row(new LocKey("ui.result.bosses"), 3, t.Bosses);
+            Row(new LocKey("ui.result.damage"), 4, t.Damage.ToString(t.Damage >= 1e15 ? "0.#####E+0" : "0.##"));
+            Row(new LocKey("ui.result.wavePay"), 0, t.ClearShards, true);
+            Row(new LocKey("ui.result.bossPay"), 1, t.BossShards, true);
+            Row(new LocKey("ui.result.base"), 2, t.BaseDue, true);
+            _bonusAmount = Row(new LocKey("ui.result.bonus"), 3, 0, true);
             _bonusState = Text(safe, "BonusState", "", 38, Palette.Ink, .53f, .231f, .91f, .31f);
 
             _retry = ArenaControls.Button(_return, safe, "ArenaRetry", RetryArena, out var again);
@@ -193,12 +196,12 @@ namespace Soulvail.Game.Presentation
             Stretch(_bonusLabel.rectTransform, .06f, .06f, .94f, .95f);
             Stretch(_returnLabel.rectTransform, .05f, .06f, .95f, .95f);
             Write(_returnLabel, ReturnKey);
-            again.text = ResultText("retry");
+            again.text = ResultText(new LocKey("ui.result.retry"));
             _status = Text(safe, "ResultStatus", "", 40, Palette.Ink, .336f, .061f, .664f, .216f);
             _status.textWrappingMode = TextWrappingModes.Normal;
         }
 
-        private void DrawPayment(ArenaReceipt receipt, string status, ArenaOffer offer, bool enabled)
+        private void DrawPayment(ArenaReceipt receipt, LocKey status, ArenaOffer offer, bool enabled)
         {
             _credited.text = receipt.TotalPaid.ToString();
             _bonusAmount.text = receipt.BonusPaid.ToString();
@@ -208,13 +211,16 @@ namespace Soulvail.Game.Presentation
             _bonus.gameObject.SetActive(available);
             _bonus.interactable = available;
             _status.gameObject.SetActive(!available);
-            string bonusState = receipt.BonusClaimed ? "claimed" : receipt.BasePaid == 0 ? "zero" :
-                _retired ? "closed" : available || status == "waiting" || _savingBonus ? "available" : "offline";
-            _bonusState.text = ResultText(available && _notice != null ? _notice : bonusState);
+            LocKey bonusState = receipt.BonusClaimed ? new LocKey("ui.result.claimed") :
+                receipt.BasePaid == 0 ? new LocKey("ui.result.zero") :
+                _retired ? new LocKey("ui.result.closed") :
+                available || _request != null || _savingBonus ? new LocKey("ui.result.available") : new LocKey("ui.result.offline");
+            _bonusState.text = ResultText(available && _notice.HasValue ? _notice.Value : bonusState);
             if (available)
-                _bonusLabel.text = ResultText(offer == ArenaOffer.Supporter ? "supporter" : "double", receipt.BasePaid);
+                _bonusLabel.text = ResultText(offer == ArenaOffer.Supporter ? new LocKey("ui.result.supporter") :
+                    new LocKey("ui.result.double"), receipt.BasePaid);
             else
-                _status.text = ResultText(status is "offline" or "zero" or "claimed" ? "banked" : status);
+                _status.text = ResultText(status);
         }
     }
 }

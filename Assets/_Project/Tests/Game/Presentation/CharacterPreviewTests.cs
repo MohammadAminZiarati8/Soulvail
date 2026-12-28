@@ -195,6 +195,7 @@ public sealed class CharacterPreviewTests
 
         foreach (Animator animator in _preview.Body.GetComponentsInChildren<Animator>(true))
         {
+            Assert.That(animator.GetCurrentAnimatorStateInfo(0).fullPathHash, Is.Not.Zero, "First menu frame needs an idle pose.");
             Assert.That(animator.updateMode, Is.EqualTo(AnimatorUpdateMode.UnscaledTime));
             Assert.That(animator.runtimeAnimatorController, Is.Not.Null, "Something to idle in.");
         }

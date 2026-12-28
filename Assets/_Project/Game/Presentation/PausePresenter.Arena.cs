@@ -106,10 +106,10 @@ namespace Soulvail.Game.Presentation
             var state = _session.State;
             _quoted = state.ArenaTotals.BaseDue;
             _question.text = save
-                ? _localizer.Get(new LocKey(state.ArenaPhase == ArenaRunPhase.Rest ? "ui.arena.saveRest" : "ui.arena.saveCombat"))
+                ? _localizer.Get(state.ArenaPhase == ArenaRunPhase.Rest ? new LocKey("ui.arena.saveRest") : new LocKey("ui.arena.saveCombat"))
                 : _localizer.Format(new LocKey("ui.arena.confirm"), _quoted);
-            Write(_titleLabel, new LocKey(save ? "ui.arena.save" : "ui.arena.finish"));
-            Write(_confirmLabel, new LocKey(save ? "ui.arena.save" : "ui.arena.end"));
+            Write(_titleLabel, save ? new LocKey("ui.arena.save") : new LocKey("ui.arena.finish"));
+            Write(_confirmLabel, save ? new LocKey("ui.arena.save") : new LocKey("ui.arena.end"));
             SetDialog(true);
             LayOutColumn();
         }

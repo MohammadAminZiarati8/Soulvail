@@ -1533,8 +1533,6 @@ MonoBehaviour:
     _text: "Start Arena"
   - _key: ui.arena.resume
     _text: "Resume Arena"
-  - _key: ui.arena.dismiss
-    _text: "Close result"
   - _key: ui.arena.save
     _text: "Save & Home"
   - _key: ui.arena.finish
@@ -1551,12 +1549,6 @@ MonoBehaviour:
     _text: "End this attempt permanently? You cannot resume it.\nSoul Shards to collect \xB7 {0}"
   - _key: ui.arena.end
     _text: "End attempt"
-  - _key: ui.arena.retryHome
-    _text: "Retry Home"
-  - _key: ui.arena.finished
-    _text: "Arena finished"
-  - _key: ui.arena.wave
-    _text: "Wave reached"
   - _key: ui.arena.noBest
     _text: "Hero best · None yet"
   - _key: ui.arena.noOverall

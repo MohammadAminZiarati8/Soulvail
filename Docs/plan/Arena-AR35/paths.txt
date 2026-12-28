@@ -1,0 +1,14 @@
+AR35 ranger.marksman 82396312 manual=skill.marksman.rain-of-arrows casts=skill.marksman.rain-of-arrows,skill.marksman.binding-shot
+AR33 ranger.marksman-result character.ranger 1 a48e70a1-d6fe-45bb-8e6e-00f1af7676a8 seed 82396312 Finish 2/1 prior 23 7.634s kills 6/0 damage 216.000000953674 5+0+0 wallet 0->5
+AR35 ranger.skirmisher 82433609 manual=skill.skirmisher.ricochet-shot casts=skill.skirmisher.ricochet-shot,skill.skirmisher.storm-run
+AR33 ranger.skirmisher-result character.ranger 1 0e016f88-1311-44d2-9b5a-8be99eb8f178 seed 82433609 Finish 2/1 prior 23 8.674s kills 6/0 damage 216 5+0+0 wallet 0->5
+AR35 ranger.echo-archer 82474187 manual=skill.echo-archer.mirror-image casts=skill.echo-archer.mirror-image,skill.echo-archer.crossfire
+AR33 ranger.echo-archer-result character.ranger 1 65b8f11c-58b1-4e72-acc3-f18783457165 seed 82474187 Finish 2/1 prior 23 7.783s kills 6/0 damage 215.999999046326 5+0+0 wallet 0->5
+AR35 packleader 82514140 manual=skill.packleader.howl casts=skill.packleader.howl
+AR33 packleader-result character.beastmaster 1 5e87cea0-2f36-42a9-b8c9-82cb6cdd382a seed 82514140 Finish 2/1 prior 23 11.283s kills 6/0 damage 216 5+0+0 wallet 0->5
+AR35 axe-master 82555203 manual=skill.axe-master.hurl casts=skill.axe-master.axe-storm,skill.axe-master.hurl
+AR33 axe-master-result character.beastmaster 1 25248c23-ea40-46fc-9393-55be6770fe75 seed 82555203 Finish 2/1 prior 23 11.733s kills 6/0 damage 228.110000610352 5+0+0 wallet 0->5
+AR35 soul-bond 82590296 manual=skill.soul-bond.maul casts=skill.soul-bond.maul
+AR33 soul-bond-result character.beastmaster 1 2c6c2a2b-216e-4bf7-8575-c1ac1c3ba01d seed 82590296 Finish 2/1 prior 23 8.533s kills 6/0 damage 216 5+0+0 wallet 0->5
+AR35 bladedancer 82624562 manual=skill.bladedancer.fan-of-blades casts=skill.bladedancer.fan-of-blades
+AR33 bladedancer-result character.dervish 1 6ec58631-9cdf-40a5-924c-72d991844cda seed 82624562 Finish 2/1 prior 0 9.333s kills 6/0 damage 216 5+0+0 wallet 0->5

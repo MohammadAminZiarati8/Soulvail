@@ -1,0 +1,12 @@
+AR33 ranger-cycle1 character.ranger 1 40005960-69c2-46fa-b557-d7611da3def9 seed 83507468 Death 1/0 prior 23 0.087s kills 0/0 damage 0 0+0+0 wallet 0->0
+AR33 ranger-cycle2 character.ranger 2 56b52889-8032-40c5-ac52-a7be69d8c2a0 seed 83517109 Finish 1/0 prior 23 0.033s kills 0/0 damage 0 0+0+0 wallet 0->0
+AR33 ranger-cycle3 character.ranger 3 43fa8957-ae31-4510-aedf-a3658cbc8545 seed 83524781 Death 2/1 prior 23 6.083s kills 5/0 damage 180 5+0+0 wallet 0->5
+AR33 ranger-cycle4 character.ranger 4 87aed529-dab0-4c45-82da-315c92982397 seed 83533921 Finish 1/0 prior 23 0.100s kills 0/0 damage 0 0+0+0 wallet 5->5
+AR33 beastmaster-cycle1 character.beastmaster 1 f5f9f20b-63f8-4c5a-bd10-470c6162b01c seed 83548218 Death 1/0 prior 23 0.080s kills 0/0 damage 0 0+0+0 wallet 0->0
+AR33 beastmaster-cycle2 character.beastmaster 2 d5a30ca5-0e87-406f-8e90-77d5030b23c5 seed 83557093 Finish 1/0 prior 23 0.033s kills 0/0 damage 0 0+0+0 wallet 0->0
+AR33 beastmaster-cycle3 character.beastmaster 3 23e6775a-1479-4d5e-bed1-5b0a91ee517c seed 83563390 Death 2/1 prior 23 6.083s kills 5/0 damage 180 5+0+0 wallet 0->5
+AR33 beastmaster-cycle4 character.beastmaster 4 55d24bc8-39f6-418f-b2c7-b25ac1a97be1 seed 83573890 Finish 1/0 prior 23 0.100s kills 0/0 damage 0 0+0+0 wallet 5->5
+AR33 dervish-cycle1 character.dervish 1 82171a49-acd0-4e22-bf12-ca96a6b4f0ec seed 83595453 Death 1/0 prior 0 0.103s kills 0/0 damage 0 0+0+0 wallet 0->0
+AR33 dervish-cycle2 character.dervish 2 0f26be66-8df0-4550-a15a-aadaca647be1 seed 83612687 Finish 1/0 prior 1 0.033s kills 0/0 damage 0 0+0+0 wallet 0->0
+AR33 dervish-cycle3 character.dervish 3 b2570b0c-1df1-42e5-8b59-616ceadc1c47 seed 83626468 Death 2/1 prior 1 6.083s kills 5/0 damage 180 5+0+0 wallet 0->5
+AR33 dervish-cycle4 character.dervish 4 64dfe0db-5831-4ad7-839b-0d677a4ff92e seed 83641312 Finish 1/0 prior 2 0.100s kills 0/0 damage 0 0+0+0 wallet 5->5

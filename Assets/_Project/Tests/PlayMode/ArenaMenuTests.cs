@@ -329,8 +329,10 @@ public sealed partial class ArenaMenuTests
         {
             Assert.AreEqual(wave, State.ArenaWave);
             _ui.Combat.Health.Heal(100);
+            // Let the damage resolver distinguish frontal shields from phase immunity.
+            // A stationary driver facing a Bulwark can otherwise wait forever.
             foreach (var actor in _ui.Enemies.Registry.Alive.ToArray())
-                if (actor.IsAlive && actor.IsVulnerable)
+                if (actor.IsAlive)
                     _ui.Enemies.ApplyGuardPiercingDamage(actor.Id, 10000, State.Time, _ui.Combat);
             yield return null;
         }
@@ -383,8 +385,11 @@ public sealed partial class ArenaMenuTests
         Tap(Control("OpenArena"));
         yield return Launch();
         Time.captureDeltaTime = .2f;
+        var objectives = new System.Collections.Generic.HashSet<ArenaObjective>();
         for (int wave = 1; wave < 20; wave++)
         {
+            objectives.Add(State.ArenaObjective);
+            yield return ObserveWave(wave);
             if (wave % 5 == 0)
             {
                 yield return WaitFor(() => State.ArenaReleased > 0, "solo arrival");
@@ -394,9 +399,14 @@ public sealed partial class ArenaMenuTests
                 Tap(Control("CancelExit"));
                 _ui.Resume();
             }
+            var before = State.ArenaTotals;
             yield return ClearToRest(wave);
+            Assert.AreEqual(wave, Saved.Totals.Cleared);
+            Assert.Greater(Saved.Totals.BaseDue, before.BaseDue);
+            Assert.Zero(_ui.Enemies.Registry.AliveCount);
             if (wave == 1 || wave == 5)
             {
+                HudShot("rest-hud-" + wave);
                 _ui.OpenPause();
                 yield return SaveHome();
                 Tap(Control("OpenArena"));
@@ -434,6 +444,13 @@ public sealed partial class ArenaMenuTests
             }
         }
         Assert.AreEqual(ArenaObjective.DoubleBoss, State.ArenaObjective);
+        objectives.Add(State.ArenaObjective);
+        CollectionAssert.AreEquivalent(Enum.GetValues(typeof(ArenaObjective)), objectives);
+        _ui.OpenPause();
+        yield return SaveHome();
+        Tap(Control("OpenArena"));
+        yield return Launch();
+        yield return ObserveWave(20);
         yield return WaitFor(() => State.ArenaReleased == 2, "both bosses");
         _ui.OpenPause();
         Tap(Control("Finish"));
@@ -444,15 +461,22 @@ public sealed partial class ArenaMenuTests
         _ui.OpenPause();
         yield return WaitFor(() => !Writer.Busy && Saved.Totals.WaveBossCredits == 1, "one journal credit");
         Assert.AreEqual(261, Saved.Totals.BaseDue);
+        _ui.Resume();
         yield return null;
+        yield return null;
+        HudShot("one-boss");
+        _ui.OpenPause();
         yield return SaveHome();
+        yield return RestartRoot();
+        yield return WaitFor(MenuReady, "first kill journal");
         Tap(Control("OpenArena"));
         MenuShot("pair-save");
         yield return Launch();
         Assert.AreEqual(261, State.ArenaTotals.BaseDue);
-        _ui.OpenPause();
-        Tap(Control("Finish"));
-        yield return End("pair");
+        yield return Finish();
+        CheckResult("pair-paid", 0);
+        Assert.AreEqual((19, 4, 261), (Saved.Totals.Cleared, Saved.Totals.Bosses, Profiles.Current.Shards));
+        yield return ReturnHome();
     }
 
     [UnityTest]

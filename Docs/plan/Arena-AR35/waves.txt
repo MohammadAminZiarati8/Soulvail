@@ -1,0 +1,32 @@
+AR35 W1 Normal released=3/5 remaining=5 seconds=0 hazard=False first=enemy.frog level=1 due=0
+AR35 W2 Normal released=3/6 remaining=6 seconds=0 hazard=False first=enemy.frog level=3 due=5
+AR35 W3 Normal released=4/8 remaining=8 seconds=0 hazard=False first=enemy.scorpion level=5 due=10
+AR35 W4 Normal released=5/9 remaining=9 seconds=0 hazard=False first=enemy.frog level=8 due=15
+AR35 W5 Boss released=1/1 remaining=1 seconds=0 hazard=False first=boss.croaker level=11 due=20
+AR35 W6 Horde released=4/11 remaining=11 seconds=0 hazard=False first=enemy.bullfrog level=13 due=50
+AR35 W7 Ambush released=3/5 remaining=5 seconds=0 hazard=False first=enemy.scorpion level=16 due=56
+AR35 W7 pierced enemy.mossguard
+AR35 W8 Normal released=3/8 remaining=8 seconds=0 hazard=False first=enemy.scorpion level=19 due=62
+AR35 W9 Hunt released=4/10 remaining=1 seconds=0 hazard=False first=enemy.frog level=22 due=68
+AR35 W10 Boss released=1/1 remaining=1 seconds=0 hazard=False first=boss.duneclaw level=25 due=74
+AR35 W11 Hazard released=3/8 remaining=7 seconds=0 hazard=False first=enemy.scorpion level=27 due=110
+AR35 W11 pierced enemy.mossguard
+AR35 W12 Horde released=6/18 remaining=18 seconds=0 hazard=False first=enemy.scorpion level=29 due=118
+AR35 W13 Hunt released=6/11 remaining=2 seconds=0 hazard=False first=enemy.scorpion level=30 due=126
+AR35 W13 pierced enemy.mossguard
+AR35 W13 pierced enemy.mossguard
+AR35 W14 Survival released=4/12 remaining=0 seconds=26.9 hazard=False first=enemy.scorpion level=30 due=134
+AR35 W15 Boss released=1/3 remaining=1 seconds=0 hazard=False first=boss.croaker level=30 due=142
+AR35 W16 Elite released=5/14 remaining=14 seconds=0 hazard=False first=enemy.mossguard level=30 due=185
+AR35 W16 pierced enemy.mossguard
+AR35 W17 Normal released=4/14 remaining=14 seconds=0 hazard=False first=enemy.scorpion level=30 due=194
+AR35 W17 pierced enemy.mossguard
+AR35 W18 Survival released=5/17 remaining=0 seconds=26.9 hazard=False first=enemy.scorpion level=30 due=203
+AR35 W19 Ambush released=5/18 remaining=18 seconds=0 hazard=False first=enemy.scorpion level=30 due=212
+AR35 W20 DoubleBoss released=2/2 remaining=2 seconds=0 hazard=False first=boss.croaker level=30 due=221
+AR33 pair-paid character.ranger 1 7395e333-0da7-44f8-b7d9-602073864c8d seed 4 Finish 20/19 prior 23 229.191s kills 187/4 damage 11284.1761083603 131+130+0 wallet 0->261
+AR35 W20 DoubleBoss released=2/2 remaining=2 seconds=0 hazard=False first=boss.croaker level=30 due=221
+AR33 both-paid character.ranger 1 7395e333-0da7-44f8-b7d9-602073864c8d seed 4 Finish 20/20 prior 23 234.774s kills 189/5 damage 12588.9761800766 140+170+0 wallet 0->310
+P9 event-based repeat
+AR35 W11 Hazard released=2/8 remaining=8 seconds=0 strike=Warning first=enemy.scorpion level=27 due=110
+AR33 pair-paid character.ranger 1 27ea7b8e-c6c6-4b8d-ab6c-be3f862add00 seed 4 Finish 20/19 prior 23 224.190s kills 187/4 damage 11284.1761083603 131+130+0 wallet 0->261

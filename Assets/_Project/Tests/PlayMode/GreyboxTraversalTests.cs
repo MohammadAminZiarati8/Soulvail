@@ -88,6 +88,7 @@ public sealed class GreyboxTraversalTests
         {
             UnityEngine.Object.Destroy(agent.gameObject);
         }
+        var sky = floor.transform.Find("CloudSea").GetComponent<MeshRenderer>().bounds;
         var camera = Camera.main;
         Assert.That(camera.GetComponent<FollowCamera>(), Is.Not.Null);
         if (character.MovementSkill.Kind == MovementSkillKind.Swap)
@@ -103,7 +104,7 @@ public sealed class GreyboxTraversalTests
         Walk(player, character, Vector3.zero);
         yield return WaitFor(() => Vector2.Distance(camera.WorldToViewportPoint(player.Position),
             new Vector2(.5f, .5f)) < .01f, "FollowCamera at centre");
-        CheckCamera(camera, player.Position);
+        CheckCamera(camera, player.Position, sky);
         foreach (var dir in new[] { Vector3.forward, Vector3.right, Vector3.back, Vector3.left })
         {
             var next = Quaternion.Euler(0, 90, 0) * dir;
@@ -167,7 +168,7 @@ public sealed class GreyboxTraversalTests
                 {
                     camera.aspect = aspect;
                     yield return null;
-                    CheckCamera(camera, player.Position);
+                    CheckCamera(camera, player.Position, sky);
                 }
                 camera.ResetAspect();
                 Walk(player, character, station);
@@ -235,7 +236,7 @@ public sealed class GreyboxTraversalTests
             pets.ApplyMoves(Array.Empty<EnemyMoveIntent>(), Step);
     }
 
-    private static void CheckCamera(Camera camera, Vector3 player)
+    private static void CheckCamera(Camera camera, Vector3 player, Bounds sky)
     {
         foreach (var point in new[] { player, player + Vector3.up * 2 })
         {
@@ -248,10 +249,12 @@ public sealed class GreyboxTraversalTests
             foreach (float y in new[] { 0f, 1f })
             {
                 var ray = camera.ViewportPointToRay(new Vector3(x, y));
-                Assert.That(new Plane(Vector3.up, Vector3.down * .25f).Raycast(ray, out float d), Is.True);
+                Assert.That(new Plane(Vector3.up, Vector3.up * sky.min.y).Raycast(ray, out float d), Is.True);
                 var p = ray.GetPoint(d);
                 extent = Mathf.Max(extent, Mathf.Max(Mathf.Abs(p.x), Mathf.Abs(p.z)));
-                Assert.That(extent, Is.LessThan(64f));
+                Assert.That(p.x, Is.InRange(sky.min.x, sky.max.x));
+                Assert.That(p.z, Is.InRange(sky.min.z, sky.max.z));
+                Assert.That(d, Is.LessThan(camera.farClipPlane));
             }
         TestContext.WriteLine($"Camera {camera.aspect:F3} max extent {extent:F3}");
     }

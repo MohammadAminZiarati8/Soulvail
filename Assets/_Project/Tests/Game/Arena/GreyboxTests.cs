@@ -67,6 +67,83 @@ public sealed class GreyboxTests
     }
 
     [Test]
+    public void SanctuaryUsesOpaqueSharedGeometryOutsideTheSimulation()
+    {
+        var floor = Prefab;
+        Assert.AreEqual("864468b187b33ec419d541078d0472aa",
+            AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(floor.Surface.navMeshData)));
+        Assert.AreEqual(NavMeshCollectGeometry.PhysicsColliders, floor.Surface.useGeometry);
+        Assert.IsEmpty(floor.GetComponentsInChildren<NavMeshModifier>(true));
+        Assert.IsEmpty(floor.GetComponentsInChildren<NavMeshModifierVolume>(true));
+        Assert.IsEmpty(floor.GetComponentsInChildren<NavMeshLink>(true));
+        Assert.IsEmpty(floor.GetComponentsInChildren<NavMeshObstacle>(true));
+        Assert.IsEmpty(floor.GetComponentsInChildren<Light>(true));
+        var renderers = floor.GetComponentsInChildren<Renderer>(true);
+        var material = renderers.SelectMany(r => r.sharedMaterials).Distinct().Single();
+        Assert.AreEqual("Soulvail/Cloud Bell", material.shader.name);
+        Assert.IsFalse(ShaderUtil.ShaderHasError(material.shader));
+        Assert.Less(material.renderQueue, (int)UnityEngine.Rendering.RenderQueue.Transparent);
+        long triangles = 0;
+        int vertices = 0;
+        foreach (var renderer in renderers)
+        {
+            Assert.IsTrue(renderer.enabled && renderer.gameObject.activeSelf, renderer.name);
+            Assert.AreEqual(UnityEngine.Rendering.ShadowCastingMode.Off, renderer.shadowCastingMode);
+            Assert.AreEqual(1, renderer.sharedMaterials.Length);
+            CollectionAssert.AreEquivalent(new[] { typeof(Transform), typeof(MeshFilter), typeof(MeshRenderer) },
+                renderer.GetComponents<Component>().Select(c => c.GetType()), renderer.name);
+            var mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
+            Assert.IsNotNull(mesh, renderer.name);
+            Assert.AreEqual(1, mesh.subMeshCount);
+            Assert.IsTrue(mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Color));
+            Assert.IsFalse(mesh.isReadable);
+            triangles += mesh.GetIndexCount(0) / 3;
+            vertices += mesh.vertexCount;
+        }
+        TestContext.WriteLine($"Sanctuary {renderers.Length} renderers, {triangles} triangles, {vertices} vertices");
+
+        Bounds BoundsOf(string name) => floor.transform.Find(name).GetComponent<MeshRenderer>().localBounds;
+        var slate = BoundsOf("Slate");
+        Assert.That(slate.max.y, Is.EqualTo(0).Within(.001f));
+        Assert.That(slate.size.x, Is.EqualTo(36).Within(.001f));
+        Assert.That(slate.size.z, Is.EqualTo(36).Within(.001f));
+        Assert.GreaterOrEqual(BoundsOf("WingedBell").min.z, 18);
+        Assert.GreaterOrEqual(BoundsOf("TwinWings").min.x, 18);
+        Assert.LessOrEqual(BoundsOf("WindBanners").max.x, -18);
+        Assert.LessOrEqual(BoundsOf("SouthFrieze").max.z, -18);
+        Assert.Less(BoundsOf("SouthFrieze").max.y, .35f);
+        Assert.Less(BoundsOf("CloudSea").max.y, 0);
+    }
+
+    [Test]
+    public void RebuildingFromDressedPrefabPreservesBakedWalkableSurface()
+    {
+        var floor = Object.Instantiate(Prefab);
+        var surface = floor.Surface;
+        var baked = surface.navMeshData;
+        try
+        {
+            Physics.SyncTransforms();
+            var before = NavMesh.CalculateTriangulation();
+            Assert.IsNotEmpty(before.vertices);
+            surface.BuildNavMesh();
+            Assert.AreNotSame(baked, surface.navMeshData);
+            var after = NavMesh.CalculateTriangulation();
+            CollectionAssert.AreEquivalent(before.vertices, after.vertices);
+            CollectionAssert.AreEquivalent(before.areas, after.areas);
+            foreach (var spawn in floor.SpawnPoints)
+                Assert.IsFalse(NavMesh.Raycast(spawn, floor.PlayerStart, out _, NavMesh.AllAreas));
+        }
+        finally
+        {
+            var rebuilt = surface.navMeshData;
+            Object.DestroyImmediate(floor.gameObject);
+            if (rebuilt != baked)
+                Object.DestroyImmediate(rebuilt);
+        }
+    }
+
+    [Test]
     public void ClosedFloorHasOnlyPerimeterCollisionAndOrderedSectorMarkers()
     {
         var floor = Object.Instantiate(Prefab);

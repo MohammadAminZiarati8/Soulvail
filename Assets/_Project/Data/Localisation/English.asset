@@ -1567,3 +1567,79 @@ MonoBehaviour:
     _text: "Records · {0} ›"
   - _key: ui.arena.lockedLink
     _text: "Arena · Locked"
+  - _key: ui.result.view
+    _text: "View results"
+  - _key: ui.result.death
+    _text: "Arena defeat · {0}"
+  - _key: ui.result.finish
+    _text: "Arena · Voluntary finish · {0}"
+  - _key: ui.result.reached
+    _text: "Wave reached"
+  - _key: ui.result.credited
+    _text: "Soul Shards paid"
+  - _key: ui.result.previous
+    _text: "Previous best · {0}"
+  - _key: ui.result.none
+    _text: "None"
+  - _key: ui.result.first
+    _text: "First personal best!"
+  - _key: ui.result.new
+    _text: "New best! +{0}"
+  - _key: ui.result.tie
+    _text: "Personal best tied"
+  - _key: ui.result.best
+    _text: "Best stands"
+  - _key: ui.result.rates
+    _text: "Rate limits · {0} per wave / {1} per boss"
+  - _key: ui.result.cleared
+    _text: "Waves cleared"
+  - _key: ui.result.time
+    _text: "Survival time"
+  - _key: ui.result.kills
+    _text: "Total kills"
+  - _key: ui.result.bosses
+    _text: "Bosses credited"
+  - _key: ui.result.damage
+    _text: "Damage dealt"
+  - _key: ui.result.wavePay
+    _text: "From waves"
+  - _key: ui.result.bossPay
+    _text: "From bosses"
+  - _key: ui.result.base
+    _text: "Base reward"
+  - _key: ui.result.bonus
+    _text: "Extra reward"
+  - _key: ui.result.retry
+    _text: "Retry"
+  - _key: ui.result.zero
+    _text: "No bonus on zero Shards"
+  - _key: ui.result.offline
+    _text: "Bonus unavailable"
+  - _key: ui.result.claimed
+    _text: "Bonus credited"
+  - _key: ui.result.waiting
+    _text: "Verifying bonus..."
+  - _key: ui.result.saving
+    _text: "Saving..."
+  - _key: ui.result.available
+    _text: "Optional bonus"
+  - _key: ui.result.failed
+    _text: "Bonus failed"
+  - _key: ui.result.cancelled
+    _text: "Bonus cancelled"
+  - _key: ui.result.closed
+    _text: "Result closed"
+  - _key: ui.result.banked
+    _text: "Payment saved"
+  - _key: ui.result.double
+    _text: "Double · +{0}"
+  - _key: ui.result.supporter
+    _text: "Supporter · +{0}"
+  - _key: ui.result.retireFailed
+    _text: "Could not close result. Try again."
+  - _key: ui.result.homeFailed
+    _text: "Could not open Home. Try again."
+  - _key: ui.result.launchFailed
+    _text: "Could not start. Retry or go Home."
+  - _key: ui.result.seconds
+    _text: "{0} seconds"

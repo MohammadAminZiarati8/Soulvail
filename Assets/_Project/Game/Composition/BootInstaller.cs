@@ -310,6 +310,7 @@ public static class BootInstaller
         // scope reads it in the next, so it has to outlive both.
         builder.Register<SavedArena>(Lifetime.Singleton);
         builder.Register<ArenaSaveWriter>(Lifetime.Singleton);
+        builder.Register<DisabledArenaBonus>(Lifetime.Singleton).As<IArenaBonusSource>();
         builder.Register(r => new PendingRun(r.Resolve<ContentCatalog>(), r.Resolve<ProfileStore>(),
             r.Resolve<SavedRun>(), r.Resolve<SavedArena>()), Lifetime.Singleton);
 

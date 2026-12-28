@@ -14,6 +14,9 @@ public static class ArenaRewards
     public static int Clear(int wave) => 5 + (5 * Math.Min(4, Band(wave)) + 2) / 4;
     public static int Boss(int wave) => 25 + 5 * Math.Min(5, Band(wave));
 
+    public static int MaxClearRate => Clear(int.MaxValue);
+    public static int MaxBossRate => Boss(int.MaxValue);
+
     // Validate a loaded sum without iterating over an unbounded wave count. Completed pairs
     // cost 40 at 20, 45 at 25 and 50 thereafter. The first two cannot both be pairs.
     public static bool Valid(ArenaSnapshot snapshot)

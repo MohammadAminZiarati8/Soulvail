@@ -124,13 +124,13 @@ internal sealed class ArenaMenu
         _action.interactable = !locked && !busy && (paid || ready && (active || eligible));
         _action.image.color = _action.interactable ? Color.white : Palette.Neutral;
         _actionLabel.text = Get(locked ? "ui.heroes.locked" : busy ? "ui.arena.saving" :
-            paid ? "ui.arena.dismiss" : !ready || !active && !eligible ? "ui.arena.unavailable" :
+            paid ? "ui.result.view" : !ready || !active && !eligible ? "ui.arena.unavailable" :
             active ? "ui.arena.resume" : "ui.arena.start");
         _status.color = paid ? Palette.Essence : Palette.PlayerGhost;
         if (locked)
             _status.text = Get("ui.arena.locked");
         else if (paid)
-            _status.text = Format("ui.arena.paid", slot.Value.Totals.BaseDue);
+            _status.text = Format("ui.arena.paid", profiles.Persisted.Value.Arena.Receipt.Value.TotalPaid);
         else if (!ready)
             _status.text = Get(busy || loading ? "ui.save.loading" : "ui.arena.recovery");
         else if (active)

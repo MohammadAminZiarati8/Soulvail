@@ -91,6 +91,8 @@ namespace Soulvail.Game.Presentation
         [SerializeField] private RectTransform _campaignList;
         [SerializeField] private Sprite _arenaFrame;
 
+        [SerializeField] private RunEndPresenter _resultPanel;
+        private IArenaBonusSource _bonusSource;
         private ArenaMenu _arena;
         private ArenaSaveWriter _writer;
         private SavedArena _slot;
@@ -143,7 +145,8 @@ namespace Soulvail.Game.Presentation
             CharacterPreview preview = null,
             CharacterLookBook looks = null,
             PlaceLookBook places = null,
-            SkillIconBook icons = null, SavedArena arena = null, ArenaSaveWriter writer = null, BootFlow boot = null)
+            SkillIconBook icons = null, SavedArena arena = null, ArenaSaveWriter writer = null, BootFlow boot = null,
+            IArenaBonusSource bonusSource = null)
         {
             _pending = pending ?? throw new ArgumentNullException(nameof(pending));
             _saved = saved ?? throw new ArgumentNullException(nameof(saved));
@@ -159,6 +162,7 @@ namespace Soulvail.Game.Presentation
             _slot = arena;
             _writer = writer;
             _boot = boot;
+            _bonusSource = bonusSource;
         }
 
         /// <summary>
@@ -914,15 +918,17 @@ namespace Soulvail.Game.Presentation
             _starting = true;
             SetButtons(false);
             RefreshArena();
+            if (state == ArenaState.Paid)
+            {
+                // Keep the underlying menu reserved until the modal changes scene.
+                Instantiate(_resultPanel).Recover(_loader, _localizer, _catalog, _writer, _slot,
+                    _pending, _bonusSource);
+                return;
+            }
             RunLaunch launch = null;
             bool failed = false;
             try
             {
-                if (state == ArenaState.Paid)
-                {
-                    failed = !await _writer.Retire(_slot.Value.Stamp);
-                    return;
-                }
                 if (!RunLaunch.CanUseArena(_catalog, _profile.Current, _slot))
                     return;
                 if (state != ArenaState.Active)

@@ -731,7 +731,34 @@ public sealed class ArenaSettlementTests
         Assert.That(ArenaSettlement.Reconcile(paid, result, _catalog), Is.EqualTo(paid));
         var bonus = ArenaSettlement.Bonus(paid, result, stamp, _catalog, ArenaBonus.Verified);
         Assert.That(bonus.Shards - active.Shards, Is.EqualTo(2 * due));
+        Assert.AreEqual(0, paid.Arena.Receipt.Value.BonusPaid);
+        Assert.AreEqual(due, paid.Arena.Receipt.Value.TotalPaid);
+        Assert.AreEqual(due, bonus.Arena.Receipt.Value.BonusPaid);
+        Assert.AreEqual(bonus.Shards - active.Shards, bonus.Arena.Receipt.Value.TotalPaid);
         Assert.That(ArenaSettlement.Bonus(bonus, result, stamp, _catalog, ArenaBonus.Verified), Is.EqualTo(bonus));
+    }
+
+    [Test]
+    public void ProductionSourceNeverGrantsDoubling()
+    {
+        IArenaBonusSource source = new DisabledArenaBonus();
+        var terminal = ToTerminal();
+        Save(terminal);
+        Assert.That(source.Offer(terminal.Stamp), Is.EqualTo(ArenaOffer.Unavailable));
+        var answer = source.Request(terminal.Stamp, default).Result;
+        Assert.AreEqual(terminal.Stamp, answer.Result);
+        Assert.AreEqual(ArenaBonus.Unavailable, answer.Decision);
+        Assert.IsFalse(_writer.Bonus(answer.Result, answer.Decision).Result);
+        Paid(terminal);
+    }
+
+    [Test]
+    public void ReceiptCanShowTwoFullPaymentsEvenIfSpentBetweenThem()
+    {
+        var receipt = new ArenaReceipt(Guid.NewGuid(), Ranger, 1, int.MaxValue, true);
+        Assert.AreEqual(4294967294L, receipt.TotalPaid);
+        Assert.AreEqual(10, ArenaRewards.MaxClearRate);
+        Assert.AreEqual(50, ArenaRewards.MaxBossRate);
     }
 
     [Test]

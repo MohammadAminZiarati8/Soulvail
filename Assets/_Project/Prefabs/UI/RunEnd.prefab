@@ -345,6 +345,10 @@ MonoBehaviour:
   _bossIcon: {fileID: 6411362361368017798}
   _shardIcon: {fileID: 2231050493221510339}
   _openedIcon: {fileID: 757128131846374276}
+  _resultCard: {fileID: 21300000, guid: a93fcc97182595f459e8085470dff242, type: 3}
+  _homeFace: {fileID: 21300000, guid: 3e873d77febe66a4990fcbcf96215893, type: 3}
+  _bonusFace: {fileID: 21300000, guid: e6cc4889b48b45678411ccadd4eff83f, type: 3}
+  _bonusPressed: {fileID: 21300000, guid: 9e2d04ad5c894d4894878aeedab67e17, type: 3}
   _ribbonDefeat: {fileID: 21300000, guid: 374afd7556794df08f5b261626abf998, type: 3}
   _ribbonVictory: {fileID: 21300000, guid: 90b363dc876a429ca7c5164adcb9297d, type: 3}
   _emblemDefeat: {fileID: 21300000, guid: e14c937c1edd4994acf39ac3cc739ac0, type: 3}

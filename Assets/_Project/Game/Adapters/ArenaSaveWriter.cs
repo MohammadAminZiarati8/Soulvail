@@ -26,6 +26,36 @@ public sealed class ArenaSaveWriter
 
     public event Action Changed;
     public bool Busy => _busy;
+    internal bool ProfilePending => _profiles.IsDirty;
+    internal event Action ProfileChanged
+    {
+        add => _profiles.PersistenceChanged += value;
+        remove => _profiles.PersistenceChanged -= value;
+    }
+
+    // Only the acknowledged receipt may drive payment labels, even while replacing the profile.
+    internal ArenaReceipt? Receipt(ArenaStamp expected)
+    {
+        var progress = _profiles.Persisted?.Arena;
+        return progress?.Lineage == expected.Lineage && progress.SettledSequence == expected.Sequence &&
+            progress.Receipt?.AttemptId == expected.AttemptId ? progress.Receipt : null;
+    }
+
+    internal bool CanDouble(ArenaSnapshot terminal) =>
+        ArenaSettlement.Eligible(_profiles.Current, terminal, _catalog) &&
+        _profiles.Current.Shards <= int.MaxValue - terminal.Totals.BaseDue;
+
+    internal bool CanRetry(ArenaSnapshot terminal)
+    {
+        var profile = _profiles.Current;
+        if (!_profiles.ArenaUnlocked || !Receipt(terminal.Stamp).HasValue ||
+            !ArenaRecorder.SupportsHero(_catalog, terminal.HeroId) ||
+            !RunLaunch.CanUseArena(_catalog, profile, _saved))
+            return false;
+        RunCharacter.RequireOwned(_catalog, profile, terminal.HeroId);
+        return true;
+    }
+
     public bool RequiresRetry => !_busy && LastError != null && (_saved.Held ||
         Committed is ArenaState.Terminal or ArenaState.Bound or ArenaState.Prepared);
     // A write starts at capture. Suspension joins the existing work, including

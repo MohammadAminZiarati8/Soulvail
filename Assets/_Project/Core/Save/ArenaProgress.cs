@@ -28,6 +28,8 @@ public readonly struct ArenaReceipt
     public int Wave { get; }
     public int BasePaid { get; }
     public bool BonusClaimed { get; }
+    public int BonusPaid => BonusClaimed ? BasePaid : 0;
+    public long TotalPaid => (long)BasePaid + BonusPaid;
 }
 
 /// <summary>Immutable v6 data shared by every profile copy. Empty has no identity until boot.</summary>

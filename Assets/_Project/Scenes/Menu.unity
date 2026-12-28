@@ -1998,6 +1998,7 @@ MonoBehaviour:
   _heroes: {fileID: 319754901}
   _places: {fileID: 633151775}
   _campaignList: {fileID: 1900000711}
+  _resultPanel: {fileID: 6536825896776230430, guid: a5ac48a5aaa5a8f4aaf7a590ce80c3b1, type: 3}
   _arenaFrame: {fileID: 21300000, guid: a93fcc97182595f459e8085470dff242, type: 3}
   _background: {fileID: 1900000014}
   _greenButton: {fileID: 21300000, guid: c4b8cf8331e779143abdb3fa63a31b8e, type: 3}

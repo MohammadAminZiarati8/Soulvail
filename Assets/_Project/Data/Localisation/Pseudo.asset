@@ -1740,3 +1740,79 @@ MonoBehaviour:
     _text: "[Récôrds · {0} › ·····]"
   - _key: ui.arena.lockedLink
     _text: "[Aréna · Lôckéd ·····]"
+  - _key: ui.result.view
+    _text: "[Víéw résúlts ····]"
+  - _key: ui.result.death
+    _text: "[Aréñá déféát · {0} ······]"
+  - _key: ui.result.finish
+    _text: "[Áréñá · Vôlúñtáry fíñísh · {0} ·········]"
+  - _key: ui.result.reached
+    _text: "[Wávé réáchéd ····]"
+  - _key: ui.result.credited
+    _text: "[Sôúl Shárds páíd ·····]"
+  - _key: ui.result.previous
+    _text: "[Prévíôús bést · {0} ······]"
+  - _key: ui.result.none
+    _text: "[Nôñé ··]"
+  - _key: ui.result.first
+    _text: "[Fírst pérsôñál bést! ······]"
+  - _key: ui.result.new
+    _text: "[Néw bést! +{0} ·····]"
+  - _key: ui.result.tie
+    _text: "[Pérsôñál bést tíéd ······]"
+  - _key: ui.result.best
+    _text: "[Bést stáñds ·····]"
+  - _key: ui.result.rates
+    _text: "[Ráté límíts · {0} pér wávé / {1} pér bôss ·············]"
+  - _key: ui.result.cleared
+    _text: "[Wávés cléáréd ····]"
+  - _key: ui.result.time
+    _text: "[Súrvívál tímé ····]"
+  - _key: ui.result.kills
+    _text: "[Tôtál kílls ····]"
+  - _key: ui.result.bosses
+    _text: "[Bôssés crédítéd ·····]"
+  - _key: ui.result.damage
+    _text: "[Dámágé déált ····]"
+  - _key: ui.result.wavePay
+    _text: "[Frôm wávés ····]"
+  - _key: ui.result.bossPay
+    _text: "[Frôm bôssés ····]"
+  - _key: ui.result.base
+    _text: "[Básé réwárd ····]"
+  - _key: ui.result.bonus
+    _text: "[Extrá réwárd ····]"
+  - _key: ui.result.retry
+    _text: "[Rétry ··]"
+  - _key: ui.result.zero
+    _text: "[Nô bôñús ôñ zérô Shárds ·······]"
+  - _key: ui.result.offline
+    _text: "[Bôñús úñáváíláblé ······]"
+  - _key: ui.result.claimed
+    _text: "[Bôñús crédítéd ·····]"
+  - _key: ui.result.waiting
+    _text: "[Vérífyíñg bôñús... ······]"
+  - _key: ui.result.saving
+    _text: "[Sávíñg... ···]"
+  - _key: ui.result.available
+    _text: "[Optíôñál bôñús ·····]"
+  - _key: ui.result.failed
+    _text: "[Bôñús fáíléd ····]"
+  - _key: ui.result.cancelled
+    _text: "[Bôñús cáñcélléd ·····]"
+  - _key: ui.result.closed
+    _text: "[Résúlt clôséd ····]"
+  - _key: ui.result.banked
+    _text: "[Páyméñt sávéd ····]"
+  - _key: ui.result.double
+    _text: "[Dôúblé · +{0} ····]"
+  - _key: ui.result.supporter
+    _text: "[Súppôrtér · +{0} ·····]"
+  - _key: ui.result.retireFailed
+    _text: "[Côúld ñôt clôsé résúlt. Try ágáíñ. ···········]"
+  - _key: ui.result.homeFailed
+    _text: "[Côúld ñôt ôpéñ Hômé. Try ágáíñ. ··········]"
+  - _key: ui.result.launchFailed
+    _text: "[Côúld ñôt stárt. Rétry ôr gô Hômé. ···········]"
+  - _key: ui.result.seconds
+    _text: "[{0} sécôñds ····]"

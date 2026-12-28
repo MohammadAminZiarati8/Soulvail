@@ -23,7 +23,7 @@ using static Soulvail.Tests.PlayMode.BootSmokeTests;
 namespace Soulvail.Tests.PlayMode;
 
 [PrebuildSetup(typeof(SaveShelter)), PostBuildCleanup(typeof(SaveShelter))]
-public sealed class ArenaMenuTests
+public sealed partial class ArenaMenuTests
 {
     private static readonly string[] Heroes = { "ranger", "beastmaster", "dervish" };
     private static readonly ContentId Ranger = new("character.ranger");
@@ -507,6 +507,11 @@ public sealed class ArenaMenuTests
         MenuShot("recovered");
         Assert.AreEqual(ArenaState.Paid, Writer.State);
         Tap(Control("ArenaAction"));
+        yield return null;
+        var panel = _ui.InScene<RunEndPresenter>();
+        Assert.IsTrue(panel.IsShown);
+        Shot(Field<Button>(panel, "_return"), "recovered-defeat");
+        yield return ReturnHome();
         Assert.AreEqual(ArenaState.Retired, Writer.State);
         Assert.IsFalse(Root().Resolve<PendingRun>().IsSet);
         Assert.AreEqual(1, Profiles.Current.Arena.SettledSequence);
@@ -577,7 +582,8 @@ public sealed class ArenaMenuTests
                 string tag = "pseudo-" + name + (left ? "-left" : "-right");
                 void Check(float factor)
                 {
-                    canvas.scaleFactor = factor * Mathf.Sqrt(width * 720f / (411f * 914));
+                    var reference = canvas.GetComponent<CanvasScaler>().referenceResolution;
+                    canvas.scaleFactor = factor * Mathf.Sqrt(width * 720f / (reference.x * reference.y));
                     safe.anchorMin = new Vector2(left ? .05f : 0, .025f);
                     safe.anchorMax = new Vector2(left ? 1 : .95f, .975f);
                     Canvas.ForceUpdateCanvases();

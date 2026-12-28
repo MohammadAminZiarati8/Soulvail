@@ -1501,3 +1501,69 @@ MonoBehaviour:
     _text: "This checkpoint needs a compatible game version. The file is unchanged."
   - _key: ui.save.recovery
     _text: "Found backup data without its save. Restore the correct file and retry."
+  - _key: ui.menu.destination
+    _text: "Continue \xB7 {0} \xB7 Stage {1}"
+  - _key: ui.arena.hero
+    _text: "Hero \xB7 {0}  \u203A"
+  - _key: ui.arena.best
+    _text: "Hero best \xB7 Wave {0}"
+  - _key: ui.arena.overall
+    _text: "All heroes \xB7 Wave {0}"
+  - _key: ui.arena.free
+    _text: "Free \xB7 Unlimited attempts"
+  - _key: ui.arena.choose
+    _text: "Choose an eligible hero"
+  - _key: ui.arena.opening
+    _text: "Saved \xB7 {0} \xB7 Wave {1}"
+  - _key: ui.arena.bossRest
+    _text: "{0} \xB7 Boss rest after wave {1}"
+  - _key: ui.arena.rest
+    _text: "{0} \xB7 Rest after wave {1}"
+  - _key: ui.arena.paid
+    _text: "Soul Shards received \xB7 {0}"
+  - _key: ui.arena.locked
+    _text: "Defeat Old Croaker in Jungle stage 5"
+  - _key: ui.arena.unavailable
+    _text: "Unavailable"
+  - _key: ui.arena.recovery
+    _text: "Check your Arena save and restart. Campaign is separate."
+  - _key: ui.arena.failed
+    _text: "Could not open Arena. Try again."
+  - _key: ui.arena.start
+    _text: "Start Arena"
+  - _key: ui.arena.resume
+    _text: "Resume Arena"
+  - _key: ui.arena.dismiss
+    _text: "Close result"
+  - _key: ui.arena.save
+    _text: "Save & Home"
+  - _key: ui.arena.finish
+    _text: "Finish"
+  - _key: ui.arena.saveRest
+    _text: "Resume from the start of this rest. Changes during rest are saved when the next wave begins."
+  - _key: ui.arena.saveCombat
+    _text: "Resume from the start of this wave. Earned Shards stay with this attempt."
+  - _key: ui.arena.saving
+    _text: "Saving..."
+  - _key: ui.arena.saveFailed
+    _text: "Could not verify the save. Check storage and retry, or cancel to stay here."
+  - _key: ui.arena.confirm
+    _text: "End this attempt permanently? You cannot resume it.\nSoul Shards to collect \xB7 {0}"
+  - _key: ui.arena.end
+    _text: "End attempt"
+  - _key: ui.arena.retryHome
+    _text: "Retry Home"
+  - _key: ui.arena.finished
+    _text: "Arena finished"
+  - _key: ui.arena.wave
+    _text: "Wave reached"
+  - _key: ui.arena.noBest
+    _text: "Hero best · None yet"
+  - _key: ui.arena.noOverall
+    _text: "All heroes · None yet"
+  - _key: ui.arena.link
+    _text: "Arena · Wave {0} ›"
+  - _key: ui.arena.records
+    _text: "Records · {0} ›"
+  - _key: ui.arena.lockedLink
+    _text: "Arena · Locked"

@@ -339,7 +339,7 @@ public sealed class HomeScreenTests
         Assert.That(cont.gameObject.activeSelf, Is.True);
         Assert.That(SpriteFile(cont), Is.EqualTo("Button_Blue.png"));
         Assert.That(SpriteFile(play), Is.EqualTo("Button_Green.png"));
-        Assert.That(Field<TMP_Text>("_continueLabel").text, Is.EqualTo($"Continue \xB7 Stage {stage}"));
+        Assert.That(Field<TMP_Text>("_continueLabel").text, Is.EqualTo($"Continue \xB7 Jungle \xB7 Stage {stage}"));
         Assert.That(Field<TMP_Text>("_descendLabel").text, Is.EqualTo("Play"));
 
         cont.onClick.Invoke();

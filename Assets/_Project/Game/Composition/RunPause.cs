@@ -111,6 +111,7 @@ public sealed class RunPause : IDisposable
     public bool IsPaused => _holder.HasValue || Critical || _background;
 
     internal bool Critical { get; private set; }
+    internal bool Suspended => _background;
     private bool _background;
 
     internal void HoldSave(bool held) => SetHold(held, _background);

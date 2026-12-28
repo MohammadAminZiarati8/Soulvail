@@ -1279,6 +1279,8 @@ namespace Soulvail.Game.Composition
             builder.RegisterBuildCallback(resolver =>
             {
                 _ticker = resolver.Resolve<RunTicker>();
+                if (_pausePresenter != null && _hudPresenter != null)
+                    _pausePresenter.BindStick(_hudPresenter.GetComponentInChildren<FloatingStick>(true));
                 if (_suspended)
                     _ticker.Suspend(true);
             });

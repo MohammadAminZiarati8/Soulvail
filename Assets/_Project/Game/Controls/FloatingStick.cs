@@ -283,7 +283,7 @@ namespace Soulvail.Game.Controls
         /// Sends zero, returns the visuals to rest (hidden when floating) and gives up the capture. Idempotent, so a pointer-up
         /// followed by a disable in the same frame costs one event, not two.
         /// </summary>
-        private void Release()
+        internal void Release()
         {
             if (_pointerId == NoPointer)
             {

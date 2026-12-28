@@ -32,6 +32,18 @@ public sealed class ArenaSaveWriter
     // profile edits queued behind it, without scheduling a second replacement.
     public Task<bool> FlushPending() => !_busy && _profiles.IsDirty ? Drain(_ordered) : _ordered;
 
+    // Home never invents a mid-wave checkpoint. Check the acknowledged predecessor again
+    // after joining any outstanding journal/profile work, including a lost acknowledgement.
+    public async Task<bool> ConfirmHome(ArenaSnapshot expected)
+    {
+        if (!await FlushPending() || State != ArenaState.Active || !_saved.Value.Matches(expected))
+            return false;
+        await _profiles.RequireCurrentDisk();
+        var disk = await _store.LoadArena();
+        return disk.HasValue && expected.Matches(disk.Value) && State == ArenaState.Active &&
+            !_profiles.IsDirty && expected.Matches(_saved.Value);
+    }
+
     private async Task<bool> Drain(Task<bool> boundary)
     {
         if (!await boundary)

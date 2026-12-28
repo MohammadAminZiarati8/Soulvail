@@ -88,6 +88,14 @@ namespace Soulvail.Game.Presentation
 
         [Tooltip("The Places tab's column (UI-11g), a child of Safe under the tab bar. Off until the tab is tapped.")]
         [SerializeField] private PlaceList _places;
+        [SerializeField] private RectTransform _campaignList;
+        [SerializeField] private Sprite _arenaFrame;
+
+        private ArenaMenu _arena;
+        private ArenaSaveWriter _writer;
+        private SavedArena _slot;
+        private BootFlow _boot;
+        private bool _fromArena;
 
         [Header("Dressing")]
         [SerializeField] private Image _background;
@@ -112,7 +120,7 @@ namespace Soulvail.Game.Presentation
         private bool _classSelectWasOpen;
         private bool _draggingStage;
 
-        internal bool CanLaunch => (_profile == null || _profile.IsReady) &&
+        internal bool CanLaunch => !_starting && (_profile == null || _profile.IsReady) &&
             _saved?.Blocked != true && _pending?.IsSet != true;
 
         /// <summary>The place the home screen shows and <c>Play</c> starts, as of the last <see cref="Draw"/>.</summary>
@@ -135,7 +143,7 @@ namespace Soulvail.Game.Presentation
             CharacterPreview preview = null,
             CharacterLookBook looks = null,
             PlaceLookBook places = null,
-            SkillIconBook icons = null)
+            SkillIconBook icons = null, SavedArena arena = null, ArenaSaveWriter writer = null, BootFlow boot = null)
         {
             _pending = pending ?? throw new ArgumentNullException(nameof(pending));
             _saved = saved ?? throw new ArgumentNullException(nameof(saved));
@@ -148,6 +156,9 @@ namespace Soulvail.Game.Presentation
             _looks = looks;
             _pictures = places;
             _icons = icons;
+            _slot = arena;
+            _writer = writer;
+            _boot = boot;
         }
 
         /// <summary>
@@ -217,12 +228,9 @@ namespace Soulvail.Game.Presentation
         private void OnEnable()
         {
             // Direct Editor entry can enable the scene before an asynchronous boot completes.
-            if (_profile != null && (!_profile.IsReady || _saved.Blocked))
+            if (_profile != null && !_profile.IsReady)
             {
-                if (!_profile.IsReady)
-                    _profile.Initialized += OnReady;
-                else
-                    _saved.Available += OnReady;
+                _profile.Initialized += OnReady;
                 SetButtons(false);
                 _continue.gameObject.SetActive(false);
                 return;
@@ -308,9 +316,18 @@ namespace Soulvail.Game.Presentation
             Write(_descendLabel, PlayKey);
             Write(_infoLabel, InfoKey);
 
-            DressButtons(_saved.IsPresent);
-
             _starting = false;
+            _fromArena = false;
+            _saved.Available += CampaignReady;
+            CampaignReady();
+            if (_writer != null && _campaignList != null && _catalog.TryGetMode(ArenaSnapshot.Mode, out _))
+            {
+                _arena ??= new ArenaMenu(_localizer, _catalog, _campaignList, _arenaFrame,
+                    _descend, _continue, _className, _playTab.transform, OpenPlaces, ChooseForArena, StartArena, Continue);
+                _writer.Changed += RefreshArena;
+                _profile.PersistenceChanged += RefreshArena;
+                _boot.Changed += RefreshArena;
+            }
             _draggingStage = false;
 
             Draw();
@@ -365,9 +382,13 @@ namespace Soulvail.Game.Presentation
             {
                 string role = Localize(character.Weapon.Kind == WeaponKind.Cone ? MeleeKey : RangedKey);
                 _infoLabel.text = _localizer.Format(RoleInfoKey, role);
+                _infoLabel.enableAutoSizing = true;
+                _infoLabel.fontSizeMin = 10;
+                _infoLabel.fontSizeMax = 18;
             }
 
             _bodyDirty = true;
+            RefreshArena();
         }
 
         /// <summary>
@@ -513,7 +534,12 @@ namespace Soulvail.Game.Presentation
                     int stage = _saved.Value.StageIndex;
                     _continueLabel.text = _localizer is null
                         ? $"{ContinueStageKey} {stage}"
-                        : _localizer.Format(ContinueStageKey, stage);
+                        : _catalog != null && _catalog.TryGetMode(_saved.Value.ModeId, out var destination)
+                            ? _localizer.Format(new LocKey("ui.menu.destination"), _localizer.Get(destination.NameKey), stage)
+                            : _localizer.Format(ContinueStageKey, stage);
+                    _continueLabel.enableAutoSizing = true;
+                    _continueLabel.fontSizeMin = 11;
+                    _continueLabel.fontSizeMax = 21;
                 }
                 else
                 {
@@ -557,10 +583,16 @@ namespace Soulvail.Game.Presentation
             label.text = Localize(key);
         }
 
+        private void CampaignReady()
+        {
+            SetButtons(!_starting && !_saved.Blocked);
+            DressButtons(_saved.IsPresent);
+            RefreshArena();
+        }
+
         private void OnReady()
         {
             _profile.Initialized -= OnReady;
-            _saved.Available -= OnReady;
             SetButtons(true);
             OnEnable();
         }
@@ -570,7 +602,13 @@ namespace Soulvail.Game.Presentation
             if (_profile != null)
                 _profile.Initialized -= OnReady;
             if (_saved != null)
-                _saved.Available -= OnReady;
+                _saved.Available -= CampaignReady;
+            if (_arena != null)
+            {
+                _writer.Changed -= RefreshArena;
+                _profile.PersistenceChanged -= RefreshArena;
+                _boot.Changed -= RefreshArena;
+            }
 
             if (_descend != null)
             {
@@ -640,6 +678,9 @@ namespace Soulvail.Game.Presentation
 
         private void OnTab(Tab tab)
         {
+            if (_starting)
+                return;
+            _fromArena = false;
             switch (tab)
             {
                 case Tab.Heroes:
@@ -764,6 +805,13 @@ namespace Soulvail.Game.Presentation
         /// <summary>Select on the Heroes tab saved a pick: home again, drawn with it (UI-13b).</summary>
         private void OnHeroTabPicked(ContentId characterId)
         {
+            if (_fromArena)
+            {
+                _fromArena = false;
+                Draw();
+                OpenPlaces();
+                return;
+            }
             ShowHome();
             Draw();
         }
@@ -814,6 +862,7 @@ namespace Soulvail.Game.Presentation
             }
 
             _places.Show(_profile.Current, SelectedMode);
+            RefreshArena();
 
             if (_tabs != null)
             {
@@ -826,7 +875,7 @@ namespace Soulvail.Game.Presentation
         /// <summary>An open place was tapped: it becomes the pick, with the current class, and home shows it.</summary>
         private void OnPlaceTapped(ContentId modeId)
         {
-            if (_profile is null || _catalog is null || !_catalog.Mode(modeId).IsListed)
+            if (_starting || _profile is null || _catalog is null || !_catalog.Mode(modeId).IsListed)
             {
                 return;
             }
@@ -834,6 +883,83 @@ namespace Soulvail.Game.Presentation
             _profile.Pick(PickedCharacter(_catalog, _roster, _profile.Current), modeId);
             ShowHome();
             Draw();
+        }
+
+        private void ChooseForArena()
+        {
+            if (_starting)
+                return;
+            _fromArena = true;
+            OpenHeroes();
+        }
+
+        private void RefreshArena()
+        {
+            if (_arena == null || SelectedCharacter.Value == null)
+                return;
+            _arena.Draw(_profile, SelectedCharacter, _slot, _writer, _saved, _starting || _pending.IsSet, _boot.Loading);
+        }
+
+        private async void StartArena()
+        {
+            if (!isActiveAndEnabled || _starting || _pending.IsSet || !_profile.ArenaUnlocked || _profile.IsDirty ||
+                _writer.Busy || !_places.gameObject.activeInHierarchy)
+                return;
+
+            var state = _writer.State;
+            var hero = SelectedCharacter;
+            if (!_arena.Matches(state, hero, _slot))
+                return;
+
+            _starting = true;
+            SetButtons(false);
+            RefreshArena();
+            RunLaunch launch = null;
+            bool failed = false;
+            try
+            {
+                if (state == ArenaState.Paid)
+                {
+                    failed = !await _writer.Retire(_slot.Value.Stamp);
+                    return;
+                }
+                if (!RunLaunch.CanUseArena(_catalog, _profile.Current, _slot))
+                    return;
+                if (state != ArenaState.Active)
+                {
+                    RunCharacter.RequireOwned(_catalog, _profile.Current, hero);
+                    if (hero != PickedCharacter(_catalog, _roster, _profile.Current) ||
+                        !ArenaRecorder.SupportsHero(_catalog, hero))
+                        return;
+                    if (!await _writer.Prepare(hero, Environment.TickCount, Guid.NewGuid()))
+                    {
+                        failed = true;
+                        return;
+                    }
+                }
+                if (this == null || !isActiveAndEnabled || _writer.State != ArenaState.Active)
+                    return;
+                launch = _pending.Resume(_slot.Value);
+                await _loader.LoadAsync(SceneLoader.Run);
+            }
+            catch (Exception exception)
+            {
+                _pending.Cancel(launch);
+                failed = true;
+                Debug.LogWarning($"Arena launch failed. {exception.Message}");
+            }
+            finally
+            {
+                if (this != null && isActiveAndEnabled)
+                {
+                    _starting = false;
+                    CampaignReady();
+                    RefreshTopBar();
+                    _topBar?.SetTitle(Localize(PlacesTitleKey));
+                    if (failed)
+                        _arena.ShowFailure();
+                }
+            }
         }
 
         private async void Play()
@@ -895,6 +1021,8 @@ namespace Soulvail.Game.Presentation
         {
             _continue.interactable = value;
             _descend.interactable = value;
+            if (_arena != null)
+                _arena.SetCampaignEnabled(value);
         }
     }
 }

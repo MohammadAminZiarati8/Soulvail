@@ -588,7 +588,11 @@ public sealed class ArenaSettlementTests
         Assert.IsTrue(play.Kill(20, first));
         var journal = play.Journal().Value;
         _disk.Delay = Point.Journal;
+        var previous = _saved.Value;
         var pending = _writer.Commit(journal);
+        var home = _writer.ConfirmHome(journal);
+        var stale = _writer.ConfirmHome(previous);
+        Assert.IsFalse(home.IsCompleted || stale.IsCompleted);
         var flush = _writer.FlushPending();
         using var pause = new RunPause();
         pause.Pause(PauseReason.Menu);
@@ -602,6 +606,8 @@ public sealed class ArenaSettlementTests
         }
         _disk.Release.SetResult(true);
         Assert.IsTrue(await pending && await flush);
+        Assert.IsTrue(await home);
+        Assert.IsFalse(await stale);
         pause.Resume(PauseReason.Menu);
         Restart();
         Assert.IsTrue(journal.Matches(_saved.Value));

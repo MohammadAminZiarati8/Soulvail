@@ -310,6 +310,17 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         };
     }
 
+    /// <summary>Include physics hits reported after the last tick in the paused quote and boss journal.</summary>
+    public void ResolveArenaPause()
+    {
+        if (_inArenaTick || !IsRunning || State.ArenaPhase != ArenaRunPhase.Combat ||
+            State.Combat.IsDead || OpeningRecorder?.Waiting == true)
+            return;
+        int count = State.Enemies.DrainDeaths(_deaths);
+        State.Arena.Resolve(_deaths.AsSpan(0, count));
+        State.EnemiesLeft = State.Arena.Remaining;
+    }
+
     /// <summary>Only the explicit confirmation command can finish a living attempt.</summary>
     public bool FinishArena(bool confirmed, bool paused)
     {
@@ -317,10 +328,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             State.ArenaRecorder?.Waiting == true || State.ArenaOutcome != ArenaOutcome.None ||
             !(State.ArenaPhase == ArenaRunPhase.Rest || paused && State.ArenaPhase == ArenaRunPhase.Combat))
             return false;
-        // Physics can have reported a cone or charge since the last drain.
-        // Settle already resolved hits without advancing the simulation.
-        int count = State.Enemies.DrainDeaths(_deaths);
-        State.Arena.Resolve(_deaths.AsSpan(0, count));
+        ResolveArenaPause();
         State.ArenaOutcome = ArenaOutcome.Finish;
         End();
         return true;

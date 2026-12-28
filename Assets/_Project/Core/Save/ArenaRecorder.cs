@@ -48,10 +48,13 @@ public sealed class ArenaRecorder
         return ArenaScore.Prepare(progress, attempt, hero, random.Seed, plan.Freeze(), build);
     }
 
+    public static bool SupportsHero(ContentCatalog catalog, ContentId hero) =>
+        hero.Value is "character.ranger" or "character.beastmaster" or "character.dervish" &&
+        catalog.TryGetTreeFor(hero, out _);
+
     private static void RequireHero(ContentCatalog catalog, ContentId hero)
     {
-        if (hero.Value is not ("character.ranger" or "character.beastmaster" or "character.dervish") ||
-            !catalog.TryGetTreeFor(hero, out _))
+        if (!SupportsHero(catalog, hero))
             throw new ArgumentException("Missing or unsupported Arena hero.");
     }
 

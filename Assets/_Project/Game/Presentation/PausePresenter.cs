@@ -88,7 +88,7 @@ namespace Soulvail.Game.Presentation
     /// gap (ledger row 8).
     /// </para>
     /// </remarks>
-    public sealed class PausePresenter : MonoBehaviour
+    public sealed partial class PausePresenter : MonoBehaviour
     {
         /// <summary>Back to the fight (M3-14c).</summary>
         /// <remarks>
@@ -318,8 +318,13 @@ namespace Soulvail.Game.Presentation
             RunPause pause,
             DomainEventHub hub,
             SceneLoader loader,
-            ILocalizer localizer)
+            ILocalizer localizer, RunLaunch launch = null, RunTicker ticker = null, ArenaSaveWriter writer = null)
         {
+            if (launch?.Arena.HasValue == true && !launch.ArenaPractice)
+            {
+                _arenaWriter = writer;
+                _ticker = ticker;
+            }
             _session = session ?? throw new ArgumentNullException(nameof(session));
             _pause = pause ?? throw new ArgumentNullException(nameof(pause));
             _loader = loader ?? throw new ArgumentNullException(nameof(loader));
@@ -401,6 +406,8 @@ namespace Soulvail.Game.Presentation
 
             // Down whatever the prefab was left dressed as, so a panel someone was editing cannot
             // ship covering the arena — HudPresenter's argument for its death panel.
+            if (_arenaWriter != null)
+                BuildArenaActions();
             HidePanel();
 
             RefreshIcon();
@@ -427,6 +434,8 @@ namespace Soulvail.Game.Presentation
             _diedSubscription?.Dispose();
             _diedSubscription = null;
 
+            if (_arenaWriter != null)
+                _arenaWriter.Changed -= OnArenaSaved;
             Unwire(_icon, Open);
             Unwire(_resume, Close);
             Unwire(_quit, Quit);
@@ -458,6 +467,8 @@ namespace Soulvail.Game.Presentation
         /// </remarks>
         private void Update()
         {
+            if (_arenaWriter != null)
+                UpdateArena();
             RefreshIcon();
             RefreshPanel();
 
@@ -500,6 +511,11 @@ namespace Soulvail.Game.Presentation
             }
 
             _pause.Pause(PauseReason.Menu);
+            if (_arenaWriter != null)
+            {
+                _stick?.Release();
+                _ticker.OnArenaMenuOpened();
+            }
 
             IsOpen = true;
             _quitting = false;
@@ -518,11 +534,8 @@ namespace Soulvail.Game.Presentation
         /// </remarks>
         public void Close()
         {
-            if (!IsOpen)
-            {
+            if (!IsOpen || _dialog != ExitDialog.None)
                 return;
-            }
-
             IsOpen = false;
 
             // **Above the pause, and it is the only ordering these lines have.** Neither screen
@@ -538,6 +551,7 @@ namespace Soulvail.Game.Presentation
             // and Resume throws when it is handed a reason that is not the holder.
             if (_pause != null && _pause.Holder == PauseReason.Menu)
             {
+                _ticker?.OnArenaMenuClosed();
                 _pause.Resume(PauseReason.Menu);
             }
 
@@ -570,7 +584,7 @@ namespace Soulvail.Game.Presentation
         /// </remarks>
         public void OpenSkills()
         {
-            if (!IsOpen || _quitting || _skillsScreen == null || _skillsScreen.IsOpen ||
+            if (!IsOpen || _quitting || _dialog != ExitDialog.None || _skillsScreen == null || _skillsScreen.IsOpen ||
                 (_treeScreen != null && _treeScreen.IsOpen))
             {
                 return;
@@ -614,7 +628,7 @@ namespace Soulvail.Game.Presentation
         /// </remarks>
         public void OpenTree()
         {
-            if (!IsOpen || _quitting || _treeScreen == null || _treeScreen.IsOpen ||
+            if (!IsOpen || _quitting || _dialog != ExitDialog.None || _treeScreen == null || _treeScreen.IsOpen ||
                 (_skillsScreen != null && _skillsScreen.IsOpen))
             {
                 return;
@@ -633,7 +647,7 @@ namespace Soulvail.Game.Presentation
                 _treeScreen.OpenHoldingPause(OnFreeTreeClosed);
 
                 // Refused (something else holds the pause): the panel takes Menu back untouched.
-                if (!_treeScreen.IsOpen && !_pause.IsPaused)
+                if (!_treeScreen.IsOpen && _pause.Holder == null)
                 {
                     _pause.Pause(PauseReason.Menu);
                 }
@@ -651,6 +665,7 @@ namespace Soulvail.Game.Presentation
         /// <summary>The tree gave the panel back. Rule 5's callback, and this door's whole half of it.</summary>
         private void OnTreeClosed()
         {
+            _treeFrame = Time.frameCount;
             RefreshPanel();
         }
 
@@ -664,7 +679,8 @@ namespace Soulvail.Game.Presentation
         /// </remarks>
         private void OnFreeTreeClosed()
         {
-            if (IsOpen && !_retired && _pause is not null && !_pause.IsPaused)
+            _treeFrame = Time.frameCount;
+            if (IsOpen && !_retired && _pause is not null && _pause.Holder == null)
             {
                 _pause.Pause(PauseReason.Menu);
             }
@@ -699,6 +715,11 @@ namespace Soulvail.Game.Presentation
                 return;
             }
 
+            if (_arenaWriter != null)
+            {
+                Ask(ExitDialog.Save);
+                return;
+            }
             _quitting = true;
 
             SetPanelInteractable(false);
@@ -753,6 +774,7 @@ namespace Soulvail.Game.Presentation
         /// </remarks>
         private void OnPlayerDied(PlayerDied evt)
         {
+            _dialog = ExitDialog.None;
             Close();
 
             _retired = true;
@@ -839,6 +861,8 @@ namespace Soulvail.Game.Presentation
             bool skillsUp = _skillsScreen != null && _skillsScreen.IsOpen;
             bool treeUp = _treeScreen != null && _treeScreen.IsOpen;
 
+            if (_dialog != ExitDialog.None)
+                return;
             if (_viewTree != null)
             {
                 bool offered = _treeScreen != null && _treeScreen.HasTree;
@@ -852,7 +876,8 @@ namespace Soulvail.Game.Presentation
                 }
             }
 
-            SetPanelInteractable(IsOpen && !_quitting && !skillsUp && !treeUp);
+            SetPanelInteractable(IsOpen && !_quitting && !skillsUp && !treeUp &&
+                (_arenaWriter == null || !_pause.Critical && !_pause.Suspended));
 
             RefreshViewTreeLabel();
         }
@@ -899,6 +924,8 @@ namespace Soulvail.Game.Presentation
                 _panel.interactable = value;
             }
 
+            if (_finish != null)
+                _finish.interactable = value;
             if (_resume != null)
             {
                 _resume.interactable = value;
@@ -1016,6 +1043,12 @@ namespace Soulvail.Game.Presentation
             float frameTop = Mathf.Lerp(18f, FrameTopDp, room) * px;
             float frameBottom = Mathf.Lerp(8f, FrameBottomDp, room) * px;
             float ribbon = Mathf.Lerp(32f, RibbonHeightDp, room) * px;
+            if (_dialog != ExitDialog.None)
+            {
+                LayoutDialog(safe.center - panel.rect.center, width, height, gap, frameTop, frameBottom, ribbon, px);
+                return;
+            }
+
             int shown = 0;
 
             for (int i = 0; i < _column.Length; i++)
@@ -1059,6 +1092,8 @@ namespace Soulvail.Game.Presentation
             SizeLabel(_skillsLabel, px);
             SizeLabel(_viewTreeLabel, px);
             SizeLabel(_quitLabel, px);
+            if (_finish != null)
+                LayoutExits(width, gap, px);
 
             float top = centre.y + (span / 2f);
             float bottom = centre.y - (span / 2f);

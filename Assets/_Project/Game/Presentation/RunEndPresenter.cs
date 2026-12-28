@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Soulvail.Core.Content;
 using Soulvail.Core.Events;
 using Soulvail.Core.Ports;
+using Soulvail.Core.Save;
 using Soulvail.Game.Adapters;
 using Soulvail.Game.Composition;
 using Soulvail.Game.Controls;
@@ -235,6 +236,9 @@ namespace Soulvail.Game.Presentation
         [SerializeField] private Sprite _emblemVictory;
 
         private SceneLoader _loader;
+        private ArenaSaveWriter _arena;
+        private SavedArena _slot;
+        private ArenaStamp? _result;
         private ILocalizer _localizer;
         private ContentCatalog _catalog;
 
@@ -316,7 +320,7 @@ namespace Soulvail.Game.Presentation
         /// </remarks>
         [Inject]
         public void Construct(DomainEventHub hub, SceneLoader loader, ILocalizer localizer, ContentCatalog catalog,
-            ShardWriter shardWriter = null)
+            ShardWriter shardWriter = null, RunLaunch launch = null, ArenaSaveWriter arena = null, SavedArena slot = null)
         {
             _loader = loader ?? throw new ArgumentNullException(nameof(loader));
             _localizer = localizer;
@@ -325,6 +329,12 @@ namespace Soulvail.Game.Presentation
             // rather than throwing on a run that has already ended.
             _catalog = catalog;
             _shardWriter = shardWriter;
+            if (launch?.Arena.HasValue == true && !launch.ArenaPractice)
+            {
+                _arena = arena;
+                _slot = slot;
+                _arena.Changed += OnSettlement;
+            }
 
             if (hub is null)
             {
@@ -397,13 +407,29 @@ namespace Soulvail.Game.Presentation
             Hide();
         }
 
-        /// <remarks>
-        /// Explicit rather than left to the hub's disposal: a screen destroyed before its scope — a
-        /// scene reload, an arena opened without a run — would otherwise stay in a subscriber list
-        /// and be handed an event for a component Unity has killed.
-        /// </remarks>
+        // Use the ordinary Home screen only after both the terminal and receipt are durable.
+        private void OnSettlement()
+        {
+            if (_result.HasValue || _arena.Busy || _arena.State != ArenaState.Paid)
+                return;
+            var terminal = _slot.Value;
+            _result = terminal.Stamp;
+            bool death = terminal.Outcome == ArenaOutcome.Death;
+            Write(_title, death ? TitleKey : new LocKey("ui.arena.finished"));
+            Write(_depthLabel, new LocKey("ui.arena.wave"));
+            _depth.text = terminal.Totals.Reached.ToString();
+            _bosses.text = terminal.Totals.Bosses.ToString();
+            _shards.text = terminal.Totals.BaseDue.ToString();
+            Dress(death ? _emblemDefeat : _emblemVictory, death ? _ribbonDefeat : _ribbonVictory);
+            _waitingForPose = death && _fall != null && _fall.PresentingDeath;
+            if (!_waitingForPose)
+                Show();
+        }
+
         private void OnDestroy()
         {
+            if (_arena != null)
+                _arena.Changed -= OnSettlement;
             _awardSubscription?.Dispose();
             _awardSubscription = null;
             _finishSubscription?.Dispose();
@@ -611,6 +637,19 @@ namespace Soulvail.Game.Presentation
 
             try
             {
+                if (_result is ArenaStamp stamp && _arena.State != ArenaState.Retired)
+                {
+                    bool retired = await _arena.Retire(stamp);
+                    if (this == null)
+                        return;
+                    if (!retired)
+                    {
+                        _leaving = false;
+                        _return.interactable = true;
+                        Write(_returnLabel, new LocKey("ui.arena.retryHome"));
+                        return;
+                    }
+                }
                 await _loader.LoadAsync(SceneLoader.Menu);
             }
             catch (Exception exception)
@@ -801,7 +840,7 @@ namespace Soulvail.Game.Presentation
             float width = Mathf.Min(area.width - (2f * (ColumnSideDp + FrameSideDp) * px), ColumnMaxWidthDp * px);
             bool hero = _newHero != null && _newHero.gameObject.activeSelf;
             // Leave all three payout rows and a full-size Home target below both notices.
-            bool compact = hero && area.height < 540f * px;
+            bool compact = (hero || _result.HasValue) && area.height < 540f * px;
             float row = (compact ? 30f : RowHeightDp) * px;
             float rowGap = (compact ? 4f : RowGapDp) * px;
             float exit = (compact ? 48f : ReturnHeightDp) * px;
@@ -816,7 +855,7 @@ namespace Soulvail.Game.Presentation
             Vector2 centre = area.center;
             float emblem = EmblemDp * px;
             float overlap = (compact ? 8f : EmblemOverlapDp) * px;
-            if (hero)
+            if (hero || _result.HasValue)
             {
                 // Centre the whole silhouette, including the part above the stone frame.
                 emblem = Mathf.Clamp(area.height - frame - halfRibbon + overlap, 0f, emblem);
@@ -1014,6 +1053,7 @@ namespace Soulvail.Game.Presentation
                 rect.offsetMin = Vector2.zero;
                 rect.offsetMax = new Vector2(-FigureInsetDp * px, 0f);
                 Size(figure, figureDp * px, TextAlignmentOptions.MidlineRight);
+                FitLine(figure, rect.rect.width);
             }
         }
 

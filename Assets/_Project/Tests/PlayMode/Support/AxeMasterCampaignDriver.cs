@@ -172,7 +172,8 @@ internal sealed class AxeMasterCampaignDriver
         var menu = InScene<MenuPresenter>();
         Assert.That(InScene<TabBar>().Current, Is.EqualTo(Tab.Play));
         var label = Read<MenuPresenter, Component>(menu, "_continueLabel");
-        string expected = _boot.Resolve<ILocalizer>().Format(new LocKey("ui.menu.continue.stage"), stage);
+        var text = _boot.Resolve<ILocalizer>();
+        string expected = text.Format(new LocKey("ui.menu.destination"), text.Get(Catalog.Mode(Saved.Value.ModeId).NameKey), stage);
         Assert.That(label.GetType().GetProperty("text").GetValue(label), Is.EqualTo(expected));
         beforeContinue?.Invoke();
         Click<MenuPresenter>(menu, "_continue", $"Continue at stage {stage}");

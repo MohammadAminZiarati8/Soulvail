@@ -150,6 +150,17 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
     public bool FinishPractice(bool confirmed) => _launch?.ArenaPractice == true && FinishArena(confirmed);
 #endif
 
+    private int _closedMenuFrame = -1;
+
+    internal void OnArenaMenuOpened()
+    {
+        _skillArc.Clear();
+        ((RunSession)_session).ResolveArenaPause();
+        SubmitBoundary();
+    }
+
+    internal void OnArenaMenuClosed() => _closedMenuFrame = Time.frameCount;
+
     public bool FinishArena(bool confirmed)
     {
         if (!confirmed || _launch?.IsArena != true || _heldForSuspension || _pause.Critical ||
@@ -322,7 +333,7 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
     }
 
     /// <summary>
-    /// Consumes the scoped launch. Only stage runs and explicit Editor practice start input and simulation.
+    /// Consumes the scoped launch. Persistent Arena launches need an acknowledged checkpoint before starting input.
     /// </summary>
     /// <remarks>
     /// By the time this runs, <c>EnemyViews</c> is already listening. That is guaranteed by
@@ -457,7 +468,8 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
         if (_launch?.IsArena == true)
         {
             _heldForSuspension = _suspended?.Invoke() == true;
-            if (_pause.IsPaused || _heldForSuspension || (_session as RunSession)?.OpeningRecorder?.Waiting == true)
+            if (_pause.IsPaused || _heldForSuspension || _closedMenuFrame == Time.frameCount ||
+                (_session as RunSession)?.OpeningRecorder?.Waiting == true)
             {
                 _skillArc.Clear();
                 return;

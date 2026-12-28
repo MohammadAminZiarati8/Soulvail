@@ -54,7 +54,9 @@ namespace Soulvail.Game.Views;
 /// </remarks>
 public sealed class ProjectileViews : IDisposable
 {
-    private readonly Dictionary<int, BindLook> _bindLooks = new();
+    private readonly Dictionary<int, BindLook> _bindLooks = new(1);
+    private readonly AnimationCurve _bindingWidth = AnimationCurve.Constant(0f, 1f, 1f);
+    private readonly MaterialPropertyBlock _bindingTint = new();
     private readonly IDisposable _bindCastSubscription;
     private readonly IDisposable _bindBoundarySubscription;
     private readonly IDisposable _bindEndedSubscription;
@@ -187,7 +189,8 @@ public sealed class ProjectileViews : IDisposable
         int classPrewarm = 0,
         Transform viewer = null,
         EnemyLookBook enemyLooks = null,
-        EnemyViews enemies = null)
+        EnemyViews enemies = null,
+        int volleyPrewarm = 0)
     {
         if (hub is null)
         {
@@ -202,7 +205,10 @@ public sealed class ProjectileViews : IDisposable
         // The pool makes the resolver, prefab and prewarm checks — a destroyed prefab is a live
         // reference that only compares equal to null through Unity's operator, and a destroyed
         // parent is normalised to the scene root.
-        var defaultPool = new ViewPool<ProjectileView>(resolver, prefab, parent, prewarm);
+        _bindingTint.SetColor("_BaseColor", Presentation.Palette.Player);
+        _bindingTint.SetColor("_EmissionColor", Presentation.Palette.Player * 2f);
+        _byId.EnsureCapacity(prewarm);
+        var defaultPool = new ViewPool<ProjectileView>(resolver, prefab, parent, prewarm, PrepareShot);
 
         _resolver = resolver;
         _parent = parent;
@@ -235,7 +241,10 @@ public sealed class ProjectileViews : IDisposable
 
                 if (look.VolleyProjectile != null)
                 {
-                    KindFor(look.VolleyProjectile);
+                    // One arrow and one landing per target in a full Arena crowd.
+                    int count = Math.Max(volleyPrewarm, classPrewarm);
+                    ImpactPoolFor(look.VolleyProjectile.Impact, count);
+                    KindFor(look.VolleyProjectile, count);
                 }
             }
         }
@@ -449,6 +458,21 @@ public sealed class ProjectileViews : IDisposable
         _trailLooks.Clear();
     }
 
+    private void PrepareShot(ProjectileView view)
+    {
+        view.PrepareLook();
+        var trail = view.GetComponentInChildren<TrailRenderer>(true);
+        _trailLooks.Add(view, new TrailLook
+        {
+            Trail = trail,
+            Bodies = view.GetComponentsInChildren<MeshRenderer>(true),
+            Gradient = trail != null ? trail.colorGradient : null,
+            WidthCurve = trail != null ? trail.widthCurve : null,
+            Time = trail != null ? trail.time : 0f,
+            Width = trail != null ? trail.widthMultiplier : 0f,
+        });
+    }
+
     private void OnFired(ProjectileFired evt)
     {
         ShotKind kind = KindOf(evt.SpecId, evt.IsVolley);
@@ -465,18 +489,7 @@ public sealed class ProjectileViews : IDisposable
             }
         }
         view.Bind(evt.Id, origin, evt.Target.ToUnity(), evt.FlightTime);
-        if (!_trailLooks.TryGetValue(view, out TrailLook trailLook))
-        {
-            var trail = view.GetComponentInChildren<TrailRenderer>(true);
-            trailLook = new TrailLook
-            {
-                Trail = trail,
-                Gradient = trail != null ? trail.colorGradient : null,
-                Time = trail != null ? trail.time : 0f,
-                Width = trail != null ? trail.widthMultiplier : 0f,
-            };
-            _trailLooks.Add(view, trailLook);
-        }
+        var trailLook = _trailLooks[view];
         trailLook.Player = evt.SourceId == 0 && !evt.IsVolley;
         trailLook.Ricochet = evt.IsRicochet;
         trailLook.Crossfire = evt.ShotOrigin == ShotOrigin.Crossfire;
@@ -501,7 +514,8 @@ public sealed class ProjectileViews : IDisposable
         // Thirty objects called "Projectile" in the hierarchy are unreadable the moment one of them
         // misbehaves. Editor-only because it allocates a string per shot, which a wave of Spitters
         // should not pay for on a phone.
-        view.name = $"Projectile {evt.Id} ({evt.SpecId})";
+        if (!Application.isPlaying)
+            view.name = $"Projectile {evt.Id} ({evt.SpecId})";
 #endif
     }
 
@@ -540,9 +554,13 @@ public sealed class ProjectileViews : IDisposable
         }
         else if (tint.a > 0f)
         {
-            var gradient = new Gradient();
-            gradient.SetKeys(new[] { new GradientColorKey(tint, 0f), new GradientColorKey(tint, 1f) }, trail.Gradient.alphaKeys);
-            trail.Trail.colorGradient = gradient;
+            if (trail.PathGradient == null || trail.PathTint != tint)
+            {
+                trail.PathTint = tint;
+                trail.PathGradient = new Gradient();
+                trail.PathGradient.SetKeys(new[] { new GradientColorKey(tint, 0f), new GradientColorKey(tint, 1f) }, trail.Gradient.alphaKeys);
+            }
+            trail.Trail.colorGradient = trail.PathGradient;
         }
         else
         {
@@ -561,6 +579,10 @@ public sealed class ProjectileViews : IDisposable
         public bool Crossfire;
         public bool Heavy;
         public Gradient ShadeGradient;
+        public Gradient PathGradient;
+        public Color PathTint;
+        public MeshRenderer[] Bodies;
+        public AnimationCurve WidthCurve;
         public bool Bright;
         public float Time;
         public float Width;
@@ -642,27 +664,26 @@ public sealed class ProjectileViews : IDisposable
             return;
         }
         ProjectileView view = rental.View;
-        var trail = view.GetComponentInChildren<TrailRenderer>(true);
-        var bodies = view.GetComponentsInChildren<MeshRenderer>(true);
+        var cached = _trailLooks[view];
+        var trail = cached.Trail;
+        var bodies = cached.Bodies;
         var look = new BindLook { Trail = trail, Bodies = bodies };
         if (trail != null)
         {
-            look.Gradient = trail.colorGradient;
+            look.Gradient = cached.Tint.a > 0f ? cached.PathGradient : cached.Gradient;
             look.Width = trail.widthMultiplier;
-            look.WidthCurve = trail.widthCurve;
+            look.WidthCurve = cached.WidthCurve;
             look.Time = trail.time;
             // A thin, short, opaque tail reads as rope instead of the ordinary fading streak.
             trail.startColor = trail.endColor = Presentation.Palette.Player;
             trail.widthMultiplier = 0.035f;
-            trail.widthCurve = AnimationCurve.Constant(0f, 1f, 1f);
+            trail.widthCurve = _bindingWidth;
             trail.time = 0.12f;
         }
-        var cyan = new MaterialPropertyBlock();
-        cyan.SetColor("_BaseColor", Presentation.Palette.Player);
-        cyan.SetColor("_EmissionColor", Presentation.Palette.Player * 2f);
+
         foreach (MeshRenderer body in bodies)
         {
-            body.SetPropertyBlock(cyan);
+            body.SetPropertyBlock(_bindingTint);
         }
         _bindLooks[_lastPlayerShot] = look;
     }
@@ -693,11 +714,12 @@ public sealed class ProjectileViews : IDisposable
 
     private void ClearBindingArrows()
     {
-        // Lifecycle edge only. Copy ids because returning a body also removes its saved look.
-        var ids = new int[_bindLooks.Count];
-        _bindLooks.Keys.CopyTo(ids, 0);
-        foreach (int id in ids)
+        // Restoring removes the entry, so read one key at a time.
+        while (_bindLooks.Count != 0)
         {
+            var entries = _bindLooks.GetEnumerator();
+            entries.MoveNext();
+            int id = entries.Current.Key;
             RestoreBindingArrow(id);
             if (_byId.TryGetValue(id, out Rental rental))
             {
@@ -755,7 +777,7 @@ public sealed class ProjectileViews : IDisposable
         if (!_kinds.TryGetValue(prefab, out ShotKind kind))
         {
             kind = new ShotKind(
-                new ViewPool<ProjectileView>(_resolver, prefab, _parent, prewarm ?? _classPrewarm),
+                new ViewPool<ProjectileView>(_resolver, prefab, _parent, prewarm ?? _classPrewarm, PrepareShot),
                 ImpactPoolFor(prefab.Impact),
                 ImpactPoolFor(prefab.RicochetSpark));
 
@@ -766,7 +788,7 @@ public sealed class ProjectileViews : IDisposable
     }
 
     /// <summary>The pool of <paramref name="impact"/>, shared by every shot that names it, or null for none.</summary>
-    private ViewPool<ImpactView> ImpactPoolFor(ImpactView impact)
+    private ViewPool<ImpactView> ImpactPoolFor(ImpactView impact, int? prewarm = null)
     {
         // Unity's ==, for KindOf's reason.
         if (impact == null)
@@ -776,7 +798,7 @@ public sealed class ProjectileViews : IDisposable
 
         if (!_impactPools.TryGetValue(impact, out ViewPool<ImpactView> pool))
         {
-            pool = new ViewPool<ImpactView>(_resolver, impact, _parent, _classPrewarm);
+            pool = new ViewPool<ImpactView>(_resolver, impact, _parent, prewarm ?? _classPrewarm);
 
             _impactPools.Add(impact, pool);
         }

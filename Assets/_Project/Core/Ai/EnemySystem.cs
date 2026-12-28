@@ -262,7 +262,7 @@ public sealed class EnemySystem
             var body = Registry.PrepareBoss(Enemy(spec.EnemySpecId), sand);
             body.Health.MaxHp.ReserveCapacity(1);
             body.ContactDamage.ReserveCapacity(1);
-            body.MoveSpeed.ReserveCapacity(1);
+            body.MoveSpeed.ReserveCapacity(3);
             return new BossBehaviour(body, spec, _bossInner(body, spec));
         }
     }

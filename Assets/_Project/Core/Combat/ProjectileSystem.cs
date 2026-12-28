@@ -467,7 +467,7 @@ public sealed class ProjectileSystem
         float flightTime = shot.FlightTime;
 
         int id = _nextId;
-        _nextId++;
+        _nextId = checked(id + 1);
 
         _shots[_count] = new InFlight(id, now, now + flightTime, shot, chain, whirlwindFarMultiplier, target);
         _count++;

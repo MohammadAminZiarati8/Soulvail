@@ -482,8 +482,11 @@ public sealed class EnemyHealthBarTests
 
         foreach (Image image in new[] { _fill, _ghost })
         {
-            Assert.That(image.rectTransform.offsetMin, Is.EqualTo(Vector2.one * pxPerDp));
-            Assert.That(image.rectTransform.offsetMax, Is.EqualTo(-Vector2.one * pxPerDp));
+            // RectTransform reconstructs offsets from pivot, size and position.
+            // At fractional DPI the round trip can differ by a few float bits.
+            var inset = Vector2.one * pxPerDp;
+            Assert.That(Vector2.Distance(image.rectTransform.offsetMin, inset), Is.LessThan(1e-5f));
+            Assert.That(Vector2.Distance(image.rectTransform.offsetMax, -inset), Is.LessThan(1e-5f));
         }
 
         // And it floats above the body rather than standing in it.

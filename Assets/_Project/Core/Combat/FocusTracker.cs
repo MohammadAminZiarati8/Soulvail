@@ -115,6 +115,9 @@ public sealed class FocusTracker
     /// </remarks>
     public float StationaryTime { get; private set; }
 
+    // Only Arena constrains the carry to its drift-corrected absolute clock.
+    internal float StationaryLimit { private get; set; } = float.MaxValue;
+
     /// <summary>
     /// Advances the ramp by one tick and applies whatever that did to the fire rate.
     /// </summary>
@@ -141,7 +144,7 @@ public sealed class FocusTracker
         }
         else
         {
-            StationaryTime += dt;
+            StationaryTime = Math.Min(StationaryTime + dt, StationaryLimit);
         }
 
         if (_gain == 0f)

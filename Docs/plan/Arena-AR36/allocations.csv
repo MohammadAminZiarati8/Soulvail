@@ -1,0 +1,56 @@
+run,trace,source,parent,hits,bytes,first,last
+P0,horde,DebugOverlay.Refresh(),Soulvail.Game.dll!Soulvail.Game.Presentation::DebugOverlay.LateUpdate() [Invoke],192,13878,1,47
+P0,horde,EnemyView.OnSpawn(),GetComponentNullErrorMessage,12,7560,19,40
+P0,horde,EnemyViews.OnSpawned(),GetComponentNullErrorMessage,4,2552,19,40
+P0,horde,Rental..ctor(),GetComponentNullErrorMessage,4,2520,19,40
+P0,horde,DebugOverlay.Fixed(),Soulvail.Game.dll!Soulvail.Game.Presentation::DebugOverlay.LateUpdate() [Invoke],64,1934,1,47
+P0,horde,EnemyViews.OnSpawned(),UnityEngine.UI.dll!UnityEngine.UI::Image.OnEnable() [Invoke],12,640,19,40
+P0,horde,EnemyViews.OnSpawned(),UnityEngine.CoreModule.dll!::UpdateFunction.Invoke() [Invoke],12,456,19,40
+P0,horde,DebugOverlay.AppendDirector(),Soulvail.Game.dll!Soulvail.Game.Presentation::DebugOverlay.LateUpdate() [Invoke],16,384,1,47
+P0,horde,DebugOverlay.AppendStage(),Soulvail.Game.dll!Soulvail.Game.Presentation::DebugOverlay.LateUpdate() [Invoke],8,192,1,47
+P0,pair,DebugOverlay.Refresh(),Soulvail.Game.dll!Soulvail.Game.Presentation::DebugOverlay.LateUpdate() [Invoke],192,13864,1,46
+P0,pair,EnemyView.OnSpawn(),GetComponentNullErrorMessage,6,3852,27,27
+P0,pair,BossBarView.Identify(),UnityEngine.CoreModule.dll!::UpdateFunction.Invoke() [Invoke],30,2890,27,27
+P0,pair,DebugOverlay.Fixed(),Soulvail.Game.dll!Soulvail.Game.Presentation::DebugOverlay.LateUpdate() [Invoke],72,2166,1,46
+P0,pair,EnemyViews.OnSpawned(),GetComponentNullErrorMessage,2,1300,27,27
+P0,pair,Rental..ctor(),GetComponentNullErrorMessage,2,1284,27,27
+P0,pair,ProjectileViews.OnFired(),UnityEngine.CoreModule.dll!::UpdateFunction.Invoke() [Invoke],12,528,28,47
+P0,pair,DebugOverlay.AppendDirector(),Soulvail.Game.dll!Soulvail.Game.Presentation::DebugOverlay.LateUpdate() [Invoke],16,384,1,46
+P0,pair,SkillArcButton.Draw(),Soulvail.Game.dll!Soulvail.Game.Presentation::SkillArc.Update() [Invoke],10,306,16,47
+P0,pair,ProjectileViews.OnBindingCast(),UnityEngine.CoreModule.dll!::UpdateFunction.Invoke() [Invoke],6,256,28,28
+P0,pair,EnemyViews.OnSpawned(),UnityEngine.CoreModule.dll!::UpdateFunction.Invoke() [Invoke],6,234,27,27
+P0,pair,DebugOverlay.AppendStage(),Soulvail.Game.dll!Soulvail.Game.Presentation::DebugOverlay.LateUpdate() [Invoke],8,192,1,46
+P0,pair,EnemyViews.OnSpawned(),UnityEngine.UI.dll!UnityEngine.UI::Image.OnEnable() [Invoke],3,160,27,27
+P0,pair,DuneclawView.ClipLength(),UnityEngine.CoreModule.dll!::UpdateFunction.Invoke() [Invoke],4,122,27,27
+P0,pair,BossViews.OnFissureArmed(),UnityEngine.CoreModule.dll!::UpdateFunction.Invoke() [Invoke],2,60,44,44
+P1,horde,DebugOverlay.Refresh(),Soulvail.Game.dll!Soulvail.Game.Presentation::DebugOverlay.LateUpdate() [Invoke],16,9576,1,47
+P1,horde,EnemyViews.OnSpawned(),UnityEngine.UI.dll!UnityEngine.UI::Image.OnEnable() [Invoke],12,640,19,40
+P1,pair,DebugOverlay.Refresh(),Soulvail.Game.dll!Soulvail.Game.Presentation::DebugOverlay.LateUpdate() [Invoke],14,8382,1,41
+P1,pair,BossBarView.Identify(),UnityEngine.CoreModule.dll!::UpdateFunction.Invoke() [Invoke],30,2890,27,27
+P1,pair,SkillArcButton.Draw(),Soulvail.Game.dll!Soulvail.Game.Presentation::SkillArc.Update() [Invoke],10,306,16,47
+P1,pair,EnemyViews.OnSpawned(),UnityEngine.UI.dll!UnityEngine.UI::Image.OnEnable() [Invoke],3,160,27,27
+P4,horde,DebugOverlay.Refresh(),Soulvail.Game.dll!Soulvail.Game.Presentation::DebugOverlay.LateUpdate() [Invoke],16,9580,1,47
+P4,horde,EnemyViews.OnSpawned(),UnityEngine.UI.dll!UnityEngine.UI::Image.OnEnable() [Invoke],12,640,19,40
+P4,pair,DebugOverlay.Refresh(),Soulvail.Game.dll!Soulvail.Game.Presentation::DebugOverlay.LateUpdate() [Invoke],14,8382,1,41
+P4,pair,BossBarView.Identify(),UnityEngine.CoreModule.dll!::UpdateFunction.Invoke() [Invoke],28,2520,27,27
+P4,pair,SkillArcButton.Draw(),Soulvail.Game.dll!Soulvail.Game.Presentation::SkillArc.Update() [Invoke],10,306,16,47
+P4,pair,EnemyViews.OnSpawned(),UnityEngine.UI.dll!UnityEngine.UI::Image.OnEnable() [Invoke],3,160,27,27
+P4,dense,DebugOverlay.Refresh(),Soulvail.Game.dll!Soulvail.Game.Presentation::DebugOverlay.LateUpdate() [Invoke],16,9612,1,46
+P4,dense,RangerAnimatorView.OnDamaged(),Unity.TextMeshPro.dll!TMPro::TextMeshPro.OnEnable() [Invoke],17,5816,1,1
+P4,dense,RangerAnimatorView.OnDamaged(),Unity.TextMeshPro.dll!TMPro::TextMeshPro.Awake() [Invoke],9,3848,1,1
+P4,dense,EnemyAnimatorView.HasMove(),UnityEngine.CoreModule.dll!::UpdateFunction.Invoke() [Invoke],45,1806,1,34
+P4,dense,SkillArcButton.Draw(),Soulvail.Game.dll!Soulvail.Game.Presentation::SkillArc.Update() [Invoke],18,554,9,40
+P4,dense,HudPresenter.WriteHp(),UnityEngine.CoreModule.dll!::UpdateFunction.Invoke() [Invoke],6,270,9,42
+P6,horde,DebugOverlay.Refresh(),Soulvail.Game.dll!Soulvail.Game.Presentation::DebugOverlay.LateUpdate() [Invoke],14,8394,1,41
+P6,horde,EnemyViews.OnSpawned(),UnityEngine.UI.dll!UnityEngine.UI::Image.OnEnable() [Invoke],12,640,19,40
+P6,pair,DebugOverlay.Refresh(),Soulvail.Game.dll!Soulvail.Game.Presentation::DebugOverlay.LateUpdate() [Invoke],18,10770,0,47
+P6,pair,BossBarView.Identify(),UnityEngine.CoreModule.dll!::UpdateFunction.Invoke() [Invoke],24,2424,27,27
+P6,pair,SkillArcButton.Draw(),Soulvail.Game.dll!Soulvail.Game.Presentation::SkillArc.Update() [Invoke],12,364,16,48
+P6,pair,EnemyViews.OnSpawned(),UnityEngine.UI.dll!UnityEngine.UI::Image.OnEnable() [Invoke],3,160,27,27
+P6,dense,DebugOverlay.Refresh(),Soulvail.Game.dll!Soulvail.Game.Presentation::DebugOverlay.LateUpdate() [Invoke],16,9612,1,47
+P6,dense,EnemyAnimatorView.HasMove(),UnityEngine.CoreModule.dll!::UpdateFunction.Invoke() [Invoke],45,1806,1,34
+P6,dense,SkillArcButton.Draw(),Soulvail.Game.dll!Soulvail.Game.Presentation::SkillArc.Update() [Invoke],18,554,9,40
+P6,dense,HudPresenter.WriteHp(),UnityEngine.CoreModule.dll!::UpdateFunction.Invoke() [Invoke],6,270,9,42
+P6,steady,DebugOverlay.Refresh(),Soulvail.Game.dll!Soulvail.Game.Presentation::DebugOverlay.LateUpdate() [Invoke],16,9592,0,41
+P6,steady,SkillArcButton.Draw(),Soulvail.Game.dll!Soulvail.Game.Presentation::SkillArc.Update() [Invoke],18,554,10,40
+P6,steady,HudPresenter.WriteHp(),UnityEngine.CoreModule.dll!::UpdateFunction.Invoke() [Invoke],8,360,7,40

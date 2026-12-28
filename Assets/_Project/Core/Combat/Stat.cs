@@ -57,6 +57,7 @@ public sealed class Stat
     private readonly List<Modifier> _modifiers = new();
 
     private object _reservedSource;
+    private object _secondSource;
     private float _base;
     private float _value;
 
@@ -173,9 +174,10 @@ public sealed class Stat
 
         float before = ValueBeforeMutation();
 
-        if (_reservedSource != null && !ReferenceEquals(modifier.Source, _reservedSource))
+        if (_reservedSource != null && !ReferenceEquals(modifier.Source, _reservedSource) &&
+            !ReferenceEquals(modifier.Source, _secondSource))
         {
-            ReserveCapacity(2);
+            ReserveCapacity(_secondSource == null ? 2 : 3);
         }
 
         _modifiers.Add(modifier);
@@ -187,8 +189,13 @@ public sealed class Stat
     // Keep a slot available for a transient modifier whose first application is in a tick.
     internal void ReserveModifierSlot(object source)
     {
-        _reservedSource = source;
-        ReserveCapacity(1);
+        // Battle Rhythm and Axe Storm share fire rate. A second reservation
+        // must not displace the first when ranks are purchased between casts.
+        if (_reservedSource == null)
+            _reservedSource = source;
+        else if (!ReferenceEquals(source, _reservedSource))
+            _secondSource = source;
+        ReserveCapacity(_secondSource == null ? 1 : 2);
     }
 
     internal void ReserveCapacity(int slots)

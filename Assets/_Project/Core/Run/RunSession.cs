@@ -1474,7 +1474,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // arrives immediately and unmissably either way.
         if (State.Arena != null && (State.Arena.Stopped || State.ArenaRecorder?.Waiting == true || !(snapshot.Dt > 0) || !float.IsFinite(snapshot.Dt)))
             return;
-        State.Time += snapshot.Dt;
+        State.Time = State.Arena?.NextTime(State.Time, snapshot.Dt) ?? State.Time + snapshot.Dt;
 
         // The same second, in the object the effect handlers hold. Here rather than anywhere lower
         // so that it is already this tick's before combat, the skills step or a behaviour can read
@@ -1566,6 +1566,8 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // Age existing statuses before combat can open a fresh roll guard.
         State.Status.Tick(snapshot.Dt);
         State.Combat.AxeMaster?.BeginStep();
+        if (State.Arena != null)
+            State.Combat.Focus.StationaryLimit = State.Time;
         State.Combat.Tick(
             snapshot.Dt,
             State.Time,
@@ -2688,6 +2690,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
     {
         State.Enemies.RetireWave();
         State.Projectiles.RetireWave();
+        _shades.RetireCrossfire();
         State.Zones.RetireAttacks();
         _traps.Clear();
         _shockwaves.Clear();

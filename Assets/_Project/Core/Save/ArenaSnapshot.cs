@@ -73,6 +73,12 @@ public readonly struct ArenaTotals
     public long ClearShards { get; }
     public long BossShards { get; }
     public long BaseDue => ClearShards + BossShards;
+
+    internal bool Matches(in ArenaTotals other) =>
+        Reached == other.Reached && Cleared == other.Cleared && PreviousBest == other.PreviousBest &&
+        Kills == other.Kills && Bosses == other.Bosses && WaveBossCredits == other.WaveBossCredits &&
+        Elapsed == other.Elapsed && Damage == other.Damage &&
+        ClearShards == other.ClearShards && BossShards == other.BossShards;
 }
 
 /// <summary>One committed boundary. Rest holds the next draw. Terminal carries only the frozen result.</summary>
@@ -150,8 +156,11 @@ public readonly struct ArenaSnapshot
     public bool Matches(ArenaSnapshot other) => Stamp.SameAttempt(other.Stamp) &&
         Stamp.Revision == other.Stamp.Revision && HeroId == other.HeroId && Seed == other.Seed &&
         Recovered == other.Recovered && Phase == other.Phase && Outcome == other.Outcome && RestSeconds == other.RestSeconds &&
-        Totals.Equals(other.Totals) && (Phase == ArenaPhase.Terminal ||
-            Plan.Matches(other.Plan) && Build.Matches(other.Build));
+        Totals.Matches(other.Totals) && (Phase == ArenaPhase.Terminal ||
+            // A successful write acknowledges the same two immutable objects.
+            // Recovery may supply independently decoded copies and must compare their contents.
+            (ReferenceEquals(Plan, other.Plan) || Plan.Matches(other.Plan)) &&
+            (ReferenceEquals(Build, other.Build) || Build.Matches(other.Build)));
 
     public bool CanReplace(ArenaSnapshot? previous)
     {

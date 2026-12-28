@@ -185,6 +185,14 @@ namespace Soulvail.Game.Views
             }
         }
 
+        internal void PrepareElite()
+        {
+            if (_root == null || _badge != null)
+                return;
+            PlaceBadge(PixelsPerDp());
+            _badge.gameObject.SetActive(false);
+        }
+
         public bool EliteVisible => _badge != null && _badge.gameObject.activeSelf;
 
         /// <summary>

@@ -51,6 +51,26 @@ public sealed class TimedEffectsTests
 
     // ---- Holding and expiring (rules 1, 2) -------------------------------------------------------
 
+    [TestCase(3600f)]
+    [TestCase(65536f)]
+    public void ConsecutiveShortTimersExpireOnceAtLateAbsoluteTimes(float now)
+    {
+        var effect = new Marker();
+        var source = new object();
+        for (int i = 1; i <= 100; i++)
+        {
+            float end = now + .05f;
+            _timed.Hold(effect, source, end);
+            _timed.Tick(end - .01f);
+            Assert.AreEqual(1, _timed.Count);
+            _timed.Tick(end);
+            _timed.Tick(end);
+            Assert.Zero(_timed.Count);
+            Assert.AreEqual(i, _handler.Removed.Count);
+            now = end;
+        }
+    }
+
     [Test]
     public void Timed_HoldsAndExpires()
     {

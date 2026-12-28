@@ -268,6 +268,15 @@ public sealed class ShadeSystem
         _events.Publish(new ShadeFaded(shade.Id, shade.Position, expired));
     }
 
+    // Crossfire's temporary shooters belong to the volley. They have no
+    // autonomous shot or carry record. Removal must not fire Fading Burst.
+    internal void RetireCrossfire()
+    {
+        for (int i = _count - 1; i >= 0; i--)
+            if (_standing[i].Kind == ShadeKind.Crossfire)
+                Retire(i, expired: false);
+    }
+
     internal void Carry(HeroCarry c)
     {
         int count = c.Count("shades", _count, Capacity);

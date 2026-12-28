@@ -534,6 +534,16 @@ namespace Soulvail.Game.Views
                     "view on its Animator View field.");
             }
 
+            // Pay TMP's initial Awake and mesh cost before the first dodge.
+            // Both labels are localized once in Construct.
+            if (_blockPop != null && _blockPopLeft <= 0f)
+            {
+                _blockPop.text = _dodgedText.Length >= _immuneText.Length ? _dodgedText : _immuneText;
+                _blockPop.gameObject.SetActive(true);
+                _blockPop.ForceMeshUpdate();
+                _blockPop.gameObject.SetActive(false);
+            }
+
             // Dark until core says a volley is ready. The prefab stores it inactive too; this is
             // for a scene that saved it lit.
             if (_volleyGlow != null)

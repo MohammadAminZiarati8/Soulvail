@@ -1,0 +1,17 @@
+run,action,mode,campaignHero,campaignSeed,stage,campaignLevel,arenaHero,arenaSeed,revision,phase,wave,path,arenaLevel,points
+T5,jungle-both,mode.jungle,character.ranger,90662140,6,9,character.ranger,90675281,10,Opening,5,path.ranger.marksman,11,8
+T5,jungle-advanced,mode.jungle,character.ranger,90662140,7,10,character.ranger,90675281,10,Opening,5,path.ranger.marksman,11,8
+T5,jungle-paid,mode.jungle,character.ranger,90662140,7,10,character.ranger,90675281,12,Terminal,5,,,
+T5,jungle-fresh,mode.jungle,character.ranger,90662140,7,10,character.ranger,90696984,2,Opening,1,,1,0
+T5,axe-master-both,mode.sunscar,character.ranger,91037718,2,2,character.beastmaster,91047421,10,Opening,5,path.axe-master,11,8
+T5,axe-master-advanced,mode.sunscar,character.ranger,91037718,3,4,character.beastmaster,91047421,10,Opening,5,path.axe-master,11,8
+T5,axe-master-paid,mode.sunscar,character.ranger,91037718,3,4,character.beastmaster,91047421,12,Terminal,5,,,
+T5,axe-master-fresh,mode.sunscar,character.ranger,91037718,3,4,character.beastmaster,91074140,2,Opening,1,,1,0
+T5,bladedancer-both,mode.sunscar,character.ranger,91081156,2,2,character.dervish,91090765,10,Opening,5,path.bladedancer,11,8
+T5,bladedancer-advanced,mode.sunscar,character.ranger,91081156,3,4,character.dervish,91090765,10,Opening,5,path.bladedancer,11,8
+T5,bladedancer-paid,mode.sunscar,character.ranger,91081156,3,4,character.dervish,91090765,12,Terminal,5,,,
+T5,bladedancer-fresh,mode.sunscar,character.ranger,91081156,3,4,character.dervish,91117593,2,Opening,1,,1,0
+P6,jungle-both,mode.jungle,character.ranger,91867718,6,9,character.ranger,91881156,10,Opening,5,path.ranger.marksman,11,8
+P6,jungle-advanced,mode.jungle,character.ranger,91867718,7,10,character.ranger,91881156,10,Opening,5,path.ranger.marksman,11,8
+P6,jungle-paid,mode.jungle,character.ranger,91867718,7,10,character.ranger,91881156,12,Terminal,5,,,
+P6,jungle-fresh,mode.jungle,character.ranger,91867718,7,10,character.ranger,91902593,2,Opening,1,,1,0

@@ -248,6 +248,11 @@ public sealed class BossViews : IDisposable
         }
 
         _enemies = enemies ?? throw new ArgumentNullException(nameof(enemies));
+        _shockwaves.EnsureCapacity(shockwavePrewarm);
+        _lastRadius.EnsureCapacity(shockwavePrewarm);
+        _fissures.EnsureCapacity(fissurePrewarm);
+        _beats.EnsureCapacity(beatPrewarm);
+        _lanes.EnsureCapacity(LaneSystem.Capacity);
 
         // Optional, and normalised here rather than checked at every use: an undressed Run scene has
         // no arena standing and a hazard is arena content.
@@ -520,7 +525,8 @@ public sealed class BossViews : IDisposable
         // Four objects called "VFX_Shockwave" in the hierarchy are unreadable the moment one of them
         // misbehaves. Editor-only because it allocates a string per ring, which a phone should not
         // pay for — TelegraphRings' rule, for its reason.
-        view.name = $"Shockwave {evt.Id}";
+        if (!Application.isPlaying)
+            view.name = $"Shockwave {evt.Id}";
 #endif
     }
 
@@ -601,7 +607,8 @@ public sealed class BossViews : IDisposable
         }
 
 #if UNITY_EDITOR
-        view.name = $"Fissure {evt.Id}";
+        if (!Application.isPlaying)
+            view.name = $"Fissure {evt.Id}";
 #endif
     }
 
@@ -653,7 +660,8 @@ public sealed class BossViews : IDisposable
         _beats[evt.EnemyId] = view;
 
 #if UNITY_EDITOR
-        view.name = $"Beat {evt.EnemyId}";
+        if (!Application.isPlaying)
+            view.name = $"Beat {evt.EnemyId}";
 #endif
     }
 
@@ -976,7 +984,8 @@ public sealed class BossViews : IDisposable
         _lanes[evt.Id] = strip;
 
 #if UNITY_EDITOR
-        body.name = $"Lane {evt.Id}";
+        if (!Application.isPlaying)
+            body.name = $"Lane {evt.Id}";
 #endif
     }
 

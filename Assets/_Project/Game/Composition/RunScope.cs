@@ -784,7 +784,8 @@ namespace Soulvail.Game.Composition
                 IRunSession session = resolver.Resolve<IRunSession>();
                 return new PetViews(resolver, prefab, transform, hub,
                     resolver.Resolve<PlayerView>(), arenas, _camera, id => session.State?.PetHealthFraction(id),
-                    look.Boar, _houndForms, _bondStrokePrefab);
+                    look.Boar, _houndForms, _bondStrokePrefab,
+                    resolver.Resolve<RunLaunch>().IsArena ? Core.Ai.PetSystem.BoarSlot : 1);
             }, Lifetime.Scoped);
             builder.Register<SnapshotBuilder>(Lifetime.Scoped);
 
@@ -812,7 +813,9 @@ namespace Soulvail.Game.Composition
             builder.Register<EnemyViews>(Lifetime.Scoped)
                 .WithParameter("prefab", _enemyPrefab)
                 .WithParameter("parent", _enemyParent)
-                .WithParameter("prewarm", PrewarmCount());
+                .WithParameter("prewarm", PrewarmCount())
+                .WithParameter("arenaCatalog", resolver => resolver.Resolve<RunLaunch>().IsArena
+                    ? resolver.Resolve<ContentCatalog>() : null);
 
             // The army (M5-05a). The census above's registration exactly, for its reasons — two of
             // its arguments are references to this scene, and the static installer is deliberately
@@ -918,6 +921,8 @@ namespace Soulvail.Game.Composition
                 .WithParameter("parent", _projectileParent)
                 .WithParameter("prewarm", BootInstaller.ProjectileCapacity)
                 .WithParameter("classPrewarm", ClassShotPrewarm)
+                .WithParameter("volleyPrewarm", resolver => resolver.Resolve<RunLaunch>().IsArena
+                    ? ArenaRules.BodyLimit : ClassShotPrewarm)
                 .WithParameter("viewer", _camera.transform);
 
             // Sized to the snapshot's capacity rather than to the quota above: the cache is keyed
@@ -1100,7 +1105,8 @@ namespace Soulvail.Game.Composition
                 .WithParameter("parent", _threatArrowRoot)
                 .WithParameter("camera", _camera)
                 .WithParameter("clock", (Func<float>)(() => Time.realtimeSinceStartup))
-                .WithParameter("prewarm", ThreatArrowPrewarm);
+                .WithParameter("prewarm", resolver => resolver.Resolve<RunLaunch>().IsArena
+                    ? ArenaRules.BodyLimit : ThreatArrowPrewarm);
 
             // The ground rings (M2-12b). Registered here rather than in RunInstaller, which is where
             // the spec put it, for the reason ArenaPool, the two view censuses and the arrows above
@@ -1144,7 +1150,10 @@ namespace Soulvail.Game.Composition
             builder.Register<TelegraphRings>(Lifetime.Scoped)
                 .WithParameter("prefab", _telegraphRingPrefab)
                 .WithParameter("parent", _decalRoot)
-                .WithParameter("prewarm", TelegraphRingPrewarm);
+                // Every warning or leaper owns one body slot. Marked shots can
+                // remain airborne after their shooter dies. Rest previews are disjoint.
+                .WithParameter("prewarm", resolver => resolver.Resolve<RunLaunch>().IsArena
+                    ? ArenaRules.BodyLimit + BootInstaller.ProjectileCapacity : TelegraphRingPrewarm);
 
             // The zones (M3-11c). The rings' registration exactly, for the rings' reasons — two of
             // its arguments are references to *this scene*, and a decal parented to the arena would
@@ -1238,7 +1247,7 @@ namespace Soulvail.Game.Composition
                 .WithParameter("parent", _decalRoot)
                 .WithParameter("shockwavePrewarm", ShockwaveSystem.Capacity)
                 .WithParameter("fissurePrewarm", FissureSystem.Capacity)
-                .WithParameter("beatPrewarm", 1)
+                .WithParameter("beatPrewarm", resolver => resolver.Resolve<RunLaunch>().IsArena ? 2 : 1)
                 .WithParameter("tonguePrefab", _tonguePrefab)
                 .WithParameter("slamDustPrefab", _slamDustPrefab)
                 .WithParameter("shake", _cameraShake)

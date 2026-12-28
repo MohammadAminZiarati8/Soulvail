@@ -184,6 +184,8 @@ namespace Soulvail.Game.Presentation
         private bool _placed;
         private int _side;
         private TMP_Text _identity;
+        private readonly System.Text.StringBuilder _caption = new(96);
+        private readonly char[] _digits = new char[12];
         public int Phase { get; private set; }
 
         internal void PrepareIdentity(TMP_FontAsset font)
@@ -212,7 +214,13 @@ namespace Soulvail.Game.Presentation
             {
                 _identity.gameObject.SetActive(side != 0);
                 if (side != 0)
-                    _identity.SetText(name + "   {0:0}/{1:0}", phase + 1, SegmentCount);
+                {
+                    (phase + 1).TryFormat(_digits, out int length);
+                    _caption.Clear().Append(name).Append("   ").Append(_digits, 0, length).Append('/');
+                    SegmentCount.TryFormat(_digits, out length);
+                    _caption.Append(_digits, 0, length);
+                    _identity.SetText(_caption);
+                }
             }
             Place();
         }

@@ -16,10 +16,10 @@ namespace Soulvail.Game.Views;
 /// <summary>Mirrors the run's pet census and applies core movement to the active bodies.</summary>
 public sealed class PetViews : IDisposable
 {
-    private readonly Dictionary<int, PetView> _active = new();
+    private readonly Dictionary<int, PetView> _active = new(PetSystem.Capacity);
     private readonly ViewPool<PetView> _pool;
     private readonly ViewPool<PetView> _boarPool;
-    private readonly HashSet<int> _boars = new();
+    private readonly HashSet<int> _boars = new(1);
     private readonly Vector3 _boarScale;
     private readonly PlayerView _player;
     private readonly ArenaPool _arenas;
@@ -52,7 +52,7 @@ public sealed class PetViews : IDisposable
     public PetViews(IObjectResolver resolver, PetView prefab, Transform parent, DomainEventHub hub,
         PlayerView player = null, ArenaPool arenas = null, Camera camera = null,
         Func<int, float?> healthFraction = null, PetView boarPrefab = null, HoundFormDefinition forms = null,
-        LineRenderer bondStroke = null)
+        LineRenderer bondStroke = null, int houndPrewarm = 1)
     {
         if (prefab == null)
         {
@@ -64,7 +64,7 @@ public sealed class PetViews : IDisposable
         _camera = camera;
         _bodyScale = prefab.transform.localScale;
         _healthFraction = healthFraction;
-        _pool = new ViewPool<PetView>(resolver, prefab, parent, prewarm: 1);
+        _pool = new ViewPool<PetView>(resolver, prefab, parent, prewarm: houndPrewarm);
         if (forms != null && prefab.TryGetComponent<GuardianMotion>(out _))
             _forms = HoundFormView.Prewarm(forms, parent, hub, player, bondStroke);
         // BT-07b rule 3: the boar wears its own body; a class without one falls back to the hound's.

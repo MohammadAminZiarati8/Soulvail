@@ -91,6 +91,10 @@ namespace Soulvail.Game.Views
 
         private CapsuleCollider _body;
         private CharacterController _controller;
+        private ShamanView _shaman;
+        private StalkerView _stalker;
+        private ThornweaverView _thornweaver;
+        private bool _searchedForHooks;
         private EnemyHitFeedback _feedback;
         private bool _searchedForFeedback;
         private EnemyHealthBar _healthBar;
@@ -448,9 +452,21 @@ namespace Soulvail.Game.Views
         /// </remarks>
         public void OnSpawn()
         {
-            GetComponent<ShamanView>()?.OnSpawn();
-            GetComponent<StalkerView>()?.OnSpawn();
-            GetComponent<ThornweaverView>()?.OnSpawn();
+            CacheHooks();
+            _shaman?.OnSpawn();
+            _stalker?.OnSpawn();
+            _thornweaver?.OnSpawn();
+        }
+
+        private void CacheHooks()
+        {
+            if (!_searchedForHooks)
+            {
+                TryGetComponent(out _shaman);
+                TryGetComponent(out _stalker);
+                TryGetComponent(out _thornweaver);
+                _searchedForHooks = true;
+            }
         }
 
         /// <inheritdoc />
@@ -480,10 +496,13 @@ namespace Soulvail.Game.Views
         /// </remarks>
         public void OnDespawn()
         {
-            GetComponent<ShamanView>()?.OnDespawn();
-            GetComponent<StalkerView>()?.OnDespawn();
-            GetComponent<ThornweaverView>()?.OnDespawn();
-            GetComponent<EnemyStatusView>()?.Unbind();
+            // A directly bound body can leave the scene without a pool spawn.
+            CacheHooks();
+            _shaman?.OnDespawn();
+            _stalker?.OnDespawn();
+            _thornweaver?.OnDespawn();
+            if (TryGetComponent(out EnemyStatusView status))
+                status.Unbind();
             EnemyHitFeedback feedback = Feedback;
 
             if (feedback != null)

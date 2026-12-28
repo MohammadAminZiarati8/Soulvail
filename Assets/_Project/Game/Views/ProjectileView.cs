@@ -203,8 +203,7 @@ namespace Soulvail.Game.Views
             // before anything renders.
             transform.position = PositionAt(Progress());
 
-            PaintTrail();
-            LightGlow();
+            PrepareLook();
             ClearTrail();
         }
 
@@ -375,6 +374,12 @@ namespace Soulvail.Game.Views
             block.SetColor(BaseColorId, Palette.Player);
             block.SetColor(EmissionColorId, Palette.Player * GlowIntensity);
             _playerGlow.SetPropertyBlock(block);
+        }
+
+        internal void PrepareLook()
+        {
+            PaintTrail();
+            LightGlow();
         }
 
         private void Awake()

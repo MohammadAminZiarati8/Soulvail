@@ -36,7 +36,7 @@ namespace Soulvail.Game.Views
         private MaterialPropertyBlock _block;
         private Mesh _mesh;
         private EnemyView _body;
-        private AnimationClip[] _clips;
+        private readonly System.Collections.Generic.Dictionary<string, float> _lengths = new();
         private IDisposable _armed;
         private IDisposable _impact;
         private IDisposable _phase;
@@ -62,7 +62,9 @@ namespace Soulvail.Game.Views
         {
             DisposeSubscriptions();
             _body = GetComponent<EnemyView>();
-            _clips = _animator.runtimeAnimatorController.animationClips;
+            _lengths.Clear();
+            foreach (AnimationClip clip in _animator.runtimeAnimatorController.animationClips)
+                _lengths.TryAdd(clip.name, clip.length);
             EnsureMesh();
             _slabPlaced = events.Subscribe<DuneclawSlabPlaced>(OnSlabPlaced);
             _slabShattered = events.Subscribe<DuneclawSlabShattered>(OnSlabShattered);
@@ -322,17 +324,7 @@ namespace Soulvail.Game.Views
             _mesh.colors = _colors;
         }
 
-        private float ClipLength(string state)
-        {
-            foreach (AnimationClip clip in _clips)
-            {
-                if (clip.name == state)
-                {
-                    return clip.length;
-                }
-            }
-            return 0f;
-        }
+        private float ClipLength(string state) => _lengths.TryGetValue(state, out float seconds) ? seconds : 0f;
 
         private void Play(string state, float seconds = 0f)
         {

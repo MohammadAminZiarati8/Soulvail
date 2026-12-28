@@ -58,6 +58,31 @@ public sealed class ViewPoolTests
     }
 
     [Test]
+    public void OverflowIsVisibleAndDoubleReturnCannotAliasRentals()
+    {
+        _pool = Pool(2);
+        var first = _pool.Get();
+        Assert.AreEqual(1, _pool.PeakActive);
+        var second = _pool.Get();
+        Assert.AreEqual(2, _pool.Created);
+        var extra = _pool.Get();
+        Assert.IsTrue(extra.gameObject.activeSelf);
+        _pool.Release(extra);
+        _pool.Release(extra);
+        _pool.Release(first);
+        _pool.Release(second);
+        Assert.AreEqual(1, extra.DespawnCount);
+        Assert.AreEqual((3, 3, 3), (_pool.PeakActive, _pool.CountInactive, _pool.Created));
+        Object.DestroyImmediate(second.gameObject);
+        Assert.AreSame(first, _pool.Get());
+        Assert.AreSame(extra, _pool.Get());
+        Assert.AreEqual((2, 0), (_pool.CountActive, _pool.CountInactive));
+        Object.DestroyImmediate(first.gameObject);
+        _pool.Release(first);
+        Assert.AreEqual(1, _pool.CountActive);
+    }
+
+    [Test]
     public void Pool_ReusesReleasedInstance()
     {
         _pool = Pool(prewarm: 0);

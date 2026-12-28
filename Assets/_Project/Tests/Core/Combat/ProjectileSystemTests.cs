@@ -184,6 +184,18 @@ public sealed class ProjectileSystemTests
     }
 
     [Test]
+    public void IdentityExhaustionCannotPublishNegativeOrDuplicateShots()
+    {
+        var shots = NewSystem();
+        typeof(ProjectileSystem).GetField("_nextId", System.Reflection.BindingFlags.NonPublic |
+            System.Reflection.BindingFlags.Instance).SetValue(shots, int.MaxValue - 1);
+        var shot = Shot(From(0f), At(Standoff));
+        Assert.AreEqual(int.MaxValue - 1, shots.Fire(shot, 0));
+        Assert.Throws<System.OverflowException>(() => shots.Fire(shot, 0));
+        Assert.AreEqual(1, shots.InFlightCount);
+    }
+
+    [Test]
     public void Fire_IssuesIdsFromOneAndNeverReuses()
     {
         ProjectileSystem projectiles = NewSystem();

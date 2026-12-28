@@ -52,6 +52,20 @@ public sealed class EnemyRegistryTests
     }
 
     [Test]
+    public void ExhaustedIdsCannotRebindAnOldRental()
+    {
+        var registry = new EnemyRegistry(1);
+        typeof(EnemyRegistry).GetField("_nextId", System.Reflection.BindingFlags.NonPublic |
+            System.Reflection.BindingFlags.Instance).SetValue(registry, int.MaxValue - 1);
+        var last = registry.Spawn(Husk, Somewhere);
+        Assert.AreEqual(int.MaxValue - 1, last.Id);
+        Assert.IsTrue(registry.Despawn(last.Id));
+        Assert.Throws<OverflowException>(() => registry.Spawn(Husk, Somewhere));
+        Assert.Zero(registry.AliveCount);
+        Assert.IsFalse(registry.TryGet(int.MaxValue - 1, out _));
+    }
+
+    [Test]
     public void Ids_NeverReusedWithinRun()
     {
         var registry = new EnemyRegistry(8);

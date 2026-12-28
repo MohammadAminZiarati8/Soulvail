@@ -139,7 +139,7 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
     /// </summary>
     private readonly List<int> _alive = new List<int>(BootInstaller.SnapshotEnemyCapacity);
 
-    private readonly Dictionary<int, ArenaWarning> _warnings = new(8);
+    private readonly Dictionary<int, ArenaWarning> _warnings = new(Core.Content.ArenaRules.BodyLimit);
     private readonly ArenaSectorPreview[] _sectors = new ArenaSectorPreview[4];
     private readonly ArrivalMarker[] _arrivals = new ArrivalMarker[Core.Content.ArenaRules.BodyLimit];
     private readonly (Vector2 Point, Vector2 Bearing, ArenaApproach Shape)[] _groups =
@@ -265,8 +265,12 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
         {
             _sectorCount = 0;
             if (_hunt[0] == null)
+            {
                 for (int i = 0; i < _hunt.Length; i++)
                     _hunt[i] = HuntMarker.Create(_parent);
+                for (int i = 0; i < _arrivals.Length; i++)
+                    _arrivals[i] ??= ArrivalMarker.Create(_parent);
+            }
         });
         _ended = hub.Subscribe<RunEnded>(_ => _sectorCount = 0);
         _warningSubscription = hub.Subscribe<ArenaWarning>(OnWarning);

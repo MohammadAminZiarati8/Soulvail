@@ -257,6 +257,8 @@ public sealed class EnemyAgent
         // Glassback reserves its vulnerability modifier when the chaser resets.
         // Prepare the capacity on every rental, including those first used as melee.
         DamageTaken.ReserveCapacity(1);
+        // Depth scaling, strongest slow and shaman haste can coexist.
+        MoveSpeed.ReserveCapacity(3);
         _arenaLunger = new LungerBehaviour(this);
         _arenaBulwark = new BulwarkBehaviour(this);
         _arenaShaman = new ShamanBehaviour(this);

@@ -84,6 +84,8 @@ public sealed class ViewPool<T> : IDisposable
     /// </summary>
     private readonly Stack<T> _inactive;
 
+    private readonly HashSet<T> _leased;
+    private readonly Action<T> _prepare;
     private bool _disposed;
 
     /// <param name="resolver">
@@ -105,7 +107,8 @@ public sealed class ViewPool<T> : IDisposable
     /// may be null.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="prewarm"/> is negative.</exception>
-    public ViewPool(IObjectResolver resolver, T prefab, Transform parent, int prewarm)
+    /// <param name="prepare">Optional one-time setup after injection, including for overflow bodies.</param>
+    public ViewPool(IObjectResolver resolver, T prefab, Transform parent, int prewarm, Action<T> prepare = null)
     {
         _resolver = resolver ?? throw new ArgumentNullException(nameof(resolver));
 
@@ -125,6 +128,8 @@ public sealed class ViewPool<T> : IDisposable
                 "prewarm cannot be negative.");
         }
 
+        _prepare = prepare;
+        _leased = new HashSet<T>(prewarm);
         _all = new List<T>(prewarm);
         _inactive = new Stack<T>(prewarm);
 
@@ -140,9 +145,13 @@ public sealed class ViewPool<T> : IDisposable
 
     /// <summary>How many instances are currently rented out.</summary>
     /// <remarks>
-    /// Derived rather than counted, so it cannot disagree with the two collections it is about.
+    /// Only the first return of an outstanding rental can put it back on the stack.
     /// </remarks>
-    public int CountActive => _all.Count - _inactive.Count;
+    public int CountActive => _leased.Count;
+
+    public int PeakActive { get; private set; }
+
+    public int Created { get; private set; }
 
     /// <summary>How many instances are sitting in the pool, waiting to be rented.</summary>
     public int CountInactive => _inactive.Count;
@@ -170,7 +179,11 @@ public sealed class ViewPool<T> : IDisposable
             throw new ObjectDisposedException(nameof(ViewPool<T>));
         }
 
+        while (_inactive.Count > 0 && _inactive.Peek() == null)
+            _all.Remove(_inactive.Pop());
         T instance = _inactive.Count > 0 ? _inactive.Pop() : Create();
+        _leased.Add(instance);
+        PeakActive = Math.Max(PeakActive, _leased.Count);
 
         instance.OnSpawn();
 
@@ -193,8 +206,11 @@ public sealed class ViewPool<T> : IDisposable
     {
         // Unity's ==: a destroyed component is a live reference that only compares equal to null
         // through the engine's operator, and pooling one would be pooling nothing.
+        if (ReferenceEquals(instance, null) || !_leased.Remove(instance))
+            return;
         if (instance == null)
         {
+            _all.Remove(instance);
             return;
         }
 
@@ -246,6 +262,7 @@ public sealed class ViewPool<T> : IDisposable
             }
         }
 
+        _leased.Clear();
         _all.Clear();
         _inactive.Clear();
     }
@@ -269,6 +286,8 @@ public sealed class ViewPool<T> : IDisposable
             _parent);
 
         _all.Add(instance);
+        Created++;
+        _prepare?.Invoke(instance);
 
         return instance;
     }

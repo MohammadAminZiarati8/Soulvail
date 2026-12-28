@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Soulvail.Core.Ai;
+using Soulvail.Core.Content;
 using Soulvail.Core.Events;
+using Soulvail.Core.Save;
 using Soulvail.Core.Run;
 using Soulvail.Game.Adapters;
 using Soulvail.Game.Arena;
@@ -68,7 +70,7 @@ public sealed class EnemyViews : IDisposable
     /// Core's id → the body standing in for it and the pool it goes back to. The only index anything
     /// outside resolves through.
     /// </summary>
-    private readonly Dictionary<int, Rental> _byId = new Dictionary<int, Rental>();
+    private readonly Dictionary<int, Rental> _byId = new Dictionary<int, Rental>(ArenaRules.BodyLimit);
 
     /// <summary>
     /// Collider instance id → core's enemy id, for M1-12's overlap query.
@@ -79,13 +81,46 @@ public sealed class EnemyViews : IDisposable
     /// <c>GetHashCode</c> — which is what a dictionary uses — are not, so a destroyed collider
     /// would still hash to its old bucket. An int has no such second identity.
     /// </remarks>
-    private readonly Dictionary<int, int> _idByColliderInstance = new Dictionary<int, int>();
+    private readonly Dictionary<int, int> _idByColliderInstance = new Dictionary<int, int>(ArenaRules.BodyLimit);
 
     private readonly IDisposable _spawnedSubscription;
     private readonly IDisposable _despawnedSubscription;
     private readonly DomainEventHub _hub;
     private readonly int _coverMask = LayerMask.GetMask(ArenaView.CoverLayerName);
     private readonly BuriedKingLeapStats _kingLeap = new();
+
+    // The admission warning (1 s) outlasts the departing actor (0.6 s).
+    // Already warned replacements were counted alongside the living bodies.
+    // Sum by prefab because several specs can share one physical model.
+    private static Dictionary<EnemyView, (int Count, bool Elite)> ArenaDemand(
+        ContentCatalog catalog, EnemyLookBook looks, EnemyView fallback)
+    {
+        var demand = new Dictionary<EnemyView, (int Count, bool Elite)>();
+        void Add(ContentId id, int count, bool elite = false)
+        {
+            var body = looks.For(id).Body;
+            if (body == null)
+                body = fallback;
+            demand.TryGetValue(body, out var prior);
+            demand[body] = (Math.Min(ArenaRules.BodyLimit, prior.Count + count), prior.Elite || elite);
+        }
+
+        foreach (var row in catalog.Mode(ArenaSnapshot.Mode).Roster)
+        {
+            var spec = catalog.Enemy(row.SpecId);
+            // ArenaComposer.Pressure admits one lunger and six split children.
+            int limit = ArenaRules.Ranged(spec) ? ArenaRules.RangedLimit :
+                ArenaRules.Support(spec) || spec.Behaviour == EnemyBehaviourKind.Lunger ? 1 :
+                spec.Brood != null ? 6 / spec.Brood.Count : ArenaRules.BodyLimit;
+            Add(spec.Id, limit, ArenaRules.CanPromote(spec));
+            if (spec.Brood != null)
+                Add(spec.Brood.Child, 6);
+        }
+        Add(catalog.Boss(new ContentId("boss.croaker")).EnemySpecId, 1);
+        if (catalog.TryGetBoss(new ContentId("boss.duneclaw"), out var sand))
+            Add(sand.EnemySpecId, 1);
+        return demand;
+    }
 
     private bool _warnedAboutCapacity;
     private bool _disposed;
@@ -112,12 +147,9 @@ public sealed class EnemyViews : IDisposable
     /// as the same grey capsule, which looks exactly like a look book that is simply wrong.
     /// </param>
     /// <param name="prewarm">
-    /// How many bodies to build before the run starts, <em>per pool</em>. The arena's steady-state
-    /// population, so the only <c>Instantiate</c> calls of a whole run happen while the scene is
-    /// still loading rather than on the frame a wave lands. A body of its own is prewarmed to the
-    /// same count, whether or not the mode rosters it: one more pool of this size per bodied
-    /// archetype, which is M7-05g's stated cost.
+    /// Per-prefab count for Campaign and isolated fixtures.
     /// </param>
+    /// <param name="arenaCatalog">Arena runs size each prefab from the admitted roster and boss pair.</param>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="resolver"/>, <paramref name="prefab"/>, <paramref name="hub"/> or
     /// <paramref name="looks"/> is null. <paramref name="parent"/> may be null; the others are the
@@ -130,7 +162,8 @@ public sealed class EnemyViews : IDisposable
         Transform parent,
         DomainEventHub hub,
         EnemyLookBook looks,
-        int prewarm = 0)
+        int prewarm = 0,
+        ContentCatalog arenaCatalog = null)
     {
         if (hub is null)
         {
@@ -143,7 +176,17 @@ public sealed class EnemyViews : IDisposable
         // The pool makes the same three checks this constructor used to, and in the same way — a
         // destroyed prefab is a live reference that only compares equal to null through Unity's
         // operator, and a destroyed parent is normalised to the scene root.
-        _sharedPool = new ViewPool<EnemyView>(resolver, prefab, parent, prewarm);
+        var demand = arenaCatalog == null ? null : ArenaDemand(arenaCatalog, looks, prefab);
+        ViewPool<EnemyView> Pool(EnemyView body)
+        {
+            if (demand == null)
+                return new ViewPool<EnemyView>(resolver, body, parent, prewarm);
+            demand.TryGetValue(body, out var layout);
+            return new ViewPool<EnemyView>(resolver, body, parent, layout.Count,
+                layout.Elite ? view => view.HealthBar?.PrepareElite() : null);
+        }
+
+        _sharedPool = Pool(prefab);
 
         _pools = new Dictionary<EnemyView, ViewPool<EnemyView>> { [prefab] = _sharedPool };
 
@@ -158,7 +201,7 @@ public sealed class EnemyViews : IDisposable
 
             if (body != null && !_pools.ContainsKey(body))
             {
-                _pools.Add(body, new ViewPool<EnemyView>(resolver, body, parent, prewarm));
+                _pools.Add(body, Pool(body));
             }
         }
 
@@ -460,7 +503,8 @@ public sealed class EnemyViews : IDisposable
 
         // Handed over here and not injected: the body is prewarmed inside this constructor, where
         // the container cannot yet resolve this object.
-        view.GetComponent<PriestMendView>()?.Follow(this);
+        if (view.TryGetComponent(out PriestMendView priest))
+            priest.Follow(this);
 
         BuriedKingView king = evt.SpecId == BuriedKingBehaviour.PrototypeBodyId
             ? new BuriedKingView(view, evt.Id, _hub) : null;
@@ -479,7 +523,8 @@ public sealed class EnemyViews : IDisposable
         // Eight objects called "Enemy" in the hierarchy are unreadable the moment one of them
         // misbehaves. Editor-only because it allocates a string per spawn, which a wave of sixty
         // should not pay for on a phone.
-        view.name = $"Enemy {evt.Id} ({evt.SpecId})";
+        if (!Application.isPlaying)
+            view.name = $"Enemy {evt.Id} ({evt.SpecId})";
 #endif
     }
 
@@ -504,7 +549,8 @@ public sealed class EnemyViews : IDisposable
 
         if (view != null)
         {
-            view.GetComponent<MatriarchView>()?.Unbind();
+            if (view.TryGetComponent(out MatriarchView matriarch))
+                matriarch.Unbind();
         }
 
         // The collider index is dropped *before* the return, and it goes back in on the next rental
@@ -563,7 +609,8 @@ public sealed class EnemyViews : IDisposable
         {
             View = view;
             Pool = pool;
-            Colossus = view.GetComponent<ColossusView>();
+            view.TryGetComponent(out ColossusView colossus);
+            Colossus = colossus;
             BuriedKing = buriedKing;
             KingController = buriedKing != null ? view.GetComponent<CharacterController>() : null;
         }

@@ -68,6 +68,19 @@ internal sealed class ArenaFlow : IDisposable
     internal double ElapsedSeconds => _score.ElapsedSeconds;
     internal double ExactCombatSeconds => _combatSeconds;
 
+    // Absolute float deadlines and the double scoring clock are both saved.
+    // Keep ordinary float additions bit-for-bit until drift approaches the
+    // opening validator's 0.1% tolerance. Then follow the edge of that range
+    // instead of skipping accumulated seconds or rebasing live deadlines.
+    internal float NextTime(float now, float dt)
+    {
+        double elapsed = ElapsedSeconds + dt;
+        double margin = Math.Max(.0099, elapsed * .00099);
+        float next = Math.Clamp(now + dt, (float)(elapsed - margin), (float)(elapsed + margin));
+        // Older openings may already sit between the guard and the limit.
+        return Math.Clamp(next, now + dt * .5f, now + dt * 1.5f);
+    }
+
     internal ArenaFlow(ContentCatalog catalog, IRandom random, IDomainEvents events, EnemySystem enemies,
         PlayerCombat combat, LevelTracker progression, ArenaSnapshot? restore)
     {

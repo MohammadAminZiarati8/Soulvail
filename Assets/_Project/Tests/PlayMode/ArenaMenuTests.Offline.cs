@@ -3,6 +3,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
 using Soulvail.Core.Events;
 using Soulvail.Core.Progression;
@@ -33,6 +34,147 @@ public sealed partial class ArenaMenuTests
         "ranger.marksman", "ranger.skirmisher", "ranger.echo-archer",
         "packleader", "axe-master", "soul-bond", "bladedancer",
     };
+
+    // Assisted crowd, real combat and rendering. Five normal admissions, then
+    // durable targets so the burst and its landings can occupy the whole layout.
+    [UnityTest, Timeout(120000)]
+    public IEnumerator FullCrowdUsesPreparedViews([ValueSource(nameof(Specializations))] string key)
+    {
+        var catalog = Root().Resolve<ContentCatalog>();
+        var path = catalog.Path(new ContentId("path." + key));
+        yield return Setup(path.CharacterId);
+        Assert.IsTrue(Writer.Prepare(path.CharacterId, 4, Guid.NewGuid()).Result);
+        Tap(Control("OpenArena"));
+        yield return Launch();
+        Time.captureDeltaTime = .05f;
+        var state = State;
+        var enemies = _ui.Enemies;
+        var views = Scope.Resolve<EnemyViews>();
+        var shots = Scope.Resolve<ProjectileViews>();
+        var rings = Scope.Resolve<TelegraphRings>();
+
+        int Count<T>() where T : Component => UnityEngine.Object.FindObjectsByType<T>(
+            FindObjectsInactive.Include, FindObjectsSortMode.None).Length;
+        var prepared = (Count<EnemyView>(), Count<ProjectileView>(), Count<ImpactView>(),
+            Count<TelegraphRingView>(), Count<PetView>());
+
+        yield return WaitFor(() => state.ArenaReleased == 5, "opening fully admitted");
+        Assert.Zero(state.ArenaWarnings);
+        Assert.AreEqual(5, state.EnemyCount);
+        const int extras = ArenaRules.BodyLimit - 5;
+        for (int i = 0; i < extras; i++)
+        {
+            float angle = 2 * Mathf.PI * i / extras;
+            var direction = new System.Numerics.Vector3(Mathf.Sin(angle), 0, Mathf.Cos(angle));
+            bool ranged = i % 5 == 0;
+            Assert.IsNotNull(enemies.SpawnSummon(new ContentId(ranged ? "enemy.pitcher" : "enemy.frog"),
+                direction * (ranged ? 6 : 4)));
+        }
+        foreach (var actor in enemies.Registry.Alive.ToArray())
+        {
+            actor.Health.MaxHp.Base = 10000;
+            actor.Health.Heal(10000);
+            Assert.IsTrue(views.TryGet(actor.Id, out var model) && model.gameObject.activeInHierarchy);
+        }
+
+        _ui.Read<RunState, LevelTracker>(state, "Progression", true).Grant(10000);
+        yield return null;
+        var run = _ui.Run;
+        run.ChoosePath(path.Id);
+        catalog.TryGetTreeFor(state.CharacterId, out var tree);
+        foreach (var branch in tree.Branches.Concat(path.Skills.Select(skill => skill.Ranks)))
+            for (int tier = 1; tier <= branch.TierCount; tier++)
+                run.TakeNode(branch.Tier(tier)[0]);
+        run.SettleFullTree();
+        Assert.AreEqual(29, state.TakenNodeCount);
+        bool cast = false;
+        using var watch = Scope.Resolve<DomainEventHub>().Subscribe<SkillCast>(_ => cast = true);
+        if (key == "soul-bond")
+        {
+            run.CastSkillNow(new ContentId("skill.soul-bond.apex-form"));
+            run.SetRide(true);
+        }
+        int peak = 0;
+        float start = state.Time;
+        for (int i = 0; i < 320; i++)
+        {
+            _ui.Combat.Health.Heal(1000);
+            yield return null;
+            if (views.Count != ArenaRules.BodyLimit || shots.Count != state.InFlightProjectiles)
+                Assert.Fail($"Frame {i}, bodies {views.Count}, shots {shots.Count}/{state.InFlightProjectiles}");
+            peak = Math.Max(peak, shots.Count);
+            if (i == 130)
+                run.MovementSkill();
+        }
+        Assert.Greater(state.Time - start, 15);
+        Assert.IsTrue(cast);
+        if (path.CharacterId == Ranger)
+            Assert.GreaterOrEqual(peak, ArenaRules.BodyLimit);
+        Assert.AreEqual(prepared, (Count<EnemyView>(), Count<ProjectileView>(), Count<ImpactView>(),
+            Count<TelegraphRingView>(), Count<PetView>()));
+        yield return Finish();
+        Assert.Zero(rings.Count);
+        Assert.Zero(views.Count);
+        Assert.Zero(shots.Count);
+        yield return ReturnHome();
+    }
+
+    [UnityTest, Timeout(600000)]
+    public IEnumerator TwentyPublicRetries()
+    {
+        yield return Setup(Ranger);
+        yield return Campaign(false);
+        yield return AdvanceStage();
+        yield return LeaveCampaign();
+        var checkpoint = CampaignBytes();
+        int Subscribers() => Field<Action>(Writer, "Changed")?.GetInvocationList().Length ?? 0;
+        int menuListeners = Subscribers();
+        Tap(Control("OpenArena"));
+        yield return Launch();
+        Time.captureDeltaTime = .15f;
+        yield return WaitFor(() => State.EnemyCount > 0, "playable initial attempt");
+        int listeners = Subscribers();
+        int devices = InputSystem.devices.Count;
+        int watchers = Scope.Resolve<DomainEventHub>().SubscriberCount<EnemySpawned>();
+        Assert.Positive(watchers);
+        for (int i = 1; i <= 20; i++)
+        {
+            var hub = Scope.Resolve<DomainEventHub>();
+            var session = Scope.Resolve<RunSession>();
+            if (i % 5 == 0)
+            {
+                yield return ClearToRest(1);
+                yield return NextWave(2);
+            }
+            if (i % 2 == 0)
+                yield return Finish();
+            else
+                yield return Defeat();
+            Assert.IsFalse(session.IsRunning);
+            Assert.Zero(Field<TimedEffects>(session, "_timed").Count);
+            Assert.Zero(session.State.EnemyCount);
+            Assert.Zero(session.State.InFlightProjectiles);
+            yield return RetryInto("retry" + i);
+            yield return WaitFor(() => State.EnemyCount > 0, "fresh combat " + i);
+            CheckScene(true);
+            Assert.AreNotSame(session, Scope.Resolve<RunSession>());
+            Assert.Zero(hub.SubscriberCount<EnemySpawned>());
+            Assert.AreEqual(watchers, Scope.Resolve<DomainEventHub>().SubscriberCount<EnemySpawned>());
+            Assert.AreEqual(listeners, Subscribers());
+            Assert.AreEqual(devices, InputSystem.devices.Count);
+            Assert.IsFalse(Writer.Busy);
+            Assert.IsNull(Field<ArenaRecorder>(Writer, "_recorder"));
+            CollectionAssert.AreEqual(checkpoint, CampaignBytes());
+        }
+        yield return Finish();
+        yield return ReturnHome();
+        CheckMenu();
+        Assert.AreEqual(menuListeners, Subscribers());
+        MenuShot("finalHome");
+        yield return Campaign(true);
+        HudShot("continued");
+        yield return LeaveCampaign();
+    }
 
     private static byte[] CampaignBytes() => File.ReadAllBytes(Live("run.json"));
     private static byte[] ArenaBytes() => File.ReadAllBytes(Live("arena.json"));

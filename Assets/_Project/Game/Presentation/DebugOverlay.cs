@@ -558,8 +558,8 @@ namespace Soulvail.Game.Presentation
             // the stage's own C(n) is core's state and would have to be dragged out through a new
             // read. An early stage whose cap is lower than 28 therefore looks emptier than it is
             // allowed to be, which is the whole of what this choice costs.
-            _line.Append("  enemies ").Append(_snapshot.EnemyCount.ToString(CultureInfo.InvariantCulture));
-            _line.Append('/').Append(BootInstaller.DeviceEnemyCap.ToString(CultureInfo.InvariantCulture));
+            _line.Append("  enemies ").Append(Integer(_snapshot.EnemyCount));
+            _line.Append('/').Append(Integer(BootInstaller.DeviceEnemyCap));
 
             AppendStage();
 
@@ -569,7 +569,7 @@ namespace Soulvail.Game.Presentation
             // row 5 was missing: a refresh budget that cannot reach everybody does not fail, it
             // just lets routes age until enemies walk into pillars. Anything but zero with a full
             // wave up means the enemy cap and the path budget disagree (M2-05 rule 19).
-            _line.Append("  stale ").Append(_paths.StalePathCount.ToString(CultureInfo.InvariantCulture));
+            _line.Append("  stale ").Append(Integer(_paths.StalePathCount));
 
             // Raycasts this frame over how many of them found cover — the `bolts rented/pooled`
             // shape, because the two are read together or not at all. The first should be about
@@ -578,15 +578,14 @@ namespace Soulvail.Game.Presentation
             // behind a pillar has to move it off zero, and nothing else in the game can show that
             // it did (M2-11b manual step 3). Spelled `los` rather than `blocked` because the target
             // line below already owns that word for a focus outside acquire range.
-            _line.Append("  los ").Append(
-                _sight.RaycastsLastFrame.ToString(CultureInfo.InvariantCulture));
+            _line.Append("  los ").Append(Integer(_sight.RaycastsLastFrame));
 
-            _line.Append('/').Append(_sight.BlockedCount.ToString(CultureInfo.InvariantCulture));
+            _line.Append('/').Append(Integer(_sight.BlockedCount));
 
             // The id and how it was chosen — the two questions a tuning session asks of targeting.
             // "target -1" is a real answer and worth showing: it is the difference between "the aim
             // picked badly" and "the aim found nothing at all".
-            _line.Append("  target ").Append(_targetId.ToString(CultureInfo.InvariantCulture));
+            _line.Append("  target ").Append(Integer(_targetId));
 
             if (_targetId >= 0 && _isFocused)
             {
@@ -614,13 +613,11 @@ namespace Soulvail.Game.Presentation
             // is the correct reading today and becomes the loudest possible symptom the day it is
             // wrong: a level-up that hands out nothing leaves it stuck, and a screen that hands out
             // two for one leaves it going backwards twice.
-            _line.Append("  lvl ").Append(
-                (state is null ? 1 : state.Level).ToString(CultureInfo.InvariantCulture));
+            _line.Append("  lvl ").Append(Integer(state is null ? 1 : state.Level));
 
             _line.Append(' ').Append(Fixed(state is null ? 0f : state.XpFraction));
 
-            _line.Append(" owed ").Append(
-                (state is null ? 0 : state.PendingLevelUps).ToString(CultureInfo.InvariantCulture));
+            _line.Append(" owed ").Append(Integer(state is null ? 0 : state.PendingLevelUps));
 
             // GD §15's Essence, in points, read from core for the level line's reason: nothing
             // publishes a balance a run *starts* at, and a readout has to draw one on its first
@@ -630,17 +627,13 @@ namespace Soulvail.Game.Presentation
             // What the step actually watches is the *step changing*: 0, 24, 52, 84 through stages
             // 1 to 3, because a flat payment and GD §15's depth term are indistinguishable from any
             // single number and tell each other apart the moment there are three.
-            _line.Append("  ess ").Append(
-                (state is null ? 0 : state.Essence).ToString(CultureInfo.InvariantCulture));
+            _line.Append("  ess ").Append(Integer(state is null ? 0 : state.Essence));
 
             // M6-02b's two counters and the banish count, for the manual steps: `rr 1/0` is a
             // charge banked and not yet spent, and it becomes `1/1` on the next offer.
-            _line.Append("  rr ").Append(
-                (state is null ? 0 : state.RerollsBought).ToString(CultureInfo.InvariantCulture));
-            _line.Append('/').Append(
-                (state is null ? 0 : state.RerollsSpent).ToString(CultureInfo.InvariantCulture));
-            _line.Append("  ban ").Append(
-                (state is null ? 0 : state.BanishedNodeIds.Count).ToString(CultureInfo.InvariantCulture));
+            _line.Append("  rr ").Append(Integer(state is null ? 0 : state.RerollsBought));
+            _line.Append('/').Append(Integer(state is null ? 0 : state.RerollsSpent));
+            _line.Append("  ban ").Append(Integer(state is null ? 0 : state.BanishedNodeIds.Count));
 
             // GD §13.4's Ordeals, by id, for M6-06a's three manual steps: `ord —` until stage 25,
             // then one more last segment every ten stages. Ids rather than names, because a
@@ -675,8 +668,7 @@ namespace Soulvail.Game.Presentation
             // that is invisible. The fraction is omitted rather than printed as 0 when nothing is
             // owned, because a 0 there would be indistinguishable from a skill that is off
             // cooldown — which is the one reading that matters the day the number is not zero.
-            _line.Append("  actives ").Append(
-                (state is null ? 0 : state.OwnedActiveCount).ToString(CultureInfo.InvariantCulture));
+            _line.Append("  actives ").Append(Integer(state is null ? 0 : state.OwnedActiveCount));
 
             if (state is not null && state.OwnedActiveCount > 0)
             {
@@ -691,10 +683,9 @@ namespace Soulvail.Game.Presentation
             // (rule 2). It reads `slots 0/4` for the whole of this milestone — nothing owns an
             // Active until M3-12 and no screen sends the command until M3-09 — and that is what
             // makes the first manual switch visible as a number before a button exists to make it.
-            _line.Append("  slots ").Append(
-                (state is null ? 0 : state.ManualSlotCount).ToString(CultureInfo.InvariantCulture));
+            _line.Append("  slots ").Append(Integer(state is null ? 0 : state.ManualSlotCount));
 
-            _line.Append('/').Append(SkillRunner.MaxManualSlots.ToString(CultureInfo.InvariantCulture));
+            _line.Append('/').Append(Integer(SkillRunner.MaxManualSlots));
 
             // Granted shield, in points rather than as a fraction — it has no maximum to be a
             // fraction of, and the whole question on a phone is whether it is there *before* the
@@ -715,23 +706,22 @@ namespace Soulvail.Game.Presentation
             // It reads zero for the whole of M2-07a, and that is what it is for: nothing fires until
             // M2-07b, so this is the line that makes the first Spitter's first bolt visible as a
             // number before M2-09 draws one.
-            _line.Append("  shots ").Append(
-                (state is null ? 0 : state.InFlightProjectiles).ToString(CultureInfo.InvariantCulture));
+            _line.Append("  shots ").Append(Integer(state is null ? 0 : state.InFlightProjectiles));
 
             // Rented against pooled, and the pair is the point rather than either number: the sum
             // is how many bodies exist, and it must stop growing once a fight is under way. The
             // rented half should also track `shots` above exactly — the two are counted on opposite
             // sides of the boundary, so the frame they disagree is the frame a bolt was drawn for a
             // shot core had already landed, or the other way round (M2-09).
-            _line.Append("  bolts ").Append(_projectileViews.Count.ToString(CultureInfo.InvariantCulture));
-            _line.Append('/').Append(_projectileViews.PooledCount.ToString(CultureInfo.InvariantCulture));
+            _line.Append("  bolts ").Append(Integer(_projectileViews.Count));
+            _line.Append('/').Append(Integer(_projectileViews.PooledCount));
 
             // How many things the player cannot see are being pointed at. Zero is the ordinary
             // reading and is what makes the number worth having: it moving off zero with nothing
             // visible on the edge of the screen is an arrow drawn behind the HUD or outside the
             // safe area, and it staying at zero while a bolt arrives from nowhere is GD §12.4's
             // on-screen rule failing (M2-12a).
-            _line.Append("  arrows ").Append(_arrows.Count.ToString(CultureInfo.InvariantCulture));
+            _line.Append("  arrows ").Append(Integer(_arrows.Count));
 
             // Rented against pooled, the `bolts` pair's shape for its reason — the sum is how many
             // bodies exist and must stop growing once a fight is under way. The rented half is also
@@ -739,10 +729,10 @@ namespace Soulvail.Game.Presentation
             // three through a wave's arrival, spike by one per Bloater that goes off, and return to
             // zero in the gap between waves. Anything standing at a steady non-zero between waves is
             // a ring that never ran out, which nothing else would report.
-            _line.Append("  rings ").Append(_rings.Count.ToString(CultureInfo.InvariantCulture));
-            _line.Append('/').Append(_rings.PooledCount.ToString(CultureInfo.InvariantCulture));
+            _line.Append("  rings ").Append(Integer(_rings.Count));
+            _line.Append('/').Append(Integer(_rings.PooledCount));
 
-            _line.Append("  fps ").Append(Mathf.RoundToInt(_fps).ToString(CultureInfo.InvariantCulture));
+            _line.Append("  fps ").Append(Integer(Mathf.RoundToInt(_fps)));
 
             _text.SetText(_line);
         }
@@ -777,8 +767,7 @@ namespace Soulvail.Game.Presentation
                 _phase = "gate";
             }
 
-            _line.Append("  depth ").Append(
-                (state is null ? 0 : state.StageIndex).ToString(CultureInfo.InvariantCulture));
+            _line.Append("  depth ").Append(Integer(state is null ? 0 : state.StageIndex));
 
             _line.Append(' ').Append(_phase);
 
@@ -828,17 +817,27 @@ namespace Soulvail.Game.Presentation
             // Zero until the first WaveStarted arrives, which is a real state and worth showing:
             // it is the difference between "the director has not begun" and "wave 1 is taking its
             // time", and those have different causes.
-            _line.Append("  wave ").Append(_wave.ToString(CultureInfo.InvariantCulture));
-            _line.Append('/').Append(_waveCount.ToString(CultureInfo.InvariantCulture));
+            _line.Append("  wave ").Append(Integer(_wave));
+            _line.Append('/').Append(Integer(_waveCount));
         }
 
         /// <summary>
         /// Two decimals, invariant. The culture is pinned because a phone set to a comma-decimal
         /// locale would otherwise render <c>0,00</c>, and these numbers get copied into notes.
         /// </summary>
-        private static string Fixed(float value)
+        private ReadOnlySpan<char> Fixed(float value)
         {
-            return value.ToString("F2", CultureInfo.InvariantCulture);
+            value.TryFormat(_digits, out int written, "F2", CultureInfo.InvariantCulture);
+            return _digits.AsSpan(0, written);
+        }
+
+        // Even float.MaxValue fits with its sign and two decimal places.
+        private readonly char[] _digits = new char[44];
+
+        private ReadOnlySpan<char> Integer(int value)
+        {
+            value.TryFormat(_digits, out int written, provider: CultureInfo.InvariantCulture);
+            return _digits.AsSpan(0, written);
         }
     }
 }

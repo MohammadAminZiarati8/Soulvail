@@ -261,6 +261,7 @@ namespace Soulvail.Game.Presentation
                     ArenaObjective.Hunt => new LocKey("ui.hud.hunt"),
                     ArenaObjective.Survival => new LocKey("ui.hud.survive"),
                     ArenaObjective.Hazard => new LocKey("ui.hud.hazard"),
+                    ArenaObjective.DoubleBoss => new LocKey("ui.hud.double-boss"),
                     ArenaObjective.Boss => new LocKey("ui.hud.boss-wave"),
                     _ => new LocKey("ui.hud.normal")
                 }) + "  " + (timed ? Word(new LocKey("ui.hud.arena-seconds")) : CountFormat);

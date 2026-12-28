@@ -134,13 +134,32 @@ public sealed partial class ArenaComposer
         }
         if (ArenaBossRules.IsBossWave(wave))
         {
-            var solo = Bosses.Select(wave, _random.Seed, _lastBoss);
-            _lastBoss = solo.Id;
-            BuildBoss(plan, wave, solo, (ArenaSector)(ModeSpec.Mix(wave, _random.Seed) & 3), true);
-            if (Bosses.Duneclaw == null)
-                _events.Publish(new ArenaDrawRetry(_random.Seed, wave, 0, 0, true,
-                    ArenaObjective.Boss, 1, plan.Cost, plan.Budget, 0, 1));
-            _required = 1;
+            uint roll = ModeSpec.Mix(wave, _random.Seed);
+            bool eligible = wave >= 20 && _pairFirst.Value == null;
+            if (eligible && roll % 5 < 2 && Bosses.CanPair(Bosses.Solo.Id, Bosses.Duneclaw?.Id ?? default,
+                wave, ArenaRules.Capacity(wave), ArenaBossRules.PairBudget))
+            {
+                // Both candidates overlap the previous solo by necessity. Preserve that
+                // solo across the pair so the next solo rotates away from it.
+                bool reverse = (roll & 1) != 0;
+                _pairFirst = reverse ? Bosses.Duneclaw.Id : Bosses.Solo.Id;
+                _pairSecond = reverse ? Bosses.Solo.Id : Bosses.Duneclaw.Id;
+                plan.Floor = _floor;
+                Bosses.Pair(plan, wave, _pairFirst, _pairSecond);
+                _required = 2;
+                _events.Publish(new ArenaPairSelected(_random.Seed, wave, _lastBoss, _pairFirst));
+            }
+            else
+            {
+                _pairFirst = _pairSecond = default;
+                var solo = Bosses.Select(wave, _random.Seed, _lastBoss);
+                _lastBoss = solo.Id;
+                BuildBoss(plan, wave, solo, (ArenaSector)(roll & 3), true);
+                if (Bosses.Duneclaw == null || eligible && roll % 5 < 2)
+                    _events.Publish(new ArenaDrawRetry(_random.Seed, wave, 0, 0, true,
+                        ArenaObjective.Boss, 1, plan.Cost, plan.Budget, 0, 1));
+                _required = 1;
+            }
         }
         else
         {
@@ -186,6 +205,8 @@ public sealed partial class ArenaComposer
         plan.Signature = _last;
         plan.RequiredBefore = _before;
         plan.LastBoss = _lastBoss;
+        plan.PairFirst = _pairFirst;
+        plan.PairSecond = _pairSecond;
         plan.Streams = _random.Capture();
         SetBag(plan, _bag);
     }
@@ -477,7 +498,18 @@ public sealed partial class ArenaComposer
         // kill (or another clear), and one boss. Survival alone can earn zero.
         long completed = saved.Wave - 6L;
         long minimum = legacy ? completed : Math.Max(completed, completed / 5 * 6 + Math.Max(0, completed % 5 - 1));
-        if (saved.RecentBosses.Count != 1 || !Bosses.Compatible(saved.RecentBosses[0]) ||
+        bool paired = saved.RecentBosses.Count == 3;
+        if (paired)
+        {
+            probe.PairFirst = saved.RecentBosses[1];
+            probe.PairSecond = saved.RecentBosses[2];
+            // A legacy regular opening can reach a newly drawn pair before
+            // the next refill. Only the boss still carries that older bag.
+            if (!boss && !seven || !Bosses.CanPair(probe.PairFirst, probe.PairSecond, saved.Wave - slot,
+                    ArenaRules.BodyLimit, ArenaBossRules.PairBudget))
+                throw new ArgumentException("Invalid pair history.");
+        }
+        if (!paired && saved.RecentBosses.Count != 1 || !Bosses.Compatible(saved.RecentBosses[0]) ||
             saved.Bag.Count != probe.BagCount || !legacy && (saved.Wave == 5 || !six && !seven) ||
             six && ((bag | Bit(recent) | Bit(prior)) & ~SixCards) != 0 ||
             legacy && ((bag | Bit(recent) | Bit(prior)) & ~LegacyBag) != 0 ||
@@ -490,7 +522,13 @@ public sealed partial class ArenaComposer
             (saved.Wave > 6 || !legacy) && prior == recent)
             throw new ArgumentException("Incompatible Arena history.");
         int required;
-        if (boss)
+        if (boss && paired)
+        {
+            probe.Floor = _floor;
+            Bosses.Pair(probe, saved.Wave, probe.PairFirst, probe.PairSecond);
+            required = 2;
+        }
+        else if (boss)
         {
             // Pre-AR26 openings can have a lone Croaker even in late bands.
             bool support = saved.Arrivals.Count > 1;
@@ -530,6 +568,8 @@ public sealed partial class ArenaComposer
         _required = required;
         SetBag(plan, _bag = bag);
         plan.LastBoss = _lastBoss = probe.LastBoss;
+        plan.PairFirst = _pairFirst = probe.PairFirst;
+        plan.PairSecond = _pairSecond = probe.PairSecond;
         plan.Streams = probe.Streams;
         plan.Wave = Wave = probe.Wave;
         plan.Cap = probe.Cap;

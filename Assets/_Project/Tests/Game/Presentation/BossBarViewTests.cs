@@ -780,20 +780,13 @@ public sealed class BossBarViewTests
             BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic
             | BindingFlags.DeclaredOnly;
 
-        // **Rule 7 is met by the band drawing no words at all, and that is stated rather than waived.**
-        // GD §16.2 asks for a bar; the boss's name, portrait and intro card are out of scope, and a
-        // name needs a LocKey *and* a design answer about whether bosses are announced (M7). So there
-        // is nothing for an ILocalizer to resolve — and wiring one nothing used would be worse than
-        // none, because the next reader would inherit a dependency that proves nothing.
-        Assert.That(
-            typeof(BossBarView).GetFields(Everything)
-                .Where(f => f.FieldType == typeof(string) || f.FieldType == typeof(LocKey)
-                    || typeof(TMP_Text).IsAssignableFrom(f.FieldType)),
-            Is.Empty,
-            "BossBarView gained a label or a string. If the band now says something, every word of it "
-                + "is a LocKey through ILocalizer (M3-14a, AR §11.5) and this row is what has to "
-                + "change with it — a fifth Construct argument, the way PausePresenter took one at "
-                + "M3-14c.");
+        // The optional pair label is created and translated by the Arena presenter.
+        // No serialized caption, raw name or localization dependency lives in a band.
+        var fields = typeof(BossBarView).GetFields(Everything);
+        Assert.That(fields.Where(f => f.FieldType == typeof(string) || f.FieldType == typeof(LocKey)), Is.Empty);
+        var label = fields.Single(f => typeof(TMP_Text).IsAssignableFrom(f.FieldType));
+        Assert.IsTrue(label.IsPrivate);
+        Assert.IsFalse(label.IsDefined(typeof(SerializeField), false));
 
         Assert.That(
             typeof(BossBarView).GetFields(Everything).Any(f => f.FieldType == typeof(ILocalizer)),

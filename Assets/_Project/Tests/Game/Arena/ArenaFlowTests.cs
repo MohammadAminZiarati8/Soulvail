@@ -1967,7 +1967,7 @@ public sealed partial class ArenaFlowTests
         report?.WriteLine("wave,bodies,children,elites,peak,peakWarnings,cap,level,pending,kills,bosses,baseDue,frames,warningTicks,tickTicks,restTicks,admitTicks,restoreTicks,peakAlive,peakElite,peakRange,peakArea,peakSupport,stalls,planned,spent,earned,entitled,objective,killed,aliveAtEnd,pendingAtEnd,groups,childrenReleased,peakThreat,seconds,completionTicks");
         long T() => System.Diagnostics.Stopwatch.GetTimestamp();
         Start(seed, opening: opening);
-        int allChildren = 0, pairs = 0;
+        int allChildren = 0, pairs = 0, doubleWaves = 0, bonus = 0;
         var profile = new ArenaXpProfile(_catalog.Mode(ArenaSnapshot.Mode).Xp);
         float earned = 0;
         for (int wave = 1; wave <= 100; wave++)
@@ -2014,7 +2014,12 @@ public sealed partial class ArenaFlowTests
             t = T();
             Step();
             long first = T() - t;
-            Assert.AreEqual(1, State.ArenaWarnings);
+            Assert.AreEqual(Math.Max(1, plan.BossCount), State.ArenaWarnings);
+            if (plan.BossCount == 2)
+            {
+                doubleWaves++;
+                bonus += ArenaRewards.Boss(wave);
+            }
             long elapsed = 0;
             // Keep each wave crowded for twelve seconds before the assisted clear.
             while (!_run.OpeningRecorder.NeedsCapture && frames < 2000)
@@ -2026,6 +2031,12 @@ public sealed partial class ArenaFlowTests
                 t = T();
                 Step();
                 completion = T() - t;
+                if (plan.BossCount == 2 && State.ArenaPhase == ArenaRunPhase.Combat && _run.OpeningRecorder.NeedsCapture)
+                {
+                    var partialPair = Accept();
+                    Assert.AreEqual(1, partialPair.Totals.WaveBossCredits);
+                    Assert.AreEqual(opening.Totals.Kills, partialPair.Totals.Kills);
+                }
                 elapsed += completion;
                 frames++;
                 peak = Math.Max(peak, State.ArenaWarnings + _enemies.LivingCount());
@@ -2057,7 +2068,7 @@ public sealed partial class ArenaFlowTests
             Assert.Less(frames, 2000, $"Wave {wave}");
             Assert.AreEqual(ArenaRunPhase.Rest, State.ArenaPhase);
             bool partial = plan.Objective is ArenaObjective.Hunt or ArenaObjective.Survival ||
-                plan.Objective == ArenaObjective.Boss && wave >= 15;
+                plan.BossCount > 0 && wave >= 15;
             Assert.Zero(_enemies.Registry.AliveCount);
             Assert.Zero(State.ArenaWarnings);
             if (!partial)
@@ -2079,13 +2090,13 @@ public sealed partial class ArenaFlowTests
                 Assert.LessOrEqual(killed, plan.Arrivals.Count + splits);
                 if (plan.Objective == ArenaObjective.Survival)
                     Assert.AreEqual(plan.Duration, (frames + 1) * _world.Dt, .001f);
-                else if (plan.Objective == ArenaObjective.Boss)
-                    Assert.GreaterOrEqual(killed, 1);
+                else if (plan.BossCount > 0)
+                    Assert.GreaterOrEqual(killed, plan.BossCount);
                 else
                     Assert.GreaterOrEqual(killed, plan.Arrivals.Count(a => a.Role == ArenaRole.Marked));
             }
             Assert.AreEqual(profile.Budget(wave, false), earned - before);
-            Assert.AreEqual(wave / 5, State.ArenaTotals.Bosses);
+            Assert.AreEqual(wave / 5 + doubleWaves, State.ArenaTotals.Bosses);
             if (wave >= 12)
                 Assert.AreEqual((30, 29, 0f), (State.Level, State.SkillPoints, State.Xp));
             allChildren += splits;
@@ -2111,7 +2122,8 @@ public sealed partial class ArenaFlowTests
         }
         Assert.Positive(pairs);
         Assert.Positive(allChildren);
-        Assert.AreEqual((101, 100, 20, 1865L),
+        Assert.Positive(doubleWaves);
+        Assert.AreEqual((101, 100, 20 + doubleWaves, 1865L + bonus),
             (State.ArenaWave, State.ArenaTotals.Cleared, State.ArenaTotals.Bosses, State.ArenaTotals.BaseDue));
     }
 

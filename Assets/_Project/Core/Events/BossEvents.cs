@@ -315,12 +315,17 @@ public readonly struct FissureArmed
     /// <summary>Seconds before it bites. Never under GD §9.1 rule 1's 0.6.</summary>
     public readonly float ArmSeconds;
 
-    public FissureArmed(int id, Vector3 at, float radius, float armSeconds)
+    public readonly int OwnerId;
+    public readonly float WaveRadius;
+
+    public FissureArmed(int id, Vector3 at, float radius, float armSeconds, int ownerId = 0, float waveRadius = 0)
     {
         Id = id;
         At = at;
         Radius = radius;
         ArmSeconds = armSeconds;
+        OwnerId = ownerId;
+        WaveRadius = waveRadius;
     }
 }
 

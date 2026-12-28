@@ -10,7 +10,7 @@ public sealed class ArenaWavePlan
 {
     internal readonly ArenaArrival[] Entries = new ArenaArrival[ArenaPlan.MaxArrivals];
     internal ContentId Floor;
-    internal ContentId LastBoss;
+    internal ContentId LastBoss, PairFirst, PairSecond;
     internal long RequiredBefore;
     internal int BagCount;
     internal readonly ArenaObjective[] Bag = new ArenaObjective[ArenaPlan.MaxBag];
@@ -19,7 +19,8 @@ public sealed class ArenaWavePlan
     internal ulong Signature;
     internal RandomState Streams;
 
-    public ArenaTerrain Terrain => Objective == ArenaObjective.Boss && Entries[0].Id.Value == "boss.duneclaw"
+    internal int BossCount => Objective == ArenaObjective.DoubleBoss ? 2 : Objective == ArenaObjective.Boss ? 1 : 0;
+    public ArenaTerrain Terrain => Objective == ArenaObjective.DoubleBoss || Objective == ArenaObjective.Boss && Entries[0].Id.Value == "boss.duneclaw"
         ? ArenaTerrain.Slabs : ArenaTerrain.Bare;
     public int Duration => Objective == ArenaObjective.Survival ? ArenaRules.SurvivalSeconds(Wave) : 0;
     public int Wave { get; internal set; }
@@ -37,6 +38,7 @@ public sealed class ArenaWavePlan
             throw new InvalidOperationException("No opening has been drawn.");
         return new ArenaPlan(Wave, Objective, Floor, Terrain, Duration, Streams,
             new ArraySegment<ArenaArrival>(Entries, 0, Count), new ArraySegment<ArenaObjective>(Bag, 0, BagCount),
-            Wave == 1 ? new[] { Signature } : new[] { Previous, Signature }, Expanded ? new[] { LastBoss } : Array.Empty<ContentId>(), RequiredBefore);
+            Wave == 1 ? new[] { Signature } : new[] { Previous, Signature },
+            PairFirst.Value != null ? new[] { LastBoss, PairFirst, PairSecond } : Expanded ? new[] { LastBoss } : Array.Empty<ContentId>(), RequiredBefore);
     }
 }

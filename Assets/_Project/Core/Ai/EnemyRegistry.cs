@@ -82,13 +82,15 @@ public sealed class EnemyRegistry
 
     // The prebuilt boss graph holds this exact agent. Keep its rental separate
     // so even an unrelated spawn during repair cannot borrow the appointment.
-    private EnemyAgent _soloBody;
+    private EnemyAgent _soloBody, _sandBody;
 
-    internal EnemyAgent PrepareSolo(EnemySpec body) => _soloBody = new EnemyAgent(FirstId, body, default);
+    internal EnemyAgent PrepareBoss(EnemySpec body, bool sand) => sand
+        ? _sandBody = new EnemyAgent(FirstId, body, default)
+        : _soloBody = new EnemyAgent(FirstId, body, default);
 
     private void Return(EnemyAgent agent)
     {
-        if (agent != _soloBody)
+        if (agent != _soloBody && agent != _sandBody)
             _free[_freeCount++] = agent;
     }
 
@@ -196,9 +198,9 @@ public sealed class EnemyRegistry
 
         if (solo)
         {
-            if (_soloBody == null || (_byId.TryGetValue(_soloBody.Id, out var current) && current == _soloBody))
+            agent = _sandBody?.Spec.Id == spec.Id ? _sandBody : _soloBody;
+            if (agent == null || agent.Spec.Id != spec.Id || (_byId.TryGetValue(agent.Id, out var current) && current == agent))
                 throw new InvalidOperationException("Expected a free Arena boss body.");
-            agent = _soloBody;
             agent.Initialise(id, spec, position);
         }
         else if (_freeCount > 0)

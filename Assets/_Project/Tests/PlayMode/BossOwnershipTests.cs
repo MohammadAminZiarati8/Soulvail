@@ -70,6 +70,9 @@ public sealed class BossOwnershipTests
         yield return game.ShortenEncounter(() => Live().Any(e => e.Behaviour is BossBehaviour));
         var a = Live().Single(e => e.Behaviour is BossBehaviour);
         Assert.IsInstanceOf<DuneclawBehaviour>(((BossBehaviour)a.Behaviour).Inner);
+        var campaignBar = game.InScene<BossBarView>();
+        Assert.IsTrue(campaignBar.IsShown);
+        Assert.AreEqual(a.Health.Fraction, campaignBar.Fraction, .001f);
         var b = first == "solo" ? null : enemies.SpawnBoss(new ContentId("boss.duneclaw"),
             a.Position + Num3.UnitX * 7);
         if (b != null)
@@ -80,6 +83,11 @@ public sealed class BossOwnershipTests
         yield return game.Until(() => owners.All(e => Adds(e).Length == 3), "native scorplings");
         foreach (var e in owners)
             Report(e);
+        if (b == null)
+        {
+            Assert.IsTrue(campaignBar.IsInBeat);
+            Assert.AreEqual(a.Health.Fraction, campaignBar.Fraction, .001f);
+        }
         if (b != null)
             foreach (var child in owners.SelectMany(Adds))
                 child.Health.SetExternalInvulnerable(true);

@@ -492,6 +492,8 @@ MonoBehaviour:
     _text: "[\xC9L\xCET\xC9 \xB7\xB7]"
   - _key: ui.hud.hazard
     _text: "[H\xC1Z\xC1RD \xB7\xB7\xB7]"
+  - _key: ui.hud.double-boss
+    _text: "[D\xDB\xD4 \xB7]"
   - _key: ui.hud.boss-wave
     _text: "[B\xD4SS \xB7\xB7]"
   - _key: ui.hud.arena-wave

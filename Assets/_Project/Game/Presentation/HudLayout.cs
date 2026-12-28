@@ -271,6 +271,9 @@ public static class HudLayout
     /// <summary>The widest the boss band is ever drawn — the owner's starting size.</summary>
     public const float BossMaxWidthDp = 400f;
 
+    public static float PairedBossWidth(float safeWidthDp) =>
+        Mathf.Max(0, (BossWidth(safeWidthDp, BossMaxWidthDp * 1.25f) - GapDp) * .5f);
+
     /// <summary>The point badge's diameter, on the star's upper-right corner (UI-03b).</summary>
     public const float PointBadgeSizeDp = 20f;
 

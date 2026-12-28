@@ -252,22 +252,32 @@ public sealed class EnemySystem
         _remainingHp = new float[Save.ArenaPlan.MaxArrivals];
         Registry.WarmArena(Enemy(new ContentId("enemy.frog")), Enemy(new ContentId("enemy.pitcher")),
             Registry.Capacity, _scaling);
-        var body = Registry.PrepareSolo(Enemy(solo.EnemySpecId));
-        body.Health.MaxHp.ReserveCapacity(1);
-        body.ContactDamage.ReserveCapacity(1);
-        body.MoveSpeed.ReserveCapacity(1);
-        _solo = new BossBehaviour(body, solo, _bossInner(body, solo));
-        // Mutually exclusive graphs share the dedicated solo rental.
+        _pair = new ArenaBossPair(Registry);
+        _solo = Prepare(solo, false);
         if (duneclaw != null)
-            _sand = new BossBehaviour(body, duneclaw, _bossInner(body, duneclaw));
+            _sand = Prepare(duneclaw, true);
+
+        BossBehaviour Prepare(BossSpec spec, bool sand)
+        {
+            var body = Registry.PrepareBoss(Enemy(spec.EnemySpecId), sand);
+            body.Health.MaxHp.ReserveCapacity(1);
+            body.ContactDamage.ReserveCapacity(1);
+            body.MoveSpeed.ReserveCapacity(1);
+            return new BossBehaviour(body, spec, _bossInner(body, spec));
+        }
     }
 
     private bool _warnBrood;
     internal void WarnBrood(bool enabled) => _warnBrood = enabled;
 
-    internal void ResetArrivals()
+    internal ArenaBossPair Pair { get; private set; }
+    private ArenaBossPair _pair;
+
+    internal void ResetArrivals(bool paired = false)
     {
         _soloDefeated = false;
+        Pair = paired ? _pair : null;
+        Pair?.Reset();
         Array.Clear(_remainingHp, 0, _remainingHp.Length);
     }
 
@@ -573,7 +583,9 @@ public sealed class EnemySystem
         // The registry has just wiped and re-based all three of this agent's stats
         // (EnemyAgent.Initialise, ledger row 2), so this is applying depth to an archetype's
         // authored numbers and never on top of a previous life's.
-        if (wave > 0)
+        if (solo && Pair != null)
+            _scaling.ApplyMultipliers(agent, Pair.Hp.Value, 1, 1);
+        else if (wave > 0)
         {
             agent.IsElite = elite;
             _scaling.ApplyMultipliers(agent, ArenaRules.Hp(wave, elite), ArenaRules.Damage(wave), 1f);
@@ -711,6 +723,8 @@ public sealed class EnemySystem
             behaviour.Reset();
 
         agent.Behaviour = behaviour;
+        if (ordinal > 0)
+            Pair?.Bind(agent);
 
         // After the attachment, so a handler that resolves the id and asks the agent what phase it
         // is in finds a behaviour to ask — the same register-then-announce order Spawn itself uses.
@@ -1372,7 +1386,7 @@ public sealed class EnemySystem
             }
 
             // JG-26d rule 2: last, so the boss's own EnemyDied comes first.
-            if (agent.ArenaOrdinal > 0 && agent.Behaviour is BossBehaviour && source is DamageOwner.Friendly or DamageOwner.Pet)
+            if (Pair == null && agent.ArenaOrdinal > 0 && agent.Behaviour is BossBehaviour && source is DamageOwner.Friendly or DamageOwner.Pet)
                 _soloDefeated = true; // RetireWave removes the brood and escorts silently after the death drain.
             else if (agent.Behaviour is BossBehaviour)
                 RetireOwner(enemyId);
@@ -1394,6 +1408,7 @@ public sealed class EnemySystem
     // Already earned deaths stay in the ledger. Unhatched brood cannot repopulate the fight.
     private void RetireOwner(int ownerId)
     {
+        Pair?.Retire(ownerId);
         CancelAttacks(ownerId);
         foreach (var add in Registry.Alive)
         {
@@ -1724,7 +1739,7 @@ public sealed class EnemySystem
             // Rule 2: a stunned behaviour is not ticked, so a wind-up resumes where it stopped and no
             // strike can land. It stands instead — without an intent its body would replay the last
             // velocity it was given. Zero facing keeps the rotation it had.
-            if (agent.CrowdControl.IsStunned)
+            if (agent.CrowdControl.IsStunned && Pair?.Committed(agent.Id) != true)
             {
                 if (agent.Behaviour is ChaserBehaviour chaser)
                 {

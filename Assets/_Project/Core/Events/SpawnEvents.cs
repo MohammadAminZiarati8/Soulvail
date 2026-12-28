@@ -3,6 +3,15 @@ using Soulvail.Core.Content;
 
 namespace Soulvail.Core.Events;
 
+/// <summary>Explicit starter-pool recency exception, including the preceding solo.</summary>
+public readonly struct ArenaPairSelected
+{
+    public readonly int Seed, Wave;
+    public readonly ContentId PreviousSolo, First;
+    public ArenaPairSelected(int seed, int wave, ContentId previousSolo, ContentId first) =>
+        (Seed, Wave, PreviousSolo, First) = (seed, wave, previousSolo, first);
+}
+
 public readonly struct ArenaWaveStarted
 {
     public readonly int Wave, Bodies, Cost;

@@ -70,7 +70,9 @@ public sealed class ArenaRecorder
         if (opening.Phase is not (ArenaPhase.Opening or ArenaPhase.Rest) || !ArenaRewards.Valid(opening) ||
             Math.Abs(build.Position.X) >= 18 || Math.Abs(build.Position.Y) >= 18 ||
             build.ElapsedSeconds.HasValue && (float)build.ElapsedSeconds.Value != t.Elapsed ||
-            t.Bosses - t.WaveBossCredits != t.Cleared / 5 ||
+            // ArenaRewards validates the count, cadence and prices of completed pairs.
+            opening.Plan.RecentBosses.Count == 3 && opening.Plan.BossCount == 0 &&
+                t.Bosses - t.WaveBossCredits <= t.Cleared / 5 ||
             t.WaveBossCredits > 0 && (opening.Plan.BossCount != 2 || t.WaveBossCredits != 1) ||
             build.SimulatedTime.HasValue && Math.Abs(build.SimulatedTime.Value - t.Elapsed) > Math.Max(.01f, t.Elapsed * .001f) ||
             (t.Cleared == 0 ? t.Damage != 0 || t.Elapsed != 0 : t.Damage <= 0 || t.Elapsed <= 0))

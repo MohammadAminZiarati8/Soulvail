@@ -205,7 +205,7 @@ public sealed class FissureSystem
         float armSeconds,
         float openSeconds,
         float damage,
-        float now, int ownerId = 0)
+        float now, int ownerId = 0, float waveRadius = 0)
     {
         RequireFinite(at);
         Positive(radius, nameof(radius));
@@ -236,7 +236,7 @@ public sealed class FissureSystem
         _count++;
 
         // After the entry exists, so a listener reading ActiveCount from inside it counts this one.
-        _events.Publish(new FissureArmed(id, at, radius, armSeconds));
+        _events.Publish(new FissureArmed(id, at, radius, armSeconds, ownerId, waveRadius));
 
         return id;
     }

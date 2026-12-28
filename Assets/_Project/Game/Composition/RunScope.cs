@@ -763,6 +763,16 @@ namespace Soulvail.Game.Composition
                 CharacterLook look = resolver.Resolve<CharacterLookBook>().For(characterId);
                 PetView prefab = look.Pet;
                 DomainEventHub hub = resolver.Resolve<DomainEventHub>();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                // The run-scoped hub owns these diagnostics through teardown.
+                hub.Subscribe<Core.Events.ArenaPairSelected>(e =>
+                    Debug.Log($"Arena seed {e.Seed} wave {e.Wave} shares {e.PreviousSolo} with the previous solo. First pad {e.First}."));
+                hub.Subscribe<Core.Events.ArenaDrawRetry>(e =>
+                {
+                    if (e.Fallback && e.Objective == Core.Save.ArenaObjective.Boss)
+                        Debug.Log($"Arena seed {e.Seed} wave {e.Wave} has no compatible second appointment. Using the verified solo.");
+                });
+#endif
                 if (prefab != null && _rescueRingPrefab != null &&
                     catalog.TryGetCharacter(characterId, out CharacterSpec character) && character.Pet is PetSpec pet)
                 {

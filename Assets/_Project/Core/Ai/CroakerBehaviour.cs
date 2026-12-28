@@ -225,6 +225,8 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
 
     /// <summary>The lane's direction, held from the lash wind-up until it lands.</summary>
     private Vector2 _lashAim;
+    private ArenaBossPair _pair;
+    private float HopWarning => _pair?.HopWarning.Value ?? SlamTelegraphSeconds;
 
     /// <param name="agent">The boss's own body.</param>
     /// <param name="shockwaves">Where a landing's ring is sent.</param>
@@ -300,6 +302,7 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
     /// </remarks>
     public void Tick(in EnemyTickContext ctx)
     {
+        _pair = _agent.ArenaOrdinal > 0 ? ctx.Enemies?.Pair : null;
         _now = ctx.Now;
         _intents = ctx.Intents;
         _events = ctx.Events;
@@ -402,7 +405,9 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
             {
                 Stand();
 
-                _machine.Transition(CroakerState.Lash);
+                if (_pair == null || _pair.Reserve(_agent, _now, _agent.Position, LashHalfWidth,
+                    LashTelegraphSeconds, blackboard.DirectionToPlayer))
+                    _machine.Transition(CroakerState.Lash);
 
                 return;
             }
@@ -414,7 +419,7 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
                 // Sat in range: the next time it moves, it leaves at the top of a leap.
                 blackboard.StateTimer = 0f;
 
-                if (rested && _now >= _nextSlamAt)
+                if (rested && _now >= _nextSlamAt && ReserveHop())
                 {
                     _machine.Transition(CroakerState.Slam);
                 }
@@ -440,6 +445,10 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
 
         Emit(new Vector3(inbound.X * speed, 0f, inbound.Y * speed), inbound);
     }
+
+    private bool ReserveHop() => _pair == null || _pair.Reserve(_agent, _now,
+        Director.ArenaBossRules.Landing(_agent.Blackboard.PlayerPosition, _agent.Spec.BodyRadius),
+        FissureRadius, HopWarning);
 
     /// <summary>Rule 4: the chain's length is fixed by the phase at the first take-off.</summary>
     private void EnterSlam()
@@ -471,20 +480,20 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
         Vector3 from = _agent.Position;
 
         _hopVelocity = new Vector3(
-            (_landing.X - from.X) / SlamTelegraphSeconds,
+            (_landing.X - from.X) / HopWarning,
             0f,
-            (_landing.Z - from.Z) / SlamTelegraphSeconds);
+            (_landing.Z - from.Z) / HopWarning);
 
-        _events.Publish(new EnemyTelegraph(_agent.Id, SlamTelegraphSeconds, SlamMove));
+        _events.Publish(new EnemyTelegraph(_agent.Id, HopWarning, SlamMove));
 
         // A dropped fissure (a full table) is not a special case — WardenBehaviour's rule 8.
         _fissures.Open(
             _landing,
             FissureRadius,
-            SlamTelegraphSeconds,
+            HopWarning,
             FissureOpenSeconds,
             _agent.ContactDamage.Value,
-            _now, ownerId: _agent.Id);
+            _now, ownerId: _agent.Id, waveRadius: _pair == null ? 0 : ShockwaveMaxRadius);
     }
 
     /// <summary>Rules 3 and 4: fly the hop, land in a ring, and either hop again or recover.</summary>
@@ -502,7 +511,7 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
 
             blackboard.StateTimer += dt;
 
-            if (blackboard.StateTimer >= HopGapSeconds)
+            if (blackboard.StateTimer >= HopGapSeconds && ReserveHop())
             {
                 TakeOff();
             }
@@ -514,14 +523,14 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
         if (_agent.ArenaOrdinal > 0 && dt > 0)
         {
             // Recover from a blocked step and avoid overshooting on a long last frame.
-            velocity = (_landing - _agent.Position) / Math.Max(dt, SlamTelegraphSeconds - blackboard.StateTimer);
+            velocity = (_landing - _agent.Position) / Math.Max(dt, HopWarning - blackboard.StateTimer);
             velocity.Y = 0;
         }
         Emit(velocity, Facing(_hopVelocity));
 
         blackboard.StateTimer += dt;
 
-        if (blackboard.StateTimer < SlamTelegraphSeconds)
+        if (blackboard.StateTimer < HopWarning)
         {
             return;
         }
@@ -535,6 +544,7 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
             ShockwaveThickness,
             _now, ownerId: _agent.Id);
 
+        _pair?.Impact(_agent.Id, _now);
         _hopsLanded++;
         _airborne = false;
         blackboard.StateTimer = 0f;
@@ -585,6 +595,7 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
 
         if (blackboard.StateTimer >= LashTelegraphSeconds)
         {
+            _pair?.Impact(_agent.Id, _now);
             _nextAttackAt = _now + AttackGapSeconds;
 
             _machine.Transition(CroakerState.Approach);

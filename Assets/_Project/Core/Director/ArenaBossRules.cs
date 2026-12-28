@@ -5,7 +5,7 @@ using Soulvail.Core.Save;
 
 namespace Soulvail.Core.Director;
 
-/// <summary>Vetted single-boss encounters on the neutral floor.</summary>
+/// <summary>Vetted solo and paired encounters on the neutral floor.</summary>
 public sealed class ArenaBossRules
 {
     public const float WarningSeconds = 1.4f;
@@ -67,6 +67,30 @@ public sealed class ArenaBossRules
     private readonly ArenaArrival _slabs;
 
     internal bool Compatible(ContentId id) => id == Solo.Id || Duneclaw != null && id == Duneclaw.Id;
+
+    internal const int PairCapacity = 5;
+    internal const int PairBudget = 80;
+
+    // One reviewed unordered combination. Both assignments carry their own ordinal.
+    public bool CanPair(ContentId first, ContentId second, int wave, int capacity, int budget) =>
+        wave >= 20 && IsBossWave(wave) && Duneclaw != null &&
+        (first == Solo.Id && second == Duneclaw.Id || first == Duneclaw.Id && second == Solo.Id) &&
+        capacity >= PairCapacity && (long)Appointment.Price + _slabs.Price <= budget;
+
+    internal void Pair(ArenaWavePlan plan, int wave, ContentId first, ContentId second)
+    {
+        if (!CanPair(first, second, wave, ArenaRules.Capacity(wave), PairBudget))
+            throw new ArgumentException("Unreviewed or over-budget Arena pair.");
+        plan.Objective = ArenaObjective.DoubleBoss;
+        plan.Wave = wave;
+        plan.Count = 2;
+        plan.Cap = PairCapacity;
+        plan.Budget = PairBudget;
+        plan.Cost = Appointment.Price + _slabs.Price;
+        plan.Entries[0] = Require(first);
+        plan.Entries[1] = new ArenaArrival(2, 1, second, ArenaRole.Boss, ArenaSector.Centre, false,
+            0, Require(second).Price, 1);
+    }
 
     internal ArenaArrival Select(int wave, int seed, ContentId last)
     {

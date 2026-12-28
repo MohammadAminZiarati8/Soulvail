@@ -117,7 +117,7 @@ internal sealed class ArenaFlow : IDisposable
     internal float RestRemaining => (float)_restLeft;
     internal float CombatSeconds => (float)_combatSeconds;
     internal int Remaining { get; private set; }
-    internal float BossHealth => _enemies.Registry.TryGet(EnemyId(1), out var agent) ? agent.Health.Fraction : 0;
+    internal float BossHealth(int ordinal) => ordinal > 0 && ordinal <= Plan.BossCount && _enemies.Registry.TryGet(EnemyId(ordinal), out var agent) && agent.IsAlive ? agent.Health.Fraction : 0;
     internal float Recovered { get; private set; }
     internal bool Horizon => Phase == ArenaRunPhase.Recovery && Plan.Wave == int.MaxValue;
     internal int EnemyId(int ordinal) => _spawns.EnemyId(ordinal);
@@ -162,12 +162,12 @@ internal sealed class ArenaFlow : IDisposable
         _waveSeconds = 0;
         _xpLeft = _profile.Budget(Plan.Wave, _progression.IsMaxLevel);
         _xp.Allocate(Plan.Arrivals, Plan.Objective, _xpLeft);
-        _enemies.ResetArrivals();
+        _enemies.ResetArrivals(Plan.BossCount == 2);
         if (!restored)
             _score.Admit();
         _board.IsResting = false;
         Phase = ArenaRunPhase.Combat;
-        Remaining = Plan.Objective == ArenaObjective.Boss ? 1 : Survival ? 0 : Hunt ? ArenaRules.HuntTargets(Plan.Wave) : Plan.Count;
+        Remaining = Plan.BossCount > 0 ? Plan.BossCount : Survival ? 0 : Hunt ? ArenaRules.HuntTargets(Plan.Wave) : Plan.Count;
         _begin = true;
         _events.Publish(new ArenaWaveStarted(Plan.Wave, Plan.Count, Plan.Cost));
     }
@@ -182,9 +182,10 @@ internal sealed class ArenaFlow : IDisposable
         _score.Advance(world.Dt, false);
         if (Phase == ArenaRunPhase.Rest)
             return;
+        _enemies.Pair?.Observe(world);
         _combatSeconds += world.Dt;
         _waveSeconds += world.Dt;
-        if (Plan.Objective == ArenaObjective.Boss)
+        if (Plan.BossCount > 0)
             _enemies.ArenaSummonRoom = Plan.Cap - _spawns.Pending - Math.Clamp(world.HostileClaims, 0, Plan.Cap);
 
         // A missing physical body cannot keep attacking from its last known pose.
@@ -238,7 +239,7 @@ internal sealed class ArenaFlow : IDisposable
                 if (death.Ordinal <= Plan.Count && Plan.Arrivals[death.Ordinal - 1].Role == ArenaRole.Marked)
                     Remaining--;
             }
-            else if (!Survival && (Plan.Objective != ArenaObjective.Boss || death.WasBoss))
+            else if (!Survival && (Plan.BossCount == 0 || death.WasBoss))
                 Remaining += children - 1;
         }
     }
@@ -263,7 +264,7 @@ internal sealed class ArenaFlow : IDisposable
         if (Phase == ArenaRunPhase.Recovery)
         {
             _score.Complete(_waveSeconds);
-            bool boss = Plan.Objective == ArenaObjective.Boss;
+            bool boss = Plan.BossCount > 0;
             Recovered = 0;
             if (boss)
                 Recovered = _combat.Health.Heal(_combat.Health.MaxHp.Value * _recovery.Value);

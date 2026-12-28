@@ -453,6 +453,16 @@ namespace Soulvail.Game.Views
             return lifetime > 0f ? Mathf.Clamp01(_elapsed / lifetime) : 1f;
         }
 
+        // Static edge of the future wave. No moving lip, grit or impact shake.
+        internal void Preview(Vector3 origin, float radius)
+        {
+            EnsureMeshes();
+            transform.SetPositionAndRotation(new Vector3(origin.x, origin.y + _groundOffset, origin.z),
+                Quaternion.identity);
+            DrawBand(radius);
+            Paint(.85f);
+        }
+
         private void Draw()
         {
             DrawBand();
@@ -464,15 +474,15 @@ namespace Soulvail.Game.Views
         /// The annulus: outer and inner rims in pairs, every vertex sampling the ring texture's solid
         /// rim, so the band is one even red with no stretching.
         /// </summary>
-        private void DrawBand()
+        private void DrawBand(float preview = 0)
         {
             if (_bandMesh == null)
             {
                 return;
             }
 
-            float outer = OuterRadius;
-            float inner = Mathf.Min(InnerRadius, outer);
+            float outer = preview > 0 ? preview : OuterRadius;
+            float inner = preview > 0 ? preview - .21f : Mathf.Min(InnerRadius, outer);
             const float step = Mathf.PI * 2f / Segments;
 
             for (int j = 0; j < Segments; j++)
@@ -559,7 +569,7 @@ namespace Soulvail.Game.Views
         /// much floor shows through. Tolerates a missing renderer, because <see cref="OnDespawn"/>
         /// runs while a scene is torn down; <c>RunScope</c> refuses a prefab with none, once.
         /// </remarks>
-        private void Paint()
+        private void Paint(float? strength = null)
         {
             // Unity's ==: a destroyed or unassigned renderer compares equal to null only through it.
             if (_band == null)
@@ -570,7 +580,7 @@ namespace Soulvail.Game.Views
             _properties ??= new MaterialPropertyBlock();
 
             Color colour = Palette.Danger;
-            float alpha = Alpha;
+            float alpha = strength ?? Alpha;
 
             _properties.SetColor(
                 _baseColorId,

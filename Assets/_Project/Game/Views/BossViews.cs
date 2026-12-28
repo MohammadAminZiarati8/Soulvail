@@ -102,6 +102,8 @@ public sealed class BossViews : IDisposable
     /// <summary>Core's ring id → the wave standing in for it.</summary>
     private readonly Dictionary<int, ShockwaveView> _shockwaves = new Dictionary<int, ShockwaveView>();
 
+    /// <summary>Paired hop perimeter, keyed by its fissure until landing or owner retirement.</summary>
+    private readonly Dictionary<int, ShockwaveView> _rims = new(1);
     /// <summary>Core's fissure id → the crack standing in for it.</summary>
     private readonly Dictionary<int, FissureView> _fissures = new Dictionary<int, FissureView>();
 
@@ -472,6 +474,7 @@ public sealed class BossViews : IDisposable
 
         _shockwaves.Clear();
         _fissures.Clear();
+        _rims.Clear();
         _beats.Clear();
         _lanes.Clear();
         _tongues.Clear();
@@ -590,6 +593,12 @@ public sealed class BossViews : IDisposable
         view.Arm(evt.At.ToUnity(), evt.Radius, evt.ArmSeconds);
 
         _fissures[evt.Id] = view;
+        if (evt.WaveRadius > 0)
+        {
+            var rim = _shockwavePool.Get();
+            rim.Preview(evt.At.ToUnity(), evt.WaveRadius);
+            _rims.Add(evt.Id, rim);
+        }
 
 #if UNITY_EDITOR
         view.name = $"Fissure {evt.Id}";
@@ -603,6 +612,7 @@ public sealed class BossViews : IDisposable
     /// </summary>
     private void OnFissureFired(FissureFired evt)
     {
+        RetireRim(evt.Id);
         if (_fissures.TryGetValue(evt.Id, out FissureView view) && view != null)
         {
             view.Fire();
@@ -631,7 +641,7 @@ public sealed class BossViews : IDisposable
             RetireBeat(evt.EnemyId);
         }
 
-        if (!_enemies.TryGet(evt.EnemyId, out EnemyView body) || body == null)
+        if (!_enemies.TryGet(evt.EnemyId, out EnemyView body) || body == null || body.Body != null && !body.Body.enabled)
         {
             return;
         }
@@ -780,6 +790,9 @@ public sealed class BossViews : IDisposable
         foreach (var view in _fissures.Values)
             _fissurePool.Release(view);
         _fissures.Clear();
+        foreach (var rim in _rims.Values)
+            _shockwavePool.Release(rim);
+        _rims.Clear();
         foreach (var view in _beats.Values)
             _beatPool.Release(view);
         _beats.Clear();
@@ -1263,6 +1276,15 @@ public sealed class BossViews : IDisposable
     }
 
     /// <inheritdoc cref="RetireShockwave" />
+    private void RetireRim(int id)
+    {
+        if (_rims.TryGetValue(id, out var rim))
+        {
+            _rims.Remove(id);
+            _shockwavePool.Release(rim);
+        }
+    }
+
     private void RetireFissure(int id)
     {
         if (!_fissures.TryGetValue(id, out FissureView view))
@@ -1270,6 +1292,7 @@ public sealed class BossViews : IDisposable
             return;
         }
 
+        RetireRim(id);
         _fissures.Remove(id);
 
         _fissurePool.Release(view);

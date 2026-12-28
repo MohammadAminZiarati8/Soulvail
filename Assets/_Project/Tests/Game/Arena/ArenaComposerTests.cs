@@ -272,6 +272,39 @@ public sealed class ArenaComposerTests
         Assert.Catch<ArgumentException>(() => Create(_catalog.Enemies.Where(e => e.Id.Value != missing).ToArray(), mode));
     }
 
+    [Test]
+    public void ReviewedPairsOnly()
+    {
+        using var hub = new DomainEventHub();
+        var composer = new ArenaComposer(_catalog, new SeededRandom(4), hub);
+        foreach (var a in _catalog.Bosses)
+            foreach (var b in _catalog.Bosses)
+            {
+                bool allowed = (a.Id.Value, b.Id.Value) is ("boss.croaker", "boss.duneclaw")
+                    or ("boss.duneclaw", "boss.croaker");
+                Assert.AreEqual(allowed, composer.Bosses.CanPair(a.Id, b.Id, 20, 5, 80));
+                Assert.IsFalse(composer.Bosses.CanPair(a.Id, b.Id, 15, 5, 80));
+                Assert.IsFalse(composer.Bosses.CanPair(a.Id, b.Id, 21, 5, 80));
+                Assert.IsFalse(composer.Bosses.CanPair(a.Id, b.Id, 20, 4, 80));
+                Assert.IsFalse(composer.Bosses.CanPair(a.Id, b.Id, 20, 5, 79));
+            }
+        var plan = new ArenaWavePlan();
+        for (int i = 0; i < 20; i++)
+            composer.TryNext(plan);
+        var p = plan.Freeze();
+        Assert.AreEqual(2, p.BossCount);
+        var support = new ArenaArrival(3, 2, new ContentId("enemy.frog"), ArenaRole.Support, ArenaSector.West, false, 0, 4, 0);
+        void Reject(ArenaTerrain floor, ArenaArrival[] rows) =>
+            Assert.Throws<ArgumentException>(() => composer.Restore(new ArenaPlan(20, p.Objective,
+                p.FloorId, floor, 0, p.Random, rows, p.Bag, p.Signatures, p.RecentBosses, p.RequiredBefore), plan));
+        Reject(ArenaTerrain.Bare, p.Arrivals.ToArray());
+        Reject(ArenaTerrain.Cover, p.Arrivals.ToArray());
+        Reject(ArenaTerrain.Slabs, p.Arrivals.Append(support).ToArray());
+        foreach (string id in new[] { "boss.apex", "boss.croaker", "boss.missing" })
+            Reject(ArenaTerrain.Slabs, new[] { p.Arrivals[0], new ArenaArrival(2, 1, new ContentId(id),
+                ArenaRole.Boss, ArenaSector.Centre, false, 0, 40, 1) });
+    }
+
     [TestCase(false, "boss.duneclaw")]
     [TestCase(true, "boss.apex")]
     [TestCase(true, "boss.warlord")]
@@ -331,7 +364,14 @@ public sealed class ArenaComposerTests
         Assert.AreEqual(p.Random, rng.Capture());
         for (int i = 0; i < 5; i++)
             composer.TryNext(plan);
-        Assert.AreEqual("boss.duneclaw", plan.Arrivals[0].Id.Value);
+        Assert.IsTrue(plan.Arrivals.ToArray().Any(row => row.Id.Value == "boss.duneclaw"));
+        if (plan.Objective == ArenaObjective.DoubleBoss)
+        {
+            for (int i = 0; i < 5; i++)
+                composer.TryNext(plan);
+            Assert.AreEqual(ArenaObjective.Boss, plan.Objective);
+            Assert.AreEqual("boss.duneclaw", plan.Arrivals[0].Id.Value);
+        }
     }
 
     private void Create(EnemySpec[] enemies, ModeSpec mode)

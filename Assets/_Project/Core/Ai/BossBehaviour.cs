@@ -159,7 +159,14 @@ public sealed class BossBehaviour : IEnemyBehaviour
 
         // Health.Fraction, never Blackboard.HpFraction — see the class remarks, and M4-01a's
         // Blackboard_ACorpseKeepsItsLastReading.
-        bool entered = _phases.Tick(_agent.Health.Fraction, ctx.Dt);
+        var pair = _agent.ArenaOrdinal > 0 ? ctx.Enemies?.Pair : null;
+        // A delayed threshold can accumulate enough damage to cross both marks.
+        // Consume them in order, preserving the brood and both native beats.
+        float fraction = _agent.Health.Fraction;
+        if (pair != null && Phase + 1 < PhaseCount)
+            fraction = Math.Max(fraction, _phases.EntersBelow[Phase + 1]);
+        bool entered = (wasInBeat || pair == null || pair.AllowPhase(_agent, ctx)) &&
+            _phases.Tick(fraction, ctx.Dt);
 
         if (entered)
         {

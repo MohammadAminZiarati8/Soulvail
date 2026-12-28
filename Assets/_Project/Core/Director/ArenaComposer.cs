@@ -9,7 +9,7 @@ namespace Soulvail.Core.Director;
 /// <summary>Rules 1 opening cards. All selection ends before the first placement request.</summary>
 public sealed partial class ArenaComposer
 {
-    internal ArenaBossRules Bosses { get; }
+    public ArenaBossRules Bosses { get; }
     private const int TrialLimit = ArenaRules.TrialLimit;
     private readonly EnemySpec _frog;
     private readonly EnemySpec _pitcher;
@@ -21,7 +21,7 @@ public sealed partial class ArenaComposer
     private int _required;
     private ulong _last;
     private ulong _older;
-    private ContentId _lastBoss;
+    private ContentId _lastBoss, _pairFirst, _pairSecond;
 
     public ArenaComposer(ContentCatalog catalog, IRandom random, IDomainEvents events)
     {
@@ -90,7 +90,7 @@ public sealed partial class ArenaComposer
     {
         Wave = Draws = 0;
         _older = _last = 0;
-        _lastBoss = default;
+        _lastBoss = _pairFirst = _pairSecond = default;
         _before = _required = _bag = 0;
     }
 
@@ -177,7 +177,7 @@ public sealed partial class ArenaComposer
     private void Resolve(ArenaWavePlan plan, int wave, ArenaObjective card, int orientation,
         ulong previous, RandomState streams)
     {
-        plan.LastBoss = default;
+        plan.LastBoss = plan.PairFirst = plan.PairSecond = default;
         plan.RequiredBefore = plan.BagCount = 0;
         plan.Wave = wave;
         plan.Objective = card;
@@ -249,7 +249,7 @@ public sealed partial class ArenaComposer
         Resolve(expected, saved.Wave, saved.Objective, (int)(signature & 7), previous, saved.Random);
         if (!expected.Freeze().Matches(saved))
             throw new ArgumentException("Incompatible opening arrivals.");
-        plan.LastBoss = default;
+        plan.LastBoss = plan.PairFirst = plan.PairSecond = _pairFirst = _pairSecond = default;
         _lastBoss = saved.Wave >= 5 ? Bosses.Solo.Id : default;
         plan.RequiredBefore = plan.BagCount = 0;
         _before = saved.Wave switch { 1 => 0, 2 => 5, 3 => 11, 4 => 19, 5 => 28, _ => 29 };

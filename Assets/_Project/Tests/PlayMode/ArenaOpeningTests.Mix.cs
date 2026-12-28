@@ -114,7 +114,7 @@ public sealed partial class ArenaOpeningTests
             if (actor.Behaviour is BossBehaviour)
             {
                 Assert.IsFalse(actor.IsElite);
-                Assert.IsTrue(Ui.InScene<BossBarView>().IsShown);
+                Assert.IsTrue(Ui.Read<HudPresenter, BossBarView>(Ui.InScene<HudPresenter>(), "_bossBar").IsShown);
                 continue;
             }
             var bar = view.HealthBar;

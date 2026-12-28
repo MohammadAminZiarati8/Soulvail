@@ -87,12 +87,16 @@ public sealed partial class ArenaOpeningTests
                                 $"Assets/_Project/Data/Localisation/{key}.asset");
                             words = new TableLocalizer(new[] { Table("English"), Table("Pseudo") }, "qps-ploc");
                         }
+                        if (State.ArenaObjective == ArenaObjective.DoubleBoss)
+                            LocalizePair(words);
                         chip.Construct(hub, _game.Run, words);
                         Assert.AreEqual(subscriptions, hub.SubscriberCount<StageArrived>());
                         chip.SendMessage("Update");
                         var suffix = layouts ? $"-{width}-{(right ? "right" : "left")}-{(pseudo ? "pseudo" : "en")}" : "";
                         BondG5Tests.CapturePanel(arc, $"floor-{_hero}-{name}{suffix}", State, true, () =>
                         {
+                            if (State.ArenaObjective == ArenaObjective.DoubleBoss)
+                                ValidateBands(safe, pseudo);
                             stick.SendMessage("LateUpdate");
                             Arrows.LateTick();
                         }, width);
@@ -110,7 +114,8 @@ public sealed partial class ArenaOpeningTests
                         StringAssert.Contains(value.ToString(), line.text);
                         StringAssert.Contains((rest ? State.ArenaPreviewWave : State.ArenaWave).ToString(), caption.text);
                         if (!pseudo)
-                            StringAssert.StartsWith(State.ArenaObjective == ArenaObjective.Survival ? "SURVIVE" :
+                            StringAssert.StartsWith(State.ArenaObjective == ArenaObjective.DoubleBoss ? "DUO" :
+                                State.ArenaObjective == ArenaObjective.Survival ? "SURVIVE" :
                                 State.ArenaObjective.ToString().ToUpperInvariant(), line.text);
                         var corners = new Vector3[4];
                         line.rectTransform.GetWorldCorners(corners);
@@ -127,6 +132,8 @@ public sealed partial class ArenaOpeningTests
             safe.anchorMin = min;
             safe.anchorMax = max;
             Camera.main.aspect = old;
+            if (State.ArenaObjective == ArenaObjective.DoubleBoss)
+                LocalizePair(local);
             chip.Construct(hub, _game.Run, local);
             chip.SendMessage("Update");
             stick.SendMessage("LateUpdate");

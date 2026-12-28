@@ -1,6 +1,6 @@
 # Arena implementation plan
 
-**28 December 2026 · main at `64364731` plus AR27 · 21 of 30 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md), [AR05](Arena-AR05-Verification.md), [AR06](Arena-AR06-Verification.md), [AR07–08](Arena-AR07-08-Verification.md), [AR09](Arena-AR09-Verification.md), [AR10–11](Arena-AR10-11-Verification.md), [AR12](Arena-AR12-Verification.md), [AR13](Arena-AR13-Verification.md), [AR14](Arena-AR14-Verification.md), [AR15–16](Arena-AR15-16-Verification.md), [AR17](Arena-AR17-Verification.md), [AR18](Arena-AR18-Verification.md), [AR19–20](Arena-AR19-20-Verification.md), [AR21–22](Arena-AR21-22-Verification.md), [AR23](Arena-AR23-Verification.md), [AR24–25](Arena-AR24-25-Verification.md), [AR26](Arena-AR26-Verification.md) and [AR27](Arena-AR27-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
+**28 December 2026 · main at `5b9cdbf8` plus AR28–29 · 22 of 30 tasks complete.** The owner approved [AR01](Arena-AR01-Verification.md), [AR02](Arena-AR02-Verification.md) and [AR03](Arena-AR03-Verification.md). [AR04](Arena-AR04-Verification.md), [AR05](Arena-AR05-Verification.md), [AR06](Arena-AR06-Verification.md), [AR07–08](Arena-AR07-08-Verification.md), [AR09](Arena-AR09-Verification.md), [AR10–11](Arena-AR10-11-Verification.md), [AR12](Arena-AR12-Verification.md), [AR13](Arena-AR13-Verification.md), [AR14](Arena-AR14-Verification.md), [AR15–16](Arena-AR15-16-Verification.md), [AR17](Arena-AR17-Verification.md), [AR18](Arena-AR18-Verification.md), [AR19–20](Arena-AR19-20-Verification.md), [AR21–22](Arena-AR21-22-Verification.md), [AR23](Arena-AR23-Verification.md), [AR24–25](Arena-AR24-25-Verification.md), [AR26](Arena-AR26-Verification.md), [AR27](Arena-AR27-Verification.md) and [AR28–29](Arena-AR28-29-Verification.md) are verified. Arena is confirmed for the initial release. Keep Dervish at its current baseline. Nothing here opens B07b or any other Dervish work.
 
 [Decisions](#decisions) · [Floor](#floor) · [Encounters](#encounters) · [Progression and economy](#progression-and-economy) · [Runtime](#runtime) · [Persistence](#persistence) · [Temporary UI](#temporary-ui) · [Execution](#execution) · [Tasks](#tasks) · [Verification matrix](#verification-matrix)
 
@@ -95,14 +95,14 @@ Roll uniformly among approved entries for the band and layout. Avoid either memb
 | Candidate | Eligibility recommendation | Specific evidence before enablement |
 |---|---|---|
 | Old Croaker | First solo, from 5 | Hop and lash warnings, landings near the perimeter, viable firing and recovery windows. |
-| Duneclaw | Second solo from 5 once verified | Two visible, reachable slabs, sweep and slam, extended pin, three Scorplings, phase transitions and removal. |
+| Duneclaw | Verified second solo from 5 | Two visible, reachable slabs, sweep and slam, extended pin, three Scorplings, phase transitions and removal. |
 | Mother Pitcher, Mossguard Warlord, Gravemaw | Hold pending layout review | Respect Mother stones, Warlord charge breaks and four ruins for Gravemaw. Verify each cover query and escape route separately. |
 | Thornheart, Shardback | Hold | Centre roots and closing ring, or pillars, shard probes and recovery. No temporary walls left in later waves. |
 | Hierophant, Sundial Colossus, Carrion Matriarch | Hold | Seals and wards, rotating lanes, brood ownership and floor visibility require individual validation. Avoid simultaneous terrain control. |
 | Apex, Buried King | Recommend Campaign only, pending G2 | Preserve final reveals. No prototype or automatic fallback into this pool. |
-| Croaker + Duneclaw | First **candidate only** from 20 | No external adds, extra hazards or new cover. Validate both pad assignments, Duneclaw slabs and native brood. If unsafe, retest spacing and timing, then evaluate another reviewed solo and pair before release. |
+| Croaker + Duneclaw | [Verified pair](Arena-AR28-29-Verification.md) from 20, pending G2 | Both assignments, two slabs, three native Scorplings, no external support, extra Hazard or cover. Both kill orders passed with movement unavailable for all three heroes. All other combinations remain excluded. |
 
-At wave 15 test one group costing ≤12 after the first recovery. After 20 cap solo support at 20, never during a beat. Test a 40% pair draw on eligible boss slots, with a forced seed for review. After a pair, both solo candidates are repeats in this starter pool. Prefer the less recently used solo from before the pair. With only two approved solos a completely fresh pair is impossible. Allow one shared boss when drawing the pair, rotate the preceding solo and avoid consecutive pairs. Log this explicit exception to recency.
+At wave 15 allow one group costing ≤12 after the first recovery. From 20 cap solo support at 20, never during a beat. The G2 proposal draws 40% of eligible slots from wave 20. Seeds 4 and 5 give reversed assignments for review. After a pair, both solo candidates are repeats in this starter pool. Prefer the less recently used solo from before the pair. With only two approved solos a completely fresh pair is impossible. Allow one shared boss when drawing the pair, rotate the preceding solo and avoid consecutive pairs. Log this explicit exception to recency.
 
 For pairs, reserve major attacks **before** their telegraph. Delay the second commitment until the first impact plus a tested 1.25 s recovery and a compatible escape path. Preserve real AI, phase thresholds and already visible timings. No simultaneous forced movements, overlapping arena denial or double invulnerable lockout. Test 66%/33% crossings, both death orders, same-tick deaths, one boss left, remaining summons and movement on cooldown. Review recordings at phone scale. Reject a pair if it needs two immediate dodges, a specific path, disposable healing or a blocked safe region. Require a reviewed playable pair in the shipped pool.
 
@@ -249,7 +249,7 @@ No new UI framework, permanent navigation replacement, elaborate animation, besp
 
 ## Execution
 
-**9 tasks remain. G1 is owner-approved. Phase 5 is complete and G2 is pending.** Each checkbox is one task. A range such as AR07–08 combines the original IDs into one deliverable with one set of checks and one evidence entry. The 24 December review merged ten pairs and one group of three, preserving the original scope and review gates.
+**8 tasks remain. G1 is owner-approved. Phase 6 engineering is complete and G2 awaits owner review.** Each checkbox is one task. A range such as AR07–08 combines the original IDs into one deliverable with one set of checks and one evidence entry. The 24 December review merged ten pairs and one group of three, preserving the original scope and review gates.
 
 Complete dependencies in order. **M** crosses a few systems. **L** touches lifecycle, persistence, combat timing or a broad verification surface. Each task gives its objective, implementation, acceptance criteria, automated scenarios, Editor review and main risk. Names for new tests are proposals.
 
@@ -542,7 +542,7 @@ Complete dependencies in order. **M** crosses a few systems. **L** touches lifec
 
   **Evidence · 28 December 2026** [AR27 checks and captures](Arena-AR27-Verification.md) at `64364731` plus this change, Windows Unity 6000.3.23f1. Latest distinct EditMode 5,554/5,554 and PlayMode 34/34. Both fixture orders preserved three Scorplings, survivor health, warnings and attacks. Campaign stage 5, six Arena victories on seeds 1 and 9, three losses and fresh-process support replay passed. Real profile hash and absences verified. No phone or G2 review. Stop before AR28–29.
 
-- [ ] **AR28–29 · Make Double Boss readable and score both kills** · L · Depends on AR19–20, AR27. Prove counterplay and both kill orders for G2.
+- [x] **AR28–29 · Make Double Boss readable and score both kills** · L · Depends on AR19–20, AR27. Prove counterplay and both kill orders for G2.
 
   **Build** Extend `ArenaBossRules` and `ArenaFlow` with reviewed unordered pairs, staggered major-attack permissions and distinct target ordinals. Check permission before eligible behaviours commit, preserving signalled attack timing. Bind actual kills to the journal. Connect two pooled `BossBarView` instances through `HudPresenter` and `HudLayout`. Route beat, phase, marker and death events by ID. Record verified combinations in the compatibility list.
 
@@ -551,6 +551,8 @@ Complete dependencies in order. **M** crosses a few systems. **L** touches lifec
   **Tests** Every ordered pair and rejection reason, phase races, budget exhaustion, re-entry after partial kill, support prohibition, same-tick deaths, single survivor and both kill orders. Include PlayMode checks for reversed spawn order, simultaneous beats, first kill, stale event, ID reuse, rest cleanup, paired pause/resume and single-bar Campaign parity.
 
   **Editor** Force wave-20 pairs per hero with the movement skill unavailable. Capture both kill orders, worst overlap, escape paths and time between commitments. Review the pool, spoilers and counterplay with the owner at G2. **Risk** Staggering can prevent one boss from attacking or force damage. Solo fallback can hide a missing pair.
+
+  **Evidence · 28 December 2026** [AR28–29 review, traces and captures](Arena-AR28-29-Verification.md) at `5b9cdbf8` plus this change, Windows Unity 6000.3.23f1. Final focused EditMode 1,198/1,198 and latest distinct PlayMode 54/54. Broader EditMode 7,858/7,875 with 16 failures and one inconclusive matching AR01. Croaker + Duneclaw drew 4,884/12,465 eligible slots. Seeds 4 and 5 produced 12 W20 wins across all three heroes, both pads and both kill orders with movement unavailable. Minimum commitment gap 2.05 s and impact to next commitment 1.25 s. One credit survived opposite-first replay at 261. Both paid 310 with one capped heal and six seconds rest. Verified save hash and absences. G2 awaits owner review of spoilers, roster, frequency and tuning. Stop here.
 
 ### Phase 7 — Environment and minimal UI
 
@@ -679,4 +681,4 @@ The values here are hypotheses. Establish baseline on at least 12 paired seeds p
 | Mobile, pools and final regression | AR01, AR36, AR37, AR41–42 | Baseline deltas, no hot allocations, cap invariance, on-device performance and final evidence index |
 | Cloud independence and deferred systems | AR05, AR07–08, AR33–34, AR35, AR41–42 | No provider or paid service dependency. Offline starts and results work. Future sync, live optional double and Relic-loadout checks have explicit separate owners at release planning. |
 
-**Status** G1 is owner-approved. Phase 4 — Save compatibility is complete through [AR19–20](Arena-AR19-20-Verification.md). Phase 5 — Encounter variety is complete through [AR24–25](Arena-AR24-25-Verification.md). Phase 6 has verified [AR26](Arena-AR26-Verification.md) and [AR27](Arena-AR27-Verification.md). AR28–29 is next, subject to separate owner authorization. G2 is pending. Public entry and public Resume remain disabled.
+**Status** G1 is owner-approved. Phase 4 — Save compatibility is complete through [AR19–20](Arena-AR19-20-Verification.md). Phase 5 — Encounter variety is complete through [AR24–25](Arena-AR24-25-Verification.md). Phase 6 engineering is complete through [AR28–29](Arena-AR28-29-Verification.md). **Next gate · G2 awaits the owner's roster, spoiler and fairness review.** AR30 remains unstarted and requires separate authorization and visual direction. Public entry and public Resume remain disabled.

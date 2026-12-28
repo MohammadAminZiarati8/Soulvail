@@ -157,7 +157,8 @@ public sealed class RunState
     public ReadOnlySpan<ArenaArrival> ArenaArrivals => Arena == null ? default : Arena.Plan.Arrivals;
     public int ArenaWarnings => Arena?.Warnings ?? 0;
     public int ArenaReleased => Arena?.Released ?? 0;
-    public float ArenaBossHealth => ArenaObjective == ArenaObjective.Boss ? Arena.BossHealth : 0;
+    public float ArenaBossHealth => ArenaBossFraction(1);
+    public float ArenaBossFraction(int ordinal) => Arena?.BossHealth(ordinal) ?? 0;
     public float ArenaBossRecovery => Arena?.Recovered ?? 0;
     public ArenaOutcome ArenaOutcome { get; internal set; }
     public ArenaStamp? ArenaAttempt { get; internal set; }

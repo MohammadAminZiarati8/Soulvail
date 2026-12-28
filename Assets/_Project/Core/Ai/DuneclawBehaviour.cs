@@ -65,7 +65,15 @@ public sealed class DuneclawBehaviour : IEnemyBehaviour, IBossPhaseListener
         float range = _next == DuneclawMove.Sweep ? _stats.SweepReach.Value : _stats.SlamRange.Value;
         if (flat.Length() <= range)
         {
-            Arm(ctx, flat);
+            bool sweep = _next == DuneclawMove.Sweep;
+            var pair = _agent.ArenaOrdinal > 0 ? ctx.Enemies?.Pair : null;
+            if (pair == null || pair.Reserve(_agent, ctx.Now,
+                sweep ? _agent.Position : _agent.Blackboard.PlayerPosition,
+                sweep ? range : _stats.SlamRadius.Value,
+                sweep ? _stats.SweepWindupSeconds.Value : _stats.SlamWindupSeconds.Value,
+                sweep ? flat == default ? _facing : Vector2.Normalize(flat) : default,
+                sweep ? _stats.SweepArcDegrees.Value : 0))
+                Arm(ctx, flat);
             Stand(ctx);
             return;
         }
@@ -133,6 +141,8 @@ public sealed class DuneclawBehaviour : IEnemyBehaviour, IBossPhaseListener
                 }
             }
         }
+        if (_agent.ArenaOrdinal > 0)
+            ctx.Enemies?.Pair?.Impact(_agent.Id, ctx.Now);
         ctx.Events.Publish(new DuneclawImpact(_agent.Id, _armed.Move, _armed.Target, _remaining));
         _next = sweep ? DuneclawMove.Slam : DuneclawMove.Sweep;
         IsArmed = false;

@@ -145,7 +145,7 @@ public sealed partial class ArenaOpeningTests
         var facing = Ui.Combat.Charge.IsActive && !State.IsGliding ? Ui.Combat.Charge.Direction : b.Facing;
         Assert.AreEqual(facing.X, Player.transform.forward.x, .001f);
         Assert.AreEqual(facing.Y, Player.transform.forward.z, .001f);
-        Assert.IsFalse(Ui.InScene<BossBarView>().IsShown);
+        Assert.IsFalse(Ui.Read<HudPresenter, BossBarView>(Ui.InScene<HudPresenter>(), "_bossBar").IsShown);
         var views = _game.Scope.Resolve<BossViews>();
         Assert.AreEqual((0, 0, 0, 0, 0), (views.BeatCount, views.FissureCount,
             views.LaneCount, views.ShockwaveCount, views.TongueCount));
@@ -191,7 +191,7 @@ public sealed partial class ArenaOpeningTests
         Debug.Log($"AR17 {_hero} original={original} wave={wave} first={facts}");
         if (wave == 5)
         {
-            Assert.IsTrue(Ui.InScene<BossBarView>().IsShown);
+            Assert.IsTrue(Ui.Read<HudPresenter, BossBarView>(Ui.InScene<HudPresenter>(), "_bossBar").IsShown);
             if (!original)
                 Shot("boss");
         }

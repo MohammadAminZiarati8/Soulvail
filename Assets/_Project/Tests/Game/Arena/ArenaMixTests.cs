@@ -30,7 +30,7 @@ public sealed class ArenaMixTests
         using var silent = new DomainEventHub();
         var reversed = new ContentCatalog(catalog.Characters, catalog.Enemies.Reverse().ToArray(),
             catalog.Modes.Reverse().ToArray(), catalog.Skills, catalog.Trees, catalog.Bosses, catalog.Paths);
-        int fallback = 0, dunes = 0;
+        int fallback = 0, dunes = 0, eligible = 0, pairs = 0, reversedPairs = 0;
         var first = new int[7];
         var plan = new ArenaWavePlan();
         var control = new ArenaWavePlan();
@@ -49,6 +49,7 @@ public sealed class ArenaMixTests
             int last = -1, older = -1;
             long kills = 0;
             string previousBoss = null;
+            bool previousPair = false;
             ArenaObjective previous = ArenaObjective.Boss;
             for (int wave = 1; wave <= 100; wave++)
             {
@@ -76,18 +77,39 @@ public sealed class ArenaMixTests
                     bool dune = id == "boss.duneclaw";
                     if (wave == 5 && dune)
                         dunes++;
-                    if (plan.Objective != ArenaObjective.Boss || id == previousBoss ||
-                        !dune && id != "boss.croaker" || wave > 5 && slots.Count != 4 ||
-                        save.RecentBosses.Single().Value != id ||
-                        save.Terrain != (dune ? ArenaTerrain.Slabs : ArenaTerrain.Bare) ||
-                        plan.Count != (wave < 15 ? 1 : wave <= 20 ? 3 : 5) ||
-                        plan.Cap != plan.Count + (dune ? 3 : 0) ||
-                        save.Arrivals.Skip(1).Any(a => a.Role != ArenaRole.Support || a.Group != 2 || a.Xp != 0) ||
-                        save.Arrivals.Skip(1).Sum(a => a.Price) > (wave <= 20 ? 12 : 20))
-                        Assert.Fail($"Appointment or block {seed}/{wave}");
-                    previousBoss = id;
+                    if (!previousPair && wave >= 20)
+                        eligible++;
+                    if (plan.Objective == ArenaObjective.DoubleBoss)
+                    {
+                        if (wave < 20 || previousPair || slots.Count != 4 || plan.Count != 2 || plan.Cap != 5 ||
+                            save.Terrain != ArenaTerrain.Slabs || save.RecentBosses.Count != 3 ||
+                            save.RecentBosses[0].Value != previousBoss || save.RecentBosses[1].Value != id ||
+                            save.RecentBosses[2] != plan.Arrivals[1].Id || plan.Cost != 80 || plan.Budget != 80 ||
+                            plan.Arrivals[1].Id.Value != (dune ? "boss.croaker" : "boss.duneclaw") ||
+                            save.Arrivals.Any(a => a.Role != ArenaRole.Boss || a.Group != 1 || a.Xp != 1))
+                            Assert.Fail($"Invalid pair {seed}/{wave}");
+                        pairs++;
+                        if (dune)
+                            reversedPairs++;
+                        previousPair = true;
+                        kills += 2;
+                    }
+                    else
+                    {
+                        previousPair = false;
+                        if (plan.Objective != ArenaObjective.Boss || id == previousBoss ||
+                            !dune && id != "boss.croaker" || wave > 5 && slots.Count != 4 ||
+                            save.RecentBosses.Single().Value != id ||
+                            save.Terrain != (dune ? ArenaTerrain.Slabs : ArenaTerrain.Bare) ||
+                            plan.Count != (wave < 15 ? 1 : wave <= 20 ? 3 : 5) ||
+                            plan.Cap != plan.Count + (dune ? 3 : 0) ||
+                            save.Arrivals.Skip(1).Any(a => a.Role != ArenaRole.Support || a.Group != 2 || a.Xp != 0) ||
+                            save.Arrivals.Skip(1).Sum(a => a.Price) > (wave <= 20 ? 12 : 20))
+                            Assert.Fail($"Appointment or block {seed}/{wave}");
+                        previousBoss = id;
+                        kills++;
+                    }
                     slots.Clear();
-                    kills++;
                 }
                 else
                 {
@@ -173,6 +195,9 @@ public sealed class ArenaMixTests
         }
         TestContext.WriteLine($"ticks/s={Stopwatch.Frequency} fallback={fallback} slots={string.Join(",", first)}");
         TestContext.WriteLine($"Duneclaw first {dunes}/1004");
+        TestContext.WriteLine($"Pairs {pairs}/{eligible}, Duneclaw first {reversedPairs}");
+        Assert.That((double)pairs / eligible, Is.InRange(.38, .42));
+        Assert.That((double)reversedPairs / pairs, Is.InRange(.47, .53));
         Assert.That(dunes, Is.InRange(445, 559));
         Assert.Less(fallback, 804);
         Assert.AreEqual(17, mixed.Count);
@@ -180,6 +205,39 @@ public sealed class ArenaMixTests
         Assert.Greater(first[1], first[2]);
         Assert.Greater(first[1], first[5]);
         Assert.Greater(first[(int)ArenaObjective.Hazard], 0);
+    }
+
+    [TestCase(0)]
+    [TestCase(2)]
+    public void PairBeforeFirstRefillKeepsLegacyRemainder(int remainder)
+    {
+        // Seed 5 ends with Elite then Ambush, both available in all three
+        // generations. An old W19 leaves zero or two unused cards at W20.
+        using var hub = new DomainEventHub();
+        var composer = new ArenaComposer(ArenaDiskTests.Catalog(), new SeededRandom(5), hub);
+        var plan = new ArenaWavePlan();
+        for (int wave = 1; wave <= 20; wave++)
+            composer.TryNext(plan);
+        var p = plan.Freeze();
+        Assert.AreEqual(2, p.BossCount);
+        var carried = new ArenaPlan(20, p.Objective, p.FloorId, p.Terrain, 0, p.Random, p.Arrivals,
+            p.Bag.Where(c => c != ArenaObjective.Hazard).Take(remainder).ToArray(),
+            p.Signatures, p.RecentBosses, p.RequiredBefore);
+        composer.Restore(carried, plan);
+        var restored = plan.Freeze();
+        Assert.AreEqual(carried.Arrivals, restored.Arrivals);
+        Assert.AreEqual(carried.Bag, restored.Bag);
+        Assert.AreEqual(carried.RecentBosses, restored.RecentBosses);
+        Assert.AreEqual(carried.Random, restored.Random);
+        for (int wave = 21; wave <= 25; wave++)
+        {
+            Assert.IsTrue(composer.TryNext(plan));
+            if (wave == 21)
+                Assert.AreEqual(6, plan.Freeze().Bag.Count);
+            composer.Restore(plan.Freeze(), plan);
+        }
+        Assert.AreEqual(ArenaObjective.Boss, plan.Objective);
+        Assert.AreNotEqual(p.RecentBosses[0], plan.Arrivals[0].Id);
     }
 
     [Test]
@@ -304,13 +362,24 @@ public sealed class ArenaMixTests
         try
         {
             var store = new LocalJsonSaveStore(dir, catalog);
+            int extra = 0, bonus = 0;
             for (int revision = 1; revision <= 120; revision++)
             {
                 var sample = ArenaDiskTests.Snapshot(revision);
                 if (revision % 2 == 1)
+                {
+                    if (plan.Objective == ArenaObjective.DoubleBoss)
+                    {
+                        extra++;
+                        bonus += Soulvail.Core.Run.ArenaRewards.Boss(plan.Wave);
+                    }
                     composer.TryNext(plan);
+                }
                 // Synthetic disk fixture with genuine resolved production plans.
-                var snapshot = new ArenaSnapshot(sample.Stamp, sample.HeroId, sample.Seed, sample.Phase, sample.Totals,
+                var score = sample.Totals;
+                var totals = new ArenaTotals(score.Reached, score.Cleared, score.PreviousBest,
+                    score.Kills, score.Bosses + extra, 0, score.Elapsed, score.Damage, score.ClearShards, score.BossShards + bonus);
+                var snapshot = new ArenaSnapshot(sample.Stamp, sample.HeroId, sample.Seed, sample.Phase, totals,
                     plan.Freeze(), sample.Build, sample.RestSeconds);
                 long t = Stopwatch.GetTimestamp();
                 string json = encode(snapshot);

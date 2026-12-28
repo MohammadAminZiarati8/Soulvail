@@ -171,7 +171,7 @@ public sealed partial class ArenaOpeningTests
         yield return Arrival(wave, !_restored);
         var boss = FirstBody();
         var controller = (BossBehaviour)boss.Behaviour;
-        var hud = Ui.InScene<BossBarView>();
+        var hud = Ui.Read<HudPresenter, BossBarView>(Ui.InScene<HudPresenter>(), "_bossBar");
         Assert.AreEqual((3, 1f, 1), (hud.SegmentCount, hud.Fraction, State.EnemiesLeft));
         Assert.IsTrue(Views.TryGet(boss.Id, out var owner));
         var view = owner.GetComponent<DuneclawView>();

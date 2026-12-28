@@ -68,9 +68,9 @@ public sealed class ArenaScore
                 if (row.Role == ArenaRole.Marked && !HasKill(row.Ordinal))
                     throw new InvalidOperationException("Missing a Hunt target.");
         }
-        else if (_live.Objective == ArenaObjective.Boss)
+        else if (_live.BossCount > 0)
         {
-            if (_appointed != 1)
+            if (_appointed != _live.BossCount)
                 throw new InvalidOperationException("Missing the Arena boss.");
         }
         else if (_killed != (1UL << _required) - 1)

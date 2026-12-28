@@ -384,6 +384,11 @@ namespace Soulvail.Game.Presentation
         /// <c>EnemyHealthBar</c>'s bound id, one screen up.
         /// </remarks>
         private int _bossId = NoBoss;
+        private int _partnerId;
+        private BossBarView _partner;
+
+        private BossBarView Bar(int id) => id == NoBoss ? null :
+            id == _bossId ? _bossBar : id == _partnerId ? _partner : null;
 
         /// <param name="hub">The run's event hub. Subscribed for this component's life.</param>
         /// <param name="session">
@@ -460,7 +465,11 @@ namespace Soulvail.Game.Presentation
             _enemyDamagedSubscription = hub.Subscribe<EnemyDamaged>(OnEnemyDamaged);
             _enemyDiedSubscription = hub.Subscribe<EnemyDied>(OnEnemyDied);
             _bossDespawn = hub.Subscribe<EnemyDespawned>(e => HideBoss(e.Id));
-            _bossEnd = hub.Subscribe<RunEnded>(_ => HideBoss(_bossId));
+            _bossEnd = hub.Subscribe<RunEnded>(_ =>
+            {
+                HideBoss(_bossId);
+                HideBoss(_partnerId);
+            });
             // Level growth publishes before kill sustain and boss recovery.
             _arenaClear = hub.Subscribe<ArenaWaveCleared>(_ =>
             {
@@ -611,6 +620,13 @@ namespace Soulvail.Game.Presentation
 
         private void OnRunStarted(RunStarted evt)
         {
+            if (_session?.State?.ArenaPhase != null && _partner == null && _bossBar != null && _hpText != null)
+            {
+                _partner = Instantiate(_bossBar, _bossBar.transform.parent);
+                _partner.Hide();
+                _bossBar.PrepareIdentity(_hpText.font);
+                _partner.PrepareIdentity(_hpText.font);
+            }
             if (_session?.State?.ArenaPhase != null || _showFlow != (_session?.State?.FlowThreshold > 0))
             {
                 Place();
@@ -840,17 +856,41 @@ namespace Soulvail.Game.Presentation
         /// cheaper than relying on it.
         /// </para>
         /// <para>
-        /// <b>A second boss replaces the first rather than queueing behind it.</b> No mode authors two
-        /// at once and GD §9.1 has one boss a stage, so this is a statement about what the band does if
-        /// that ever changes: it follows the newest, because a bar showing a boss the player is no
-        /// longer fighting is worse than one that switched.
+        /// Arena pairs keep the two slots assigned at arrival, including after one retires.
         /// </para>
         /// </remarks>
         private void OnBossPhaseChanged(BossPhaseChanged evt)
         {
-            if (_session?.State is { ArenaPhase: not null } arena &&
-                (arena.ArenaObjective != Core.Save.ArenaObjective.Boss || arena.ArenaEnemyId(1) != evt.EnemyId))
-                return;
+            if (_session?.State is { ArenaPhase: not null } arena)
+            {
+                int ordinal = arena.ArenaEnemyId(1) == evt.EnemyId ? 1 :
+                    arena.ArenaEnemyId(2) == evt.EnemyId ? 2 : 0;
+                if (ordinal == 0 || evt.EnemyId == 0 || arena.ArenaBossFraction(ordinal) <= 0)
+                    return;
+                if (arena.ArenaObjective == Core.Save.ArenaObjective.DoubleBoss)
+                {
+                    var bar = ordinal == 1 ? _bossBar : _partner;
+                    if (bar == null)
+                        return;
+                    if (Bar(evt.EnemyId) != bar)
+                    {
+                        bar.Bind(evt.OfPhases, evt.EntersBelow);
+                        if (!bar.IsShown)
+                            return;
+                        bar.SetFraction(arena.ArenaBossFraction(ordinal));
+                        if (ordinal == 1)
+                            _bossId = evt.EnemyId;
+                        else
+                            _partnerId = evt.EnemyId;
+                    }
+                    var key = arena.ArenaArrivals[ordinal - 1].Id.Value == "boss.croaker"
+                        ? new LocKey("enemy.croaker.name") : new LocKey("enemy.duneclaw.name");
+                    bar.Identify(ordinal == 1 ? -1 : 1, _localizer.Get(key), evt.Phase);
+                    return;
+                }
+                if (_partner != null)
+                    _bossBar.Identify(0, null, evt.Phase);
+            }
             if (_bossBar == null || evt.EnemyId == _bossId)
             {
                 return;
@@ -869,12 +909,7 @@ namespace Soulvail.Game.Presentation
         /// <summary>Rule 5: the boss cannot be hurt, and the band says so.</summary>
         private void OnBossBeatStarted(BossBeatStarted evt)
         {
-            if (_bossBar == null || evt.EnemyId != _bossId)
-            {
-                return;
-            }
-
-            _bossBar.SetBeat(true);
+            Bar(evt.EnemyId)?.SetBeat(true);
         }
 
         /// <summary>Rule 5's other half: it can be hurt again.</summary>
@@ -885,12 +920,7 @@ namespace Soulvail.Game.Presentation
         /// </remarks>
         private void OnBossBeatEnded(BossBeatEnded evt)
         {
-            if (_bossBar == null || evt.EnemyId != _bossId)
-            {
-                return;
-            }
-
-            _bossBar.SetBeat(false);
+            Bar(evt.EnemyId)?.SetBeat(false);
         }
 
         /// <summary>
@@ -904,12 +934,7 @@ namespace Soulvail.Game.Presentation
         /// </remarks>
         private void OnEnemyDamaged(EnemyDamaged evt)
         {
-            if (_bossBar == null || _bossId == NoBoss || evt.Id != _bossId)
-            {
-                return;
-            }
-
-            _bossBar.SetFraction(evt.HpFraction);
+            Bar(evt.Id)?.SetFraction(evt.HpFraction);
         }
 
         /// <summary>Rule 2: the boss is dead, so the band leaves.</summary>
@@ -924,6 +949,12 @@ namespace Soulvail.Game.Presentation
 
         private void HideBoss(int id)
         {
+            if (id != NoBoss && id == _partnerId)
+            {
+                _partnerId = NoBoss;
+                _partner.Hide();
+                return;
+            }
             if (_bossBar == null || _bossId == NoBoss || id != _bossId)
             {
                 return;

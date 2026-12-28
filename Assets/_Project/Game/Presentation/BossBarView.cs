@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Soulvail.Game.Controls;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -181,6 +182,46 @@ namespace Soulvail.Game.Presentation
 
         /// <summary>Whether the band is placed and dressed yet — see <see cref="Bind"/>.</summary>
         private bool _placed;
+        private int _side;
+        private TMP_Text _identity;
+        public int Phase { get; private set; }
+
+        internal void PrepareIdentity(TMP_FontAsset font)
+        {
+            if (_identity != null)
+                return;
+            _identity = new GameObject("Boss identity", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
+            _identity.transform.SetParent(transform, false);
+            _identity.font = font;
+            _identity.raycastTarget = false;
+            _identity.alignment = TextAlignmentOptions.Center;
+            _identity.textWrappingMode = TextWrappingModes.NoWrap;
+            _identity.enableAutoSizing = true;
+            var rect = _identity.rectTransform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            _identity.gameObject.SetActive(false);
+        }
+
+        internal void Identify(int side, string name, int phase)
+        {
+            Phase = phase;
+            _side = side;
+            if (_identity != null)
+            {
+                _identity.gameObject.SetActive(side != 0);
+                if (side != 0)
+                    _identity.SetText(name + "   {0:0}/{1:0}", phase + 1, SegmentCount);
+            }
+            Place();
+        }
+
+        private void OnRectTransformDimensionsChange()
+        {
+            if (_placed && _side != 0)
+                Place();
+        }
 
         /// <summary>How many segments the band is drawing. Zero when there is no boss.</summary>
         /// <remarks>
@@ -558,13 +599,20 @@ namespace Soulvail.Game.Presentation
 
             float pxPerDp = PixelsPerDp();
             float safeWidthDp = transform.parent is RectTransform parent ? parent.rect.width / pxPerDp : _maxWidthDp;
-            float widthDp = HudLayout.BossWidth(safeWidthDp, _maxWidthDp);
+            float widthDp = _side == 0 ? HudLayout.BossWidth(safeWidthDp, _maxWidthDp)
+                : HudLayout.PairedBossWidth(safeWidthDp);
+            float offset = _side * (widthDp + HudLayout.GapDp) * .5f;
+            if (_identity != null)
+            {
+                _identity.fontSizeMin = 9 * pxPerDp;
+                _identity.fontSizeMax = 16 * pxPerDp;
+            }
 
             rect.anchorMin = new Vector2(0.5f, 1f);
             rect.anchorMax = new Vector2(0.5f, 1f);
             rect.pivot = new Vector2(0.5f, 1f);
             rect.sizeDelta = new Vector2(widthDp * pxPerDp, _heightDp * pxPerDp);
-            rect.anchoredPosition = new Vector2(0f, -_topDp * pxPerDp);
+            rect.anchoredPosition = new Vector2(offset * pxPerDp, -_topDp * pxPerDp);
 
             Fit(_heightDp * pxPerDp);
         }

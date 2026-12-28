@@ -186,7 +186,7 @@ public sealed class ArenaJourneyTests
         Move(Vector2.zero);
         yield return _game.Start(new ContentId("character." + _hero), seed, Observe);
         _arc = Ui.InScene<SkillArc>();
-        _bar = Ui.InScene<BossBarView>();
+        _bar = Ui.Read<HudPresenter, BossBarView>(Ui.InScene<HudPresenter>(), "_bossBar");
         Assert.IsFalse(_bar.IsShown);
         var parent = _arc.GetComponentInParent<Canvas>().rootCanvas;
         var panel = new GameObject("G1 development only", typeof(RectTransform), typeof(Text), typeof(Outline));

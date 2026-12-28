@@ -51,7 +51,12 @@ public sealed class ShadeViewsTests
     {
         var material = AssetDatabase.LoadAssetAtPath<Material>(Root + "Materials/Characters/M_Shade.mat");
         var renderers = _prefab.GetComponentsInChildren<Renderer>(true);
-        Assert.That(renderers.Length, Is.GreaterThan(1));
+        Assert.That(renderers.Length, Is.EqualTo(2), "One skinned body and the separate bow");
+        var skin = renderers.OfType<SkinnedMeshRenderer>().Single(renderer => renderer.name != "Bow");
+        Assert.AreEqual(1, skin.sharedMesh.subMeshCount);
+        Assert.AreEqual(skin.bones.Length, skin.sharedMesh.bindposeCount);
+        Assert.That(skin.bones, Has.None.Null);
+        Assert.That(skin.sharedMesh.GetIndexCount(0) / 3, Is.InRange(8000u, 9000u));
         Assert.That(renderers.SelectMany(renderer => renderer.sharedMaterials), Is.All.SameAs(material));
         Assert.That(renderers.Select(renderer => renderer.name), Does.Contain("Bow"));
         Assert.That(renderers.Select(renderer => renderer.name), Does.Not.Contain("Ranger_Quiver"));

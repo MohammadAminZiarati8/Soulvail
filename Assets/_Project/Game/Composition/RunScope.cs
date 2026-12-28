@@ -334,6 +334,10 @@ namespace Soulvail.Game.Composition
         [SerializeField] private Transform _arenaRoot;
 
         private RunTicker _ticker;
+        private ProjectileViews _shots;
+
+        private void LateUpdate() => _shots?.DrawBatches(_camera);
+
         private bool _suspended;
         private bool _skipResumeFrame;
 
@@ -1288,6 +1292,7 @@ namespace Soulvail.Game.Composition
             builder.RegisterBuildCallback(resolver =>
             {
                 _ticker = resolver.Resolve<RunTicker>();
+                _shots = resolver.Resolve<ProjectileViews>();
                 if (_pausePresenter != null && _hudPresenter != null)
                     _pausePresenter.BindStick(_hudPresenter.GetComponentInChildren<FloatingStick>(true));
                 if (_suspended)

@@ -54,6 +54,8 @@ namespace Soulvail.Game.Views;
 /// </remarks>
 public sealed class ProjectileViews : IDisposable
 {
+    private readonly List<ProjectileBatch> _batches = new();
+    private readonly int _batchCapacity;
     private readonly Dictionary<int, BindLook> _bindLooks = new(1);
     private readonly AnimationCurve _bindingWidth = AnimationCurve.Constant(0f, 1f, 1f);
     private readonly MaterialPropertyBlock _bindingTint = new();
@@ -207,6 +209,7 @@ public sealed class ProjectileViews : IDisposable
         // parent is normalised to the scene root.
         _bindingTint.SetColor("_BaseColor", Presentation.Palette.Player);
         _bindingTint.SetColor("_EmissionColor", Presentation.Palette.Player * 2f);
+        _batchCapacity = prewarm;
         _byId.EnsureCapacity(prewarm);
         var defaultPool = new ViewPool<ProjectileView>(resolver, prefab, parent, prewarm, PrepareShot);
 
@@ -462,15 +465,40 @@ public sealed class ProjectileViews : IDisposable
     {
         view.PrepareLook();
         var trail = view.GetComponentInChildren<TrailRenderer>(true);
+        var bodies = view.GetComponentsInChildren<MeshRenderer>(true);
+        var batches = new ProjectileBatch[bodies.Length];
+        for (int i = 0; i < bodies.Length; i++)
+            batches[i] = ProjectileBatch.Prepare(bodies[i], _batches, _batchCapacity);
         _trailLooks.Add(view, new TrailLook
         {
             Trail = trail,
-            Bodies = view.GetComponentsInChildren<MeshRenderer>(true),
+            Bodies = bodies,
+            Batches = batches,
             Gradient = trail != null ? trail.colorGradient : null,
             WidthCurve = trail != null ? trail.widthCurve : null,
             Time = trail != null ? trail.time : 0f,
             Width = trail != null ? trail.widthMultiplier : 0f,
         });
+    }
+
+    // Called even while paused. An instanced submission lasts one rendered frame.
+    internal void DrawBatches(Camera camera)
+    {
+        if (_disposed || _batches.Count == 0 || !camera)
+            return;
+
+        foreach (var batch in _batches)
+            batch.Reset();
+        foreach (var rental in _byId.Values)
+        {
+            if (!rental.View)
+                continue;
+            var look = _trailLooks[rental.View];
+            for (int i = 0; i < look.Bodies.Length; i++)
+                look.Batches[i]?.Add(look.Bodies[i]);
+        }
+        foreach (var batch in _batches)
+            batch.Draw(camera);
     }
 
     private void OnFired(ProjectileFired evt)
@@ -583,6 +611,7 @@ public sealed class ProjectileViews : IDisposable
         public Color PathTint;
         public MeshRenderer[] Bodies;
         public AnimationCurve WidthCurve;
+        public ProjectileBatch[] Batches;
         public bool Bright;
         public float Time;
         public float Width;

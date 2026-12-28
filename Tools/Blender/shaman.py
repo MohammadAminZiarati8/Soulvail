@@ -3,11 +3,9 @@
 PYTHONHASHSEED=0 blender -b --factory-startup -P Tools/Blender/shaman.py
     [-- --body-only | --staff-only] [--pose-sheet <png>]
 
-Reads the pinned, hole-repaired masters without changing their geometry, UVs or colors.
-No decimation, second voxel pass, proportion warping or atlas repaint. The 23-bone KayKit
-hierarchy is fitted to the sculpt's natural pose; six clips are retargeted from Idle_B.
-Original repaired textures are exported alongside the models. Full-detail cost is deliberate
-until the owner accepts the in-game likeness; mobile performance is not yet measured.
+The pinned repaired GLBs stay full resolution. Reduce the body before weighting on
+the 23-bone KayKit rig and the two staff parts after identifying the luminous seed.
+Keep the source textures and six retargeted clips.
 """
 import argparse
 import hashlib
@@ -234,9 +232,30 @@ def export(path, objects, animated=False):
         path_mode='STRIP', bake_space_transform=not animated)
 
 
+def simplify(obj, budget):
+    # The GLB splits vertices at UV seams. Weld positions before collapse so
+    # both sides of each seam move together. UVs remain per corner.
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=1e-6)
+    bm.to_mesh(obj.data)
+    bm.free()
+    activate(obj)
+    modifier = obj.modifiers.new('Mobile silhouette', 'DECIMATE')
+    modifier.ratio = budget / len(obj.data.polygons)
+    modifier.use_collapse_triangulate = True
+    bpy.ops.object.modifier_apply(modifier=modifier.name)
+    obj.data.calc_loop_triangles()
+    assert obj.data.uv_layers.active
+    assert budget * .95 <= len(obj.data.loop_triangles) <= budget + 1
+
+
+
 def build_body():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     body = load_source('Shaman', BODY_HASH)
+    assert len(body.data.loop_triangles) == 179970
+    simplify(body, 4400)
     body.name = 'Shaman_Body'
     triangles = len(body.data.loop_triangles)
     preserve_material(body, 'shaman_body', 'T_Shaman_Albedo.png')
@@ -264,13 +283,13 @@ def build_body():
     bpy.context.view_layer.update()
     bpy.data.objects.remove(source, do_unlink=True)
     body.data.calc_loop_triangles()
-    assert len(body.data.loop_triangles) == triangles == 179970
+    assert len(body.data.loop_triangles) == triangles
     for vertex in body.data.vertices:
         assert 1 <= len(vertex.groups) <= 4
         assert abs(sum(g.weight for g in vertex.groups) - 1) < 1e-4
         assert all(body.vertex_groups[g.group].name != 'root' for g in vertex.groups)
     export(os.path.join(OUT, 'Shaman.fbx'), [target, body], animated=True)
-    print('BODY_PRESERVED', triangles, 'triangles', len(body.data.vertices), 'vertices', flush=True)
+    print('BODY_RUNTIME', triangles, 'triangles', len(body.data.vertices), 'vertices', flush=True)
 
 
 def build_staff():
@@ -302,9 +321,11 @@ def build_staff():
             vertex.co = rotation @ ((vertex.co - Vector((-.008, 0, -.29))) * 1.9)
         obj.data.calc_loop_triangles()
     assert sum(len(obj.data.loop_triangles) for obj in (staff, seed)) == triangles == 179996
+    simplify(staff, 950)
+    simplify(seed, 350)
     export(os.path.join(OUT, 'ShamanStaff.fbx'), [staff, seed])
     save_png(np.ones((2, 2, 3), np.float32), os.path.join(TEX, 'T_ShamanStaff_Emission.png'))
-    print('STAFF_PRESERVED', triangles, 'triangles; seed faces', len(seed_faces), flush=True)
+    print('STAFF_SOURCE', triangles, 'triangles; seed faces', len(seed_faces), flush=True)
 
 
 def pose_sheet(path):

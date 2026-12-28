@@ -1,0 +1,708 @@
+run,workload,i,object,component,mesh,triangles,material,shader,particles,copies
+B1,16-Elite,75,Ring,LineRenderer,,0,M_Reticle,Universal Render Pipeline/Unlit,0,1
+B1,16-Elite,75,ShamanStaff_Wood,MeshRenderer,ShamanStaff_Wood,146765,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+B1,16-Elite,75,Shield,MeshRenderer,MossguardShield,384,M_Enemy,Universal Render Pipeline/Lit,0,1
+B1,16-Elite,75,ShamanStaff_Seed,MeshRenderer,ShamanStaff_Seed,33231,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+B1,16-Elite,75,VolleyGlow,MeshRenderer,bow,412,M_DecoyCyan,Universal Render Pipeline/Unlit,0,1
+B1,16-Elite,75,Parapet,MeshRenderer,Parapet,3266,M_CloudBell,Soulvail/Cloud Bell,0,1
+B1,16-Elite,75,Slate,MeshRenderer,Slate,1432,M_CloudBell,Soulvail/Cloud Bell,0,1
+B1,16-Elite,75,WingedBell,MeshRenderer,WingedBell,3590,M_CloudBell,Soulvail/Cloud Bell,0,1
+B1,16-Elite,75,CloudSea,MeshRenderer,CloudSea,7134,M_CloudBell,Soulvail/Cloud Bell,0,1
+B1,16-Elite,75,VFX_ArrowImpact(Clone),MeshRenderer,Impact,80,M_Impact,Universal Render Pipeline/Particles/Unlit,0,1
+B1,16-Elite,75,quiver(Clone),MeshRenderer,quiver,255,rogue,Universal Render Pipeline/Lit,0,1
+B1,16-Elite,75,Spear,MeshRenderer,MossguardSpear,280,M_Enemy,Universal Render Pipeline/Lit,0,1
+B1,16-Elite,75,WindBanners,MeshRenderer,WindBanners,1536,M_CloudBell,Soulvail/Cloud Bell,0,1
+B1,16-Elite,75,TwinWings,MeshRenderer,TwinWings,834,M_CloudBell,Soulvail/Cloud Bell,0,1
+B1,16-Elite,75,Execute Bursts,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+B1,16-Elite,75,Place Dust,ParticleSystemRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,1
+B1,16-Elite,75,Wind Lines,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+B1,16-Elite,75,Hit Sparks,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+B1,16-Elite,75,Ranger_LegLeft,SkinnedMeshRenderer,Ranger_LegLeft,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+B1,16-Elite,75,Ranger_Body,SkinnedMeshRenderer,Ranger_Body,3461,M_Ranger,Universal Render Pipeline/Lit,0,1
+B1,16-Elite,75,Ranger_ArmLeft,SkinnedMeshRenderer,Ranger_ArmLeft,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+B1,16-Elite,75,Ranger_Cape,SkinnedMeshRenderer,Ranger_Cape_Marksman,0,M_Ranger,Universal Render Pipeline/Lit,0,1
+B1,16-Elite,75,Scorpion_Body,SkinnedMeshRenderer,Scorpion_Body,1960,M_Enemy_Dissolve,Universal Render Pipeline/Lit,0,1
+B1,16-Elite,75,Shaman_Body,SkinnedMeshRenderer,Shaman_Body,179970,M_Shaman,Universal Render Pipeline/Lit,0,1
+B1,16-Elite,75,Ranger_ArmRight,SkinnedMeshRenderer,Ranger_ArmRight,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+B1,16-Elite,75,Ranger_LegRight,SkinnedMeshRenderer,Ranger_LegRight,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+B1,16-Elite,75,Mossguard_Body,SkinnedMeshRenderer,Mossguard_Body,2056,M_Enemy,Universal Render Pipeline/Lit,0,1
+B1,16-Elite,75,Beetle,SkinnedMeshRenderer,Beetle,2490,M_Enemy,Universal Render Pipeline/Lit,0,1
+B1,16-Elite,75,Ranger_Head,SkinnedMeshRenderer,Ranger_Head_Marksman,578,M_Ranger,Universal Render Pipeline/Lit,0,1
+B1,16-Elite,75,Bow,SkinnedMeshRenderer,Bow_Marksman,476,M_Ranger,Universal Render Pipeline/Lit,0,1
+B1,20-DoubleBoss,75,Cyan Ring,LineRenderer,,0,M_VolleyTrail,Universal Render Pipeline/Particles/Unlit,0,1
+B1,20-DoubleBoss,75,Rope Loop,LineRenderer,,0,M_VolleyTrail,Universal Render Pipeline/Particles/Unlit,0,1
+B1,20-DoubleBoss,75,Ring,LineRenderer,,0,M_Reticle,Universal Render Pipeline/Unlit,0,1
+B1,20-DoubleBoss,75,Crack,MeshRenderer,Cube,12,M_BoneGrey,Universal Render Pipeline/Lit,0,14
+B1,20-DoubleBoss,75,Parapet,MeshRenderer,Parapet,3266,M_CloudBell,Soulvail/Cloud Bell,0,1
+B1,20-DoubleBoss,75,Slate,MeshRenderer,Slate,1432,M_CloudBell,Soulvail/Cloud Bell,0,1
+B1,20-DoubleBoss,75,Stake 3,MeshRenderer,Cube,12,M_BoneGrey,Universal Render Pipeline/Lit,0,1
+B1,20-DoubleBoss,75,Sandstone,MeshRenderer,Cylinder,80,M_SunscarSand,Universal Render Pipeline/Lit,0,2
+B1,20-DoubleBoss,75,WingedBell,MeshRenderer,WingedBell,3590,M_CloudBell,Soulvail/Cloud Bell,0,1
+B1,20-DoubleBoss,75,VFX_Fissure(Clone),MeshRenderer,Quad,2,M_TelegraphRing,Universal Render Pipeline/Unlit,0,1
+B1,20-DoubleBoss,75,CloudSea,MeshRenderer,CloudSea,7134,M_CloudBell,Soulvail/Cloud Bell,0,1
+B1,20-DoubleBoss,75,VFX_Shockwave(Clone),MeshRenderer,ShockwaveBand,96,M_TelegraphRing,Universal Render Pipeline/Unlit,0,1
+B1,20-DoubleBoss,75,quiver(Clone),MeshRenderer,quiver,255,rogue,Universal Render Pipeline/Lit,0,1
+B1,20-DoubleBoss,75,Lip,MeshRenderer,ShockwaveLip,256,M_Impact,Universal Render Pipeline/Particles/Unlit,0,1
+B1,20-DoubleBoss,75,WindBanners,MeshRenderer,WindBanners,1536,M_CloudBell,Soulvail/Cloud Bell,0,1
+B1,20-DoubleBoss,75,Stake 1,MeshRenderer,Cube,12,M_BoneGrey,Universal Render Pipeline/Lit,0,1
+B1,20-DoubleBoss,75,Stake 2,MeshRenderer,Cube,12,M_BoneGrey,Universal Render Pipeline/Lit,0,1
+B1,20-DoubleBoss,75,TwinWings,MeshRenderer,TwinWings,834,M_CloudBell,Soulvail/Cloud Bell,0,1
+B1,20-DoubleBoss,75,Execute Bursts,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+B1,20-DoubleBoss,75,Place Dust,ParticleSystemRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,1
+B1,20-DoubleBoss,75,Wind Lines,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+B1,20-DoubleBoss,75,Hit Sparks,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+B1,20-DoubleBoss,75,Ranger_LegLeft,SkinnedMeshRenderer,Ranger_LegLeft,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+B1,20-DoubleBoss,75,Ranger_Body,SkinnedMeshRenderer,Ranger_Body,3461,M_Ranger,Universal Render Pipeline/Lit,0,1
+B1,20-DoubleBoss,75,Ranger_ArmLeft,SkinnedMeshRenderer,Ranger_ArmLeft,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+B1,20-DoubleBoss,75,Duneclaw_Body,SkinnedMeshRenderer,Duneclaw_Body,1960,M_Enemy,Universal Render Pipeline/Lit,0,1
+B1,20-DoubleBoss,75,Ranger_Cape,SkinnedMeshRenderer,Ranger_Cape_Marksman,0,M_Ranger,Universal Render Pipeline/Lit,0,1
+B1,20-DoubleBoss,75,Ranger_ArmRight,SkinnedMeshRenderer,Ranger_ArmRight,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+B1,20-DoubleBoss,75,Ranger_LegRight,SkinnedMeshRenderer,Ranger_LegRight,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+B1,20-DoubleBoss,75,Croaker_Body,SkinnedMeshRenderer,Croaker_Body,3317,M_Enemy,Universal Render Pipeline/Lit,0,1
+B1,20-DoubleBoss,75,Ranger_Head,SkinnedMeshRenderer,Ranger_Head_Marksman,578,M_Ranger,Universal Render Pipeline/Lit,0,1
+B1,20-DoubleBoss,75,Bow,SkinnedMeshRenderer,Bow_Marksman,476,M_Ranger,Universal Render Pipeline/Lit,0,1
+L0,ranger.skirmisher,23,Wind 2,LineRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L0,ranger.skirmisher,23,Ring,LineRenderer,,0,M_Reticle,Universal Render Pipeline/Unlit,0,1
+L0,ranger.skirmisher,23,Wind 1,LineRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L0,ranger.skirmisher,23,Wind 3,LineRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L0,ranger.skirmisher,23,Drip,MeshRenderer,Icosphere,80,M_PitcherSpit,Universal Render Pipeline/Lit,0,2
+L0,ranger.skirmisher,23,Mesh,MeshRenderer,arrow_bow,52,M_Ranger,Universal Render Pipeline/Lit,0,20
+L0,ranger.skirmisher,23,Blob,MeshRenderer,Icosphere,80,M_PitcherSpit,Universal Render Pipeline/Lit,0,2
+L0,ranger.skirmisher,23,Parapet,MeshRenderer,Parapet,3266,M_CloudBell,Soulvail/Cloud Bell,0,1
+L0,ranger.skirmisher,23,TwinWings,MeshRenderer,TwinWings,834,M_CloudBell,Soulvail/Cloud Bell,0,1
+L0,ranger.skirmisher,23,CloudSea,MeshRenderer,CloudSea,7134,M_CloudBell,Soulvail/Cloud Bell,0,1
+L0,ranger.skirmisher,23,WindBanners,MeshRenderer,WindBanners,1536,M_CloudBell,Soulvail/Cloud Bell,0,1
+L0,ranger.skirmisher,23,VFX_TelegraphRing(Clone),MeshRenderer,Quad,2,M_TelegraphRing,Universal Render Pipeline/Unlit,0,2
+L0,ranger.skirmisher,23,VFX_ArrowImpact(Clone),MeshRenderer,Impact,80,M_Impact,Universal Render Pipeline/Particles/Unlit,0,1
+L0,ranger.skirmisher,23,Slate,MeshRenderer,Slate,1432,M_CloudBell,Soulvail/Cloud Bell,0,1
+L0,ranger.skirmisher,23,Droplet,MeshRenderer,Icosphere,80,M_PitcherSpit,Universal Render Pipeline/Lit,0,2
+L0,ranger.skirmisher,23,WingedBell,MeshRenderer,WingedBell,3590,M_CloudBell,Soulvail/Cloud Bell,0,1
+L0,ranger.skirmisher,23,ShamanStaff_Wood,MeshRenderer,ShamanStaff_Wood,950,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+L0,ranger.skirmisher,23,ShamanStaff_Seed,MeshRenderer,ShamanStaff_Seed,350,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+L0,ranger.skirmisher,23,quiver(Clone),MeshRenderer,quiver,255,rogue,Universal Render Pipeline/Lit,0,1
+L0,ranger.skirmisher,23,Wind Lines,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L0,ranger.skirmisher,23,Place Dust,ParticleSystemRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,1
+L0,ranger.skirmisher,23,Execute Bursts,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L0,ranger.skirmisher,23,Hit Sparks,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L0,ranger.skirmisher,23,Body Wind,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,7,1
+L0,ranger.skirmisher,23,Ranger_ArmRight,SkinnedMeshRenderer,Ranger_ArmRight,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+L0,ranger.skirmisher,23,Ranger_Cape,SkinnedMeshRenderer,Ranger_Cape_Marksman,0,M_Ranger,Universal Render Pipeline/Lit,0,1
+L0,ranger.skirmisher,23,Frog_Body,SkinnedMeshRenderer,Frog_Body,2318,M_Enemy,Universal Render Pipeline/Lit,0,14
+L0,ranger.skirmisher,23,Ranger_LegLeft,SkinnedMeshRenderer,Ranger_LegLeft,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+L0,ranger.skirmisher,23,Ranger_Head,SkinnedMeshRenderer,Ranger_Head_Marksman,578,M_Ranger,Universal Render Pipeline/Lit,0,1
+L0,ranger.skirmisher,23,Shaman_Body,SkinnedMeshRenderer,Shaman_Body,4400,M_Shaman,Universal Render Pipeline/Lit,0,1
+L0,ranger.skirmisher,23,Ranger_Body,SkinnedMeshRenderer,Ranger_Body,3461,M_Ranger,Universal Render Pipeline/Lit,0,1
+L0,ranger.skirmisher,23,Ranger_LegRight,SkinnedMeshRenderer,Ranger_LegRight,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+L0,ranger.skirmisher,23,Pitcher_Body,SkinnedMeshRenderer,Pitcher_Body,2106,M_Enemy,Universal Render Pipeline/Lit,0,3
+L0,ranger.skirmisher,23,Ranger_ArmLeft,SkinnedMeshRenderer,Ranger_ArmLeft,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+L0,ranger.skirmisher,23,Bow,SkinnedMeshRenderer,Bow_Marksman,476,M_Ranger,Universal Render Pipeline/Lit,0,1
+L0,ranger.skirmisher,23,Tail,TrailRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,23
+L0,ranger.skirmisher,23,PitcherSpit(Clone),TrailRenderer,,0,M_PitcherSpitTrail,Universal Render Pipeline/Particles/Unlit,0,2
+L0,ranger.marksman,201,Ring,LineRenderer,,0,M_Reticle,Universal Render Pipeline/Unlit,0,1
+L0,ranger.marksman,201,Chain(Clone),LineRenderer,,0,M_VolleyTrail,Universal Render Pipeline/Particles/Unlit,0,1
+L0,ranger.marksman,201,RootVines(Clone),LineRenderer,,0,M_DecoyCyan,Universal Render Pipeline/Unlit,0,1
+L0,ranger.marksman,201,Support pulse,LineRenderer,,0,M_ShamanRing,Universal Render Pipeline/Unlit,0,1
+L0,ranger.marksman,201,Spark,MeshRenderer,Icosphere,80,M_VolleyHead,Universal Render Pipeline/Lit,0,6
+L0,ranger.marksman,201,Droplet,MeshRenderer,Icosphere,80,M_PitcherSpit,Universal Render Pipeline/Lit,0,1
+L0,ranger.marksman,201,VolleyGlow,MeshRenderer,bow,412,M_DecoyCyan,Universal Render Pipeline/Unlit,0,1
+L0,ranger.marksman,201,Target clasp(Clone),MeshRenderer,Cube,12,M_PlayerCyan,Universal Render Pipeline/Lit,0,1
+L0,ranger.marksman,201,Slate,MeshRenderer,Slate,1432,M_CloudBell,Soulvail/Cloud Bell,0,1
+L0,ranger.marksman,201,ShamanStaff_Seed,MeshRenderer,ShamanStaff_Seed,350,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+L0,ranger.marksman,201,WingedBell,MeshRenderer,WingedBell,3590,M_CloudBell,Soulvail/Cloud Bell,0,1
+L0,ranger.marksman,201,WindBanners,MeshRenderer,WindBanners,1536,M_CloudBell,Soulvail/Cloud Bell,0,1
+L0,ranger.marksman,201,ShamanStaff_Wood,MeshRenderer,ShamanStaff_Wood,950,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+L0,ranger.marksman,201,VFX_TelegraphRing(Clone),MeshRenderer,Quad,2,M_TelegraphRing,Universal Render Pipeline/Unlit,0,1
+L0,ranger.marksman,201,TwinWings,MeshRenderer,TwinWings,834,M_CloudBell,Soulvail/Cloud Bell,0,1
+L0,ranger.marksman,201,Anchor clasp(Clone),MeshRenderer,Cube,12,M_PlayerCyan,Universal Render Pipeline/Lit,0,1
+L0,ranger.marksman,201,VFX_ArrowImpact(Clone),MeshRenderer,Impact,80,M_Impact,Universal Render Pipeline/Particles/Unlit,0,1
+L0,ranger.marksman,201,Parapet,MeshRenderer,Parapet,3266,M_CloudBell,Soulvail/Cloud Bell,0,1
+L0,ranger.marksman,201,Blob,MeshRenderer,Icosphere,80,M_PitcherSpit,Universal Render Pipeline/Lit,0,1
+L0,ranger.marksman,201,Drip,MeshRenderer,Icosphere,80,M_PitcherSpit,Universal Render Pipeline/Lit,0,1
+L0,ranger.marksman,201,CloudSea,MeshRenderer,CloudSea,7134,M_CloudBell,Soulvail/Cloud Bell,0,1
+L0,ranger.marksman,201,quiver(Clone),MeshRenderer,quiver,255,rogue,Universal Render Pipeline/Lit,0,1
+L0,ranger.marksman,201,SlowFrost(Clone),ParticleSystemRenderer,,0,M_DecoyCyan,Universal Render Pipeline/Unlit,14,10
+L0,ranger.marksman,201,Hit Sparks,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L0,ranger.marksman,201,Wind Lines,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L0,ranger.marksman,201,Execute Bursts,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L0,ranger.marksman,201,SlowFrost(Clone),ParticleSystemRenderer,,0,M_DecoyCyan,Universal Render Pipeline/Unlit,9,1
+L0,ranger.marksman,201,Place Dust,ParticleSystemRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,1
+L0,ranger.marksman,201,Ranger_Body,SkinnedMeshRenderer,Ranger_Body,3461,M_Ranger,Universal Render Pipeline/Lit,0,1
+L0,ranger.marksman,201,Frog_Body,SkinnedMeshRenderer,Frog_Body,2318,M_Enemy,Universal Render Pipeline/Lit,0,14
+L0,ranger.marksman,201,Pitcher_Body,SkinnedMeshRenderer,Pitcher_Body,2106,M_Enemy,Universal Render Pipeline/Lit,0,3
+L0,ranger.marksman,201,Ranger_Head,SkinnedMeshRenderer,Ranger_Head_Marksman,578,M_Ranger,Universal Render Pipeline/Lit,0,1
+L0,ranger.marksman,201,Ranger_Cape,SkinnedMeshRenderer,Ranger_Cape_Marksman,0,M_Ranger,Universal Render Pipeline/Lit,0,1
+L0,ranger.marksman,201,Ranger_ArmLeft,SkinnedMeshRenderer,Ranger_ArmLeft,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+L0,ranger.marksman,201,Ranger_LegRight,SkinnedMeshRenderer,Ranger_LegRight,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+L0,ranger.marksman,201,Ranger_ArmRight,SkinnedMeshRenderer,Ranger_ArmRight,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+L0,ranger.marksman,201,Shaman_Body,SkinnedMeshRenderer,Shaman_Body,4400,M_Shaman,Universal Render Pipeline/Lit,0,1
+L0,ranger.marksman,201,Bow,SkinnedMeshRenderer,Bow_Marksman,476,M_Ranger,Universal Render Pipeline/Lit,0,1
+L0,ranger.marksman,201,Ranger_LegLeft,SkinnedMeshRenderer,Ranger_LegLeft,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+L0,ranger.marksman,201,PitcherSpit(Clone),TrailRenderer,,0,M_PitcherSpitTrail,Universal Render Pipeline/Particles/Unlit,0,1
+L1,ranger.skirmisher,23,Ring,LineRenderer,,0,M_Reticle,Universal Render Pipeline/Unlit,0,1
+L1,ranger.skirmisher,23,Wind 1,LineRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L1,ranger.skirmisher,23,Wind 2,LineRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L1,ranger.skirmisher,23,Wind 3,LineRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L1,ranger.skirmisher,23,Mesh,MeshRenderer,arrow_bow,52,M_Ranger,Universal Render Pipeline/Lit,0,20
+L1,ranger.skirmisher,23,VFX_ArrowImpact(Clone),MeshRenderer,Impact,80,M_Impact,Universal Render Pipeline/Particles/Unlit,0,1
+L1,ranger.skirmisher,23,Droplet,MeshRenderer,Icosphere,80,M_PitcherSpit,Universal Render Pipeline/Lit,0,2
+L1,ranger.skirmisher,23,WingedBell,MeshRenderer,WingedBell,3590,M_CloudBell,Soulvail/Cloud Bell,0,1
+L1,ranger.skirmisher,23,WindBanners,MeshRenderer,WindBanners,1536,M_CloudBell,Soulvail/Cloud Bell,0,1
+L1,ranger.skirmisher,23,Slate,MeshRenderer,Slate,1432,M_CloudBell,Soulvail/Cloud Bell,0,1
+L1,ranger.skirmisher,23,ShamanStaff_Seed,MeshRenderer,ShamanStaff_Seed,350,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+L1,ranger.skirmisher,23,VFX_TelegraphRing(Clone),MeshRenderer,Quad,2,M_TelegraphRing,Universal Render Pipeline/Unlit,0,2
+L1,ranger.skirmisher,23,TwinWings,MeshRenderer,TwinWings,834,M_CloudBell,Soulvail/Cloud Bell,0,1
+L1,ranger.skirmisher,23,CloudSea,MeshRenderer,CloudSea,7134,M_CloudBell,Soulvail/Cloud Bell,0,1
+L1,ranger.skirmisher,23,Blob,MeshRenderer,Icosphere,80,M_PitcherSpit,Universal Render Pipeline/Lit,0,2
+L1,ranger.skirmisher,23,quiver(Clone),MeshRenderer,quiver,255,rogue,Universal Render Pipeline/Lit,0,1
+L1,ranger.skirmisher,23,Parapet,MeshRenderer,Parapet,3266,M_CloudBell,Soulvail/Cloud Bell,0,1
+L1,ranger.skirmisher,23,ShamanStaff_Wood,MeshRenderer,ShamanStaff_Wood,950,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+L1,ranger.skirmisher,23,Drip,MeshRenderer,Icosphere,80,M_PitcherSpit,Universal Render Pipeline/Lit,0,2
+L1,ranger.skirmisher,23,Wind Lines,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L1,ranger.skirmisher,23,Body Wind,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,7,1
+L1,ranger.skirmisher,23,Execute Bursts,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L1,ranger.skirmisher,23,Hit Sparks,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L1,ranger.skirmisher,23,Place Dust,ParticleSystemRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,1
+L1,ranger.skirmisher,23,Frog_Body,SkinnedMeshRenderer,Frog_Body,2318,M_Enemy,Universal Render Pipeline/Lit,0,14
+L1,ranger.skirmisher,23,Pitcher_Body,SkinnedMeshRenderer,Pitcher_Body,2106,M_Enemy,Universal Render Pipeline/Lit,0,3
+L1,ranger.skirmisher,23,Bow,SkinnedMeshRenderer,Bow_Marksman,476,M_Ranger,Universal Render Pipeline/Lit,0,1
+L1,ranger.skirmisher,23,Ranger_LegRight,SkinnedMeshRenderer,Ranger_LegRight,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+L1,ranger.skirmisher,23,Ranger_LegLeft,SkinnedMeshRenderer,Ranger_LegLeft,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+L1,ranger.skirmisher,23,Ranger_Head,SkinnedMeshRenderer,Ranger_Head_Marksman,578,M_Ranger,Universal Render Pipeline/Lit,0,1
+L1,ranger.skirmisher,23,Ranger_ArmRight,SkinnedMeshRenderer,Ranger_ArmRight,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+L1,ranger.skirmisher,23,Shaman_Body,SkinnedMeshRenderer,Shaman_Body,4400,M_Shaman,Universal Render Pipeline/Lit,0,1
+L1,ranger.skirmisher,23,Ranger_Cape,SkinnedMeshRenderer,Ranger_Cape_Marksman,0,M_Ranger,Universal Render Pipeline/Lit,0,1
+L1,ranger.skirmisher,23,Ranger_Body,SkinnedMeshRenderer,Ranger_Body,3461,M_Ranger,Universal Render Pipeline/Lit,0,1
+L1,ranger.skirmisher,23,Ranger_ArmLeft,SkinnedMeshRenderer,Ranger_ArmLeft,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+L1,ranger.skirmisher,23,Tail,TrailRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,23
+L1,ranger.skirmisher,23,PitcherSpit(Clone),TrailRenderer,,0,M_PitcherSpitTrail,Universal Render Pipeline/Particles/Unlit,0,2
+M2,16-Elite,75,Ring,LineRenderer,,0,M_Reticle,Universal Render Pipeline/Unlit,0,1
+M2,16-Elite,75,Parapet,MeshRenderer,Parapet,3266,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,16-Elite,75,CloudSea,MeshRenderer,CloudSea,7134,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,16-Elite,75,ShamanStaff_Wood,MeshRenderer,ShamanStaff_Wood,950,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+M2,16-Elite,75,WindBanners,MeshRenderer,WindBanners,1536,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,16-Elite,75,quiver(Clone),MeshRenderer,quiver,255,rogue,Universal Render Pipeline/Lit,0,1
+M2,16-Elite,75,Spear,MeshRenderer,MossguardSpear,280,M_Enemy,Universal Render Pipeline/Lit,0,1
+M2,16-Elite,75,Slate,MeshRenderer,Slate,1432,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,16-Elite,75,WingedBell,MeshRenderer,WingedBell,3590,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,16-Elite,75,TwinWings,MeshRenderer,TwinWings,834,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,16-Elite,75,VFX_ArrowImpact(Clone),MeshRenderer,Impact,80,M_Impact,Universal Render Pipeline/Particles/Unlit,0,1
+M2,16-Elite,75,Shield,MeshRenderer,MossguardShield,384,M_Enemy,Universal Render Pipeline/Lit,0,1
+M2,16-Elite,75,VolleyGlow,MeshRenderer,bow,412,M_DecoyCyan,Universal Render Pipeline/Unlit,0,1
+M2,16-Elite,75,ShamanStaff_Seed,MeshRenderer,ShamanStaff_Seed,350,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+M2,16-Elite,75,Place Dust,ParticleSystemRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,1
+M2,16-Elite,75,Hit Sparks,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+M2,16-Elite,75,Wind Lines,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+M2,16-Elite,75,Execute Bursts,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+M2,16-Elite,75,Ranger_Cape,SkinnedMeshRenderer,Ranger_Cape_Marksman,0,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,16-Elite,75,Ranger_LegLeft,SkinnedMeshRenderer,Ranger_LegLeft,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,16-Elite,75,Ranger_Head,SkinnedMeshRenderer,Ranger_Head_Marksman,578,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,16-Elite,75,Ranger_ArmLeft,SkinnedMeshRenderer,Ranger_ArmLeft,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,16-Elite,75,Mossguard_Body,SkinnedMeshRenderer,Mossguard_Body,2056,M_Enemy,Universal Render Pipeline/Lit,0,1
+M2,16-Elite,75,Ranger_ArmRight,SkinnedMeshRenderer,Ranger_ArmRight,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,16-Elite,75,Ranger_Body,SkinnedMeshRenderer,Ranger_Body,3461,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,16-Elite,75,Shaman_Body,SkinnedMeshRenderer,Shaman_Body,4400,M_Shaman,Universal Render Pipeline/Lit,0,1
+M2,16-Elite,75,Scorpion_Body,SkinnedMeshRenderer,Scorpion_Body,1960,M_Enemy_Dissolve,Universal Render Pipeline/Lit,0,1
+M2,16-Elite,75,Bow,SkinnedMeshRenderer,Bow_Marksman,476,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,16-Elite,75,Beetle,SkinnedMeshRenderer,Beetle,2490,M_Enemy,Universal Render Pipeline/Lit,0,1
+M2,16-Elite,75,Ranger_LegRight,SkinnedMeshRenderer,Ranger_LegRight,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,20-DoubleBoss,75,Rope Loop,LineRenderer,,0,M_VolleyTrail,Universal Render Pipeline/Particles/Unlit,0,1
+M2,20-DoubleBoss,75,Cyan Ring,LineRenderer,,0,M_VolleyTrail,Universal Render Pipeline/Particles/Unlit,0,1
+M2,20-DoubleBoss,75,Ring,LineRenderer,,0,M_Reticle,Universal Render Pipeline/Unlit,0,1
+M2,20-DoubleBoss,75,Parapet,MeshRenderer,Parapet,3266,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,20-DoubleBoss,75,Crack,MeshRenderer,Cube,12,M_BoneGrey,Universal Render Pipeline/Lit,0,14
+M2,20-DoubleBoss,75,VFX_Fissure(Clone),MeshRenderer,Quad,2,M_TelegraphRing,Universal Render Pipeline/Unlit,0,1
+M2,20-DoubleBoss,75,Stake 2,MeshRenderer,Cube,12,M_BoneGrey,Universal Render Pipeline/Lit,0,1
+M2,20-DoubleBoss,75,CloudSea,MeshRenderer,CloudSea,7134,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,20-DoubleBoss,75,Lip,MeshRenderer,ShockwaveLip,256,M_Impact,Universal Render Pipeline/Particles/Unlit,0,1
+M2,20-DoubleBoss,75,WindBanners,MeshRenderer,WindBanners,1536,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,20-DoubleBoss,75,quiver(Clone),MeshRenderer,quiver,255,rogue,Universal Render Pipeline/Lit,0,1
+M2,20-DoubleBoss,75,VFX_Shockwave(Clone),MeshRenderer,ShockwaveBand,96,M_TelegraphRing,Universal Render Pipeline/Unlit,0,1
+M2,20-DoubleBoss,75,Slate,MeshRenderer,Slate,1432,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,20-DoubleBoss,75,Stake 3,MeshRenderer,Cube,12,M_BoneGrey,Universal Render Pipeline/Lit,0,1
+M2,20-DoubleBoss,75,WingedBell,MeshRenderer,WingedBell,3590,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,20-DoubleBoss,75,Sandstone,MeshRenderer,Cylinder,80,M_SunscarSand,Universal Render Pipeline/Lit,0,2
+M2,20-DoubleBoss,75,TwinWings,MeshRenderer,TwinWings,834,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,20-DoubleBoss,75,Stake 1,MeshRenderer,Cube,12,M_BoneGrey,Universal Render Pipeline/Lit,0,1
+M2,20-DoubleBoss,75,Place Dust,ParticleSystemRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,1
+M2,20-DoubleBoss,75,Hit Sparks,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+M2,20-DoubleBoss,75,Wind Lines,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+M2,20-DoubleBoss,75,Execute Bursts,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+M2,20-DoubleBoss,75,Ranger_Cape,SkinnedMeshRenderer,Ranger_Cape_Marksman,0,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,20-DoubleBoss,75,Ranger_LegLeft,SkinnedMeshRenderer,Ranger_LegLeft,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,20-DoubleBoss,75,Croaker_Body,SkinnedMeshRenderer,Croaker_Body,3317,M_Enemy,Universal Render Pipeline/Lit,0,1
+M2,20-DoubleBoss,75,Duneclaw_Body,SkinnedMeshRenderer,Duneclaw_Body,1960,M_Enemy,Universal Render Pipeline/Lit,0,1
+M2,20-DoubleBoss,75,Ranger_Head,SkinnedMeshRenderer,Ranger_Head_Marksman,578,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,20-DoubleBoss,75,Ranger_ArmLeft,SkinnedMeshRenderer,Ranger_ArmLeft,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,20-DoubleBoss,75,Ranger_ArmRight,SkinnedMeshRenderer,Ranger_ArmRight,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,20-DoubleBoss,75,Ranger_Body,SkinnedMeshRenderer,Ranger_Body,3461,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,20-DoubleBoss,75,Bow,SkinnedMeshRenderer,Bow_Marksman,476,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,20-DoubleBoss,75,Ranger_LegRight,SkinnedMeshRenderer,Ranger_LegRight,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,ranger.marksman,201,Ring,LineRenderer,,0,M_Reticle,Universal Render Pipeline/Unlit,0,1
+M2,ranger.marksman,201,RootVines(Clone),LineRenderer,,0,M_DecoyCyan,Universal Render Pipeline/Unlit,0,1
+M2,ranger.marksman,201,Support pulse,LineRenderer,,0,M_ShamanRing,Universal Render Pipeline/Unlit,0,1
+M2,ranger.marksman,201,Chain(Clone),LineRenderer,,0,M_VolleyTrail,Universal Render Pipeline/Particles/Unlit,0,1
+M2,ranger.marksman,201,Spark,MeshRenderer,Icosphere,80,M_VolleyHead,Universal Render Pipeline/Lit,0,6
+M2,ranger.marksman,201,ShamanStaff_Seed,MeshRenderer,ShamanStaff_Seed,350,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+M2,ranger.marksman,201,Anchor clasp(Clone),MeshRenderer,Cube,12,M_PlayerCyan,Universal Render Pipeline/Lit,0,1
+M2,ranger.marksman,201,Target clasp(Clone),MeshRenderer,Cube,12,M_PlayerCyan,Universal Render Pipeline/Lit,0,1
+M2,ranger.marksman,201,CloudSea,MeshRenderer,CloudSea,7134,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,ranger.marksman,201,Parapet,MeshRenderer,Parapet,3266,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,ranger.marksman,201,VFX_TelegraphRing(Clone),MeshRenderer,Quad,2,M_TelegraphRing,Universal Render Pipeline/Unlit,0,1
+M2,ranger.marksman,201,WingedBell,MeshRenderer,WingedBell,3590,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,ranger.marksman,201,VolleyGlow,MeshRenderer,bow,412,M_DecoyCyan,Universal Render Pipeline/Unlit,0,1
+M2,ranger.marksman,201,Slate,MeshRenderer,Slate,1432,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,ranger.marksman,201,VFX_ArrowImpact(Clone),MeshRenderer,Impact,80,M_Impact,Universal Render Pipeline/Particles/Unlit,0,1
+M2,ranger.marksman,201,TwinWings,MeshRenderer,TwinWings,834,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,ranger.marksman,201,quiver(Clone),MeshRenderer,quiver,255,rogue,Universal Render Pipeline/Lit,0,1
+M2,ranger.marksman,201,ShamanStaff_Wood,MeshRenderer,ShamanStaff_Wood,950,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+M2,ranger.marksman,201,WindBanners,MeshRenderer,WindBanners,1536,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,ranger.marksman,201,Wind Lines,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+M2,ranger.marksman,201,SlowFrost(Clone),ParticleSystemRenderer,,0,M_DecoyCyan,Universal Render Pipeline/Unlit,14,10
+M2,ranger.marksman,201,Place Dust,ParticleSystemRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,1
+M2,ranger.marksman,201,Hit Sparks,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+M2,ranger.marksman,201,SlowFrost(Clone),ParticleSystemRenderer,,0,M_DecoyCyan,Universal Render Pipeline/Unlit,9,1
+M2,ranger.marksman,201,Execute Bursts,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+M2,ranger.marksman,201,Pitcher_Body,SkinnedMeshRenderer,Pitcher_Body,2106,M_Enemy,Universal Render Pipeline/Lit,0,3
+M2,ranger.marksman,201,Shaman_Body,SkinnedMeshRenderer,Shaman_Body,4400,M_Shaman,Universal Render Pipeline/Lit,0,1
+M2,ranger.marksman,201,Bow,SkinnedMeshRenderer,Bow_Marksman,476,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,ranger.marksman,201,Ranger_LegRight,SkinnedMeshRenderer,Ranger_LegRight,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,ranger.marksman,201,Frog_Body,SkinnedMeshRenderer,Frog_Body,2318,M_Enemy,Universal Render Pipeline/Lit,0,14
+M2,ranger.marksman,201,Ranger_ArmRight,SkinnedMeshRenderer,Ranger_ArmRight,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,ranger.marksman,201,Ranger_Cape,SkinnedMeshRenderer,Ranger_Cape_Marksman,0,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,ranger.marksman,201,Ranger_Body,SkinnedMeshRenderer,Ranger_Body,3461,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,ranger.marksman,201,Ranger_Head,SkinnedMeshRenderer,Ranger_Head_Marksman,578,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,ranger.marksman,201,Ranger_ArmLeft,SkinnedMeshRenderer,Ranger_ArmLeft,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,ranger.marksman,201,Ranger_LegLeft,SkinnedMeshRenderer,Ranger_LegLeft,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,ranger.marksman,201,PitcherSpit(Clone),TrailRenderer,,0,M_PitcherSpitTrail,Universal Render Pipeline/Particles/Unlit,0,1
+M2,ranger.skirmisher,23,Wind 2,LineRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+M2,ranger.skirmisher,23,Wind 3,LineRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+M2,ranger.skirmisher,23,Ring,LineRenderer,,0,M_Reticle,Universal Render Pipeline/Unlit,0,1
+M2,ranger.skirmisher,23,Wind 1,LineRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+M2,ranger.skirmisher,23,ShamanStaff_Seed,MeshRenderer,ShamanStaff_Seed,350,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+M2,ranger.skirmisher,23,Slate,MeshRenderer,Slate,1432,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,ranger.skirmisher,23,CloudSea,MeshRenderer,CloudSea,7134,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,ranger.skirmisher,23,WindBanners,MeshRenderer,WindBanners,1536,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,ranger.skirmisher,23,ShamanStaff_Wood,MeshRenderer,ShamanStaff_Wood,950,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+M2,ranger.skirmisher,23,VFX_TelegraphRing(Clone),MeshRenderer,Quad,2,M_TelegraphRing,Universal Render Pipeline/Unlit,0,2
+M2,ranger.skirmisher,23,quiver(Clone),MeshRenderer,quiver,255,rogue,Universal Render Pipeline/Lit,0,1
+M2,ranger.skirmisher,23,Parapet,MeshRenderer,Parapet,3266,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,ranger.skirmisher,23,VFX_ArrowImpact(Clone),MeshRenderer,Impact,80,M_Impact,Universal Render Pipeline/Particles/Unlit,0,1
+M2,ranger.skirmisher,23,TwinWings,MeshRenderer,TwinWings,834,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,ranger.skirmisher,23,WingedBell,MeshRenderer,WingedBell,3590,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,ranger.skirmisher,23,Wind Lines,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+M2,ranger.skirmisher,23,Place Dust,ParticleSystemRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,1
+M2,ranger.skirmisher,23,Body Wind,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,7,1
+M2,ranger.skirmisher,23,Execute Bursts,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+M2,ranger.skirmisher,23,Hit Sparks,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+M2,ranger.skirmisher,23,Frog_Body,SkinnedMeshRenderer,Frog_Body,2318,M_Enemy,Universal Render Pipeline/Lit,0,14
+M2,ranger.skirmisher,23,Ranger_LegLeft,SkinnedMeshRenderer,Ranger_LegLeft,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,ranger.skirmisher,23,Shaman_Body,SkinnedMeshRenderer,Shaman_Body,4400,M_Shaman,Universal Render Pipeline/Lit,0,1
+M2,ranger.skirmisher,23,Ranger_Head,SkinnedMeshRenderer,Ranger_Head_Marksman,578,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,ranger.skirmisher,23,Pitcher_Body,SkinnedMeshRenderer,Pitcher_Body,2106,M_Enemy,Universal Render Pipeline/Lit,0,3
+M2,ranger.skirmisher,23,Ranger_ArmRight,SkinnedMeshRenderer,Ranger_ArmRight,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,ranger.skirmisher,23,Ranger_LegRight,SkinnedMeshRenderer,Ranger_LegRight,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,ranger.skirmisher,23,Bow,SkinnedMeshRenderer,Bow_Marksman,476,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,ranger.skirmisher,23,Ranger_Body,SkinnedMeshRenderer,Ranger_Body,3461,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,ranger.skirmisher,23,Ranger_ArmLeft,SkinnedMeshRenderer,Ranger_ArmLeft,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,ranger.skirmisher,23,Ranger_Cape,SkinnedMeshRenderer,Ranger_Cape_Marksman,0,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,ranger.skirmisher,23,PitcherSpit(Clone),TrailRenderer,,0,M_PitcherSpitTrail,Universal Render Pipeline/Particles/Unlit,0,2
+M2,ranger.skirmisher,23,Tail,TrailRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,23
+M2,ranger.echo-archer,213,Edge,LineRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,3
+M2,ranger.echo-archer,213,Smoke,LineRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,3
+M2,ranger.echo-archer,213,Ring,LineRenderer,,0,M_Reticle,Universal Render Pipeline/Unlit,0,1
+M2,ranger.echo-archer,213,VFX_TelegraphRing(Clone),MeshRenderer,Quad,2,M_TelegraphRing,Universal Render Pipeline/Unlit,0,3
+M2,ranger.echo-archer,213,ShamanStaff_Seed,MeshRenderer,ShamanStaff_Seed,350,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+M2,ranger.echo-archer,213,WingedBell,MeshRenderer,WingedBell,3590,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,ranger.echo-archer,213,CloudSea,MeshRenderer,CloudSea,7134,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,ranger.echo-archer,213,Slate,MeshRenderer,Slate,1432,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,ranger.echo-archer,213,Parapet,MeshRenderer,Parapet,3266,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,ranger.echo-archer,213,VolleyGlow,MeshRenderer,bow,412,M_DecoyCyan,Universal Render Pipeline/Unlit,0,1
+M2,ranger.echo-archer,213,TwinWings,MeshRenderer,TwinWings,834,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,ranger.echo-archer,213,ShamanStaff_Wood,MeshRenderer,ShamanStaff_Wood,950,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+M2,ranger.echo-archer,213,WindBanners,MeshRenderer,WindBanners,1536,M_CloudBell,Soulvail/Cloud Bell,0,1
+M2,ranger.echo-archer,213,Puff,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,14,3
+M2,ranger.echo-archer,213,Execute Bursts,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+M2,ranger.echo-archer,213,Place Dust,ParticleSystemRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,1
+M2,ranger.echo-archer,213,Hit Sparks,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+M2,ranger.echo-archer,213,SlowFrost(Clone),ParticleSystemRenderer,,0,M_DecoyCyan,Universal Render Pipeline/Unlit,14,11
+M2,ranger.echo-archer,213,SlowFrost(Clone),ParticleSystemRenderer,,0,M_DecoyCyan,Universal Render Pipeline/Unlit,1,1
+M2,ranger.echo-archer,213,Wind Lines,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+M2,ranger.echo-archer,213,Ranger_Body,SkinnedMeshRenderer,ShadeBody,8645,M_Shade,Universal Render Pipeline/Unlit,0,3
+M2,ranger.echo-archer,213,Frog_Body,SkinnedMeshRenderer,Frog_Body,2318,M_Enemy,Universal Render Pipeline/Lit,0,14
+M2,ranger.echo-archer,213,Ranger_Cape,SkinnedMeshRenderer,Ranger_Cape_Marksman,0,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,ranger.echo-archer,213,Bow,SkinnedMeshRenderer,bow_withString,684,M_Shade,Universal Render Pipeline/Unlit,0,3
+M2,ranger.echo-archer,213,Ranger_Body,SkinnedMeshRenderer,Ranger_Body,3461,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,ranger.echo-archer,213,Shaman_Body,SkinnedMeshRenderer,Shaman_Body,4400,M_Shaman,Universal Render Pipeline/Lit,0,1
+M2,ranger.echo-archer,213,Ranger_LegRight,SkinnedMeshRenderer,Ranger_LegRight,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,ranger.echo-archer,213,Pitcher_Body,SkinnedMeshRenderer,Pitcher_Body,2106,M_Enemy,Universal Render Pipeline/Lit,0,3
+M2,ranger.echo-archer,213,Ranger_Head,SkinnedMeshRenderer,Ranger_Head_Marksman,578,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,ranger.echo-archer,213,Bow,SkinnedMeshRenderer,Bow_Marksman,476,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,ranger.echo-archer,213,Ranger_ArmLeft,SkinnedMeshRenderer,Ranger_ArmLeft,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,ranger.echo-archer,213,Ranger_LegLeft,SkinnedMeshRenderer,Ranger_LegLeft,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,ranger.echo-archer,213,Ranger_ArmRight,SkinnedMeshRenderer,Ranger_ArmRight,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+M2,ranger.echo-archer,213,PitcherSpit(Clone),TrailRenderer,,0,M_PitcherSpitTrail,Universal Render Pipeline/Particles/Unlit,0,3
+L2,16-Elite,75,Ring,LineRenderer,,0,M_Reticle,Universal Render Pipeline/Unlit,0,1
+L2,16-Elite,75,ShamanStaff_Wood,MeshRenderer,ShamanStaff_Wood,950,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+L2,16-Elite,75,Slate,MeshRenderer,Slate,1432,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,16-Elite,75,Spear,MeshRenderer,MossguardSpear,280,M_Enemy,Universal Render Pipeline/Lit,0,1
+L2,16-Elite,75,Shield,MeshRenderer,MossguardShield,384,M_Enemy,Universal Render Pipeline/Lit,0,1
+L2,16-Elite,75,ShamanStaff_Seed,MeshRenderer,ShamanStaff_Seed,350,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+L2,16-Elite,75,quiver(Clone),MeshRenderer,quiver,255,rogue,Universal Render Pipeline/Lit,0,1
+L2,16-Elite,75,TwinWings,MeshRenderer,TwinWings,834,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,16-Elite,75,WindBanners,MeshRenderer,WindBanners,1536,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,16-Elite,75,VolleyGlow,MeshRenderer,bow,412,M_DecoyCyan,Universal Render Pipeline/Unlit,0,1
+L2,16-Elite,75,Parapet,MeshRenderer,Parapet,3266,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,16-Elite,75,WingedBell,MeshRenderer,WingedBell,3590,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,16-Elite,75,CloudSea,MeshRenderer,CloudSea,7134,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,16-Elite,75,VFX_ArrowImpact(Clone),MeshRenderer,Impact,80,M_Impact,Universal Render Pipeline/Particles/Unlit,0,1
+L2,16-Elite,75,Wind Lines,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L2,16-Elite,75,Hit Sparks,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L2,16-Elite,75,Place Dust,ParticleSystemRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,1
+L2,16-Elite,75,Execute Bursts,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L2,16-Elite,75,Ranger_Head,SkinnedMeshRenderer,Ranger_Head_Marksman,578,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,16-Elite,75,Ranger_LegRight,SkinnedMeshRenderer,Ranger_LegRight,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,16-Elite,75,Ranger_Cape,SkinnedMeshRenderer,Ranger_Cape_Marksman,0,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,16-Elite,75,Ranger_Body,SkinnedMeshRenderer,Ranger_Body,3461,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,16-Elite,75,Ranger_ArmLeft,SkinnedMeshRenderer,Ranger_ArmLeft,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,16-Elite,75,Mossguard_Body,SkinnedMeshRenderer,Mossguard_Body,2056,M_Enemy,Universal Render Pipeline/Lit,0,1
+L2,16-Elite,75,Bow,SkinnedMeshRenderer,Bow_Marksman,476,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,16-Elite,75,Shaman_Body,SkinnedMeshRenderer,Shaman_Body,4400,M_Shaman,Universal Render Pipeline/Lit,0,1
+L2,16-Elite,75,Ranger_LegLeft,SkinnedMeshRenderer,Ranger_LegLeft,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,16-Elite,75,Scorpion_Body,SkinnedMeshRenderer,Scorpion_Body,1960,M_Enemy_Dissolve,Universal Render Pipeline/Lit,0,1
+L2,16-Elite,75,Ranger_ArmRight,SkinnedMeshRenderer,Ranger_ArmRight,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,16-Elite,75,Beetle,SkinnedMeshRenderer,Beetle,2490,M_Enemy,Universal Render Pipeline/Lit,0,1
+L2,20-DoubleBoss,75,Ring,LineRenderer,,0,M_Reticle,Universal Render Pipeline/Unlit,0,1
+L2,20-DoubleBoss,75,Cyan Ring,LineRenderer,,0,M_VolleyTrail,Universal Render Pipeline/Particles/Unlit,0,1
+L2,20-DoubleBoss,75,Rope Loop,LineRenderer,,0,M_VolleyTrail,Universal Render Pipeline/Particles/Unlit,0,1
+L2,20-DoubleBoss,75,Crack,MeshRenderer,Cube,12,M_BoneGrey,Universal Render Pipeline/Lit,0,14
+L2,20-DoubleBoss,75,Sandstone,MeshRenderer,Cylinder,80,M_SunscarSand,Universal Render Pipeline/Lit,0,2
+L2,20-DoubleBoss,75,Stake 1,MeshRenderer,Cube,12,M_BoneGrey,Universal Render Pipeline/Lit,0,1
+L2,20-DoubleBoss,75,Slate,MeshRenderer,Slate,1432,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,20-DoubleBoss,75,quiver(Clone),MeshRenderer,quiver,255,rogue,Universal Render Pipeline/Lit,0,1
+L2,20-DoubleBoss,75,VFX_Fissure(Clone),MeshRenderer,Quad,2,M_TelegraphRing,Universal Render Pipeline/Unlit,0,1
+L2,20-DoubleBoss,75,TwinWings,MeshRenderer,TwinWings,834,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,20-DoubleBoss,75,WindBanners,MeshRenderer,WindBanners,1536,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,20-DoubleBoss,75,Stake 2,MeshRenderer,Cube,12,M_BoneGrey,Universal Render Pipeline/Lit,0,1
+L2,20-DoubleBoss,75,VFX_Shockwave(Clone),MeshRenderer,ShockwaveBand,96,M_TelegraphRing,Universal Render Pipeline/Unlit,0,1
+L2,20-DoubleBoss,75,Lip,MeshRenderer,ShockwaveLip,256,M_Impact,Universal Render Pipeline/Particles/Unlit,0,1
+L2,20-DoubleBoss,75,Parapet,MeshRenderer,Parapet,3266,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,20-DoubleBoss,75,WingedBell,MeshRenderer,WingedBell,3590,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,20-DoubleBoss,75,Stake 3,MeshRenderer,Cube,12,M_BoneGrey,Universal Render Pipeline/Lit,0,1
+L2,20-DoubleBoss,75,CloudSea,MeshRenderer,CloudSea,7134,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,20-DoubleBoss,75,Wind Lines,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L2,20-DoubleBoss,75,Hit Sparks,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L2,20-DoubleBoss,75,Place Dust,ParticleSystemRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,1
+L2,20-DoubleBoss,75,Execute Bursts,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L2,20-DoubleBoss,75,Ranger_Head,SkinnedMeshRenderer,Ranger_Head_Marksman,578,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,20-DoubleBoss,75,Ranger_LegRight,SkinnedMeshRenderer,Ranger_LegRight,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,20-DoubleBoss,75,Croaker_Body,SkinnedMeshRenderer,Croaker_Body,3317,M_Enemy,Universal Render Pipeline/Lit,0,1
+L2,20-DoubleBoss,75,Ranger_Cape,SkinnedMeshRenderer,Ranger_Cape_Marksman,0,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,20-DoubleBoss,75,Ranger_Body,SkinnedMeshRenderer,Ranger_Body,3461,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,20-DoubleBoss,75,Ranger_ArmLeft,SkinnedMeshRenderer,Ranger_ArmLeft,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,20-DoubleBoss,75,Duneclaw_Body,SkinnedMeshRenderer,Duneclaw_Body,1960,M_Enemy,Universal Render Pipeline/Lit,0,1
+L2,20-DoubleBoss,75,Bow,SkinnedMeshRenderer,Bow_Marksman,476,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,20-DoubleBoss,75,Ranger_LegLeft,SkinnedMeshRenderer,Ranger_LegLeft,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,20-DoubleBoss,75,Ranger_ArmRight,SkinnedMeshRenderer,Ranger_ArmRight,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,ranger.marksman,201,Support pulse,LineRenderer,,0,M_ShamanRing,Universal Render Pipeline/Unlit,0,1
+L2,ranger.marksman,201,Chain(Clone),LineRenderer,,0,M_VolleyTrail,Universal Render Pipeline/Particles/Unlit,0,1
+L2,ranger.marksman,201,Ring,LineRenderer,,0,M_Reticle,Universal Render Pipeline/Unlit,0,1
+L2,ranger.marksman,201,RootVines(Clone),LineRenderer,,0,M_DecoyCyan,Universal Render Pipeline/Unlit,0,1
+L2,ranger.marksman,201,VolleyGlow,MeshRenderer,bow,412,M_DecoyCyan,Universal Render Pipeline/Unlit,0,1
+L2,ranger.marksman,201,Spark,MeshRenderer,Icosphere,80,M_VolleyHead,Universal Render Pipeline/Lit,0,6
+L2,ranger.marksman,201,ShamanStaff_Wood,MeshRenderer,ShamanStaff_Wood,950,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+L2,ranger.marksman,201,Target clasp(Clone),MeshRenderer,Cube,12,M_PlayerCyan,Universal Render Pipeline/Lit,0,1
+L2,ranger.marksman,201,WindBanners,MeshRenderer,WindBanners,1536,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,ranger.marksman,201,TwinWings,MeshRenderer,TwinWings,834,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,ranger.marksman,201,Parapet,MeshRenderer,Parapet,3266,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,ranger.marksman,201,ShamanStaff_Seed,MeshRenderer,ShamanStaff_Seed,350,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+L2,ranger.marksman,201,quiver(Clone),MeshRenderer,quiver,255,rogue,Universal Render Pipeline/Lit,0,1
+L2,ranger.marksman,201,Anchor clasp(Clone),MeshRenderer,Cube,12,M_PlayerCyan,Universal Render Pipeline/Lit,0,1
+L2,ranger.marksman,201,VFX_TelegraphRing(Clone),MeshRenderer,Quad,2,M_TelegraphRing,Universal Render Pipeline/Unlit,0,1
+L2,ranger.marksman,201,VFX_ArrowImpact(Clone),MeshRenderer,Impact,80,M_Impact,Universal Render Pipeline/Particles/Unlit,0,1
+L2,ranger.marksman,201,WingedBell,MeshRenderer,WingedBell,3590,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,ranger.marksman,201,CloudSea,MeshRenderer,CloudSea,7134,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,ranger.marksman,201,Slate,MeshRenderer,Slate,1432,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,ranger.marksman,201,SlowFrost(Clone),ParticleSystemRenderer,,0,M_DecoyCyan,Universal Render Pipeline/Unlit,14,10
+L2,ranger.marksman,201,Wind Lines,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L2,ranger.marksman,201,SlowFrost(Clone),ParticleSystemRenderer,,0,M_DecoyCyan,Universal Render Pipeline/Unlit,9,1
+L2,ranger.marksman,201,Hit Sparks,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L2,ranger.marksman,201,Execute Bursts,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L2,ranger.marksman,201,Place Dust,ParticleSystemRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,1
+L2,ranger.marksman,201,Ranger_LegRight,SkinnedMeshRenderer,Ranger_LegRight,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,ranger.marksman,201,Frog_Body,SkinnedMeshRenderer,Frog_Body,2318,M_Enemy,Universal Render Pipeline/Lit,0,14
+L2,ranger.marksman,201,Ranger_ArmRight,SkinnedMeshRenderer,Ranger_ArmRight,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,ranger.marksman,201,Ranger_Body,SkinnedMeshRenderer,Ranger_Body,3461,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,ranger.marksman,201,Ranger_LegLeft,SkinnedMeshRenderer,Ranger_LegLeft,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,ranger.marksman,201,Ranger_Cape,SkinnedMeshRenderer,Ranger_Cape_Marksman,0,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,ranger.marksman,201,Bow,SkinnedMeshRenderer,Bow_Marksman,476,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,ranger.marksman,201,Pitcher_Body,SkinnedMeshRenderer,Pitcher_Body,2106,M_Enemy,Universal Render Pipeline/Lit,0,3
+L2,ranger.marksman,201,Ranger_ArmLeft,SkinnedMeshRenderer,Ranger_ArmLeft,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,ranger.marksman,201,Ranger_Head,SkinnedMeshRenderer,Ranger_Head_Marksman,578,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,ranger.marksman,201,Shaman_Body,SkinnedMeshRenderer,Shaman_Body,4400,M_Shaman,Universal Render Pipeline/Lit,0,1
+L2,ranger.marksman,201,PitcherSpit(Clone),TrailRenderer,,0,M_PitcherSpitTrail,Universal Render Pipeline/Particles/Unlit,0,1
+L2,ranger.skirmisher,23,Wind 2,LineRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L2,ranger.skirmisher,23,Wind 1,LineRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L2,ranger.skirmisher,23,Ring,LineRenderer,,0,M_Reticle,Universal Render Pipeline/Unlit,0,1
+L2,ranger.skirmisher,23,Wind 3,LineRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L2,ranger.skirmisher,23,ShamanStaff_Seed,MeshRenderer,ShamanStaff_Seed,350,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+L2,ranger.skirmisher,23,quiver(Clone),MeshRenderer,quiver,255,rogue,Universal Render Pipeline/Lit,0,1
+L2,ranger.skirmisher,23,WindBanners,MeshRenderer,WindBanners,1536,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,ranger.skirmisher,23,VFX_TelegraphRing(Clone),MeshRenderer,Quad,2,M_TelegraphRing,Universal Render Pipeline/Unlit,0,2
+L2,ranger.skirmisher,23,ShamanStaff_Wood,MeshRenderer,ShamanStaff_Wood,950,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+L2,ranger.skirmisher,23,WingedBell,MeshRenderer,WingedBell,3590,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,ranger.skirmisher,23,CloudSea,MeshRenderer,CloudSea,7134,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,ranger.skirmisher,23,TwinWings,MeshRenderer,TwinWings,834,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,ranger.skirmisher,23,Parapet,MeshRenderer,Parapet,3266,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,ranger.skirmisher,23,VFX_ArrowImpact(Clone),MeshRenderer,Impact,80,M_Impact,Universal Render Pipeline/Particles/Unlit,0,1
+L2,ranger.skirmisher,23,Slate,MeshRenderer,Slate,1432,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,ranger.skirmisher,23,Place Dust,ParticleSystemRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,1
+L2,ranger.skirmisher,23,Wind Lines,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L2,ranger.skirmisher,23,Execute Bursts,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L2,ranger.skirmisher,23,Hit Sparks,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L2,ranger.skirmisher,23,Body Wind,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,7,1
+L2,ranger.skirmisher,23,Pitcher_Body,SkinnedMeshRenderer,Pitcher_Body,2106,M_Enemy,Universal Render Pipeline/Lit,0,3
+L2,ranger.skirmisher,23,Ranger_ArmLeft,SkinnedMeshRenderer,Ranger_ArmLeft,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,ranger.skirmisher,23,Frog_Body,SkinnedMeshRenderer,Frog_Body,2318,M_Enemy,Universal Render Pipeline/Lit,0,14
+L2,ranger.skirmisher,23,Shaman_Body,SkinnedMeshRenderer,Shaman_Body,4400,M_Shaman,Universal Render Pipeline/Lit,0,1
+L2,ranger.skirmisher,23,Ranger_Cape,SkinnedMeshRenderer,Ranger_Cape_Marksman,0,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,ranger.skirmisher,23,Ranger_Head,SkinnedMeshRenderer,Ranger_Head_Marksman,578,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,ranger.skirmisher,23,Ranger_Body,SkinnedMeshRenderer,Ranger_Body,3461,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,ranger.skirmisher,23,Ranger_LegRight,SkinnedMeshRenderer,Ranger_LegRight,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,ranger.skirmisher,23,Ranger_ArmRight,SkinnedMeshRenderer,Ranger_ArmRight,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,ranger.skirmisher,23,Bow,SkinnedMeshRenderer,Bow_Marksman,476,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,ranger.skirmisher,23,Ranger_LegLeft,SkinnedMeshRenderer,Ranger_LegLeft,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,ranger.skirmisher,23,Tail,TrailRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,23
+L2,ranger.skirmisher,23,PitcherSpit(Clone),TrailRenderer,,0,M_PitcherSpitTrail,Universal Render Pipeline/Particles/Unlit,0,2
+L2,ranger.echo-archer,213,Edge,LineRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,3
+L2,ranger.echo-archer,213,Smoke,LineRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,3
+L2,ranger.echo-archer,213,Ring,LineRenderer,,0,M_Reticle,Universal Render Pipeline/Unlit,0,1
+L2,ranger.echo-archer,213,VFX_TelegraphRing(Clone),MeshRenderer,Quad,2,M_TelegraphRing,Universal Render Pipeline/Unlit,0,3
+L2,ranger.echo-archer,213,VolleyGlow,MeshRenderer,bow,412,M_DecoyCyan,Universal Render Pipeline/Unlit,0,1
+L2,ranger.echo-archer,213,TwinWings,MeshRenderer,TwinWings,834,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,ranger.echo-archer,213,ShamanStaff_Wood,MeshRenderer,ShamanStaff_Wood,950,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+L2,ranger.echo-archer,213,Parapet,MeshRenderer,Parapet,3266,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,ranger.echo-archer,213,CloudSea,MeshRenderer,CloudSea,7134,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,ranger.echo-archer,213,WindBanners,MeshRenderer,WindBanners,1536,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,ranger.echo-archer,213,Slate,MeshRenderer,Slate,1432,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,ranger.echo-archer,213,ShamanStaff_Seed,MeshRenderer,ShamanStaff_Seed,350,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+L2,ranger.echo-archer,213,WingedBell,MeshRenderer,WingedBell,3590,M_CloudBell,Soulvail/Cloud Bell,0,1
+L2,ranger.echo-archer,213,SlowFrost(Clone),ParticleSystemRenderer,,0,M_DecoyCyan,Universal Render Pipeline/Unlit,14,11
+L2,ranger.echo-archer,213,Wind Lines,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L2,ranger.echo-archer,213,Puff,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,14,3
+L2,ranger.echo-archer,213,Place Dust,ParticleSystemRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,1
+L2,ranger.echo-archer,213,SlowFrost(Clone),ParticleSystemRenderer,,0,M_DecoyCyan,Universal Render Pipeline/Unlit,1,1
+L2,ranger.echo-archer,213,Hit Sparks,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L2,ranger.echo-archer,213,Execute Bursts,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+L2,ranger.echo-archer,213,Bow,SkinnedMeshRenderer,bow_withString,684,M_Shade,Universal Render Pipeline/Unlit,0,3
+L2,ranger.echo-archer,213,Ranger_Body,SkinnedMeshRenderer,ShadeBody,8645,M_Shade,Universal Render Pipeline/Unlit,0,3
+L2,ranger.echo-archer,213,Ranger_Cape,SkinnedMeshRenderer,Ranger_Cape_Marksman,0,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,ranger.echo-archer,213,Pitcher_Body,SkinnedMeshRenderer,Pitcher_Body,2106,M_Enemy,Universal Render Pipeline/Lit,0,3
+L2,ranger.echo-archer,213,Frog_Body,SkinnedMeshRenderer,Frog_Body,2318,M_Enemy,Universal Render Pipeline/Lit,0,14
+L2,ranger.echo-archer,213,Ranger_ArmRight,SkinnedMeshRenderer,Ranger_ArmRight,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,ranger.echo-archer,213,Ranger_Body,SkinnedMeshRenderer,Ranger_Body,3461,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,ranger.echo-archer,213,Shaman_Body,SkinnedMeshRenderer,Shaman_Body,4400,M_Shaman,Universal Render Pipeline/Lit,0,1
+L2,ranger.echo-archer,213,Ranger_LegRight,SkinnedMeshRenderer,Ranger_LegRight,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,ranger.echo-archer,213,Ranger_ArmLeft,SkinnedMeshRenderer,Ranger_ArmLeft,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,ranger.echo-archer,213,Bow,SkinnedMeshRenderer,Bow_Marksman,476,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,ranger.echo-archer,213,Ranger_Head,SkinnedMeshRenderer,Ranger_Head_Marksman,578,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,ranger.echo-archer,213,Ranger_LegLeft,SkinnedMeshRenderer,Ranger_LegLeft,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+L2,ranger.echo-archer,213,PitcherSpit(Clone),TrailRenderer,,0,M_PitcherSpitTrail,Universal Render Pipeline/Particles/Unlit,0,3
+H1,16-Elite,75,Ring,LineRenderer,,0,M_Reticle,Universal Render Pipeline/Unlit,0,1
+H1,16-Elite,75,Parapet,MeshRenderer,Parapet,3266,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,16-Elite,75,Spear,MeshRenderer,MossguardSpear,280,M_Enemy,Universal Render Pipeline/Lit,0,1
+H1,16-Elite,75,VFX_ArrowImpact(Clone),MeshRenderer,Impact,80,M_Impact,Universal Render Pipeline/Particles/Unlit,0,1
+H1,16-Elite,75,WindBanners,MeshRenderer,WindBanners,1536,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,16-Elite,75,quiver(Clone),MeshRenderer,quiver,255,rogue,Universal Render Pipeline/Lit,0,1
+H1,16-Elite,75,ShamanStaff_Wood,MeshRenderer,ShamanStaff_Wood,950,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+H1,16-Elite,75,ShamanStaff_Seed,MeshRenderer,ShamanStaff_Seed,350,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+H1,16-Elite,75,VolleyGlow,MeshRenderer,bow,412,M_DecoyCyan,Universal Render Pipeline/Unlit,0,1
+H1,16-Elite,75,Shield,MeshRenderer,MossguardShield,384,M_Enemy,Universal Render Pipeline/Lit,0,1
+H1,16-Elite,75,Slate,MeshRenderer,Slate,1432,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,16-Elite,75,TwinWings,MeshRenderer,TwinWings,834,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,16-Elite,75,CloudSea,MeshRenderer,CloudSea,7134,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,16-Elite,75,WingedBell,MeshRenderer,WingedBell,3590,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,16-Elite,75,Execute Bursts,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+H1,16-Elite,75,Wind Lines,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+H1,16-Elite,75,Hit Sparks,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+H1,16-Elite,75,Place Dust,ParticleSystemRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,1
+H1,16-Elite,75,Ranger_LegLeft,SkinnedMeshRenderer,Ranger_LegLeft,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,16-Elite,75,Ranger_LegRight,SkinnedMeshRenderer,Ranger_LegRight,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,16-Elite,75,Ranger_Body,SkinnedMeshRenderer,Ranger_Body,3461,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,16-Elite,75,Scorpion_Body,SkinnedMeshRenderer,Scorpion_Body,1960,M_Enemy_Dissolve,Universal Render Pipeline/Lit,0,1
+H1,16-Elite,75,Ranger_Head,SkinnedMeshRenderer,Ranger_Head_Marksman,578,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,16-Elite,75,Bow,SkinnedMeshRenderer,Bow_Marksman,476,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,16-Elite,75,Ranger_ArmLeft,SkinnedMeshRenderer,Ranger_ArmLeft,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,16-Elite,75,Shaman_Body,SkinnedMeshRenderer,Shaman_Body,4400,M_Shaman,Universal Render Pipeline/Lit,0,1
+H1,16-Elite,75,Beetle,SkinnedMeshRenderer,Beetle,2490,M_Enemy,Universal Render Pipeline/Lit,0,1
+H1,16-Elite,75,Mossguard_Body,SkinnedMeshRenderer,Mossguard_Body,2056,M_Enemy,Universal Render Pipeline/Lit,0,1
+H1,16-Elite,75,Ranger_Cape,SkinnedMeshRenderer,Ranger_Cape_Marksman,0,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,16-Elite,75,Ranger_ArmRight,SkinnedMeshRenderer,Ranger_ArmRight,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,20-DoubleBoss,75,Ring,LineRenderer,,0,M_Reticle,Universal Render Pipeline/Unlit,0,1
+H1,20-DoubleBoss,75,Cyan Ring,LineRenderer,,0,M_VolleyTrail,Universal Render Pipeline/Particles/Unlit,0,1
+H1,20-DoubleBoss,75,Rope Loop,LineRenderer,,0,M_VolleyTrail,Universal Render Pipeline/Particles/Unlit,0,1
+H1,20-DoubleBoss,75,Crack,MeshRenderer,Cube,12,M_BoneGrey,Universal Render Pipeline/Lit,0,14
+H1,20-DoubleBoss,75,Parapet,MeshRenderer,Parapet,3266,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,20-DoubleBoss,75,VFX_Shockwave(Clone),MeshRenderer,ShockwaveBand,96,M_TelegraphRing,Universal Render Pipeline/Unlit,0,1
+H1,20-DoubleBoss,75,WindBanners,MeshRenderer,WindBanners,1536,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,20-DoubleBoss,75,Stake 2,MeshRenderer,Cube,12,M_BoneGrey,Universal Render Pipeline/Lit,0,1
+H1,20-DoubleBoss,75,Stake 3,MeshRenderer,Cube,12,M_BoneGrey,Universal Render Pipeline/Lit,0,1
+H1,20-DoubleBoss,75,quiver(Clone),MeshRenderer,quiver,255,rogue,Universal Render Pipeline/Lit,0,1
+H1,20-DoubleBoss,75,Stake 1,MeshRenderer,Cube,12,M_BoneGrey,Universal Render Pipeline/Lit,0,1
+H1,20-DoubleBoss,75,Sandstone,MeshRenderer,Cylinder,80,M_SunscarSand,Universal Render Pipeline/Lit,0,2
+H1,20-DoubleBoss,75,Lip,MeshRenderer,ShockwaveLip,256,M_Impact,Universal Render Pipeline/Particles/Unlit,0,1
+H1,20-DoubleBoss,75,VFX_Fissure(Clone),MeshRenderer,Quad,2,M_TelegraphRing,Universal Render Pipeline/Unlit,0,1
+H1,20-DoubleBoss,75,Slate,MeshRenderer,Slate,1432,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,20-DoubleBoss,75,TwinWings,MeshRenderer,TwinWings,834,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,20-DoubleBoss,75,CloudSea,MeshRenderer,CloudSea,7134,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,20-DoubleBoss,75,WingedBell,MeshRenderer,WingedBell,3590,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,20-DoubleBoss,75,Execute Bursts,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+H1,20-DoubleBoss,75,Wind Lines,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+H1,20-DoubleBoss,75,Hit Sparks,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+H1,20-DoubleBoss,75,Place Dust,ParticleSystemRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,1
+H1,20-DoubleBoss,75,Ranger_LegLeft,SkinnedMeshRenderer,Ranger_LegLeft,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,20-DoubleBoss,75,Ranger_LegRight,SkinnedMeshRenderer,Ranger_LegRight,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,20-DoubleBoss,75,Ranger_Body,SkinnedMeshRenderer,Ranger_Body,3461,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,20-DoubleBoss,75,Ranger_Head,SkinnedMeshRenderer,Ranger_Head_Marksman,578,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,20-DoubleBoss,75,Bow,SkinnedMeshRenderer,Bow_Marksman,476,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,20-DoubleBoss,75,Ranger_ArmLeft,SkinnedMeshRenderer,Ranger_ArmLeft,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,20-DoubleBoss,75,Croaker_Body,SkinnedMeshRenderer,Croaker_Body,3317,M_Enemy,Universal Render Pipeline/Lit,0,1
+H1,20-DoubleBoss,75,Ranger_Cape,SkinnedMeshRenderer,Ranger_Cape_Marksman,0,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,20-DoubleBoss,75,Ranger_ArmRight,SkinnedMeshRenderer,Ranger_ArmRight,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,20-DoubleBoss,75,Duneclaw_Body,SkinnedMeshRenderer,Duneclaw_Body,1960,M_Enemy,Universal Render Pipeline/Lit,0,1
+H1,ranger.marksman,201,RootVines(Clone),LineRenderer,,0,M_DecoyCyan,Universal Render Pipeline/Unlit,0,1
+H1,ranger.marksman,201,Ring,LineRenderer,,0,M_Reticle,Universal Render Pipeline/Unlit,0,1
+H1,ranger.marksman,201,Chain(Clone),LineRenderer,,0,M_VolleyTrail,Universal Render Pipeline/Particles/Unlit,0,1
+H1,ranger.marksman,201,Support pulse,LineRenderer,,0,M_ShamanRing,Universal Render Pipeline/Unlit,0,1
+H1,ranger.marksman,201,Spark,MeshRenderer,Icosphere,80,M_VolleyHead,Universal Render Pipeline/Lit,0,6
+H1,ranger.marksman,201,VFX_ArrowImpact(Clone),MeshRenderer,Impact,80,M_Impact,Universal Render Pipeline/Particles/Unlit,0,1
+H1,ranger.marksman,201,VolleyGlow,MeshRenderer,bow,412,M_DecoyCyan,Universal Render Pipeline/Unlit,0,1
+H1,ranger.marksman,201,Anchor clasp(Clone),MeshRenderer,Cube,12,M_PlayerCyan,Universal Render Pipeline/Lit,0,1
+H1,ranger.marksman,201,TwinWings,MeshRenderer,TwinWings,834,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,ranger.marksman,201,ShamanStaff_Seed,MeshRenderer,ShamanStaff_Seed,350,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+H1,ranger.marksman,201,Slate,MeshRenderer,Slate,1432,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,ranger.marksman,201,Parapet,MeshRenderer,Parapet,3266,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,ranger.marksman,201,quiver(Clone),MeshRenderer,quiver,255,rogue,Universal Render Pipeline/Lit,0,1
+H1,ranger.marksman,201,Target clasp(Clone),MeshRenderer,Cube,12,M_PlayerCyan,Universal Render Pipeline/Lit,0,1
+H1,ranger.marksman,201,ShamanStaff_Wood,MeshRenderer,ShamanStaff_Wood,950,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+H1,ranger.marksman,201,WingedBell,MeshRenderer,WingedBell,3590,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,ranger.marksman,201,VFX_TelegraphRing(Clone),MeshRenderer,Quad,2,M_TelegraphRing,Universal Render Pipeline/Unlit,0,1
+H1,ranger.marksman,201,CloudSea,MeshRenderer,CloudSea,7134,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,ranger.marksman,201,WindBanners,MeshRenderer,WindBanners,1536,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,ranger.marksman,201,SlowFrost(Clone),ParticleSystemRenderer,,0,M_DecoyCyan,Universal Render Pipeline/Unlit,14,10
+H1,ranger.marksman,201,Wind Lines,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+H1,ranger.marksman,201,Execute Bursts,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+H1,ranger.marksman,201,Place Dust,ParticleSystemRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,1
+H1,ranger.marksman,201,SlowFrost(Clone),ParticleSystemRenderer,,0,M_DecoyCyan,Universal Render Pipeline/Unlit,9,1
+H1,ranger.marksman,201,Hit Sparks,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+H1,ranger.marksman,201,Pitcher_Body,SkinnedMeshRenderer,Pitcher_Body,2106,M_Enemy,Universal Render Pipeline/Lit,0,3
+H1,ranger.marksman,201,Frog_Body,SkinnedMeshRenderer,Frog_Body,2318,M_Enemy,Universal Render Pipeline/Lit,0,14
+H1,ranger.marksman,201,Ranger_ArmLeft,SkinnedMeshRenderer,Ranger_ArmLeft,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,ranger.marksman,201,Shaman_Body,SkinnedMeshRenderer,Shaman_Body,4400,M_Shaman,Universal Render Pipeline/Lit,0,1
+H1,ranger.marksman,201,Ranger_ArmRight,SkinnedMeshRenderer,Ranger_ArmRight,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,ranger.marksman,201,Ranger_LegRight,SkinnedMeshRenderer,Ranger_LegRight,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,ranger.marksman,201,Ranger_Body,SkinnedMeshRenderer,Ranger_Body,3461,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,ranger.marksman,201,Ranger_Head,SkinnedMeshRenderer,Ranger_Head_Marksman,578,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,ranger.marksman,201,Bow,SkinnedMeshRenderer,Bow_Marksman,476,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,ranger.marksman,201,Ranger_LegLeft,SkinnedMeshRenderer,Ranger_LegLeft,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,ranger.marksman,201,Ranger_Cape,SkinnedMeshRenderer,Ranger_Cape_Marksman,0,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,ranger.marksman,201,PitcherSpit(Clone),TrailRenderer,,0,M_PitcherSpitTrail,Universal Render Pipeline/Particles/Unlit,0,1
+H1,ranger.skirmisher,23,Wind 2,LineRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+H1,ranger.skirmisher,23,Wind 1,LineRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+H1,ranger.skirmisher,23,Ring,LineRenderer,,0,M_Reticle,Universal Render Pipeline/Unlit,0,1
+H1,ranger.skirmisher,23,Wind 3,LineRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+H1,ranger.skirmisher,23,WindBanners,MeshRenderer,WindBanners,1536,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,ranger.skirmisher,23,CloudSea,MeshRenderer,CloudSea,7134,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,ranger.skirmisher,23,TwinWings,MeshRenderer,TwinWings,834,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,ranger.skirmisher,23,Parapet,MeshRenderer,Parapet,3266,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,ranger.skirmisher,23,Slate,MeshRenderer,Slate,1432,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,ranger.skirmisher,23,VFX_TelegraphRing(Clone),MeshRenderer,Quad,2,M_TelegraphRing,Universal Render Pipeline/Unlit,0,2
+H1,ranger.skirmisher,23,ShamanStaff_Seed,MeshRenderer,ShamanStaff_Seed,350,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+H1,ranger.skirmisher,23,VFX_ArrowImpact(Clone),MeshRenderer,Impact,80,M_Impact,Universal Render Pipeline/Particles/Unlit,0,1
+H1,ranger.skirmisher,23,WingedBell,MeshRenderer,WingedBell,3590,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,ranger.skirmisher,23,quiver(Clone),MeshRenderer,quiver,255,rogue,Universal Render Pipeline/Lit,0,1
+H1,ranger.skirmisher,23,ShamanStaff_Wood,MeshRenderer,ShamanStaff_Wood,950,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+H1,ranger.skirmisher,23,Body Wind,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,7,1
+H1,ranger.skirmisher,23,Place Dust,ParticleSystemRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,1
+H1,ranger.skirmisher,23,Wind Lines,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+H1,ranger.skirmisher,23,Hit Sparks,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+H1,ranger.skirmisher,23,Execute Bursts,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+H1,ranger.skirmisher,23,Ranger_ArmLeft,SkinnedMeshRenderer,Ranger_ArmLeft,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,ranger.skirmisher,23,Shaman_Body,SkinnedMeshRenderer,Shaman_Body,4400,M_Shaman,Universal Render Pipeline/Lit,0,1
+H1,ranger.skirmisher,23,Frog_Body,SkinnedMeshRenderer,Frog_Body,2318,M_Enemy,Universal Render Pipeline/Lit,0,14
+H1,ranger.skirmisher,23,Pitcher_Body,SkinnedMeshRenderer,Pitcher_Body,2106,M_Enemy,Universal Render Pipeline/Lit,0,3
+H1,ranger.skirmisher,23,Ranger_Cape,SkinnedMeshRenderer,Ranger_Cape_Marksman,0,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,ranger.skirmisher,23,Bow,SkinnedMeshRenderer,Bow_Marksman,476,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,ranger.skirmisher,23,Ranger_LegRight,SkinnedMeshRenderer,Ranger_LegRight,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,ranger.skirmisher,23,Ranger_Head,SkinnedMeshRenderer,Ranger_Head_Marksman,578,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,ranger.skirmisher,23,Ranger_Body,SkinnedMeshRenderer,Ranger_Body,3461,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,ranger.skirmisher,23,Ranger_LegLeft,SkinnedMeshRenderer,Ranger_LegLeft,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,ranger.skirmisher,23,Ranger_ArmRight,SkinnedMeshRenderer,Ranger_ArmRight,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,ranger.skirmisher,23,Tail,TrailRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,23
+H1,ranger.skirmisher,23,PitcherSpit(Clone),TrailRenderer,,0,M_PitcherSpitTrail,Universal Render Pipeline/Particles/Unlit,0,2
+H1,ranger.echo-archer,213,Edge,LineRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,3
+H1,ranger.echo-archer,213,Smoke,LineRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,3
+H1,ranger.echo-archer,213,Ring,LineRenderer,,0,M_Reticle,Universal Render Pipeline/Unlit,0,1
+H1,ranger.echo-archer,213,Slate,MeshRenderer,Slate,1432,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,ranger.echo-archer,213,WingedBell,MeshRenderer,WingedBell,3590,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,ranger.echo-archer,213,ShamanStaff_Seed,MeshRenderer,ShamanStaff_Seed,350,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+H1,ranger.echo-archer,213,WindBanners,MeshRenderer,WindBanners,1536,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,ranger.echo-archer,213,ShamanStaff_Wood,MeshRenderer,ShamanStaff_Wood,950,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+H1,ranger.echo-archer,213,Parapet,MeshRenderer,Parapet,3266,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,ranger.echo-archer,213,VFX_TelegraphRing(Clone),MeshRenderer,Quad,2,M_TelegraphRing,Universal Render Pipeline/Unlit,0,3
+H1,ranger.echo-archer,213,TwinWings,MeshRenderer,TwinWings,834,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,ranger.echo-archer,213,CloudSea,MeshRenderer,CloudSea,7134,M_CloudBell,Soulvail/Cloud Bell,0,1
+H1,ranger.echo-archer,213,VolleyGlow,MeshRenderer,bow,412,M_DecoyCyan,Universal Render Pipeline/Unlit,0,1
+H1,ranger.echo-archer,213,Puff,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,14,3
+H1,ranger.echo-archer,213,SlowFrost(Clone),ParticleSystemRenderer,,0,M_DecoyCyan,Universal Render Pipeline/Unlit,14,11
+H1,ranger.echo-archer,213,Wind Lines,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+H1,ranger.echo-archer,213,Execute Bursts,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+H1,ranger.echo-archer,213,Place Dust,ParticleSystemRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,1
+H1,ranger.echo-archer,213,SlowFrost(Clone),ParticleSystemRenderer,,0,M_DecoyCyan,Universal Render Pipeline/Unlit,1,1
+H1,ranger.echo-archer,213,Hit Sparks,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+H1,ranger.echo-archer,213,Frog_Body,SkinnedMeshRenderer,Frog_Body,2318,M_Enemy,Universal Render Pipeline/Lit,0,14
+H1,ranger.echo-archer,213,Pitcher_Body,SkinnedMeshRenderer,Pitcher_Body,2106,M_Enemy,Universal Render Pipeline/Lit,0,3
+H1,ranger.echo-archer,213,Bow,SkinnedMeshRenderer,bow_withString,684,M_Shade,Universal Render Pipeline/Unlit,0,3
+H1,ranger.echo-archer,213,Ranger_Body,SkinnedMeshRenderer,ShadeBody,8645,M_Shade,Universal Render Pipeline/Unlit,0,3
+H1,ranger.echo-archer,213,Shaman_Body,SkinnedMeshRenderer,Shaman_Body,4400,M_Shaman,Universal Render Pipeline/Lit,0,1
+H1,ranger.echo-archer,213,Ranger_LegLeft,SkinnedMeshRenderer,Ranger_LegLeft,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,ranger.echo-archer,213,Ranger_Body,SkinnedMeshRenderer,Ranger_Body,3461,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,ranger.echo-archer,213,Ranger_Cape,SkinnedMeshRenderer,Ranger_Cape_Marksman,0,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,ranger.echo-archer,213,Bow,SkinnedMeshRenderer,Bow_Marksman,476,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,ranger.echo-archer,213,Ranger_LegRight,SkinnedMeshRenderer,Ranger_LegRight,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,ranger.echo-archer,213,Ranger_ArmRight,SkinnedMeshRenderer,Ranger_ArmRight,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,ranger.echo-archer,213,Ranger_ArmLeft,SkinnedMeshRenderer,Ranger_ArmLeft,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,ranger.echo-archer,213,Ranger_Head,SkinnedMeshRenderer,Ranger_Head_Marksman,578,M_Ranger,Universal Render Pipeline/Lit,0,1
+H1,ranger.echo-archer,213,PitcherSpit(Clone),TrailRenderer,,0,M_PitcherSpitTrail,Universal Render Pipeline/Particles/Unlit,0,3
+F7,ranger.skirmisher,23,Wind 3,LineRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+F7,ranger.skirmisher,23,Ring,LineRenderer,,0,M_Reticle,Universal Render Pipeline/Unlit,0,1
+F7,ranger.skirmisher,23,Wind 2,LineRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+F7,ranger.skirmisher,23,Wind 1,LineRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+F7,ranger.skirmisher,23,ShamanStaff_Wood,MeshRenderer,ShamanStaff_Wood,950,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+F7,ranger.skirmisher,23,CloudSea,MeshRenderer,CloudSea,7134,M_CloudBell,Soulvail/Cloud Bell,0,1
+F7,ranger.skirmisher,23,quiver(Clone),MeshRenderer,quiver,255,rogue,Universal Render Pipeline/Lit,0,1
+F7,ranger.skirmisher,23,WingedBell,MeshRenderer,WingedBell,3590,M_CloudBell,Soulvail/Cloud Bell,0,1
+F7,ranger.skirmisher,23,VFX_TelegraphRing(Clone),MeshRenderer,Quad,2,M_TelegraphRing,Universal Render Pipeline/Unlit,0,2
+F7,ranger.skirmisher,23,Parapet,MeshRenderer,Parapet,3266,M_CloudBell,Soulvail/Cloud Bell,0,1
+F7,ranger.skirmisher,23,TwinWings,MeshRenderer,TwinWings,834,M_CloudBell,Soulvail/Cloud Bell,0,1
+F7,ranger.skirmisher,23,ShamanStaff_Seed,MeshRenderer,ShamanStaff_Seed,350,M_ShamanStaff,Universal Render Pipeline/Lit,0,1
+F7,ranger.skirmisher,23,VFX_ArrowImpact(Clone),MeshRenderer,Impact,80,M_Impact,Universal Render Pipeline/Particles/Unlit,0,1
+F7,ranger.skirmisher,23,WindBanners,MeshRenderer,WindBanners,1536,M_CloudBell,Soulvail/Cloud Bell,0,1
+F7,ranger.skirmisher,23,Slate,MeshRenderer,Slate,1432,M_CloudBell,Soulvail/Cloud Bell,0,1
+F7,ranger.skirmisher,23,Wind Lines,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+F7,ranger.skirmisher,23,Hit Sparks,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+F7,ranger.skirmisher,23,Place Dust,ParticleSystemRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,1
+F7,ranger.skirmisher,23,Body Wind,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,7,1
+F7,ranger.skirmisher,23,Execute Bursts,ParticleSystemRenderer,,0,M_Killshot,Universal Render Pipeline/Particles/Unlit,0,1
+F7,ranger.skirmisher,23,Frog_Body,SkinnedMeshRenderer,Frog_Body,2318,M_Enemy,Universal Render Pipeline/Lit,0,14
+F7,ranger.skirmisher,23,Shaman_Body,SkinnedMeshRenderer,Shaman_Body,4400,M_Shaman,Universal Render Pipeline/Lit,0,1
+F7,ranger.skirmisher,23,Ranger_ArmRight,SkinnedMeshRenderer,Ranger_ArmRight,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+F7,ranger.skirmisher,23,Ranger_Cape,SkinnedMeshRenderer,Ranger_Cape_Marksman,0,M_Ranger,Universal Render Pipeline/Lit,0,1
+F7,ranger.skirmisher,23,Pitcher_Body,SkinnedMeshRenderer,Pitcher_Body,2106,M_Enemy,Universal Render Pipeline/Lit,0,3
+F7,ranger.skirmisher,23,Ranger_Body,SkinnedMeshRenderer,Ranger_Body,3461,M_Ranger,Universal Render Pipeline/Lit,0,1
+F7,ranger.skirmisher,23,Ranger_ArmLeft,SkinnedMeshRenderer,Ranger_ArmLeft,820,M_Ranger,Universal Render Pipeline/Lit,0,1
+F7,ranger.skirmisher,23,Ranger_LegRight,SkinnedMeshRenderer,Ranger_LegRight,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+F7,ranger.skirmisher,23,Bow,SkinnedMeshRenderer,Bow_Marksman,476,M_Ranger,Universal Render Pipeline/Lit,0,1
+F7,ranger.skirmisher,23,Ranger_Head,SkinnedMeshRenderer,Ranger_Head_Marksman,578,M_Ranger,Universal Render Pipeline/Lit,0,1
+F7,ranger.skirmisher,23,Ranger_LegLeft,SkinnedMeshRenderer,Ranger_LegLeft,930,M_Ranger,Universal Render Pipeline/Lit,0,1
+F7,ranger.skirmisher,23,Tail,TrailRenderer,,0,M_ArrowTrail,Universal Render Pipeline/Particles/Unlit,0,23
+F7,ranger.skirmisher,23,PitcherSpit(Clone),TrailRenderer,,0,M_PitcherSpitTrail,Universal Render Pipeline/Particles/Unlit,0,2

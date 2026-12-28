@@ -25,11 +25,11 @@ public sealed class ShamanModelTests
     {
         var body = Model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
         Assert.That(body, Has.Length.EqualTo(1));
-        Assert.That(body[0].sharedMesh.triangles.Length / 3, Is.EqualTo(179970));
+        Assert.That(body[0].sharedMesh.triangles.Length / 3, Is.InRange(4300, 4400));
         Assert.That(body[0].sharedMesh.subMeshCount, Is.EqualTo(1));
         var staff = Staff.GetComponentsInChildren<MeshRenderer>(true);
         Assert.That(staff, Has.Length.EqualTo(2));
-        Assert.That(Staff.GetComponentsInChildren<MeshFilter>(true).Sum(m => m.sharedMesh.triangles.Length / 3), Is.EqualTo(179996));
+        Assert.That(Staff.GetComponentsInChildren<MeshFilter>(true).Sum(m => m.sharedMesh.triangles.Length / 3), Is.InRange(1200, 1300));
         var material = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/Enemies/M_Shaman.mat");
         Assert.That(body[0].sharedMaterial, Is.EqualTo(material));
         foreach (var renderer in staff)
@@ -152,7 +152,7 @@ public sealed class ShamanModelTests
         Vector3[] source = renderer.sharedMesh.vertices;
         Vector2[] uv = renderer.sharedMesh.uv;
         Assert.That(uv.Length, Is.EqualTo(source.Length));
-        Assert.That(uv.Distinct().Count(), Is.GreaterThan(10000), "Original source UVs, not constant atlas swatches.");
+        Assert.That(uv.Distinct().Count(), Is.GreaterThan(source.Length / 2), "Original source UVs, not constant atlas swatches.");
         Clip("Idle_B").SampleAnimation(instance, 0f);
         var baked = new Mesh();
         _created.Add(baked);

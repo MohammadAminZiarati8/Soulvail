@@ -1,0 +1,7 @@
+case,phase,revision,state,wave,kills,bosses,credit,due,before,after
+active,Opening,6,Active,3,11,0,0,10,0,0
+rest,Rest,9,Active,4,28,0,0,20,0,0
+firstCredit,Opening,41,Active,20,185,4,1,261,0,0
+terminal,Terminal,42,Terminal,20,185,4,1,261,0,261
+paid,Terminal,42,Paid,20,185,4,1,261,261,261
+writing,Rest,15,Active,7,45,1,0,62,0,0

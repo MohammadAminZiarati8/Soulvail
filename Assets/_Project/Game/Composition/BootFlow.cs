@@ -22,6 +22,7 @@ public sealed class BootFlow : IStartable, IDisposable
     private int _attempt;
     private readonly TableLocalizer _localizer;
     private readonly ContentCatalog _catalog;
+    private MobilePresentation _mobile;
     private bool _started;
     private bool _disposed;
     private bool _leaving;
@@ -54,8 +55,16 @@ public sealed class BootFlow : IStartable, IDisposable
             return;
 
         _started = true;
-        Application.targetFrameRate = 60;
         Time.timeScale = 1f;
+        if (Application.platform == RuntimePlatform.Android)
+        {
+            _mobile = new MobilePresentation(MobilePresentation.Classify(
+                SystemInfo.systemMemorySize, SystemInfo.processorCount, SystemInfo.graphicsShaderLevel));
+            _mobile.Apply(SceneManager.GetActiveScene());
+            Application.focusChanged += OnFocus;
+        }
+        else
+            Application.targetFrameRate = 60;
         SceneManager.sceneLoaded += OnSceneLoaded;
         Retry();
     }
@@ -64,6 +73,7 @@ public sealed class BootFlow : IStartable, IDisposable
     {
         _disposed = true;
         SceneManager.sceneLoaded -= OnSceneLoaded;
+        Application.focusChanged -= OnFocus;
     }
 
     public void Retry()
@@ -213,8 +223,15 @@ public sealed class BootFlow : IStartable, IDisposable
         }
     }
 
+    private void OnFocus(bool focused)
+    {
+        if (focused && Time.timeScale > 0)
+            _mobile?.RefreshRate();
+    }
+
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
+        _mobile?.Apply(scene);
         if (scene.name == SceneLoader.Boot && Ready)
             LeaveBoot();
     }

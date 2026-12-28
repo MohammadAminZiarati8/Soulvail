@@ -1,0 +1,26 @@
+case,wave,seconds,beforeRate,afterRate,bodies,rings,writing,state
+combat1-16,1,0.8904245,60,60,0,3,False,Active
+combat1-97,1,4.940425,60,60,5,0,False,Active
+writer1,1,6.490431,30,60,0,0,True,Active
+rest,1,6.540431,60,60,0,0,False,Active
+pause,1,6.540431,30,30,0,0,False,Active
+combat5-16,5,32.54021,60,60,0,1,False,Active
+combat5-97,5,36.59015,60,60,1,0,False,Active
+combat10-16,10,76.94052,60,60,0,1,False,Active
+combat10-97,10,80.99077,60,60,1,0,False,Active
+combat11-16,11,89.49129,60,60,0,3,False,Active
+combat11-97,11,93.54153,60,60,3,0,False,Active
+combat12-16,12,102.9421,60,60,0,3,False,Active
+combat12-97,12,106.9924,60,60,6,1,False,Active
+tree,12,114.3928,30,30,0,0,False,Active
+combat20-16,20,236.9003,60,60,0,2,False,Active
+combat20-97,20,240.9505,60,60,2,0,False,Active
+writer20,20,242.5006,30,60,0,0,True,Active
+combat50-16,50,720.0881,60,60,0,2,False,Active
+combat50-97,50,724.1371,60,60,2,0,False,Active
+combat75-16,75,1086.525,60,60,0,1,False,Active
+combat75-97,75,1090.579,60,60,1,0,False,Active
+combat100-16,100,1501.68,60,60,0,1,False,Active
+combat100-97,100,1505.734,60,60,4,0,False,Active
+pending settlement,100,1507.335,30,60,0,0,True,Paid
+results,100,1507.335,60,60,0,0,False,Paid

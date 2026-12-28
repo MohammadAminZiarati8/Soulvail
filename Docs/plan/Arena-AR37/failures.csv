@@ -1,0 +1,52 @@
+run,result,testCase,classification
+S1,Failed,Soulvail.Tests.PlayMode.ArenaMenuTests.Soak37,diagnostic
+M1,Failed,Soulvail.Tests.PlayMode.ArenaMenuTests.MeasureArena,diagnostic
+M1,Failed,"Soulvail.Tests.PlayMode.ArenaMenuTests.PressureBuild(""ranger.marksman"")",diagnostic
+M1,Failed,"Soulvail.Tests.PlayMode.ArenaMenuTests.PressureBuild(""ranger.skirmisher"")",diagnostic
+M1,Failed,"Soulvail.Tests.PlayMode.ArenaMenuTests.PressureBuild(""ranger.echo-archer"")",diagnostic
+M1,Failed,"Soulvail.Tests.PlayMode.ArenaMenuTests.PressureBuild(""packleader"")",diagnostic
+M1,Failed,"Soulvail.Tests.PlayMode.ArenaMenuTests.PressureBuild(""axe-master"")",diagnostic
+M1,Failed,"Soulvail.Tests.PlayMode.ArenaMenuTests.PressureBuild(""soul-bond"")",diagnostic
+M1,Failed,"Soulvail.Tests.PlayMode.ArenaMenuTests.PressureBuild(""bladedancer"")",diagnostic
+M1,Failed,Soulvail.Tests.PlayMode.ArenaMenuTests.RestAndDoubleBoss,diagnostic
+S2,Failed,Soulvail.Tests.PlayMode.ArenaMenuTests.Soak37,diagnostic
+Life1,Failed,Soulvail.Tests.PlayMode.ArenaMenuTests.Background37,diagnostic
+SuiteE,Failed,Soulvail.Tests.Game.Adapters.ArenaSettlementTests.OfflineOrdinalAndReceipt(1),passed in E2
+SuiteE,Failed,Soulvail.Tests.Game.Art.LowerControlsArtTests.LowerControlsArt_TotalHudCountIsFortyThree,also on bedecb0d
+SuiteE,Failed,Soulvail.Tests.Game.Authoring.ColossusStageTests.Beats_SummonOnceAndClearAdds,also on bedecb0d
+SuiteE,Failed,Soulvail.Tests.Game.Authoring.HierophantStageTests.BossDeath_ClearsBothJackalsWithoutTheirXp,also on bedecb0d
+SuiteE,Failed,"Soulvail.Tests.Game.Composition.MobilePresentationTests.SmallEffectsUseBoundedGeometry(""Vfx/SlowFrost"",1)",passed in E2
+SuiteE,Failed,Soulvail.Tests.Game.Presentation.HeroGridTests.Card_Frame_IsSlicedAndOutset,also on bedecb0d
+SuiteE,Failed,Soulvail.Tests.Game.Presentation.HeroGridTests.Card_Locked_GreyWithPrice,also on bedecb0d
+SuiteE,Failed,Soulvail.Tests.Game.Presentation.HeroGridTests.Card_NoPortrait_FallsBackToTheEmblem,also on bedecb0d
+SuiteE,Failed,Soulvail.Tests.Game.Presentation.HeroGridTests.Card_Picked_ShowsSelectedFrame,also on bedecb0d
+SuiteE,Failed,Soulvail.Tests.Game.Presentation.HeroGridTests.Card_Tap_OpensPageOnThatClass,also on bedecb0d
+SuiteE,Failed,Soulvail.Tests.Game.Presentation.HeroGridTests.Card_WithPortrait_ShowsIt_StandingOnTheName,also on bedecb0d
+SuiteE,Failed,Soulvail.Tests.Game.Presentation.HeroGridTests.Grid_FitsPortrait(0),also on bedecb0d
+SuiteE,Failed,Soulvail.Tests.Game.Presentation.HeroGridTests.Grid_FitsPortrait(1),also on bedecb0d
+SuiteE,Failed,Soulvail.Tests.Game.Presentation.HeroGridTests.Grid_OneCardPerRosterClass_InOrder,also on bedecb0d
+SuiteE,Failed,Soulvail.Tests.Game.Presentation.HeroGridTests.LockedCard_PortraitGreyed_PadlockOver,also on bedecb0d
+SuiteE,Failed,Soulvail.Tests.Game.Presentation.HeroGridTests.LockedCard_Unchanged_InsideTheFrame,also on bedecb0d
+SuiteE,Failed,Soulvail.Tests.Game.Presentation.HeroGridTests.Page_Choose_PicksAndReturnsHome_NoRun,also on bedecb0d
+SuiteE,Failed,Soulvail.Tests.Game.Presentation.PaletteTests.Palette_EssenceHasTwoReadersAndItsSummarySaysSo,also on bedecb0d
+SuiteE,Failed,Soulvail.Tests.Game.Presentation.PaletteTests.Palette_IsTheOnlyPlayerCyanInTheBuild,also on bedecb0d
+SuiteE,Inconclusive,Soulvail.Tests.Game.Views.PlayerAnimatorViewTests.Animator_AttackSpeedIsUnreachableFromAnEditorClock,also on bedecb0d
+E2,Inconclusive,Soulvail.Tests.Game.Views.PlayerAnimatorViewTests.Animator_AttackSpeedIsUnreachableFromAnEditorClock,also on bedecb0d
+BaseE,Failed,Soulvail.Tests.Game.Art.LowerControlsArtTests.LowerControlsArt_TotalHudCountIsFortyThree,baseline reproduction
+BaseE,Failed,Soulvail.Tests.Game.Authoring.ColossusStageTests.Beats_SummonOnceAndClearAdds,baseline reproduction
+BaseE,Failed,Soulvail.Tests.Game.Authoring.HierophantStageTests.BossDeath_ClearsBothJackalsWithoutTheirXp,baseline reproduction
+BaseE,Failed,Soulvail.Tests.Game.Presentation.HeroGridTests.Card_Frame_IsSlicedAndOutset,baseline reproduction
+BaseE,Failed,Soulvail.Tests.Game.Presentation.HeroGridTests.Card_Locked_GreyWithPrice,baseline reproduction
+BaseE,Failed,Soulvail.Tests.Game.Presentation.HeroGridTests.Card_NoPortrait_FallsBackToTheEmblem,baseline reproduction
+BaseE,Failed,Soulvail.Tests.Game.Presentation.HeroGridTests.Card_Picked_ShowsSelectedFrame,baseline reproduction
+BaseE,Failed,Soulvail.Tests.Game.Presentation.HeroGridTests.Card_Tap_OpensPageOnThatClass,baseline reproduction
+BaseE,Failed,Soulvail.Tests.Game.Presentation.HeroGridTests.Card_WithPortrait_ShowsIt_StandingOnTheName,baseline reproduction
+BaseE,Failed,Soulvail.Tests.Game.Presentation.HeroGridTests.Grid_FitsPortrait(0),baseline reproduction
+BaseE,Failed,Soulvail.Tests.Game.Presentation.HeroGridTests.Grid_FitsPortrait(1),baseline reproduction
+BaseE,Failed,Soulvail.Tests.Game.Presentation.HeroGridTests.Grid_OneCardPerRosterClass_InOrder,baseline reproduction
+BaseE,Failed,Soulvail.Tests.Game.Presentation.HeroGridTests.LockedCard_PortraitGreyed_PadlockOver,baseline reproduction
+BaseE,Failed,Soulvail.Tests.Game.Presentation.HeroGridTests.LockedCard_Unchanged_InsideTheFrame,baseline reproduction
+BaseE,Failed,Soulvail.Tests.Game.Presentation.HeroGridTests.Page_Choose_PicksAndReturnsHome_NoRun,baseline reproduction
+BaseE,Failed,Soulvail.Tests.Game.Presentation.PaletteTests.Palette_EssenceHasTwoReadersAndItsSummarySaysSo,baseline reproduction
+BaseE,Failed,Soulvail.Tests.Game.Presentation.PaletteTests.Palette_IsTheOnlyPlayerCyanInTheBuild,baseline reproduction
+BaseE,Inconclusive,Soulvail.Tests.Game.Views.PlayerAnimatorViewTests.Animator_AttackSpeedIsUnreachableFromAnEditorClock,baseline reproduction

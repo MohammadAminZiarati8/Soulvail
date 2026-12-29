@@ -1,0 +1,35 @@
+event,kind,pass,object
+0,ComputeDispatch,MeshSkinning.SkinOnGPU/MeshSkinning.SkinOnGPUNonBatched/MeshSkinning.ComputeBlendShape,Internal-BlendShape
+1,ComputeDispatch,MeshSkinning.SkinOnGPU/MeshSkinning.GPUBatchedSkin,Internal-Skinning
+2,ComputeDispatch,MeshSkinning.SkinOnGPU/MeshSkinning.GPUBatchedSkin,Internal-Skinning
+3,ClearAll,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph,
+4,SRPBatch,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 0:0) DrawOpaqueObjects/RenderLoop.DrawSRPBatcher,
+5,Mesh,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 0:0) DrawOpaqueObjects/RenderLoop.Draw,Arena batch
+6,Mesh,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 0:0) DrawOpaqueObjects/RenderLoop.Draw,quiver(Clone)
+7,Mesh,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 0:0) DrawOpaqueObjects/RenderLoop.Draw,Arena batch
+8,Mesh,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 0:0) DrawOpaqueObjects/RenderLoop.Draw,Arena batch
+9,Mesh,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 0:0) DrawOpaqueObjects/RenderLoop.Draw,
+10,Mesh,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 0:0) DrawOpaqueObjects/RenderLoop.Draw,
+11,Mesh,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 0:0) DrawOpaqueObjects/RenderLoop.Draw,
+12,Mesh,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 0:0) DrawOpaqueObjects/RenderLoop.Draw,
+13,Mesh,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 0:0) DrawOpaqueObjects/RenderLoop.Draw,
+14,Mesh,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 0:0) DrawOpaqueObjects/RenderLoop.Draw,
+15,Mesh,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 0:0) DrawOpaqueObjects/RenderLoop.Draw,
+16,Mesh,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 0:0) DrawOpaqueObjects/RenderLoop.Draw,
+17,InstancedMesh,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 0:0) DrawOpaqueObjects/RenderLoop.Draw,
+18,SRPBatch,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 0:0) DrawOpaqueObjects/RenderLoop.DrawSRPBatcher,
+19,SRPBatch,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 0:0) DrawOpaqueObjects/RenderLoop.DrawSRPBatcher,
+20,Mesh,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 0:0) DrawOpaqueObjects/RenderLoop.Draw,ShamanStaff_Seed
+21,Mesh,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 0:0) DrawOpaqueObjects/RenderLoop.Draw,
+22,Mesh,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 0:0) DrawSkybox/Camera.RenderSkybox,
+23,DynamicGeometry,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 0:0) DrawTransparentObjects/RenderLoop.Draw,
+24,Mesh,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 0:0) DrawTransparentObjects/RenderLoop.Draw/Canvas.RenderSubBatch,
+25,SRPBatch,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 0:0) DrawTransparentObjects/RenderLoop.DrawSRPBatcher,
+26,Mesh,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 0:0) DrawTransparentObjects/RenderLoop.Draw,VolleyGlow
+27,DrawProcedural,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 1:0) BlitFinalToBackBuffer,
+28,ClearDepthStencil,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 1:1) DrawScreenSpaceUI/UI.RenderOverlays,
+29,Mesh,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 1:1) DrawScreenSpaceUI/UI.RenderOverlays/Canvas.RenderOverlays,
+30,Mesh,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 1:1) DrawScreenSpaceUI/UI.RenderOverlays/Canvas.RenderOverlays,
+31,Mesh,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 1:1) DrawScreenSpaceUI/UI.RenderOverlays/Canvas.RenderOverlays,
+32,Mesh,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 1:1) DrawScreenSpaceUI/UI.RenderOverlays/Canvas.RenderOverlays,
+33,Mesh,UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera/ExecuteRenderGraph/(RP 1:1) DrawScreenSpaceUI/UI.RenderOverlays/Canvas.RenderOverlays,

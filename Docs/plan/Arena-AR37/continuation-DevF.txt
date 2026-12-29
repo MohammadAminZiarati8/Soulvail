@@ -1,0 +1,20 @@
+variant DevF
+submittedUTC 2026-12-29T14:48:34.6905636Z
+createdUTC 2026-12-29T14:52:19.2259605Z
+apkBytes 332521344
+sha256 62AD1E229683133036E99833166115AA5BBF9FA87B5AC49DDABDF6AD269AFD81
+abi arm64-v8a
+libil2cppBytes 408261176
+debuggable True
+package: name='com.soulvail.dev' versionCode='1' versionName='0.1.0' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+sdkVersion:'25'
+targetSdkVersion:'36'
+native-code: 'arm64-v8a'
+player-connection-debug=1
+gfx-threading-mode=4
+wait-for-native-debugger=0
+wait-for-managed-debugger=0
+managed-debugger-fixed-port=0
+AR37 report 161.3015902s 3296151605B 2 warnings
+Verified using v2 scheme (APK Signature Scheme v2): true
+ZIP entry CRC check passed

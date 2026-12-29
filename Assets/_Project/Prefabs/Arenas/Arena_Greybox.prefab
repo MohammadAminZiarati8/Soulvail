@@ -117,6 +117,8 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Soulvail.Game::Soulvail.Game.Arena.ArenaView
   _id: arena.greybox
+  _dressing: {fileID: 4300000, guid: 5f430694af40160448055c4cc9011ad2, type: 2}
+  _dressingMaterial: {fileID: 2100000, guid: acd32b8856fdabc47a7b2b6ca1a0e5f1, type: 2}
   _playerStart: {fileID: 2538700165558393098}
   _entry: {fileID: 0}
   _halfSize: {x: 18, y: 18}

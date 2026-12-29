@@ -252,6 +252,7 @@ namespace Soulvail.Game.Presentation
         private RunPause _pause;
         private ContentCatalog _catalog;
         private SkillIconBook _icons;
+        internal ArenaHudAtlas Atlas { get; set; }
         private CharacterLookBook _looks;
 
         /// <summary>Android Back while the screen is up; created on first show (UI-03c rule 5).</summary>
@@ -930,6 +931,9 @@ namespace Soulvail.Game.Presentation
                 _card.Layout(px, _compact);
                 _card.ShowHint(_localizer);
             }
+            // Tiles and badges change with each preview and rank. Resolve them after binding.
+            if (Atlas)
+                Atlas.Apply(transform, packSolidFills: true);
         }
 
         private void PreviewPath(int index)

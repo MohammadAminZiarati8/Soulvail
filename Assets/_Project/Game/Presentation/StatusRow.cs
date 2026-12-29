@@ -114,6 +114,8 @@ namespace Soulvail.Game.Presentation
             DrawCell(index, entry);
         }
 
+        internal ArenaHudAtlas Atlas { get; set; }
+
         private void DrawCell(int index, in StatusEntry entry)
         {
             bool changed = _shownIds[index] != entry.Id;
@@ -179,7 +181,7 @@ namespace Soulvail.Game.Presentation
                 BuildPoisonDrop(icon);
             }
 
-            _iconImages[index].sprite = icon;
+            _iconImages[index].sprite = Atlas ? Atlas.For(icon) : icon;
             _iconImages[index].overrideSprite = poisoned ? _poisonDrop : null;
             _iconImages[index].color = poisoned ? PoisonTint : Color.white;
         }

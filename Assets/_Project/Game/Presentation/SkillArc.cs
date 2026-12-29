@@ -41,6 +41,7 @@ namespace Soulvail.Game.Presentation
         private ContentId _pounce;
         private bool _showRide;
 
+        internal ArenaHudAtlas Atlas { get; set; }
         public IReadOnlyList<SkillArcButton> Actives => _actives;
         public IReadOnlyList<SkillArcButton> Passives => _passives;
 
@@ -212,6 +213,8 @@ namespace Soulvail.Game.Presentation
             SkillArcButton button = _pool[_levels.Count];
             button.name = spec.Id.Value;
             button.Bind(spec.Id, _input, active, _icons.For(spec.Id), _icons.TintFor(spec.Id));
+            if (Atlas)
+                Atlas.Apply(button.transform);
             button.gameObject.SetActive(true);
             (active ? _actives : _passives).Add(button);
             _levels[spec.Id] = _localizer.Format(new LocKey("ui.tree.unlocks-at"), level);

@@ -1,0 +1,17 @@
+variant ReleaseB
+submittedUTC 2026-12-29T13:31:16.7157886Z
+createdUTC 2026-12-29T13:50:02.4499519Z
+apkBytes 113729478
+sha256 D12F8AB0F9BB69EB0493CE01B5389588016F80A697F734F27E5909DF2A3288F4
+abi arm64-v8a
+libil2cppBytes 101666584
+debuggable False
+package: name='com.soulvail.dev' versionCode='1' versionName='0.1.0' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+sdkVersion:'25'
+targetSdkVersion:'36'
+native-code: 'arm64-v8a'
+gfx-threading-mode=4
+wait-for-native-debugger=0
+AR37 report 1112.7558802s 1601828046B 2 warnings
+Verified using v2 scheme (APK Signature Scheme v2): true
+ZIP entry CRC check passed

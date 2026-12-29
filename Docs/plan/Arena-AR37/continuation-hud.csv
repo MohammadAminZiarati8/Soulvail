@@ -1,0 +1,5 @@
+run,path,all,noScreen,noCanvas,screen,world,trianglesAll,trianglesNoScreen,trianglesNoCanvas
+Overlay,ranger.marksman,143,118,70,25,48,88473,88219,88045
+Overlay,ranger.skirmisher,90,64,48,26,16,74745,74507,74455
+NativeMid,ranger.marksman,38,32,31,6,1,79565,79311,79137
+NativeMid,ranger.skirmisher,33,26,25,7,1,75437,75199,75147

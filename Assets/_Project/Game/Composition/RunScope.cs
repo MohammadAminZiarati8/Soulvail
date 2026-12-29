@@ -119,6 +119,7 @@ namespace Soulvail.Game.Composition
                  "the same, it just cannot say how the player is doing. The way out of a death is " +
                  "the run-end screen's as of M4-06, and that one is required.")]
         [SerializeField] private HudPresenter _hudPresenter;
+        [SerializeField] private ArenaHudAtlas _arenaHud;
         [SerializeField] private GateFlashView _gateFlash;
 
         [Tooltip("The run-end screen: the payout and one button back to the Menu, on its own canvas " +
@@ -336,7 +337,22 @@ namespace Soulvail.Game.Composition
         private RunTicker _ticker;
         private ProjectileViews _shots;
 
-        private void LateUpdate() => _shots?.DrawBatches(_camera);
+        [SerializeField] private Material[] _batchMaterials;
+        [SerializeField] private Shader _arenaAlpha;
+        [SerializeField] private Material _arenaRing;
+        private EnemyViews _arenaEnemies;
+        private ArenaBatches _arenaBatches;
+
+        private void LateUpdate()
+        {
+            _shots?.DrawBatches(_camera);
+            if (_arenaEnemies != null && _camera)
+            {
+                _arenaBatches ??= new ArenaBatches(gameObject.scene, _batchMaterials, _arenaAlpha, _arenaRing, _markGlyphPrefab);
+                _arenaEnemies.SortBars(_camera.transform.position);
+                _arenaBatches.Draw(_camera);
+            }
+        }
 
         private bool _suspended;
         private bool _skipResumeFrame;
@@ -372,6 +388,7 @@ namespace Soulvail.Game.Composition
             // Stop this run's player-loop callbacks before disposing any service that uses scene
             // objects. VContainer otherwise reaches the dispatcher after those services.
             Container?.Resolve<EntryPointDispatcher>().Dispose();
+            _arenaBatches?.Dispose();
             base.OnDestroy();
         }
 
@@ -815,6 +832,7 @@ namespace Soulvail.Game.Composition
             // argument whose absence fails loudly — a run scope built against a container with no
             // EnemyLookBook does not compose at all.
             builder.Register<EnemyViews>(Lifetime.Scoped)
+                .WithParameter("atlas", _arenaHud)
                 .WithParameter("prefab", _enemyPrefab)
                 .WithParameter("parent", _enemyParent)
                 .WithParameter("prewarm", PrewarmCount())
@@ -1293,6 +1311,20 @@ namespace Soulvail.Game.Composition
             {
                 _ticker = resolver.Resolve<RunTicker>();
                 _shots = resolver.Resolve<ProjectileViews>();
+                if (resolver.Resolve<RunLaunch>().IsArena && _batchMaterials?.Length > 0)
+                    _arenaEnemies = resolver.Resolve<EnemyViews>();
+                if (_arenaEnemies != null && _arenaHud && _hudPresenter)
+                {
+                    _arenaHud.Apply(_hudPresenter.GetComponentInParent<Canvas>().transform);
+                    if (_skillArc)
+                        _skillArc.Atlas = _arenaHud;
+                    if (_skillButton)
+                        _skillButton.ApplyAtlas(_arenaHud);
+                    if (_statusRow)
+                        _statusRow.Atlas = _arenaHud;
+                    if (_treeViewPresenter)
+                        _treeViewPresenter.Atlas = _arenaHud;
+                }
                 if (_pausePresenter != null && _hudPresenter != null)
                     _pausePresenter.BindStick(_hudPresenter.GetComponentInChildren<FloatingStick>(true));
                 if (_suspended)

@@ -52,6 +52,8 @@ namespace Soulvail.Game.Views;
 public sealed class EnemyViews : IDisposable
 {
     /// <summary>The shared body's pool — every archetype that names no body of its own.</summary>
+    private readonly Canvas _bars;
+    private readonly (Transform Bar, float Depth)[] _order;
     private readonly ViewPool<EnemyView> _sharedPool;
 
     /// <summary>
@@ -149,6 +151,7 @@ public sealed class EnemyViews : IDisposable
     /// <param name="prewarm">
     /// Per-prefab count for Campaign and isolated fixtures.
     /// </param>
+    /// <param name="atlas">Optional shared Arena sprites.</param>
     /// <param name="arenaCatalog">Arena runs size each prefab from the admitted roster and boss pair.</param>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="resolver"/>, <paramref name="prefab"/>, <paramref name="hub"/> or
@@ -163,7 +166,7 @@ public sealed class EnemyViews : IDisposable
         DomainEventHub hub,
         EnemyLookBook looks,
         int prewarm = 0,
-        ContentCatalog arenaCatalog = null)
+        ContentCatalog arenaCatalog = null, ArenaHudAtlas atlas = null)
     {
         if (hub is null)
         {
@@ -176,6 +179,13 @@ public sealed class EnemyViews : IDisposable
         // The pool makes the same three checks this constructor used to, and in the same way — a
         // destroyed prefab is a live reference that only compares equal to null through Unity's
         // operator, and a destroyed parent is normalised to the scene root.
+        if (arenaCatalog != null && atlas)
+        {
+            _bars = new GameObject("Enemy bars", typeof(RectTransform), typeof(Canvas)).GetComponent<Canvas>();
+            _bars.renderMode = RenderMode.WorldSpace;
+            _order = new (Transform, float)[ArenaRules.BodyLimit];
+            _bars.transform.SetParent(parent, false);
+        }
         var demand = arenaCatalog == null ? null : ArenaDemand(arenaCatalog, looks, prefab);
         ViewPool<EnemyView> Pool(EnemyView body)
         {
@@ -183,7 +193,13 @@ public sealed class EnemyViews : IDisposable
                 return new ViewPool<EnemyView>(resolver, body, parent, prewarm);
             demand.TryGetValue(body, out var layout);
             return new ViewPool<EnemyView>(resolver, body, parent, layout.Count,
-                layout.Elite ? view => view.HealthBar?.PrepareElite() : null);
+                view =>
+                {
+                    if (layout.Elite)
+                        view.HealthBar?.PrepareElite();
+                    if (_bars)
+                        view.HealthBar?.Share(_bars, atlas);
+                });
         }
 
         _sharedPool = Pool(prefab);
@@ -452,9 +468,36 @@ public sealed class EnemyViews : IDisposable
             pool.Dispose();
         }
 
+        if (_bars)
+            UnityEngine.Object.Destroy(_bars.gameObject);
         _pools.Clear();
         _byId.Clear();
         _idByColliderInstance.Clear();
+    }
+
+    // A shared world canvas uses sibling order instead of sorting one canvas per actor.
+    internal void SortBars(Vector3 eye)
+    {
+        if (!_bars)
+            return;
+        int count = 0;
+        foreach (var rental in _byId.Values)
+        {
+            EnemyHealthBar health = rental.View.HealthBar;
+            if (!health || !health.SharedBar || count == _order.Length)
+                continue;
+            float depth = (health.BarPosition - eye).sqrMagnitude;
+            int index = count++;
+            while (index > 0 && _order[index - 1].Depth < depth)
+            {
+                _order[index] = _order[index - 1];
+                index--;
+            }
+            _order[index] = (health.SharedBar, depth);
+        }
+        for (int i = 0; i < count; i++)
+            if (_order[i].Bar.GetSiblingIndex() != i)
+                _order[i].Bar.SetSiblingIndex(i);
     }
 
     private void OnSpawned(EnemySpawned evt)

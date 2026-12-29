@@ -185,6 +185,32 @@ namespace Soulvail.Game.Views
             }
         }
 
+        private Transform _anchor;
+        private ArenaHudAtlas _atlas;
+        private readonly Sprite[] _shownIcons = new Sprite[SlotCount];
+
+        internal Transform SharedBar => _anchor && IsShown ? _root.transform : null;
+        internal Vector3 BarPosition => _anchor.position;
+
+        // Keep the prefab anchor on its animated owner. Only the graphics join the run's canvas.
+        internal void Share(Canvas canvas, ArenaHudAtlas atlas)
+        {
+            if (!_root || !_root.TryGetComponent(out Canvas original))
+                return;
+            _anchor = _root.transform;
+            _atlas = atlas;
+            original.enabled = false;
+            var group = new GameObject("Bar", typeof(RectTransform), typeof(CanvasGroup)).GetComponent<CanvasGroup>();
+            group.transform.SetParent(canvas.transform, false);
+            group.alpha = 0f;
+            group.blocksRaycasts = false;
+            while (_anchor.childCount > 0)
+                _anchor.GetChild(0).SetParent(group.transform, false);
+            _root = group;
+            _atlas.Apply(group.transform);
+            group.gameObject.SetActive(false);
+        }
+
         internal void PrepareElite()
         {
             if (_root == null || _badge != null)
@@ -254,6 +280,10 @@ namespace Soulvail.Game.Views
             {
                 var icon = new GameObject("Status " + i, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
                 icon.transform.SetParent(_root.transform, false);
+                var rect = icon.rectTransform;
+                rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
+                rect.pivot = new Vector2(0.5f, 0f);
+                rect.sizeDelta = Vector2.one * (14f * _statusPx);
                 icon.color = Color.white;
                 icon.raycastTarget = false;
                 var mask = new GameObject("Sweep", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
@@ -371,16 +401,16 @@ namespace Soulvail.Game.Views
                 var statusId = _row.RuleAt(statusRank).Id;
                 Sprite sprite = _book != null ? _book.For(statusId) : null;
                 icon.color = statusId.Value == EnemyStatuses.MarkedKey ? Palette.Player : Color.white;
-                if (icon.sprite != sprite)
+                if (_shownIcons[i] != sprite)
                 {
-                    icon.sprite = sprite;
+                    _shownIcons[i] = sprite;
+                    icon.sprite = _atlas ? _atlas.For(sprite) : sprite;
                 }
 
                 RectTransform rect = icon.rectTransform;
-                rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
-                rect.pivot = new Vector2(0.5f, 0f);
-                rect.sizeDelta = Vector2.one * (14f * px);
-                rect.anchoredPosition = new Vector2((i - (shown - 1) * 0.5f) * 16f, 2f) * px;
+                Vector2 position = new Vector2((i - (shown - 1) * 0.5f) * 16f, 2f) * px;
+                if (rect.anchoredPosition != position)
+                    rect.anchoredPosition = position;
                 float fill = _row.FillAt(statusRank);
                 if (!Mathf.Approximately(_statusSweeps[i].fillAmount, fill))
                 {
@@ -636,6 +666,13 @@ namespace Soulvail.Game.Views
                 return;
             }
 
+            if (_anchor)
+            {
+                _root.transform.SetPositionAndRotation(_anchor.position, FacingCamera);
+                _root.transform.localScale = _anchor.lossyScale;
+                return;
+            }
+
             Quaternion body = transform.rotation;
 
             // Quaternion's == is an approximate dot-product compare, which is cheaper than the matrix
@@ -717,6 +754,8 @@ namespace Soulvail.Game.Views
             if (_badge != null && marked != EliteVisible)
                 _badge.gameObject.SetActive(marked);
             float alpha = Alpha();
+            if (_anchor && _root.gameObject.activeSelf != (alpha > 0f))
+                _root.gameObject.SetActive(alpha > 0f);
 
             if (!Mathf.Approximately(_root.alpha, alpha))
             {
@@ -808,7 +847,8 @@ namespace Soulvail.Game.Views
                 _ghost.rectTransform.offsetMax = -inset;
             }
 
-            _root.transform.localPosition = new Vector3(0f, _heightMetres, 0f);
+            Transform anchor = _anchor ? _anchor : _root.transform;
+            anchor.localPosition = new Vector3(0f, _heightMetres, 0f);
         }
 
         /// <summary>

@@ -969,6 +969,29 @@ MonoBehaviour:
   _skillButton: {fileID: 2052539125}
   _skillArc: {fileID: 2052539128}
   _statusRow: {fileID: 1961897854}
+  _arenaAlpha: {fileID: 4800000, guid: 46bc6d1e2426724429acdc2b7d9c0039, type: 3}
+  _arenaRing: {fileID: 2100000, guid: 473075f18ec527d4bb2ebdd8240b9908, type: 2}
+  _batchMaterials:
+  - {fileID: 2100000, guid: 296dd6f133d445541813a40e7d7b59b6, type: 2}
+  - {fileID: 2100000, guid: 35483db8611a94a43aac7fe237b67f29, type: 2}
+  - {fileID: 2100000, guid: 60aae573a0f99184eb585f524f5440b7, type: 2}
+  - {fileID: 2100000, guid: f10c987f88172324faa9d7259c2e7bff, type: 2}
+  - {fileID: 2100000, guid: c68f4be6ac70e2e49af42eaa6f7b452f, type: 2}
+  - {fileID: 2100000, guid: 35cc06e5e8be6694d974a5fd0a9e6444, type: 2}
+  - {fileID: 2100000, guid: ec044f88c72483d4aa616e4b7b0fee17, type: 2}
+  - {fileID: 2100000, guid: b7ed86fba83a9dc429d9d4b1bf41b3ee, type: 2}
+  - {fileID: 2100000, guid: 1ca87e7b4c12e5c4f845517a7430217a, type: 2}
+  - {fileID: 2100000, guid: 9d433ec44ff80654486cf6f45b6e8917, type: 2}
+  - {fileID: 2100000, guid: ee1c318b4f5273c4091f42d5be05a275, type: 2}
+  - {fileID: 2100000, guid: 5e5951d1b1097734c8252bad032fb2ea, type: 2}
+  - {fileID: 2100000, guid: b6cfd40a42a5b1641908768640b914a3, type: 2}
+  - {fileID: 2100000, guid: d8e196bb09c24fb43813bf01feb76c3e, type: 2}
+  - {fileID: 2100000, guid: 7eefbf5dbb9ac32498c5bc8c8041f867, type: 2}
+  - {fileID: 2100000, guid: 24600b3834e9d6f4ba32b17bcf2bf55f, type: 2}
+  - {fileID: 2100000, guid: 71434d4ebf70e624cb2a0b21d6c00406, type: 2}
+  - {fileID: 2100000, guid: 473075f18ec527d4bb2ebdd8240b9908, type: 2}
+  - {fileID: 2100000, guid: 8c98b626af6463147882735e2c1c412a, type: 2}
+  _arenaHud: {fileID: 11400000, guid: 595241e4e4359d845a578f3d90c0f2a5, type: 2}
   _hudPresenter: {fileID: 2052539126}
   _runEndPresenter: {fileID: 1819475267}
   _xpBar: {fileID: 2052539131}

@@ -1,0 +1,23 @@
+run,submittedUTC,startedUTC,mode,total,passed,failed,inconclusive,skipped,checked,filters
+Base,2026-12-29 10:11:52,2026-12-29 10:13:16Z,PlayMode,8,8,0,0,0,True,PressureBuild MeasureArena
+Overlay,2026-12-29 10:18:18,2026-12-29 10:19:22Z,PlayMode,2,2,0,0,0,True,Frost37 Frame37
+Low,2026-12-29 12:49:52,2026-12-29 12:50:23Z,PlayMode,8,6,2,0,0,True,PressureBuild MeasureArena
+Mid,2026-12-29 13:00:29,2026-12-29 13:05:45Z,PlayMode,8,8,0,0,0,True,PressureBuild MeasureArena
+High,2026-12-29 13:11:13,2026-12-29 13:12:05Z,PlayMode,8,8,0,0,0,True,PressureBuild MeasureArena
+Soak,2026-12-29 12:46:51,2026-12-29 12:47:10Z,PlayMode,1,1,0,0,0,True,Soak37
+ScreenLow,2026-12-29 13:17:43,2026-12-29 13:18:25Z,PlayMode,8,8,0,0,0,True,PressureBuild
+MidCrowd,2026-12-29 13:18:42,2026-12-29 13:19:38Z,PlayMode,8,8,0,0,0,True,PressureBuild
+NativeMid,2026-12-29 13:22:00,2026-12-29 13:22:44Z,PlayMode,2,2,0,0,0,True,Frame37 Frost37
+LowCrowd,2026-12-29 13:21:06,2026-12-29 13:21:47Z,PlayMode,8,8,0,0,0,True,PressureBuild
+PanelLow,2026-12-29 13:24:23,2026-12-29 13:25:06Z,PlayMode,1,1,0,0,0,True,PressureBuildTree
+PanelB,2026-12-29 13:26:47,2026-12-29 13:27:11Z,PlayMode,1,1,0,0,0,True,PressureBuildTree
+PanelC,2026-12-29 13:28:55,2026-12-29 13:29:19Z,PlayMode,1,1,0,0,0,True,PressureBuildTree
+Edit,2026-12-29 13:29:44,2026-12-29 13:30:52Z,EditMode,855,836,0,0,19,True,ArenaRenderingTests MobilePresentationTests AxeViewsTests EnemyStatusViewTests EnemyStatusRowTests EnemyHealthBarTests EnemyViewsTests FrogBodyTests GreyboxTests ArenaViewTests ArenaPoolTests ArenaFlowTests ProjectileViewsTests ShadeBurstViewTests ShadeViewsTests SkillButtonTests SkillArcTests StatusRowTests ShamanModelTests HudArtTests EnemyLookTests ImpactViewTests SlamImpactTests TelegraphRingsTests TelegraphRingTextureTests
+LiveLow,2026-12-29 13:29:35,2026-12-29 13:30:00Z,PlayMode,8,8,0,0,0,True,PressureBuild
+FinalLow,2026-12-29 13:32:40,2026-12-29 13:33:56Z,PlayMode,8,8,0,0,0,True,PressureBuild
+FinalMid,2026-12-29 13:36:22,2026-12-29 13:36:46Z,PlayMode,8,8,0,0,0,True,PressureBuild
+FinalHigh,2026-12-29 13:38:31,2026-12-29 13:38:59Z,PlayMode,8,8,0,0,0,True,PressureBuild
+Mirror,2026-12-29 13:40:59,2026-12-29 13:41:39Z,PlayMode,3,3,0,0,0,True,MeasureArena Shade37 Pack37
+Regression,2026-12-29 13:31:32,2026-12-29 13:32:01Z,PlayMode,180,179,1,0,0,True,FullCrowdUsesPreparedViews TwentyPublicRetries ArenaRoutingTests ArenaWarningTests SaveShelterTests PoolingLifecycleTests FrameOrderTests SunscarBrood MixedPool HoundAndHeroDisplaceWarningsThenUnloadAndRelaunch UnloadRequestedInsideRecovery SoloSequence PairVictory FirstJungleToRetry SunscarAndDifferentHeroes FullTreeResume RestAndDoubleBoss RetryFaults LateReply BothSlotsAndStorageFaults FailedLoadAndInterruptedPayment BackgroundReleasesDrag BackAndDefeatAfterThreeClears VerifiedRewardAndRecovery TestStartAndContinueCannotEarnArena JungleKillIsDurableBeforeQuitAndAfterStageSixDefeat ArenaCombatTests AxeMasterPauseTests BossOwnershipTests DervishCampaignTests BladedancerCampaignTests SoulBondCampaignTests PseudoLandscape LargeResult PublicLoop FreshBossFinish ObjectiveEdges PairInterruption PairPin RecordAndSupporterWithCampaign OfflineCycles MixedSkills
+PublicViews,2026-12-29 14:58:22,2026-12-29 14:58:59Z,PlayMode,12,12,0,0,0,True,FirstJungleToRetry SunscarAndDifferentHeroes RestAndDoubleBoss FreshBossFinish BothSlotsAndStorageFaults PseudoLandscape LargeResult BackAndDefeatAfterThreeClears BackgroundReleasesDrag
+CampaignReplay,2026-12-29 15:03:54,2026-12-29 15:04:12Z,PlayMode,2,2,0,0,0,True,EarnAndSpendAcrossEveryGate

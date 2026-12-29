@@ -56,7 +56,7 @@ public sealed class ShadeViewsTests
         Assert.AreEqual(1, skin.sharedMesh.subMeshCount);
         Assert.AreEqual(skin.bones.Length, skin.sharedMesh.bindposeCount);
         Assert.That(skin.bones, Has.None.Null);
-        Assert.That(skin.sharedMesh.GetIndexCount(0) / 3, Is.InRange(8000u, 9000u));
+        Assert.That(skin.sharedMesh.GetIndexCount(0) / 3, Is.InRange(1400u, 1600u));
         Assert.That(renderers.SelectMany(renderer => renderer.sharedMaterials), Is.All.SameAs(material));
         Assert.That(renderers.Select(renderer => renderer.name), Does.Contain("Bow"));
         Assert.That(renderers.Select(renderer => renderer.name), Does.Not.Contain("Ranger_Quiver"));

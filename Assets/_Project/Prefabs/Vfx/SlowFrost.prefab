@@ -4828,7 +4828,7 @@ ParticleSystemRenderer:
   m_VertexStreams: 00010304
   m_UseCustomTrailVertexStreams: 0
   m_TrailVertexStreams: 00010304
-  m_Mesh: {fileID: 4300000, guid: 3698dacb8d29265478ec5028cd84c882, type: 2}
+  m_Mesh: {fileID: 4300000, guid: e63fa99a2f43fbd4e9cf38b1c7326b13, type: 2}
   m_Mesh1: {fileID: 0}
   m_Mesh2: {fileID: 0}
   m_Mesh3: {fileID: 0}

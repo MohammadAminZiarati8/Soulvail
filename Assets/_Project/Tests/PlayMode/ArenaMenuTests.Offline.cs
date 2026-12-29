@@ -102,6 +102,8 @@ public sealed partial class ArenaMenuTests
             yield return null;
             if (views.Count != ArenaRules.BodyLimit || shots.Count != state.InFlightProjectiles)
                 Assert.Fail($"Frame {i}, bodies {views.Count}, shots {shots.Count}/{state.InFlightProjectiles}");
+            if (i == 50)
+                CheckCrowdRendering();
             peak = Math.Max(peak, shots.Count);
             if (i == 130)
                 run.MovementSkill();
@@ -117,6 +119,23 @@ public sealed partial class ArenaMenuTests
         Assert.Zero(views.Count);
         Assert.Zero(shots.Count);
         yield return ReturnHome();
+    }
+
+    private static void CheckCrowdRendering()
+    {
+        var skins = UnityEngine.Object.FindObjectsByType<SkinnedMeshRenderer>(FindObjectsSortMode.None)
+            .Where(r => r.enabled && r.forceRenderingOff && r.sharedMaterial.name == "M_Enemy").ToArray();
+        var batches = UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)
+            .Where(r => r.enabled && !r.forceRenderingOff && r.name == "Arena batch" &&
+                r.sharedMaterial.name == "M_Enemy").ToArray();
+        Assert.Greater(skins.Length, 1);
+        Assert.IsNotEmpty(batches);
+        Assert.AreEqual(skins.Sum(s => s.sharedMesh.GetIndexCount(0)),
+            batches.Sum(r => r.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0)));
+        var canvas = UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None)
+            .Single(c => c.name == "Enemy bars");
+        Assert.AreEqual(RenderMode.WorldSpace, canvas.renderMode);
+        Assert.GreaterOrEqual(canvas.transform.childCount, ArenaRules.BodyLimit);
     }
 
     [UnityTest, Timeout(600000)]

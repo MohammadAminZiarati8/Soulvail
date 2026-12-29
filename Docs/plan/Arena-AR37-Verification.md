@@ -1,8 +1,6 @@
 # AR37 · Prove device and rendering budgets
 
-**Engineering remains open.** The draw limits fail under supported load in the Editor. Low also exceeds the triangle limit. Hardware availability alone does not block engineering completion. The owner's separate physical certification gate stays open before production. Progress remains 27/30 and Phase 9 remains 1/2. Work stops at AR37.
-
-Measured from `bedecb0d` and this change, 28–29 December 2026 local time. [Implementation plan](Arena-Implementation.md#performance-envelope) · [AR36](Arena-AR36-Verification.md) · [Evidence directory](Arena-AR37/).
+**AR37 engineering complete · 29 December 2026.** The measured Editor rendering budgets pass across all three forced policies. Physical Android certification remains mandatory before production. See the [implementation status](Arena-Implementation.md#performance-envelope) and [device checklist](#outstanding-release-gate--physical-android-checklist).
 
 ## Decision and contract
 
@@ -13,6 +11,117 @@ Measured from `bedecb0d` and this change, 28–29 December 2026 local time. [Imp
 | High Android | 60 · 16.667 ms | <100 | <300,000 | Same as Mid |
 
 [GameDesign §11](../GameDesign.md) describes generic crowds. The specific Arena plan controls admission on **every** tier. Keep 18 combined active or reserved bodies including summons, 32 projectiles, full indicators and unchanged skill, damage, progression, reward and save rules. Require zero warmed simulation allocations and <1 ms Core Tick at 18 on Low hardware. Equality with a strict limit fails. Count draws separately from batches, SetPass and debugger events. A cap, a desktop GPU timing or an Editor run cannot certify Android FPS or the Low Tick limit.
+
+## Continuation from `eb5cd7be` · 29 December 2026
+
+### What changed
+
+- **HUD and bars.** Used the production Run scene, skill arc, status rows, boss and objective UI. Disabled only the diagnostic overlay that is absent in a non-development player. A Unity bake packs 83 source sprites, including the built-in control masks, with source pivots, borders and density. Rebuild through **Soulvail → Art → Rebuild Arena HUD atlas** after changing the art. Unknown art and tiled fills keep their own bindings. The 2048² page also contains one small solid fill. Sprite dimensions round to whole texels during packing. The shared world canvas carries the health, ghost, badge and status graphics of pooled actors. The animated anchors remain with each actor. Visible bars are ordered far to near. Fixed status slot sizes are assigned at construction and unchanged positions and icon bindings are left alone. Cooldowns, changing fills, text and camera motion still update. These changes apply to Arena.
+- **Effects.** Kept the previous opaque projectile instancing. The new path captures prepared views once, restores their previous visibility before collection and reuses dynamic output meshes. Opaque groups require the same whitelisted material, layer, tint and emission. Trails and lines use camera-baked geometry. The arrow, spit and volley trail materials write depth. The additive Shaman pulse stays on its original renderer. Straight-alpha spans combine compatible particle, mask and posed skin geometry. They carry per-vertex tints, gradient colours, front-face policy and warning mask UVs. Sort by order and descending camera distance, split at incompatible submissions and keep marks on their own order. Keep the span centred on its first sort key and expand the bounds for the whole union. Emitters and animators continue while their source draws are suppressed. Singletons, unreadable static inputs, oversized groups and unsupported geometry retain ordinary renderers. Only suppress originals after an output is ready. This introduces CPU skinning and mesh upload work. Recheck both the CPU cost and transparent overlap on each target GPU.
+- **Geometry.** Combined the seven matching Cloud Bell pieces once with Unity `CombineMeshes` using floor inverse × piece local-to-world. Kept all 18,484 triangles, per-vertex banner weights, original editable pieces, colliders and NavMesh. The wider bounds can submit 692 extra frieze triangles. The untextured Shade body went from 8,645 to 1,499 triangles. Blender 4.1 welded coincident positions within 0.00001 and applied triangulated collapse toward 1,500. Kept the strongest four interpolated weights per vertex, normalized them and retained bone indices, bind poses, bounds and separate animated bow. Slow Frost and Shade Burst use a radius 0.5 icosahedron (20 triangles per particle). No changes to particle counts or lifetimes, simultaneous statuses, summons, playable content or simulation.
+- **Rejected experiments.** A first dynamic submission experiment produced attractive counters while losing visible bodies. Inspection caught it despite green gameplay assertions. Rejected those results. Corrected double application of skin scale, emitter culling when a source is suppressed and built-in mask sampling before the final passes. Retained checks compare combined enemy indices, packed sprite geometry and authored Bell positions and colours.
+
+### How to reproduce the comparison
+
+Pinned Unity 6000.3.23f1 on the same Windows host. Base is the previous commit with the release HUD configuration. Low, Mid and High force the shipping presentation policy on the same Mobile URP asset. Desktop D3D12 at 1280×720 with the automatic camera and root overlays attached to that camera for headless graphics. The separate D3D11 Game view pass leaves overlays in their native screen space. No manual rendering in the sample loop. Read back the existing target for inspection. Keep Editor time, screenshot IO, JIT, profiler and concurrent Android build work out of device claims.
+
+Used the previous pressure driver and seed 4 route below. For each of the seven full trees, sustain 18 for 320 updates at 0.05 simulated seconds. Retain indices 2–319, including readback frames. Compare the same indices and use independent per-counter maxima. Record Rest and the projectile boundary separately. Reject shot 33, observe the next update, refill, hold simulation and sample the third render at 32. The injected shots share an origin and direction. The cap case verifies admission and simultaneous rendering, while ordinary skills provide moving trails. The W1–30 route includes native summons, W11 Hazard, solo bosses and the W20 pair. Warmed simulation allocation tests use Core boundaries, independent of allocations in these Editor probes.
+
+### Results
+
+[Render distributions](Arena-AR37/continuation-render.csv) · [Per-render samples](Arena-AR37/continuation-samples.csv) · [Pressure](Arena-AR37/continuation-pressure.csv) · [Waves](Arena-AR37/continuation-waves.csv) · [Seven builds](Arena-AR37/continuation-crowd.jpg) · [Encounters](Arena-AR37/continuation-waves.jpg)
+
+Max **draws / triangles**. Each camera crowd cell covers 318 samples. Screen Low uses the production overlay and its own Game view dimensions. Base is the previous implementation on Mid. FinalLow, FinalMid and FinalHigh supply the D3D12 crowd and LiveLow supplies the native column. The route columns use Low, Mid and High, before the final tree extension. The route does not sample the open tree. The support pulse exclusion followed the Low and Mid route runs. No support pulse appeared in their sampled route inventory. The later High route and final crowd runs cover the exclusion.
+
+| Path | Base | Low | Mid | High | Screen Low |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Marksman | 159 / 88,564 | 45 / 79,720 | 45 / 79,720 | 45 / 79,720 | 44 / 79,961 |
+| Skirmisher | 139 / 75,640 | 37 / 76,332 | 37 / 76,332 | 37 / 76,332 | 37 / 77,403 |
+| Echo Archer | 164 / 208,176 | 37 / 94,734 | 37 / 94,754 | 37 / 94,714 | 39 / 95,235 |
+| Packleader | 162 / 103,355 | 48 / 96,305 | 48 / 96,305 | 48 / 96,305 | 48 / 96,746 |
+| Axe Master | 155 / 89,817 | 44 / 82,469 | 44 / 82,469 | 44 / 82,469 | 36 / 82,950 |
+| Soul Bond | 141 / 87,993 | 47 / 91,484 | 48 / 91,548 | 48 / 91,548 | 47 / 91,965 |
+| Bladedancer | 108 / 89,164 | 44 / 89,856 | 44 / 89,856 | 44 / 89,856 | 44 / 90,097 |
+
+- On all three policies the held-cap sample with 18 bodies and 32 simultaneous projectiles gave 31 / 81,884. Native Low gave 34 / 83,737. The earlier post-admission poll with 31 remaining was 93 / 102,260 before and 30 / 81,514 after. Each camera policy set the intended 30 / 60 / 60 target with 0 / 1 / 1 enabled lights and zero sampled shadow casters.
+- All 3,316 combat samples per route matched the Base body and shot census. Peak draws went from 82 to 38, peak triangles from 51,358 to 52,062. Low W5 solo went from 46 / 33,088 to 14 / 33,780, W10 solo from 61 / 32,275 to 16 / 32,967, W11 Hazard from 55 / 42,159 to 22 / 42,851 and W20 pair from 82 / 42,255 to 31 / 42,947. W16 Elite retained the highest triangle count. All 30 waves matched objective, adds, warnings, kills and payout, including 310 due at W20 and 505 at W30.
+- All seven stress paths matched peak workload, cast sets and duration. Independent scene starts are not locked to identical simulation timestamps. Low and Mid had one extra live shot on Axe Master indices 296–301 compared with Base and High. Native Low had one fewer Echo shot at 291 and 305. The same variation occurred within a single tier across runs. Keep these samples. The deterministic check is the separate identical-fact replay, including the state, plan, RNG and reservation boundaries described below. No policy enters simulation.
+- The D3D12 draw recorder agreed with UnityStats throughout. In the interactive LiveLow pressure window 84 of 2,226 draw samples differed from the recorder. The recorded counter spans Editor frames. No draw or triangle budget is derived from averaging or subtracting diagnostic overhead.
+
+### HUD and CPU evidence
+
+[Native overlay deltas](Arena-AR37/continuation-hud.csv) · [Paused panels](Arena-AR37/continuation-panels.csv) · [Profiler markers](Arena-AR37/continuation-profiler.csv) · [Frame Debugger](Arena-AR37/continuation-debugger.csv)
+
+The earlier development-overlay M2 Echo peak was **165 draws / 208,688 triangles**. Repeating with only the release HUD brought that to **164 / 208,176**. The development diagnostic accounted for very little of the excess. For the separate native D3D11 test, freeze at pressure index 201, record the twelfth frame with everything visible, then temporarily disable the root screen canvases, then the world canvases, waiting twelve frames each. Restore before continuing. These diagnostic subtractions isolate actual HUD cost. The budget measurements always keep all gameplay UI.
+
+| Frozen view | Full draws before → after | Screen contribution | World contribution | Remaining scene |
+| --- | ---: | ---: | ---: | ---: |
+| Marksman | 143 → 38 | 25 → 6 | 48 → 1 | 70 → 31 |
+| Skirmisher | 90 → 33 | 26 → 7 | 16 → 1 | 48 → 25 |
+
+The visible HUD triangle differences stayed identical at 254 screen and 174 world for Marksman, 238 and 52 for Skirmisher. The native Skirmisher frame debugger at index 225 recorded 34 events including skinning dispatches, batched scene meshes and six screen-UI events. Event count differs from draw count. The HUD isolation and Profiler runs preceded the final paused panel additions to the sheet. The final native seven-build run includes them.
+
+A fresh seed-4 Ranger reached Rest with a full point bank. Hold each path preview, fully bought tree and skills panel across four native Low renders. The first atlas attempt cut choice from 53 to 43 and tree from 57 to 51. Packing otherwise white rank fills brought the tree to exactly 50, still a failure. Including the window chrome brought choice to **33**, tree to **41** and kept skills at **40**. Triangle counts remained 31,134, 31,147 and 30,611. The panel test buys ranks through the public buttons. Paused measurements cover these screens at Rest. They do not exhaust arbitrary combinations of paused combat, content and screen size.
+
+Native Mid Skirmisher raw CPU profile, frames 2–47 of the same capture window. Nearest-rank frame sums in milliseconds. Marker scopes nest. The machine was shared and compilation overlapped the new trace, so compare broad costs with care.
+
+| Main-thread marker | Before p50 / p95 | After p50 / p95 |
+| --- | ---: | ---: |
+| Canvas.BuildBatch | 0.040 / 0.071 | 0.032 / 0.042 |
+| PlayerUpdateCanvases | 0.414 / 0.633 | 0.430 / 0.847 |
+| WillRenderCanvases | 0.390 / 0.606 | 0.410 / 0.826 |
+| RunScope.LateUpdate | 0.042 / 0.061 | 2.212 / 2.634 |
+| CombineMeshes | absent | 1.002 / 1.250 |
+| MeshSkinning.Skin | absent | 0.195 / 0.240 |
+
+Canvas batching remains active on all 46 frames. Reduced submissions did not eliminate rebuilds or bring down total canvas time. Posed meshes cost additional CPU and dynamic uploads. The new draw budget has little room for extra submissions. Measure this tradeoff on Low before production, including the additive pulse, individual trail colours, contact overlap, particle gradients and the atlas footprint. The seven-build D3D12 diagnostic uses one render per update. In the interactive multithreaded Editor, the recorder occasionally reports zero then the sum of adjacent frames. Keep its raw readings separate from per-render UnityStats.
+
+### Real-time soak and ownership
+
+[Intervals](Arena-AR37/continuation-soak.csv) · [Memory and owners](Arena-AR37/continuation-memory.csv) · [Pool census](Arena-AR37/continuation-pools.csv). The isolated Mid D3D11 run used the same continuous callback and assistance as S3, from 12:47:14 UTC. Reached W95 at 1,800 s and W100 at 31 min 19.342 s. Across 103,498 intervals through the last callback, 100 clears and 277 casts, no observed divergence in the checked combat windows. Peak combat counters were 42 draws and 59,602 triangles. Two W12 Rest frames during specialization reached 52 and 57 draws. This run preceded the final support pulse exclusion. A separate pressure replay covers that effect.
+
+| Window in seconds | Intervals | Mean Editor FPS | p50 / p95 / p99 / max interval in ms | >50 ms |
+| --- | ---: | ---: | --- | ---: |
+| 60–360 | 17,514 | 58.384 | 16.667 / 22.194 / 42.798 / 144.990 | 100 |
+| 1500–1800 | 17,942 | 59.804 | 16.659 / 18.307 / 22.204 / 86.157 | 4 |
+| 0–1800 | 98,781 | 54.880 | 16.678 / 38.925 / 56.183 / 425.216 | 1,761 |
+
+The 205 observed writer busy periods had p50 / p95 / max of 49.75 / 87.60 / 797.89 ms, including scheduling and acknowledgement. They include time off the main thread. The average missed 60 on a shared desktop. Concurrent IL2CPP compilation and other Editor runs overlap the poor middle windows. Compiler priority was lowered during the run. The worst interval ended in W51 without an observed busy writer. Attribution needs a dedicated trace. The Editor GC generation counter changed from 195 to 232. These intervals include Editor and probe work. They establish neither a phone frame rate nor thermal behaviour.
+
+All 59 pools held the same creation counts (419 combined) from entry through W100 and returned to zero active at Finish. Between minute 5 and minute 30, mesh count stayed 962, particle systems 273, canvases 149, materials 157, transforms 10,393, writer and enemy listeners 5 and 3. Graphics allocations rose 0.61 MiB. Process private bytes grew 63.75 MiB from minute 10 to minute 30. External sampling began after minute 5 because in-process OS counters returned zero. Do not infer native leak freedom. Home had no Run scope, player owner, run input device, enemy listener or Arena slot, and the isolated wallet held 2,055 Shards.
+
+### Visual inspection and test ledger
+
+[Mirrored combat](Arena-AR37/continuation-landscape.jpg) · [Test executions](Arena-AR37/continuation-tests.csv) · [Fixtures](Arena-AR37/continuation-fixtures.csv)
+
+In Unity, mirrored the simulated 5% side cutout and 2.5% vertical insets at 1280×720. Froze the scene and let it render three frames per orientation. All nine pairs matched on draws and triangles. Inspected W5, W11, W20, Echo Archer and Packleader. Both boss tracks, warning edges, arrows, cyan Shades, pulse and summon silhouettes were visible. As before, bars and status icons overlap where several bodies share the same contact point. These tests use desktop input and simulated insets.
+
+The CLI used a separate NUnit XML per invocation, checking submission UTC, selected cases and counts. No owner Editor or MCP session was available. The unlocked original workspace and a local test copy used the pinned Editor. The copy redirected saves to a disposable directory. Raw traces, test-only instrumentation and APKs stay out of version control. The historical Life2, process restart, storage fault and compatibility results below still apply to unchanged code. They are separate from these executions.
+
+- Selected EditMode **855 total, 836 passed, 0 failed, 0 inconclusive, 19 skipped**. All skips were HudArt source comparisons requiring the absent external UI_v2 PNG directory. Includes 300 ArenaFlow cases, all seven PresentationCannotChangeArena full replays and all seven ContinuousBuild allocation checks with 250 measured clears. Warmed Core simulation met zero allocations. This excludes presentation, storage and Editor instrumentation. New coverage checks the Bell vertex and banner data, atlas pivot, density, border and fallback, and blend compatibility in the Run scene.
+- The initial Low diagnostic passed the full route but two Boot waits timed out under concurrent compilation (Marksman and Axe Master). Both passed with the same timeout in LowCrowd and FinalLow. A temporary native probe missed an EventSystems import. Fixed the probe and verified NativeMid. The seven path tests in each final pressure run use the original caps. The eighth case holds the paused panels. The first stage of each panel capture uses the untouched production binding. Separate, subsequent experiments reapply the atlas for comparison.
+- Regression PlayMode **180 total, 179 passed, 1 failed, 0 inconclusive, 0 skipped**. All seven full-crowd checks, 20 public retries and 12 paired victories passed. The failure was `Soulvail.Tests.PlayMode.BladedancerCampaignTests.EarnAndSpendAcrossEveryGate("mode.sunscar")` at 183.752 s against a 180 s timeout.
+- PublicViews PlayMode **12 total, 12 passed, 0 failed, 0 inconclusive, 0 skipped**. Includes both slots, storage faults, pause and focus loss during a drag, Retry and double bosses. Inspected left and right landscape captures of the pseudo-localized menu, pause, Save, Finish and results.
+
+- CampaignReplay PlayMode **2 total, 2 passed, 0 failed, 0 inconclusive, 0 skipped**. Fresh Editor after compilation. Jungle took 118.307 s and Sunscar 156.351 s with the same 180 s timeout. All 180 distinct regression cases passed across executions. The broad run itself had the timeout recorded above.
+
+Before running in the original workspace, copied the original profile and Arena files outside the project. The PlayMode shelter parked and restored them. After the last Editor exited, both files matched their original SHA-256 hashes, the other ten checked save and recovery paths remained absent and no shelter remained.
+
+### Android build verification
+
+Both variants built with the existing AndroidBuild.Build entry point on the pinned Editor using the isolated Android project, with task files matched to the workspace. The cache and Gradle work stayed local. Both APKs passed ZIP entry CRC checks, SDK badging and v2 signature verification. ARM64 only, IL2CPP, Vulkan then GLES3, min SDK 25, target 36, application ID `com.soulvail.dev`, version 0.1.0 code 1. Both reported the same two warnings about RuntimePipelineConfig and crash symbols as the first pass.
+
+| APK | Debuggable | Bytes on disk | BuildReport time |
+| --- | --- | ---: | ---: |
+| [Development](Arena-AR37/continuation-DevF.txt) | Yes | 332,521,344 | 161.30 s |
+| [Non-development](Arena-AR37/continuation-ReleaseB.txt) | No | 113,729,478 | 1,112.76 s |
+
+The final Development attempt reused compiled objects. Its warm build time excludes earlier retries. Its compressed entries sum to 219,636,166 bytes, with gaps between local ZIP entries of up to 43,877,983 bytes. No such gaps in ReleaseB. Do not treat the Development file-size difference as a runtime memory increase. Earlier attempts hit the unavailable proxy, a resource failure loading compiler metadata, a native linker failure under disk pressure and insufficient space copying symbols. Used the existing task-local Gradle cache and compressed generated intermediates in the temporary projects to recover. No package or project settings changes. No handset or emulator execution, production signing or distribution.
+
+
+## Historical evidence · first AR37 pass through `eb5cd7be`
+
+The following results, including the open rendering failures in the original scenario register, describe the earlier pass from `bedecb0d` on 28–29 December. The continuation above supersedes its rendering status. Preserve the controls, failed experiments and earlier lifecycle coverage for comparison. [AR36](Arena-AR36-Verification.md) · [Evidence directory](Arena-AR37/).
 
 ## Production changes
 

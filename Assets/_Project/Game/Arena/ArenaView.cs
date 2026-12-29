@@ -51,6 +51,26 @@ namespace Soulvail.Game.Arena
         /// </remarks>
         public const string CoverLayerName = "Cover";
 
+        [SerializeField] private Mesh _dressing;
+        [SerializeField] private Material _dressingMaterial;
+
+        private void Awake()
+        {
+            if (!_dressing || !_dressingMaterial)
+                return;
+            // The authored pieces stay independently inspectable. Their bake is in floor space
+            // and includes the banner weights consumed by the same Cloud Bell shader.
+            foreach (MeshRenderer piece in GetComponentsInChildren<MeshRenderer>(true))
+                if (piece.sharedMaterial == _dressingMaterial)
+                    piece.enabled = false;
+            var combined = new GameObject("Dressing");
+            combined.transform.SetParent(transform, false);
+            combined.AddComponent<MeshFilter>().sharedMesh = _dressing;
+            var renderer = combined.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = _dressingMaterial;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
         /// <summary>Fewest spawn points an arena may author (rule 2).</summary>
         public const int MinSpawnPoints = 3;
 

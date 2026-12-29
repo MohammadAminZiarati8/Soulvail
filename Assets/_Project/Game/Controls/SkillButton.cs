@@ -238,6 +238,15 @@ namespace Soulvail.Game.Controls
             Refresh();
         }
 
+        internal void ApplyAtlas(ArenaHudAtlas atlas)
+        {
+            _readySprite = atlas.For(_readySprite);
+            _pressedSprite = atlas.For(_pressedSprite);
+            _coolingSprite = atlas.For(_coolingSprite);
+            _swapIcon = atlas.For(_swapIcon);
+            _rollIcon = atlas.For(_rollIcon);
+        }
+
         /// <summary>One frame of the button: hidden on a class with no movement skill, drawn otherwise.</summary>
         /// <remarks>
         /// <para>

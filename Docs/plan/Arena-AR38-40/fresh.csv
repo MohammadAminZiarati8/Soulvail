@@ -1,0 +1,15 @@
+path,policy,starts,min,p50,p90,max,cap,timeout
+axe-master,still,12,4,4.0,4,4,0,0
+axe-master,orbit,12,1,1.0,1,1,0,12
+bladedancer,still,12,2,2.0,2,4,0,0
+bladedancer,orbit,12,6,7.0,9,16,1,12
+packleader,still,12,4,4.0,4,4,0,0
+packleader,orbit,12,1,1.0,1,1,0,12
+ranger.echo-archer,still,12,2,2.0,2,4,0,0
+ranger.echo-archer,orbit,12,1,1.0,1,1,0,12
+ranger.marksman,still,12,2,2.0,2,4,0,0
+ranger.marksman,orbit,12,1,1.0,1,1,0,12
+ranger.skirmisher,still,12,2,2.0,2,4,0,0
+ranger.skirmisher,orbit,12,1,1.0,1,1,0,12
+soul-bond,still,12,4,4.0,4,4,0,0
+soul-bond,orbit,12,1,1.0,1,1,0,12

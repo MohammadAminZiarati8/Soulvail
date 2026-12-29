@@ -97,6 +97,41 @@ public sealed partial class ArenaFlowTests
         Assert.AreEqual(StrikePhase.Hidden, _cue.Phase);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void FullVolleyRequiresAWalkableExit(bool closeLastExit)
+    {
+        Hazard();
+        var shots = Read<ProjectileSystem>("Projectiles");
+        Read<PlayerMotor>("Motor").Speed.Base = 2;
+        for (int i = 0; i < 11; i++)
+            Step();
+        // Thirty-two landings one second out. Only the negative X lane is free.
+        for (int i = 0; i < 32; i++)
+        {
+            var axis = (i % 3) switch { 0 => Vector3.UnitZ, 1 => -Vector3.UnitZ, _ => Vector3.UnitX };
+            var end = (i == 31 && closeLastExit ? -Vector3.UnitX : axis) * 1.8f;
+            shots.Fire(new Projectile(new ContentId("shot.test"), 1,
+                end + Vector3.UnitZ * 5, end, 5, .4f, 1, ShotSide.AtPlayer), State.Time);
+        }
+        Assert.AreEqual(32, shots.InFlightCount);
+        float hp = State.PlayerHp;
+        Step();
+        Assert.AreEqual(closeLastExit ? 0 : 1, _locks);
+        if (!closeLastExit)
+        {
+            Assert.IsFalse(_cue.Across);
+            for (int i = 0; i < 12; i++)
+            {
+                if (i >= 4)
+                    _world.PlayerPosition -= Vector3.UnitX * (.125f * 2);
+                Step();
+            }
+            Assert.AreEqual(1, _strikes);
+            Assert.AreEqual(hp, State.PlayerHp);
+        }
+    }
+
     [Test]
     public void AvoidOneLandingAndRejectFourBlockedExits()
     {

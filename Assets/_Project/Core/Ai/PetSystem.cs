@@ -144,6 +144,7 @@ public sealed class PetSystem
     }
 
     internal bool EnteringApex { get; private set; }
+    internal bool LandingAttackPending => EnteringApex || _pounce != null && _leapUntil > _now;
 
     internal bool CanBeginApex(ApexForm cast, float now) => _spawnAnnounced && CanUseBond && !_pets[0].Health.IsDead
         && now >= _bond.ApexUntil && float.IsFinite(now) && (cast.Rank < 3 || _maul == null);

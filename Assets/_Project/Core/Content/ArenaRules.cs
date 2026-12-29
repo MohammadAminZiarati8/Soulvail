@@ -5,6 +5,7 @@ namespace Soulvail.Core.Content;
 /// <summary>Fixed Arena build and encounter rules. The mode supplies the curve and floor.</summary>
 public sealed class ArenaRules
 {
+    public const float OpeningInterval = 2.5f;
     public const float OrdinaryRestSeconds = 2.5f;
     public const int PathOpensAtLevel = 11;
     public const int MaxLevel = 30;

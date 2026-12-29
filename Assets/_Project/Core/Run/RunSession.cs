@@ -1878,7 +1878,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         {
             if (arena.BeginRecovery())
                 RetireArenaWorld();
-            arena.Direct(snapshot);
+            arena.Direct(snapshot, State.Pets);
             if (arena.Stopped)
                 return;
             State.EnemiesLeft = arena.Remaining;

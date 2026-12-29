@@ -146,6 +146,8 @@ public sealed class ArenaSpawnsTests
             _world.AddPet().Position = _warnings[1];
             Step(1);
             Assert.AreEqual(1, _spawns.Relocations);
+            if (_plan.Wave > 1)
+                Step(1.5f);
             Step(1);
             Assert.AreEqual(1, _spawns.Released);
             _spawns.Cancel();
@@ -315,7 +317,9 @@ public sealed class ArenaSpawnsTests
         Step(10);
         _blocked.Clear();
         Step(.05f);
-        for (int i = 0; i < 64; i++)
+        // The flank becomes eligible at eight seconds, but its warning
+        // still owes the fourth body's full interval after the blockage.
+        for (int i = 0; i < 80; i++)
         {
             Assert.IsFalse(_warnings.ContainsKey(5));
             Step(.125f);
@@ -363,7 +367,7 @@ public sealed class ArenaSpawnsTests
     [Test]
     public void PlateauEliteSharesTheLastTwoPlacesWithSummonsAndClaims()
     {
-        var composer = new ArenaComposer(_catalog, new SeededRandom(5), _hub);
+        var composer = new ArenaComposer(_catalog, new SeededRandom(4), _hub);
         for (int wave = 1; wave <= 52; wave++)
             composer.TryNext(_plan);
         Assert.AreEqual(ArenaObjective.Elite, _plan.Objective);
@@ -415,13 +419,16 @@ public sealed class ArenaSpawnsTests
         Assert.AreEqual(6, _enemies.LivingCount() + _world.HostileClaims + _spawns.Pending);
     }
 
-    [TestCase(2, 8)]
+    [TestCase(2, 9)]
     [TestCase(3, 3)]
     public void GroupWaitsForMinimumThenSurvivorsOrSchedule(int remove, int eligible)
     {
-        var composer = new ArenaComposer(_catalog, _random, _hub);
-        for (int i = 0; i < 4; i++)
+        // W6 has five in the lead and the normal 350 ms issue cadence,
+        // so the survivor and scheduled deadlines are both observable.
+        var composer = new ArenaComposer(_catalog, new SeededRandom(12), _hub);
+        for (int i = 0; i < 6; i++)
             composer.TryNext(_plan);
+        Assert.AreEqual(9, _plan.Arrivals[5].Delay);
         _spawns.Begin(_plan, _world);
         for (int i = 0; i < 23; i++)
             Step(.125f);

@@ -132,7 +132,7 @@ internal sealed class ArenaFlow : IDisposable
     internal int Remaining { get; private set; }
     internal float BossHealth(int ordinal) => ordinal > 0 && ordinal <= Plan.BossCount && _enemies.Registry.TryGet(EnemyId(ordinal), out var agent) && agent.IsAlive ? agent.Health.Fraction : 0;
     internal float Recovered { get; private set; }
-    internal bool Horizon => Phase == ArenaRunPhase.Recovery && Plan.Wave == int.MaxValue;
+    internal bool Horizon => Phase == ArenaRunPhase.Recovery && Totals.Cleared == int.MaxValue;
     internal int EnemyId(int ordinal) => _spawns.EnemyId(ordinal);
 
     internal bool JournalDue => Phase == ArenaRunPhase.Combat && _score.JournalDue;
@@ -193,7 +193,7 @@ internal sealed class ArenaFlow : IDisposable
         if (Stopped)
             return;
         _score.Advance(world.Dt, false);
-        if (Phase == ArenaRunPhase.Rest)
+        if (Phase != ArenaRunPhase.Combat)
             return;
         _enemies.Pair?.Observe(world);
         _combatSeconds += world.Dt;
@@ -270,12 +270,16 @@ internal sealed class ArenaFlow : IDisposable
         return true;
     }
 
-    internal void Direct(WorldSnapshot world)
+    internal void Direct(WorldSnapshot world, PetSystem pets)
     {
         if (Stopped)
             return;
         if (Phase == ArenaRunPhase.Recovery)
         {
+            // The rest checkpoint can carry a Wild Swap, but an attack leap still
+            // belongs to the retired wave. Let it land without a victim first.
+            if (pets?.LandingAttackPending == true)
+                return;
             _score.Complete(_waveSeconds);
             bool boss = Plan.BossCount > 0;
             Recovered = 0;

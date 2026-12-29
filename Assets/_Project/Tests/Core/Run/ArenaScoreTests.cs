@@ -80,6 +80,46 @@ public sealed class ArenaScoreTests
         Assert.That(result.Elapsed, Is.EqualTo(cleared * 10));
     }
 
+    [TestCase(20)]
+    [TestCase(25)]
+    public void EveryOpeningAndExitKeepsItsOwnEarnedRates(int firstPair)
+    {
+        int[] clears = { 5, 6, 8, 9, 10 };
+        int[] bosses = { 25, 30, 35, 40, 45, 50 };
+        bool Pair(int w) => w >= firstPair && (w - firstPair) % 10 == 0;
+        var slot = Through(0);
+        long due = 0;
+        for (int w = 1; w <= 100; w++)
+        {
+            var opening = new ArenaScore(slot).Open(Build);
+            var attempt = new ArenaScore(opening);
+            attempt.Advance(3600, false);
+            attempt.Advance(3600, true);
+            Assert.AreEqual(due, attempt.End(true, false).Totals.BaseDue, $"death at {w}");
+            Assert.AreEqual(due, new ArenaScore(opening).End(false, true).Totals.BaseDue, $"finish at {w}");
+            var live = new ArenaScore(opening);
+            live.Advance(30, false);
+            Assert.True(live.Kill(w, 1));
+            int band = (w - 1) / 5;
+            if (w % 5 == 0)
+                due += bosses[Math.Min(5, band)];
+            if (Pair(w))
+            {
+                var journal = live.Journal().Value;
+                Assert.AreEqual(due, new ArenaScore(journal).End(true, false).Totals.BaseDue);
+                live = new ArenaScore(journal);
+                Assert.True(live.Kill(w, 2));
+                Assert.AreEqual(due, live.Totals.BaseDue);
+                Assert.True(live.Kill(w, 1));
+                due += bosses[Math.Min(5, band)];
+            }
+            slot = live.Clear(Plan(w + 1, Pair(w + 1)), Build, w % 5 == 0 ? 6 : 2.5f);
+            due += clears[Math.Min(4, band)];
+            Assert.AreEqual(due, new ArenaScore(slot).End(false, true).Totals.BaseDue, $"rest after {w}");
+            Assert.True(ArenaRewards.Valid(slot), $"restore after {w}");
+        }
+    }
+
     [Test]
     public void ExampleBSolo() => Assert.That(Through(20).Totals.BaseDue, Is.EqualTo(270));
 

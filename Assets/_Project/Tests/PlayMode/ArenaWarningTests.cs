@@ -246,7 +246,9 @@ public sealed class ArenaWarningTests
             Sense(.05f);
             spawns.Begin(plan, world);
             int seen = 0;
-            for (int i = 0; i < 300 && seen < plan.Count; i++)
+            // Allow the whole queue plus time for a displaced marker to re-warn.
+            int ticks = Mathf.CeilToInt(((plan.Count - 1) * ArenaRules.OpeningInterval + 6) / .05f);
+            for (int i = 0; i < ticks && seen < plan.Count; i++)
             {
                 Sense(.05f);
                 elapsed += world.Dt;

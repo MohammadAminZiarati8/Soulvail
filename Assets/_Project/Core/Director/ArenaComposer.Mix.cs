@@ -294,6 +294,7 @@ public sealed partial class ArenaComposer
         plan.Count = 0;
         plan.Cost = plan.ReservedThreat;
         var pressure = new Pressure();
+        bool hasGuard = false;
         int eliteCount = teaching ? 0 : formation ? (band == 1 ? 1 : 2) :
             band == 1 ? (wave >= 7 && !horde ? 1 : 0) : band == 2 ? 1 : 2;
         if (eliteCount > 0)
@@ -301,8 +302,10 @@ public sealed partial class ArenaComposer
         else
             Add(fallback || Draw(2) == 0 ? 3 : 0, false);
         Add(1, false);
+        // Keep the shield counterplay, without repeating a frontal lock in
+        // the same wave. Old accepted recipes still load through Legal.
         if (eliteCount == 2)
-            Add(fallback || horde || Draw(2) == 0 ? 8 : 3, true);
+            Add(!hasGuard && (fallback || horde || Draw(2) == 0) ? 8 : 3, true);
         if (!horde)
             Add(fallback ? 2 : 4 + Draw(2), false);
         if (!formation && eliteCount > 0)
@@ -328,7 +331,8 @@ public sealed partial class ArenaComposer
             for (int i = 0; i < (band == 1 ? 12 : _pool.Length); i++)
             {
                 var spec = _pool[i];
-                if (spec.ThreatCost > left || horde && spec.ThreatCost > 6 ||
+                if (hasGuard && spec.Behaviour == EnemyBehaviourKind.Bulwark ||
+                    spec.ThreatCost > left || horde && spec.ThreatCost > 6 ||
                     horde && left > 6 * (maxGroups * 8 - plan.Count - 1) + 4 + 3 && spec.ThreatCost < 6)
                     continue;
                 var next = pressure;
@@ -343,14 +347,15 @@ public sealed partial class ArenaComposer
         int groups = survival ? maxGroups : min;
         if (!survival && !fallback && min < maxGroups && plan.Count >= (min + 1) * 2)
             groups += Draw(Math.Min(maxGroups, plan.Count / 2) - min + 1);
-        int flanks = card == ArenaObjective.Ambush && band >= 2 ? 3 : 2;
+        int flanks = (card == ArenaObjective.Ambush && band >= 2) || (horde && wave > 30) ? 3 : 2;
+        int minimumGap = band == 1 ? 9 : 7;
         int delay = 0;
         int previous = 0;
         for (int i = 0; i < plan.Count; i++)
         {
             int group = 1 + i * groups / plan.Count;
             if (group != previous && previous != 0)
-                delay += survival ? 8 : fallback || horde ? 7 : 7 + Draw(4);
+                delay += survival ? 8 : minimumGap + (fallback || horde ? 0 : Draw(11 - minimumGap));
             previous = group;
             int turn = (group - 1) % flanks;
             var sector = (ArenaSector)((orientation + (orientation < 4 ? turn : -turn)) & 3);
@@ -381,6 +386,7 @@ public sealed partial class ArenaComposer
         void Add(int index, bool elite)
         {
             var spec = _pool[index];
+            hasGuard |= spec.Behaviour == EnemyBehaviourKind.Bulwark;
             pressure.Accept(spec, elite);
             int price = ArenaRules.Price(spec, elite);
             plan.Cost += price;

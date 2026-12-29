@@ -126,7 +126,7 @@ public sealed class ArenaMixTests
                     previous = plan.Objective;
                     int cost = 0, elites = 0, ranged = 0, area = 0, support = 0, cheap = 0, required = 0;
                     int flanks = 0;
-                    int marks = 0;
+                    int marks = 0, guards = 0;
                     if (save.Objective == ArenaObjective.Survival && (wave < 7 ||
                         save.Duration != (wave < 11 ? 25 : wave < 21 ? 30 : 35) ||
                         save.Arrivals.Last().Group != (wave < 16 ? 3 : 4)) ||
@@ -145,6 +145,8 @@ public sealed class ArenaMixTests
                         }
                         if (save.Objective == ArenaObjective.Survival && a.Delay != 8 * (a.Group - 1))
                             Assert.Fail($"Unexpected pulse {seed}/{wave}");
+                        if (a.Id.Value == "enemy.mossguard" && ++guards > 1)
+                            Assert.Fail($"Repeated shield {seed}/{wave}");
                         mixed.Add(a.Id);
                         jungle |= a.Id.Value is "enemy.frog" or "enemy.pitcher" or "enemy.bullfrog" or
                             "enemy.mossguard" or "enemy.shaman" or "enemy.panther" or "enemy.thorn_pitcher";
@@ -166,6 +168,9 @@ public sealed class ArenaMixTests
                             a.Price != (a.Elite ? (int)Math.Ceiling(spec.ThreatCost * 1.6) : spec.ThreatCost))
                             Assert.Fail($"Elite eligibility {seed}/{wave}");
                     }
+                    if (wave > 30 && plan.Objective == ArenaObjective.Horde &&
+                        save.Arrivals.Select(a => a.Sector).Distinct().Count() != 3)
+                        Assert.Fail($"Horde edges {seed}/{wave}");
                     if (wave >= 4 && (!jungle || !sunscar))
                         Assert.Fail($"Single roster {seed}/{wave}");
                     if (plan.Objective == ArenaObjective.Ambush && (flanks & (flanks - 1)) == 0)
@@ -207,14 +212,50 @@ public sealed class ArenaMixTests
         Assert.Greater(first[(int)ArenaObjective.Hazard], 0);
     }
 
+    [Test]
+    public void AcceptedTwoGuardRecipeKeepsItsEightSecondPulseAndCursor()
+    {
+        // 90254501, seed 95, W6. The new draw spends those fourteen points differently.
+        var catalog = ArenaDiskTests.Catalog();
+        using var hub = new DomainEventHub();
+        var random = new SeededRandom(95);
+        var composer = new ArenaComposer(catalog, random, hub);
+        var plan = new ArenaWavePlan();
+        for (int wave = 1; wave <= 5; wave++)
+            composer.TryNext(plan);
+        var boss = plan.Freeze();
+        for (int i = 0; i < 10; i++)
+            random.Spawn.NextInt(0, 8);
+        Assert.AreEqual(8868433325267175836UL, random.Capture().Spawn);
+        var rows = new[] { "mossguard", "scorpion", "beetle", "mossguard", "frog" }
+            .Select((name, i) =>
+            {
+                var spec = catalog.Enemy(new ContentId("enemy." + name));
+                return new ArenaArrival(i + 1, i < 3 ? 1 : 2, spec.Id, ArenaRole.Required,
+                    i < 3 ? ArenaSector.North : ArenaSector.East, i == 0, i < 3 ? 0 : 8,
+                    ArenaRules.Price(spec, i == 0), (int)spec.XpValue);
+            }).ToArray();
+        var bag = new[] { ArenaObjective.Normal, ArenaObjective.Horde, ArenaObjective.Ambush,
+            ArenaObjective.Survival, ArenaObjective.Hunt };
+        var accepted = new ArenaPlan(6, ArenaObjective.Elite, boss.FloorId, ArenaTerrain.Bare,
+            0, random.Capture(), rows, bag, new[] { boss.Signatures[1], 4776533083716232976UL },
+            boss.RecentBosses, 29);
+        composer.Restore(accepted, plan);
+        Assert.Zero(composer.Draws);
+        Assert.AreEqual(rows, plan.Freeze().Arrivals);
+        Assert.AreEqual(accepted.Random, random.Capture());
+        Assert.IsTrue(composer.TryNext(plan));
+        Assert.AreEqual(7, plan.Wave);
+    }
+
     [TestCase(0)]
     [TestCase(2)]
     public void PairBeforeFirstRefillKeepsLegacyRemainder(int remainder)
     {
-        // Seed 5 ends with Elite then Ambush, both available in all three
+        // Seed 6 ends with Horde then Normal, both available in all three
         // generations. An old W19 leaves zero or two unused cards at W20.
         using var hub = new DomainEventHub();
-        var composer = new ArenaComposer(ArenaDiskTests.Catalog(), new SeededRandom(5), hub);
+        var composer = new ArenaComposer(ArenaDiskTests.Catalog(), new SeededRandom(6), hub);
         var plan = new ArenaWavePlan();
         for (int wave = 1; wave <= 20; wave++)
             composer.TryNext(plan);

@@ -18,6 +18,10 @@ public sealed class ArenaSpawns : IDisposable
     private const float WalkClear = 2f;
     private const int Pads = 12;
 
+    // W1 introduces a group. The next three waves leave time to cross
+    // between individual warnings before the mixed roster takes over.
+    private float Interval => _wave is >= 2 and <= 4 ? ArenaRules.OpeningInterval : SpawnInterval;
+
     private struct Slot
     {
         public ArenaArrival Entry;
@@ -308,7 +312,7 @@ public sealed class ArenaSpawns : IDisposable
                     head++;
                 Released++;
                 available--;
-                _nextBody = _now + SpawnInterval;
+                _nextBody = _now + Interval;
             }
             else
                 _events.Publish(new ArenaWarning(i + 1, s.Position, (float)Math.Min(1, age / duration), s.Approach));
@@ -350,7 +354,7 @@ public sealed class ArenaSpawns : IDisposable
                 slot.Warned = _now;
                 Pending++;
                 _events.Publish(new ArenaWarning(i + 1, slot.Position, 0, slot.Approach));
-                _nextSignal = _now + SpawnInterval;
+                _nextSignal = _now + Interval;
             }
             break;
         }

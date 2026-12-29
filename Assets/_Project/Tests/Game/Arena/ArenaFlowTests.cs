@@ -1010,6 +1010,7 @@ public sealed partial class ArenaFlowTests
         var hostile = new Projectile(new ContentId("shot.test"), 1, Vector3.UnitX * 8,
             Vector3.Zero, 1f, .5f, 1, ShotSide.AtPlayer);
         int clears = 0;
+        const int frames = 2200; // 110 seconds including the slower W2–4 arrivals.
         void ActiveFrame()
         {
             if (!_run.IsRunning || _clears == 6)
@@ -1036,12 +1037,12 @@ public sealed partial class ArenaFlowTests
             clears = 0;
             if (pass == 0)
             {
-                for (int i = 0; i < 1400; i++)
+                for (int i = 0; i < frames; i++)
                     ActiveFrame();
                 Stop();
             }
             else
-                AllocationAssert.None(ActiveFrame, 1400);
+                AllocationAssert.None(ActiveFrame, frames);
             Assert.AreEqual(6, _clears);
             Assert.AreEqual((_clears, pass == 0 ? 1 : 0), (clears, _ends));
         }
@@ -1091,7 +1092,9 @@ public sealed partial class ArenaFlowTests
 
     private void BeforeBoss()
     {
-        for (int i = 0; i < 800 && _clears < 4; i++)
+        // Issuing 6, 8 and 9 bodies at 2.5 s already takes 50 s before
+        // warnings, the first wave and three rests. Allow 80 s at 20 Hz.
+        for (int i = 0; i < 1600 && _clears < 4; i++)
             ResolveFrame();
         Assert.AreEqual((4, 4, 20L, 5, ArenaObjective.Boss, 2.5f),
             (State.ArenaWave, _clears, State.ArenaTotals.BaseDue, State.ArenaPreviewWave,
@@ -1266,6 +1269,32 @@ public sealed partial class ArenaFlowTests
         Assert.AreEqual(after, (State.PlayerHp, State.Level, State.Xp, State.ArenaBossRecovery));
         Assert.AreEqual(start + .05f + 6.001f, State.ArenaTotals.Elapsed, .001f);
         Assert.IsTrue(State.IsPathChoiceOpen);
+    }
+
+    [Test]
+    public void LastKillDuringPounceCanResumeWithNoSwapOrExtraKill()
+    {
+        const int seed = 4;
+        Start(seed, opening: First(new ContentId("character.beastmaster"), seed));
+        Until(() => State.ArenaReleased == 5);
+        var pets = Read<PetSystem>("Pets");
+        Assert.IsTrue(_enemies.Mark(State.ArenaEnemyId(5), 4));
+        Assert.IsTrue(pets.TryPounce(new Pounce(1, 50, 1, 1, .35f), State.Time, _enemies, _combat));
+        ResolveFrame();
+        int elapsed = 0;
+        while (!_run.OpeningRecorder.NeedsCapture && elapsed++ < 10)
+            Step();
+        var rest = Accept();
+        Assert.AreEqual(ArenaPhase.Rest, rest.Phase);
+        Assert.AreEqual(ArenaRules.OrdinaryRestSeconds, rest.RestSeconds);
+        Assert.AreEqual((1, 5L, 5L), (rest.Totals.Cleared, rest.Totals.Kills, rest.Totals.BaseDue));
+        Assert.Zero(rest.Build.Carry.Single(row => row.Name == "swapLeap").Value);
+        Stop();
+        Start(seed, opening: rest);
+        var next = Admit();
+        Assert.AreEqual(2, next.Totals.Reached);
+        Assert.AreEqual(rest.Totals.Kills, next.Totals.Kills);
+        Assert.AreEqual(rest.Totals.BaseDue, next.Totals.BaseDue);
     }
 
     [Test]

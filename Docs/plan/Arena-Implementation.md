@@ -101,7 +101,7 @@ Use the shipped `EnemySpec.ThreatCost` as a starting currency. Frog and Sand Sco
 
 ### Boss compatibility
 
-**G3 feedback 5 · Roster approved on 30 December 2026.** The owner approved all ten non-final Campaign bosses for Arena, subject to the compatibility checks below. The Apex and Buried King remain exclusive to Campaign. Only Old Croaker and Duneclaw are currently enabled. New pairings and G3 sign-off remain pending.
+**G3 feedback 5 · Roster approved on 30 December 2026.** The owner approved all ten non-final Campaign bosses for Arena, subject to the compatibility checks below. The Apex and Buried King remain exclusive to Campaign. Only Old Croaker and Duneclaw are currently enabled. G3 sign-off remains pending.
 
 **G3 feedback 5.1 · Solo rotation approved on 30 December 2026, pending implementation.** Each row expands the pool for the rest of the run. Expose each boss's enabled flag, first eligible wave and selection weight in the Unity Inspector.
 
@@ -114,7 +114,7 @@ Use the shipped `EnemySpec.ThreatCost` as a starting currency. Frog and Sand Sco
 
 Draw randomly without replacement among eligible solo bosses, using the configured weights. Add newly eligible bosses to the current cycle without bringing back previous draws. Once every eligible boss has appeared, start a fresh random cycle. Exclude the last solo of the previous cycle from the first draw when another eligible boss is available. If only one solo is safe, repeat it and record the coverage gap. Preserve the cycle and the accepted encounter across Arena Resume.
 
-**G3 feedback 5.2 · Pair review on 31 December 2026.** The owner approved screening all 45 distinct pairs before selecting 10–15 for Unity. The [mechanics review](Arena-Boss-Pair-Review.md) proposes 12 fights covering all ten bosses, including the G2 reference and 11 new candidates. The shortlist awaits the owner's decision. Only Old Croaker + Duneclaw is enabled. New pair support, playtests and G3 sign-off are pending.
+**G3 feedback 5.2 · Pair shortlist approved on 31 December 2026.** The owner approved [12 of the 45 pairs](Arena-Boss-Pair-Review.md#what-to-test-first) for Unity testing. Recheck Old Croaker + Duneclaw, the only enabled pair. Add each of the 11 new candidates to the rotation once it passes its own compatibility checks. Keep the other 33 deferred. Implementation and Unity verification are pending.
 
 **G2 baseline.** The current build rotates the two verified solos, avoids members of the previous fight where possible and starts without HP growth on bosses. Tune time spent vulnerable and reduce escort pressure first. For a pair use 70% of each solo's HP, no bonus damage and both normal phase sequences. Require two solo options before production acceptance.
 

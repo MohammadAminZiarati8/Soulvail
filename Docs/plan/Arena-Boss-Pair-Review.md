@@ -1,6 +1,8 @@
 # Arena double bosses
 
-**31 December 2026 · G3 feedback 5.2 · Static review of main at `820a82e5`.** The [ten eligible bosses](Arena-Implementation.md#boss-compatibility) give 45 distinct pairs. Recommend testing **12 pairs** in Unity, covering all ten bosses. Only the [G2 reference](Arena-AR28-29-Verification.md) runs in Arena today. The other 11 selections are proposals. No new fights were run or enabled in this review.
+**31 December 2026 · G3 feedback 5.2 · Static review of main at `820a82e5`.** The [ten eligible bosses](Arena-Implementation.md#boss-compatibility) give 45 distinct pairs. The owner approved **rows 1–12 for Unity testing** and adding each new pair that passes its compatibility checks. The selection covers all ten bosses. Rows 13–45 remain deferred.
+
+Only the [G2 reference](Arena-AR28-29-Verification.md) runs in Arena today. The 11 new candidates still need implementation and individual Unity results. Keep each untested or failing pair out of the rotation.
 
 ## What to test first
 

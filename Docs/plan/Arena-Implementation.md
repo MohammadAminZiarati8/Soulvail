@@ -18,6 +18,8 @@ The current working copies of [Game Design sections 4.5–4.7](../GameDesign.md#
 
 **Product reviews.** Discuss these choices with the owner in Persian. Keep evidence and instructions in English. A review covers the stated player experience. Routine implementation and testing choices stay with engineering.
 
+**G3 planning handoff · 31 December 2026.** See [all six playtest decisions](Arena-G3-Decisions.md) for paired Croaker timing, the eight enemy modifiers, the replacement Arena growth tables, boss rotation and wave feedback. These are inputs to the next planning session. The existing tuning tables remain the comparison baseline. Implementation is on hold and G3 acceptance is pending.
+
 | Gate | Recommendation and evidence for the owner | Stops |
 |---|---|---|
 | G0 · Plan | Owner approved AR01 through AR03, accepted AR12 through AR15–16 and authorized opening replay in AR17. Later tasks require separate authorization. Replaying a wave permits another attempt after interruption. A mid-fight restore would require a different save contract. | Phase 3 implementation complete |

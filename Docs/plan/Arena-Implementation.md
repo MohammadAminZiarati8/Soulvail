@@ -76,6 +76,8 @@ An Arena wave is one scored objective. A group is one set of arrivals inside it.
 | Boss | Reserved | Every fifth. Kill the appointed boss. Support is optional pressure. Cancel it on victory. |
 | Double Boss | Reserved | Test from 20, at most every other boss wave. Two living, different, independently targetable bosses. Both must die in the same playthrough of the wave. |
 
+**G3 feedback 6 · Open observation, 31 December 2026.** The owner saw living enemies disappear after a kill and the wave advance. [ArenaFlow](../../Assets/_Project/Core/Run/ArenaFlow.cs) ends Hunt on the last marked kill, Survival at timeout and boss waves on the last appointed boss kill. [RunSession](../../Assets/_Project/Core/Run/RunSession.cs) then retires the remaining enemies. The reported wave type is unknown. A clear while a required enemy is still alive would violate [objective accounting](../../Assets/_Project/Core/Run/ArenaScore.cs).
+
 **Accounting.** Use logical wave, group and spawn ordinals bound to live agent IDs. Pending reinforcements, warned bodies and living required units all count. A corpse, a cancelled warning or a despawn cannot satisfy a kill. Track finite required splits explicitly. Repeatable summons never become blockers. For a lost required unit, repair a placement using the same ordinal, full warning and remaining entitlement. Validate against softlocks, repeated repairs and invulnerable targets.
 
 ### Pressure and placement
@@ -115,6 +117,10 @@ Use the shipped `EnemySpec.ThreatCost` as a starting currency. Frog and Sand Sco
 Draw randomly without replacement among eligible solo bosses, using the configured weights. Add newly eligible bosses to the current cycle without bringing back previous draws. Once every eligible boss has appeared, start a fresh random cycle. Exclude the last solo of the previous cycle from the first draw when another eligible boss is available. If only one solo is safe, repeat it and record the coverage gap. Preserve the cycle and the accepted encounter across Arena Resume.
 
 **G3 feedback 5.2 · Pair shortlist approved on 31 December 2026.** The owner approved [12 of the 45 pairs](Arena-Boss-Pair-Review.md#what-to-test-first) for Unity testing. Recheck Old Croaker + Duneclaw, the only enabled pair. Add each of the 11 new candidates to the rotation once it passes its own compatibility checks. Keep the other 33 deferred. Implementation and Unity verification are pending.
+
+**G3 feedback 5.3 · Pair rotation approved on 31 December 2026, pending implementation.** From wave 20, give each eligible boss wave a 40% chance of a pair. Always follow a pair with a solo boss. Expose each verified pair's enabled flag, first eligible wave and relative selection weight in the Unity Inspector. Draw from eligible pairs by weight without replacement until each has appeared. Swapping the two starting positions counts as the same pair.
+
+Prefer bosses absent from the previous boss fight whenever the remaining choices allow it, including the solo after a pair. Carry this preference across cycle boundaries. If every remaining pair shares a boss with the previous fight, allow the overlap to finish the cycle. Use a solo when no verified pair is eligible. Preserve the pair cycle and accepted draw across Arena Resume.
 
 **G2 baseline.** The current build rotates the two verified solos, avoids members of the previous fight where possible and starts without HP growth on bosses. Tune time spent vulnerable and reduce escort pressure first. For a pair use 70% of each solo's HP, no bonus damage and both normal phase sequences. Require two solo options before production acceptance.
 

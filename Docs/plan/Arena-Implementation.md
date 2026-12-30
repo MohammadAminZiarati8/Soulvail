@@ -117,6 +117,8 @@ At wave 15 allow one group costing ≤12 after the first recovery. From 20 cap s
 
 For pairs, reserve major attacks **before** their telegraph. Delay the second commitment until the first impact plus a tested 1.25 s recovery and a compatible escape path. Preserve real AI, phase thresholds and already visible timings. No simultaneous forced movements, overlapping arena denial or double invulnerable lockout. Test 66%/33% crossings, both death orders, same-tick deaths, one boss left, remaining summons and movement on cooldown. Review recordings at phone scale. Reject a pair if it needs two immediate dodges, a specific path, disposable healing or a blocked safe region. Require a reviewed playable pair in the shipped pool.
 
+**G3 feedback 4.3 · Deferred by the owner on 30 December 2026.** Revisit the idea of giving individual bosses new abilities in later waves to vary repeat encounters. A radial volley after Old Croaker’s final hop was one example. The moves, unlock waves and tuning remain undecided. Leave new boss abilities out of the current implementation.
+
 ## Progression and economy
 
 ### First balance sheet

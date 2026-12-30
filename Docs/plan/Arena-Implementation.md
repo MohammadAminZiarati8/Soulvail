@@ -32,7 +32,7 @@ The owner approved all recommendations from [the paired review](Arena-AR28-29-Ve
 
 - Jungle includes Frog, Pitcher, Bullfrog, Panther, Thorn Pitcher, Mossguard and Moss Shaman.
 - Sunscar includes Sand Scorpion, Bombardier Beetle, Jackal Slinger, Jackal Priest, Brood Scorpion, Hooktail Scorpion, Glassback Beetle, Sidewinder Viper, Crosswind Viper and Twinshot Bombardier.
-- Only Old Croaker and The Duneclaw enter solo rotation from wave 5. All other excluded bosses remain disabled. Ordinary Sunscar enemies and The Duneclaw may appear before the first Campaign visit to Sunscar. The Apex and Buried King stay Campaign-exclusive to protect the final reveals.
+- The G2 build uses only Old Croaker and The Duneclaw in solo rotation from wave 5. See the [expanded roster decision](#boss-compatibility) for the planned additions. Ordinary Sunscar enemies and The Duneclaw may appear before the first Campaign visit to Sunscar. The Apex and Buried King stay Campaign-exclusive to protect the final reveals.
 - Only Old Croaker + The Duneclaw may pair, with both spawn assignments. Draw 40% of eligible boss slots from wave 20, never consecutive pairs. Each keeps 70% solo HP and receives no additional damage multiplier. Keep 1.25 seconds from major impact to next major commitment while both live and retain the existing paired Croaker warning duration.
 - Keep two temporary Duneclaw slabs and three native Scorplings. No external support groups or additional Hazard during Double Boss. Apply one capped 15% heal after a successful boss wave and six seconds of rest.
 - Keep current hero and boss balance. Ranger's longer paired fight and the large differences in damage by kill order remain observations for a future balance review.
@@ -101,6 +101,8 @@ Use the shipped `EnemySpec.ThreatCost` as a starting currency. Frog and Sand Sco
 
 ### Boss compatibility
 
+**G3 feedback 5 · Roster approved on 30 December 2026.** The owner approved all ten non-final Campaign bosses for Arena. Add Mother Pitcher, Mossguard Warlord, Thornheart, Gravemaw, Shardback, Hierophant, Sundial Colossus and Carrion Matriarch to the two existing solo bosses once each passes the compatibility checks below. The Apex and Buried King remain exclusive to Campaign. Only Old Croaker and Duneclaw are currently enabled. The expanded rotation rules and new pairings remain separate decisions. G3 sign-off is still pending.
+
 Roll uniformly among approved entries for the band and layout. Avoid either member of the previous fight if a valid alternate exists. Prefer a fresh solo to an avoidable immediate repeat. If only one solo is safe, repeat it and record the coverage gap. Require two solo options before production acceptance. Start without HP growth on bosses. Tune time spent vulnerable and reduce escort pressure first. For a pair use 70% of each solo's HP, no bonus damage and both normal phase sequences.
 
 | Candidate | Eligibility recommendation | Specific evidence before enablement |
@@ -113,7 +115,7 @@ Roll uniformly among approved entries for the band and layout. Avoid either memb
 | Apex, Buried King | Campaign only, approved | Preserve final reveals. No prototype or automatic fallback into this pool. |
 | Croaker + Duneclaw | [Verified pair](Arena-AR28-29-Verification.md) from 20, approved | Both assignments, two slabs, three native Scorplings, no external support, extra Hazard or cover. Both kill orders passed with movement unavailable for all three heroes. All other combinations remain excluded. |
 
-At wave 15 allow one group costing ≤12 after the first recovery. From 20 cap solo support at 20, never during a beat. The approved rule draws 40% of eligible slots from wave 20. Seeds 4 and 5 give reversed assignments for review. After a pair, both solo candidates are repeats in this starter pool. Prefer the less recently used solo from before the pair. With only two approved solos a completely fresh pair is impossible. Allow one shared boss when drawing the pair, rotate the preceding solo and avoid consecutive pairs. Log this explicit exception to recency.
+At wave 15 allow one group costing ≤12 after the first recovery. From 20 cap solo support at 20, never during a beat. The approved rule draws 40% of eligible slots from wave 20. Seeds 4 and 5 give reversed assignments for review. After a pair, both solo candidates are repeats in this starter pool. Prefer the less recently used solo from before the pair. With only two solos enabled in the G2 build a completely fresh pair is impossible. Allow one shared boss when drawing the pair, rotate the preceding solo and avoid consecutive pairs. Log this explicit exception to recency.
 
 For pairs, reserve major attacks **before** their telegraph. Delay the second commitment until the first impact plus a tested 1.25 s recovery and a compatible escape path. Preserve real AI, phase thresholds and already visible timings. No simultaneous forced movements, overlapping arena denial or double invulnerable lockout. Test 66%/33% crossings, both death orders, same-tick deaths, one boss left, remaining summons and movement on cooldown. Review recordings at phone scale. Reject a pair if it needs two immediate dodges, a specific path, disposable healing or a blocked safe region. Require a reviewed playable pair in the shipped pool.
 

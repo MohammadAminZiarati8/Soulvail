@@ -269,6 +269,12 @@ public sealed class EnemyAgent
 
     public int OwnerId { get; internal set; }
     internal int ArenaOrdinal { get; set; }
+    internal ArenaEnemyRuntime Arena { get; set; }
+    public ArenaEnemyRuntime.Binding? ArenaBinding => Arena?.Current(this);
+
+    // Campaign keeps sampling contact at its original delivery point.
+    internal float? CommitContact(float multiplier = 1) =>
+        Arena?.Commit(this, Spec.ContactDamage * multiplier, ContactDamage.Value * multiplier, false);
     internal int FirstChildOrdinal { get; set; }
 
     internal HierophantBehaviour EscortOwner { get; set; }
@@ -305,6 +311,7 @@ public sealed class EnemyAgent
         XpShares = default;
         IsSummon = false;
         OwnerId = ArenaOrdinal = FirstChildOrdinal = 0;
+        Arena = null;
         EscortOwner = null;
         IsHidden = false;
         RevealedUntil = float.NegativeInfinity;

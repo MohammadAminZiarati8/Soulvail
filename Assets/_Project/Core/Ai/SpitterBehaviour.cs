@@ -446,7 +446,7 @@ public sealed class SpitterBehaviour : IEnemyBehaviour
             : LeadPoint(origin, _aimPoint, _aimVelocity, projectile.Speed, slinger.MaxLead);
         Vector3 across = Across(target - origin, _aimDirection);
         int count = projectile.Count;
-        float damage = _agent.ContactDamage.Value;
+        float damage = _agent.CommitContact() ?? _agent.ContactDamage.Value;
         float impactGap = _agent.Spec.Bombardier?.ImpactGap ?? 0f;
         float secondLobFlight = 0f;
 

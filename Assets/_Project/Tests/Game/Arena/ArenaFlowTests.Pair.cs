@@ -134,6 +134,12 @@ public sealed partial class ArenaFlowTests
         Assert.IsTrue(b.IsAlive);
         Assert.AreEqual(before, State.PlayerHp);
         Assert.AreEqual(1, State.ArenaBossFraction(3 - first));
+        Assert.True(_run.OpeningRecorder.Waiting);
+        var held = b.ArenaBinding.Value;
+        Assert.IsNull(held.Modifier);
+        Step();
+        Step();
+        Assert.AreEqual(held, b.ArenaBinding);
         var journal = Accept();
         Assert.AreEqual((261L, 19, 4, 1), (journal.Totals.BaseDue, journal.Totals.Cleared,
             journal.Totals.Bosses, journal.Totals.WaveBossCredits));

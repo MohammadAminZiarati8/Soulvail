@@ -74,6 +74,7 @@ public sealed class LungerBehaviour : IEnemyBehaviour
     private LaneSystem _lanes;
     private PetSystem _pets;
     private ChallengeTarget _attack;
+    private float? _committedDamage;
     private bool _petLane;
     private bool _bitPet;
     private EnemyRegistry _registry;
@@ -199,6 +200,7 @@ public sealed class LungerBehaviour : IEnemyBehaviour
         _pairTimer = 0f;
         _flankTimer = 0f;
         _attack = default;
+        _committedDamage = null;
         _petLane = false;
         _landed = false;
         _openedLane = false;
@@ -272,6 +274,7 @@ public sealed class LungerBehaviour : IEnemyBehaviour
         blackboard.StateTimer = 0f;
         _windupAt = _now;
         _attack = new ChallengeTarget(blackboard);
+        _committedDamage = _agent.CommitContact();
         _petLane = _attack.IsPet && blackboard.ChallengePetId == _attack.PetId;
         _laneOrigin = _agent.Position;
         _bitPet = false;
@@ -297,7 +300,7 @@ public sealed class LungerBehaviour : IEnemyBehaviour
             Lunge.Length,
             Lunge.HalfWidth,
             _agent.Spec.WindupTime,
-            _agent.ContactDamage.Value,
+            _committedDamage ?? _agent.ContactDamage.Value,
             _now, ownerId: _agent.Id) != 0;
     }
 
@@ -330,7 +333,7 @@ public sealed class LungerBehaviour : IEnemyBehaviour
         if (_petLane)
         {
             _landed = _attack.HitPetLane(_pets, _laneOrigin, _agent.Blackboard.LungeDirection,
-                Lunge.Length, Lunge.HalfWidth, _agent.ContactDamage.Value, _now, _agent.Id);
+                Lunge.Length, Lunge.HalfWidth, _committedDamage ?? _agent.ContactDamage.Value, _now, _agent.Id);
         }
         else if (Sidewinder is not null)
         {
@@ -359,7 +362,7 @@ public sealed class LungerBehaviour : IEnemyBehaviour
             && blackboard.DistanceToPlayer <= _agent.Spec.Reach)
         {
             _bitPet = true;
-            _pets?.ApplyDamage(_attack.PetId, _agent.ContactDamage.Value, _now, _agent.Id);
+            _pets?.ApplyDamage(_attack.PetId, _committedDamage ?? _agent.ContactDamage.Value, _now, _agent.Id);
         }
 
         float remaining = Lunge.Length - _dashed;

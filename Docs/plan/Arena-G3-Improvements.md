@@ -1,6 +1,6 @@
 # Arena G3 playtest improvements
 
-**31 December 2026 · plan committed at `c10d4a5e` on main · 12/72 complete · next G3-13, awaiting explicit instruction.** This checklist belongs to the [AR38–40 follow-up](Arena-Implementation.md#phase-10--balance). AR38–40 engineering acceptance stays open, G3 belongs to the owner and AR41–42 has not started.
+**31 December 2026 · plan committed at `c10d4a5e` on main · 13/72 complete · next G3-14, awaiting explicit instruction.** This checklist belongs to the [AR38–40 follow-up](Arena-Implementation.md#phase-10--balance). AR38–40 engineering acceptance stays open, G3 belongs to the owner and AR41–42 has not started.
 
 The [six decisions](Arena-G3-Decisions.md) govern changed mechanics and initial values. The [Arena plan](Arena-Implementation.md) governs unchanged behaviour. [Design notes](Arena-Design.md) explain the intended play experience. The [AR38–40 measurements](Arena-AR38-40-Verification.md) are the comparison baseline. Earlier tables, including G2, describe earlier builds wherever they differ. **Approved** means approved for initial testing. **Trial** means an engineering choice that can be tuned with evidence.
 
@@ -14,14 +14,14 @@ Follow numeric order on main, one requested task per session. The numbers after 
 |---|---|---:|---|
 | A · [Timing and wave feedback](#phase-a) | 01–04 | 4/4 | Paired jump and objective transitions are legible |
 | B · [Settings, replay and regular growth](#phase-b) | 05–11 | 7/7 | Legacy openings preserved, first pressure comparison |
-| C · [Modifier system and content](#phase-c) | 12–24 | 1/13 | Eight effects individually checked, measured together |
+| C · [Modifier system and content](#phase-c) | 12–24 | 2/13 | Eight effects individually checked, measured together |
 | D · [Boss systems](#phase-d) | 25–34 | 0/10 | Scaled reference solos, deterministic rotations, safe layouts |
 | E · [Solo admissions](#phase-e) | 35–43 | 0/9 | Eight individual decisions, ten intended solos, comparison before pairs |
 | F · [Pair safety and test support](#phase-f) | 44–54 | 0/11 | Shared safety checks and move-specific coverage ready |
 | G · [Individual pair decisions](#phase-g) | 55–66 | 0/12 | Reference rechecked, 11 candidates individually admitted or held |
 | H · [Integrated review](#phase-h) | 67–72 | 0/6 | Current technical evidence and owner playtest brief |
 
-**Counters to maintain** · 0/8 modifiers verified · 2 previously enabled solos, 0/8 additions verified · 1 previously enabled pair, 0/12 G3 dispositions · 0/144 potential positioning cases · 0/7 paths reviewed together. Record pass, reproducible rejection, or blocked separately. Next eligible ID is **G3-13**. Active configuration is the G2/AR38–40 candidate with [corrected paired Croaker timing](Arena-G3/01/Verification.md), [wave objectives and Hunt markers](Arena-G3/03/Verification.md), [objective success and survivor fades](Arena-G3/04/Verification.md), [regular HP and damage growth on fresh draws](Arena-G3/09/Verification.md) and [capped positive movement on fresh draws](Arena-G3/10/Verification.md). [Open risks](#coverage-and-holds) retain their existing gates. Maintain these fields and evidence links here. Reopen affected rows if later changes invalidate their evidence.
+**Counters to maintain** · 0/8 modifiers verified · 2 previously enabled solos, 0/8 additions verified · 1 previously enabled pair, 0/12 G3 dispositions · 0/144 potential positioning cases · 0/7 paths reviewed together. Record pass, reproducible rejection, or blocked separately. Next eligible ID is **G3-14**. Active configuration is the G2/AR38–40 candidate with [corrected paired Croaker timing](Arena-G3/01/Verification.md), [wave objectives and Hunt markers](Arena-G3/03/Verification.md), [objective success and survivor fades](Arena-G3/04/Verification.md), [regular HP and damage growth on fresh draws](Arena-G3/09/Verification.md) and [capped positive movement on fresh draws](Arena-G3/10/Verification.md). [Open risks](#coverage-and-holds) retain their existing gates. Maintain these fields and evidence links here. Reopen affected rows if later changes invalidate their evidence.
 
 ## Session contract
 
@@ -250,13 +250,15 @@ Trial limits use the whole plan as a conservative simultaneous bound. One direct
 
   **Pass · 31 December 2026** · [Assignment, replay and compatibility evidence](Arena-G3/12/Verification.md) on `f9fc273f` plus G3-12, Unity 6000.3.23f1. Final EditMode 296/296/0/0, zero skipped. Seeds 1, 7, 38 and 306 preserved recipes, XP and all five cursors. Seed 38 W26 restored ordinals 2, 11 and 19 with exact parameters under closed gates. Warning relocation and rest replay passed. Save hashes matched. All eight production gates remain off, 0/8 effects verified. No selected checks outstanding. Next G3-13 awaits separate instruction.
 
-- [ ] **G3-13 · Bind modifier state and genuine combat events** — Needs 12.
+- [x] **G3-13 · Bind modifier state and genuine combat events** — Needs 12.
 
   Add bounded per-ordinal state beside `EnemySystem` and bind through `EnemyAgent`, `ArenaSpawns`, `ArenaFlow.Resolve` and `RunSession.RetireArenaWorld`. Place hooks for accepted hit, pre-commit damage, timed update, real death and repair. Keep total health and source facts authoritative. No general effect engine or new kill counter.
 
   **Pass** Hero, pet, poison, piercing, execute and blocked hits take one defined route. One death per living ordinal. Losing a rental preserves state and remaining HP, stale IDs do nothing. Pause and cleanup create no ticks, orphan events, XP or kills. Warm loop allocates zero.
 
   **Check** E targeted `ArenaFlowTests.Objectives` repair/expiry, `ArenaScoreTests` and `EnemySystem` damage/ownership cases with `AllocationAssert.None`. Include Campaign hit parity because the resolver is shared.
+
+  **Pass · 31 December 2026** · [Runtime binding, repair and combat evidence](Arena-G3/13/Verification.md) on `631978f6` plus G3-13, Unity 6000.3.23f1. Final EditMode 262/262/0/0 and PlayMode 1/1/0/0, zero skipped. Seed 38 bound ordinals 2, 11 and 19. Seed 1 retained 37.8 HP, 6 grant points and all five cursors through three replacements. Death ownership, pause, cleanup, legacy replay and Campaign parity passed. Warm probes allocated zero. Save hashes matched. All eight gates remain off, 0/8 effects verified. Next G3-14 awaits separate instruction.
 
 - [ ] **G3-14 · Pool readable modifier cues** — Needs 03–04, 13.
 

@@ -318,6 +318,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             return;
         int count = State.Enemies.DrainDeaths(_deaths);
         State.Arena.Resolve(_deaths.AsSpan(0, count));
+        Array.Clear(_deaths, 0, count);
         State.EnemiesLeft = State.Arena.Remaining;
     }
 
@@ -1788,6 +1789,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         if (State.Arena != null)
         {
             State.Arena.Resolve(facts);
+            Array.Clear(_deaths, 0, died);
             State.EnemiesLeft = State.Arena.Remaining;
         }
         else

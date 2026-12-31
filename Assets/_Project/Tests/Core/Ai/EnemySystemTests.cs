@@ -124,6 +124,33 @@ public sealed class EnemySystemTests
     }
 
     [Test]
+    public void CampaignDamageAndDeathKeepNativeOwnershipAndRewards()
+    {
+        var victim = _system.Spawn(new ContentId(HuskId), Vector3.Zero);
+        Assert.IsNull(victim.ArenaBinding);
+        int id = victim.Id;
+        victim.Health.GrantShield(10, this);
+        Assert.Zero(_system.ApplyHeroDamage(id, 4, 0, _player).Applied);
+        Assert.AreEqual(2, _system.ApplyDamageFrom(id, 8, 0, _player, Vector3.One).ToHp);
+        victim.Health.SetExternalInvulnerable(true);
+        Assert.True(_system.ApplyGuardPiercingDamage(id, 4, 0, _player).Blocked);
+        Assert.True(_system.Execute(id, 0, _player).Killed);
+        Assert.False(_system.Execute(id, 0, _player).Killed);
+        var xp = victim.Spec.XpValue;
+        _system.Despawn(id);
+        var other = _system.Spawn(new ContentId(HuskId), Vector3.Zero);
+        Assert.AreSame(victim, other);
+        Assert.True(_system.ApplyDamageFrom(other.Id, 999, 0, _player, Vector3.One).Killed);
+        var deaths = new EnemyDeath[2];
+        Assert.AreEqual(2, _system.DrainDeaths(deaths));
+        Assert.AreEqual((id, DamageOwner.Friendly, 0), (deaths[0].Id, deaths[0].Source, deaths[0].Wave));
+        Assert.AreEqual((other.Id, DamageOwner.Pet), (deaths[1].Id, deaths[1].Source));
+        Assert.IsNull(deaths[1].Binding);
+        Assert.Zero(_system.DrainDeaths(deaths));
+        Assert.AreEqual((2, 2 * xp), (_system.DrainKills(), _system.DrainXp()));
+    }
+
+    [Test]
     public void Spawn_AppliesDepth()
     {
         _system.Depth = 10;

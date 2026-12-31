@@ -25,6 +25,7 @@ public sealed class ArenaSpawns : IDisposable
     private struct Slot
     {
         public ArenaArrival Entry;
+        public ContentId Body;
         public ArenaPlan.Modifier? Modifier;
         public ArenaApproach Approach;
         public float Radius;
@@ -56,6 +57,7 @@ public sealed class ArenaSpawns : IDisposable
     {
         _enemies = enemies ?? throw new ArgumentNullException(nameof(enemies));
         _events = events ?? throw new ArgumentNullException(nameof(events));
+        _enemies.PrepareArrivals();
     }
 
     public int Pending { get; private set; }
@@ -68,8 +70,10 @@ public sealed class ArenaSpawns : IDisposable
 
     internal int Count => _count;
 
-    internal void Repair(int ordinal)
+    internal void Repair(int ordinal, int lostId)
     {
+        if (lostId <= 0 || EnemyId(ordinal) != lostId || !_enemies.Arena.AwaitingRepair(ordinal))
+            return;
         ref Slot slot = ref _slots[ordinal - 1];
         if (slot.Entry.Role == ArenaRole.Boss)
         {
@@ -109,6 +113,7 @@ public sealed class ArenaSpawns : IDisposable
             _slots[_count] = new Slot
             {
                 Approach = ArenaApproach.Melee,
+                Body = child.Id,
                 Entry = new ArenaArrival(_count + 1, parent.Group, child.Id, ArenaRole.Required,
                     parent.Sector, false, 0, child.ThreatCost, (int)child.XpValue),
                 Parent = death.Id,
@@ -151,6 +156,7 @@ public sealed class ArenaSpawns : IDisposable
             throw new ObjectDisposedException(nameof(ArenaSpawns));
         if (plan == null || plan.Count == 0 || _enemies.Depth != 1 || _enemies.Registry.Capacity < plan.Cap)
             throw new ArgumentException("Expected an opening at base depth with sufficient capacity.");
+        _enemies.Arena.Begin(plan.Wave);
         Cancel();
         _wave = plan.Wave;
         _cap = plan.Cap;
@@ -175,6 +181,7 @@ public sealed class ArenaSpawns : IDisposable
             _slots[_count++] = new Slot
             {
                 Entry = entry,
+                Body = spec.Id,
                 Modifier = plan.ModifierAt(entry.Ordinal),
                 Approach = ArenaRules.Ranged(spec) ? ArenaApproach.Ranged : ArenaApproach.Melee,
                 Radius = spec.BodyRadius * 1.1f,
@@ -189,6 +196,9 @@ public sealed class ArenaSpawns : IDisposable
         _firstSignal = -1;
         Advance(world);
     }
+
+    private void Admit(in Slot slot) => _enemies.Arena.Admit(_wave, slot.Entry.Ordinal, slot.Body,
+        slot.Entry.Role, slot.Parent, slot.Entry.Elite, slot.Modifier);
 
     /// <summary>Held pause omits Tick. A zero-delta frame also freezes the exact reservation.</summary>
     public void Tick(WorldSnapshot world) => Tick(world, _now + world.Dt);
@@ -206,6 +216,7 @@ public sealed class ArenaSpawns : IDisposable
     {
         for (int i = 0; i < _count; i++)
             Withdraw(ref _slots[i]);
+        Array.Clear(_slots, 0, _count);
         Array.Clear(_cooldown, 0, _cooldown.Length);
         _count = Released = 0;
     }
@@ -304,6 +315,7 @@ public sealed class ArenaSpawns : IDisposable
             {
                 _cooldown[s.Marker] = _now + WarningSeconds;
                 Withdraw(ref s);
+                Admit(s);
                 if (boss)
                 {
                     var actor = _enemies.SpawnBoss(s.Entry.Id, s.Position, s.Entry.Ordinal, ref s.EnemyId);
@@ -395,6 +407,7 @@ public sealed class ArenaSpawns : IDisposable
                         continue;
                     }
                     Withdraw(ref slot);
+                    Admit(slot);
                     var actor = _enemies.SpawnBoss(slot.Entry.Id, slot.Position, i + 1, ref slot.EnemyId);
                     if (actor.Behaviour is BossBehaviour { Inner: DuneclawBehaviour sandBoss })
                         sandBoss.PlaceArenaSlabs(_left, _right, _events);

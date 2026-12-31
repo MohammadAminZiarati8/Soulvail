@@ -90,6 +90,7 @@ public sealed class EnemyRegistry
 
     private void Return(EnemyAgent agent)
     {
+        agent.Arena?.Release(agent);
         if (agent != _soloBody && agent != _sandBody)
             _free[_freeCount++] = agent;
     }

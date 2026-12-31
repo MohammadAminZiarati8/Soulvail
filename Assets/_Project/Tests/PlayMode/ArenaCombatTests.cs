@@ -733,6 +733,51 @@ public sealed class ArenaCombatTests
     }
 
     [UnityTest]
+    public IEnumerator ArenaRentalClockFollowsMenuSkillsTreeAndSuspension()
+    {
+        yield return Launch("ranger");
+        Time.captureDeltaTime = .025f;
+        var ui = new AxeMasterCampaignDriver();
+        var pause = ui.InScene<PausePresenter>();
+        var tree = ui.InScene<TreeViewPresenter>();
+        var skills = ui.InScene<SkillsPresenter>();
+        var enemies = ui.Read<RunState, EnemySystem>(State, "Enemies", true);
+        ui.Read<RunState, PlayerCombat>(State, "Combat", true).Weapon.FireRate.Base = 0;
+        yield return WaitFor(() => State.ArenaReleased > 0, "active ordinal");
+        Assert.True(enemies.Registry.TryGet(State.ArenaEnemyId(1), out var actor));
+        yield return null;
+        var before = actor.ArenaBinding.Value;
+        Assert.Positive(before.ActiveSeconds);
+        Assert.IsNull(before.Modifier);
+        pause.Open();
+        yield return null;
+        Assert.AreEqual(before, actor.ArenaBinding);
+        pause.OpenSkills();
+        yield return null;
+        Assert.True(skills.IsOpen);
+        Assert.AreEqual(before, actor.ArenaBinding);
+        skills.Close();
+        pause.Close();
+        tree.Open();
+        yield return null;
+        Assert.True(tree.IsOpen);
+        Assert.AreEqual(before, actor.ArenaBinding);
+        tree.Close();
+        var scene = LifetimeScope.Find<RunScope>();
+        scene.SendMessage("OnApplicationPause", true);
+        yield return null;
+        yield return null;
+        Assert.AreEqual(before, actor.ArenaBinding);
+        scene.SendMessage("OnApplicationPause", false);
+        for (int i = 0; i < 10 && actor.ArenaBinding.Value.ActiveSeconds == before.ActiveSeconds; i++)
+            yield return null;
+        Assert.AreEqual(.025, actor.ArenaBinding.Value.ActiveSeconds - before.ActiveSeconds, .00001);
+        yield return SceneManager.LoadSceneAsync(SceneLoader.Menu);
+        Assert.IsFalse(_session.IsRunning);
+        Assert.IsNull(actor.ArenaBinding);
+    }
+
+    [UnityTest]
     public IEnumerator HoundAndHeroDisplaceWarningsThenUnloadAndRelaunch()
     {
         yield return Launch("beastmaster");

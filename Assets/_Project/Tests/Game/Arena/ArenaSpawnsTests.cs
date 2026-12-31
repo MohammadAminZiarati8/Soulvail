@@ -169,6 +169,11 @@ public sealed class ArenaSpawnsTests
         {
             _spawns.Begin(_plan, _world);
             Assert.AreEqual(expected, _spawns.ModifierAt(1));
+            Assert.Zero(_enemies.Registry.AliveCount);
+            _spawns.Cancel();
+            Step(2);
+            Assert.Zero(_enemies.Registry.AliveCount);
+            _spawns.Begin(_plan, _world);
             Assert.IsNull(_spawns.ModifierAt(2));
             var old = _warnings[1];
             _world.AddPet().Position = old;
@@ -181,6 +186,11 @@ public sealed class ArenaSpawnsTests
             Step(1);
             Assert.True(_enemies.Registry.TryGet(_spawns.EnemyId(1), out var actor));
             Assert.AreEqual(_plan.Arrivals[0].Id, actor.Spec.Id);
+            Assert.AreEqual(expected, actor.ArenaBinding.Value.Modifier);
+            Assert.AreEqual((11, 1, actor.Id), (actor.ArenaBinding.Value.Wave, actor.ArenaBinding.Value.Ordinal,
+                actor.ArenaBinding.Value.Id));
+            Assert.Throws<InvalidOperationException>(() => _spawns.Begin(_plan, _world));
+            Assert.AreEqual(1, _enemies.Registry.AliveCount);
             Assert.AreEqual(expected, _spawns.ModifierAt(1));
             Assert.AreEqual(cursors, random.Capture());
             _spawns.Cancel();

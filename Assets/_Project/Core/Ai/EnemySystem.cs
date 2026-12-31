@@ -39,8 +39,10 @@ public readonly struct EnemyDeath
     public bool IsSummon { get; }
     public DamageOwner Source { get; }
     public int Ordinal { get; }
+    public ArenaEnemyRuntime.Binding? Binding { get; }
+    public int Wave { get; }
 
-    internal EnemyDeath(EnemyAgent victim, DamageOwner source)
+    internal EnemyDeath(EnemyAgent victim, DamageOwner source, int wave)
         : this(victim.Spec.Id, victim.Position, victim.Spec.Behaviour == EnemyBehaviourKind.Boss)
     {
         Id = victim.Id;
@@ -48,6 +50,8 @@ public readonly struct EnemyDeath
         IsSummon = victim.IsSummon;
         Source = source;
         Ordinal = victim.ArenaOrdinal;
+        Binding = victim.ArenaBinding;
+        Wave = wave;
     }
 
     /// <param name="specId">The archetype that died.</param>
@@ -238,7 +242,9 @@ public sealed class EnemySystem
         _walls = walls;
     }
     private double _friendlyDamage;
-    private float[] _remainingHp;
+    internal ArenaEnemyRuntime Arena { get; private set; }
+
+    internal void PrepareArrivals() => Arena ??= new ArenaEnemyRuntime();
 
     private BossBehaviour _solo;
 
@@ -248,7 +254,6 @@ public sealed class EnemySystem
 
     internal void PrepareArena(BossSpec solo, BossSpec duneclaw)
     {
-        _remainingHp = new float[Save.ArenaPlan.MaxArrivals];
         Registry.WarmArena(Enemy(new ContentId("enemy.frog")), Enemy(new ContentId("enemy.pitcher")),
             Registry.Capacity, _scaling);
         _pair = new ArenaBossPair(Registry);
@@ -277,7 +282,6 @@ public sealed class EnemySystem
         _soloDefeated = false;
         Pair = paired ? _pair : null;
         Pair?.Reset();
-        Array.Clear(_remainingHp, 0, _remainingHp.Length);
     }
 
     internal void BankArenaKill(int share)
@@ -286,7 +290,7 @@ public sealed class EnemySystem
         PendingKills++;
     }
 
-    internal bool AllowsKillEffect(int id) => _remainingHp == null ||
+    internal bool AllowsKillEffect(int id) => Arena == null ||
         Registry.TryGet(id, out var agent) && agent.ArenaOrdinal > 0 && !agent.IsSummon;
 
     internal double DrainFriendlyDamage()
@@ -572,6 +576,7 @@ public sealed class EnemySystem
         int ordinal = 0, int ownerId = 0, bool solo = false, int wave = 0, bool elite = false,
         Save.ArenaPlan.RegularRules? growth = null)
     {
+        bool bind = ordinal != 0 && Arena?.CheckRental(ordinal, spec.Id, ownerId, elite) == true;
         EnemyAgent agent = Registry.Spawn(spec, position, solo);
         agent.XpShares = xpShares;
         agent.PaysXp = !isSummon;
@@ -595,8 +600,8 @@ public sealed class EnemySystem
         }
         else
             _scaling.Apply(agent, _depth, usesAuthoredMaxHp);
-        if (ordinal > 0 && _remainingHp != null && _remainingHp[ordinal - 1] > 0)
-            agent.Health.Restore(_remainingHp[ordinal - 1], 0);
+        if (bind)
+            Arena.Bind(agent);
         if (hpBonus > 0f)
         {
             agent.Health.MaxHp.Add(new Modifier(ModifierKind.PercentMult, hpBonus, escortOwner));
@@ -832,11 +837,6 @@ public sealed class EnemySystem
     {
         if (Registry.TryGet(id, out EnemyAgent agent))
         {
-            // Refresh a wounded appointment after support healing. Zero means
-            // full health, so a healthy rental never carries a previous maximum.
-            if (_remainingHp != null && agent.ArenaOrdinal > 0 && agent.IsAlive)
-                _remainingHp[agent.ArenaOrdinal - 1] = agent.Health.Current < agent.Health.MaxHp.Value
-                    ? agent.Health.Current : 0;
             if (agent.Behaviour is BossBehaviour { Inner: HierophantBehaviour hierophant })
                 hierophant.SuspendWard(hierophant.LastTickTime, _events);
             if (agent.Behaviour is BossBehaviour { Inner: MatriarchBehaviour matriarch })
@@ -1214,6 +1214,7 @@ public sealed class EnemySystem
         }
 
         float hpBefore = agent.Health.Current;
+        float grantedBefore = agent.Arena != null && !execute ? agent.Health.GrantedShield : 0;
         DamageResult result;
         if (execute)
         {
@@ -1240,6 +1241,15 @@ public sealed class EnemySystem
                 : agent.Health.ApplyDamage(scaledAmount, now, ignoreGuard);
         }
 
+        // Granted absorption is absent from DamageResult. Execute clears grants without spending them.
+        if (!result.Blocked && agent.ArenaBinding is { } binding)
+        {
+            float absorbed = execute ? 0 : Math.Max(0, grantedBefore - agent.Health.GrantedShield);
+            if (absorbed > 0 || result.Applied > 0)
+                Arena.AcceptedHit?.Invoke(new ArenaEnemyRuntime.Hit(binding, source, now, amount, execute,
+                    pierceGuard, agent.Health.MaxHp.Value, hpBefore, agent.Health.Current, absorbed, result));
+        }
+
         // Spelled as "nothing arrived" rather than as a comparison against None, so a future
         // DamageResult field cannot quietly change what counts as silence. The same spelling, for
         // the same reason, as PlayerCombat.ApplyDamage.
@@ -1250,13 +1260,8 @@ public sealed class EnemySystem
 
         // Health has resolved guard, mitigation and overkill. Never derive score
         // from the damage display or from an attack's requested amount.
-        if (_remainingHp != null && result.ToHp > 0)
-        {
-            if (source is DamageOwner.Friendly or DamageOwner.Pet)
-                _friendlyDamage += Math.Min(hpBefore, result.ToHp);
-            if (agent.ArenaOrdinal > 0)
-                _remainingHp[agent.ArenaOrdinal - 1] = agent.Health.Current;
-        }
+        if (Arena != null && result.ToHp > 0 && source is DamageOwner.Friendly or DamageOwner.Pet)
+            _friendlyDamage += Math.Min(hpBefore, result.ToHp);
 
         if (result.Blocked && heroPosition is Vector3 landing && agent.Behaviour is ChaserBehaviour { IsShining: true } chaser)
         {
@@ -1309,7 +1314,7 @@ public sealed class EnemySystem
             // Stage modes credit deaths regardless of source. Summons give no XP.
             // Campaign bosses bank a grant to be priced by progression.
             // ArenaFlow banks both counters only after matching the death to a live appointment.
-            if (_remainingHp == null && agent.PaysXp)
+            if (Arena == null && agent.PaysXp)
             {
                 if (agent.XpShares.Count != 0)
                 {
@@ -1325,7 +1330,7 @@ public sealed class EnemySystem
                 }
             }
 
-            if (_remainingHp == null)
+            if (Arena == null)
                 PendingKills++;
 
             // The third thing banked on that line, and the first that is not a number (M5-04b rule
@@ -1825,6 +1830,9 @@ public sealed class EnemySystem
         // monotonic Arena IDs and release each physical rental without a death.
         while (Registry.AliveCount > 0)
             Despawn(Registry.Alive[Registry.AliveCount - 1].Id);
+        Arena?.Retire();
+        _friendlyDamage = 0;
+        ResetDeaths();
         Tornadoes.Clear();
         _deferredCount = 0;
     }
@@ -1868,6 +1876,7 @@ public sealed class EnemySystem
         }
 
         Registry.Clear();
+        Arena?.Retire();
         _friendlyDamage = 0;
 
         // The queue goes with the bodies. An id queued by a boss's last beat and drained after the
@@ -1891,7 +1900,7 @@ public sealed class EnemySystem
         // slightly more than the two above: an undrained death carries a *position*, and a position
         // belonging to an arena that has been torn down would stand a Wight up in the next one at
         // coordinates that no longer mean anything — the decoy's problem in M5-03 rule 9 exactly.
-        _deathCount = 0;
+        ResetDeaths();
 
         // The census's own reading of the world goes with it. A player position left behind would
         // make the next arena's first frame of perception measure against where the last run stood
@@ -2008,10 +2017,15 @@ public sealed class EnemySystem
         }
 
         new ReadOnlySpan<EnemyDeath>(_deaths, 0, count).CopyTo(destination);
-
-        _deathCount = 0;
-
+        ResetDeaths();
         return count;
+    }
+
+    private void ResetDeaths()
+    {
+        if (Arena != null && _deathCount > 0)
+            Array.Clear(_deaths, 0, _deathCount);
+        _deathCount = 0;
     }
 
     /// <summary>How many registered agents are breathing.</summary>
@@ -2116,9 +2130,10 @@ public sealed class EnemySystem
             _deathCount--;
         }
 
-        _deaths[_deathCount] = new EnemyDeath(agent, source);
-
-        _deathCount++;
+        var death = new EnemyDeath(agent, source, Arena?.Wave ?? 0);
+        _deaths[_deathCount++] = death;
+        if (death.Wave > 0)
+            Arena.Death(agent, death);
     }
 
     /// <summary>
@@ -2206,7 +2221,7 @@ public sealed class EnemySystem
 
             // A death reported between frames can already be due on this tick.
             // Wait for Arena's drain to assign the finite child ordinals first.
-            if (_remainingHp != null && mother.ArenaOrdinal > 0 && mother.FirstChildOrdinal == 0)
+            if (Arena != null && mother.ArenaOrdinal > 0 && mother.FirstChildOrdinal == 0)
                 continue;
             BroodSpec brood = mother.Spec.Brood;
             Vector3 center = mother.Position;
@@ -2217,7 +2232,7 @@ public sealed class EnemySystem
 
             // Mixed Arena reserves finite ordinals in the drain. Release them through
             // the same safe, fully warned placement queue as their parent.
-            if (_remainingHp != null && mother.FirstChildOrdinal != 0 && _warnBrood)
+            if (Arena != null && mother.FirstChildOrdinal != 0 && _warnBrood)
             {
                 mother.BroodBurstAt = float.PositiveInfinity;
                 continue;
@@ -2227,6 +2242,9 @@ public sealed class EnemySystem
             {
                 float angle = facing + child * step;
                 Vector3 offset = new Vector3(MathF.Sin(angle), 0f, MathF.Cos(angle)) * brood.DropRadius;
+                if (!mother.IsSummon && mother.FirstChildOrdinal != 0)
+                    Arena.Admit(Arena.Wave, mother.FirstChildOrdinal + child, brood.Child, Save.ArenaRole.Required,
+                        mother.Id, false, null);
                 EnemyAgent agent = mother.IsSummon
                     ? Spawn(Enemy(brood.Child), center + offset, true, ownerId: mother.OwnerId != 0 ? mother.OwnerId : mother.Id)
                     : Spawn(Enemy(brood.Child), center + offset, false,

@@ -368,7 +368,9 @@ public sealed partial class ArenaFlowTests
         _combat.ApplyDamage(20, State.Time);
         float hp = State.PlayerHp;
         int first = State.ArenaEnemyId(1);
-        typeof(EnemySystem).GetMethod("SelfDamage", Internal).Invoke(_enemies, new object[] { first, 99f, State.Time, _combat });
+        // A lost living rental can be replaced. A genuine self-kill cannot (covered on a Hunt escort).
+        typeof(EnemySystem).GetMethod("SelfDamage", Internal).Invoke(_enemies, new object[] { first, 9f, State.Time, _combat });
+        _enemies.Despawn(first);
         var extra = _enemies.Spawn(new ContentId("enemy.frog"), Vector3.UnitZ * 10);
         Kill(extra.Id);
         Step();
@@ -377,9 +379,10 @@ public sealed partial class ArenaFlowTests
         Until(() => State.ArenaEnemyId(1) != 0);
         int fresh = State.ArenaEnemyId(1);
         Assert.Greater(fresh, first);
+        Assert.AreEqual(27, Member(1).Health.Current);
         _enemies.Poison(fresh, 1000, 1);
         Until(() => State.ArenaTotals.Kills == 1);
-        Assert.AreEqual((17f, hp + 4, 72d), (State.Xp, State.PlayerHp, State.ArenaTotals.Damage));
+        Assert.AreEqual((17f, hp + 4, 63d), (State.Xp, State.PlayerHp, State.ArenaTotals.Damage));
         Kill(State.ArenaEnemyId(2));
         _run.End();
         Assert.AreEqual((17f, hp + 4, 1L, 0), (State.Xp, State.PlayerHp, State.ArenaTotals.Kills, _clears));
@@ -649,6 +652,8 @@ public sealed partial class ArenaFlowTests
         {
             Assert.IsTrue(_enemies.Registry.TryGet(State.ArenaEnemyId(i), out var child));
             Assert.AreEqual(mother, child.OwnerId);
+            Assert.AreEqual(i, child.ArenaBinding.Value.Ordinal);
+            Assert.IsNull(child.ArenaBinding.Value.Modifier);
             Kill(child.Id);
             Step();
             Assert.AreEqual(8 - i, State.EnemiesLeft);
@@ -1966,6 +1971,15 @@ public sealed partial class ArenaFlowTests
     [Test]
     public void MixedCombatThroughPlateauWithoutGarbage()
     {
+        // A narrow filter can leave later bosses, families and objectives cold on Mono.
+        // Exercise the same lifecycle once, then measure a fresh run with fresh pools.
+        MixedAttempt(false);
+        Stop();
+        MixedAttempt(true);
+    }
+
+    private void MixedAttempt(bool measure)
+    {
         Start(seed: 0);
         int splits = 0, promotions = 0;
         _hub.Subscribe<EnemySpawned>(e =>
@@ -1986,7 +2000,11 @@ public sealed partial class ArenaFlowTests
             Step();
         }
         Until(() => State.ArenaReleased == 1);
-        AllocationAssert.None(Frame, 24000);
+        if (measure)
+            AllocationAssert.None(Frame, 24000);
+        else
+            for (int i = 0; i < 24000 && _clears < 55; i++)
+                Frame();
         Assert.AreEqual(55, _clears);
         Assert.Positive(splits);
         Assert.Positive(promotions);

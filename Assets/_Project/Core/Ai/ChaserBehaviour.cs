@@ -134,6 +134,8 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
     private PlayerCombat _player;
     private PetSystem _pets;
     private ChallengeTarget _attack;
+    private float? _committedDamage;
+    private float _reflectionDamage;
     private IIntentSink _intents;
     private IDomainEvents _events;
 
@@ -298,6 +300,8 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
         _spreadBearing = Vector2.Zero;
         _lockedFacing = Vector2.Zero;
         _attack = default;
+        _committedDamage = null;
+        _reflectionDamage = 0;
 
         _agent.Blackboard.StateTimer = 0f;
     }
@@ -475,6 +479,7 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
     private void EnterWindup()
     {
         _attack = new ChallengeTarget(_agent.Blackboard);
+        _committedDamage = _agent.CommitContact();
         _agent.Blackboard.StateTimer = 0f;
 
         SkitterSpec skitter = _agent.Spec.Skitter;
@@ -559,7 +564,7 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
         SkitterSpec skitter = _agent.Spec.Skitter;
         if (skitter == null)
         {
-            HitQuarry(_agent.ContactDamage.Value, _agent.Spec.Reach);
+            HitQuarry(_committedDamage ?? _agent.ContactDamage.Value, _agent.Spec.Reach);
             return;
         }
 
@@ -570,7 +575,7 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
         bool inside = _lockedFacing == Vector2.Zero
             ? offset == Vector2.Zero
             : along >= 0f && along <= skitter.ZoneLength && across <= skitter.ZoneHalfWidth;
-        HitQuarry(_agent.ContactDamage.Value, inside);
+        HitQuarry(_committedDamage ?? _agent.ContactDamage.Value, inside);
     }
 
     /// <summary>Rule 4: one tick, then the punish window opens.</summary>
@@ -618,6 +623,7 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
 
         // The quarry's position, as every other attack aims: a decoy draws the leap too.
         _attack = new ChallengeTarget(blackboard);
+        _committedDamage = _agent.CommitContact(leap.DamageMultiplier);
         _leapTarget = new Vector3(blackboard.PlayerPosition.X, _agent.Position.Y, blackboard.PlayerPosition.Z);
 
         _events.Publish(new EnemyLeapAimed(
@@ -707,7 +713,7 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
         // The cooldown counts from the landing (rule 1).
         blackboard.NextAttackAt = _now + leap.Cooldown;
 
-        HitQuarry(_agent.ContactDamage.Value * leap.DamageMultiplier, leap.Radius);
+        HitQuarry(_committedDamage ?? _agent.ContactDamage.Value * leap.DamageMultiplier, leap.Radius);
     }
 
     private Vector2 AttackOffset()
@@ -836,6 +842,8 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
         if (now >= _nextBoltAt && now < _shinePhaseEndsAt && !_agent.PendingBoltLanding.HasValue)
         {
             _agent.PendingBoltLanding = landing;
+            _reflectionDamage = _agent.Arena?.Commit(_agent, _agent.Spec.Shine.BoltDamage,
+                _agent.BoltDamage, true) ?? _agent.BoltDamage;
         }
     }
 
@@ -847,7 +855,7 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
 
         Vector3 origin = _agent.Blackboard.SelfPosition;
         var shot = new Projectile(_agent.Spec.Id, _agent.Id, origin, landing, shine.BoltSpeed,
-            shine.BoltRadius, _agent.BoltDamage, minimumFlight: shine.BoltMinFlight);
+            shine.BoltRadius, _reflectionDamage, minimumFlight: shine.BoltMinFlight);
         if (ctx.Projectiles.Fire(shot, ctx.Now) != ProjectileSystem.NoProjectile)
         {
             ctx.Events.Publish(new EnemyReflected(shot.SourceId, origin, landing, shot.FlightTime));

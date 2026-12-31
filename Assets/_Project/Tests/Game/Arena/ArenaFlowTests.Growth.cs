@@ -59,6 +59,9 @@ public sealed partial class ArenaFlowTests
             CollectionAssert.AreEqual(opening.Plan.Modifiers, actual.Plan.Modifiers);
             Assert.AreEqual(opening.Plan.Random, actual.Plan.Random);
             Assert.True(actual.CanReplace(resumed));
+            int ordinal = actual.Plan.Modifiers[0].Ordinal;
+            Until(() => State.ArenaEnemyId(ordinal) != 0);
+            Assert.AreEqual(rest.Plan.Modifiers[0], Member(ordinal).ArenaBinding.Value.Modifier);
         }
         finally
         {

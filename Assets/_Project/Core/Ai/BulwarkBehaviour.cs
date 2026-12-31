@@ -27,6 +27,7 @@ public sealed class BulwarkBehaviour : IEnemyBehaviour, IFrontalGuard
     private bool _firstTick = true;
     private bool _quarryInFront;
     private ChallengeTarget _bash;
+    private float? _committedDamage;
     private PetSystem _pets;
     private float _now;
     private PlayerCombat _player;
@@ -100,6 +101,7 @@ public sealed class BulwarkBehaviour : IEnemyBehaviour, IFrontalGuard
         _agent.IsVulnerable = true;
         _quarryInFront = false;
         _bash = default;
+        _committedDamage = null;
         _facing = Vector2.UnitY;
         _firstTick = true;
     }
@@ -123,6 +125,7 @@ public sealed class BulwarkBehaviour : IEnemyBehaviour, IFrontalGuard
     {
         _agent.Blackboard.StateTimer = 0f;
         _bash = new ChallengeTarget(_agent.Blackboard);
+        _committedDamage = _agent.CommitContact();
         _events.Publish(new EnemyTelegraph(_agent.Id, _agent.Spec.WindupTime));
     }
 
@@ -149,11 +152,11 @@ public sealed class BulwarkBehaviour : IEnemyBehaviour, IFrontalGuard
 
         if (_bash.IsPet)
         {
-            _pets.ApplyDamage(_bash.PetId, _agent.ContactDamage.Value, _now, _agent.Id);
+            _pets.ApplyDamage(_bash.PetId, _committedDamage ?? _agent.ContactDamage.Value, _now, _agent.Id);
         }
         else
         {
-            _player.ApplyDamageFrom(_agent.ContactDamage.Value, _now, _agent.Position);
+            _player.ApplyDamageFrom(_committedDamage ?? _agent.ContactDamage.Value, _now, _agent.Position);
         }
     }
 

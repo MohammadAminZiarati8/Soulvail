@@ -384,15 +384,20 @@ public sealed class ArenaDiskTests
         return copy;
     }
 
-    [Test]
-    public void SelectedOrdinalsSurviveDiskWithAllDrawGatesClosed()
+    internal static ContentCatalog ThreeModifiers(ContentCatalog original)
     {
         var settings = ArenaBalance.Initial();
         settings.Bands[^1] = new ArenaBalance.Band(26, 100, 3);
         settings.Effects = settings.Effects with { HasteMove = 12, ArmorReduction = 21, CommanderRadiusMetres = 5 };
         settings.Modifiers[0].Eligible = new[] { new ArenaBalance.Eligibility(new ContentId("enemy.bullfrog")) };
         settings.Modifiers[5].Eligible = new[] { new ArenaBalance.Eligibility(new ContentId("enemy.frog")) };
-        var catalog = WithTestModifiers(_catalog, settings, "modifier.armored", "modifier.haste", "modifier.commander");
+        return WithTestModifiers(original, settings, "modifier.armored", "modifier.haste", "modifier.commander");
+    }
+
+    [Test]
+    public void SelectedOrdinalsSurviveDiskWithAllDrawGatesClosed()
+    {
+        var catalog = ThreeModifiers(_catalog);
         var carry = Read(Legacy("elite"));
         var plan = Draw(catalog, 26, carry.Seed);
         Assert.AreEqual(carry.Plan.Arrivals, plan.Arrivals);

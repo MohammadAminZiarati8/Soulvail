@@ -51,7 +51,10 @@ public sealed class Health
     /// Aegis. Its own type because one float cannot say what a source has left; see
     /// <see cref="GrantedShieldPool"/>, which is where every rule about it lives.
     /// </summary>
-    private readonly GrantedShieldPool _granted = new();
+    private GrantedShieldPool _granted = new();
+
+    // Park the original source-keyed grants across an Arena rental loss.
+    internal void ExchangeGrants(ref GrantedShieldPool parked) => (_granted, parked) = (parked, _granted);
 
     private float _current;
     private float _shieldCurrent;

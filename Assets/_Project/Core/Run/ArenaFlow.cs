@@ -171,6 +171,8 @@ internal sealed class ArenaFlow : IDisposable
 
     internal void Admit(bool restored = false)
     {
+        if (Phase is ArenaRunPhase.Combat or ArenaRunPhase.Stopped)
+            return;
         _waveSeconds = 0;
         _xpLeft = _profile.Budget(Plan.Wave, _progression.IsMaxLevel);
         _xp.Allocate(Plan.Arrivals, Plan.Objective, _xpLeft);
@@ -209,6 +211,7 @@ internal sealed class ArenaFlow : IDisposable
             if (id > 0 && _enemies.Registry.TryGet(id, out var agent) && agent.IsAlive && !Present(world, id))
                 _enemies.Despawn(id);
         }
+        _enemies.Arena.Advance(world.Dt);
     }
 
     private static bool Present(WorldSnapshot world, int id)
@@ -233,7 +236,8 @@ internal sealed class ArenaFlow : IDisposable
         _spawns.BindBrood();
         foreach (ref readonly var death in deaths)
         {
-            if (death.Id == 0 || death.Id != EnemyId(death.Ordinal) || death.IsSummon ||
+            if (death.Wave != Plan.Wave || !death.Binding.HasValue ||
+                death.Id == 0 || death.Id != EnemyId(death.Ordinal) || death.IsSummon ||
                 death.WasBoss != (death.Ordinal <= Plan.Count && Plan.Arrivals[death.Ordinal - 1].Role == ArenaRole.Boss) ||
                 death.Source is not (DamageOwner.Friendly or DamageOwner.Pet) ||
                 !_score.Kill(Plan.Wave, death.Ordinal))
@@ -327,7 +331,7 @@ internal sealed class ArenaFlow : IDisposable
             int id = EnemyId(ordinal);
             if (id != 0 && !_score.HasKill(ordinal) &&
                 (!_enemies.Registry.TryGet(id, out var agent) || !agent.IsAlive))
-                _spawns.Repair(ordinal);
+                _spawns.Repair(ordinal, id);
         }
         _spawns.Tick(world, _waveSeconds);
     }

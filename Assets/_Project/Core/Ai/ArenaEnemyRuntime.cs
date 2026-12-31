@@ -1,0 +1,170 @@
+using System;
+using Soulvail.Core.Combat;
+using Soulvail.Core.Content;
+using Soulvail.Core.Save;
+
+namespace Soulvail.Core.Ai;
+
+/// <summary>One wave's logical lives. Only the admission queue can authorize a rental.</summary>
+public sealed class ArenaEnemyRuntime
+{
+    public record struct Binding(int Wave, int Ordinal, int Id, ArenaRole Role,
+        ArenaPlan.Modifier? Modifier, double ActiveSeconds);
+
+    public record struct Hit(Binding Target, DamageOwner Source, float Now, float Requested,
+        bool Execute, bool Pierce, float MaxHp, float Before, float After, float GrantedAbsorbed,
+        DamageResult Result);
+
+    public record struct Attack(Binding Source, float Authored, float Scaled, bool Reflection);
+
+    private struct Life
+    {
+        public Binding Binding;
+        public ContentId Body;
+        public int Parent;
+        public bool Elite;
+        public bool Admitting;
+        public float Remaining;
+        public GrantedShieldPool Grants;
+    }
+
+    private readonly Life[] _lives = new Life[ArenaPlan.MaxArrivals];
+    internal int Wave { get; private set; }
+
+    internal ArenaEnemyRuntime()
+    {
+        for (int i = 0; i < _lives.Length; i++)
+            _lives[i].Grants = new GrantedShieldPool();
+    }
+
+    // Synchronous seams. No subscriptions on agents and no retained combat log.
+    internal Action<Hit> AcceptedHit { get; set; }
+    internal Func<Attack, float> Committing { get; set; }
+    internal Action<EnemyDeath> Died { get; set; }
+
+    internal void Begin(int wave)
+    {
+        foreach (ref readonly var life in _lives.AsSpan())
+            if (life.Binding.Wave != 0)
+                throw new InvalidOperationException("Retire the current Arena wave before restarting admission.");
+        Retire();
+        Wave = wave;
+    }
+
+    internal void Admit(int wave, int ordinal, ContentId body, ArenaRole role, int parent,
+        bool elite, ArenaPlan.Modifier? modifier)
+    {
+        if (wave != Wave || wave <= 0 || ordinal < 1 || ordinal > _lives.Length ||
+            modifier is { } m && (m.Ordinal != ordinal || role != ArenaRole.Required || parent != 0 || elite))
+            throw new InvalidOperationException("Invalid Arena admission.");
+
+        ref var life = ref _lives[ordinal - 1];
+        if (life.Binding.Wave == 0)
+        {
+            life.Binding = new Binding(wave, ordinal, 0, role, modifier, 0);
+            life.Body = body;
+            life.Parent = parent;
+            life.Elite = elite;
+        }
+        else if (life.Admitting || !(life.Remaining > 0) || life.Body != body || life.Parent != parent ||
+            life.Elite != elite || life.Binding.Role != role ||
+            life.Binding.Modifier?.Id != modifier?.Id)
+            throw new InvalidOperationException("Duplicate or mismatched Arena rental.");
+        life.Admitting = true;
+    }
+
+    internal bool CheckRental(int ordinal, ContentId body, int parent, bool elite)
+    {
+        if (ordinal <= 0 || ordinal > _lives.Length)
+            throw new ArgumentOutOfRangeException(nameof(ordinal));
+        ref readonly var life = ref _lives[ordinal - 1];
+        if (life.Binding.Wave == 0)
+            return false; // Unappointed bodies have no access to a logical life.
+        if (!life.Admitting || life.Body != body || life.Parent != parent || life.Elite != elite)
+            throw new InvalidOperationException("Arena rental does not match admission.");
+        return true;
+    }
+
+    internal void Bind(EnemyAgent agent)
+    {
+        ref var life = ref _lives[agent.ArenaOrdinal - 1];
+        if (!life.Admitting || agent.Arena != null)
+            throw new InvalidOperationException("Expected one pending Arena admission.");
+        life.Admitting = false;
+        if (life.Remaining > 0)
+        {
+            agent.Health.Restore(life.Remaining, 0);
+            agent.Health.ExchangeGrants(ref life.Grants);
+            life.Remaining = 0;
+        }
+        life.Binding = life.Binding with { Id = agent.Id };
+        agent.Arena = this;
+    }
+
+    internal Binding? Current(EnemyAgent agent)
+    {
+        if (agent.Arena != this)
+            return null;
+        var binding = _lives[agent.ArenaOrdinal - 1].Binding;
+        return binding.Id == agent.Id ? binding : null;
+    }
+
+    internal void Release(EnemyAgent agent)
+    {
+        if (Current(agent) is not { } binding)
+            return;
+        ref var life = ref _lives[binding.Ordinal - 1];
+        if (agent.IsAlive)
+        {
+            // Return is the last common edge for Despawn, direct loss and registry Clear.
+            // Sample here so heals since the last damaging hit are included.
+            life.Remaining = agent.Health.Current;
+            agent.Health.ExchangeGrants(ref life.Grants);
+        }
+        life.Binding = binding with { Id = 0 };
+        agent.Arena = null;
+    }
+
+    internal bool AwaitingRepair(int ordinal) => _lives[ordinal - 1].Remaining > 0;
+
+    internal void Advance(float dt)
+    {
+        if (Wave == 0 || !(dt > 0) || !float.IsFinite(dt))
+            return;
+        for (int i = 0; i < _lives.Length; i++)
+        {
+            ref var binding = ref _lives[i].Binding;
+            if (binding.Id != 0)
+                binding.ActiveSeconds += dt;
+        }
+    }
+
+    internal float Commit(EnemyAgent agent, float authored, float scaled, bool reflection)
+    {
+        if (Committing != null && Current(agent) is { } binding)
+            return Committing(new Attack(binding, authored, scaled, reflection));
+        return scaled;
+    }
+
+    internal void Death(EnemyAgent agent, in EnemyDeath death)
+    {
+        Died?.Invoke(death);
+        Release(agent);
+    }
+
+    internal void Retire()
+    {
+        if (Wave == 0)
+            return;
+        Wave = 0;
+        AcceptedHit = null;
+        Committing = null;
+        Died = null;
+        for (int i = 0; i < _lives.Length; i++)
+        {
+            ref var life = ref _lives[i];
+            life.Grants.Clear();
+            life = new Life { Grants = life.Grants };
+        }
+    }
+}

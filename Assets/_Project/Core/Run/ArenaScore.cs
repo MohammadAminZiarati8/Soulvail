@@ -192,7 +192,7 @@ public sealed class ArenaScore
         return _start;
     }
 
-    public ArenaSnapshot Clear(ArenaPlan preview, ArenaBuild carry, float restSeconds)
+    public ArenaSnapshot Clear(ArenaPlan preview, ArenaBuild carry, float restSeconds, float? recovered = null)
     {
         if (!Fighting || _appointed != _start.Plan.BossCount)
             throw new InvalidOperationException("Incomplete Arena wave.");
@@ -211,7 +211,8 @@ public sealed class ArenaScore
         if (plan.Objective == ArenaObjective.Survival && _elapsed - _start.Totals.Elapsed < plan.Duration)
             throw new InvalidOperationException("Survival time has not elapsed.");
         return Close(new ArenaSnapshot(Next(), _start.HeroId, _start.Seed, ArenaPhase.Rest,
-            Count(true, false), preview, carry, restSeconds));
+            Count(true, false), preview, carry, restSeconds, recovered: recovered,
+            healFraction: recovered.HasValue ? plan.Terms.HealFraction : null));
     }
 
     public ArenaSnapshot End(bool died, bool confirmedFinish)

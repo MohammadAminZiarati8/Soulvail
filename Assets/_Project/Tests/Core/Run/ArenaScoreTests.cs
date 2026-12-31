@@ -30,6 +30,109 @@ public sealed class ArenaScoreTests
             Array.Empty<ulong>(), Array.Empty<ContentId>());
     }
 
+    private static ArenaPlan PairPlan(ArenaBalance.Settings settings, bool reverse = false, int wave = 20,
+        bool changeHistory = false, bool extraSolo = false)
+    {
+        var croaker = new ContentId("boss.croaker");
+        var dune = new ContentId("boss.duneclaw");
+        var a = reverse ? dune : croaker;
+        var b = reverse ? croaker : dune;
+        var pair = new ArenaPlan.PairKey(a, b);
+        var selection = new ArenaPlan.Selection(new ArenaBalance(settings, true),
+            extraSolo ? new[] { croaker, dune } : new[] { croaker }, new[] { pair }, Array.Empty<ArenaPlan.Assignment>());
+        return new ArenaPlan(wave, wave == 20 ? ArenaObjective.DoubleBoss : ArenaObjective.Normal,
+            new ContentId("arena.greybox"), wave == 20 ? ArenaTerrain.Slabs : ArenaTerrain.Bare, 0, default,
+            wave == 20 ? new[]
+            {
+                new ArenaArrival(1, 1, a, ArenaRole.Boss, ArenaSector.Centre, false, 0, 40, 1),
+                new ArenaArrival(2, 1, b, ArenaRole.Boss, ArenaSector.Centre, false, 0, 40, 1)
+            } : Plan(wave).Arrivals, Array.Empty<ArenaObjective>(), new ulong[] { 5, 6 },
+            changeHistory ? new[] { croaker, b, a } : new[] { croaker, a, b }, selection: selection);
+    }
+
+    [TestCase(true, 1), TestCase(true, 2), TestCase(false, 1), TestCase(false, 2)]
+    public void FrozenPairSurvivesReversedCreditAndKeepsItsOwnAppliedTerms(bool reverse, int first)
+    {
+        var input = ArenaBalance.Initial();
+        input.BossHealPercent = 11;
+        input.Timing = input.Timing with { BossRestSeconds = 7, HandoffSeconds = 1.35f, GatherSeconds = 1.5f };
+        var rest19 = Through(19);
+        var plan = PairPlan(input, reverse);
+        var opening = new ArenaSnapshot(new ArenaStamp(rest19.Stamp.Lineage, 1, rest19.Stamp.AttemptId, 40),
+            Hero, 17, ArenaPhase.Opening, new ArenaTotals(20, 19, 14, 19, 3, 0, 190, 0, 131, 90), plan, Build);
+        Assert.AreEqual(221, opening.Totals.BaseDue);
+        Assert.AreEqual(plan.Arrivals[0].Id, plan.Appointments[0].Id);
+        Assert.AreEqual(plan.Arrivals[1].Id, plan.Appointments[1].Id);
+        Assert.AreEqual(new ArenaBalance.Bonuses(.75f, .15f, .15f), plan.Appointments[0].Bonuses);
+        Assert.AreEqual(2.4f, plan.Pair.Value.WarningSeconds, .00001);
+        Assert.IsNull(plan.Regular);
+        var score = new ArenaScore(opening);
+        score.Kill(20, first);
+        var journal = score.Journal().Value;
+        Assert.AreSame(plan, journal.Plan);
+        Assert.AreEqual(261, journal.Totals.BaseDue);
+        ArenaSnapshot WithPlan(ArenaPlan replacement) =>
+            new(journal.Stamp, Hero, 17, ArenaPhase.Opening, journal.Totals, replacement, Build);
+        Assert.True(journal.Matches(WithPlan(PairPlan(input, reverse))));
+        Assert.Throws<ArgumentException>(() => PairPlan(input, reverse, changeHistory: true));
+        void Reject(ArenaPlan replacement)
+        {
+            var changed = WithPlan(replacement);
+            Assert.False(changed.Matches(journal));
+            Assert.False(changed.CanReplace(opening));
+        }
+        Reject(PairPlan(input, !reverse));
+        Reject(PairPlan(input, reverse, extraSolo: true));
+        Reject(PairPlan(input with { BossHealPercent = 12 }, reverse));
+        Reject(PairPlan(input with { PairedHpPercent = 61 }, reverse));
+        Reject(PairPlan(input with { Timing = input.Timing with { GatherSeconds = 1.6f } }, reverse));
+        Reject(PairPlan(input with { Timing = input.Timing with { HandoffSeconds = 1.45f } }, reverse));
+        Reject(PairPlan(input with { Timing = input.Timing with { RingRadiusMetres = 6.2f } }, reverse));
+        Reject(PairPlan(input with { Timing = input.Timing with { BossWarningSeconds = 1.7f } }, reverse));
+        var disabled = ArenaBalance.Initial();
+        disabled.Solos[1] = disabled.Solos[1] with { Gate = new ArenaBalance.Gate(false, 25, 0) };
+        disabled.Pairs[0] = disabled.Pairs[0] with { Gate = new ArenaBalance.Gate(false, 30, 0) };
+        Assert.True(journal.Matches(WithPlan(PairPlan(disabled with
+        {
+            Timing = input.Timing,
+            BossHealPercent = 11
+        }, reverse))));
+        input.Solos[0].RepeatAttacks[0] = default;
+        Assert.AreEqual(2, journal.Plan.RepeatAttacks.Count);
+        Assert.That(journal.Plan.RepeatAttacks, Does.Contain(new ContentId("attack.croaker.slam")));
+        var edited = ArenaBalance.Initial();
+        edited.Solos[0] = edited.Solos[0] with { RepeatAttacks = Array.Empty<ContentId>() };
+        Reject(PairPlan(edited with { Timing = input.Timing, BossHealPercent = 11 }, reverse));
+
+        var next = PairPlan(edited, reverse, 21);
+        var replay = new ArenaScore(journal);
+        replay.Kill(20, 3 - first);
+        Assert.IsNull(replay.Journal());
+        Assert.AreEqual(261, replay.Totals.BaseDue);
+        Assert.Throws<InvalidOperationException>(() => replay.Clear(next, Build, 7, 5));
+        replay.Kill(20, first);
+        Assert.Throws<InvalidOperationException>(() => replay.Clear(next, Build, 6, 5));
+        Assert.Throws<InvalidOperationException>(() => replay.Clear(PairPlan(edited, !reverse, 21), Build, 7, 5));
+        Assert.Throws<InvalidOperationException>(() => replay.Clear(PairPlan(edited, reverse, 21, extraSolo: true), Build, 7, 5));
+        var rest = replay.Clear(next, Build, 7, 5);
+        Assert.AreEqual(310, rest.Totals.BaseDue);
+        Assert.AreEqual(new ArenaPlan.ClearTerms(7, .11f), rest.Applied.Value);
+        Assert.AreEqual(5, rest.Recovered);
+        Assert.AreEqual(new ArenaPlan.ClearTerms(2.5f, 0), rest.Plan.Terms);
+        Assert.False(new ArenaSnapshot(rest.Stamp, Hero, 17, ArenaPhase.Rest, rest.Totals, next, Build,
+            7, recovered: 5, healFraction: .15f).CanReplace(journal));
+        var resumed = new ArenaScore(rest).Open(Build);
+        Assert.AreSame(next, resumed.Plan);
+        Assert.IsNull(resumed.Applied);
+        Assert.IsNull(resumed.Recovered);
+        var terminal = new ArenaScore(resumed).End(false, true);
+        Assert.IsNull(terminal.Plan);
+        Assert.IsNull(terminal.Build);
+        Assert.IsNull(terminal.Applied);
+        Assert.AreEqual(310, terminal.Totals.BaseDue);
+        Assert.True(ArenaRewards.Valid(terminal));
+    }
+
     private static ArenaSnapshot Through(int cleared, bool pair = false)
     {
         var progress = new ArenaProgress(Guid.NewGuid(), true, new[] { new ArenaBest(Hero, 14) });

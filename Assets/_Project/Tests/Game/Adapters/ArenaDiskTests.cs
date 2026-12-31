@@ -88,6 +88,45 @@ public sealed class ArenaDiskTests
             Save(_store, Snapshot(i));
     }
 
+    [Test]
+    public void RulesOneRemainsTheOnlyWriterAndCannotLoseAnExtendedPlan()
+    {
+        var prepared = Snapshot(1);
+        var p = prepared.Plan;
+        var selection = new ArenaPlan.Selection(_catalog.Mode(ArenaSnapshot.Mode).Balance,
+            Array.Empty<ContentId>(), Array.Empty<ArenaPlan.PairKey>(), Array.Empty<ArenaPlan.Assignment>());
+        var extended = new ArenaPlan(1, p.Objective, p.FloorId, p.Terrain, p.Duration, p.Random,
+            p.Arrivals, p.Bag, p.Signatures, p.RecentBosses, selection: selection);
+        Assert.True(_store.SaveArena(new ArenaSnapshot(prepared.Stamp, prepared.HeroId, prepared.Seed,
+            ArenaPhase.Prepared, prepared.Totals, extended, prepared.Build)).IsFaulted);
+        Assert.False(File.Exists(Arena));
+        Save(_store, prepared);
+        var json = File.ReadAllText(Arena);
+        StringAssert.Contains("\"version\":1,", json);
+        StringAssert.Contains("\"rulesRevision\":1,", json);
+        foreach (var name in new[] { "layoutId", "appointments", "spentSolos", "spentPairs", "modifiers", "healFraction" })
+            StringAssert.DoesNotContain(name, json);
+        var read = new LocalJsonSaveStore(_root, _catalog).LoadArena().Result.Value;
+        Assert.True(prepared.Matches(read));
+        Assert.True(read.Plan.IsLegacy);
+        Assert.AreEqual(json, File.ReadAllText(Arena));
+    }
+
+    [Test]
+    public void TerminalSettlesWithoutEncounterCatalogOrOpeningBuild()
+    {
+        var withoutBosses = new ContentCatalog(_catalog.Characters, _catalog.Enemies, _catalog.Modes);
+        var terminal = Snapshot(12, outcome: ArenaOutcome.Finish);
+        var stamp = terminal.Stamp;
+        var profile = PlayerProfile.Default.WithArena(new ArenaProgress(stamp.Lineage, true,
+            new[] { new ArenaBest(terminal.HeroId, 17) }, stamp.AttemptId));
+        Assert.Throws<ArgumentException>(() => Snapshot(10).ValidateContent(withoutBosses));
+        var paid = ArenaSettlement.Reconcile(profile, terminal, withoutBosses);
+        Assert.AreEqual(50, paid.Arena.Receipt.Value.BasePaid);
+        Assert.AreEqual(profile.Shards + 50, paid.Shards);
+        Assert.AreEqual(paid.Shards, ArenaSettlement.Reconcile(paid, terminal, withoutBosses).Shards);
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public void BothOrdersPreserveOtherSlotAndProfile(bool arenaFirst)

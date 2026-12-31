@@ -23,6 +23,54 @@ public sealed class ArenaComposerTests
     public void ReadContent() => _catalog = ArenaDiskTests.Catalog();
 
     [Test]
+    public void ReusingScratchAfterCapturePreservesSupportPadsAndPostDrawCursors()
+    {
+        using var hub = new DomainEventHub();
+        var random = new SeededRandom(4);
+        var composer = new ArenaComposer(_catalog, random, hub);
+        var scratch = new ArenaWavePlan();
+        for (int wave = 1; wave <= 15; wave++)
+            composer.TryNext(scratch);
+        var solo = scratch.Freeze();
+        var sources = new[] { solo.LastSolo };
+        var support = scratch.Freeze(new ArenaPlan.Selection(_catalog.Mode(ArenaSnapshot.Mode).Balance,
+            sources, Array.Empty<ArenaPlan.PairKey>(), Array.Empty<ArenaPlan.Assignment>()));
+        Assert.AreEqual((scratch.Cap, scratch.Budget), (support.Cap, support.Budget));
+        sources[0] = default;
+        var rows = scratch.Arrivals.ToArray();
+        var cursor = random.Capture();
+        for (int wave = 16; wave <= 20; wave++)
+            composer.TryNext(scratch);
+        var legacy = scratch.Freeze();
+        var ordered = scratch.Arrivals.ToArray();
+        var pair = scratch.Freeze(new ArenaPlan.Selection(_catalog.Mode(ArenaSnapshot.Mode).Balance,
+            new[] { legacy.LastSolo }, new[] { new ArenaPlan.PairKey(ordered[1].Id, ordered[0].Id) },
+            Array.Empty<ArenaPlan.Assignment>()));
+        Assert.AreEqual(legacy.Random, random.Capture());
+        composer.TryNext(scratch);
+        Assert.AreEqual(rows, support.Arrivals);
+        Assert.AreEqual(cursor, support.Random);
+        Assert.AreEqual(solo.LastSolo, support.SpentSolos.Single());
+        Assert.AreEqual(2, support.Arrivals.Count(a => a.Role == ArenaRole.Support));
+        Assert.AreEqual(1.30f, support.Regular.Value.HpFactor, .00001);
+        Assert.AreEqual(ArenaRules.Hp(15, false), solo.Regular.Value.HpFactor);
+        Assert.AreEqual(ordered, pair.Arrivals);
+        Assert.AreEqual((5, 80, 0), (pair.Cap, pair.Budget, pair.ReservedThreat));
+        Assert.AreEqual(ordered.Select(a => a.Id), pair.Appointments.Select(a => a.Id));
+        Assert.AreEqual(legacy.RecentBosses.Skip(1), pair.RecentFight);
+        Assert.AreEqual("layout.arena.slabs", pair.LayoutId.Value);
+        Assert.AreEqual(.7f, legacy.Pair.Value.HpFraction);
+        Assert.AreEqual(2.15f, legacy.Pair.Value.WarningSeconds, .00001);
+        Assert.IsEmpty(legacy.SpentPairs);
+        Assert.IsEmpty(legacy.Modifiers);
+        composer.Restore(legacy, scratch);
+        Assert.AreEqual(legacy.Arrivals, scratch.Freeze().Arrivals);
+        Assert.AreEqual(legacy.Random, random.Capture());
+        Assert.Throws<ArgumentException>(() => composer.Restore(pair, scratch));
+        Assert.AreEqual(legacy.Random, random.Capture());
+    }
+
+    [Test]
     public void SweepOpeningAndReplayEveryDraw()
     {
         int fallback = 0, draws = 0, horde = 0, ambush = 0, retries = 0;

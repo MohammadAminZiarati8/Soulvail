@@ -66,9 +66,9 @@ public sealed class ArenaRecorder
         var build = opening.Build;
         if ((t.Cleared == 0) != (build.Carry.Count == 0) || t.Cleared > 0 && !build.SimulatedTime.HasValue)
             throw new ArgumentException("Missing or incompatible hero continuity at Arena opening.");
-        if (opening.Phase == ArenaPhase.Rest &&
-            (!opening.Recovered.HasValue || opening.RestSeconds !=
-                (t.Cleared % 5 == 0 ? ArenaBossRules.RestSeconds : ArenaRules.OrdinaryRestSeconds)))
+        if (opening.Phase == ArenaPhase.Rest && opening.Applied != (t.Cleared % 5 == 0
+            ? new ArenaPlan.ClearTerms(ArenaBossRules.RestSeconds, ArenaBossRules.RecoveryFraction)
+            : new ArenaPlan.ClearTerms(ArenaRules.OrdinaryRestSeconds, 0)))
             throw new ArgumentException("Missing or incompatible rest boundary.");
         if (opening.Phase is not (ArenaPhase.Opening or ArenaPhase.Rest) || !ArenaRewards.Valid(opening) ||
             Math.Abs(build.Position.X) >= 18 || Math.Abs(build.Position.Y) >= 18 ||
@@ -132,9 +132,16 @@ public sealed class ArenaRecorder
         var plan = _state.FreezeArenaPlan();
         if (!plan.Random.Equals(_random.Capture()))
             throw new InvalidOperationException("Arena streams moved between composition and admission.");
+        if (phase == ArenaPhase.Opening)
+        {
+            if (!_accepted.Plan.Matches(plan))
+                throw new InvalidOperationException("Arena preview changed before admission.");
+            plan = _accepted.Plan;
+        }
         var next = new ArenaSnapshot(stamp, _state.CharacterId, _state.Seed, phase,
             _state.ArenaTotals, plan, Build(resolvedPosition), _state.ArenaRestRemaining,
-            recovered: phase == ArenaPhase.Rest ? _state.ArenaBossRecovery : null);
+            recovered: phase == ArenaPhase.Rest ? _state.ArenaBossRecovery : null,
+            healFraction: phase == ArenaPhase.Rest ? _accepted.Plan.Terms.HealFraction : null);
         _state.PlayerPosition = resolvedPosition;
         _state.Combat.Blackboard.PlayerPosition = resolvedPosition;
         return Freeze(next);

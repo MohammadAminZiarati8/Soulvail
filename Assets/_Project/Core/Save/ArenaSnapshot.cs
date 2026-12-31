@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Soulvail.Core.Content;
+using Soulvail.Core.Director;
 
 namespace Soulvail.Core.Save;
 
@@ -89,10 +90,17 @@ public readonly struct ArenaSnapshot
     public static readonly ContentId Mode = new("mode.arena");
 
     public ArenaSnapshot(ArenaStamp stamp, ContentId heroId, int seed, ArenaPhase phase, ArenaTotals totals,
-        ArenaPlan plan = null, ArenaBuild build = null, float restSeconds = 0, ArenaOutcome outcome = ArenaOutcome.None, float? recovered = null)
+        ArenaPlan plan = null, ArenaBuild build = null, float restSeconds = 0, ArenaOutcome outcome = ArenaOutcome.None,
+        float? recovered = null, float? healFraction = null)
     {
+        // The preview may have entirely different terms. Rules 1 only wrote the amount.
+        float fraction = healFraction ?? LegacyHeal(totals.Cleared);
+        if (healFraction.HasValue && !recovered.HasValue || !float.IsFinite(fraction) || fraction is < 0 or > 1 ||
+            phase == ArenaPhase.Rest && (totals.Cleared % 5 != 0 && fraction != 0 ||
+                !recovered.HasValue && plan is { IsLegacy: false } || restSeconds is < .01f or > 60))
+            throw new ArgumentException("Invalid applied Arena terms.");
         if (recovered is float heal && (phase != ArenaPhase.Rest || !float.IsFinite(heal) || heal < 0 ||
-            build == null || heal > build.Hp || totals.Cleared % 5 != 0 && heal != 0))
+            build == null || heal > build.Hp || fraction == 0 && heal != 0))
             throw new ArgumentException("Invalid Arena clear recovery.");
 
         if (stamp.Revision < 1 || heroId.Value == null || !float.IsFinite(restSeconds) ||
@@ -113,12 +121,17 @@ public readonly struct ArenaSnapshot
                 plan.Wave - 1 != totals.Cleared || stamp.Revision == long.MaxValue)
                 throw new ArgumentException("Invalid Arena checkpoint.");
 
+            int completedPairs = totals.Bosses - totals.WaveBossCredits - totals.Cleared / 5;
+            if (!plan.IsLegacy && (plan.SpentPairs.Count > completedPairs + (plan.BossCount == 2 ? 1 : 0) ||
+                plan.RecentFight.Count == 2 && plan.BossCount == 0 && completedPairs == 0))
+                throw new ArgumentException("Arena history exceeds the completed fights.");
+
             bool valid = phase switch
             {
                 ArenaPhase.Prepared => stamp.Revision == 1 && totals.Reached == 0 && totals.Elapsed == 0 &&
                     totals.Kills == 0 && totals.Damage == 0 && build.Level == 1 && build.Xp == 0,
                 ArenaPhase.Opening => stamp.Revision > 1 && totals.Reached == plan.Wave &&
-                    totals.WaveBossCredits <= plan.BossCount,
+                    (totals.WaveBossCredits == 0 || plan.BossCount == 2 && totals.WaveBossCredits == 1),
                 ArenaPhase.Rest => stamp.Revision > 1 && totals.Reached > 0 && totals.Reached == totals.Cleared,
                 _ => false
             };
@@ -136,6 +149,7 @@ public readonly struct ArenaSnapshot
         Build = build;
         RestSeconds = restSeconds;
         Recovered = recovered;
+        Applied = recovered.HasValue ? new ArenaPlan.ClearTerms(restSeconds, fraction) : null;
         Outcome = outcome;
     }
 
@@ -150,12 +164,16 @@ public readonly struct ArenaSnapshot
     public ArenaPlan Plan { get; }
     public ArenaBuild Build { get; }
     public float? Recovered { get; }
+    public ArenaPlan.ClearTerms? Applied { get; }
     public float RestSeconds { get; }
     public ArenaOutcome Outcome { get; }
 
+    private static float LegacyHeal(int cleared) => cleared > 0 && cleared % 5 == 0 ? ArenaBossRules.RecoveryFraction : 0;
+
     public bool Matches(ArenaSnapshot other) => Stamp.SameAttempt(other.Stamp) &&
         Stamp.Revision == other.Stamp.Revision && HeroId == other.HeroId && Seed == other.Seed &&
-        Recovered == other.Recovered && Phase == other.Phase && Outcome == other.Outcome && RestSeconds == other.RestSeconds &&
+        Applied == other.Applied && Recovered == other.Recovered && Phase == other.Phase &&
+        Outcome == other.Outcome && RestSeconds == other.RestSeconds &&
         Totals.Matches(other.Totals) && (Phase == ArenaPhase.Terminal ||
             // A successful write acknowledges the same two immutable objects.
             // Recovery may supply independently decoded copies and must compare their contents.
@@ -196,9 +214,11 @@ public readonly struct ArenaSnapshot
 
         if (Phase == ArenaPhase.Rest)
             return prior.Phase == ArenaPhase.Opening && Totals.Cleared == prior.Totals.Reached &&
+                (Applied.HasValue ? Applied.Value == prior.Plan.Terms : prior.Plan.IsLegacy) &&
+                Plan.Follows(prior.Plan) &&
                 Totals.Bosses - prior.Totals.Bosses == prior.Plan.BossCount - prior.Totals.WaveBossCredits;
 
-        if (Phase != ArenaPhase.Opening || !Plan.Matches(prior.Plan) ||
+        if (Phase != ArenaPhase.Opening || !ReferenceEquals(Plan, prior.Plan) && !Plan.Matches(prior.Plan) ||
             Totals.Damage != prior.Totals.Damage || Totals.Kills != prior.Totals.Kills)
             return false;
         if (prior.Phase == ArenaPhase.Rest)
@@ -206,7 +226,7 @@ public readonly struct ArenaSnapshot
         return Build.Matches(prior.Build) && Totals.Elapsed == prior.Totals.Elapsed &&
             (prior.Phase == ArenaPhase.Prepared
                 ? Totals.WaveBossCredits == 0
-                : Totals.WaveBossCredits > prior.Totals.WaveBossCredits);
+                : Plan.BossCount == 2 && prior.Totals.WaveBossCredits == 0 && Totals.WaveBossCredits == 1);
     }
 
     public bool CanRetire(ArenaStamp expected) => Phase == ArenaPhase.Terminal &&
@@ -218,18 +238,24 @@ public readonly struct ArenaSnapshot
             mode.Arena == null || !catalog.TryGetCharacter(HeroId, out CharacterSpec hero))
             throw new ArgumentException("Missing Arena mode or hero.");
 
+        // The active codec cannot represent extended plans. Never silently discard them on write.
+        if (Plan is { IsLegacy: false } || Applied is { } terms && terms.HealFraction != LegacyHeal(Totals.Cleared))
+            throw new ArgumentException("Arena boundary cannot be represented by rules 1.");
         Plan?.ValidateContent(catalog, mode);
         Build?.ValidateContent(catalog, mode, hero);
     }
 
-    internal static IReadOnlyList<T> Copy<T>(IReadOnlyList<T> source, int maximum)
+    internal static IReadOnlyList<T> Copy<T>(IReadOnlyList<T> source, int maximum, Comparison<T> order = null)
     {
-        if (source == null || source.Count > maximum)
+        int count = source?.Count ?? -1;
+        if (count < 0 || count > maximum)
             throw new ArgumentException($"Missing or oversized Arena {typeof(T).Name} array.");
 
-        var copy = new T[source.Count];
+        var copy = new T[count];
         for (int i = 0; i < copy.Length; i++)
             copy[i] = source[i];
+        if (order != null)
+            Array.Sort(copy, order);
         return Array.AsReadOnly(copy);
     }
 }

@@ -44,6 +44,7 @@ public sealed class ArenaSpawns : IDisposable
     private readonly IDomainEvents _events;
     private int _wave, _count, _cap, _group, _budget, _planned;
     private bool _expanded, _disposed;
+    private ArenaPlan.RegularRules? _growth;
     private bool _bossWave, _slabs, _recovering, _pair;
     private readonly DuneclawStats _sand = new();
     private Vector3 _left, _right;
@@ -154,6 +155,7 @@ public sealed class ArenaSpawns : IDisposable
         _budget = plan.Budget - plan.ReservedThreat;
         _group = 1;
         _expanded = plan.Expanded;
+        _growth = plan.RegularGrowth;
         _bossWave = plan.BossCount > 0;
         _pair = plan.BossCount == 2;
         if (_pair && (plan.Count != 2 || plan.Cap != ArenaBossRules.PairCapacity || plan.Cost > _budget ||
@@ -306,7 +308,7 @@ public sealed class ArenaSpawns : IDisposable
                 }
                 else
                     s.EnemyId = _enemies.SpawnArrival(s.Entry.Id, s.Position, s.Entry.Ordinal, s.Parent,
-                        _expanded ? _wave : 0, s.Entry.Elite).Id;
+                        _expanded ? _wave : 0, s.Entry.Elite, _growth).Id;
                 head++;
                 while (head < limit && Inactive(head))
                     head++;

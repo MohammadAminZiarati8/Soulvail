@@ -58,7 +58,8 @@ public sealed class ArenaPlan
     // Persist only the resolved values used by this wave. Runtime identifies the consumers
     // that were active at acceptance, independently of later implementation changes.
     public const string LegacyRuntime = "arena.g2";
-    public const string CurrentRuntime = "arena.g2-clear-terms";
+    public const string ClearTermsRuntime = "arena.g2-clear-terms";
+    public const string CurrentRuntime = "arena.regular-growth";
     public record struct Resolved(ContentId Runtime, RegularRules? Regular, float BossWarningSeconds,
         IReadOnlyList<Appointment> Appointments, IReadOnlyList<ContentId> RepeatAttacks, PairRules? Pair,
         ClearTerms Terms, IReadOnlyList<ContentId> SpentSolos, IReadOnlyList<PairKey> SpentPairs,
@@ -78,7 +79,19 @@ public sealed class ArenaPlan
     }
 
     public record struct RegularRules(float HpFactor, float DamageFactor, float MoveFactor,
-        float CombinedMoveCap, float EliteFactor, float EliteCeiling, float WarningSeconds);
+        float CombinedMoveCap, float EliteFactor, float EliteCeiling, float WarningSeconds)
+    {
+        public float Hp(bool elite) => elite ? Math.Min(EliteCeiling, HpFactor * EliteFactor) : HpFactor;
+
+        // Practice runs skip checkpoint allocation. Use the same resolver for both paths.
+        public static RegularRules Resolve(ArenaBalance balance, int wave, bool boss, bool elite)
+        {
+            var bonus = balance.Regular.At(boss ? wave - 1 : wave);
+            return new RegularRules(1 + bonus.Hp, 1 + bonus.Damage, 1 + bonus.MoveOrCut,
+                balance.CombinedMoveFactor, elite ? balance.EliteFactor : 1,
+                elite ? balance.EliteCeiling : 0, balance.Clocks.RegularWarningSeconds);
+        }
+    }
     public record struct Appointment(int Ordinal, ContentId Id, ArenaBalance.Bonuses Bonuses);
     public record struct PairRules(float HpFraction, float HandoffSeconds, float GatherSeconds,
         float TravelSeconds, float RingRadiusMetres, float WalkMetresPerSecond)
@@ -203,7 +216,7 @@ public sealed class ArenaPlan
 
         if (resolved is Resolved saved)
         {
-            if (selection.HasValue || saved.Runtime.Value is not (LegacyRuntime or CurrentRuntime))
+            if (selection.HasValue || saved.Runtime.Value is not (LegacyRuntime or ClearTermsRuntime or CurrentRuntime))
                 throw new ArgumentException("Unsupported Arena runtime.");
             Runtime = saved.Runtime;
             Regular = saved.Regular;
@@ -255,12 +268,10 @@ public sealed class ArenaPlan
         bool boss = BossCount > 0;
         if (Arrivals.Count > BossCount)
         {
-            int regularWave = boss ? wave - 1 : wave;
-            var bonus = balance?.Regular.At(regularWave) ?? default;
-            Regular = new RegularRules(IsLegacy ? ArenaRules.Hp(wave, false) : 1 + bonus.Hp,
-                IsLegacy ? ArenaRules.Damage(wave) : 1 + bonus.Damage, 1 + bonus.MoveOrCut,
-                balance?.CombinedMoveFactor ?? 0, elite ? balance?.EliteFactor ?? 1.2f : 1,
-                elite ? balance?.EliteCeiling ?? 1.5f : 0, balance?.Clocks.RegularWarningSeconds ?? ArenaSpawns.WarningSeconds);
+            Regular = IsLegacy
+                ? new RegularRules(ArenaRules.Hp(wave, false), ArenaRules.Damage(wave), 1, 0,
+                    elite ? 1.2f : 1, elite ? 1.5f : 0, ArenaSpawns.WarningSeconds)
+                : RegularRules.Resolve(balance, wave, boss, elite);
         }
         if (boss)
         {
@@ -307,6 +318,9 @@ public sealed class ArenaPlan
     private static readonly ContentId Current = new(CurrentRuntime);
     public ContentId Runtime { get; }
     public bool IsLegacy => Runtime == Legacy;
+    // Early v2 openings saved the proposed numbers while still playing the G2 curve.
+    private bool UsesRegularGrowth => Runtime.Value is not (LegacyRuntime or ClearTermsRuntime);
+    public RegularRules? RegularGrowth => UsesRegularGrowth ? Regular : null;
     public int Cap { get; }
     public int Budget { get; }
     public int ReservedThreat { get; }
@@ -492,6 +506,8 @@ public sealed class ArenaPlan
     {
         if (IsLegacy)
             return previous.IsLegacy;
+        if (previous.UsesRegularGrowth && !UsesRegularGrowth)
+            return false;
         if (FloorId != previous.FloorId)
             return false;
         // The original fixed W5 and W6 prefix has no history array. Its only appointment was Croaker.

@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.Numerics;
 using NUnit.Framework;
 using Soulvail.Core.Ai;
+using Soulvail.Core.Content;
 using Soulvail.Core.Events;
 using Soulvail.Core.Run;
 using Soulvail.Core.Save;
+using Soulvail.Tests.Game.Adapters;
 
 namespace Soulvail.Tests.Game.Arena;
 
@@ -146,11 +148,21 @@ public sealed partial class ArenaFlowTests
     public void EscortClaimsWaitThroughRecoveryAndBeatsThenRetire(int wave, bool dune, bool killEscort)
     {
         var opening = Reach(wave, ArenaObjective.Boss, p => (p.Terrain == ArenaTerrain.Slabs) == dune);
+        if (wave == 15)
+        {
+            // Make W14 and W15 distinguishable. Only the former governs support.
+            Stop();
+            var edit = ArenaBalance.Initial();
+            edit.Regular.Rows[3] = new ArenaBalance.Row(15, 49, 17, 5);
+            opening = ArenaDiskTests.WithSelection(opening, edit);
+            Start(opening.Seed, opening: opening);
+        }
         _world.PlayerPosition = -Vector3.UnitZ * 7;
         Until(() => State.ArenaReleased == 1);
         Assert.IsTrue(_enemies.Registry.TryGet(State.ArenaEnemyId(1), out var actor));
         var boss = (BossBehaviour)actor.Behaviour;
         Assert.AreEqual(dune ? 1000 : 864, actor.Health.Current);
+        Assert.AreEqual(actor.Spec.ContactDamage, actor.ContactDamage.Value);
         Assert.AreEqual(1, State.EnemiesLeft);
         int deaths = 0, adds = 0, releases = 0;
         var signals = new Dictionary<int, float>();
@@ -162,10 +174,16 @@ public sealed partial class ArenaFlowTests
         });
         _hub.Subscribe<EnemySpawned>(e =>
         {
+            Assert.True(_enemies.Registry.TryGet(e.Id, out var spawned));
             if (e.SpecId.Value == "enemy.scorpling")
+            {
+                CheckRegular(spawned, 1, 1);
                 adds++;
+            }
             else
             {
+                var preceding = _catalog.Mode(ArenaSnapshot.Mode).Balance.Regular.At(wave - 1);
+                CheckRegular(spawned, 1 + preceding.Hp, 1 + preceding.Damage);
                 Assert.IsFalse(boss.IsInBeat);
                 Assert.GreaterOrEqual(State.Time - signals[++releases + 1], .998f);
             }

@@ -40,6 +40,21 @@ public sealed class ArenaWavePlan
     internal readonly ArenaPlan.PairKey[] Pairs = new ArenaPlan.PairKey[12];
     internal int SoloCount, PairCount;
 
+    internal ArenaPlan.RegularRules? RegularGrowth
+    {
+        get
+        {
+            if (Accepted != null)
+                return Accepted.RegularGrowth;
+            if (Balance == null || Count == BossCount)
+                return null;
+            bool elite = false;
+            foreach (var row in Arrivals)
+                elite |= row.Elite;
+            return ArenaPlan.RegularRules.Resolve(Balance, Wave, BossCount > 0, elite);
+        }
+    }
+
     internal ArenaPlan.ClearTerms Terms => Accepted?.Terms ?? (BossCount == 0
         ? new ArenaPlan.ClearTerms(Balance.Clocks.RegularRestSeconds, 0)
         : new ArenaPlan.ClearTerms(Balance.Clocks.BossRestSeconds, Balance.BossHealFraction));

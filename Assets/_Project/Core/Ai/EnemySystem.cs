@@ -175,7 +175,6 @@ public sealed class EnemySystem
     /// <c>RunSession.Start</c> from the mode's curves.
     /// </summary>
     private readonly DepthScaling _scaling;
-    private readonly List<Modifier> _spawnDamageModifiers = new(1);
 
     /// <summary>
     /// Ids queued by <see cref="DespawnAtEndOfTick"/>, retired at the bottom of <see cref="Tick"/>.
@@ -297,13 +296,13 @@ public sealed class EnemySystem
         return damage;
     }
 
-    internal EnemyAgent SpawnArrival(ContentId id, Vector3 position, int ordinal, int parent = 0,
-        int wave = 0, bool elite = false)
+    internal EnemyAgent SpawnArrival(ContentId id, Vector3 position, int ordinal, int parent,
+        int wave, bool elite, Save.ArenaPlan.RegularRules? growth)
     {
         var spec = Enemy(id);
         if (elite && (wave < 6 || parent != 0 || !ArenaRules.CanPromote(spec)))
             throw new ArgumentException("Invalid promoted arrival.");
-        return Spawn(spec, position, false, ordinal: ordinal, ownerId: parent, wave: wave, elite: elite);
+        return Spawn(spec, position, false, ordinal: ordinal, ownerId: parent, wave: wave, elite: elite, growth: growth);
     }
 
     private int _depth = MinDepth;
@@ -570,7 +569,8 @@ public sealed class EnemySystem
     private EnemyAgent Spawn(EnemySpec spec, Vector3 position, bool isSummon,
         HierophantBehaviour escortOwner = null, float hpBonus = 0f, float damageBonus = 0f,
         bool usesAuthoredMaxHp = false, ArraySegment<int> xpShares = default,
-        int ordinal = 0, int ownerId = 0, bool solo = false, int wave = 0, bool elite = false)
+        int ordinal = 0, int ownerId = 0, bool solo = false, int wave = 0, bool elite = false,
+        Save.ArenaPlan.RegularRules? growth = null)
     {
         EnemyAgent agent = Registry.Spawn(spec, position, solo);
         agent.XpShares = xpShares;
@@ -585,10 +585,11 @@ public sealed class EnemySystem
         // authored numbers and never on top of a previous life's.
         if (solo && Pair != null)
             _scaling.ApplyMultipliers(agent, Pair.Hp.Value, 1, 1);
-        else if (wave > 0)
+        else if (growth.HasValue || wave > 0)
         {
             agent.IsElite = elite;
-            _scaling.ApplyMultipliers(agent, ArenaRules.Hp(wave, elite), ArenaRules.Damage(wave), 1f);
+            _scaling.ApplyMultipliers(agent, growth?.Hp(elite) ?? ArenaRules.Hp(wave, elite),
+                growth?.DamageFactor ?? ArenaRules.Damage(wave), 1f);
         }
         else
             _scaling.Apply(agent, _depth, usesAuthoredMaxHp);
@@ -607,15 +608,6 @@ public sealed class EnemySystem
         if (IsOutOfReach(agent))
         {
             agent.Health.SetExternalInvulnerable(true);
-        }
-
-        if (spec.Shine is ShineSpec shine)
-        {
-            // At spawn, contact damage carries only the depth modifier. Reuse it even
-            // for a glassback whose base bite is zero.
-            agent.ContactDamage.CopyModifiersTo(_spawnDamageModifiers);
-            agent.BoltDamage = shine.BoltDamage * (1f + _spawnDamageModifiers[0].Value);
-            _spawnDamageModifiers.Clear();
         }
 
         // **GD §10.2's first row, applied here because here is where a body is born** (M6-04

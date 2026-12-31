@@ -95,6 +95,9 @@ public sealed class DepthScaling
         // applies Π(1 + PercentMult), so handing it h(n) − 1 yields exactly h(n).
         agent.Health.MaxHp.Add(new Modifier(ModifierKind.PercentMult, hp - 1f, this));
         agent.ContactDamage.Add(new Modifier(ModifierKind.PercentMult, damage - 1f, this));
+        // Glassback reflects a fixed authored amount even when its bite is zero.
+        if (agent.Spec.Shine is { } shine)
+            agent.BoltDamage = shine.BoltDamage * damage;
         agent.MoveSpeed.Add(new Modifier(ModifierKind.PercentMult, speed - 1f, this));
 
         // Last, and after the maximum has moved. Health.Reset also clears i-frames and the

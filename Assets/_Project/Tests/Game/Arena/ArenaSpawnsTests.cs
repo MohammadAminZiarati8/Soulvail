@@ -78,6 +78,31 @@ public sealed class ArenaSpawnsTests
         _spawns.Tick(_world);
     }
 
+    [TestCase(1)]
+    [TestCase(26)]
+    public void PracticeAndRestoredRentalsUseTheSameRow(int wave)
+    {
+        var input = ArenaBalance.Initial();
+        input.Regular.Rows[0] = new ArenaBalance.Row(1, 9, 3, 0);
+        var edited = ArenaDiskTests.WithBalance(_catalog, input);
+        var composer = new ArenaComposer(edited, new SeededRandom(38), _hub);
+        for (int i = 0; i < wave; i++)
+            composer.TryNext(_plan);
+        for (int pass = 0; pass < 2; pass++)
+        {
+            _spawns.Begin(_plan, _world);
+            Step(1);
+            Assert.True(_enemies.Registry.TryGet(_spawns.EnemyId(1), out var actor));
+            Assert.AreEqual(wave == 26, actor.IsElite);
+            Assert.AreEqual(actor.Spec.MaxHp * (wave == 26 ? 2.1f : 1.09f), actor.Health.Current, .001f);
+            Assert.AreEqual(actor.Spec.ContactDamage * (wave == 26 ? 1.25f : 1.03f), actor.ContactDamage.Value, .001f);
+            _spawns.Cancel();
+            _enemies.Clear();
+            if (pass == 0)
+                new ArenaComposer(_catalog, _random, _hub).Restore(_plan.Freeze(), _plan);
+        }
+    }
+
     [TestCase(.9999f, 0)]
     [TestCase(1f, 1)]
     [TestCase(1.0001f, 1)]

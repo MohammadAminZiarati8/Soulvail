@@ -1807,16 +1807,14 @@ public sealed partial class ArenaFlowTests
     {
         Start(hero: hero);
         _blocked = true;
-        var spawn = typeof(EnemySystem).GetMethod("SpawnArrival", Internal);
-        var key = new ContentId("enemy.bullfrog");
-        EnemyAgent Rent(bool elite, int ordinal) => (EnemyAgent)spawn.Invoke(_enemies,
-            new object[] { key, Vector3.UnitX * 2, ordinal, 0, 51, elite });
+        EnemyAgent Rent(bool elite, int ordinal) => RentRegular("bullfrog", 2, 51, elite, ordinal);
         var ordinary = Rent(false, 1);
         var promoted = Rent(true, 2);
         var second = Rent(true, 3);
         Assert.IsTrue(promoted.IsElite && second.IsElite && !ordinary.IsElite);
         Assert.AreSame(promoted.Spec, ordinary.Spec);
-        Assert.AreEqual((78f, 12f), (promoted.Health.Current, promoted.ContactDamage.Value));
+        CheckRegular(ordinary, 2, 1.3f);
+        CheckRegular(promoted, 2.4f, 1.3f);
         Assert.IsFalse(_enemies.IsLight(promoted.Id));
         for (int i = 0; i < 6; i++)
             Step(close: true);
@@ -1854,8 +1852,8 @@ public sealed partial class ArenaFlowTests
         Start();
         _blocked = true;
         var id = new ContentId("enemy.mossguard");
-        var spawn = typeof(EnemySystem).GetMethod("SpawnArrival", Internal);
-        var guard = (EnemyAgent)spawn.Invoke(_enemies, new object[] { id, Vector3.UnitX * 2, 1, 0, 26, true });
+        var guard = RentRegular("mossguard", 2, 26, true, 1);
+        CheckRegular(guard, 2.1f, 1.25f);
         Step();
         Assert.IsFalse(guard.IsVulnerable);
         Assert.IsTrue(_enemies.ApplyDamage(guard.Id, 10, State.Time, _combat).Blocked);
@@ -1880,11 +1878,18 @@ public sealed partial class ArenaFlowTests
         int original = State.ArenaEnemyId(1);
         Assert.IsTrue(_enemies.Registry.TryGet(original, out var body));
         Assert.IsTrue(body.IsElite);
+        CheckRegular(body, 1.38f, 1.05f);
         Assert.IsTrue(_enemies.Stun(original, 1));
         Assert.IsTrue(body.CrowdControl.IsStunned);
         _enemies.ApplyGuardPiercingDamage(original, 10, State.Time, _combat);
         float hp = body.Health.Current;
-        var before = (State.Level, State.Xp, State.ArenaTotals.Kills, State.EnemiesLeft);
+        var before = (State.Level, State.Xp, State.ArenaTotals.Kills, State.EnemiesLeft, State.ArenaTotals.BaseDue);
+        float observed = 0;
+        _hub.Subscribe<EnemySpawned>(e =>
+        {
+            if (e.IsElite && _enemies.Registry.TryGet(e.Id, out var renewed))
+                observed = renewed.Health.Current;
+        });
         float signal = -1;
         _hub.Subscribe<ArenaWarning>(e =>
         {
@@ -1901,7 +1906,8 @@ public sealed partial class ArenaFlowTests
         Assert.IsTrue(replacement.IsElite);
         Assert.IsFalse(replacement.CrowdControl.IsStunned);
         Assert.AreEqual(hp, replacement.Health.Current);
-        Assert.AreEqual(before, (State.Level, State.Xp, State.ArenaTotals.Kills, State.EnemiesLeft));
+        Assert.AreEqual(hp, observed);
+        Assert.AreEqual(before, (State.Level, State.Xp, State.ArenaTotals.Kills, State.EnemiesLeft, State.ArenaTotals.BaseDue));
         Assert.AreEqual(984 + 1000 + 10, State.ArenaTotals.Damage, .001);
     }
 
@@ -1947,6 +1953,7 @@ public sealed partial class ArenaFlowTests
             Until(() => State.ArenaEnemyId(i) != 0);
             Assert.IsTrue(_enemies.Registry.TryGet(State.ArenaEnemyId(i), out var child));
             Assert.AreEqual("enemy.scorpling", child.Spec.Id.Value);
+            CheckRegular(child, 1.15f, 1.05f);
             Assert.IsFalse(child.IsElite || child.IsSummon);
             Assert.AreEqual(i <= 10 ? a : b, child.OwnerId);
             Kill(child.Id);

@@ -86,9 +86,10 @@ public sealed partial class ArenaOpeningTests
             }
             if (State.ArenaWave % 5 == 0 || agent.IsSummon)
                 return;
-            Assert.AreEqual(agent.Spec.MaxHp * ArenaRules.Hp(State.ArenaWave, e.IsElite),
+            var growth = Saved.Plan.RegularGrowth;
+            Assert.AreEqual(agent.Spec.MaxHp * (growth?.Hp(e.IsElite) ?? ArenaRules.Hp(State.ArenaWave, e.IsElite)),
                 agent.Health.MaxHp.Value, .001f);
-            Assert.AreEqual(agent.Spec.ContactDamage * ArenaRules.Damage(State.ArenaWave),
+            Assert.AreEqual(agent.Spec.ContactDamage * (growth?.DamageFactor ?? ArenaRules.Damage(State.ArenaWave)),
                 agent.ContactDamage.Value, .001f);
         });
     }
@@ -132,6 +133,9 @@ public sealed partial class ArenaOpeningTests
         Assert.LessOrEqual(count + State.ArenaWarnings, ArenaRules.Capacity(State.ArenaWave));
     }
 
+    private ArenaPlan.RegularRules Growth(int wave) => ArenaPlan.RegularRules.Resolve(
+        Root().Resolve<ContentCatalog>().Mode(ArenaSnapshot.Mode).Balance, wave, false, true);
+
     private void PoolCycles()
     {
         var spawn = typeof(EnemySystem).GetMethod("SpawnArrival", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -145,7 +149,7 @@ public sealed partial class ArenaOpeningTests
                 bool elite = i % 4 is 0 or 1;
                 var point = State.PlayerPosition + System.Numerics.Vector3.UnitZ * 4;
                 var actor = i % 4 == 3 ? Ui.Enemies.Spawn(id, point) :
-                    (EnemyAgent)spawn.Invoke(Ui.Enemies, new object[] { id, point, 1, 0, 51, elite });
+                    (EnemyAgent)spawn.Invoke(Ui.Enemies, new object[] { id, point, 1, 0, 51, elite, Growth(51) });
                 Assert.IsTrue(Views.TryGet(actor.Id, out var view));
                 if (i == 0)
                 {
@@ -157,9 +161,9 @@ public sealed partial class ArenaOpeningTests
                 var bar = view.GetComponent<EnemyHealthBar>();
                 Assert.AreEqual(elite, bar.EliteVisible);
                 Assert.AreEqual(elite, actor.IsElite);
-                float factor = i % 4 == 3 ? 1 : ArenaRules.Hp(51, elite);
+                float factor = i % 4 == 3 ? 1 : elite ? 2.4f : 2;
                 Assert.AreEqual(factor * actor.Spec.MaxHp, actor.Health.Current, .001f);
-                Assert.AreEqual(actor.Spec.ContactDamage * (i % 4 == 3 ? 1 : 1.2f), actor.ContactDamage.Value, .001f);
+                Assert.AreEqual(actor.Spec.ContactDamage * (i % 4 == 3 ? 1 : 1.3f), actor.ContactDamage.Value, .001f);
                 Assert.AreEqual(0, actor.OwnerId);
                 Assert.IsTrue(actor.IsVulnerable);
                 if (i == 103)
@@ -630,7 +634,7 @@ public sealed partial class ArenaOpeningTests
         {
             var id = new ContentId("enemy." + name);
             var point = State.PlayerPosition + new System.Numerics.Vector3(x, 0, z);
-            return (EnemyAgent)spawn.Invoke(Ui.Enemies, new object[] { id, point, 0, 0, 26, elite });
+            return (EnemyAgent)spawn.Invoke(Ui.Enemies, new object[] { id, point, 0, 0, 26, elite, Growth(26) });
         }
         var front = Rent("bullfrog", 0, 3, true);
         Rent("shaman", -3, 5);
@@ -694,7 +698,7 @@ public sealed partial class ArenaOpeningTests
         var spawn = typeof(EnemySystem).GetMethod("SpawnArrival", BindingFlags.Instance | BindingFlags.NonPublic);
         var point = State.PlayerPosition + System.Numerics.Vector3.UnitZ * 4;
         var id = new ContentId("enemy.bullfrog");
-        var actor = (EnemyAgent)spawn.Invoke(Ui.Enemies, new object[] { id, point, 0, 0, 16, elite });
+        var actor = (EnemyAgent)spawn.Invoke(Ui.Enemies, new object[] { id, point, 0, 0, 16, elite, Growth(16) });
         float hp = actor.Health.Current;
         int target = actor.Id;
         Ui.Combat.Targeter.Focus(target);
@@ -750,7 +754,7 @@ public sealed partial class ArenaOpeningTests
         {
             var id = new ContentId(i < 2 ? "enemy.bullfrog" : "enemy.mossguard");
             var point = State.PlayerPosition + new System.Numerics.Vector3((i - 1.5f) * 3, 0, 3);
-            actors[i] = (EnemyAgent)spawn.Invoke(Ui.Enemies, new object[] { id, point, i + 1, 0, 16, i % 2 == 1 });
+            actors[i] = (EnemyAgent)spawn.Invoke(Ui.Enemies, new object[] { id, point, i + 1, 0, 16, i % 2 == 1, Growth(16) });
         }
         yield return null;
         yield return null;

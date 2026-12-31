@@ -304,7 +304,7 @@ public sealed class ArenaDiskTests
     [TestCase("\"gatherSeconds\":1.25", "\"gatherSeconds\":1.2")]
     [TestCase("\"hpFraction\":0.7", "\"hpFraction\":1.5")]
     [TestCase("\"budget\":80", "\"budget\":81")]
-    [TestCase("\"runtime\":\"arena.g2-clear-terms\"", "\"runtime\":\"arena.unknown\"")]
+    [TestCase("\"runtime\":\"" + ArenaPlan.CurrentRuntime + "\"", "\"runtime\":\"arena.unknown\"")]
     public void InvalidV2EncounterRetainsOriginalBytes(string from, string to)
     {
         var source = WithSelection(Read(Legacy("pair")), ArenaBalance.Initial());
@@ -355,6 +355,17 @@ public sealed class ArenaDiskTests
         Assert.AreEqual(19, result.Totals.Cleared);
     }
 
+    internal static ContentCatalog WithBalance(ContentCatalog source, ArenaBalance.Settings settings)
+    {
+        var old = source.Mode(ArenaSnapshot.Mode);
+        var changed = new ModeSpec(old.Id, old.NameKey, 1, true, 1, old.Scaling, old.Xp, old.Roster, old.Arenas,
+            hasVeilrot: false, hasSanctum: false, hasFreePick: true, isListed: false, levelGrowth: old.LevelGrowth,
+            arenaRules: old.Arena, arenaSettings: settings);
+        return new ContentCatalog(source.Characters, source.Enemies,
+            source.Modes.Select(m => m.Id == old.Id ? changed : m).ToArray(), source.Skills,
+            source.Trees, source.Bosses, source.Paths);
+    }
+
     [Test]
     public void DisabledSelectionsCannotChangeAcceptedSettingsOrReplaceAnEqualRevision()
     {
@@ -369,13 +380,7 @@ public sealed class ArenaDiskTests
         other.Solos[1] = other.Solos[1] with { Gate = new ArenaBalance.Gate(false, 25, 7) };
         other.Pairs[0] = other.Pairs[0] with { Gate = new ArenaBalance.Gate(false, 30, 4) };
         other.PairChancePercent = 0;
-        var old = _catalog.Mode(ArenaSnapshot.Mode);
-        var changed = new ModeSpec(old.Id, old.NameKey, 1, true, 1, old.Scaling, old.Xp, old.Roster, old.Arenas,
-            hasVeilrot: false, hasSanctum: false, hasFreePick: true, isListed: false, levelGrowth: old.LevelGrowth,
-            arenaRules: old.Arena, arenaSettings: other);
-        var catalog = new ContentCatalog(_catalog.Characters, _catalog.Enemies,
-            _catalog.Modes.Select(m => m.Id == old.Id ? changed : m).ToArray(), _catalog.Skills,
-            _catalog.Trees, _catalog.Bosses, _catalog.Paths);
+        var catalog = WithBalance(_catalog, other);
         Read(text);
         var edited = new LocalJsonSaveStore(_root, catalog);
         var actual = edited.LoadArena().Result.Value;

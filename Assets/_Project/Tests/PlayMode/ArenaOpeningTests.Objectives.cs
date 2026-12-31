@@ -978,7 +978,7 @@ public sealed partial class ArenaOpeningTests
         var spawn = typeof(EnemySystem).GetMethod("SpawnArrival",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
         var ordinary = (EnemyAgent)spawn.Invoke(Ui.Enemies, new object[]
-            { spec, (centre + Vector3.left * 2).ToNum(), 0, 0, 8, false });
+            { spec, (centre + Vector3.left * 2).ToNum(), 0, 0, 8, false, Growth(8) });
         Assert.AreSame(marked, ordinary);
         Assert.IsTrue(Views.TryGet(ordinary.Id, out var reused));
         Assert.AreSame(view, reused);

@@ -476,6 +476,8 @@ public sealed class ArenaMixTests
             Assert.AreEqual(boundary + i, plan.Wave);
             Assert.AreEqual(202, plan.Budget);
             composer.Restore(plan.Freeze(), plan);
+            var growth = plan.Freeze().RegularGrowth.Value;
+            Assert.AreEqual((2f, 2.4f, 1.3f), (growth.Hp(false), growth.Hp(true), growth.DamageFactor));
         }
         Assert.IsFalse(composer.TryNext(plan));
         Assert.AreEqual(int.MaxValue, plan.Wave);
@@ -485,7 +487,7 @@ public sealed class ArenaMixTests
     [TestCase(49, 196)]
     [TestCase(51, 202)]
     [TestCase(int.MaxValue, 202)]
-    public void Plateau(int wave, int price)
+    public void BudgetAndLegacyPlateau(int wave, int price)
     {
         Assert.AreEqual(price, ArenaRules.Budget(wave));
         Assert.AreEqual(18, ArenaRules.Capacity(wave));

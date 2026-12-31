@@ -94,7 +94,7 @@ public sealed partial class ArenaOpeningTests
                 Assert.Zero(Views.Cues.Count);
                 yield return WaitFor(() => State.ArenaEnemyId(4) > 0, "bolt");
                 int id = State.ArenaEnemyId(4);
-                Assert.AreEqual(default(Style), CueAt(id).Style);
+                Assert.AreEqual(new Style(Glyph.Bolt), CueAt(id).Style);
                 Assert.AreEqual(Pulse.None, CueAt(id).Pulse);
                 if (pass == 1)
                     break;
@@ -285,7 +285,7 @@ public sealed partial class ArenaOpeningTests
         }
     }
 
-    private void WarmCueViews(EnemyView bolt)
+    private void WarmCueViews(EnemyView bolt, bool motor = false)
     {
         // PlayMode has no assembly reference to the Editor-only allocation helper.
         // Resolve it and the two internal render passes once outside measurement.
@@ -307,6 +307,7 @@ public sealed partial class ArenaOpeningTests
         var camera = Camera.main;
         var hub = _game.Scope.Resolve<DomainEventHub>();
         int id = bolt.Id, n = 0;
+        var start = bolt.Position;
         (int, int, int, int) ResourcesUsed() => (Resources.FindObjectsOfTypeAll<GameObject>().Length,
             Resources.FindObjectsOfTypeAll<Mesh>().Length, Resources.FindObjectsOfTypeAll<Material>().Length,
             hub.SubscriberCount<EnemyDied>() + hub.SubscriberCount<EnemyDespawned>() +
@@ -315,8 +316,16 @@ public sealed partial class ArenaOpeningTests
         {
             cues.Release(id);
             cues.Bind(id);
-            cues.Present(id, new Style(Glyph.Bolt, true, 4, n++ % 6), Pulse.Activate, n);
-            cues.SetRecipient(id, true);
+            if (motor)
+            {
+                var axis = (n++ % 4) switch { 0 => Vector3.forward, 2 => Vector3.back, _ => Vector3.zero };
+                bolt.Apply(new EnemyMoveIntent(id, axis.ToNum(), default), .01f);
+            }
+            else
+            {
+                cues.Present(id, new Style(Glyph.Bolt, true, 4, n++ % 6), Pulse.Activate, n);
+                cues.SetRecipient(id, true);
+            }
             drawWorld(camera, views);
             drawHud(hunt, position);
         }
@@ -327,11 +336,16 @@ public sealed partial class ArenaOpeningTests
         Debug.Log($"G3-14 stable objects/meshes/materials/subscribers {resources}");
         cues.Release(id);
         cues.Bind(id);
+        if (motor)
+        {
+            bolt.transform.position = start;
+            return;
+        }
         cues.SetRecipient(id, true);
         cues.Present(id, new Style(Glyph.Bolt, true, 0, 5));
     }
 
-    private IEnumerator ReviewCueFade(EnemyView crest)
+    private IEnumerator ReviewCueFade(EnemyView crest, string body = "bullfrog")
     {
         int id = crest.Id;
         var hp = State.PlayerHp;
@@ -357,13 +371,15 @@ public sealed partial class ArenaOpeningTests
         var ids = new List<int>();
         for (int i = 0; i < 4 && !crest.IsBound; i++)
         {
-            var next = Ui.Enemies.SpawnSummon(new ContentId("enemy.bullfrog"),
+            var next = Ui.Enemies.SpawnSummon(new ContentId("enemy." + body),
                 Player.Position.ToNum() + System.Numerics.Vector3.UnitX * (3 + i * 2));
             ids.Add(next.Id);
             Assert.False(Views.Cues.Present(next.Id, new Style(Glyph.Crest)));
         }
         Assert.True(crest.IsBound);
         Assert.AreNotEqual(id, crest.Id);
+        Assert.Zero(Views.Cues.Count);
+        Assert.Zero(Travel(crest).sqrMagnitude);
         yield return null;
         ReadFloor("reuse");
         foreach (int rental in ids)

@@ -54,6 +54,9 @@ public sealed partial class ArenaFlowTests
             using var gone = _hub.Subscribe<EnemyDespawned>(e => cues.Release(e.Id));
             using var retired = _hub.Subscribe<ArenaWorldRetired>(_ => cues.Clear());
             var trace = new List<object>();
+            using var warning = _hub.Subscribe<ArenaWarning>(e => trace.Add((State.Time, e)));
+            using var shot = _hub.Subscribe<ProjectileFired>(e => trace.Add((State.Time, e)));
+            using var impact = _hub.Subscribe<ProjectileImpacted>(e => trace.Add((State.Time, e)));
             using var attack = _hub.Subscribe<EnemyTelegraph>(e => trace.Add((State.Time, e.Id, e.Duration)));
             using var armor = _hub.Subscribe<Soulvail.Core.Ai.ArenaEnemyRuntime.ArmorHit>(e =>
             {
@@ -65,6 +68,15 @@ public sealed partial class ArenaFlowTests
             Until(() => State.ArenaEnemyId(10) > 0);
             Assert.AreEqual(show ? _enemies.LivingCount() : 0, cues.Count);
             var bullfrog = Member(8);
+            var jackal = Member(4);
+            CheckSpeed(jackal, 1.232f);
+            CheckSpeed(bullfrog, 1.1f);
+            _enemies.Haste(jackal.Id, .25f, .8f);
+            _enemies.Haste(bullfrog.Id, .25f, .8f);
+            _enemies.Slow(jackal.Id, .2f, 1);
+            _enemies.Stun(jackal.Id, .25f);
+            CheckSpeed(jackal, 1.04f);
+            CheckSpeed(bullfrog, 1.3f);
             for (int n = 0; n < 32; n++)
             {
                 if (n == 0)
@@ -75,13 +87,18 @@ public sealed partial class ArenaFlowTests
                     Pierce(bullfrog.Id);
                 foreach (var actor in _enemies.Registry.Alive)
                     trace.Add((actor.Id, actor.Spec.Id, actor.Health.Current, actor.ContactDamage.Value,
-                        actor.Position, actor.ArenaBinding));
+                        actor.Position, actor.ArenaBinding, actor.MoveSpeed.Value, actor.CrowdControl.SlowFraction,
+                        actor.CrowdControl.IsStunned, actor.CrowdControl.Remaining(_enemies.Statuses.Hasted)));
                 if (show)
                     for (int i = 0; i < ArenaRules.BodyLimit; i++)
                         cues.Read(i, out _);
                 _combat.Health.Heal(100);
                 Step();
+                foreach (var move in _intents.EnemyMoves)
+                    trace.Add((move.Id, move.Velocity, move.FacingXZ, move.LandingPosition));
+                trace.Add((State.Time, State.PlayerHp, State.ArenaTotals, _random.Capture()));
             }
+            CheckSpeed(jackal, 1.232f);
             Pierce(State.ArenaHuntTarget(0));
             Pierce(State.ArenaHuntTarget(1));
             Step();

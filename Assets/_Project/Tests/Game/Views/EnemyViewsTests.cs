@@ -225,6 +225,7 @@ public sealed class EnemyViewsTests
         // JG-05a rule 2: a Pitcher backed into the arena wall. It was told to retreat at 2 m/s and
         // went nowhere, and the player's lead must hear "nowhere", or every arrow lands in the wall.
         EnemyView body = Walker(new Vector3(0f, 0f, 60f));
+        body.Bind(1, body.Position, sampleTravel: true);
 
         // The body's capsule is 0.5 m wide plus a 0.08 m skin, so the wall's face at 0.58 m touches it.
         GameObject wall = Track(new GameObject("Wall"));
@@ -237,6 +238,36 @@ public sealed class EnemyViewsTests
 
         Assert.That(body.Velocity.magnitude, Is.LessThan(0.1f));
         Assert.That(body.Velocity.y, Is.Zero);
+        Assert.AreEqual(Vector3.zero, Travel(body));
+    }
+
+    private static Vector3 Travel(EnemyView body) => (Vector3)typeof(EnemyView).GetProperty("TravelDirection",
+        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(body);
+
+    [Test]
+    public void TravelFollowsOnlyTheCompletedMotorStep()
+    {
+        var view = Walker(new Vector3(0, 0, 80));
+        var walk = new EnemyMoveIntent(1, Vector3.forward.ToNum(), default);
+        view.Bind(1, view.Position, sampleTravel: true);
+        view.Apply(walk, .05f);
+        Assert.AreEqual(Vector3.forward, Travel(view));
+        view.Apply(walk, 0);
+        Assert.AreEqual(Vector3.forward, Travel(view));
+        view.transform.position += Vector3.right;
+        Assert.AreEqual(Vector3.zero, Travel(view));
+        view.Apply(walk, .05f);
+        view.Apply(new EnemyMoveIntent(1, default, System.Numerics.Vector2.UnitX), .05f);
+        Assert.AreEqual(Vector3.zero, Travel(view));
+        view.Apply(walk, .05f);
+        view.Knockback(Vector2.up, 2);
+        Assert.AreEqual(Vector3.zero, Travel(view));
+        view.Apply(new EnemyMoveIntent(1, walk.Velocity, default, Vector3.one.ToNum()), .05f);
+        Assert.AreEqual(Vector3.zero, Travel(view));
+        view.Unbind();
+        view.Bind(2, view.Position);
+        view.Apply(new EnemyMoveIntent(2, walk.Velocity, default), .05f);
+        Assert.AreEqual(Vector3.zero, Travel(view));
     }
 
     [Test]

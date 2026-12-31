@@ -26,6 +26,7 @@ public sealed partial class ArenaFlowTests
         {
             var settings = ArenaBalance.Initial();
             settings.Modifiers[0].Gate = settings.Modifiers[0].Gate with { Enabled = false };
+            settings.Modifiers[1].Gate = settings.Modifiers[1].Gate with { Enabled = false };
             _catalog = ArenaDiskTests.WithBalance(original, settings);
             Assert.False(_catalog.Mode(ArenaSnapshot.Mode).Balance.Modifiers.Any(m => m.Gate.Enabled));
             Start(opening.Seed, opening: opening);
@@ -42,6 +43,7 @@ public sealed partial class ArenaFlowTests
         var original = _catalog;
         var settings = ArenaBalance.Initial();
         settings.Bands[1].ChancePercent = 100;
+        settings.Modifiers[1].Gate = settings.Modifiers[1].Gate with { Enabled = false };
         settings.Effects = settings.Effects with { ArmorReduction = reduction, ArmorBreakHp = threshold };
         ArenaSnapshot opening;
         try
@@ -79,7 +81,18 @@ public sealed partial class ArenaFlowTests
             _catalog = original;
         }
         Assert.AreEqual(1, opening.Seed);
-        Start(opening.Seed, opening: opening);
+        // Keep the original Armored-only successor as a control for the mixed pool.
+        try
+        {
+            var settings = ArenaBalance.Initial();
+            settings.Modifiers[1].Gate = settings.Modifiers[1].Gate with { Enabled = false };
+            _catalog = ArenaDiskTests.WithBalance(original, settings);
+            Start(opening.Seed, opening: opening);
+        }
+        finally
+        {
+            _catalog = original;
+        }
         Assert.IsEmpty(State.FreezeArenaPlan().Modifiers);
         _combat.Weapon.FireRate.Base = 0;
         for (int i = 0; i < 1000 && !_run.OpeningRecorder.NeedsCapture; i++)

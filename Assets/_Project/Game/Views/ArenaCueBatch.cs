@@ -97,6 +97,12 @@ internal sealed class ArenaCueBatch : IDisposable
                 continue;
             if (frame.Style.Range > 0)
                 Range(view.Position, frame.Style.Range);
+            if (frame.Style.Icon == ArenaCues.Glyph.Bolt)
+            {
+                var travel = view.TravelDirection;
+                if (travel != default)
+                    Wind(view, travel, enemies.Cues.Elapsed);
+            }
             if (!frame.Style.Accent && frame.Pulse == ArenaCues.Pulse.None)
                 continue;
 
@@ -129,6 +135,38 @@ internal sealed class ArenaCueBatch : IDisposable
         _mesh.SetVertexBufferData(_vertices, 0, 0, _count * 4);
         _mesh.SetSubMesh(0, new SubMeshDescriptor(0, _count * 6));
         _mesh.bounds = _mesh.GetSubMesh(0).bounds;
+    }
+
+    // Three tapered slipstreams share the 24-quad body allowance with the
+    // mutually exclusive shell. No retained trail or emitter between steps.
+    private void Wind(EnemyView view, Vector3 forward, double elapsed)
+    {
+        var root = view.transform;
+        float scale = root.lossyScale.x;
+        float height = view.LowShell ? .36f : view.ArmorAnchor ? .62f : .76f;
+        float span = view.LowShell ? .53f : view.ArmorAnchor ? .49f : .39f;
+        var center = root.position + Vector3.up * (height * scale);
+        var side = Vector3.Cross(Vector3.up, forward) * scale;
+        var back = -forward * scale;
+        float phase = (float)(elapsed % 1) * (4 * Mathf.PI);
+        for (int i = -1; i <= 1; i++)
+        {
+            float shift = Mathf.Sin(phase + 2 * i);
+            var head = center + side * (i * span) + back * ((i == 0 ? .25f : .08f) + .07f * shift);
+            var tail = head + back * ((i == 0 ? 1.38f : 1.05f) + .13f * shift);
+            var bend = Vector3.Lerp(head, tail, .4f) + side * (.081f * i);
+            Stroke(.098f, _shadow, .54f);
+            Stroke(.061f, _bone, .94f);
+
+            void Stroke(float width, Color tint, float opacity)
+            {
+                tint.a = opacity;
+                var w = side * width;
+                Quad(head - w * .65f, head + w * .65f, bend - w, bend + w, tint);
+                Quad(bend - w, bend + w, tail, tail, tint);
+                _vertices[_count * 4 - 2].Tint.a = _vertices[_count * 4 - 1].Tint.a = 0;
+            }
+        }
     }
 
     private void Shell(EnemyView view)

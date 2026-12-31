@@ -119,7 +119,8 @@ public sealed partial class ArenaFlowTests
         var id = actor.Id;
         var original = actor.ArenaBinding.Value;
         Assert.AreEqual(original, actor.ArenaBinding.Value);
-        CheckSpeed(actor, 1.03f);
+        CheckSpeed(actor, 1.1536f);
+        Assert.False(_enemies.SetDirectMovementBonus(id, 0));
         _world.HostileClaims = opening.Plan.Cap - 1;
         _enemies.ApplyHeroDamage(id, 12, State.Time, _combat);
         actor.Health.Heal(3);
@@ -148,6 +149,9 @@ public sealed partial class ArenaFlowTests
         int previous = id;
         for (int i = 0; i < 3; i++)
         {
+            _enemies.Haste(previous, .25f, 4);
+            _enemies.Slow(previous, .2f, 3);
+            CheckSpeed(actor, 1.04f);
             if (i == 0)
                 _enemies.Registry.Clear();
             if (i == 1)
@@ -159,10 +163,14 @@ public sealed partial class ArenaFlowTests
             var reuse = _enemies.SpawnSummon(actor.Spec.Id, Vector3.Zero);
             Assert.AreSame(actor, reuse);
             Assert.IsNull(reuse.ArenaBinding);
+            CheckSpeed(reuse, 1);
             Assert.Zero(reuse.Health.GrantedShield);
             _enemies.Despawn(reuse.Id);
             Until(() => State.ArenaEnemyId(1) > 0);
             actor = Member(1);
+            CheckSpeed(actor, 1.1536f);
+            Assert.False(actor.CrowdControl.Has(_enemies.Statuses.Hasted));
+            Assert.Zero(actor.CrowdControl.SlowFraction);
             Assert.Greater(actor.Id, previous);
             Assert.GreaterOrEqual(State.Time - lostAt, 1);
             Assert.False(_enemies.Despawn(id));

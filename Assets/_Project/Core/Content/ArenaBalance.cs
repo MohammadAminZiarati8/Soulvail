@@ -92,7 +92,7 @@ public sealed class ArenaBalance
     private static Modifier[] TrialModifiers()
     {
         Modifier Entry(string name, int wave, int weight, int limit, params string[] enemies) =>
-            new(new ContentId("modifier." + name), new(name == "armored", wave, weight), limit,
+            new(new ContentId("modifier." + name), new(name is "armored" or "haste", wave, weight), limit,
                 Array.ConvertAll(enemies, enemy => new Eligibility(new ContentId("enemy." + enemy),
                     name == "regeneration" && enemy == "scorpion" ? 50 : 100)));
 

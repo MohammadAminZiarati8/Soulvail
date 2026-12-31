@@ -174,6 +174,13 @@ namespace Soulvail.Game.Views
         /// </remarks>
         public Vector3 Velocity => _velocity;
 
+        // Only a completed walking step can leave a wake. Knockback also writes
+        // Velocity, and a transform correction between steps is not travel.
+        private Vector3 _stepEnd;
+        private Vector3 _travel;
+        private bool _sampleTravel;
+        internal Vector3 TravelDirection => !_isKnockedBack && Position == _stepEnd ? _travel : default;
+
         internal event Action<float> MoveApplied;
 
         /// <summary>
@@ -343,6 +350,7 @@ namespace Soulvail.Game.Views
         {
             if (intent.LandingPosition is System.Numerics.Vector3 landing)
             {
+                _travel = default;
                 CancelKnockback();
                 transform.position = landing.ToUnity();
                 _velocity = Vector3.zero;
@@ -356,7 +364,16 @@ namespace Soulvail.Game.Views
                 return;
             }
 
-            _velocity = MoveBody(intent.Velocity.ToUnity(), dt);
+            var requested = intent.Velocity.ToUnity();
+            _velocity = MoveBody(requested, dt);
+            if (_sampleTravel && dt > 0)
+            {
+                _stepEnd = Position;
+                // Ignore contact jitter, depenetration and blocked requests.
+                float speed = _velocity.magnitude;
+                _travel = speed > .025f && speed <= requested.magnitude + .05f &&
+                    Vector3.Dot(_velocity, requested) > 0 ? _velocity / speed : default;
+            }
 
             Face(intent.FacingXZ);
             MoveApplied?.Invoke(dt);
@@ -372,7 +389,7 @@ namespace Soulvail.Game.Views
         /// <see cref="Unbound"/> would report itself into the snapshot under an id core can never
         /// resolve, which core ignores in silence.
         /// </exception>
-        public void Bind(int id, Vector3 position)
+        public void Bind(int id, Vector3 position, bool sampleTravel = false)
         {
             if (id <= Unbound)
             {
@@ -383,6 +400,8 @@ namespace Soulvail.Game.Views
             }
 
             _id = id;
+            _sampleTravel = sampleTravel;
+            _stepEnd = _travel = default;
             _velocity = Vector3.zero;
 
             // Back to rest, so a body pooled while it was falling (M1-19) does not arrive at its
@@ -401,6 +420,8 @@ namespace Soulvail.Game.Views
         public void Unbind()
         {
             _id = Unbound;
+            _sampleTravel = false;
+            _stepEnd = _travel = default;
             _velocity = Vector3.zero;
             _fallSpeed = 0f;
 
@@ -618,6 +639,7 @@ namespace Soulvail.Game.Views
             _knockbackTo = _knockbackFrom + new Vector3(directionXZ.x * scale, 0f, directionXZ.y * scale);
             _knockbackElapsed = 0f;
             _isKnockedBack = true;
+            _travel = default;
         }
 
         private void Awake()

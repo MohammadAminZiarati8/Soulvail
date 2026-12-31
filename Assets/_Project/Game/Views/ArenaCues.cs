@@ -37,6 +37,7 @@ public sealed class ArenaCues
     public ArenaCues(RunSession session) => _session = session;
 
     public int Count { get; private set; }
+    internal double Elapsed => _session.ArenaElapsedSeconds;
     internal bool HasPresentation { get; private set; }
 
     private int Find(int id)
@@ -69,7 +70,13 @@ public sealed class ArenaCues
                 Count++;
             ref var slot = ref _slots[i];
             slot = new Slot { Id = id };
-            if (state.ArenaBinding(id) is { Modifier: { Effect: ArenaPlan.Armored } } owner)
+            var binding = state.ArenaBinding(id);
+            if (binding?.Modifier?.Effect is ArenaPlan.Haste)
+            {
+                slot.Style = new Style(Glyph.Bolt);
+                HasPresentation = true;
+            }
+            else if (binding is { Modifier: { Effect: ArenaPlan.Armored } } owner)
             {
                 slot.ArmorOrdinal = owner.Ordinal;
                 if (!owner.ArmorBroken)

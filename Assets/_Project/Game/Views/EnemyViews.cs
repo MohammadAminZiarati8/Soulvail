@@ -589,7 +589,8 @@ public sealed class EnemyViews : IDisposable
             healthBar.Bind(evt.Id, evt.IsElite);
         }
 
-        view.Bind(evt.Id, position);
+        view.Bind(evt.Id, position, Cues != null &&
+            _session.State.ArenaBinding(evt.Id)?.Modifier?.Effect is ArenaPlan.Haste);
         view.GetComponent<EnemyStatusView>()?.Bind(evt.Id);
         if (view.TryGetComponent(out MatriarchView matriarch))
         {

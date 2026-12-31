@@ -105,6 +105,10 @@ public sealed class ArenaEnemyRuntime
         }
         life.Binding = life.Binding with { Id = agent.Id };
         agent.Arena = this;
+        // Wave movement is already installed. A replacement reads the same frozen
+        // contribution, independently of native status timers on the old rental.
+        if (life.Binding.Modifier?.Effect is ArenaPlan.Haste haste)
+            agent.CrowdControl.SetDirectMovementBonus(haste.Move);
     }
 
     internal Binding? Current(EnemyAgent agent)
@@ -129,6 +133,8 @@ public sealed class ArenaEnemyRuntime
         }
         life.Binding = binding with { Id = 0 };
         agent.Arena = null;
+        if (binding.Modifier?.Effect is ArenaPlan.Haste)
+            agent.CrowdControl.SetDirectMovementBonus(0);
     }
 
     internal bool AwaitingRepair(int ordinal) => _lives[ordinal - 1].Remaining > 0;

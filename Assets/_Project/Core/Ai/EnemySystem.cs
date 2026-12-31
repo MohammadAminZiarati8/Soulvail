@@ -992,9 +992,10 @@ public sealed class EnemySystem
     public bool IsMarked(int enemyId) =>
         TryLiving(enemyId, out EnemyAgent agent) && agent.CrowdControl.IsMarked;
 
-    /// <summary>Replace this rental's direct movement bonus. Zero removes it.</summary>
+    /// <summary>Replace a free direct contribution. Accepted Haste owns its slot until release.</summary>
     public bool SetDirectMovementBonus(int enemyId, float fraction) =>
-        TryLiving(enemyId, out var agent) && agent.CrowdControl.SetDirectMovementBonus(fraction);
+        TryLiving(enemyId, out var agent) && agent.ArenaBinding?.Modifier?.Effect is not Save.ArenaPlan.Haste &&
+        agent.CrowdControl.SetDirectMovementBonus(fraction);
 
     /// <summary>Replace the single Commander contribution. Zero removes it.</summary>
     public bool SetCommanderMovementBonus(int enemyId, float fraction) =>

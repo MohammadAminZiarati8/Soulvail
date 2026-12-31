@@ -85,14 +85,21 @@ public readonly struct ArenaTotals
 /// <summary>One committed boundary. Rest holds the next draw. Terminal carries only the frozen result.</summary>
 public readonly struct ArenaSnapshot
 {
-    public const int CurrentVersion = 1;
-    public const int CurrentRules = 1;
+    public const int CurrentVersion = 2;
+    public const int CurrentRules = 2;
     public static readonly ContentId Mode = new("mode.arena");
 
     public ArenaSnapshot(ArenaStamp stamp, ContentId heroId, int seed, ArenaPhase phase, ArenaTotals totals,
         ArenaPlan plan = null, ArenaBuild build = null, float restSeconds = 0, ArenaOutcome outcome = ArenaOutcome.None,
-        float? recovered = null, float? healFraction = null)
+        float? recovered = null, float? healFraction = null, int version = CurrentVersion)
     {
+        if (version is not (1 or CurrentVersion))
+            throw new NotSupportedException("Unsupported Arena schema.");
+        if (version == 1 && (plan is { IsLegacy: false } || healFraction.HasValue ||
+            phase == ArenaPhase.Rest && (!recovered.HasValue ||
+                restSeconds != (totals.Cleared % 5 == 0 ? ArenaBossRules.RestSeconds : ArenaRules.OrdinaryRestSeconds))))
+            throw new ArgumentException("Incompatible rules 1 boundary.");
+
         // The preview may have entirely different terms. Rules 1 only wrote the amount.
         float fraction = healFraction ?? LegacyHeal(totals.Cleared);
         if (healFraction.HasValue && !recovered.HasValue || !float.IsFinite(fraction) || fraction is < 0 or > 1 ||
@@ -122,8 +129,8 @@ public readonly struct ArenaSnapshot
                 throw new ArgumentException("Invalid Arena checkpoint.");
 
             int completedPairs = totals.Bosses - totals.WaveBossCredits - totals.Cleared / 5;
-            if (!plan.IsLegacy && (plan.SpentPairs.Count > completedPairs + (plan.BossCount == 2 ? 1 : 0) ||
-                plan.RecentFight.Count == 2 && plan.BossCount == 0 && completedPairs == 0))
+            if (plan.SpentPairs.Count > completedPairs + (plan.BossCount == 2 ? 1 : 0) ||
+                plan.RecentFight.Count == 2 && plan.BossCount == 0 && completedPairs == 0)
                 throw new ArgumentException("Arena history exceeds the completed fights.");
 
             bool valid = phase switch
@@ -139,7 +146,7 @@ public readonly struct ArenaSnapshot
                 throw new ArgumentException("Arena phase does not match the saved wave.");
         }
 
-        Version = CurrentVersion;
+        Version = version;
         Stamp = stamp;
         HeroId = heroId;
         Seed = seed;
@@ -154,7 +161,7 @@ public readonly struct ArenaSnapshot
     }
 
     public int Version { get; }
-    public int RulesRevision => CurrentRules;
+    public int RulesRevision => Version == 1 ? 1 : CurrentRules;
     public ContentId ModeId => Mode;
     public ArenaStamp Stamp { get; }
     public ContentId HeroId { get; }
@@ -170,7 +177,7 @@ public readonly struct ArenaSnapshot
 
     private static float LegacyHeal(int cleared) => cleared > 0 && cleared % 5 == 0 ? ArenaBossRules.RecoveryFraction : 0;
 
-    public bool Matches(ArenaSnapshot other) => Stamp.SameAttempt(other.Stamp) &&
+    public bool Matches(ArenaSnapshot other) => Version == other.Version && Stamp.SameAttempt(other.Stamp) &&
         Stamp.Revision == other.Stamp.Revision && HeroId == other.HeroId && Seed == other.Seed &&
         Applied == other.Applied && Recovered == other.Recovered && Phase == other.Phase &&
         Outcome == other.Outcome && RestSeconds == other.RestSeconds &&
@@ -234,13 +241,10 @@ public readonly struct ArenaSnapshot
 
     public void ValidateContent(ContentCatalog catalog)
     {
-        if (Version != CurrentVersion || catalog == null || !catalog.TryGetMode(Mode, out ModeSpec mode) ||
+        if (Version is not (1 or CurrentVersion) || catalog == null || !catalog.TryGetMode(Mode, out ModeSpec mode) ||
             mode.Arena == null || !catalog.TryGetCharacter(HeroId, out CharacterSpec hero))
             throw new ArgumentException("Missing Arena mode or hero.");
 
-        // The active codec cannot represent extended plans. Never silently discard them on write.
-        if (Plan is { IsLegacy: false } || Applied is { } terms && terms.HealFraction != LegacyHeal(Totals.Cleared))
-            throw new ArgumentException("Arena boundary cannot be represented by rules 1.");
         Plan?.ValidateContent(catalog, mode);
         Build?.ValidateContent(catalog, mode, hero);
     }

@@ -1088,7 +1088,8 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             for (int i = 0; i < build.Manual.Count; i++)
                 if (skills.SlotAt(i) != build.Manual[i])
                     throw new ArgumentException("Unregistered Arena slot.");
-            if (checkpointArena.Recovered > combat.Health.MaxHp.Value * ArenaBossRules.RecoveryFraction + .0001f ||
+            if (checkpointArena.Applied is { } applied &&
+                checkpointArena.Recovered > combat.Health.MaxHp.Value * applied.HealFraction + .0001f ||
                 build.Hp > combat.Health.MaxHp.Value || build.Shield > combat.Health.ShieldMax)
                 throw new ArgumentException("Arena vitals exceed the restored build.");
             combat.Health.Restore(build.Hp, build.Shield);

@@ -27,7 +27,7 @@ public sealed class ArenaReloadTests
             AppDomain.CurrentDomain.SetData(Key, token);
             var catalog = ArenaDiskTests.Catalog();
             var store = new LocalJsonSaveStore(DirectoryFor(token), catalog);
-            var first = ArenaDiskTests.Snapshot(1);
+            var first = ArenaDiskTests.DiskBoundary(catalog, 1);
             var progress = new ArenaProgress(first.Stamp.Lineage, true,
                 new[] { new ArenaBest(first.HeroId, 17) }, first.Stamp.AttemptId);
             var stage = ArenaDiskTests.Campaign(catalog);
@@ -35,8 +35,8 @@ public sealed class ArenaReloadTests
                 .WithArena(progress).WithShards(500)).GetAwaiter().GetResult();
             store.SaveRun(stage).GetAwaiter().GetResult();
             for (int i = 1; i <= 3; i++)
-                ArenaDiskTests.Save(store, ArenaDiskTests.Snapshot(i));
-            ArenaDiskTests.Save(store, ArenaDiskTests.Snapshot(4, outcome: ArenaOutcome.Finish));
+                ArenaDiskTests.Save(store, ArenaDiskTests.DiskBoundary(catalog, i));
+            ArenaDiskTests.Save(store, ArenaDiskTests.DiskBoundary(catalog, 4, outcome: ArenaOutcome.Finish));
             foreach (string file in Directory.GetFiles(DirectoryFor(token)))
                 File.Copy(file, file + ".expected");
             EditorUtility.RequestScriptReload();

@@ -3,6 +3,7 @@ using System.Collections;
 using System.IO;
 using NUnit.Framework;
 using Soulvail.Core.Content;
+using Soulvail.Core.Director;
 using Soulvail.Core.Ports;
 using Soulvail.Core.Run;
 using Soulvail.Core.Save;
@@ -25,7 +26,6 @@ namespace Soulvail.Tests.PlayMode;
 public sealed class ArenaRoutingTests
 {
     private static readonly ContentId Ranger = new("character.ranger");
-    private static readonly ContentId Floor = new("arena.greybox");
     private static string PathFor(string name) => Path.Combine(Application.persistentDataPath, name);
     private float _timeScale;
 
@@ -55,9 +55,11 @@ public sealed class ArenaRoutingTests
         var score = new ArenaScore(mirror.Value);
         foreach (var target in first.Plan.Arrivals)
             score.Kill(1, target.Ordinal);
-        var preview = new ArenaPlan(2, ArenaObjective.Normal, Floor, ArenaTerrain.Bare, 0,
-            first.Plan.Random, first.Plan.Arrivals, first.Plan.Bag, first.Plan.Signatures, first.Plan.RecentBosses);
-        Assert.That(writer.Commit(score.Clear(preview, first.Build, 2.5f)).Result, Is.True);
+        var buffer = new ArenaWavePlan();
+        var composer = new ArenaComposer(catalog, new SeededRandom(first.Seed), hub);
+        composer.Restore(first.Plan, buffer);
+        composer.TryNext(buffer);
+        Assert.That(writer.Commit(score.Clear(buffer.Freeze(), first.Build, 2.5f, 0)).Result, Is.True);
         var terminal = new ArenaScore(mirror.Value).End(false, true);
         disk.SaveArena(terminal).GetAwaiter().GetResult();
         Assert.That(disk.LoadProfile().Result.Value.Shards, Is.EqualTo(100));
@@ -77,6 +79,66 @@ public sealed class ArenaRoutingTests
         Assert.That(File.ReadAllBytes(PathFor(LocalJsonSaveStore.RunFileName)), Is.EqualTo(checkpoint));
         Assert.That(Root().Resolve<SavedRun>().Value.Seed, Is.EqualTo(70801));
     }
+
+#if UNITY_EDITOR
+    [UnityTest]
+    public IEnumerator MixedVersionResumeAdmitsFrozenPreviewAndPreservesCampaignContinue()
+    {
+        _timeScale = Time.timeScale;
+        Assert.True(Directory.Exists(PathFor(SaveShelter.FolderName)));
+        string path = PathFor(LocalJsonSaveStore.ArenaFileName);
+        string legacy = File.ReadAllText(Path.Combine("Docs", "plan", "Arena-G3", "08", "Fixtures", "rest.json"));
+        var hero = AxeMasterCampaignDriver.Beastmaster;
+        var progress = new ArenaProgress(Guid.Parse("3837853847f54173bef49a088e152b6e"), true,
+            new[] { new ArenaBest(Ranger, 17) }, Guid.Parse("d2b22dd2529a494ab805912efb2a4ff2"));
+        var owner = PlayerProfile.Default.WithUnlocked(new[] { hero }).WithSelection(hero, ArenaAccess.Jungle)
+            .WithArena(progress).WithShards(505);
+        yield return LoadBoot(owner);
+        var catalog = Root().Resolve<ContentCatalog>();
+        var store = new LocalJsonSaveStore(Application.persistentDataPath, catalog);
+        store.SaveProfile(owner).GetAwaiter().GetResult();
+        var stage = new TestStart(catalog).At(ArenaAccess.Jungle, hero, 50508, new SeededRandom(50508).Capture(), 2);
+        store.SaveRun(stage).GetAwaiter().GetResult();
+        byte[] campaign = File.ReadAllBytes(PathFor(LocalJsonSaveStore.RunFileName));
+        File.WriteAllText(path, legacy);
+        var rest = store.LoadArena().Result.Value;
+        var preview = rest.Plan;
+        Assert.True(preview.IsLegacy);
+        for (int pass = 0; pass < 2; pass++)
+        {
+            yield return RestartRoot();
+            yield return WaitFor(MenuReady, "mixed slots");
+            var accepted = Root().Resolve<SavedArena>().Value;
+            if (pass == 0)
+                Assert.AreEqual(legacy, File.ReadAllText(path));
+            Assert.AreEqual(pass == 0 ? ArenaPhase.Rest : ArenaPhase.Opening, accepted.Phase);
+            Tap(GameObject.Find("OpenArena").GetComponent<Button>());
+            Tap(GameObject.Find("ArenaAction").GetComponent<Button>());
+            yield return WaitFor(RunReady, "Resume Arena");
+            var run = LifetimeScope.Find<RunScope>().Container.Resolve<RunSession>();
+            yield return WaitFor(() => run.State.ArenaWave == 2 && !run.OpeningRecorder.Waiting, "admit W2");
+            var opening = store.LoadArena().Result.Value;
+            Assert.True(opening.Matches(run.OpeningRecorder.Accepted));
+            Assert.AreEqual((4L, 2, 1, 5L), (opening.Stamp.Revision, opening.Totals.Reached,
+                opening.Totals.Cleared, opening.Totals.BaseDue));
+            Assert.True(opening.Plan.IsLegacy);
+            Assert.AreEqual(preview.Arrivals, opening.Plan.Arrivals);
+            Assert.AreEqual(preview.Random, opening.Plan.Random);
+            Assert.AreEqual(rest.Build.Hp, opening.Build.Hp);
+            StringAssert.Contains("\"version\":2,\"rulesRevision\":2", File.ReadAllText(path));
+            yield return SceneManager.LoadSceneAsync(SceneLoader.Menu);
+            yield return WaitFor(MenuReady, "return to Continue");
+            CollectionAssert.AreEqual(campaign, File.ReadAllBytes(PathFor(LocalJsonSaveStore.RunFileName)));
+            Assert.AreEqual(505, store.LoadProfile().Result.Value.Shards);
+        }
+        byte[] preserved = File.ReadAllBytes(path);
+        Tap(Field<Button>(Menu(), "_continue"));
+        yield return WaitFor(RunReady, "Campaign Continue");
+        var state = LifetimeScope.Find<RunScope>().Container.Resolve<RunSession>().State;
+        Assert.AreEqual((hero, ArenaAccess.Jungle, 2, 50508), (state.CharacterId, state.ModeId, state.StageIndex, state.Seed));
+        CollectionAssert.AreEqual(preserved, File.ReadAllBytes(path));
+    }
+#endif
 
     [UnityTest]
     public IEnumerator AlternateShelteredRunsAcrossRestart()

@@ -3,7 +3,7 @@ using Soulvail.Core.Save;
 
 namespace Soulvail.Core.Run;
 
-/// <summary>Rules revision 1. Round each individual rate, never the accumulated amount.</summary>
+/// <summary>Arena revisions 1 and 2 share rates. Round each individual rate, never the accumulated amount.</summary>
 public static class ArenaRewards
 {
     private static int Band(int wave) => wave > 0
@@ -41,7 +41,8 @@ public static class ArenaRewards
         long journalWrites = snapshot.Stamp.Revision - 1 - t.Reached - t.Cleared -
             (snapshot.Phase == ArenaPhase.Terminal ? 1 : 0);
         bool pairNow = t.WaveBossCredits == 2 || snapshot.Plan?.BossCount == 2 || journalWrites > pairs;
-        return snapshot.Version == ArenaSnapshot.CurrentVersion && t.ClearShards == clears &&
+        return (snapshot.Version, snapshot.RulesRevision) is (1, 1) or (ArenaSnapshot.CurrentVersion, ArenaSnapshot.CurrentRules) &&
+            t.ClearShards == clears &&
             first != 0 && (pairs == 0 ? discount == 0 : first + 2 * (pairs - 1) <= blocks - (pairNow ? 1 : 0)) &&
             (!pairNow || blocks >= 3 && (snapshot.Plan == null || snapshot.Plan.BossCount == 2)) &&
             journalWrites >= 0 && journalWrites <= pairs + Math.Min(1, t.WaveBossCredits);

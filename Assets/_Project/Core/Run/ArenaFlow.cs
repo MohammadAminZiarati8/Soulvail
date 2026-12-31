@@ -26,7 +26,6 @@ internal sealed class ArenaFlow : IDisposable
     private readonly LevelTracker _progression;
     private readonly CombatBlackboard _board;
     private readonly Stat _restDuration = new(ArenaRules.OrdinaryRestSeconds);
-    private readonly Stat _bossRest = new(ArenaBossRules.RestSeconds);
     private readonly Stat _recovery = new(ArenaBossRules.RecoveryFraction);
     private readonly PlayerCombat _combat;
     private double _restLeft;
@@ -103,7 +102,7 @@ internal sealed class ArenaFlow : IDisposable
             _bound = true;
             if (opening.Phase == ArenaPhase.Rest)
             {
-                _restLeft = opening.RestSeconds;
+                _restLeft = opening.Applied.Value.RestSeconds;
                 Recovered = opening.Recovered.Value;
                 _board.IsResting = true;
                 Phase = ArenaRunPhase.Rest;
@@ -281,16 +280,18 @@ internal sealed class ArenaFlow : IDisposable
             if (pets?.LandingAttackPending == true)
                 return;
             _score.Complete(_waveSeconds);
-            bool boss = Plan.BossCount > 0;
+            var terms = Plan.Terms;
+            _restDuration.Base = terms.RestSeconds;
+            _recovery.Base = terms.HealFraction;
             Recovered = 0;
-            if (boss)
+            if (_recovery.Value > 0)
                 Recovered = _combat.Health.Heal(_combat.Health.MaxHp.Value * _recovery.Value);
             _events.Publish(new ArenaWaveCleared(Plan.Wave, Plan.Objective));
             if (Stopped)
                 return;
             if (!_composer.TryNext(Plan, _score.Totals.Kills))
                 return;
-            _restLeft = boss ? _bossRest.Value : _restDuration.Value;
+            _restLeft = _restDuration.Value;
             Phase = ArenaRunPhase.Rest;
             AtBoundary = true;
             PresentRest();

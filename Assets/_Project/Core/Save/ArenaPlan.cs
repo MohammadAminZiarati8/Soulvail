@@ -55,6 +55,15 @@ public sealed class ArenaPlan
         IReadOnlyList<PairKey> SpentPairs, IReadOnlyList<Assignment> Assignments);
     public record struct Assignment(int Ordinal, ContentId Modifier);
 
+    // Persist only the resolved values used by this wave. Runtime identifies the consumers
+    // that were active at acceptance, independently of later implementation changes.
+    public const string LegacyRuntime = "arena.g2";
+    public const string CurrentRuntime = "arena.g2-clear-terms";
+    public record struct Resolved(ContentId Runtime, RegularRules? Regular, float BossWarningSeconds,
+        IReadOnlyList<Appointment> Appointments, IReadOnlyList<ContentId> RepeatAttacks, PairRules? Pair,
+        ClearTerms Terms, IReadOnlyList<ContentId> SpentSolos, IReadOnlyList<PairKey> SpentPairs,
+        IReadOnlyList<Modifier> Modifiers);
+
     public record struct PairKey
     {
         public PairKey(ContentId a, ContentId b)
@@ -93,7 +102,7 @@ public sealed class ArenaPlan
     public ArenaPlan(int wave, ArenaObjective objective, ContentId floorId, ArenaTerrain terrain,
         float duration, RandomState random, IReadOnlyList<ArenaArrival> arrivals,
         IReadOnlyList<ArenaObjective> bag, IReadOnlyList<ulong> signatures, IReadOnlyList<ContentId> recentBosses,
-        long requiredBefore = 0, Selection? selection = null)
+        long requiredBefore = 0, Selection? selection = null, Resolved? resolved = null)
     {
         if (wave < 1 || floorId.Value == null || objective is < ArenaObjective.Normal or > ArenaObjective.DoubleBoss ||
             terrain is < ArenaTerrain.Bare or > ArenaTerrain.Cover || !float.IsFinite(duration) ||
@@ -189,23 +198,60 @@ public sealed class ArenaPlan
             throw new ArgumentException("Invalid Arena admission limits.");
         Budget = (int)budget;
         ReservedThreat = objective == ArenaObjective.Hazard ? (Budget * 15 + 99) / 100 : 0;
-        if (selection.HasValue && cost + ReservedThreat > Budget)
+        if ((selection.HasValue || resolved.HasValue) && cost + ReservedThreat > Budget)
             throw new ArgumentException("Arena recipe exceeds its admission limits.");
 
-        IsLegacy = !selection.HasValue;
+        if (resolved is Resolved saved)
+        {
+            if (selection.HasValue || saved.Runtime.Value is not (LegacyRuntime or CurrentRuntime))
+                throw new ArgumentException("Unsupported Arena runtime.");
+            Runtime = saved.Runtime;
+            Regular = saved.Regular;
+            BossWarningSeconds = saved.BossWarningSeconds;
+            Appointments = ArenaSnapshot.Copy(saved.Appointments, 2);
+            RepeatAttacks = ArenaSnapshot.Copy(saved.RepeatAttacks, 7);
+            Pair = saved.Pair;
+            Terms = saved.Terms;
+            SpentSolos = SoloCycle(saved.SpentSolos);
+            SpentPairs = PairCycle(saved.SpentPairs);
+            Modifiers = ArenaSnapshot.Copy(saved.Modifiers, ArenaRules.BodyLimit);
+            if (IsLegacy)
+            {
+                var original = new ArenaPlan(wave, objective, floorId, terrain, duration, random, Arrivals,
+                    Bag, Signatures, RecentBosses, requiredBefore);
+                if (!Matches(original))
+                    throw new ArgumentException("Legacy Arena settings changed.");
+            }
+            else
+            {
+                ValidateSelection();
+                ValidateResolved(elite);
+            }
+            return;
+        }
+
+        Runtime = selection.HasValue ? Current : Legacy;
         var balance = selection?.Balance;
         if (selection is Selection draw)
         {
             if (balance == null)
                 throw new ArgumentException("Missing resolved Arena settings.");
-            SpentSolos = Cycle(draw.SpentSolos, 10, (a, b) => string.CompareOrdinal(a.Value, b.Value));
-            SpentPairs = Cycle(draw.SpentPairs, 12, (a, b) => a.First == b.First
-                ? string.CompareOrdinal(a.Second.Value, b.Second.Value) : string.CompareOrdinal(a.First.Value, b.First.Value));
+            SpentSolos = SoloCycle(draw.SpentSolos);
+            SpentPairs = PairCycle(draw.SpentPairs);
             ValidateSelection();
             Modifiers = ResolveModifiers(balance, draw.Assignments);
         }
+        else
+        {
+            // Rules 1 proves only the last solo and, sometimes, an ordered pair.
+            // A count of older pairs is not proof of their identities.
+            if (LastSolo.Value != null)
+                SpentSolos = Array.AsReadOnly(new[] { LastSolo });
+            if (RecentFight.Count == 2)
+                SpentPairs = Array.AsReadOnly(new[] { new PairKey(RecentFight[0], RecentFight[1]) });
+        }
 
-        // Rules 1 remains the live path. Its factors must be reproducible without today's asset.
+        // Reconstruct G2 factors without consulting current authoring.
         bool boss = BossCount > 0;
         if (Arrivals.Count > BossCount)
         {
@@ -225,10 +271,11 @@ public sealed class ArenaPlan
             {
                 var row = Arrivals[i];
                 var solo = balance?.Solos.FirstOrDefault(s => s.Id == row.Id) ?? default;
-                if (!IsLegacy && solo.Id != row.Id)
-                    throw new ArgumentException("Missing appointed Arena boss settings.");
-                appointments[i] = new Appointment(row.Ordinal, row.Id, IsLegacy ? default : solo.Growth.At(wave));
-                attacks?.AddRange(solo.RepeatAttacks);
+                // The G2 selector can still appoint a boss whose optional override row was removed.
+                var growth = solo.Id == row.Id ? solo.Growth : balance?.Boss;
+                appointments[i] = new Appointment(row.Ordinal, row.Id, growth?.At(wave) ?? default);
+                if (solo.Id == row.Id)
+                    attacks?.AddRange(solo.RepeatAttacks);
             }
             Appointments = Array.AsReadOnly(appointments);
             if (attacks != null)
@@ -256,7 +303,10 @@ public sealed class ArenaPlan
     public IReadOnlyList<ulong> Signatures { get; }
     public IReadOnlyList<ContentId> RecentBosses { get; }
     public int BossCount { get; }
-    public bool IsLegacy { get; }
+    private static readonly ContentId Legacy = new(LegacyRuntime);
+    private static readonly ContentId Current = new(CurrentRuntime);
+    public ContentId Runtime { get; }
+    public bool IsLegacy => Runtime == Legacy;
     public int Cap { get; }
     public int Budget { get; }
     public int ReservedThreat { get; }
@@ -272,6 +322,13 @@ public sealed class ArenaPlan
     public IReadOnlyList<ContentId> RepeatAttacks { get; } = Array.Empty<ContentId>();
     public PairRules? Pair { get; }
     public ClearTerms Terms { get; }
+
+    private static IReadOnlyList<ContentId> SoloCycle(IReadOnlyList<ContentId> ids) =>
+        Cycle(ids, 10, (a, b) => string.CompareOrdinal(a.Value, b.Value));
+
+    private static IReadOnlyList<PairKey> PairCycle(IReadOnlyList<PairKey> pairs) =>
+        Cycle(pairs, 12, (a, b) => a.First == b.First
+            ? string.CompareOrdinal(a.Second.Value, b.Second.Value) : string.CompareOrdinal(a.First.Value, b.First.Value));
 
     private static IReadOnlyList<T> Cycle<T>(IReadOnlyList<T> source, int maximum, Comparison<T> compare)
     {
@@ -309,6 +366,88 @@ public sealed class ArenaPlan
             if (row.Id.Value != id || row.Group != 2 || row.Xp != 0 || row.Sector != Arrivals[1].Sector || row.Delay != 0)
                 throw new ArgumentException("Incompatible Arena support arrival.");
         }
+    }
+
+    // These are implementation limits, not the current draw configuration. A dormant
+    // value still has to be safe and must survive the next change of runtime.
+    private void ValidateResolved(bool elite)
+    {
+        if (Regular.HasValue != (Arrivals.Count > BossCount) || Appointments.Count != BossCount ||
+            Pair.HasValue != (BossCount == 2) || !In(Terms.RestSeconds, .01f, 60) ||
+            !In(Terms.HealFraction, 0, BossCount == 0 ? 0 : 1) ||
+            (BossCount == 0 ? BossWarningSeconds != 0 : !In(BossWarningSeconds, 1.4f, 60)))
+            throw new ArgumentException("Inconsistent Arena settings.");
+
+        if (Regular is RegularRules r && (!In(r.HpFactor, 1, 11) || !In(r.DamageFactor, 1, 11) ||
+            !In(r.MoveFactor, 1, 1.15f) || !In(r.CombinedMoveCap, r.MoveFactor, 1.3f) ||
+            !In(r.WarningSeconds, 1, 60) || !In(r.EliteFactor, 1, 10) ||
+            (elite ? !In(r.EliteCeiling, r.HpFactor * r.EliteFactor, 110) : r.EliteFactor != 1 || r.EliteCeiling != 0)))
+            throw new ArgumentException("Unsafe Arena regular settings.");
+
+        for (int i = 0; i < BossCount; i++)
+        {
+            var (ordinal, id, bonus) = Appointments[i];
+            if (ordinal != i + 1 || id != Arrivals[i].Id || !In(bonus.Hp, 0, 10) ||
+                !In(bonus.Damage, 0, 10) || !In(bonus.MoveOrCut, 0, .30f))
+                throw new ArgumentException("Invalid Arena appointment.");
+        }
+        for (int i = 0; i < RepeatAttacks.Count; i++)
+            if (!Appointments.Any(a => a.Id.Value == "boss.croaker") ||
+                RepeatAttacks[i].Value is not ("attack.croaker.lash" or "attack.croaker.slam") ||
+                i > 0 && string.CompareOrdinal(RepeatAttacks[i - 1].Value, RepeatAttacks[i].Value) >= 0)
+                throw new ArgumentException("Invalid Arena repeat timer.");
+
+        if (Pair is PairRules pair)
+        {
+            float available = pair.WarningSeconds - .30f;
+            float radius = pair.RingRadiusMetres;
+            if (!In(pair.HpFraction, .01f / 100, 1) || !In(pair.HandoffSeconds, 1.25f, 60) ||
+                !In(pair.GatherSeconds, 1.25f, 60) || pair.TravelSeconds != ArenaBalance.HopTravelSeconds ||
+                !In(radius, ArenaBalance.FissureRadiusMetres, 18) || !In(pair.WalkMetresPerSecond, .01f, 3.1f) ||
+                available * pair.WalkMetresPerSecond <= ArenaBalance.FissureRadiusMetres + ArenaSpawns.PlayerRadius ||
+                (available + radius / Ai.CroakerBehaviour.ShockwaveSpeed) * pair.WalkMetresPerSecond <= radius + ArenaSpawns.PlayerRadius)
+                throw new ArgumentException("Unsafe Arena pair settings.");
+        }
+
+        int last = 0;
+        foreach (var m in Modifiers)
+        {
+            if (BossCount != 0 || m.Ordinal <= last || m.Ordinal > Arrivals.Count ||
+                Arrivals[m.Ordinal - 1] is not { Role: ArenaRole.Required, Elite: false } ||
+                !Supported(m, Arrivals[m.Ordinal - 1].Id.Value))
+                throw new ArgumentException("Invalid saved Arena modifier.");
+            last = m.Ordinal;
+        }
+    }
+
+    private static bool In(float value, float min, float max) => value >= min && value <= max;
+
+    private bool Supported(Modifier m, string enemy)
+    {
+        const float minimum = .01f / 100;
+        bool melee = enemy is "enemy.frog" or "enemy.scorpion";
+        bool heavy = enemy == "enemy.bullfrog";
+        bool ranged = enemy == "enemy.pitcher";
+        return Wave >= 11 && (m.Id.Value, m.Effect) switch
+        {
+            ("modifier.armored", Armored a) => (melee || heavy) && In(a.Reduction, 0, .99f) && In(a.BreakHp, minimum, .99f),
+            ("modifier.haste", Haste h) => (melee || ranged || enemy == "enemy.jackal") && In(h.Move, 0, .3f),
+            ("modifier.shielded", Shielded s) => (melee || ranged) && In(s.Hp, minimum, 1),
+            ("modifier.regeneration", Regeneration r) => Wave >= 16 && (heavy || enemy == "enemy.scorpion") &&
+                In(r.DelaySeconds, .01f, 60) && In(r.HpPerSecond, minimum, 1) && In(r.LifetimeHp, minimum, 1),
+            ("modifier.berserker", Berserker b) => Wave >= 16 && (melee || heavy) &&
+                In(b.TriggerHp, minimum, .99f) && In(b.Damage, 0, .3f) && In(b.Move, 0, .3f) &&
+                In(b.ProtectionSeconds, .01f, 60) && In(b.LethalFloorHp, .01f, 1),
+            ("modifier.commander", Commander c) => Wave >= 21 && (heavy || enemy == "enemy.frog") &&
+                In(c.RadiusMetres, .01f, 18) && In(c.Damage, 0, .25f) && In(c.Move, 0, .3f),
+            ("modifier.enraged", Enraged e) => Wave >= 21 && melee && In(e.RadiusMetres, .01f, 18) &&
+                e.StackLimit is >= 1 and <= 5 && In(e.StackSeconds, .01f, 60) &&
+                In(e.DamagePerStack, 0, 50f / e.StackLimit / 100) && In(e.MovePerStack, 0, 25f / e.StackLimit / 100),
+            ("modifier.explosive", Explosive x) => Wave >= 16 && melee && In(x.WarningSeconds, 1.5f, 60) &&
+                In(x.RadiusMetres, .01f, 18) && In(x.BaseDamage, minimum, 1.5f) &&
+                (x.WarningSeconds - .4f) * 3 > x.RadiusMetres + ArenaSpawns.PlayerRadius,
+            _ => false
+        };
     }
 
     private IReadOnlyList<Modifier> ResolveModifiers(ArenaBalance balance, IReadOnlyList<Assignment> rows)
@@ -351,10 +490,13 @@ public sealed class ArenaPlan
     // A regular draw cannot spend a boss. A boss can only extend or restart its own cycle.
     internal bool Follows(ArenaPlan previous)
     {
-        if (previous.IsLegacy)
-            return true;
-        if (IsLegacy || FloorId != previous.FloorId)
+        if (IsLegacy)
+            return previous.IsLegacy;
+        if (FloorId != previous.FloorId)
             return false;
+        // The original fixed W5 and W6 prefix has no history array. Its only appointment was Croaker.
+        if (previous.IsLegacy && previous.Wave is 5 or 6 && previous.RecentBosses.Count == 0)
+            return RecentBosses.Count == 1 && LastSolo.Value == "boss.croaker" && SpentSolos.Count == 1;
         if (BossCount == 0)
             return RecentBosses.SequenceEqual(previous.RecentBosses) &&
                 SpentSolos.SequenceEqual(previous.SpentSolos) && SpentPairs.SequenceEqual(previous.SpentPairs);
@@ -369,12 +511,15 @@ public sealed class ArenaPlan
     private static bool Advances<T>(IReadOnlyList<T> prior, IReadOnlyList<T> next, T accepted) =>
         next.Count == 1 || next.Count == prior.Count + 1 && !prior.Contains(accepted) && prior.All(next.Contains);
 
-    internal bool Matches(ArenaPlan other) => RequiredBefore == other.RequiredBefore && Wave == other.Wave && Objective == other.Objective &&
+    internal bool SameRecipe(ArenaPlan other) => RequiredBefore == other.RequiredBefore && Wave == other.Wave && Objective == other.Objective &&
         FloorId == other.FloorId && Terrain == other.Terrain && Duration == other.Duration &&
         Random.Equals(other.Random) && Arrivals.SequenceEqual(other.Arrivals) && Bag.SequenceEqual(other.Bag) &&
         Signatures.SequenceEqual(other.Signatures) && RecentBosses.SequenceEqual(other.RecentBosses) &&
         Cap == other.Cap && Budget == other.Budget && ReservedThreat == other.ReservedThreat &&
-        IsLegacy == other.IsLegacy && LayoutId == other.LayoutId && Regular == other.Regular &&
+        LayoutId == other.LayoutId;
+
+    internal bool Matches(ArenaPlan other) => SameRecipe(other) &&
+        Runtime == other.Runtime && Regular == other.Regular &&
         BossWarningSeconds == other.BossWarningSeconds && Pair == other.Pair && Terms == other.Terms &&
         Appointments.SequenceEqual(other.Appointments) && RepeatAttacks.SequenceEqual(other.RepeatAttacks) &&
         SpentSolos.SequenceEqual(other.SpentSolos) && SpentPairs.SequenceEqual(other.SpentPairs) &&
@@ -382,7 +527,9 @@ public sealed class ArenaPlan
 
     internal void ValidateContent(ContentCatalog catalog, ModeSpec mode)
     {
-        if (FloorId != mode.Arenas[0].ArenaId || RecentBosses.Any(id => !catalog.TryGetBoss(id, out _)))
+        if (FloorId != mode.Arenas[0].ArenaId || RecentBosses.Any(id => !catalog.TryGetBoss(id, out _)) ||
+            SpentSolos.Any(id => !catalog.TryGetBoss(id, out _)) ||
+            SpentPairs.Any(key => !catalog.TryGetBoss(key.First, out _) || !catalog.TryGetBoss(key.Second, out _)))
             throw new ArgumentException("Unknown Arena floor or boss history.");
         foreach (ArenaArrival entry in Arrivals)
         {

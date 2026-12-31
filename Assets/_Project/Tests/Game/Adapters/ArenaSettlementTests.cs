@@ -123,7 +123,11 @@ public sealed class ArenaSettlementTests
     public void OriginalV1WithoutExactClocksLoadsWithoutRewriting()
     {
         Assert.IsTrue(_writer.Prepare(Ranger, 17, Guid.NewGuid()).Result);
-        string source = File.ReadAllText(Arena);
+        var slot = _saved.Value;
+        string source = ArenaDiskTests.Legacy("opening")
+            .Replace("3837853847f54173bef49a088e152b6e", slot.Stamp.Lineage.ToString("N"))
+            .Replace("d2b22dd2529a494ab805912efb2a4ff2", slot.Stamp.AttemptId.ToString("N"))
+            .Replace("\"previousBest\":17", "\"previousBest\":0");
         string legacy = Regex.Replace(source, "\"clocks\":true,.*?\"combatSeconds\":[^,]+,", "");
         Assert.AreNotEqual(source, legacy);
         File.WriteAllText(Arena, legacy);
@@ -175,7 +179,7 @@ public sealed class ArenaSettlementTests
         score.Advance(12.5f, false);
         foreach (var target in _saved.Value.Plan.Arrivals)
             score.Kill(1, target.Ordinal);
-        return score.Clear(ArenaDiskTests.Snapshot(3).Plan, _saved.Value.Build, 2.5f);
+        return score.Clear(NextPlan(1), _saved.Value.Build, 2.5f, 0);
     }
 
     private void Save(ArenaSnapshot slot) =>
@@ -398,7 +402,7 @@ public sealed class ArenaSettlementTests
         {
             "missing" => null,
             "corrupt" => "{",
-            "future" => json.Replace("\"version\":1", "\"version\":9"),
+            "future" => json.Replace("\"version\":2", "\"version\":9"),
             "conflict" => json.Replace(terminal.Stamp.AttemptId.ToString("N"), Guid.NewGuid().ToString("N")),
             "sequence" => json.Replace("\"sequence\":1", "\"sequence\":2"),
             "hero" => json.Replace(Ranger.Value, Beastmaster.Value),
@@ -497,16 +501,16 @@ public sealed class ArenaSettlementTests
     [Test]
     public void JournalAndCapThroughDisk([Values] bool lostAck, [Values] bool partial)
     {
-        Save(Prepare());
+        Save(Prepare(4));
         for (int wave = 1; wave <= 30; wave++)
         {
             var score = new ArenaScore(_saved.Value);
             Assert.That(ArenaSettlement.BestWave(Owner, _saved.Value, _catalog, Ranger), Is.EqualTo(wave));
             Assert.That(ArenaSettlement.BestWave(Owner, _saved.Value, _catalog), Is.EqualTo(Math.Max(8, wave)));
-            score.Advance(10, false);
+            score.Advance(Math.Max(10, _saved.Value.Plan.Duration), false);
             score.Damage(15, 10, true);
             score.Kill(wave, 1);
-            if (wave == 1)
+            if (wave != 20)
                 for (int i = 2; i <= _saved.Value.Plan.Arrivals.Count; i++)
                     score.Kill(wave, i);
             if (wave == 20)
@@ -535,7 +539,7 @@ public sealed class ArenaSettlementTests
                 score.Kill(wave, 1);
             }
             var preview = NextPlan(wave);
-            Save(score.Clear(preview, _saved.Value.Build, 2.5f));
+            Save(score.Clear(preview, _saved.Value.Build, _saved.Value.Plan.Terms.RestSeconds, 0));
             if (wave == 20)
                 Assert.That(_saved.Value.Totals.BaseDue, Is.EqualTo(310));
             if (wave < 30)
@@ -550,30 +554,20 @@ public sealed class ArenaSettlementTests
         Assert.That(Owner.Arena.Receipt.Value.BasePaid, Is.EqualTo(505));
     }
 
-    private static ArenaPlan NextPlan(int wave)
-    {
-        var preview = ArenaDiskTests.Snapshot(wave * 2 + 1).Plan;
-        if (wave == 19)
-            preview = new ArenaPlan(20, ArenaObjective.DoubleBoss, preview.FloorId, ArenaTerrain.Slabs,
-                0, preview.Random, new[] { preview.Arrivals[0],
-                    new ArenaArrival(2, 1, new ContentId("boss.duneclaw"), ArenaRole.Boss,
-                        ArenaSector.West, false, 0, 0, 0) },
-                preview.Bag, preview.Signatures, preview.RecentBosses);
-        return preview;
-    }
+    private ArenaPlan NextPlan(int wave) => ArenaDiskTests.Draw(_catalog, wave + 1, _saved.Value.Seed);
 
     private void ToPair()
     {
-        Save(Prepare());
+        Save(Prepare(4));
         for (int wave = 1; wave <= 19; wave++)
         {
             var current = new ArenaScore(_saved.Value);
-            current.Advance(10, false);
+            current.Advance(Math.Max(10, _saved.Value.Plan.Duration), false);
             current.Damage(10, 10, true);
             foreach (var entry in _saved.Value.Plan.Arrivals)
                 Assert.IsTrue(current.Kill(wave, entry.Ordinal));
             var preview = NextPlan(wave);
-            Save(current.Clear(preview, _saved.Value.Build, wave % 5 == 0 ? 6 : 2.5f));
+            Save(current.Clear(preview, _saved.Value.Build, _saved.Value.Plan.Terms.RestSeconds, 0));
             Save(new ArenaScore(_saved.Value).Open(_saved.Value.Build));
         }
     }
@@ -651,6 +645,7 @@ public sealed class ArenaSettlementTests
         if (mode != "read")
         {
             ToPair();
+            long priorKills = _saved.Value.Totals.Kills;
             var score = new ArenaScore(_saved.Value);
             score.Advance(2, false);
             score.Damage(8, 8, true);
@@ -662,7 +657,7 @@ public sealed class ArenaSettlementTests
             if (first == 1)
                 Assert.IsTrue(_writer.Retry().Result);
             Keep("credit");
-            Assert.AreEqual((1, 23L, 190d, 261L), (journal.Totals.WaveBossCredits, journal.Totals.Kills,
+            Assert.AreEqual((1, priorKills, 190d, 261L), (journal.Totals.WaveBossCredits, journal.Totals.Kills,
                 journal.Totals.Damage, journal.Totals.BaseDue));
             var terminal = new ArenaScore(journal).End(first == 1, first == 2);
             _disk.SaveArena(terminal).GetAwaiter().GetResult();

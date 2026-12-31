@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Numerics;
 using NUnit.Framework;
@@ -8,6 +9,8 @@ using Soulvail.Core.Director;
 using Soulvail.Core.Events;
 using Soulvail.Core.Run;
 using Soulvail.Core.Save;
+using Soulvail.Game.Adapters;
+using Soulvail.Tests.Game.Adapters;
 using Soulvail.Tests.Core.Support;
 
 namespace Soulvail.Tests.Game.Arena;
@@ -18,6 +21,85 @@ public sealed partial class ArenaFlowTests
     {
         Assert.IsTrue(_enemies.Registry.TryGet(State.ArenaEnemyId(ordinal), out var actor));
         return actor;
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void MixedVersionPairRestUsesTheClearedWaveOnly(bool legacy)
+    {
+        string directory = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))).FullName;
+        try
+        {
+            string file = Path.Combine(directory, "arena.json");
+            var store = new LocalJsonSaveStore(directory, _catalog);
+            File.WriteAllText(file, ArenaDiskTests.Legacy("pair"));
+            var source = store.LoadArena().Result.Value;
+            if (!legacy)
+            {
+                var settings = ArenaBalance.Initial();
+                settings.BossHealPercent = 23;
+                settings.Timing = settings.Timing with { BossRestSeconds = 7, RegularRestSeconds = 4 };
+                settings.PairedHpPercent = 62;
+                source = ArenaDiskTests.WithSelection(source, settings);
+                File.WriteAllText(file, ArenaDiskTests.Encode(_catalog, source));
+            }
+            var accepted = store.LoadArena().Result.Value;
+            Start(accepted.Seed, opening: accepted);
+            Until(() => State.ArenaReleased == 2);
+            // Pair HP and boss progression are still dormant even with custom parameters.
+            Assert.AreEqual(1304.8, Member(1).Health.Current + Member(2).Health.Current, .01);
+            Pierce(Member(1).Id);
+            Step();
+            ArenaSnapshot Commit()
+            {
+                var recorder = _run.OpeningRecorder;
+                var proposed = recorder.Capture(_world.PlayerPosition);
+                ArenaDiskTests.Save(store, proposed);
+                var actual = store.LoadArena().Result.Value;
+                recorder.Acknowledge(actual);
+                Assert.True(proposed.Matches(recorder.Accepted));
+                return actual;
+            }
+            var journal = Commit();
+            Assert.AreEqual(261, journal.Totals.BaseDue);
+            Stop();
+            Start(journal.Seed, opening: journal);
+            Until(() => State.ArenaReleased == 2);
+            Pierce(Member(2).Id);
+            Step();
+            Assert.False(_run.OpeningRecorder.Waiting);
+            Assert.AreEqual(261, State.ArenaTotals.BaseDue);
+            _combat.Health.ApplyDamage(State.PlayerHp - 50, State.Time);
+            Pierce(Member(1).Id);
+            Step();
+            var rest = Commit();
+            Assert.AreEqual(310, rest.Totals.BaseDue);
+            Assert.AreEqual(accepted.Plan.Terms, rest.Applied);
+            Assert.AreEqual(legacy ? 6 : 7, rest.RestSeconds);
+            Assert.AreEqual(State.PlayerMaxHp * (legacy ? .15f : .23f), rest.Recovered.Value, .001f);
+            Assert.AreEqual(50 + rest.Recovered.Value, rest.Build.Hp, .001f);
+            Assert.False(rest.Plan.IsLegacy);
+            Assert.AreEqual(new ArenaPlan.ClearTerms(2.5f, 0), rest.Plan.Terms);
+            Assert.AreEqual(journal.Plan.SpentPairs, rest.Plan.SpentPairs);
+            Assert.AreEqual(journal.Plan.SpentSolos, rest.Plan.SpentSolos);
+            var expected = Admit();
+            Stop();
+            Start(rest.Seed, opening: rest);
+            Assert.AreEqual(rest.Build.Hp, State.PlayerHp);
+            Assert.AreEqual(rest.RestSeconds, State.ArenaRestRemaining);
+            Until(() => _run.OpeningRecorder.NeedsCapture);
+            var opening = Commit();
+            Assert.True(expected.Matches(opening));
+            Assert.AreEqual(rest.Build.Hp, opening.Build.Hp);
+            Assert.IsNull(opening.Applied);
+            Assert.AreEqual(rest.Plan.Random, opening.Plan.Random);
+            Assert.AreEqual(rest.Plan.Signatures, opening.Plan.Signatures);
+            Assert.AreEqual(rest.Plan.Arrivals, opening.Plan.Arrivals);
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [TestCase(true, 1)]

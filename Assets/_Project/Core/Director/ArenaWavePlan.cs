@@ -32,7 +32,27 @@ public sealed class ArenaWavePlan
     public ArenaObjective Objective { get; internal set; }
     public ReadOnlySpan<ArenaArrival> Arrivals => Entries.AsSpan(0, Count);
 
-    public ArenaPlan Freeze() => Freeze(null);
+    // A restore keeps its exact settings until the composer draws again. Fresh draws
+    // use immutable balance data and bounded scratch space, including in practice.
+    internal ArenaPlan Accepted;
+    internal ArenaBalance Balance;
+    internal readonly ContentId[] Solos = new ContentId[10];
+    internal readonly ArenaPlan.PairKey[] Pairs = new ArenaPlan.PairKey[12];
+    internal int SoloCount, PairCount;
+
+    internal ArenaPlan.ClearTerms Terms => Accepted?.Terms ?? (BossCount == 0
+        ? new ArenaPlan.ClearTerms(Balance.Clocks.RegularRestSeconds, 0)
+        : new ArenaPlan.ClearTerms(Balance.Clocks.BossRestSeconds, Balance.BossHealFraction));
+
+    public ArenaPlan Freeze()
+    {
+        if (Accepted != null)
+            return Accepted;
+        if (Balance == null)
+            return Freeze(null);
+        return Accepted = Freeze(new ArenaPlan.Selection(Balance, new ArraySegment<ContentId>(Solos, 0, SoloCount),
+            new ArraySegment<ArenaPlan.PairKey>(Pairs, 0, PairCount), Array.Empty<ArenaPlan.Assignment>()));
+    }
 
     // Keep selections local to this draw. The composer reuses the buffer on the next wave.
     public ArenaPlan Freeze(ArenaPlan.Selection? selection)

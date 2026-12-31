@@ -23,6 +23,9 @@ public sealed class ArenaMixTests
         var mixed = new HashSet<ContentId>();
         static bool Same(ArenaPlan a, ArenaPlan b) =>
             a.Wave == b.Wave && a.Terrain == b.Terrain && a.Duration == b.Duration && a.Objective == b.Objective && a.Random.Equals(b.Random) &&
+            a.Runtime == b.Runtime && a.Regular == b.Regular && a.Pair == b.Pair && a.Terms == b.Terms &&
+            a.SpentSolos.SequenceEqual(b.SpentSolos) && a.SpentPairs.SequenceEqual(b.SpentPairs) &&
+            a.Appointments.SequenceEqual(b.Appointments) && a.RepeatAttacks.SequenceEqual(b.RepeatAttacks) &&
             a.RequiredBefore == b.RequiredBefore && a.Bag.SequenceEqual(b.Bag) &&
             a.Signatures.SequenceEqual(b.Signatures) && a.RecentBosses.SequenceEqual(b.RecentBosses) &&
             a.Arrivals.SequenceEqual(b.Arrivals);
@@ -240,7 +243,7 @@ public sealed class ArenaMixTests
         var accepted = new ArenaPlan(6, ArenaObjective.Elite, boss.FloorId, ArenaTerrain.Bare,
             0, random.Capture(), rows, bag, new[] { boss.Signatures[1], 4776533083716232976UL },
             boss.RecentBosses, 29);
-        composer.Restore(accepted, plan);
+        composer.Restore(ArenaDiskTests.LegacyRecipe(catalog, accepted, 95), plan);
         Assert.Zero(composer.Draws);
         Assert.AreEqual(rows, plan.Freeze().Arrivals);
         Assert.AreEqual(accepted.Random, random.Capture());
@@ -264,7 +267,7 @@ public sealed class ArenaMixTests
         var carried = new ArenaPlan(20, p.Objective, p.FloorId, p.Terrain, 0, p.Random, p.Arrivals,
             p.Bag.Where(c => c != ArenaObjective.Hazard).Take(remainder).ToArray(),
             p.Signatures, p.RecentBosses, p.RequiredBefore);
-        composer.Restore(carried, plan);
+        composer.Restore(ArenaDiskTests.LegacyRecipe(ArenaDiskTests.Catalog(), carried, 6), plan);
         var restored = plan.Freeze();
         Assert.AreEqual(carried.Arrivals, restored.Arrivals);
         Assert.AreEqual(carried.Bag, restored.Bag);
@@ -297,7 +300,7 @@ public sealed class ArenaMixTests
         var old = new ArenaPlan(11, ArenaObjective.Survival, p.FloorId, p.Terrain, 30, p.Random, p.Arrivals,
             p.Bag.Where(c => c != ArenaObjective.Hazard).ToArray(),
             new[] { p.Signatures[0], 13110561509313814043UL }, p.RecentBosses, 72);
-        composer.Restore(old, plan);
+        composer.Restore(ArenaDiskTests.LegacyRecipe(ArenaDiskTests.Catalog(), old, 19), plan);
         Assert.AreEqual(0, composer.Draws);
         for (int wave = 12; wave <= 16; wave++)
         {
@@ -332,7 +335,7 @@ public sealed class ArenaMixTests
             0, new RandomState(1020105020798548672, 14073345182758510294, 15589448731620106227,
                 4883564143358019500, 17139983820980495544), rows, Array.Empty<ArenaObjective>(),
             new ulong[] { 1336, 1540 }, Array.Empty<ContentId>());
-        composer.Restore(old, plan);
+        composer.Restore(ArenaDiskTests.LegacyRecipe(ArenaDiskTests.Catalog(), old, 17), plan);
         Assert.Zero(composer.Draws);
         Assert.AreEqual(rows, plan.Freeze().Arrivals);
         Assert.AreEqual(50, plan.Cost);
@@ -341,7 +344,13 @@ public sealed class ArenaMixTests
         {
             Assert.IsTrue(composer.TryNext(plan));
             if (wave == 7)
-                Assert.AreEqual(40, plan.Freeze().RequiredBefore);
+            {
+                var next = plan.Freeze();
+                Assert.AreEqual(40, next.RequiredBefore);
+                Assert.False(next.IsLegacy);
+                Assert.AreEqual("boss.croaker", next.SpentSolos.Single().Value);
+                Assert.IsEmpty(next.SpentPairs);
+            }
             if (wave < 10)
                 Assert.IsTrue(used.Add(plan.Objective));
             composer.Restore(plan.Freeze(), plan);
@@ -421,7 +430,7 @@ public sealed class ArenaMixTests
                 var totals = new ArenaTotals(score.Reached, score.Cleared, score.PreviousBest,
                     score.Kills, score.Bosses + extra, 0, score.Elapsed, score.Damage, score.ClearShards, score.BossShards + bonus);
                 var snapshot = new ArenaSnapshot(sample.Stamp, sample.HeroId, sample.Seed, sample.Phase, totals,
-                    plan.Freeze(), sample.Build, sample.RestSeconds);
+                    plan.Freeze(), sample.Build, sample.RestSeconds, recovered: sample.Recovered);
                 long t = Stopwatch.GetTimestamp();
                 string json = encode(snapshot);
                 long enc = Stopwatch.GetTimestamp() - t;

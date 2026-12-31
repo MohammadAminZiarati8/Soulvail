@@ -1,6 +1,6 @@
 # Arena G3 playtest improvements
 
-**31 December 2026 · plan committed at `c10d4a5e` on main · 7/72 complete · next G3-08, awaiting explicit instruction.** This checklist belongs to the [AR38–40 follow-up](Arena-Implementation.md#phase-10--balance). AR38–40 engineering acceptance stays open, G3 belongs to the owner and AR41–42 has not started.
+**31 December 2026 · plan committed at `c10d4a5e` on main · 8/72 complete · next G3-09, awaiting explicit instruction.** This checklist belongs to the [AR38–40 follow-up](Arena-Implementation.md#phase-10--balance). AR38–40 engineering acceptance stays open, G3 belongs to the owner and AR41–42 has not started.
 
 The [six decisions](Arena-G3-Decisions.md) govern changed mechanics and initial values. The [Arena plan](Arena-Implementation.md) governs unchanged behaviour. [Design notes](Arena-Design.md) explain the intended play experience. The [AR38–40 measurements](Arena-AR38-40-Verification.md) are the comparison baseline. Earlier tables, including G2, describe earlier builds wherever they differ. **Approved** means approved for initial testing. **Trial** means an engineering choice that can be tuned with evidence.
 
@@ -13,7 +13,7 @@ Follow numeric order on main, one requested task per session. The numbers after 
 | Phase | Checklist | Done | Milestone |
 |---|---|---:|---|
 | A · [Timing and wave feedback](#phase-a) | 01–04 | 4/4 | Paired jump and objective transitions are legible |
-| B · [Settings, replay and regular growth](#phase-b) | 05–11 | 3/7 | Legacy openings preserved, first pressure comparison |
+| B · [Settings, replay and regular growth](#phase-b) | 05–11 | 4/7 | Legacy openings preserved, first pressure comparison |
 | C · [Modifier system and content](#phase-c) | 12–24 | 0/13 | Eight effects individually checked, measured together |
 | D · [Boss systems](#phase-d) | 25–34 | 0/10 | Scaled reference solos, deterministic rotations, safe layouts |
 | E · [Solo admissions](#phase-e) | 35–43 | 0/9 | Eight individual decisions, ten intended solos, comparison before pairs |
@@ -21,7 +21,7 @@ Follow numeric order on main, one requested task per session. The numbers after 
 | G · [Individual pair decisions](#phase-g) | 55–66 | 0/12 | Reference rechecked, 11 candidates individually admitted or held |
 | H · [Integrated review](#phase-h) | 67–72 | 0/6 | Current technical evidence and owner playtest brief |
 
-**Counters to maintain** · 0/8 modifiers verified · 2 previously enabled solos, 0/8 additions verified · 1 previously enabled pair, 0/12 G3 dispositions · 0/144 potential positioning cases · 0/7 paths reviewed together. Record pass, reproducible rejection, or blocked separately. Next eligible ID is **G3-08**. Active configuration is the G2/AR38–40 candidate with [corrected paired Croaker timing](Arena-G3/01/Verification.md), [wave objectives and Hunt markers](Arena-G3/03/Verification.md) and [objective success and survivor fades](Arena-G3/04/Verification.md). [Open risks](#coverage-and-holds) retain their existing gates. Maintain these fields and evidence links here. Reopen affected rows if later changes invalidate their evidence.
+**Counters to maintain** · 0/8 modifiers verified · 2 previously enabled solos, 0/8 additions verified · 1 previously enabled pair, 0/12 G3 dispositions · 0/144 potential positioning cases · 0/7 paths reviewed together. Record pass, reproducible rejection, or blocked separately. Next eligible ID is **G3-09**. Active configuration is the G2/AR38–40 candidate with [corrected paired Croaker timing](Arena-G3/01/Verification.md), [wave objectives and Hunt markers](Arena-G3/03/Verification.md) and [objective success and survivor fades](Arena-G3/04/Verification.md). [Open risks](#coverage-and-holds) retain their existing gates. Maintain these fields and evidence links here. Reopen affected rows if later changes invalidate their evidence.
 
 ## Session contract
 
@@ -196,13 +196,15 @@ Trial limits use the whole plan as a conservative simultaneous bound. One direct
 
   **Pass · 31 December 2026** · [Filters, immutable captures, transitions and compatibility](Arena-G3/07/Verification.md) on `f9b9a7d1` plus G3-07, Unity 6000.3.23f1. Final EditMode 756/756/0/0. Scratch reuse preserved W15 support and W20 appointments. Reversed first kills retained 261 until both died in one pass and clear yielded 310. Rest facts stayed separate from W21. Rules 1, Campaign v8, profile v6 and real save hashes preserved. No new runtime rules or outstanding selected checks. Next G3-08 awaits separate instruction.
 
-- [ ] **G3-08 · Read legacy openings and persist new ones safely** — Needs 07.
+- [x] **G3-08 · Read legacy openings and persist new ones safely** — Needs 07.
 
   Wire v2/rules 2 through `Game/Adapters/ArenaJson`, `Core/Save/ArenaSnapshot`, `ArenaRecorder`, `Core/Director/ArenaComposer.Load` and `ArenaComposer.Mix`. Check `ArenaRewards.Valid`, `ArenaFlow`, `RunSession` and local store successor comparisons. Consume saved rest/heal values consistently in `ArenaRecorder.Validate` and `RunSession` restoration. Keep legacy constants for accepted v1 plans. Only activate a new rule on fresh draws once its runtime consumer is ready. Carry the resolved parameters for accepted v2 waves across incremental enabling, including when a feature was off. Validate v1 first, upgrade in memory and switch formats on normal durable writes. No change to Campaign or profile formats.
 
   **Pass** Prepared, combat, partial-pair, rest and terminal fixtures survive. Legacy prefix, W6 seed 95, bag variants and late lone Croaker replay without extra draws. Reopen after a settings edit with the same accepted values. Future version, broken identity, stale write and malformed cycles retain files. Credit and settlement survive one interrupted replacement.
 
   **Check** E select `ArenaDiskTests`, `ArenaReloadTests`, `ArenaMixTests` legacy cases and `ArenaSettlementTests` for these boundaries. P one sheltered mixed-version Resume with Campaign Continue intact. This crosses codec, boot and receipt ownership.
+
+  **Pass · 31 December 2026** · [Fixtures, filters, replay, recovery and settlement](Arena-G3/08/Verification.md) on `b273f65f` plus G3-08, Unity 6000.3.23f1. Final EditMode 870/870/0/0 and sheltered PlayMode 3/3/0/0. Validated v1 before in-memory upgrade. Normal writes now use Arena v2/rules 2. Frozen settings, legacy recipes, five cursors, reversed W20 credit and once-only recovery survived replacement and Resume. Campaign v8, profile v6 and real save hashes preserved. No outstanding selected checks. Next G3-09 awaits separate instruction.
 
 - [ ] **G3-09 · Replace regular HP and outgoing damage** — Needs 08.
 

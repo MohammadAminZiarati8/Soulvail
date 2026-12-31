@@ -6,7 +6,7 @@ using Soulvail.Core.Save;
 
 namespace Soulvail.Core.Director;
 
-/// <summary>Rules 1 opening cards. All selection ends before the first placement request.</summary>
+/// <summary>G2 opening cards. All selection ends before the first placement request.</summary>
 public sealed partial class ArenaComposer
 {
     public ArenaBossRules Bosses { get; }
@@ -15,6 +15,10 @@ public sealed partial class ArenaComposer
     private readonly EnemySpec _pitcher;
     private readonly EnemySpec _scorpion;
     private readonly ContentId _floor;
+    private readonly ArenaBalance _balance;
+    private readonly ContentId[] _spentSolos = new ContentId[10];
+    private readonly ArenaPlan.PairKey[] _spentPairs = new ArenaPlan.PairKey[12];
+    private int _soloCount, _pairCount;
     private readonly IRandom _random;
     private readonly IDomainEvents _events;
     private long _before;
@@ -33,6 +37,7 @@ public sealed partial class ArenaComposer
         if (mode.Arena?.BossEveryNWaves != 5 || mode.Roster.Count != 17)
             throw new ArgumentException("Expected the vetted Arena roster and the fifth-wave boss reserve.");
         Bosses = new ArenaBossRules(catalog, mode.Arena.HasDuneclaw && mode.Arenas[0].ArenaId.Value == "arena.greybox");
+        _balance = mode.Balance;
         _floor = mode.Arenas[0].ArenaId;
         var scaling = new ThreatBudget(mode.Scaling, 18);
         if (scaling.HpMultiplier(1) != 1 || scaling.DamageMultiplier(1) != 1 || scaling.SpeedMultiplier(1) != 1)
@@ -88,7 +93,7 @@ public sealed partial class ArenaComposer
     /// <summary>Begin another attempt from the caller's current streams, without reseeding.</summary>
     public void Reset()
     {
-        Wave = Draws = 0;
+        Wave = Draws = _soloCount = _pairCount = 0;
         _older = _last = 0;
         _lastBoss = _pairFirst = _pairSecond = default;
         _before = _required = _bag = 0;
@@ -111,6 +116,7 @@ public sealed partial class ArenaComposer
         if (wave >= 5)
         {
             Compose(plan, wave);
+            RecordDraw(plan);
             Wave = wave;
             return true;
         }
@@ -143,6 +149,7 @@ public sealed partial class ArenaComposer
             }
         }
         Resolve(plan, wave, card, orientation, _last, _random.Capture());
+        RecordDraw(plan);
         _older = _last;
         _last = plan.Signature;
         Wave = wave;
@@ -152,6 +159,42 @@ public sealed partial class ArenaComposer
             _events.Publish(new ArenaDrawRetry(_random.Seed, wave, Draws, orientation, fallback, card,
                 fallback ? trials : trials - 1, plan.Cost, plan.Budget, candidates));
         return true;
+    }
+
+    // Observe the existing selections without influencing them. Each repeated
+    // identity starts only its own cycle. A regular draw spends nothing.
+    private void RecordDraw(ArenaWavePlan plan)
+    {
+        if (plan.BossCount == 1)
+        {
+            if (Array.IndexOf(_spentSolos, _lastBoss, 0, _soloCount) >= 0)
+                _soloCount = 0;
+            _spentSolos[_soloCount++] = _lastBoss;
+        }
+        else if (plan.BossCount == 2)
+        {
+            var key = new ArenaPlan.PairKey(_pairFirst, _pairSecond);
+            if (Array.IndexOf(_spentPairs, key, 0, _pairCount) >= 0)
+                _pairCount = 0;
+            _spentPairs[_pairCount++] = key;
+        }
+        plan.Accepted = null;
+        plan.Balance = _balance;
+        Array.Copy(_spentSolos, plan.Solos, plan.SoloCount = _soloCount);
+        Array.Copy(_spentPairs, plan.Pairs, plan.PairCount = _pairCount);
+    }
+
+    private void Bind(ArenaPlan saved, ArenaWavePlan plan)
+    {
+        plan.Accepted = saved;
+        _soloCount = saved.SpentSolos.Count;
+        _pairCount = saved.SpentPairs.Count;
+        for (int i = 0; i < _soloCount; i++)
+            _spentSolos[i] = saved.SpentSolos[i];
+        for (int i = 0; i < _pairCount; i++)
+            _spentPairs[i] = saved.SpentPairs[i];
+        if (_soloCount == 0 && saved.Wave >= 5)
+            _spentSolos[_soloCount++] = _lastBoss; // Validated fixed Croaker prefix.
     }
 
     private int Draw(int bound)
@@ -229,10 +272,11 @@ public sealed partial class ArenaComposer
             throw new ArgumentNullException(nameof(plan));
         if (saved == null || saved.FloorId != _floor ||
             saved.Signatures.Count != Math.Min(saved.Wave, 2))
-            throw new ArgumentException("Not a rules 1 opening.");
+            throw new ArgumentException("Invalid Arena opening.");
         if (saved.Wave >= 5 && saved.RecentBosses.Count != 0)
         {
             LoadExpanded(saved, plan);
+            Bind(saved, plan);
             return;
         }
         if (saved.Wave > 6 || saved.RecentBosses.Count != 0 || saved.Bag.Count != 0)
@@ -247,7 +291,7 @@ public sealed partial class ArenaComposer
             throw new ArgumentException("Invalid opening history.");
         var expected = new ArenaWavePlan();
         Resolve(expected, saved.Wave, saved.Objective, (int)(signature & 7), previous, saved.Random);
-        if (!expected.Freeze().Matches(saved))
+        if (!expected.Freeze().SameRecipe(saved))
             throw new ArgumentException("Incompatible opening arrivals.");
         plan.LastBoss = plan.PairFirst = plan.PairSecond = _pairFirst = _pairSecond = default;
         _lastBoss = saved.Wave >= 5 ? Bosses.Solo.Id : default;
@@ -267,6 +311,7 @@ public sealed partial class ArenaComposer
         plan.Previous = _older = previous;
         plan.Signature = _last = signature;
         plan.Streams = saved.Random;
+        Bind(saved, plan);
         Draws = 0;
     }
 

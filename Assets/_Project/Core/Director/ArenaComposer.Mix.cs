@@ -565,7 +565,7 @@ public sealed partial class ArenaComposer
         probe.RequiredBefore = before;
         probe.LastBoss = saved.RecentBosses[0];
         probe.Streams = saved.Random;
-        if (!probe.Freeze().Matches(saved))
+        if (!probe.Freeze().SameRecipe(saved))
             throw new ArgumentException("Incompatible Arena plan.");
 
         plan.Previous = _older = older;

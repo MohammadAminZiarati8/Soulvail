@@ -31,7 +31,7 @@ public sealed class ArenaComposerTests
         var scratch = new ArenaWavePlan();
         for (int wave = 1; wave <= 15; wave++)
             composer.TryNext(scratch);
-        var solo = scratch.Freeze();
+        var solo = scratch.Freeze(null);
         var sources = new[] { solo.LastSolo };
         var support = scratch.Freeze(new ArenaPlan.Selection(_catalog.Mode(ArenaSnapshot.Mode).Balance,
             sources, Array.Empty<ArenaPlan.PairKey>(), Array.Empty<ArenaPlan.Assignment>()));
@@ -41,7 +41,7 @@ public sealed class ArenaComposerTests
         var cursor = random.Capture();
         for (int wave = 16; wave <= 20; wave++)
             composer.TryNext(scratch);
-        var legacy = scratch.Freeze();
+        var legacy = scratch.Freeze(null);
         var ordered = scratch.Arrivals.ToArray();
         var pair = scratch.Freeze(new ArenaPlan.Selection(_catalog.Mode(ArenaSnapshot.Mode).Balance,
             new[] { legacy.LastSolo }, new[] { new ArenaPlan.PairKey(ordered[1].Id, ordered[0].Id) },
@@ -61,12 +61,13 @@ public sealed class ArenaComposerTests
         Assert.AreEqual("layout.arena.slabs", pair.LayoutId.Value);
         Assert.AreEqual(.7f, legacy.Pair.Value.HpFraction);
         Assert.AreEqual(2.15f, legacy.Pair.Value.WarningSeconds, .00001);
-        Assert.IsEmpty(legacy.SpentPairs);
+        Assert.AreEqual(new ArenaPlan.PairKey(ordered[0].Id, ordered[1].Id), legacy.SpentPairs.Single());
         Assert.IsEmpty(legacy.Modifiers);
         composer.Restore(legacy, scratch);
         Assert.AreEqual(legacy.Arrivals, scratch.Freeze().Arrivals);
         Assert.AreEqual(legacy.Random, random.Capture());
-        Assert.Throws<ArgumentException>(() => composer.Restore(pair, scratch));
+        composer.Restore(pair, scratch);
+        Assert.AreSame(pair, scratch.Freeze());
         Assert.AreEqual(legacy.Random, random.Capture());
     }
 
@@ -407,7 +408,7 @@ public sealed class ArenaComposerTests
         rows[1] = new ArenaArrival(2, 2, a.Id, a.Role, a.Sector, false, 0, 100, a.Xp);
         Assert.Throws<ArgumentException>(() => composer.Restore(With(p.Terrain, rows), plan));
         var old = With(ArenaTerrain.Bare, new[] { rows[0] });
-        composer.Restore(old, plan);
+        composer.Restore(ArenaDiskTests.LegacyRecipe(_catalog, old, seed), plan);
         Same(old, plan.Freeze());
         Assert.AreEqual(p.Random, rng.Capture());
         for (int i = 0; i < 5; i++)
@@ -448,7 +449,7 @@ public sealed class ArenaComposerTests
                 if (revision % 2 == 1)
                     composer.TryNext(plan);
                 var snapshot = new ArenaSnapshot(sample.Stamp, sample.HeroId, sample.Seed, sample.Phase, sample.Totals,
-                    plan.Freeze(), sample.Build, sample.RestSeconds);
+                    plan.Freeze(), sample.Build, sample.RestSeconds, recovered: sample.Recovered);
                 store.SaveArena(snapshot).GetAwaiter().GetResult();
                 var loaded = store.LoadArena().Result.Value;
                 Assert.IsTrue(snapshot.Matches(loaded));

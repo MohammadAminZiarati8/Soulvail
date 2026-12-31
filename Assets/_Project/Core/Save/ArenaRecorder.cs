@@ -66,9 +66,8 @@ public sealed class ArenaRecorder
         var build = opening.Build;
         if ((t.Cleared == 0) != (build.Carry.Count == 0) || t.Cleared > 0 && !build.SimulatedTime.HasValue)
             throw new ArgumentException("Missing or incompatible hero continuity at Arena opening.");
-        if (opening.Phase == ArenaPhase.Rest && opening.Applied != (t.Cleared % 5 == 0
-            ? new ArenaPlan.ClearTerms(ArenaBossRules.RestSeconds, ArenaBossRules.RecoveryFraction)
-            : new ArenaPlan.ClearTerms(ArenaRules.OrdinaryRestSeconds, 0)))
+        if (opening.Phase == ArenaPhase.Rest && (opening.Applied is not { } applied ||
+            applied.RestSeconds != opening.RestSeconds || !opening.Recovered.HasValue))
             throw new ArgumentException("Missing or incompatible rest boundary.");
         if (opening.Phase is not (ArenaPhase.Opening or ArenaPhase.Rest) || !ArenaRewards.Valid(opening) ||
             Math.Abs(build.Position.X) >= 18 || Math.Abs(build.Position.Y) >= 18 ||

@@ -311,7 +311,8 @@ public sealed partial class ArenaOpeningTests
         (int, int, int, int) ResourcesUsed() => (Resources.FindObjectsOfTypeAll<GameObject>().Length,
             Resources.FindObjectsOfTypeAll<Mesh>().Length, Resources.FindObjectsOfTypeAll<Material>().Length,
             hub.SubscriberCount<EnemyDied>() + hub.SubscriberCount<EnemyDespawned>() +
-            hub.SubscriberCount<Soulvail.Core.Ai.ArenaEnemyRuntime.ArmorHit>());
+            hub.SubscriberCount<Soulvail.Core.Ai.ArenaEnemyRuntime.ArmorHit>() +
+            hub.SubscriberCount<Soulvail.Core.Ai.ArenaEnemyRuntime.ShieldBroken>());
         void Cycle()
         {
             cues.Release(id);

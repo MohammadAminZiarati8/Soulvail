@@ -13,9 +13,12 @@ public sealed class ArenaEnemyRuntime
     {
         public bool ArmorBroken { get; internal set; } = false;
         public int ArmorSequence { get; internal set; } = 0;
+        public float ShieldCapacity { get; internal set; } = 0;
+        public float ShieldRemaining { get; internal set; } = 0;
     }
 
     public record struct ArmorHit(int Wave, int Ordinal, int Id, int Sequence, bool Broken);
+    public record struct ShieldBroken(int Wave, int Ordinal, int Id);
 
     public record struct Hit(Binding Target, DamageOwner Source, float Now, float Requested,
         bool Execute, bool Pierce, float MaxHp, float Before, float After, float GrantedAbsorbed,
@@ -103,6 +106,13 @@ public sealed class ArenaEnemyRuntime
             agent.Health.ExchangeGrants(ref life.Grants);
             life.Remaining = 0;
         }
+        else if (life.Binding.Modifier is { Effect: ArenaPlan.Shielded shield } assignment)
+        {
+            // Growth is installed. The frozen interface reference is already boxed and
+            // stays with this life across repairs. Refreshing a grant would refill it.
+            life.Binding.ShieldCapacity = agent.Health.MaxHp.Value * shield.Hp;
+            agent.Health.GrantShield(life.Binding.ShieldCapacity, assignment.Effect);
+        }
         life.Binding = life.Binding with { Id = agent.Id };
         agent.Arena = this;
         // Wave movement is already installed. A replacement reads the same frozen
@@ -116,7 +126,12 @@ public sealed class ArenaEnemyRuntime
         if (agent.Arena != this)
             return null;
         var binding = _lives[agent.ArenaOrdinal - 1].Binding;
-        return binding.Id == agent.Id ? binding : null;
+        if (binding.Id != agent.Id)
+            return null;
+        // Only the returned snapshot carries a balance. Health owns every spend.
+        if (binding.ShieldCapacity > 0)
+            binding.ShieldRemaining = agent.Health.GrantedShieldOf(binding.Modifier.Value.Effect);
+        return binding;
     }
 
     internal void Release(EnemyAgent agent)
@@ -131,7 +146,7 @@ public sealed class ArenaEnemyRuntime
             life.Remaining = agent.Health.Current;
             agent.Health.ExchangeGrants(ref life.Grants);
         }
-        life.Binding = binding with { Id = 0 };
+        life.Binding.Id = 0;
         agent.Arena = null;
         if (binding.Modifier?.Effect is ArenaPlan.Haste)
             agent.CrowdControl.SetDirectMovementBonus(0);

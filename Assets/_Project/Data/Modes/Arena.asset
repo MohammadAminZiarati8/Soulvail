@@ -152,7 +152,7 @@ MonoBehaviour:
         _weightPercent: 100
     - _id: modifier.shielded
       _gate:
-        _enabled: 0
+        _enabled: 1
         _firstWave: 11
         _weight: 2
       _limit: 1

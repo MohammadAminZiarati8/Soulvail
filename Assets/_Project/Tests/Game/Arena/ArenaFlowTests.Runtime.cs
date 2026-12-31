@@ -381,10 +381,31 @@ public sealed partial class ArenaFlowTests
     [TestCase("finish")]
     [TestCase("end")]
     [TestCase("expiry")]
-    public void RuntimeRetirementIsSilentAndIdempotent(string edge)
+    public void RuntimeRetirementIsSilentAndIdempotent(string edge) => CheckRetirement(edge, false);
+
+    [TestCase("defeat")]
+    [TestCase("finish")]
+    [TestCase("end")]
+    [TestCase("expiry")]
+    public void ShieldRetirementIsSilentAndIdempotent(string edge) => CheckRetirement(edge, true);
+
+    private void CheckRetirement(string edge, bool shield)
     {
-        var opening = ModifiedOpening(edge == "expiry" ? ArenaObjective.Survival : ArenaObjective.Normal);
+        var objective = edge == "expiry" ? ArenaObjective.Survival : ArenaObjective.Normal;
+        var opening = shield ? ShieldOpening(objective: objective) : ModifiedOpening(objective);
         var actor = Member(1);
+        int breaks = 0;
+        using var watch = _hub.Subscribe<ShieldBroken>(_ => breaks++);
+        if (shield)
+        {
+            _enemies.ApplyDamage(actor.Id, 10, State.Time, _combat);
+            _world.Dt = 0;
+            Step();
+            _world.Dt = 2.5f;
+            Step();
+            _world.Dt = .125f;
+            Assert.AreEqual(30, actor.Health.GrantedShield);
+        }
         var runtime = Runtime;
         var deaths = new List<EnemyDeath>();
         Observe<Action<EnemyDeath>>("Died", deaths.Add);
@@ -420,6 +441,7 @@ public sealed partial class ArenaFlowTests
         }
         _run.End();
         _run.End();
+        Assert.Zero(breaks);
         Assert.IsNull(actor.ArenaBinding);
         Assert.IsEmpty(deaths);
         Assert.Zero(_enemies.Registry.AliveCount);

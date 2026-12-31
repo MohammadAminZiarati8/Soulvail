@@ -25,8 +25,9 @@ public sealed partial class ArenaFlowTests
         try
         {
             var settings = ArenaBalance.Initial();
-            settings.Modifiers[0].Gate = settings.Modifiers[0].Gate with { Enabled = false };
-            settings.Modifiers[1].Gate = settings.Modifiers[1].Gate with { Enabled = false };
+            for (int i = 0; i < settings.Modifiers.Length; i++)
+                settings.Modifiers[i].Gate = settings.Modifiers[i].Gate with { Enabled = false };
+            settings.Effects = settings.Effects with { ShieldHp = 29 };
             _catalog = ArenaDiskTests.WithBalance(original, settings);
             Assert.False(_catalog.Mode(ArenaSnapshot.Mode).Balance.Modifiers.Any(m => m.Gate.Enabled));
             Start(opening.Seed, opening: opening);
@@ -43,6 +44,7 @@ public sealed partial class ArenaFlowTests
         var original = _catalog;
         var settings = ArenaBalance.Initial();
         settings.Bands[1].ChancePercent = 100;
+        settings.Modifiers[2].Gate = settings.Modifiers[2].Gate with { Enabled = false };
         settings.Modifiers[1].Gate = settings.Modifiers[1].Gate with { Enabled = false };
         settings.Effects = settings.Effects with { ArmorReduction = reduction, ArmorBreakHp = threshold };
         ArenaSnapshot opening;
@@ -86,6 +88,7 @@ public sealed partial class ArenaFlowTests
         {
             var settings = ArenaBalance.Initial();
             settings.Modifiers[1].Gate = settings.Modifiers[1].Gate with { Enabled = false };
+            settings.Modifiers[2].Gate = settings.Modifiers[2].Gate with { Enabled = false };
             _catalog = ArenaDiskTests.WithBalance(original, settings);
             Start(opening.Seed, opening: opening);
         }

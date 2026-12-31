@@ -13,7 +13,8 @@ public sealed class ArenaCues
     public enum Glyph { None, Bolt, Crest, Pennant }
     public enum Pulse { None, Activate, Break, Spark }
     public record struct Style(Glyph Icon, bool Accent = false, float Range = 0, int Stacks = 0);
-    public record struct Frame(int Id, Style Style, bool Recipient, Pulse Pulse, float Progress);
+    public record struct Frame(int Id, Style Style, bool Recipient, Pulse Pulse, float Progress,
+        float ShieldFraction = 0);
 
     private struct Slot
     {
@@ -23,11 +24,12 @@ public sealed class ArenaCues
         public Pulse Pulse;
         public double Start;
         public int ArmorOrdinal;
+        public int ShieldOrdinal;
     }
 
     private const float PulseSeconds = .32f;
     private const float SparkSeconds = .16f;
-    private record struct Fragment(Vector3 Center, float Size, double Start);
+    private record struct Fragment(Vector3 Center, float Size, double Start, bool Glass = false);
     private readonly Fragment[] _detached = new Fragment[ArenaPlan.MaxArrivals];
     private readonly Slot[] _slots = new Slot[ArenaRules.BodyLimit];
     private readonly int[] _consumed = new int[ArenaPlan.MaxArrivals];
@@ -74,6 +76,11 @@ public sealed class ArenaCues
             if (binding?.Modifier?.Effect is ArenaPlan.Haste)
             {
                 slot.Style = new Style(Glyph.Bolt);
+                HasPresentation = true;
+            }
+            else if (binding is { ShieldRemaining: > 0 } shield)
+            {
+                slot.ShieldOrdinal = shield.Ordinal;
                 HasPresentation = true;
             }
             else if (binding is { Modifier: { Effect: ArenaPlan.Armored } } owner)
@@ -136,11 +143,24 @@ public sealed class ArenaCues
         _detached[slot.ArmorOrdinal - 1] = new Fragment(view.ArmorCenter, view.transform.lossyScale.x, slot.Start);
     }
 
-    internal bool Detached(int index, out Vector3 center, out float size, out float progress)
+    // Both lethal and surviving breaks stay at the impact point. The ordinal can
+    // own only one direct effect, so it can never displace an armour fragment.
+    internal void Shatter(ArenaEnemyRuntime.ShieldBroken hit, EnemyView view)
+    {
+        int index = Find(hit.Id);
+        if (index < 0 || hit.Wave != _wave || hit.Ordinal <= 0 ||
+            _slots[index].ShieldOrdinal != hit.Ordinal || view.Id != hit.Id)
+            return;
+        _slots[index].ShieldOrdinal = 0;
+        _detached[hit.Ordinal - 1] = new Fragment(view.BubbleCenter, view.BubbleRadius, Elapsed, true);
+    }
+
+    internal bool Detached(int index, out Vector3 center, out float size, out float progress, out bool glass)
     {
         ref var fragment = ref _detached[index];
         center = fragment.Center;
         size = fragment.Size;
+        glass = fragment.Glass;
         progress = 0;
         if (size == 0)
             return false;
@@ -201,7 +221,10 @@ public sealed class ArenaCues
                 progress = 0;
             }
         }
-        frame = new Frame(slot.Id, slot.Style, slot.Recipient, slot.Pulse, progress);
+        float fraction = 0;
+        if (slot.ShieldOrdinal != 0 && _session.State.ArenaBinding(slot.Id) is { ShieldCapacity: > 0 } shield)
+            fraction = shield.ShieldRemaining / shield.ShieldCapacity;
+        frame = new Frame(slot.Id, slot.Style, slot.Recipient, slot.Pulse, progress, fraction);
         return true;
     }
 }

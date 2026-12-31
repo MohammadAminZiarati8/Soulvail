@@ -104,6 +104,10 @@ namespace Soulvail.Game.Views
 
         internal Transform ArmorAnchor { get; private set; }
         internal bool LowShell { get; private set; }
+        internal float BubbleRadius => transform.lossyScale.x * (LowShell ? 1.13f : ArmorAnchor ? .94f : .84f);
+        internal Vector3 BubbleCenter => ArmorAnchor
+            ? ArmorAnchor.position + (transform.forward * .12f + Vector3.up * .05f) * transform.lossyScale.x
+            : Position + Vector3.up * (.83f * transform.lossyScale.x);
         internal Vector3 ArmorCenter => ArmorAnchor
             ? ArmorAnchor.position + transform.up * (.22f * transform.lossyScale.x)
             : Position + Vector3.up * (.65f * transform.lossyScale.x);

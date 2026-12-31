@@ -14,7 +14,12 @@ namespace Soulvail.Tests.Game.Arena;
 public sealed partial class ArenaFlowTests
 {
     [Test]
-    public void HasteProductionSuccessorKeepsTheOldArmoredWave()
+    public void HasteProductionSuccessorKeepsTheOldArmoredWave() => CheckSuccessor(false);
+
+    [Test]
+    public void ShieldProductionSuccessorKeepsTheOldArmoredWave() => CheckSuccessor(true);
+
+    private void CheckSuccessor(bool shield)
     {
         var original = _catalog;
         ArenaSnapshot accepted;
@@ -22,6 +27,7 @@ public sealed partial class ArenaFlowTests
         {
             var settings = ArenaBalance.Initial();
             settings.Modifiers[1].Gate = settings.Modifiers[1].Gate with { Enabled = false };
+            settings.Modifiers[2].Gate = settings.Modifiers[2].Gate with { Enabled = false };
             _catalog = ArenaDiskTests.WithBalance(original, settings);
             accepted = Reach(12, ArenaObjective.Survival, p =>
                 p.Modifiers.Count == 1 && p.Modifiers[0].Ordinal == 9);
@@ -32,37 +38,56 @@ public sealed partial class ArenaFlowTests
             _catalog = original;
         }
         Assert.AreEqual(1, accepted.Seed);
-        Start(accepted.Seed, opening: accepted);
+        try
+        {
+            if (!shield)
+            {
+                var settings = ArenaBalance.Initial();
+                settings.Modifiers[2].Gate = settings.Modifiers[2].Gate with { Enabled = false };
+                _catalog = ArenaDiskTests.WithBalance(original, settings);
+            }
+            Start(accepted.Seed, opening: accepted);
+        }
+        finally
+        {
+            _catalog = original;
+        }
         _world.Dt = .125f;
         _combat.Weapon.FireRate.Base = 0;
         _combat.Health.SetExternalInvulnerable(true);
         Until(() => State.ArenaEnemyId(9) > 0);
         var armored = Member(9);
+        Assert.Zero(armored.Health.GrantedShield);
         Assert.AreEqual(accepted.Plan.Modifiers.Single(), armored.ArenaBinding.Value.Modifier);
         CheckSpeed(armored, 1.03f);
         Assert.AreEqual(15, _enemies.ApplyHeroDamage(armored.Id, 20, State.Time, _combat).ToHp);
         Until(() => _run.OpeningRecorder.NeedsCapture);
         var rest = Accept();
         var assignment = rest.Plan.Modifiers.Single();
-        Assert.AreEqual((13, 5, new ArenaPlan.Haste(.15f)),
-            (rest.Plan.Wave, assignment.Ordinal, (ArenaPlan.Haste)assignment.Effect));
+        Assert.AreEqual((13, 5), (rest.Plan.Wave, assignment.Ordinal));
+        if (shield)
+            Assert.AreEqual(new ArenaPlan.Shielded(.4f), assignment.Effect);
+        else
+            Assert.AreEqual(new ArenaPlan.Haste(.15f), assignment.Effect);
         var next = Admit();
         Assert.AreSame(rest.Plan, next.Plan);
         Until(() => State.ArenaEnemyId(5) > 0);
         var pitcher = Member(5);
         Assert.AreEqual("enemy.pitcher", pitcher.Spec.Id.Value);
         Assert.AreEqual(assignment, pitcher.ArenaBinding.Value.Modifier);
-        CheckSpeed(pitcher, 1.1845f);
-        Assert.AreEqual(4, _enemies.ApplyHeroDamage(pitcher.Id, 4, State.Time, _combat).ToHp);
+        CheckSpeed(pitcher, shield ? 1.03f : 1.1845f);
+        Assert.AreEqual(shield ? 14.56f : 0, pitcher.Health.GrantedShield, .00001);
+        Assert.AreEqual(shield ? 0 : 4, _enemies.ApplyHeroDamage(pitcher.Id, 4, State.Time, _combat).ToHp);
+        Assert.AreEqual(shield ? 10.56f : 0, pitcher.Health.GrantedShield, .00001);
     }
 
     // Start both clocks on the same recorded opening. Only the assignment changes.
-    private EnemyAgent HasteLane(ArenaSnapshot source, int ordinal, bool direct)
+    private EnemyAgent AttackLane(ArenaSnapshot source, int ordinal, bool direct, bool shield = false)
     {
         Stop();
         var input = ArenaBalance.Initial();
         var opening = direct ? ArenaDiskTests.WithSelection(source, input,
-            new ArenaPlan.Assignment(ordinal, new ContentId("modifier.haste"))) :
+            new ArenaPlan.Assignment(ordinal, new ContentId(shield ? "modifier.shielded" : "modifier.haste"))) :
             ArenaDiskTests.WithSelection(source, input);
         StartWithClosedGates(opening);
         _combat.Weapon.FireRate.Base = 0;
@@ -76,7 +101,8 @@ public sealed partial class ArenaFlowTests
         Assert.GreaterOrEqual(warning, 0);
         Assert.AreEqual(1, State.Time - warning, .051f);
         var actor = Member(ordinal);
-        Assert.AreEqual(direct, actor.ArenaBinding.Value.Modifier?.Effect is ArenaPlan.Haste);
+        Assert.AreEqual(direct && !shield, actor.ArenaBinding.Value.Modifier?.Effect is ArenaPlan.Haste);
+        Assert.AreEqual(direct && shield ? actor.Health.MaxHp.Value * .4f : 0, actor.Health.GrantedShield);
         foreach (var other in _enemies.Registry.Alive)
             if (other.Id != actor.Id)
                 _enemies.Stun(other.Id, 30);
@@ -95,7 +121,7 @@ public sealed partial class ArenaFlowTests
         var clocks = new List<int>();
         foreach (bool direct in new[] { false, true })
         {
-            var actor = HasteLane(source, ordinal, direct);
+            var actor = AttackLane(source, ordinal, direct);
             int id = actor.Id;
             var position = _world.PlayerPosition + Vector3.UnitX * 20;
             int ticks = 0;
@@ -180,13 +206,20 @@ public sealed partial class ArenaFlowTests
     [TestCase("scorpion", 1)]
     [TestCase("pitcher", 11)]
     [TestCase("jackal", 10)]
-    public void HasteExecutionUsesTheSameClock(string name, int metres)
+    public void HasteExecutionUsesTheSameClock(string name, int metres) => CompareAttackClock(name, metres, false);
+
+    [TestCase("frog", 1)]
+    [TestCase("scorpion", 1)]
+    [TestCase("pitcher", 11)]
+    public void ShieldExecutionUsesTheSameClock(string name, int metres) => CompareAttackClock(name, metres, true);
+
+    private void CompareAttackClock(string name, int metres, bool shield)
     {
         var source = ModifiedOpening(body: "enemy." + name);
         var reference = new List<object>();
         foreach (bool direct in new[] { false, true })
         {
-            var actor = HasteLane(source, source.Plan.Modifiers.Single().Ordinal, direct);
+            var actor = AttackLane(source, source.Plan.Modifiers.Single().Ordinal, direct, shield);
             var trace = new List<object>();
             _world.PlayerPosition = actor.Position + Vector3.UnitX * metres;
             int tick = 0, tells = 0, shots = 0;

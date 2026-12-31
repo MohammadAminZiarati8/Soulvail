@@ -1,6 +1,6 @@
 # Arena G3 playtest improvements
 
-**1 January 2027 · plan committed at `c10d4a5e` on main · 16/72 complete · next G3-17, awaiting explicit instruction.** This checklist belongs to the [AR38–40 follow-up](Arena-Implementation.md#phase-10--balance). AR38–40 engineering acceptance stays open, G3 belongs to the owner and AR41–42 has not started.
+**1 January 2027 · plan committed at `c10d4a5e` on main · 17/72 complete · next G3-18, awaiting explicit instruction.** This checklist belongs to the [AR38–40 follow-up](Arena-Implementation.md#phase-10--balance). AR38–40 engineering acceptance stays open, G3 belongs to the owner and AR41–42 has not started.
 
 The [six decisions](Arena-G3-Decisions.md) govern changed mechanics and initial values. The [Arena plan](Arena-Implementation.md) governs unchanged behaviour. [Design notes](Arena-Design.md) explain the intended play experience. The [AR38–40 measurements](Arena-AR38-40-Verification.md) are the comparison baseline. Earlier tables, including G2, describe earlier builds wherever they differ. **Approved** means approved for initial testing. **Trial** means an engineering choice that can be tuned with evidence.
 
@@ -14,14 +14,14 @@ Follow numeric order on main, one requested task per session. The numbers after 
 |---|---|---:|---|
 | A · [Timing and wave feedback](#phase-a) | 01–04 | 4/4 | Paired jump and objective transitions are legible |
 | B · [Settings, replay and regular growth](#phase-b) | 05–11 | 7/7 | Legacy openings preserved, first pressure comparison |
-| C · [Modifier system and content](#phase-c) | 12–24 | 5/13 | Eight effects individually checked, measured together |
+| C · [Modifier system and content](#phase-c) | 12–24 | 6/13 | Eight effects individually checked, measured together |
 | D · [Boss systems](#phase-d) | 25–34 | 0/10 | Scaled reference solos, deterministic rotations, safe layouts |
 | E · [Solo admissions](#phase-e) | 35–43 | 0/9 | Eight individual decisions, ten intended solos, comparison before pairs |
 | F · [Pair safety and test support](#phase-f) | 44–54 | 0/11 | Shared safety checks and move-specific coverage ready |
 | G · [Individual pair decisions](#phase-g) | 55–66 | 0/12 | Reference rechecked, 11 candidates individually admitted or held |
 | H · [Integrated review](#phase-h) | 67–72 | 0/6 | Current technical evidence and owner playtest brief |
 
-**Counters to maintain** · 2/8 modifiers verified · 2/8 enabled in production (Armored and Haste only) · 2 previously enabled solos, 0/8 additions verified · 1 previously enabled pair, 0/12 G3 dispositions · 0/144 potential positioning cases · 0/7 paths reviewed together. Record pass, reproducible rejection, or blocked separately. Next eligible ID is **G3-17**. Active configuration is the G2/AR38–40 candidate with [corrected paired Croaker timing](Arena-G3/01/Verification.md), [wave objectives and Hunt markers](Arena-G3/03/Verification.md), [objective success and survivor fades](Arena-G3/04/Verification.md), [regular HP and damage growth on fresh draws](Arena-G3/09/Verification.md), [capped positive movement on fresh draws](Arena-G3/10/Verification.md), [Armored](Arena-G3/15/Verification.md) and [Haste on eligible regular enemies](Arena-G3/16/Verification.md). [Open risks](#coverage-and-holds) retain their existing gates. Maintain these fields and evidence links here. Reopen affected rows if later changes invalidate their evidence.
+**Counters to maintain** · 3/8 modifiers verified · 3/8 enabled in production (Armored, Haste and Shielded only) · 2 previously enabled solos, 0/8 additions verified · 1 previously enabled pair, 0/12 G3 dispositions · 0/144 potential positioning cases · 0/7 paths reviewed together. Record pass, reproducible rejection, or blocked separately. Next eligible ID is **G3-18**. Active configuration is the G2/AR38–40 candidate with [corrected paired Croaker timing](Arena-G3/01/Verification.md), [wave objectives and Hunt markers](Arena-G3/03/Verification.md), [objective success and survivor fades](Arena-G3/04/Verification.md), [regular HP and damage growth on fresh draws](Arena-G3/09/Verification.md), [capped positive movement on fresh draws](Arena-G3/10/Verification.md), [Armored](Arena-G3/15/Verification.md), [Haste](Arena-G3/16/Verification.md) and [Shielded on eligible regular enemies](Arena-G3/17/Verification.md). [Open risks](#coverage-and-holds) retain their existing gates. Maintain these fields and evidence links here. Reopen affected rows if later changes invalidate their evidence.
 
 ## Session contract
 
@@ -286,11 +286,13 @@ Trial limits use the whole plan as a conservative simultaneous bound. One direct
 
   **Pass · 1 January 2027** · [Movement, attack timing, production draws and muted sequences](Arena-G3/16/Verification.md) on `58823da2` plus G3-16, Unity 6000.3.23f1. Final distinct EditMode 364/364/0/0 and PlayMode 9/9/0/0, zero skipped. Pitcher moved 15% farther at W11 and W26, factors 1.1845 and 1.265. Shaman cap 1.30, slowed 1.04. Attack clocks matched. Saved Hunt retained 12% Haste and 21% Armored. Both inset layouts, repair, retirement, Campaign, replay and warmed allocation checks passed. Save hashes matched. Only Armored and Haste enabled, 2/8 verified. Next G3-17 awaits separate instruction.
 
-- [ ] **G3-17 · Shielded** — Needs 14.
+- [x] **G3-17 · Shielded** — Needs 14.
 
   Spawn with a **40%** maximum-HP all-direction shield. Spend it before HP, pass same-hit overflow through and never recharge. Use the existing source-keyed `Health.GrantShield` and measure the `GrantedShield` delta. Granted absorption is absent from `DamageResult.ToShield`. Preserve player shield semantics. Show a translucent energy bubble, progressive cracks and shatter.
 
   **Pass/check** E 100 HP + 40 shield, opposite-side hits of 10 and 45 leave 85 HP, 15 effective HP damage and one break. Cover exact exhaustion, pet and guard-piercing, overkill and repair. P/V inspect cracks and one shatter. Check shared `HealthTests` only if edited.
+
+  **Pass · 1 January 2027** · [Shield accounting, production draws, repair and muted sequences](Arena-G3/17/Verification.md) on `2ea472d5` plus G3-17, Unity 6000.3.23f1. Final distinct EditMode 477/477/0/0 and PlayMode 10/10/0/0, zero skipped. Opposite hits of 10 and 45 spent 40, scored 15 and left 85 HP with one break. Exact and lethal shatter, both inset layouts, healing, repair, retirement, replay, Campaign and warmed allocation checks passed. Save hashes matched. Seed 38 W11 chose Pitcher 9. Seed 18 W26 paired Shielded Scorpion 17 with Haste Frog 15. Only Armored, Haste and Shielded enabled, 3/8 verified. Next G3-18 awaits separate instruction.
 
 - [ ] **G3-18 · Regeneration** — Needs 14.
 

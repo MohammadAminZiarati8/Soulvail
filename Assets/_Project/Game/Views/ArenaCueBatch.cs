@@ -14,8 +14,11 @@ internal sealed class ArenaCueBatch : IDisposable
 {
     private const int Dashes = 40;
     private const int Rays = 8;
-    // Three bands of four bevelled facets, plus one two-tone burst per logical death.
-    private const int Capacity = ArenaRules.BodyLimit * (2 * Dashes + 24 + 2 * Rays) +
+    private const int Sides = 24;
+    // At most one sustain assignment per plan. Reserve its dome, six glints
+    // and five forked cracks independently of every existing slot and burst.
+    private const int BubbleQuads = Sides * 4 + 6 + 5 * 5 * 2;
+    private const int Capacity = BubbleQuads + ArenaRules.BodyLimit * (2 * Dashes + 24 + 2 * Rays) +
         ArenaPlan.MaxArrivals * 2 * Rays;
     private struct Vertex
     {
@@ -27,6 +30,7 @@ internal sealed class ArenaCueBatch : IDisposable
     private readonly Vertex[] _vertices = new Vertex[Capacity * 4];
     private readonly Vector3[] _arc = new Vector3[Dashes * 2];
     private readonly Vector2[] _rays = new Vector2[Rays];
+    private readonly Vector2[] _rim = new Vector2[Sides];
     private readonly Mesh _mesh;
     private readonly MeshRenderer _output;
     private readonly Color _steel = Palette.Vertex(Palette.KindPassive);
@@ -45,6 +49,11 @@ internal sealed class ArenaCueBatch : IDisposable
         {
             float a = (i + .5f) * (2 * Mathf.PI / Rays);
             _rays[i] = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+        }
+        for (int i = 0; i < Sides; i++)
+        {
+            float a = i * (2 * Mathf.PI / Sides);
+            _rim[i] = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
         }
         int[] indices = new int[Capacity * 6];
         for (int i = 0; i < Capacity; i++)
@@ -97,6 +106,8 @@ internal sealed class ArenaCueBatch : IDisposable
                 continue;
             if (frame.Style.Range > 0)
                 Range(view.Position, frame.Style.Range);
+            if (frame.ShieldFraction > 0)
+                Bubble(view.BubbleCenter, lens, view.BubbleRadius, frame.ShieldFraction);
             if (frame.Style.Icon == ArenaCues.Glyph.Bolt)
             {
                 var travel = view.TravelDirection;
@@ -126,15 +137,108 @@ internal sealed class ArenaCueBatch : IDisposable
                 Burst(pivot, x, y, frame.Pulse, frame.Progress);
         }
         for (int i = 0; i < ArenaPlan.MaxArrivals; i++)
-            if (enemies.Cues.Detached(i, out var center, out float scale, out float progress))
-                Burst(center - lens.forward * (.63f * scale), lens.right * (.42f * scale), lens.up * (.42f * scale),
-                    ArenaCues.Pulse.Break, progress);
+            if (enemies.Cues.Detached(i, out var center, out float scale, out float progress, out bool glass))
+            {
+                if (glass)
+                    Shatter(center, lens, scale, progress);
+                else
+                    Burst(center - lens.forward * (.63f * scale), lens.right * (.42f * scale), lens.up * (.42f * scale),
+                        ArenaCues.Pulse.Break, progress);
+            }
         _output.enabled = _count > 0;
         if (_count == 0)
             return;
         _mesh.SetVertexBufferData(_vertices, 0, 0, _count * 4);
         _mesh.SetSubMesh(0, new SubMeshDescriptor(0, _count * 6));
         _mesh.bounds = _mesh.GetSubMesh(0).bounds;
+    }
+
+    // A single front hemisphere. Depth follows the curvature so the centre
+    // passes over the animated body while the rim can pass behind a neighbour.
+    private void Bubble(Vector3 center, Transform lens, float size, float remaining)
+    {
+        Vector3 x = lens.right * size, y = lens.up * size, front = -lens.forward * size;
+        Vector3 Axis(int i) => _rim[i].x * x + _rim[i].y * y;
+        Color pearl = Color.Lerp(_bone, Color.white, .65f), dusk = _shadow, film = _steel;
+        dusk.a = .64f;
+        for (int i = 0; i < Sides; i++)
+        {
+            var a = Axis(i);
+            var b = Axis((i + 1) % Sides);
+            var edge = center + .23f * front;
+            var inner = center + .51f * front;
+            var crown = center + .86f * front;
+            film.a = .11f;
+            Quad(center + front, center + front, crown + .56f * a, crown + .56f * b, film);
+            _vertices[_count * 4 - 4].Tint.a = _vertices[_count * 4 - 3].Tint.a = .025f;
+            Quad(crown + .56f * a, crown + .56f * b, inner + .94f * a, inner + .94f * b, film);
+            _vertices[_count * 4 - 2].Tint.a = _vertices[_count * 4 - 1].Tint.a = .46f;
+            pearl.a = i is >= 6 and <= 11 or >= 19 and <= 21 ? .98f : .66f;
+            Quad(inner + .94f * a, inner + .94f * b, edge + a, edge + b, pearl);
+            Quad(edge + a, edge + b, edge + 1.04f * a, edge + 1.04f * b, dusk);
+            if (i is 7 or 8 or 9 or 11 or 19 or 20)
+            {
+                var gleam = center + .71f * front;
+                float inset = i is 8 or 9 ? .68f : .76f;
+                Quad(gleam + inset * a, gleam + inset * b, gleam + .83f * a, gleam + .83f * b, pearl);
+            }
+        }
+
+        if (remaining >= 1)
+            return;
+        // Grow from alternating edges. Each fork has a dark seam under a
+        // narrower bright bevel to stay legible on both skin and paving.
+        int cracks = Mathf.Clamp(Mathf.CeilToInt((1 - remaining) * 5), 1, 5);
+        for (int i = 0; i < cracks; i++)
+        {
+            // Leave the top arc clear for native health and status indicators.
+            int spoke = i switch { 0 => 1, 1 => 14, 2 => 22, 3 => 11, _ => 18 };
+            var outwards = Axis(spoke);
+            var side = Axis((spoke + Sides / 4) % Sides) * (i % 2 == 0 ? 1 : -1);
+            var p = center + .94f * outwards + .53f * front;
+            var q = center + .72f * outwards + .12f * side + .82f * front;
+            var r = center + .59f * outwards + .05f * side + .92f * front;
+            var s = center + .36f * outwards + .23f * side + front;
+            var fork = center + .75f * outwards + .29f * side + .75f * front;
+            var tip = center + .65f * outwards + .46f * side + .75f * front;
+            pearl.a = .99f;
+            dusk.a = .96f;
+            Vein(.057f, dusk);
+            Vein(.026f, pearl);
+
+            void Vein(float width, Color tint)
+            {
+                var w = side * width;
+                Quad(p - w, p + w, q - w, q + w, tint);
+                Quad(q - w, q + w, r - w, r + w, tint);
+                Quad(r - w, r + w, s, s, tint);
+                var v = outwards * (width * .84f);
+                Quad(q - v, q + v, fork - v, fork + v, tint);
+                Quad(fork - v, fork + v, tip, tip, tint);
+            }
+        }
+    }
+
+    private void Shatter(Vector3 center, Transform lens, float size, float t)
+    {
+        var x = lens.right * size;
+        var y = lens.up * size;
+        center -= lens.forward * (.66f * size);
+        Color rim = Color.white, film = _steel;
+        rim.a = 1 - t * t;
+        film.a = .68f * rim.a;
+        for (int i = 0; i < Rays; i++)
+        {
+            var ray = _rays[i];
+            var radial = x * ray.x + y * ray.y;
+            var tangent = y * ray.x - x * ray.y;
+            var edge = center + radial * (1 + t * (1.05f + .23f * (i % 3)));
+            var span = (tangent + radial * (i % 2 == 0 ? t : -t)) * ((.29f + .04f * (i % 3)) * (1 - t));
+            var tip = edge - radial * ((.52f + .14f * (i % 2)) * (1 - t)) + span * (i % 2 == 0 ? .55f : -.4f);
+            Quad(edge - span, edge + span, tip, tip, film);
+            Quad(edge - span, edge + span, Vector3.Lerp(edge - span, tip, .2f),
+                Vector3.Lerp(edge + span, tip, .09f), rim);
+        }
     }
 
     // Three tapered slipstreams share the 24-quad body allowance with the

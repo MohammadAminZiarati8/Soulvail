@@ -14,7 +14,12 @@ namespace Soulvail.Tests.Game.Arena;
 public sealed partial class ArenaFlowTests
 {
     [Test]
-    public void CueOpening()
+    public void CueOpening() => CompareCueOpening(false);
+
+    [Test]
+    public void ShieldCueOpening() => CompareCueOpening(true);
+
+    private void CompareCueOpening(bool shield)
     {
         var original = _catalog;
         ArenaSnapshot opening;
@@ -33,6 +38,14 @@ public sealed partial class ArenaFlowTests
         Assert.AreEqual(18, opening.Seed);
         CollectionAssert.AreEqual(new[] { 4, 8, 10 }, opening.Plan.Modifiers.Select(m => m.Ordinal));
         Assert.AreEqual(new ArenaPlan.Armored(.21f, .5f), opening.Plan.Modifiers[1].Effect);
+        if (shield)
+        {
+            var input = ArenaBalance.Initial();
+            input.Effects = input.Effects with { HasteMove = 12 };
+            opening = ArenaDiskTests.WithSelection(opening, input,
+                new ArenaPlan.Assignment(4, new ContentId("modifier.haste")),
+                new ArenaPlan.Assignment(10, new ContentId("modifier.shielded")));
+        }
         var traces = new List<object>();
         foreach (bool show in new[] { false, true })
         {
@@ -54,6 +67,8 @@ public sealed partial class ArenaFlowTests
             using var gone = _hub.Subscribe<EnemyDespawned>(e => cues.Release(e.Id));
             using var retired = _hub.Subscribe<ArenaWorldRetired>(_ => cues.Clear());
             var trace = new List<object>();
+            using var broken = _hub.Subscribe<Soulvail.Core.Ai.ArenaEnemyRuntime.ShieldBroken>(e => trace.Add((State.Time, e)));
+            Observe<System.Action<Soulvail.Core.Ai.ArenaEnemyRuntime.Hit>>("AcceptedHit", h => trace.Add(h));
             using var warning = _hub.Subscribe<ArenaWarning>(e => trace.Add((State.Time, e)));
             using var shot = _hub.Subscribe<ProjectileFired>(e => trace.Add((State.Time, e)));
             using var impact = _hub.Subscribe<ProjectileImpacted>(e => trace.Add((State.Time, e)));
@@ -67,24 +82,24 @@ public sealed partial class ArenaFlowTests
             Observe<System.Action<Soulvail.Core.Ai.EnemyDeath>>("Died", d => trace.Add((d.Id, d.Source, d.Binding)));
             Until(() => State.ArenaEnemyId(10) > 0);
             Assert.AreEqual(show ? _enemies.LivingCount() : 0, cues.Count);
-            var bullfrog = Member(8);
+            var target = Member(shield ? 10 : 8);
             var jackal = Member(4);
             CheckSpeed(jackal, 1.232f);
-            CheckSpeed(bullfrog, 1.1f);
+            CheckSpeed(target, 1.1f);
             _enemies.Haste(jackal.Id, .25f, .8f);
-            _enemies.Haste(bullfrog.Id, .25f, .8f);
+            _enemies.Haste(target.Id, .25f, .8f);
             _enemies.Slow(jackal.Id, .2f, 1);
             _enemies.Stun(jackal.Id, .25f);
             CheckSpeed(jackal, 1.04f);
-            CheckSpeed(bullfrog, 1.3f);
+            CheckSpeed(target, 1.3f);
             for (int n = 0; n < 32; n++)
             {
                 if (n == 0)
-                    _enemies.ApplyDamage(bullfrog.Id, 4, State.Time, _combat);
+                    _enemies.ApplyDamage(target.Id, 4, State.Time, _combat);
                 if (n == 2)
-                    _enemies.ApplyDamage(bullfrog.Id, bullfrog.Health.Current, State.Time, _combat);
+                    _enemies.ApplyDamage(target.Id, target.Health.Current, State.Time, _combat);
                 if (n == 28)
-                    Pierce(bullfrog.Id);
+                    Pierce(target.Id);
                 foreach (var actor in _enemies.Registry.Alive)
                     trace.Add((actor.Id, actor.Spec.Id, actor.Health.Current, actor.ContactDamage.Value,
                         actor.Position, actor.ArenaBinding, actor.MoveSpeed.Value, actor.CrowdControl.SlowFraction,

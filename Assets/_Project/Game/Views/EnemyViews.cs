@@ -89,7 +89,7 @@ public sealed class EnemyViews : IDisposable
     private readonly IDisposable _despawnedSubscription;
     private readonly IDisposable _leavingSubscription;
     private readonly IDisposable _endedSubscription;
-    private readonly IDisposable _retired, _died, _armor;
+    private readonly IDisposable _retired, _died, _armor, _shield;
     public ArenaCues Cues { get; }
     private readonly ArenaAlpha.Survivors _survivors;
     private readonly RunSession _session;
@@ -200,6 +200,11 @@ public sealed class EnemyViews : IDisposable
             Cues = new ArenaCues(session);
             _retired = hub.Subscribe<ArenaWorldRetired>(_ => Cues.Clear());
             _armor = hub.Subscribe<ArenaEnemyRuntime.ArmorHit>(Cues.OnArmorHit);
+            _shield = hub.Subscribe<ArenaEnemyRuntime.ShieldBroken>(hit =>
+            {
+                if (TryGet(hit.Id, out var view))
+                    Cues.Shatter(hit, view);
+            });
             _died = hub.Subscribe<EnemyDied>(e =>
             {
                 if (TryGet(e.Id, out var view) && view)
@@ -496,6 +501,7 @@ public sealed class EnemyViews : IDisposable
         _retired?.Dispose();
         _died?.Dispose();
         _armor?.Dispose();
+        _shield?.Dispose();
         Cues?.Clear();
         _survivors?.Dispose();
 

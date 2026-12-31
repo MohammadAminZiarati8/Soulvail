@@ -1257,6 +1257,11 @@ public sealed class EnemySystem
                 if (protectedHit || broken)
                     _events.Publish(Arena.RecordArmorHit(owner, broken));
             }
+            // A lethal hit can release the rental before the next view sample.
+            // Only spending this source to zero counts, never execution or removal.
+            if (target is { ShieldRemaining: > 0 } shield && !result.Blocked &&
+                agent.Health.GrantedShieldOf(shield.Modifier.Value.Effect) == 0)
+                _events.Publish(new ArenaEnemyRuntime.ShieldBroken(shield.Wave, shield.Ordinal, enemyId));
         }
 
         // Granted absorption is absent from DamageResult. Execute clears grants without spending them.

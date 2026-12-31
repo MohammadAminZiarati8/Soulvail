@@ -290,7 +290,8 @@ public sealed class ArenaAuthoringTests
         Assert.AreEqual(.11f, b.BossHealFraction);
     }
 
-    [TestCase("_modifiers.Array.data[2]._gate._enabled", true, "modifier.shielded")]
+    [TestCase("_modifiers.Array.data[3]._gate._enabled", true, "modifier.regeneration")]
+    [TestCase("_effects._shieldHp", 0f, "ShieldHp")]
     [TestCase("_solos.Array.data[2]._gate._enabled", true, "boss.mother_pitcher")]
     [TestCase("_pairs.Array.data[1]._gate._enabled", true, "unsupported pair")]
     [TestCase("_solos.Array.data[0]._repeatAttacks.Array.data[0]", "attack.croaker.tell", "RepeatAttacks")]

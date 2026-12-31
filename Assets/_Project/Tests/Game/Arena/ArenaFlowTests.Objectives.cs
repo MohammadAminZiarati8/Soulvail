@@ -39,6 +39,8 @@ public sealed partial class ArenaFlowTests
                     {
                         Assert.AreEqual(card, State.ArenaObjective);
                         Assert.AreEqual(plan.Freeze().Arrivals, opening.Plan.Arrivals);
+                        var marks = opening.Plan.Arrivals.Where(a => a.Role == ArenaRole.Marked).Select(a => a.Ordinal);
+                        TestContext.WriteLine($"seed={seed} W{wave} {card} arrivals={plan.Count} marks=[{string.Join(",", marks)}]");
                         return opening;
                     }
                 }
@@ -58,6 +60,56 @@ public sealed partial class ArenaFlowTests
     private void LethalShot() => Read<ProjectileSystem>("Projectiles").Fire(new Projectile(
         new ContentId("shot.test"), 0, _world.PlayerPosition + Vector3.UnitX, _world.PlayerPosition,
         1000, .5f, 900, ShotSide.AtPlayer), State.Time);
+
+    [TestCase(ArenaObjective.Normal)]
+    [TestCase(ArenaObjective.Horde)]
+    [TestCase(ArenaObjective.Elite)]
+    [TestCase(ArenaObjective.Ambush)]
+    [TestCase(ArenaObjective.Hazard)]
+    public void FullClearWaitsForRepairedLastOrdinal(ArenaObjective card)
+    {
+        // Horde draws cheap fillers. For the other cards hold the last finite child alive.
+        var opening = Reach(11, card, p => card == ArenaObjective.Horde ||
+            p.Arrivals.Any(a => _catalog.Enemy(a.Id).Brood != null));
+        var arrivals = opening.Plan.Arrivals;
+        int last = arrivals.Count + arrivals.Sum(a => _catalog.Enemy(a.Id).Brood?.Count ?? 0);
+        _combat.Weapon.FireRate.Base = 0;
+        int retired = 0;
+        _hub.Subscribe<ArenaWorldRetired>(_ => retired++);
+        for (int tick = 0; tick < 800 && (State.EnemiesLeft > 1 || State.ArenaEnemyId(last) == 0); tick++)
+        {
+            foreach (var actor in _enemies.Registry.Alive)
+                if (actor.IsAlive && actor.Id != State.ArenaEnemyId(last))
+                    Pierce(actor.Id);
+            _combat.Health.Heal(100);
+            Step();
+            Assert.AreEqual(ArenaRunPhase.Combat, State.ArenaPhase);
+        }
+
+        int lost = State.ArenaEnemyId(last);
+        Assert.Positive(lost);
+        Assert.AreEqual(opening.Totals.Kills + last - 1, State.ArenaTotals.Kills);
+        _world.HostileClaims = ArenaRules.Capacity(opening.Plan.Wave);
+        Step(missing: lost);
+        Assert.AreEqual((0, 0, 1, 0), (_enemies.LivingCount(), State.ArenaWarnings, State.EnemiesLeft, retired));
+        _world.HostileClaims = 0;
+        Until(() => State.ArenaWarnings == 1);
+        Assert.AreEqual((0, 1, 0), (State.ArenaEnemyId(last), State.EnemiesLeft, retired));
+        Until(() => State.ArenaEnemyId(last) > 0);
+        int replacement = State.ArenaEnemyId(last);
+        Assert.AreNotEqual(lost, replacement);
+        Pierce(lost);
+        _run.ResolveArenaPause();
+        Assert.AreEqual(1, State.EnemiesLeft);
+        Pierce(replacement);
+        _run.ResolveArenaPause();
+        Assert.AreEqual((0, 0), (State.EnemiesLeft, retired));
+        Step();
+        Assert.AreEqual(ArenaRunPhase.Rest, State.ArenaPhase);
+        Assert.AreEqual((1, opening.Plan.Wave, opening.Totals.Kills + last),
+            (retired, State.ArenaTotals.Cleared, State.ArenaTotals.Kills));
+        TestContext.WriteLine($"required=1..{last} repaired={lost}->{replacement} source=Friendly phase={State.ArenaPhase}");
+    }
 
     [TestCase(7, 25, 0)]
     [TestCase(9, 25, .125f)]

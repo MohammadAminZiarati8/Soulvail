@@ -1,0 +1,20 @@
+seed,wave,card,planned,cost,budget,spawn,recipe
+1,6,Horde,11,50,52,16796109703089037678,3 bullfrog | 5 scorpion | 3 frog
+1,7,Normal,6,60,60,5440392620026514458,2 scorpion | 1 mossguard* | 1 jackal | 1 bullfrog | 1 shaman
+1,8,Ambush,8,65,68,4805533880802634889,1 scorpion | 1 mossguard* | 2 beetle | 1 jackal | 1 panther | 2 frog
+1,9,Hunt,11,73,76,10288632092781282649,1 frog! | 1 scorpion | 2 jackal | 1 brood | 2 bullfrog | 1 thorn_pitcher | 2 frog | 1 panther
+1,10,Boss,1,40,,10288632092781282649,1 croaker
+1,11,Normal,10,82,84,6544412051784703543,3 scorpion | 1 bullfrog* | 1 jackal | 2 brood | 1 crosswind-viper | 1 frog | 1 jackal-priest
+1,12,Survival,14,90,92,2288521521541564039,2 scorpion | 1 bullfrog* | 1 beetle | 1 mossguard | 2 bullfrog | 1 viper | 3 frog | 1 twinshot-bombardier | 1 pitcher | 1 hooktail-scorpion
+1,13,Hazard,8,100,100,17585463739146084706,1 scorpion | 1 mossguard* | 1 jackal | 1 shaman | 1 pitcher | 1 brood | 1 twinshot-bombardier | 1 viper
+1,14,Horde,19,105,108,10765839557372121430,6 scorpion | 1 mossguard* | 3 frog | 5 bullfrog | 4 hooktail-scorpion
+1,51,Survival,28,201,202,17350414088898840560,3 scorpion | 1 mossguard* | 1 bullfrog* | 2 beetle | 1 jackal | 1 panther | 1 shaman | 5 bullfrog | 6 hooktail-scorpion | 3 glassback | 2 brood | 2 frog
+7,6,Ambush,7,50,52,7790228142364447042,2 frog | 1 scorpion | 1 jackal | 1 panther | 1 shaman | 1 bullfrog
+7,7,Normal,6,57,60,12883066251158532488,1 scorpion | 1 mossguard* | 2 beetle | 1 brood | 1 frog
+7,8,Hunt,9,66,68,13512412644817229035,1 bullfrog! | 3 scorpion | 1 jackal | 1 shaman | 1 beetle | 1 mossguard | 1 frog
+7,9,Horde,17,76,76,1942190161886206982,7 frog | 6 scorpion | 4 bullfrog
+7,10,Boss,1,40,,1942190161886206982,1 croaker
+7,11,Hazard,8,82,84,1655174595414042213,1 scorpion | 1 bullfrog* | 1 beetle | 1 mossguard | 1 shaman | 2 pitcher | 1 hooktail-scorpion
+7,12,Hunt,12,91,92,6161739924842222523,1 scorpion! | 1 bullfrog*! | 1 beetle | 1 twinshot-bombardier | 2 frog | 1 scorpion | 1 thorn_pitcher | 2 glassback | 1 jackal-priest | 1 viper
+7,13,Horde,18,99,100,14941117004666165667,8 scorpion | 1 mossguard* | 4 frog | 4 bullfrog | 1 hooktail-scorpion
+7,14,Elite,14,106,108,18283587219809410217,1 mossguard* | 2 scorpion | 1 bullfrog* | 1 jackal | 1 shaman | 5 hooktail-scorpion | 1 crosswind-viper | 1 bullfrog | 1 pitcher

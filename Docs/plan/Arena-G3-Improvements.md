@@ -1,6 +1,6 @@
 # Arena G3 playtest improvements
 
-**31 December 2026 · plan committed at `c10d4a5e` on main · 10/72 complete · next G3-11, awaiting explicit instruction.** This checklist belongs to the [AR38–40 follow-up](Arena-Implementation.md#phase-10--balance). AR38–40 engineering acceptance stays open, G3 belongs to the owner and AR41–42 has not started.
+**31 December 2026 · plan committed at `c10d4a5e` on main · 11/72 complete · next G3-12, awaiting explicit instruction.** This checklist belongs to the [AR38–40 follow-up](Arena-Implementation.md#phase-10--balance). AR38–40 engineering acceptance stays open, G3 belongs to the owner and AR41–42 has not started.
 
 The [six decisions](Arena-G3-Decisions.md) govern changed mechanics and initial values. The [Arena plan](Arena-Implementation.md) governs unchanged behaviour. [Design notes](Arena-Design.md) explain the intended play experience. The [AR38–40 measurements](Arena-AR38-40-Verification.md) are the comparison baseline. Earlier tables, including G2, describe earlier builds wherever they differ. **Approved** means approved for initial testing. **Trial** means an engineering choice that can be tuned with evidence.
 
@@ -13,7 +13,7 @@ Follow numeric order on main, one requested task per session. The numbers after 
 | Phase | Checklist | Done | Milestone |
 |---|---|---:|---|
 | A · [Timing and wave feedback](#phase-a) | 01–04 | 4/4 | Paired jump and objective transitions are legible |
-| B · [Settings, replay and regular growth](#phase-b) | 05–11 | 6/7 | Legacy openings preserved, first pressure comparison |
+| B · [Settings, replay and regular growth](#phase-b) | 05–11 | 7/7 | Legacy openings preserved, first pressure comparison |
 | C · [Modifier system and content](#phase-c) | 12–24 | 0/13 | Eight effects individually checked, measured together |
 | D · [Boss systems](#phase-d) | 25–34 | 0/10 | Scaled reference solos, deterministic rotations, safe layouts |
 | E · [Solo admissions](#phase-e) | 35–43 | 0/9 | Eight individual decisions, ten intended solos, comparison before pairs |
@@ -21,7 +21,7 @@ Follow numeric order on main, one requested task per session. The numbers after 
 | G · [Individual pair decisions](#phase-g) | 55–66 | 0/12 | Reference rechecked, 11 candidates individually admitted or held |
 | H · [Integrated review](#phase-h) | 67–72 | 0/6 | Current technical evidence and owner playtest brief |
 
-**Counters to maintain** · 0/8 modifiers verified · 2 previously enabled solos, 0/8 additions verified · 1 previously enabled pair, 0/12 G3 dispositions · 0/144 potential positioning cases · 0/7 paths reviewed together. Record pass, reproducible rejection, or blocked separately. Next eligible ID is **G3-11**. Active configuration is the G2/AR38–40 candidate with [corrected paired Croaker timing](Arena-G3/01/Verification.md), [wave objectives and Hunt markers](Arena-G3/03/Verification.md), [objective success and survivor fades](Arena-G3/04/Verification.md), [regular HP and damage growth on fresh draws](Arena-G3/09/Verification.md) and [capped positive movement on fresh draws](Arena-G3/10/Verification.md). [Open risks](#coverage-and-holds) retain their existing gates. Maintain these fields and evidence links here. Reopen affected rows if later changes invalidate their evidence.
+**Counters to maintain** · 0/8 modifiers verified · 2 previously enabled solos, 0/8 additions verified · 1 previously enabled pair, 0/12 G3 dispositions · 0/144 potential positioning cases · 0/7 paths reviewed together. Record pass, reproducible rejection, or blocked separately. Next eligible ID is **G3-12**. Active configuration is the G2/AR38–40 candidate with [corrected paired Croaker timing](Arena-G3/01/Verification.md), [wave objectives and Hunt markers](Arena-G3/03/Verification.md), [objective success and survivor fades](Arena-G3/04/Verification.md), [regular HP and damage growth on fresh draws](Arena-G3/09/Verification.md) and [capped positive movement on fresh draws](Arena-G3/10/Verification.md). [Open risks](#coverage-and-holds) retain their existing gates. Maintain these fields and evidence links here. Reopen affected rows if later changes invalidate their evidence.
 
 ## Session contract
 
@@ -226,13 +226,15 @@ Trial limits use the whole plan as a conservative simultaneous bound. One direct
 
   **Pass · 31 December 2026** · [Filters, compatibility, controls and displacement](Arena-G3/10/Verification.md) on `069ae40d` plus G3-10, Unity 6000.3.23f1. Final EditMode 1244/1244/0/0 and sheltered PlayMode 4/4/0/0. Fresh W26 measured 1.10 walking, 1.30 with Shaman haste, 1.04 with a 20% slow and 0.88 after haste expired. The director warning lasted 1.00 s. Earlier v1 and v2 openings retained their accepted movement, HP and damage. Save hashes matched. No selected checks outstanding. Next G3-11 awaits separate instruction.
 
-- [ ] **G3-11 · Measure growth alone** — Needs 09–10.
+- [x] **G3-11 · Measure growth alone** — Needs 09–10.
 
   Use the [balance method](#balance-method) and `Docs/plan/Arena-AR38-40/ArenaFlowTests.Balance.cs` with modifiers off and reference boss rules. Add only missing first-action and one-hit counters to the measurement copy. Record W6–14 and one capped regular sample. No balance edits to heroes or approved rows.
 
   **Pass** Matched Marksman, Bladedancer and Axe Master comparisons separate speed, one-hit frequency, first action, damage taken, healer/guard delays and deaths before cap. Identify unsafe or stalled cases and save seeds for 24.
 
   **Check** B short sample plus one W26+ controlled encounter only if natural attempts miss it. This isolates growth before randomized pressure can obscure the effect.
+
+  **Pass · 31 December 2026** · [Matched growth measurements and replay controls](Arena-G3/11/Verification.md) from `09d20d34` to `39074d06`, Unity 6000.3.23f1. Final EditMode 8/8/0/0, plus two repeats and 12/12/0/0 historical fixture checks. Seeds 1 and 7 across three paths gave six natural starts per version. Deaths before action fell from 70.5% to 67.5% of regular kills in W6–14. Axe Master lost one pre-cap run and needed a refill in the single assisted W51 draw. Keep attrition and support pressure open for G3-24. No confirmed safety violation or tuning. Save hashes matched. No selected checks outstanding. Phase B complete. Next G3-12 awaits separate instruction.
 
 ## Phase C
 

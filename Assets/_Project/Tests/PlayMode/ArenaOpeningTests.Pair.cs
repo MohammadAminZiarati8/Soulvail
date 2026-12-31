@@ -202,7 +202,7 @@ public sealed partial class ArenaOpeningTests
         _owner = 0;
     }
 
-    private IEnumerator PreparePair(string hero, int seed)
+    private IEnumerator PreparePair(string hero, int seed, int openingWave = 20)
     {
         _captured.Clear();
         _target = 0;
@@ -214,7 +214,7 @@ public sealed partial class ArenaOpeningTests
         var id = new ContentId("character." + hero);
         _game = new ArenaJourney();
         Assert.IsTrue(Directory.Exists(Live(SaveShelter.FolderName)));
-        var cache = Environment.GetEnvironmentVariable("AR28_CACHE");
+        var cache = openingWave == 20 ? Environment.GetEnvironmentVariable("AR28_CACHE") : null;
         var saved = cache == null ? null : Path.Combine(cache, id.Value + "-" + seed);
         if (saved != null && File.Exists(Path.Combine(saved, "arena.json")))
         {
@@ -227,7 +227,7 @@ public sealed partial class ArenaOpeningTests
         {
         yield return _game.Begin(id);
         yield return _game.Start(id, seed, WatchPair);
-        for (int wave = 1; wave < 20; wave++)
+        for (int wave = 1; wave < openingWave; wave++)
         {
             yield return WaitFor(() => Pause.Holder == PauseReason.Menu && !_game.Writing, "setup " + wave);
             Assert.AreEqual(wave, State.ArenaWave);
@@ -258,11 +258,16 @@ public sealed partial class ArenaOpeningTests
         }
         yield return WaitFor(() => Pause.Holder == PauseReason.Menu && !_game.Writing, "accepted pair");
         Assert.AreEqual((id, seed), (State.CharacterId, State.Seed));
+        Time.captureDeltaTime = .05f;
+        if (openingWave == 5)
+        {
+            Assert.AreEqual(5, State.ArenaWave);
+            yield break;
+        }
         Assert.AreEqual((20, 19, 3, 221L), (State.ArenaWave, State.ArenaTotals.Cleared, State.ArenaTotals.Bosses, State.ArenaTotals.BaseDue));
         Assert.AreEqual(ArenaObjective.DoubleBoss, State.ArenaObjective);
         Assert.AreEqual(0, State.TakenNodeCount);
         Assert.AreEqual(30, State.Level);
-        Time.captureDeltaTime = .05f;
     }
 
     private IEnumerator ArrivePair()
@@ -598,6 +603,195 @@ public sealed partial class ArenaOpeningTests
         Assert.IsTrue(_game.Ticker.FinishPractice(true));
         yield return _game.Acknowledged();
         Assert.AreEqual(721, _game.Settle());
+    }
+
+    private static readonly bool[] CroakerModes = { false, true };
+
+    [UnityTest, Timeout(600000)]
+    public IEnumerator CroakerLanding([ValueSource(nameof(CroakerModes))] bool paired)
+    {
+        float volume = AudioListener.volume;
+        try
+        {
+            AudioListener.volume = 0;
+            _pairLabel = paired ? "chain" : "solo";
+            yield return PreparePair("ranger", paired ? 4 : 9, paired ? 20 : 5);
+            if (paired)
+                yield return ArrivePair();
+            else
+            {
+                Pause.Resume(PauseReason.Menu);
+                yield return WaitFor(() => State.ArenaReleased == 1, "solo Croaker");
+                _croaker = FirstBody().Id;
+            }
+
+            var boss = (BossBehaviour)Actor(_croaker).Behaviour;
+            var hop = (CroakerBehaviour)boss.Inner;
+            Assert.IsTrue(Views.TryGet(_croaker, out var body));
+            var animator = body.GetComponentInChildren<Animator>();
+            var foot = animator.GetComponentsInChildren<Transform>().Single(x => x.name == "foot.l");
+            Assert.IsFalse(animator.applyRootMotion);
+            var hub = _game.Scope.Resolve<DomainEventHub>();
+            var hazards = _game.Scope.Resolve<BossViews>();
+            int waveId = 0;
+            int locks = 0, impacts = 0, fired = -1, hit = -1, ring = -1;
+            float start = -1;
+            Vector3 from = default;
+            FissureArmed marker = default;
+            hub.Subscribe<FissureArmed>(x =>
+            {
+                Assert.AreEqual(_croaker, x.OwnerId);
+                Assert.AreEqual((2.5f, paired ? 6f : 0f, paired ? 2.15f : .9f), (x.Radius, x.WaveRadius, x.ArmSeconds));
+                start = State.Time;
+                marker = x;
+                from = body.Position;
+                locks++;
+            });
+            hub.Subscribe<PlayerDamaged>(x => { if (x.ToHp > 0) hit = Time.frameCount; });
+            hub.Subscribe<FissureFired>(x =>
+            {
+                Assert.AreEqual(marker.Id, x.Id);
+                fired = Time.frameCount;
+            });
+            hub.Subscribe<ShockwaveEmitted>(x =>
+            {
+                Assert.AreEqual((_croaker, marker.At, 7f, 6f), (x.OwnerId, x.Origin, x.Speed, x.MaxRadius));
+                waveId = x.Id;
+                ring = Time.frameCount;
+                impacts++;
+            });
+
+            // Controlled setup only. Use real movement, hazards and the pooled rig throughout each hop.
+            if (paired)
+            {
+                body.transform.position = new Vector3(-12, 0, -13);
+                Player.Teleport(new Vector3(-16.5f, 0, -16.5f));
+                Ui.Enemies.ApplyGuardPiercingDamage(_croaker, 420, State.Time, Ui.Combat);
+            }
+            else
+                Player.Teleport(body.Position + Vector3.forward * 5);
+
+            var next = new WaitForFixedUpdate();
+            int count = paired ? 3 : 1;
+            for (int n = 1; n <= count; n++)
+            {
+                yield return WaitFor(() => locks == n, "hop " + n);
+                Assert.AreEqual(count, hop.HopCount);
+                Assert.IsTrue(hazards.TryGetFissure(marker.Id, out var crack));
+                Assert.IsTrue(crack.IsDrawable && crack.IsArming);
+                Assert.AreEqual((2.5f, marker.ArmSeconds), (crack.Radius, crack.ArmSeconds));
+                var at = marker.At.ToUnity();
+                if (paired && n == 1)
+                    Assert.Less(Vector3.Distance(at, new Vector3(-16.5f, 0, -16.5f)), .01f);
+                if (n == 2)
+                    Assert.Less(Vector3.Distance(at, _rocks[1]), .1f);
+                if (n == 3)
+                    Assert.IsNull(Actor(_dune));
+                // Stand inside the fissure. Stay on the slab for the second
+                // landing to exercise a player directly under the jumper.
+                if (n != 2)
+                    Player.Teleport(at + Vector3.right * 2f);
+                bool paused = false;
+                float high = 0, previous = -1, maxError = 0, rest = 0;
+                // The first physics pass after LateUpdate sees the completed render pose
+                // before the following Update can advance the simulation.
+                for (int sample = 0; sample < 100; sample++)
+                {
+                    do { yield return next; } while (previous == State.Time);
+                    previous = State.Time;
+                    float age = State.Time - start;
+                    float distance = Vector2.Distance(Flat(body.Position.ToNum()), Flat(marker.At));
+                    float height = foot.position.y - body.Position.y;
+                    if (sample == 0)
+                        rest = height;
+                    high = Mathf.Max(height, high);
+                    var state = animator.GetCurrentAnimatorStateInfo(0);
+                    float frame = state.normalizedTime * state.length * 30;
+                    bool landed = impacts == n;
+                    if (paired)
+                    {
+                        Assert.IsTrue(state.IsName("Base Layer.Attack.Slam"), $"Hop {n} age {age} state {state.shortNameHash}");
+                        float t = Mathf.Clamp01((age - 1.25f) / .9f);
+                        var expected = Vector3.Lerp(from, at, t);
+                        float error = Vector2.Distance(Flat(body.Position.ToNum()), Flat(expected.ToNum()));
+                        maxError = Mathf.Max(error, maxError);
+                        Assert.Less(error, .1f, $"Hop {n} at {age}");
+                        if (n == 3 && age > 1.3f && age < 2)
+                            Assert.AreEqual(5 / .9f, body.Velocity.magnitude, .02f, "Open flight must report motion.");
+                        if (age >= 1.25f)
+                            Assert.AreEqual(t * 27, frame, .1f);
+                        if (!landed && high > 1)
+                            Assert.Greater(height - rest, .005f, $"Early touchdown at {age}");
+                        if (n == 1 && !paused && age >= .55f)
+                        {
+                            Assert.That(frame, Is.InRange(7f, 10f));
+                            ReadFloor("gather", true);
+                            var frozen = (State.Time, body.Position, Foot: foot.position);
+                            Ui.OpenPause();
+                            yield return null;
+                            yield return null;
+                            Assert.AreEqual((frozen.Time, frozen.Position), (State.Time, body.Position));
+                            Assert.AreEqual(frame, 45 * animator.GetCurrentAnimatorStateInfo(0).normalizedTime, .001f);
+                            Assert.Less(Vector3.Distance(frozen.Foot, foot.position), .01f);
+                            Ui.Resume();
+                            paused = true;
+                        }
+                    }
+                    if (sample == 0 || landed || Mathf.Abs(age - .6f) < .02f ||
+                        Mathf.Abs(age - 1.25f) < .02f || Mathf.Abs(age - 1.6f) < .02f || Mathf.Abs(age - 1.95f) < .02f ||
+                        Mathf.Abs(age - marker.ArmSeconds + .05f) < .02f)
+                    {
+                        FramePair($"{n}-{Mathf.RoundToInt(age * 1000):D4}ms");
+                        Debug.Log(FormattableString.Invariant(
+                            $"G301 {_pairLabel} {n} t={age:F4} pose={frame:F2} foot={height:F3} dist={distance:F4} maxErr={maxError:F4} mark={at} body={body.Position} frame={Time.frameCount} hurt={hit} crack={fired} ring={ring} locomotion={state.IsName("Locomotion")}"));
+                    }
+                    if (!landed)
+                        continue;
+                    Assert.AreEqual(locks, impacts);
+                    Assert.AreEqual(marker.ArmSeconds, age, .051f);
+                    Assert.AreEqual(ring, fired);
+                    Assert.AreEqual(ring, hit);
+                    Assert.AreEqual(1, Time.frameCount - ring, "First physics sample after the impact render.");
+                    Assert.AreEqual(n, hop.HopsLanded);
+                    Assert.Less(distance, .1f);
+                    if (paired)
+                    {
+                        Assert.Greater(high, 1);
+                        Assert.AreEqual(27, frame, .01f);
+                        Assert.AreEqual(rest, height, .015f);
+                        Assert.IsTrue(hazards.TryGetShockwave(waveId, out var wave));
+                        Assert.IsTrue(wave.IsDrawable && wave.IsLive);
+                        float radius = wave.Radius;
+                        do
+                        {
+                            yield return next;
+                            Assert.Less(Vector3.Distance(body.Position, at), .1f, $"Hop {n} post-impact drift");
+                        } while (State.Time < start + 2.45f);
+                        Assert.Greater(wave.Radius, radius + 1.5f);
+                        FramePair($"{n}-{Mathf.RoundToInt((State.Time - start) * 1000):D4}ms");
+                    }
+                    break;
+                }
+                Assert.AreEqual(n, impacts);
+                if (paired && n == 1)
+                    Player.Teleport(_rocks[1]);
+                if (n == 2)
+                {
+                    PierceLive(_dune);
+                    Player.Teleport(at + Vector3.forward * 5);
+                }
+                Ui.Combat.Health.Heal(100);
+            }
+            yield return WaitFor(() => !_game.Writing, "first kill acknowledged");
+            Ui.OpenPause();
+            Assert.IsTrue(_game.Ticker.FinishPractice(true));
+            yield return _game.Acknowledged();
+            _game.Settle();
+        }
+        finally
+        {
+            AudioListener.volume = volume;
+        }
     }
 
     private static string[] PairRuns => Environment.GetEnvironmentVariable("AR28_RUNS")?.Split(',') ?? new[]

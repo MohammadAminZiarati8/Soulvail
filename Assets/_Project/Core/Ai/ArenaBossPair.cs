@@ -11,7 +11,10 @@ namespace Soulvail.Core.Ai;
 internal sealed class ArenaBossPair
 {
     internal Stat Hp { get; } = new(.7f);
-    internal Stat HopWarning { get; } = new(2.15f);
+    // Part of every paired hop, even after the partner dies. Recovery is a separate handoff.
+    internal Stat HopGather { get; } = new(1.25f);
+    // Duneclaw.prefab has its own 1.10 m controller and .04 m skin at scale one.
+    private readonly Stat _duneClearance = new(1.14f);
     private readonly Stat _recovery = new(1.25f), _walk = new(3.1f);
     private readonly EnemyRegistry _registry;
     private WorldSnapshot _world;
@@ -53,6 +56,31 @@ internal sealed class ArenaBossPair
     }
 
     internal bool Committed(int id) => _owner == id;
+
+    // Keep ordinary controller movement (including its velocity for projectile lead)
+    // on open floor. A ground body under the flight path must not deflect the hop.
+    internal bool CrossesBody(EnemyAgent jumper, Vector3 end)
+    {
+        var start = jumper.Position;
+        start.Y = end.Y = 0;
+        if (start == end)
+            return false;
+        float radius = jumper.Spec.BodyRadius * 1.1f;
+        // The player and earlier rentals can already have moved this step.
+        if (ArenaStrike.Intersects(start, end, _world.PlayerPosition,
+            radius + ArenaSpawns.PlayerRadius + _world.PlayerVelocity.Length() * _world.Dt))
+            return true;
+        foreach (var actor in _registry.Alive)
+        {
+            if (actor == jumper || !actor.IsAlive)
+                continue;
+            float other = actor.Behaviour is BossBehaviour { Inner: DuneclawBehaviour }
+                ? _duneClearance.Value : actor.Spec.BodyRadius * 1.1f;
+            if (ArenaStrike.Intersects(start, end, actor.Position, radius + other + actor.Velocity.Length() * _world.Dt))
+                return true;
+        }
+        return false;
+    }
 
     internal bool AllowPhase(EnemyAgent agent, in EnemyTickContext ctx)
     {

@@ -164,6 +164,10 @@ namespace Soulvail.Game.Views
 
         /// <summary>Seconds of the wind-up still to pass before the rate returns to 1; none at or below zero.</summary>
         private float _windupLeft;
+        private IDisposable _hopSubscription;
+        private readonly int _slamId = Animator.StringToHash("Base Layer.Attack.Slam");
+        private EnemyTelegraph _slam;
+        private float _slamRemaining;
         private bool _dead;
         private bool _rooted;
         private bool _stunned;
@@ -235,6 +239,8 @@ namespace Soulvail.Game.Views
             _mendEndedSubscription = hub.Subscribe<PriestMendEnded>(OnMendEnded);
             _aimDroppedSubscription = hub.Subscribe<EnemyAimDropped>(OnAimDropped);
             _strikeMissedSubscription = hub.Subscribe<EnemyStrikeMissed>(OnStrikeMissed);
+            if (_hops)
+                _hopSubscription = hub.Subscribe<CroakerHopProgress>(OnHopProgress);
         }
 
         /// <summary>
@@ -292,7 +298,7 @@ namespace Soulvail.Game.Views
                 _previousYaw = yaw;
             }
 
-            if (!_stunned)
+            if (!_stunned && _slam.Id == 0)
             {
                 Vector3 velocity = _dead || _body == null ? Vector3.zero : _body.Velocity;
                 velocity.y = 0f;
@@ -368,6 +374,7 @@ namespace Soulvail.Game.Views
         /// </remarks>
         public void Forget()
         {
+            _slam = default;
             _dead = false;
             SetCrowdControl(false, false, 0f);
             _previousYaw = null;
@@ -493,6 +500,7 @@ namespace Soulvail.Game.Views
 
         private void OnDestroy()
         {
+            _hopSubscription?.Dispose();
             _telegraphSubscription?.Dispose();
             _damagedSubscription?.Dispose();
             _diedSubscription?.Dispose();
@@ -558,6 +566,16 @@ namespace Soulvail.Game.Views
                 _animator.SetInteger(_moveId, evt.Move);
             }
 
+            if (_hops && evt.GatherSeconds > 0f)
+            {
+                _slam = evt;
+                _slamRemaining = evt.Duration;
+                _bodySpeed = _shownSpeed = 0f;
+                _animator.SetFloat(_speedId, 0f);
+                _animator.ResetTrigger(_attackId);
+                return;
+            }
+
             if (_hasAimDropped)
             {
                 _animator.ResetTrigger(_aimDroppedId);
@@ -571,6 +589,29 @@ namespace Soulvail.Game.Views
             {
                 _windupLeft = evt.Duration;
             }
+        }
+
+        private void OnHopProgress(CroakerHopProgress evt)
+        {
+            if (evt.Id == _slam.Id)
+                _slamRemaining = evt.Remaining;
+        }
+
+        private void LateUpdate()
+        {
+            if (_slam.Id == 0)
+                return;
+
+            // Sample only the base layer after Unity's automatic advance. Leave the
+            // flinch layer and playback speed alone. Slam has 45 frames at 30 fps.
+            // Ease into its preparatory crouch and back to frame zero for launch.
+            float frame = _slamRemaining > _slam.TravelSeconds
+                ? 9f * Mathf.Sin(Mathf.PI * (_slam.Duration - _slamRemaining) / _slam.GatherSeconds)
+                : 27f * (1f - _slamRemaining / _slam.TravelSeconds);
+            _animator.Play(_slamId, 0, frame / 45f);
+            _animator.Update(0f);
+            if (_slamRemaining == 0f)
+                _slam = default;
         }
 
         /// <summary>Whether the controller has a <c>Move</c> int, asked of the Animator once.</summary>
@@ -869,6 +910,7 @@ namespace Soulvail.Game.Views
                 return;
             }
 
+            _slam = default;
             _dead = true;
             if (_hasCobraPhase == true)
             {

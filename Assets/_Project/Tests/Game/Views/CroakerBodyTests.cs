@@ -155,6 +155,33 @@ public sealed class CroakerBodyTests
         Assert.That(animator.GetBool("Attack"), Is.True);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void PairedSlamCannotFollowTheBodyThroughThePool(bool killed)
+    {
+        var animator = Rig(out var hub);
+        var view = animator.GetComponent<EnemyAnimatorView>();
+        var body = animator.GetComponentInParent<EnemyView>();
+        void RenderPose() => typeof(EnemyAnimatorView).GetMethod("LateUpdate", Private).Invoke(view, null);
+        hub.Publish(new EnemyTelegraph(Id, 2.15f, CroakerBehaviour.SlamMove, gatherSeconds: 1.25f));
+        RenderPose();
+        Assert.IsTrue(animator.GetCurrentAnimatorStateInfo(0).IsName("Base Layer.Attack.Slam"));
+        if (killed)
+        {
+            hub.Publish(new EnemyDied(Id, default, default));
+            animator.Update(.1f);
+            RenderPose();
+            animator.Update(.1f);
+            Assert.IsTrue(animator.GetCurrentAnimatorStateInfo(0).IsName("Death"));
+        }
+        body.OnDespawn();
+        body.Bind(Id + 1, Vector3.zero);
+        hub.Publish(new CroakerHopProgress(Id, 0f));
+        animator.Update(.1f);
+        RenderPose();
+        Assert.IsTrue(animator.GetCurrentAnimatorStateInfo(0).IsName("Locomotion"));
+    }
+
     [Test]
     public void Croaker_FlinchMask_WriteDefaultsOff()
     {
@@ -322,6 +349,7 @@ public sealed class CroakerBodyTests
 
         var view = model.AddComponent<EnemyAnimatorView>();
         typeof(EnemyAnimatorView).GetField("_animator", Private).SetValue(view, animator);
+        typeof(EnemyAnimatorView).GetField("_hops", Private).SetValue(view, true);
 
         hub = new DomainEventHub();
         _hubs.Add(hub);

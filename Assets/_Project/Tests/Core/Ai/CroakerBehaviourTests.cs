@@ -146,6 +146,8 @@ public sealed class CroakerBehaviourTests
         Assert.That(telegraph.Id, Is.EqualTo(_driven.Id));
         Assert.That(telegraph.Move, Is.EqualTo(CroakerBehaviour.SlamMove));
         Assert.That(telegraph.Duration, Is.EqualTo(0.9f).Within(Tolerance), "Croaker.fbx's Slam impact.");
+        Assert.Zero(telegraph.GatherSeconds);
+        Assert.AreEqual(telegraph.Duration, telegraph.TravelSeconds);
         Assert.That(
             telegraph.Duration,
             Is.GreaterThanOrEqualTo(WardenBehaviour.MinTelegraphSeconds),

@@ -176,6 +176,11 @@ public readonly struct EnemyTelegraph
     /// <summary>How long the windup lasts, in seconds — the archetype's <c>WindupTime</c>. 0.4 for the Husk.</summary>
     public readonly float Duration;
 
+    /// <summary>Stationary lead-in included in Duration, before the move's clip and travel.</summary>
+    public readonly float GatherSeconds;
+
+    public float TravelSeconds => Duration - GatherSeconds;
+
     /// <summary>
     /// Which of the enemy's moves this windup is, so a body with more than one clip plays the
     /// right one. 0 is "its only attack" and is what every archetype but a boss sends; the
@@ -187,13 +192,28 @@ public readonly struct EnemyTelegraph
     public readonly float StripLength;
     public readonly float StripHalfWidth;
 
-    public EnemyTelegraph(int id, float duration, int move = 0, float stripLength = 0f, float stripHalfWidth = 0f)
+    public EnemyTelegraph(int id, float duration, int move = 0, float stripLength = 0f,
+        float stripHalfWidth = 0f, float gatherSeconds = 0f)
     {
         Id = id;
         Duration = duration;
+        GatherSeconds = gatherSeconds;
         Move = move;
         StripLength = stripLength;
         StripHalfWidth = stripHalfWidth;
+    }
+}
+
+/// <summary>Time left on an already announced paired hop. Zero marks its impact step.</summary>
+public readonly struct CroakerHopProgress
+{
+    public readonly int Id;
+    public readonly float Remaining;
+
+    public CroakerHopProgress(int id, float remaining)
+    {
+        Id = id;
+        Remaining = remaining;
     }
 }
 

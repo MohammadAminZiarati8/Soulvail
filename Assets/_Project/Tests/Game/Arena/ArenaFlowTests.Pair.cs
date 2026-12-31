@@ -175,6 +175,110 @@ public sealed partial class ArenaFlowTests
         Assert.AreEqual(261, Accept().Totals.BaseDue);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void PairedHopSharesTheFissureDeadline(bool uneven)
+    {
+        var opening = Reach(20, ArenaObjective.DoubleBoss, p => p.Arrivals[0].Id.Value == "boss.croaker");
+        Until(() => State.ArenaReleased == 2);
+        var frog = Member(1);
+        var boss = (BossBehaviour)frog.Behaviour;
+        var hop = (CroakerBehaviour)boss.Inner;
+        var from = frog.Position;
+        var target = _world.PlayerPosition = from + Vector3.UnitZ * 5;
+        int warnings = 0, rings = 0, hits = 0, cracks = 0;
+        float start = -1;
+        _hub.Subscribe<EnemyTelegraph>(x =>
+        {
+            if (x.Id != frog.Id || x.Move != CroakerBehaviour.SlamMove)
+                return;
+            warnings++;
+            start = State.Time;
+            Assert.AreEqual(2.15f, x.Duration);
+            Assert.AreEqual(1.25f, x.GatherSeconds);
+            Assert.AreEqual(.9f, x.TravelSeconds, .00001f);
+        });
+        _hub.Subscribe<FissureArmed>(x =>
+        {
+            Assert.AreEqual(start, State.Time);
+            Assert.AreEqual((target, 2.5f, 6f, 2.15f), (x.At, x.Radius, x.WaveRadius, x.ArmSeconds));
+        });
+        _hub.Subscribe<ShockwaveEmitted>(x =>
+        {
+            Assert.AreEqual((target, 7f, 6f), (x.Origin, x.Speed, x.MaxRadius));
+            rings++;
+        });
+        _hub.Subscribe<FissureFired>(_ => cracks++);
+        _hub.Subscribe<PlayerDamaged>(_ => hits++);
+        Until(() => start >= 0);
+        TestContext.WriteLine($"Paired hop seed {opening.Seed}, lock {start}");
+        float deadline = start + 2.15f;
+        Assert.AreEqual(start + 8, hop.NextSlamAt);
+        _world.Dt = 0;
+        Step();
+        Assert.AreEqual(start, State.Time);
+        Assert.IsEmpty(_intents.EnemyMoves);
+        _enemies.ApplyGuardPiercingDamage(frog.Id, 230, State.Time, _combat);
+        if (uneven)
+            Pierce(Member(2).Id);
+
+        var position = from;
+        for (int i = 0; i < 60 && rings == 0; i++)
+        {
+            _world.Dt = uneven ? (i % 2 == 0 ? .073f : .039f) : Math.Min(.0625f, deadline - State.Time);
+            _world.PlayerPosition = State.Time - start < 1 ? target + Vector3.UnitX * 4 : target;
+            _world.EnemyCount = 0;
+            foreach (var actor in _enemies.Registry.Alive)
+            {
+                ref var sense = ref _world.AddEnemy();
+                sense.Id = actor.Id;
+                sense.Position = actor == frog ? position : actor.Position;
+                sense.HasLineOfSight = true;
+            }
+            _intents.Clear();
+            _run.Tick(_world);
+            if (_run.OpeningRecorder.NeedsCapture)
+                Assert.AreEqual(261, Accept().Totals.BaseDue);
+            var move = _intents.EnemyMoves.Single(m => m.Id == frog.Id);
+            position += move.Velocity * _world.Dt;
+            float t = Math.Clamp((State.Time - start - 1.25f) / .9f, 0, 1);
+            Assert.Less(Vector3.Distance(Vector3.Lerp(from, target, t), position), .001f);
+            int due = State.Time >= deadline ? 1 : 0;
+            Assert.AreEqual((1, 0, due, due, due, due), (warnings, boss.Phase, hits, cracks, rings, hop.HopsLanded),
+                $"Step {i} at {State.Time:R}, due {deadline:R}");
+            if (t > 0f && t <= .5f)
+                Assert.IsNull(move.LandingPosition, "Keep measured velocity on open ground.");
+            if (move.LandingPosition.HasValue || due == 1)
+                Assert.AreEqual(position, move.LandingPosition);
+        }
+        Assert.AreEqual(1, rings);
+        _world.Dt = .05f;
+        Step();
+        Assert.IsTrue(boss.IsInBeat);
+    }
+
+    [TestCase(.6f)]
+    [TestCase(1.7f)]
+    public void PairedHopDiesWithItsOwner(float age)
+    {
+        Reach(20, ArenaObjective.DoubleBoss, p => p.Arrivals[0].Id.Value == "boss.croaker");
+        Until(() => State.ArenaReleased == 2);
+        var frog = Member(1);
+        _world.PlayerPosition = frog.Position + Vector3.UnitZ * 5;
+        float start = -1;
+        int impacts = 0;
+        _hub.Subscribe<FissureArmed>(_ => start = State.Time);
+        _hub.Subscribe<FissureFired>(_ => impacts++);
+        _hub.Subscribe<ShockwaveEmitted>(_ => impacts++);
+        Until(() => start >= 0 && State.Time >= start + age);
+        Pierce(frog.Id);
+        Step();
+        Assert.AreEqual(261, Accept().Totals.BaseDue);
+        Until(() => State.Time > start + 2.2f);
+        Assert.Zero(impacts);
+        Assert.AreEqual(1, State.EnemiesLeft);
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public void PairRaceAndRecovery(bool reverse)

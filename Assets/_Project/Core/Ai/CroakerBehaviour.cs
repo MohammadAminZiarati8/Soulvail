@@ -63,11 +63,10 @@ public enum CroakerState
 /// </para>
 /// <para>
 /// <b>The hop is built from hazards that already exist.</b> The landing spot is a
-/// <see cref="FissureSystem"/> circle armed at take-off for exactly the telegraph, so it fires on
+/// <see cref="FissureSystem"/> circle armed at commitment for exactly the telegraph, so it fires on
 /// its own clock on the tick the body lands; the impact is a <see cref="ShockwaveSystem"/> ring
 /// from the fissure's centre. Core cannot place a body — a position is only ever what the snapshot
-/// reports (AR §3) — so the move intent carries it there instead, at the one velocity that covers
-/// take-off to landing in the telegraph.
+/// reports (AR §3) — so the move intent carries it there during the natural Slam clip.
 /// </para>
 /// <para>
 /// <b>The telegraphs are constants matched to <c>Croaker.fbx</c>, not <c>EnemySpec.WindupTime</c></b>:
@@ -105,7 +104,7 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
     /// <summary>How close the player must be for a slam, in metres.</summary>
     public const float SlamRange = 8f;
 
-    /// <summary>Simulated seconds from one slam's first take-off to the next's.</summary>
+    /// <summary>Simulated seconds from one slam's first commitment to the next's.</summary>
     public const float SlamCooldown = 8f;
 
     /// <summary>
@@ -116,8 +115,8 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
     public const float AttackGapSeconds = 2.5f;
 
     /// <summary>
-    /// How long each hop telegraphs, in seconds: <c>Croaker.fbx</c>'s Slam impact, frame 27 at
-    /// 30 fps. Above GD §9.1 rule 1's 0.6 s floor (<see cref="WardenBehaviour.MinTelegraphSeconds"/>).
+    /// Travel time to <c>Croaker.fbx</c>'s Slam impact, frame 27 at 30 fps. A solo hop
+    /// telegraphs for this long. The paired warning also includes the stationary gather.
     /// </summary>
     public const float SlamTelegraphSeconds = 0.9f;
 
@@ -147,7 +146,7 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
     /// </summary>
     public const float CroakTelegraphSeconds = 1.0f;
 
-    /// <summary>Seconds between one landing and the next hop's take-off, in a chained slam.</summary>
+    /// <summary>Seconds between one landing and the next hop's warning in a chained slam.</summary>
     public const float HopGapSeconds = 0.4f;
 
     /// <summary>Seconds rooted after the last landing.</summary>
@@ -202,14 +201,16 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
     /// <summary>The boss phase this behaviour last acted in; a change is a croak.</summary>
     private int _seenPhase;
 
-    /// <summary>How many hops this slam makes, fixed at its first take-off.</summary>
+    /// <summary>How many hops this slam makes, fixed at its first commitment.</summary>
     private int _hopCount;
 
     /// <summary>How many hops of this slam have landed.</summary>
     private int _hopsLanded;
 
-    /// <summary>In the air (a hop's telegraph) rather than sitting in the gap between two hops.</summary>
-    private bool _airborne;
+    /// <summary>Gathering or flying, as opposed to waiting between hops.</summary>
+    private bool _hopCommitted;
+    private float _takeoffAt, _impactAt;
+    private Vector3 _takeoff;
 
     /// <summary>
     /// Mid-leap while approaching (JG-05c): the last approach tick moved. Nothing is decided until
@@ -220,13 +221,13 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
     /// <summary>Where the hop in progress lands: the fissure's centre.</summary>
     private Vector3 _landing;
 
-    /// <summary>The ground velocity that carries the body from take-off to the landing in the telegraph.</summary>
+    /// <summary>Initial flight velocity, also the locked facing throughout the gather.</summary>
     private Vector3 _hopVelocity;
 
     /// <summary>The lane's direction, held from the lash wind-up until it lands.</summary>
     private Vector2 _lashAim;
     private ArenaBossPair _pair;
-    private float HopWarning => _pair?.HopWarning.Value ?? SlamTelegraphSeconds;
+    private float HopGather => _pair?.HopGather.Value ?? 0f;
 
     /// <param name="agent">The boss's own body.</param>
     /// <param name="shockwaves">Where a landing's ring is sent.</param>
@@ -297,8 +298,8 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
     /// <remarks>
     /// <b>The phase check comes before the machine ticks</b>, so the first tick after a beat — the
     /// first this behaviour gets — is the croak's first, whatever it was doing when the beat began.
-    /// A hop interrupted by a phase change is abandoned; the fissure it armed fires anyway, on its
-    /// own clock.
+    /// A solo hop interrupted by a phase change is abandoned. Its fissure still fires on its own
+    /// clock. ArenaBossPair defers a phase change through the entire paired chain.
     /// </remarks>
     public void Tick(in EnemyTickContext ctx)
     {
@@ -346,7 +347,8 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
         _seenPhase = 0;
         _hopCount = 0;
         _hopsLanded = 0;
-        _airborne = false;
+        _hopCommitted = false;
+        _pair = null;
         _leaping = false;
         _lashAim = Vector2.Zero;
 
@@ -446,51 +448,58 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
         Emit(new Vector3(inbound.X * speed, 0f, inbound.Y * speed), inbound);
     }
 
-    private bool ReserveHop() => _pair == null || _pair.Reserve(_agent, _now,
-        Director.ArenaBossRules.Landing(_agent.Blackboard.PlayerPosition, _agent.Spec.BodyRadius),
-        FissureRadius, HopWarning);
+    private bool ReserveHop()
+    {
+        var target = _agent.Blackboard.PlayerPosition;
+        _landing = _agent.ArenaOrdinal > 0
+            ? Director.ArenaBossRules.Landing(target, _agent.Spec.BodyRadius)
+            : target;
+        return _pair == null || _pair.Reserve(_agent, _now, _landing, FissureRadius,
+            HopGather + SlamTelegraphSeconds);
+    }
 
-    /// <summary>Rule 4: the chain's length is fixed by the phase at the first take-off.</summary>
+    /// <summary>Rule 4: the chain's length is fixed by the phase at the first commitment.</summary>
     private void EnterSlam()
     {
         _hopCount = Math.Min(_seenPhase + 1, MaxHops);
         _hopsLanded = 0;
 
-        // The cooldown runs from the first take-off, so a longer chain does not buy a longer gap.
+        // The cooldown runs from the first warning, including any gather.
         _nextSlamAt = _now + SlamCooldown;
 
-        TakeOff();
+        CommitHop();
     }
 
     /// <summary>
     /// Rule 2: one hop's telegraph, and a fissure armed for exactly that long where the player
     /// stands now.
     /// </summary>
-    private void TakeOff()
+    private void CommitHop()
     {
         EnemyBlackboard blackboard = _agent.Blackboard;
 
         blackboard.StateTimer = 0f;
 
-        _airborne = true;
-        _landing = _agent.ArenaOrdinal > 0
-            ? Director.ArenaBossRules.Landing(blackboard.PlayerPosition, _agent.Spec.BodyRadius)
-            : blackboard.PlayerPosition;
+        _hopCommitted = true;
+        float gather = HopGather;
+        float warning = gather + SlamTelegraphSeconds;
+        _takeoffAt = _now + gather;
+        _impactAt = _now + warning;
 
-        Vector3 from = _agent.Position;
+        _takeoff = _agent.Position;
 
         _hopVelocity = new Vector3(
-            (_landing.X - from.X) / HopWarning,
+            (_landing.X - _takeoff.X) / SlamTelegraphSeconds,
             0f,
-            (_landing.Z - from.Z) / HopWarning);
+            (_landing.Z - _takeoff.Z) / SlamTelegraphSeconds);
 
-        _events.Publish(new EnemyTelegraph(_agent.Id, HopWarning, SlamMove));
+        _events.Publish(new EnemyTelegraph(_agent.Id, warning, SlamMove, gatherSeconds: gather));
 
         // A dropped fissure (a full table) is not a special case — WardenBehaviour's rule 8.
         _fissures.Open(
             _landing,
             FissureRadius,
-            HopWarning,
+            warning,
             FissureOpenSeconds,
             _agent.ContactDamage.Value,
             _now, ownerId: _agent.Id, waveRadius: _pair == null ? 0 : ShockwaveMaxRadius);
@@ -505,7 +514,7 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
     {
         EnemyBlackboard blackboard = _agent.Blackboard;
 
-        if (!_airborne)
+        if (!_hopCommitted)
         {
             Stand();
 
@@ -513,26 +522,43 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
 
             if (blackboard.StateTimer >= HopGapSeconds && ReserveHop())
             {
-                TakeOff();
+                CommitHop();
             }
 
             return;
         }
 
-        Vector3 velocity = _hopVelocity;
-        if (_agent.ArenaOrdinal > 0 && dt > 0)
+        if (_pair != null)
         {
-            // Recover from a blocked step and avoid overshooting on a long last frame.
-            velocity = (_landing - _agent.Position) / Math.Max(dt, HopWarning - blackboard.StateTimer);
-            velocity.Y = 0;
+            // Use the fissure's absolute deadline. Accumulating dt separately can put
+            // the ring and the crack on opposite sides of a frame boundary.
+            float remaining = Math.Max(0f, _impactAt - _now);
+            _events.Publish(new CroakerHopProgress(_agent.Id, remaining));
+
+            // Only time since launch contributes on a crossing step. Place the
+            // airborne body along the locked segment so a ground collider cannot
+            // divert it sideways and force a correction at touchdown.
+            float flight = Math.Clamp(_now - _takeoffAt, 0f, SlamTelegraphSeconds);
+            Vector3 point = remaining == 0f ? _landing : _takeoff + _hopVelocity * flight;
+            Vector3 velocity = dt > 0f && flight > 0f ? (point - _agent.Position) / dt : Vector3.Zero;
+            velocity.Y = 0f;
+            bool place = flight == 0f || remaining == 0f || _pair.CrossesBody(_agent, point);
+            _intents.EnemyMove(new EnemyMoveIntent(_agent.Id, velocity, Facing(_hopVelocity), place ? point : null));
+            if (remaining > 0f)
+                return;
         }
-        Emit(velocity, Facing(_hopVelocity));
-
-        blackboard.StateTimer += dt;
-
-        if (blackboard.StateTimer < HopWarning)
+        else
         {
-            return;
+            Vector3 velocity = _hopVelocity;
+            if (_agent.ArenaOrdinal > 0 && dt > 0)
+            {
+                velocity = (_landing - _agent.Position) / Math.Max(dt, SlamTelegraphSeconds - blackboard.StateTimer);
+                velocity.Y = 0;
+            }
+            Emit(velocity, Facing(_hopVelocity));
+            blackboard.StateTimer += dt;
+            if (blackboard.StateTimer < SlamTelegraphSeconds)
+                return;
         }
 
         // The fissure fires on its own clock this tick; the ring leaves from its centre.
@@ -546,7 +572,7 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
 
         _pair?.Impact(_agent.Id, _now);
         _hopsLanded++;
-        _airborne = false;
+        _hopCommitted = false;
         blackboard.StateTimer = 0f;
 
         if (_hopsLanded >= _hopCount)
@@ -565,7 +591,7 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
 
         blackboard.StateTimer = 0f;
 
-        // From the wind-up, like the slam's from its first take-off.
+        // From the wind-up, like the slam's from its first commitment.
         _nextLashAt = _now + LashCooldown;
 
         _lashAim = blackboard.DirectionToPlayer;
@@ -607,7 +633,7 @@ public sealed class CroakerBehaviour : IEnemyBehaviour
     {
         _agent.Blackboard.StateTimer = 0f;
 
-        _airborne = false;
+        _hopCommitted = false;
 
         _events.Publish(new EnemyTelegraph(_agent.Id, CroakTelegraphSeconds, CroakMove));
     }

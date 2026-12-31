@@ -1235,10 +1235,27 @@ public sealed class EnemySystem
                 ? hierophant.WardDamageScale(Registry)
                 : 1f;
             float scaledAmount = amount * agent.DamageTaken.Value * wardScale;
+            var target = agent.ArenaBinding;
+            float threshold = 0;
+            bool protectedHit = false;
+            if (target is { ArmorBroken: false, Modifier: { Effect: Save.ArenaPlan.Armored armor } })
+            {
+                threshold = armor.BreakHp * agent.Health.MaxHp.Value;
+                protectedHit = hpBefore > threshold && armor.Reduction > 0;
+                if (protectedHit)
+                    scaledAmount *= 1 - armor.Reduction;
+            }
             result = !pierceGuard && agent.Behaviour is BossBehaviour { Inner: ColossusBehaviour colossus }
                 && (towardSource ?? ((damageSource ?? heroPosition) - agent.Position)) is Vector3 direction
                 ? colossus.ApplyShoulderHit(scaledAmount, now, direction, _events)
                 : agent.Health.ApplyDamage(scaledAmount, now, ignoreGuard);
+
+            if (threshold > 0 && result.ToHp > 0 && target is { } owner)
+            {
+                bool broken = agent.Health.Current <= threshold;
+                if (protectedHit || broken)
+                    _events.Publish(Arena.RecordArmorHit(owner, broken));
+            }
         }
 
         // Granted absorption is absent from DamageResult. Execute clears grants without spending them.

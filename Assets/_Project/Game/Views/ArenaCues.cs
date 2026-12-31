@@ -1,7 +1,9 @@
 using System;
+using Soulvail.Core.Ai;
 using Soulvail.Core.Content;
 using Soulvail.Core.Run;
 using Soulvail.Core.Save;
+using UnityEngine;
 
 namespace Soulvail.Game.Views;
 
@@ -9,7 +11,7 @@ namespace Soulvail.Game.Views;
 public sealed class ArenaCues
 {
     public enum Glyph { None, Bolt, Crest, Pennant }
-    public enum Pulse { None, Activate, Break }
+    public enum Pulse { None, Activate, Break, Spark }
     public record struct Style(Glyph Icon, bool Accent = false, float Range = 0, int Stacks = 0);
     public record struct Frame(int Id, Style Style, bool Recipient, Pulse Pulse, float Progress);
 
@@ -20,9 +22,13 @@ public sealed class ArenaCues
         public bool Recipient;
         public Pulse Pulse;
         public double Start;
+        public int ArmorOrdinal;
     }
 
     private const float PulseSeconds = .32f;
+    private const float SparkSeconds = .16f;
+    private record struct Fragment(Vector3 Center, float Size, double Start);
+    private readonly Fragment[] _detached = new Fragment[ArenaPlan.MaxArrivals];
     private readonly Slot[] _slots = new Slot[ArenaRules.BodyLimit];
     private readonly int[] _consumed = new int[ArenaPlan.MaxArrivals];
     private readonly RunSession _session;
@@ -61,7 +67,17 @@ public sealed class ArenaCues
                 continue;
             if (prior == 0)
                 Count++;
-            _slots[i] = new Slot { Id = id };
+            ref var slot = ref _slots[i];
+            slot = new Slot { Id = id };
+            if (state.ArenaBinding(id) is { Modifier: { Effect: ArenaPlan.Armored } } owner)
+            {
+                slot.ArmorOrdinal = owner.Ordinal;
+                if (!owner.ArmorBroken)
+                {
+                    slot.Style = new Style(Glyph.Crest, true);
+                    HasPresentation = true;
+                }
+            }
             return true;
         }
         return false;
@@ -79,9 +95,53 @@ public sealed class ArenaCues
     public void Clear()
     {
         Array.Clear(_slots, 0, _slots.Length);
+        Array.Clear(_detached, 0, _detached.Length);
         Array.Clear(_consumed, 0, _consumed.Length);
         Count = _wave = 0;
         HasPresentation = false;
+    }
+
+    // The killing hit precedes EnemyDied but the target already has zero HP. Match the
+    // current rental and ordinal here, including that final synchronous notification.
+    public void OnArmorHit(ArenaEnemyRuntime.ArmorHit hit)
+    {
+        int index = Find(hit.Id);
+        if (index < 0 || hit.Wave != _wave || hit.Ordinal <= 0 || _slots[index].ArmorOrdinal != hit.Ordinal ||
+            hit.Sequence <= _consumed[hit.Ordinal - 1])
+            return;
+        _consumed[hit.Ordinal - 1] = hit.Sequence;
+        ref var slot = ref _slots[index];
+        double now = _session.ArenaElapsedSeconds;
+        if (!hit.Broken && slot.Pulse == Pulse.Spark && now - slot.Start < SparkSeconds)
+            return; // Finish the current spray even under a volley.
+        if (hit.Broken)
+            slot.Style = default;
+        slot.Start = now;
+        slot.Pulse = hit.Broken ? Pulse.Break : Pulse.Spark;
+        HasPresentation = true;
+    }
+
+    internal void DetachBreak(EnemyView view)
+    {
+        int index = Find(view.Id);
+        if (index < 0 || _slots[index] is not { ArmorOrdinal: > 0, Pulse: Pulse.Break } slot)
+            return;
+        _detached[slot.ArmorOrdinal - 1] = new Fragment(view.ArmorCenter, view.transform.lossyScale.x, slot.Start);
+    }
+
+    internal bool Detached(int index, out Vector3 center, out float size, out float progress)
+    {
+        ref var fragment = ref _detached[index];
+        center = fragment.Center;
+        size = fragment.Size;
+        progress = 0;
+        if (size == 0)
+            return false;
+        progress = (float)(_session.ArenaElapsedSeconds - fragment.Start) / PulseSeconds;
+        if (progress < 1)
+            return true;
+        fragment = default;
+        return false;
     }
 
     private bool Live(int id) => _session.State is { ArenaPhase: ArenaRunPhase.Combat } state &&
@@ -112,7 +172,7 @@ public sealed class ArenaCues
         {
             _consumed[owner.Ordinal - 1] = sequence;
             slot.Pulse = pulse;
-            slot.Start = owner.ActiveSeconds;
+            slot.Start = _session.ArenaElapsedSeconds;
         }
         return true;
     }
@@ -126,9 +186,8 @@ public sealed class ArenaCues
         float progress = 0;
         if (slot.Pulse != Pulse.None)
         {
-            if (_session.State.ArenaBinding(slot.Id) is not { } owner)
-                return false;
-            progress = (float)(owner.ActiveSeconds - slot.Start) / PulseSeconds;
+            float duration = slot.Pulse == Pulse.Spark ? SparkSeconds : PulseSeconds;
+            progress = (float)(_session.ArenaElapsedSeconds - slot.Start) / duration;
             if (progress >= 1)
             {
                 slot.Pulse = Pulse.None;

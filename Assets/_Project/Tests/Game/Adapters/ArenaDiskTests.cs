@@ -415,6 +415,7 @@ public sealed class ArenaDiskTests
         string json = Encode(catalog, source);
         var changed = ArenaBalance.Initial();
         changed.Limits = changed.Limits with { SustainLimit = 0, OffensiveLimit = 0 };
+        changed.Modifiers[0].Gate = new ArenaBalance.Gate(false, 11, 3);
         changed.Modifiers[1].Gate = new ArenaBalance.Gate(false, 40, 0);
         changed.Bands[^1] = new ArenaBalance.Band(26, 0, 0);
         var edited = WithBalance(_catalog, changed);

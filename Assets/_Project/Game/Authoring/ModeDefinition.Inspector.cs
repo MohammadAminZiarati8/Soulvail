@@ -378,7 +378,7 @@ namespace Soulvail.Game.Authoring
             private void Modifiers(VisualElement parent, SerializedProperty block)
             {
                 var group = Group(parent, "Modifiers", "modifiers");
-                Note(group, "Trial gates and direct eligibility • all eight await implementation checks. Effect values are approved starting points.");
+                Note(group, "Trial gates and direct eligibility • only verified effects can be enabled. Effect values are approved starting points.");
                 var rows = block.FindPropertyRelative("_modifiers");
                 var effects = block.FindPropertyRelative("_effects");
                 for (int i = 0; i < rows.arraySize; i++)

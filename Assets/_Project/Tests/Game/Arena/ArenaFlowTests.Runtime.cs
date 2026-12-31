@@ -44,8 +44,7 @@ public sealed partial class ArenaFlowTests
             _catalog = original;
         }
         Assert.AreEqual(8, original.Mode(ArenaSnapshot.Mode).Balance.Modifiers.Count);
-        Assert.False(original.Mode(ArenaSnapshot.Mode).Balance.Modifiers.Any(m => m.Gate.Enabled));
-        Start(opening.Seed, opening: opening);
+        StartWithClosedGates(opening);
         _combat.Weapon.FireRate.Base = 0;
         _world.Dt = .125f;
         int ordinal = opening.Plan.Modifiers[0].Ordinal;

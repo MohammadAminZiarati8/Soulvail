@@ -124,7 +124,7 @@ MonoBehaviour:
     _modifiers:
     - _id: modifier.armored
       _gate:
-        _enabled: 0
+        _enabled: 1
         _firstWave: 11
         _weight: 3
       _limit: 1

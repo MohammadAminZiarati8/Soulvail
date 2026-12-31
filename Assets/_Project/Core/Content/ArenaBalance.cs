@@ -92,7 +92,7 @@ public sealed class ArenaBalance
     private static Modifier[] TrialModifiers()
     {
         Modifier Entry(string name, int wave, int weight, int limit, params string[] enemies) =>
-            new(new ContentId("modifier." + name), new(false, wave, weight), limit,
+            new(new ContentId("modifier." + name), new(name == "armored", wave, weight), limit,
                 Array.ConvertAll(enemies, enemy => new Eligibility(new ContentId("enemy." + enemy),
                     name == "regeneration" && enemy == "scorpion" ? 50 : 100)));
 
@@ -425,7 +425,7 @@ public sealed class ArenaBalance
                 targets[j] = new Target(enemy, row.Gate.Weight * weight);
             }
             Array.Sort(targets, (a, b) => CompareIds(a.Enemy, b.Enemy));
-            Require(!row.Gate.Enabled, path + ".Enabled", "modifier has no verified implementation");
+            Require(!row.Gate.Enabled || allowed.Gate.Enabled, path + ".Enabled", "modifier has no verified implementation");
             result[i] = new ModifierRule(row.Id, row.Gate, row.Limit, GroupOf(row.Id), Array.AsReadOnly(targets));
         }
         Array.Sort(result, (a, b) => CompareGates(a.Gate, b.Gate, a.Id, b.Id));

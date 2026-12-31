@@ -464,12 +464,70 @@ public sealed class ArenaComposerTests
     }
 
     [Test]
+    public void ArmoredProductionIsSparseAndChangesOnlyTheAssignment()
+    {
+        var balance = _catalog.Mode(ArenaSnapshot.Mode).Balance;
+        var rule = balance.Modifiers.Single(m => m.Gate.Enabled);
+        Assert.AreEqual(("modifier.armored", 11, 3, 1, ArenaBalance.PressureGroup.Sustain),
+            (rule.Id.Value, rule.Gate.FirstWave, rule.Gate.Weight, rule.Limit, rule.Group));
+        string[] eligible = { "enemy.frog", "enemy.scorpion", "enemy.bullfrog" };
+        CollectionAssert.AreEquivalent(eligible, rule.Targets.Select(t => t.Enemy.Value));
+        var settings = ArenaBalance.Initial();
+        settings.Modifiers[0].Gate = settings.Modifiers[0].Gate with { Enabled = false };
+        var disabled = ArenaDiskTests.WithBalance(_catalog, settings);
+        using var hub = new DomainEventHub();
+        var seen = new System.Collections.Generic.HashSet<string>();
+        bool empty = false, first = false;
+        foreach (int seed in new[] { 1, 7, 18, 38, 306, 2, 3, 4 })
+        {
+            var draw = new ArenaComposer(_catalog, new SeededRandom(seed), hub);
+            var control = new ArenaComposer(disabled, new SeededRandom(seed), hub);
+            var live = new ArenaWavePlan();
+            var plain = new ArenaWavePlan();
+            for (int wave = 1; wave <= (seed == 1 ? 51 : 26); wave++)
+            {
+                Assert.True(draw.TryNext(live) && control.TryNext(plain));
+                var plan = live.Freeze();
+                var baseline = plain.Freeze();
+                Assert.IsEmpty(baseline.Modifiers);
+                Assert.AreEqual(baseline.Random, plan.Random);
+                Assert.AreEqual((plain.Objective, plain.Cost, plain.Cap), (live.Objective, live.Cost, live.Cap));
+                CollectionAssert.AreEqual(baseline.Arrivals, plan.Arrivals);
+                Assert.LessOrEqual(plan.Modifiers.Count, 1);
+                string label = "ordinary";
+                if (plan.Modifiers.Count == 0)
+                    empty |= wave > 10 && wave % 5 != 0 && plan.Arrivals.Any(a =>
+                        a.Role == ArenaRole.Required && !a.Elite && eligible.Contains(a.Id.Value));
+                else
+                {
+                    Assert.True(wave >= 11 && wave % 5 != 0);
+                    first |= wave == 11;
+                    var m = plan.Modifiers.Single();
+                    var row = plan.Arrivals[m.Ordinal - 1];
+                    Assert.AreEqual(new ArenaPlan.Modifier(row.Ordinal, rule.Id, new ArenaPlan.Armored(.25f, .5f)), m);
+                    Assert.False(row.Elite);
+                    Assert.AreEqual(ArenaRole.Required, row.Role);
+                    Assert.Contains(row.Id.Value, eligible);
+                    seen.Add(row.Id.Value);
+                    label = $"{row.Ordinal} {row.Id.Value}";
+                }
+                if (wave is 10 or 11 or 12 or 16 or 21 or 26 or 51)
+                    TestContext.WriteLine($"seed={seed} W{wave} {plan.Objective} {label}");
+            }
+        }
+        Assert.True(empty);
+        Assert.True(first);
+        CollectionAssert.AreEquivalent(eligible, seen);
+    }
+
+    [Test]
     public void AssignmentsFollowAcceptedOrdinalsWithoutChangingTheDraw()
     {
         var production = _catalog.Mode(ArenaSnapshot.Mode);
         Assert.AreEqual(17, production.Roster.Count);
         Assert.AreEqual(8, production.Balance.Modifiers.Count);
-        Assert.False(production.Balance.Modifiers.Any(m => m.Gate.Enabled));
+        Assert.AreEqual("modifier.armored", production.Balance.Modifiers.Single(m => m.Gate.Enabled).Id.Value);
+        var disabled = ArenaDiskTests.WithTestModifiers(_catalog, ArenaBalance.Initial());
         var settings = ArenaBalance.Initial();
         var ids = settings.Modifiers.Select(m => m.Id.Value).ToArray();
         var enabled = ArenaDiskTests.WithTestModifiers(_catalog, settings, ids);
@@ -489,7 +547,7 @@ public sealed class ArenaComposerTests
         foreach (int seed in new[] { 1, 7, 38, 306 })
         {
             var random = new SeededRandom(seed);
-            var control = new ArenaComposer(_catalog, new SeededRandom(seed), hub);
+            var control = new ArenaComposer(disabled, new SeededRandom(seed), hub);
             var draw = new ArenaComposer(enabled, random, hub);
             var other = new ArenaComposer(reverse, new SeededRandom(seed), hub);
             var plain = new ArenaWavePlan();

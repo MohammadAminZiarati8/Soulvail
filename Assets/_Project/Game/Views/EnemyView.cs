@@ -101,6 +101,27 @@ namespace Soulvail.Game.Views
         private bool _searchedForHealthBar;
         private EnemyAnimatorView _animatorView;
         private bool _searchedForAnimatorView;
+
+        internal Transform ArmorAnchor { get; private set; }
+        internal bool LowShell { get; private set; }
+        internal Vector3 ArmorCenter => ArmorAnchor
+            ? ArmorAnchor.position + transform.up * (.22f * transform.lossyScale.x)
+            : Position + Vector3.up * (.65f * transform.lossyScale.x);
+
+        // Resolve the animated back once during pool creation. Both frogs share the same rig.
+        internal void PrepareArmor(bool lowShell)
+        {
+            LowShell = lowShell;
+            var skin = GetComponentInChildren<SkinnedMeshRenderer>(true);
+            if (!skin)
+                return;
+            foreach (var bone in skin.bones)
+                if (bone && bone.name == (lowShell ? "Body" : "spine"))
+                {
+                    ArmorAnchor = bone;
+                    return;
+                }
+        }
         private int _id = Unbound;
         private Vector3 _velocity;
         private float _fallSpeed;

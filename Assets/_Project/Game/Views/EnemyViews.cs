@@ -89,7 +89,7 @@ public sealed class EnemyViews : IDisposable
     private readonly IDisposable _despawnedSubscription;
     private readonly IDisposable _leavingSubscription;
     private readonly IDisposable _endedSubscription;
-    private readonly IDisposable _retired, _died;
+    private readonly IDisposable _retired, _died, _armor;
     public ArenaCues Cues { get; }
     private readonly ArenaAlpha.Survivors _survivors;
     private readonly RunSession _session;
@@ -199,7 +199,13 @@ public sealed class EnemyViews : IDisposable
             _session = session;
             Cues = new ArenaCues(session);
             _retired = hub.Subscribe<ArenaWorldRetired>(_ => Cues.Clear());
-            _died = hub.Subscribe<EnemyDied>(e => Cues.Release(e.Id));
+            _armor = hub.Subscribe<ArenaEnemyRuntime.ArmorHit>(Cues.OnArmorHit);
+            _died = hub.Subscribe<EnemyDied>(e =>
+            {
+                if (TryGet(e.Id, out var view) && view)
+                    Cues.DetachBreak(view);
+                Cues.Release(e.Id);
+            });
             _survivors = new ArenaAlpha.Survivors(parent);
             foreach (var body in demand.Keys)
                 _survivors.Prepare(body);
@@ -219,9 +225,14 @@ public sealed class EnemyViews : IDisposable
             if (demand == null)
                 return new ViewPool<EnemyView>(resolver, body, parent, prewarm);
             demand.TryGetValue(body, out var layout);
+            bool lowShell = body == looks.For(new ContentId("enemy.scorpion")).Body;
+            bool armorRig = lowShell || body == looks.For(new ContentId("enemy.frog")).Body ||
+                body == looks.For(new ContentId("enemy.bullfrog")).Body;
             return new ViewPool<EnemyView>(resolver, body, parent, layout.Count,
                 view =>
                 {
+                    if (armorRig)
+                        view.PrepareArmor(lowShell);
                     if (layout.Elite)
                         view.HealthBar?.PrepareElite();
                     if (_bars)
@@ -484,6 +495,7 @@ public sealed class EnemyViews : IDisposable
         _endedSubscription?.Dispose();
         _retired?.Dispose();
         _died?.Dispose();
+        _armor?.Dispose();
         Cues?.Clear();
         _survivors?.Dispose();
 

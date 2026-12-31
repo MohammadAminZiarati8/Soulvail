@@ -32,11 +32,11 @@ public sealed partial class ArenaFlowTests
         }
         Assert.AreEqual(18, opening.Seed);
         CollectionAssert.AreEqual(new[] { 4, 8, 10 }, opening.Plan.Modifiers.Select(m => m.Ordinal));
-        Assert.False(original.Mode(ArenaSnapshot.Mode).Balance.Modifiers.Any(m => m.Gate.Enabled));
+        Assert.AreEqual(new ArenaPlan.Armored(.21f, .5f), opening.Plan.Modifiers[1].Effect);
         var traces = new List<object>();
         foreach (bool show in new[] { false, true })
         {
-            Start(opening.Seed, opening: opening);
+            StartWithClosedGates(opening);
             _combat.Weapon.FireRate.Base = 0;
             var cues = new ArenaCues(_run);
             using var spawn = _hub.Subscribe<EnemySpawned>(e =>
@@ -55,10 +55,24 @@ public sealed partial class ArenaFlowTests
             using var retired = _hub.Subscribe<ArenaWorldRetired>(_ => cues.Clear());
             var trace = new List<object>();
             using var attack = _hub.Subscribe<EnemyTelegraph>(e => trace.Add((State.Time, e.Id, e.Duration)));
+            using var armor = _hub.Subscribe<Soulvail.Core.Ai.ArenaEnemyRuntime.ArmorHit>(e =>
+            {
+                trace.Add((State.Time, e));
+                if (show)
+                    cues.OnArmorHit(e);
+            });
+            Observe<System.Action<Soulvail.Core.Ai.EnemyDeath>>("Died", d => trace.Add((d.Id, d.Source, d.Binding)));
             Until(() => State.ArenaEnemyId(10) > 0);
             Assert.AreEqual(show ? _enemies.LivingCount() : 0, cues.Count);
+            var bullfrog = Member(8);
             for (int n = 0; n < 32; n++)
             {
+                if (n == 0)
+                    _enemies.ApplyDamage(bullfrog.Id, 4, State.Time, _combat);
+                if (n == 2)
+                    _enemies.ApplyDamage(bullfrog.Id, bullfrog.Health.Current, State.Time, _combat);
+                if (n == 28)
+                    Pierce(bullfrog.Id);
                 foreach (var actor in _enemies.Registry.Alive)
                     trace.Add((actor.Id, actor.Spec.Id, actor.Health.Current, actor.ContactDamage.Value,
                         actor.Position, actor.ArenaBinding));

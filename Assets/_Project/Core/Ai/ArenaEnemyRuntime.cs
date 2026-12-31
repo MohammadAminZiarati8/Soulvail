@@ -9,7 +9,13 @@ namespace Soulvail.Core.Ai;
 public sealed class ArenaEnemyRuntime
 {
     public record struct Binding(int Wave, int Ordinal, int Id, ArenaRole Role,
-        ArenaPlan.Modifier? Modifier, double ActiveSeconds);
+        ArenaPlan.Modifier? Modifier, double ActiveSeconds)
+    {
+        public bool ArmorBroken { get; internal set; } = false;
+        public int ArmorSequence { get; internal set; } = 0;
+    }
+
+    public record struct ArmorHit(int Wave, int Ordinal, int Id, int Sequence, bool Broken);
 
     public record struct Hit(Binding Target, DamageOwner Source, float Now, float Requested,
         bool Execute, bool Pierce, float MaxHp, float Before, float After, float GrantedAbsorbed,
@@ -144,6 +150,15 @@ public sealed class ArenaEnemyRuntime
         if (Committing != null && Current(agent) is { } binding)
             return Committing(new Attack(binding, authored, scaled, reflection));
         return scaled;
+    }
+
+    // Only the resolver writes this latch, after actual HP loss. Release parks the entire binding.
+    internal ArmorHit RecordArmorHit(in Binding owner, bool broken)
+    {
+        ref var current = ref _lives[owner.Ordinal - 1].Binding;
+        current.ArmorBroken = broken;
+        current.ArmorSequence++;
+        return new ArmorHit(current.Wave, current.Ordinal, current.Id, current.ArmorSequence, broken);
     }
 
     internal void Death(EnemyAgent agent, in EnemyDeath death)

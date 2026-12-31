@@ -260,7 +260,7 @@ public sealed class ArenaBalanceTests
         Assert.That(model.Limits, Is.EqualTo(new Pressure(3, 1, 1, true, true, true, true, true)));
         Assert.That(DirectLimitPerBody, Is.EqualTo(1));
         Assert.That(model.Modifiers.Count, Is.EqualTo(8));
-        Assert.That(model.Modifiers.Any(m => m.Gate.Enabled), Is.False);
+        Assert.AreEqual("modifier.armored", model.Modifiers.Single(m => m.Gate.Enabled).Id.Value);
         Assert.That(model.Modifiers.Select(m => (m.Id.Value, m.Gate.FirstWave, m.Gate.Weight, m.Limit)),
             Is.EqualTo(new[]
             {
@@ -451,8 +451,13 @@ public sealed class ArenaBalanceTests
         s.Solos[0].RepeatAttacks[1] = s.Solos[0].RepeatAttacks[0];
         Reject(s, ".RepeatAttacks");
         s = Initial();
-        s.Modifiers[0].Gate = new Gate(true, 11);
-        Reject(s, "Modifiers[modifier.armored].Enabled");
+        for (int i = 1; i < s.Modifiers.Length; i++)
+        {
+            var gate = s.Modifiers[i].Gate;
+            s.Modifiers[i].Gate = gate with { Enabled = true };
+            Reject(s, $"Modifiers[{s.Modifiers[i].Id.Value}].Enabled");
+            s.Modifiers[i].Gate = gate;
+        }
         s.Modifiers[0].Id = default;
         Reject(s, "Modifiers[].Id");
     }

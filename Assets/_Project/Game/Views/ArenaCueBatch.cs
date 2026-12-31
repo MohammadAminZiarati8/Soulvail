@@ -1,5 +1,6 @@
 using System;
 using Soulvail.Core.Content;
+using Soulvail.Core.Save;
 using Soulvail.Game.Presentation;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -13,7 +14,9 @@ internal sealed class ArenaCueBatch : IDisposable
 {
     private const int Dashes = 40;
     private const int Rays = 8;
-    private const int Capacity = ArenaRules.BodyLimit * (2 * Dashes + Rays + 4);
+    // Three bands of four bevelled facets, plus one two-tone burst per logical death.
+    private const int Capacity = ArenaRules.BodyLimit * (2 * Dashes + 24 + 2 * Rays) +
+        ArenaPlan.MaxArrivals * 2 * Rays;
     private struct Vertex
     {
         public Vector3 Position;
@@ -103,21 +106,59 @@ internal sealed class ArenaCueBatch : IDisposable
             var root = capsule.transform;
             float size = Mathf.Clamp(capsule.radius * root.lossyScale.x, .42f, 1.2f);
             Vector3 x = lens.right * size, y = lens.up * size;
-            Vector3 pivot = root.TransformPoint(capsule.center) - lens.forward * size;
-            if (frame.Style.Accent)
+            Vector3 pivot = view.ArmorAnchor && frame.Pulse is ArenaCues.Pulse.Spark or ArenaCues.Pulse.Break
+                ? view.ArmorCenter - lens.forward * (1.5f * size)
+                : root.TransformPoint(capsule.center) - lens.forward * size;
+            if (frame.Style.Accent && frame.Style.Icon == ArenaCues.Glyph.Crest && view.ArmorAnchor)
+                Shell(view);
+            else if (frame.Style.Accent)
             {
                 Plate(pivot, x, y);
                 Plate(pivot, -x, y);
             }
             if (frame.Pulse != ArenaCues.Pulse.None)
-                Burst(pivot, x, y, frame);
+                Burst(pivot, x, y, frame.Pulse, frame.Progress);
         }
+        for (int i = 0; i < ArenaPlan.MaxArrivals; i++)
+            if (enemies.Cues.Detached(i, out var center, out float scale, out float progress))
+                Burst(center - lens.forward * (.63f * scale), lens.right * (.42f * scale), lens.up * (.42f * scale),
+                    ArenaCues.Pulse.Break, progress);
         _output.enabled = _count > 0;
         if (_count == 0)
             return;
         _mesh.SetVertexBufferData(_vertices, 0, 0, _count * 4);
         _mesh.SetSubMesh(0, new SubMeshDescriptor(0, _count * 6));
         _mesh.bounds = _mesh.GetSubMesh(0).bounds;
+    }
+
+    private void Shell(EnemyView view)
+    {
+        // Nest the bands behind the eyes or between the pincers and tail. The anchor
+        // follows the animated spine, including the Bullfrog's airborne pose.
+        var root = view.transform;
+        bool low = view.LowShell;
+        float scale = root.lossyScale.x;
+        var up = root.up * scale;
+        var forward = root.forward * scale;
+        var right = root.right * scale;
+        var back = view.ArmorAnchor.position + up * .45f;
+        for (int i = 0; i < 3; i++)
+        {
+            float taper = 1 - i * .09f;
+            var ridge = back + forward * ((low ? .25f : .08f) - .22f * i) - up * (.045f * i);
+            var depth = forward * .19f + up * .03f;
+            for (int sign = -1; sign <= 1; sign += 2)
+            {
+                var side = right * (sign * taper);
+                var bend = ridge + side * (low ? .27f : .34f) - up * .08f;
+                var lip = ridge + side * (low ? .46f : .55f) - up * (low ? .28f : .34f);
+                var edge = depth * .26f;
+                Quad(ridge, bend, ridge - depth, bend - depth, _steel);
+                Quad(bend, lip, bend - depth, lip - depth, Color.Lerp(_shadow, _steel, .45f));
+                Quad(ridge, bend, ridge - edge, bend - edge, _bone);
+                Quad(bend, lip, bend - edge, lip - edge, _steel);
+            }
+        }
     }
 
     private void Plate(Vector3 center, Vector3 x, Vector3 y)
@@ -147,18 +188,32 @@ internal sealed class ArenaCueBatch : IDisposable
         }
     }
 
-    private void Burst(Vector3 center, Vector3 x, Vector3 y, ArenaCues.Frame frame)
+    private void Burst(Vector3 center, Vector3 x, Vector3 y, ArenaCues.Pulse pulse, float t)
     {
-        float t = frame.Progress;
-        bool breaking = frame.Pulse == ArenaCues.Pulse.Break;
-        Color color = breaking ? _steel : _bone;
-        color.a = 1 - t * t;
-        foreach (var ray in _rays)
+        Color rim = _bone, metal = _steel;
+        rim.a = metal.a = 1 - t * t;
+        for (int i = 0; i < Rays; i++)
         {
+            var ray = _rays[i];
             var direction = x * ray.x + y * ray.y;
-            var side = (y * ray.x - x * ray.y) * (breaking ? .22f : .11f);
-            var point = center + direction * (1.2f + t) - (breaking ? y * (t * t) : Vector3.zero);
-            Quad(point - direction * .3f, point + side, point - side, point + direction * .45f, color);
+            var side = y * ray.x - x * ray.y;
+            if (pulse == ArenaCues.Pulse.Break)
+            {
+                var point = center + direction * (1.6f + t * (2.1f + .45f * (i % 3))) + y * (2 - 4 * t) * t;
+                float angle = t * (i % 2 == 0 ? 5 : -6);
+                var a = .44f * (direction * Mathf.Cos(angle) + side * Mathf.Sin(angle));
+                var b = .3f * (side * Mathf.Cos(angle) - direction * Mathf.Sin(angle));
+                Quad(point - a - b, point + a - b, point - a * .55f + b, point + a + b * .6f, metal);
+                Quad(point - a - b, point + a - b, point - a * .85f - b * .4f, point + a - b * .4f, rim);
+            }
+            else
+            {
+                bool spark = pulse == ArenaCues.Pulse.Spark;
+                var point = center + direction * (1.2f + t + (spark ? .34f * (i % 2) : 0));
+                side *= spark ? .14f : .11f;
+                Quad(point - direction * .3f, point + side, point - side,
+                    point + direction * (spark ? .8f : .45f), rim);
+            }
         }
     }
 

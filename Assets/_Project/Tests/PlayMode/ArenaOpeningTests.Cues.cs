@@ -235,7 +235,8 @@ public sealed partial class ArenaOpeningTests
         Place(4, -4.7f, 2.5f);
         Place(5, 17, 1);
         Place(10, -7.2f, .8f);
-        Assert.True(cues.Present(crest.Id, shield with { Range = 3 }, Pulse.Break, 1));
+        // The real protected hit consumed sequence 1. Keep this isolated channel stress sample separate.
+        Assert.True(cues.Present(crest.Id, shield with { Range = 3 }, Pulse.Break, 2));
         yield return null;
         ReadFloor("overlap", true);
         CheckCueSpacing();
@@ -245,7 +246,7 @@ public sealed partial class ArenaOpeningTests
         Pause.Resume(PauseReason.Menu);
         yield return null;
         yield return null;
-        Assert.True(cues.Present(crest.Id, shield, Pulse.Break, 1));
+        Assert.True(cues.Present(crest.Id, shield, Pulse.Break, 2));
         Assert.Positive(CueAt(crest.Id).Progress);
         foreach (string name in new[] { "resumed", "expired" })
         {
@@ -308,7 +309,8 @@ public sealed partial class ArenaOpeningTests
         int id = bolt.Id, n = 0;
         (int, int, int, int) ResourcesUsed() => (Resources.FindObjectsOfTypeAll<GameObject>().Length,
             Resources.FindObjectsOfTypeAll<Mesh>().Length, Resources.FindObjectsOfTypeAll<Material>().Length,
-            hub.SubscriberCount<EnemyDied>() + hub.SubscriberCount<EnemyDespawned>());
+            hub.SubscriberCount<EnemyDied>() + hub.SubscriberCount<EnemyDespawned>() +
+            hub.SubscriberCount<Soulvail.Core.Ai.ArenaEnemyRuntime.ArmorHit>());
         void Cycle()
         {
             cues.Release(id);
@@ -374,6 +376,8 @@ public sealed partial class ArenaOpeningTests
         yield return WaitFor(() => State.ArenaWave == 27, "next wave");
         Assert.Zero(Views.Cues.Count);
         ReadFloor("fresh");
+        // Let the W27 successor replace the sheltered primary before teardown removes it.
+        yield return _game.Acknowledged();
     }
 }
 #endif

@@ -132,6 +132,7 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
     private readonly List<Arrow> _arrows;
     private readonly IRunSession _session;
     private readonly HuntMarker[] _hunt = new HuntMarker[2];
+    private readonly ModifierMarkers _modifiers;
 
     /// <summary>
     /// Who is alive, in spawn order. Sized to the snapshot's enemy capacity for the reason the path
@@ -243,6 +244,8 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
         _canvas = parent.GetComponentInParent<Canvas>(true)?.rootCanvas.transform as RectTransform ?? parent;
         _camera = camera;
         _views = views ?? throw new ArgumentNullException(nameof(views));
+        if (views.Cues != null)
+            _modifiers = new ModifierMarkers(views, parent, _canvas, camera);
         _player = player;
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
 
@@ -322,6 +325,7 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
         bool stalled = _stallSince >= 0f && now - _stallSince >= StallTime;
 
         Vector3 playerPosition = _player == null ? Vector3.zero : _player.Position;
+        _modifiers?.Draw(_hunt, playerPosition);
 
         int used = 0;
         int arrivals = DrawArrivals();
@@ -386,6 +390,7 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
         _disposed = true;
 
         _preview.Dispose();
+        _modifiers?.Dispose();
         _started.Dispose();
         _ended.Dispose();
         _warningSubscription.Dispose();
@@ -872,6 +877,7 @@ public sealed class ThreatArrows : ILateTickable, IDisposable
     /// </remarks>
     private void Retire(int id)
     {
+        _modifiers?.Retire(id);
         foreach (var marker in _hunt)
             if (marker != null && marker.EnemyId == id)
                 marker.Hide();

@@ -89,6 +89,8 @@ public sealed class EnemyViews : IDisposable
     private readonly IDisposable _despawnedSubscription;
     private readonly IDisposable _leavingSubscription;
     private readonly IDisposable _endedSubscription;
+    private readonly IDisposable _retired, _died;
+    public ArenaCues Cues { get; }
     private readonly ArenaAlpha.Survivors _survivors;
     private readonly RunSession _session;
     private readonly DomainEventHub _hub;
@@ -195,6 +197,9 @@ public sealed class EnemyViews : IDisposable
         if (demand != null && session != null)
         {
             _session = session;
+            Cues = new ArenaCues(session);
+            _retired = hub.Subscribe<ArenaWorldRetired>(_ => Cues.Clear());
+            _died = hub.Subscribe<EnemyDied>(e => Cues.Release(e.Id));
             _survivors = new ArenaAlpha.Survivors(parent);
             foreach (var body in demand.Keys)
                 _survivors.Prepare(body);
@@ -203,7 +208,11 @@ public sealed class EnemyViews : IDisposable
                 if (TryGet(e.Id, out var view) && view)
                     _survivors.Capture(view, session.ArenaElapsedSeconds);
             });
-            _endedSubscription = hub.Subscribe<RunEnded>(_ => _survivors.Clear());
+            _endedSubscription = hub.Subscribe<RunEnded>(_ =>
+            {
+                Cues.Clear();
+                _survivors.Clear();
+            });
         }
         ViewPool<EnemyView> Pool(EnemyView body)
         {
@@ -473,6 +482,9 @@ public sealed class EnemyViews : IDisposable
         _despawnedSubscription.Dispose();
         _leavingSubscription?.Dispose();
         _endedSubscription?.Dispose();
+        _retired?.Dispose();
+        _died?.Dispose();
+        Cues?.Clear();
         _survivors?.Dispose();
 
         foreach (Rental rental in _byId.Values)
@@ -494,6 +506,13 @@ public sealed class EnemyViews : IDisposable
         _pools.Clear();
         _byId.Clear();
         _idByColliderInstance.Clear();
+    }
+
+    internal bool TryCue(int index, out ArenaCues.Frame frame, out EnemyView view)
+    {
+        view = null;
+        return Cues.Read(index, out frame) && TryGet(frame.Id, out view) && view &&
+            view.Id == frame.Id && view.isActiveAndEnabled && !(view.HealthBar && view.HealthBar.Hidden);
     }
 
     // A shared world canvas uses sibling order instead of sorting one canvas per actor.
@@ -574,6 +593,7 @@ public sealed class EnemyViews : IDisposable
         BuriedKingView king = evt.SpecId == BuriedKingBehaviour.PrototypeBodyId
             ? new BuriedKingView(view, evt.Id, _hub) : null;
         _byId[evt.Id] = new Rental(view, pool, king);
+        Cues?.Bind(evt.Id);
 
         // Body resolves itself when Awake has not run, which outside play mode it never does
         // (M1-12), so this index is filled in an EditMode test as well as in a run. Still guarded:
@@ -603,6 +623,7 @@ public sealed class EnemyViews : IDisposable
         }
 
         _byId.Remove(evt.Id);
+        Cues?.Release(evt.Id);
         rental.BuriedKing?.Dispose();
 
         EnemyView view = rental.View;

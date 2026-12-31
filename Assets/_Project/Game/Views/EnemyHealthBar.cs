@@ -191,6 +191,8 @@ namespace Soulvail.Game.Views
 
         internal Transform SharedBar => _anchor && IsShown ? _root.transform : null;
         internal Vector3 BarPosition => _anchor.position;
+        internal bool Hidden => _hidden;
+        internal Vector3 CueAnchor => _anchor ? _anchor.position : _root.transform.position;
 
         // Keep the prefab anchor on its animated owner. Only the graphics join the run's canvas.
         internal void Share(Canvas canvas, ArenaHudAtlas atlas)

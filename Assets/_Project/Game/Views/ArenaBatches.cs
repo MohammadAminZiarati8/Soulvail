@@ -27,6 +27,7 @@ internal sealed class ArenaBatches : IDisposable
     private readonly CombineInstance[][] _parts = new CombineInstance[Capacity + 1][];
     private readonly MeshRenderer[] _outputs = new MeshRenderer[BatchLimit];
     private readonly ArenaAlpha _effects;
+    private readonly ArenaCueBatch _cues;
     private int _used;
 
     private sealed class Source
@@ -85,6 +86,9 @@ internal sealed class ArenaBatches : IDisposable
                 _sources.Add(source);
             }
         }
+        // Already batched, so keep this output out of the source census.
+        if (_effects.Unmasked)
+            _cues = new ArenaCueBatch(scene, _effects.Unmasked);
         for (int i = 0; i < BatchLimit; i++)
         {
             _combined[i] = Buffer();
@@ -106,9 +110,10 @@ internal sealed class ArenaBatches : IDisposable
         return mesh;
     }
 
-    internal void Draw(Camera camera)
+    internal void Draw(Camera camera, EnemyViews enemies)
     {
         Restore();
+        _cues?.Draw(camera, enemies);
         _used = 0;
         _opaque.Clear();
         _alpha.Clear();
@@ -311,6 +316,7 @@ internal sealed class ArenaBatches : IDisposable
     {
         Restore();
         _effects.Dispose();
+        _cues?.Dispose();
         foreach (var output in _outputs)
             if (output)
                 Object.Destroy(output.gameObject);

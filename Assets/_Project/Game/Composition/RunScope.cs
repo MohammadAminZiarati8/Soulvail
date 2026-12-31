@@ -350,7 +350,7 @@ namespace Soulvail.Game.Composition
             {
                 _arenaBatches ??= new ArenaBatches(gameObject.scene, _batchMaterials, _arenaAlpha, _arenaRing, _markGlyphPrefab);
                 _arenaEnemies.SortBars(_camera.transform.position);
-                _arenaBatches.Draw(_camera);
+                _arenaBatches.Draw(_camera, _arenaEnemies);
             }
         }
 

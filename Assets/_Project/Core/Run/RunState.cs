@@ -166,6 +166,8 @@ public sealed class RunState
     /// <summary>Immutable copy for boundary capture. Never invoked by Tick.</summary>
     public ArenaPlan FreezeArenaPlan() => Arena.Plan.Freeze();
     public int ArenaEnemyId(int ordinal) => Arena?.EnemyId(ordinal) ?? 0;
+    public ArenaEnemyRuntime.Binding? ArenaBinding(int id) =>
+        Arena != null && Enemies.Registry.TryGet(id, out var enemy) && enemy.IsAlive ? enemy.ArenaBinding : null;
 
     /// <summary>The class's authored numbers, resolved from the catalog at <c>Start</c>.</summary>
     public CharacterSpec Character { get; }

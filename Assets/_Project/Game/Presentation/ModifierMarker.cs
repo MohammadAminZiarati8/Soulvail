@@ -1,0 +1,140 @@
+using UnityEngine;
+using UnityEngine.UI;
+using static Soulvail.Game.Views.ArenaCues;
+
+namespace Soulvail.Game.Presentation
+{
+    /// <summary>Small, outlined silhouettes. One canvas graphic for the icon, count and ally pip together.</summary>
+    public sealed class ModifierMarker : MaskableGraphic
+    {
+        private Glyph _icon;
+        private int _stacks;
+        private bool _recipient;
+        public int EnemyId { get; private set; }
+
+        internal static ModifierMarker Create(RectTransform parent)
+        {
+            var root = new GameObject(nameof(ModifierMarker), typeof(RectTransform), typeof(CanvasRenderer));
+            root.transform.SetParent(parent, false);
+            root.transform.SetAsFirstSibling();
+            var marker = root.AddComponent<ModifierMarker>();
+            marker.raycastTarget = false;
+            marker.canvasRenderer.SetAlpha(0);
+            return marker;
+        }
+
+        internal void Hide()
+        {
+            if (EnemyId == 0)
+                return;
+            EnemyId = 0;
+            canvasRenderer.SetAlpha(0);
+        }
+
+        internal void Show(in Frame frame, Rect rect, float scale)
+        {
+            if (EnemyId == 0)
+                canvasRenderer.SetAlpha(1);
+            EnemyId = frame.Id;
+            rectTransform.localPosition = rect.center;
+            rectTransform.localScale = Vector3.one * scale;
+            if (_icon == frame.Style.Icon && _stacks == frame.Style.Stacks && _recipient == frame.Recipient)
+                return;
+            _icon = frame.Style.Icon;
+            _stacks = frame.Style.Stacks;
+            _recipient = frame.Recipient;
+            rectTransform.sizeDelta = rect.size / scale;
+            SetVerticesDirty();
+        }
+
+        protected override void OnPopulateMesh(VertexHelper mesh)
+        {
+            mesh.Clear();
+            float x = -rectTransform.sizeDelta.x / 2;
+            if (_icon != Glyph.None)
+            {
+                x += 17;
+                Bevel(17, 18, Palette.Ink);
+                Bevel(14, 15, Palette.KindPassive);
+                Bevel(12, 13, Palette.Ink);
+                if (_icon == Glyph.Bolt)
+                {
+                    Quad(new(1, 12), new(8, 12), new(-9, -2), new(-1, -2), Palette.HudText);
+                    Quad(new(1, 3), new(9, 3), new(-6, -12), new(-4, -12), Palette.HudText);
+                }
+                else if (_icon == Glyph.Pennant)
+                {
+                    Box(-8, -10, -5, 10);
+                    Quad(new(-5, 10), new(10, 6), new(-5, -3), new(10, 1), Palette.HudText);
+                }
+                else
+                {
+                    Quad(new(-10, 8), new(10, 8), new(-8, -4), new(8, -4), Palette.EnemyBar);
+                    Quad(new(-8, -4), new(8, -4), new(0, -11), new(0, -11), Palette.EnemyBar);
+                    Box(-2, -3, 2, 6, true);
+                }
+                x += 17;
+            }
+            if (_stacks > 0)
+            {
+                x += 12;
+                Bevel(13, 16, Palette.Ink);
+                if (_stacks == 1)
+                {
+                    Box(-2, -10, 3, 10);
+                    Box(-6, 3, 0, 8);
+                }
+                else
+                {
+                    if (_stacks != 4)
+                    {
+                        Box(-7, 6, 7, 10);
+                        Box(-7, -10, 7, -6);
+                    }
+                    Box(-7, -2, 7, 2);
+                    float top = _stacks >= 4 ? -7 : 2;
+                    float bottom = _stacks == 2 ? -7 : 2;
+                    Box(top, 1, top + 5, 10);
+                    Box(bottom, -10, bottom + 5, -1);
+                    if (_stacks == 4)
+                        Box(2, 0, 7, 10);
+                }
+                x += 12;
+            }
+            if (_recipient)
+            {
+                x += 11;
+                Wing(11, 8, Palette.Ink);
+                Wing(8, 4, Palette.EnemyBar);
+            }
+
+            void Wing(float w, float h, Color tint)
+            {
+                for (int i = -1; i <= 1; i += 2)
+                    Quad(new(0, 3 + h), new(i * w, -4 + h), new(0, 3 - h), new(i * w, -4 - h), tint);
+            }
+
+            void Bevel(float w, float h, Color tint)
+            {
+                Quad(new(-w + 5, h), new(w - 5, h), new(-w, h - 5), new(w, h - 5), tint);
+                Quad(new(-w, h - 5), new(w, h - 5), new(-w, 5 - h), new(w, 5 - h), tint);
+                Quad(new(-w, 5 - h), new(w, 5 - h), new(5 - w, -h), new(w - 5, -h), tint);
+            }
+
+            void Box(float l, float b, float r, float t, bool dark = false) =>
+                Quad(new(l, t), new(r, t), new(l, b), new(r, b), dark ? Palette.Ink : Palette.HudText);
+
+            void Quad(Vector2 a, Vector2 b, Vector2 c, Vector2 d, Color32 tint)
+            {
+                int start = mesh.currentVertCount;
+                Vector2 offset = new(x, 0);
+                mesh.AddVert(a + offset, tint, default);
+                mesh.AddVert(b + offset, tint, default);
+                mesh.AddVert(c + offset, tint, default);
+                mesh.AddVert(d + offset, tint, default);
+                mesh.AddTriangle(start, start + 1, start + 2);
+                mesh.AddTriangle(start + 2, start + 1, start + 3);
+            }
+        }
+    }
+}

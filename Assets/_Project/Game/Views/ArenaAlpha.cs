@@ -19,6 +19,7 @@ internal sealed class ArenaAlpha : IDisposable
     private readonly Sprite _glyph;
     private readonly bool _linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
     internal Mesh Mark { get; }
+    internal Material Unmasked => _effects;
 
     /// <summary>One frozen pose per living Arena body. The next wave always follows a longer rest.</summary>
     internal sealed class Survivors : IDisposable

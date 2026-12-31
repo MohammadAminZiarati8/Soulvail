@@ -25,6 +25,7 @@ public sealed class ArenaSpawns : IDisposable
     private struct Slot
     {
         public ArenaArrival Entry;
+        public ArenaPlan.Modifier? Modifier;
         public ArenaApproach Approach;
         public float Radius;
         public int Marker;
@@ -62,6 +63,8 @@ public sealed class ArenaSpawns : IDisposable
     public int Relocations { get; private set; }
     public int FullScans { get; private set; }
     public int EnemyId(int ordinal) => ordinal > 0 && ordinal <= _count ? _slots[ordinal - 1].EnemyId : 0;
+    public ArenaPlan.Modifier? ModifierAt(int ordinal) =>
+        ordinal > 0 && ordinal <= _count ? _slots[ordinal - 1].Modifier : null;
 
     internal int Count => _count;
 
@@ -172,6 +175,7 @@ public sealed class ArenaSpawns : IDisposable
             _slots[_count++] = new Slot
             {
                 Entry = entry,
+                Modifier = plan.ModifierAt(entry.Ordinal),
                 Approach = ArenaRules.Ranged(spec) ? ArenaApproach.Ranged : ArenaApproach.Melee,
                 Radius = spec.BodyRadius * 1.1f,
                 Marker = -1,

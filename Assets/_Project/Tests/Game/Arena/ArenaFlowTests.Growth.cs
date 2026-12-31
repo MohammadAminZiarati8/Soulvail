@@ -16,6 +16,57 @@ namespace Soulvail.Tests.Game.Arena;
 
 public sealed partial class ArenaFlowTests
 {
+    [Test]
+    public void OnlyTheUndrawnWaveGetsModifiersAndRestKeepsTheSameSelection()
+    {
+        var original = _catalog;
+        var input = ArenaBalance.Initial();
+        input.Bands[^1].ChancePercent = 100;
+        var enabled = ArenaDiskTests.WithTestModifiers(original, input, "modifier.haste", "modifier.armored");
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))).FullName;
+        try
+        {
+            string path = Path.Combine(dir, "arena.json");
+            string legacy = ArenaDiskTests.Legacy("elite");
+            File.WriteAllText(path, legacy);
+            _catalog = enabled;
+            var store = new LocalJsonSaveStore(dir, enabled);
+            var prior = store.LoadArena().Result.Value;
+            Assert.AreEqual(legacy, File.ReadAllText(path));
+            Start(prior.Seed, opening: prior);
+            Assert.IsEmpty(State.FreezeArenaPlan().Modifiers);
+            for (int i = 0; i < 2000 && !_run.OpeningRecorder.NeedsCapture; i++)
+            {
+                foreach (var actor in _enemies.Registry.Alive)
+                    if (actor.IsAlive)
+                        Pierce(actor.Id);
+                Step();
+            }
+            var rest = Accept();
+            Assert.AreEqual((ArenaPhase.Rest, 27), (rest.Phase, rest.Plan.Wave));
+            Assert.IsNotEmpty(rest.Plan.Modifiers);
+            TestContext.WriteLine(string.Join(",", rest.Plan.Modifiers.Select(m => $"{m.Ordinal}={m.Id}")));
+            ArenaDiskTests.Save(store, rest);
+            var opening = Admit();
+            Assert.AreSame(rest.Plan, opening.Plan);
+            Stop();
+
+            _catalog = original;
+            var resumed = new LocalJsonSaveStore(dir, original).LoadArena().Result.Value;
+            Assert.True(rest.Matches(resumed));
+            Start(resumed.Seed, opening: resumed);
+            var actual = Admit();
+            CollectionAssert.AreEqual(opening.Plan.Modifiers, actual.Plan.Modifiers);
+            Assert.AreEqual(opening.Plan.Random, actual.Plan.Random);
+            Assert.True(actual.CanReplace(resumed));
+        }
+        finally
+        {
+            _catalog = original;
+            Directory.Delete(dir, true);
+        }
+    }
+
     private EnemyAgent RentRegular(string name, float distance, int wave, bool elite = false, int ordinal = 0)
     {
         var growth = ArenaPlan.RegularRules.Resolve(_catalog.Mode(ArenaSnapshot.Mode).Balance, wave, false, elite);

@@ -154,6 +154,45 @@ public sealed class ArenaSpawnsTests
     }
 
     [Test]
+    public void WarningRelocationPreservesSelectedOrdinalBeforeAndAfterResume()
+    {
+        var settings = ArenaBalance.Initial();
+        settings.Bands[1].ChancePercent = 100;
+        var catalog = ArenaDiskTests.WithTestModifiers(_catalog, settings, "modifier.haste");
+        var random = new SeededRandom(1);
+        var composer = new ArenaComposer(catalog, random, _hub);
+        for (int i = 0; i < 11; i++)
+            composer.TryNext(_plan);
+        var expected = new ArenaPlan.Modifier(1, new ContentId("modifier.haste"), new ArenaPlan.Haste(.15f));
+        var cursors = random.Capture();
+        for (int pass = 0; pass < 2; pass++)
+        {
+            _spawns.Begin(_plan, _world);
+            Assert.AreEqual(expected, _spawns.ModifierAt(1));
+            Assert.IsNull(_spawns.ModifierAt(2));
+            var old = _warnings[1];
+            _world.AddPet().Position = old;
+            Step(1);
+            Assert.Positive(_spawns.Relocations);
+            Assert.Zero(_spawns.EnemyId(1));
+            Step(.1f);
+            Assert.AreNotEqual(old, _warnings[1]);
+            Assert.AreEqual(expected, _spawns.ModifierAt(1));
+            Step(1);
+            Assert.True(_enemies.Registry.TryGet(_spawns.EnemyId(1), out var actor));
+            Assert.AreEqual(_plan.Arrivals[0].Id, actor.Spec.Id);
+            Assert.AreEqual(expected, _spawns.ModifierAt(1));
+            Assert.AreEqual(cursors, random.Capture());
+            _spawns.Cancel();
+            Assert.IsNull(_spawns.ModifierAt(1));
+            _world.PetCount = 0;
+            _enemies.Clear();
+            if (pass == 0)
+                new ArenaComposer(_catalog, random, _hub).Restore(_plan.Freeze(), _plan);
+        }
+    }
+
+    [Test]
     public void BlockageAndRelocationCannotMoveLaterCards()
     {
         var uninterrupted = new ArenaComposer(_catalog, new SeededRandom(_random.Seed), _hub);

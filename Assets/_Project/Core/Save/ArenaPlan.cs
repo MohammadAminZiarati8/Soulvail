@@ -53,7 +53,12 @@ public sealed class ArenaPlan
     // Temporary draw inputs. Only the values used by this recipe cross the capture boundary.
     public record struct Selection(ArenaBalance Balance, IReadOnlyList<ContentId> SpentSolos,
         IReadOnlyList<PairKey> SpentPairs, IReadOnlyList<Assignment> Assignments);
-    public record struct Assignment(int Ordinal, ContentId Modifier);
+    public record struct Assignment(int Ordinal, ContentId Modifier)
+    {
+        // The composer boxes each immutable payload once, outside the draw loop.
+        internal Assignment(int ordinal, ContentId id, IEffect effect) : this(ordinal, id) => Effect = effect;
+        internal IEffect Effect { get; } = null;
+    }
 
     // Persist only the resolved values used by this wave. Runtime identifies the consumers
     // that were active at acceptance, independently of later implementation changes.
@@ -254,6 +259,7 @@ public sealed class ArenaPlan
             SpentPairs = PairCycle(draw.SpentPairs);
             ValidateSelection();
             Modifiers = ResolveModifiers(balance, draw.Assignments);
+            ValidateModifiers(balance.Limits);
         }
         else
         {
@@ -430,13 +436,64 @@ public sealed class ArenaPlan
                 throw new ArgumentException("Unsafe Arena pair settings.");
         }
 
+        ValidateModifiers();
+    }
+
+    // Safety constraints apply to historical recipes as well. Check the entire schedule
+    // before visiting any ordinal, including reinforcements that have yet to warn.
+    internal struct ModifierPressure
+    {
+        private bool _healer, _displacement, _sustain, _offense;
+        private int _blasts, _haste;
+
+        internal void Observe(ContentId enemy)
+        {
+            _healer |= enemy.Value is "enemy.shaman" or "enemy.jackal-priest";
+            _displacement |= enemy.Value == "enemy.storm-caller";
+        }
+
+        // A draw can tighten the safety bounds. Saved assignments are checked with
+        // the fixed bounds alone, even when today's author has closed a whole group.
+        internal bool Allows(ContentId id, ArenaBalance.PressureGroup group, ArenaObjective objective,
+            ArenaBalance.Pressure? limits = null, int copies = ArenaRules.BodyLimit) => group switch
+            {
+                ArenaBalance.PressureGroup.Sustain => !_sustain && limits?.SustainLimit != 0 &&
+                    (!_healer || id.Value != "modifier.regeneration"),
+                ArenaBalance.PressureGroup.Offense => !_offense && limits?.OffensiveLimit != 0 &&
+                    _blasts == 0 && objective != ArenaObjective.Hazard,
+                ArenaBalance.PressureGroup.Blast => !_offense && !_displacement &&
+                    _blasts < Math.Min(2, copies) && objective != ArenaObjective.Hazard,
+                ArenaBalance.PressureGroup.Haste => _haste < copies,
+                _ => false
+            };
+
+        internal void Take(ArenaBalance.PressureGroup group)
+        {
+            _sustain |= group == ArenaBalance.PressureGroup.Sustain;
+            _offense |= group == ArenaBalance.PressureGroup.Offense;
+            if (group == ArenaBalance.PressureGroup.Haste)
+                _haste++;
+            if (group == ArenaBalance.PressureGroup.Blast)
+                _blasts++;
+        }
+    }
+
+    private void ValidateModifiers(ArenaBalance.Pressure? limits = null)
+    {
+        if (Modifiers.Count == 0)
+            return;
+        var pressure = new ModifierPressure();
+        foreach (var row in Arrivals)
+            pressure.Observe(row.Id);
         int last = 0;
         foreach (var m in Modifiers)
         {
+            var group = ArenaBalance.GroupOf(m.Id);
             if (BossCount != 0 || m.Ordinal <= last || m.Ordinal > Arrivals.Count ||
                 Arrivals[m.Ordinal - 1] is not { Role: ArenaRole.Required, Elite: false } ||
-                !Supported(m, Arrivals[m.Ordinal - 1].Id.Value))
+                !Supported(m, Arrivals[m.Ordinal - 1].Id.Value) || !pressure.Allows(m.Id, group, Objective, limits))
                 throw new ArgumentException("Invalid saved Arena modifier.");
+            pressure.Take(group);
             last = m.Ordinal;
         }
     }
@@ -475,8 +532,10 @@ public sealed class ArenaPlan
     {
         int count = rows?.Count ?? -1;
         if (count < 0 || count > balance.Limits.SimultaneousLimit ||
-            count > balance.Bands.Last(b => b.Start <= Wave).Limit || BossCount != 0 && count != 0)
+            count > balance.RollAt(Wave).Limit || BossCount != 0 && count != 0)
             throw new ArgumentException("Invalid Arena modifier count.");
+        if (count == 0)
+            return Array.Empty<Modifier>();
         var result = new Modifier[count];
         for (int i = 0; i < result.Length; i++)
         {
@@ -489,12 +548,12 @@ public sealed class ArenaPlan
                 Wave < rule.Gate.FirstWave || !rule.Targets.Any(t => t.Enemy == body.Id) ||
                 result.Take(i).Count(m => m.Id == id) >= rule.Limit)
                 throw new ArgumentException("Invalid Arena modifier assignment.");
-            result[i] = new Modifier(ordinal, id, ResolveEffect(id, balance.Effects));
+            result[i] = new Modifier(ordinal, id, rows[i].Effect ?? ResolveEffect(id, balance.Effects));
         }
         return Array.AsReadOnly(result);
     }
 
-    private static IEffect ResolveEffect(ContentId id, ArenaBalance.EffectValues e) => id.Value switch
+    internal static IEffect ResolveEffect(ContentId id, ArenaBalance.EffectValues e) => id.Value switch
     {
         "modifier.armored" => new Armored(e.ArmorReduction, e.ArmorBreakHp),
         "modifier.haste" => new Haste(e.HasteMove),

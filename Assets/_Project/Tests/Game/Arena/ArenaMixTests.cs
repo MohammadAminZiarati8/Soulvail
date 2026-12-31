@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using Soulvail.Core.Content;
 using Soulvail.Core.Director;
@@ -16,6 +17,167 @@ namespace Soulvail.Tests.Game.Arena;
 
 public sealed class ArenaMixTests
 {
+    private ContentCatalog _catalog;
+
+    [OneTimeSetUp]
+    public void ReadContent() => _catalog = ArenaDiskTests.Catalog();
+
+    // Exercise the post-acceptance step alone with known ordinals, including conflicts
+    // the current roster cannot produce. Full draws below cover the actual acceptance path.
+    private ArenaPlan.Modifier[] Assign(int wave, int seed, string enabled, string bodies,
+        ArenaObjective objective = ArenaObjective.Normal, bool trial = false, ArenaBalance.Settings? input = null)
+    {
+        var settings = input ?? ArenaBalance.Initial();
+        if (!trial)
+            for (int i = 1; i < settings.Bands.Length; i++)
+                settings.Bands[i].ChancePercent = 100;
+        var catalog = ArenaDiskTests.WithTestModifiers(_catalog, settings,
+            enabled.Split(' ').Select(s => "modifier." + s).ToArray());
+        using var hub = new DomainEventHub();
+        var composer = new ArenaComposer(catalog, new SeededRandom(seed), hub);
+        const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+        var plan = new ArenaWavePlan();
+        var rows = (ArenaArrival[])typeof(ArenaWavePlan).GetField("Entries", hidden).GetValue(plan);
+        var names = bodies.Split(' ');
+        typeof(ArenaWavePlan).GetProperty("Count").SetValue(plan, names.Length);
+        typeof(ArenaWavePlan).GetProperty("Wave").SetValue(plan, wave);
+        typeof(ArenaWavePlan).GetProperty("Objective").SetValue(plan, objective);
+        for (int i = 0; i < names.Length; i++)
+        {
+            string name = names[i];
+            var role = name.EndsWith("!") ? ArenaRole.Marked : ArenaRole.Required;
+            int group = i / (names.Length > 10 ? 4 : 2);
+            rows[i] = new ArenaArrival(i + 1, group + 1, new ContentId("enemy." + name.TrimEnd('!', '*')),
+                role, ArenaSector.East, name.EndsWith("*"), group * 8, 4, 1);
+        }
+        typeof(ArenaComposer).GetMethod("AssignModifiers", hidden).Invoke(composer, new object[] { plan });
+        return Enumerable.Range(1, names.Length).Select(plan.ModifierAt).Where(m => m.HasValue)
+            .Select(m => m.Value).ToArray();
+    }
+
+    [TestCase(11, 1221, 1219, 10, 1)]
+    [TestCase(16, 623, 310, 15, 2)]
+    [TestCase(21, 129, 73, 20, 2)]
+    [TestCase(26, 2701, 925, 25, 3)]
+    public void OrdinalChanceStraddlesEachBand(int wave, int hit, int miss, int percent, int limit)
+    {
+        var balance = _catalog.Mode(ArenaSnapshot.Mode).Balance;
+        Assert.AreEqual(new ArenaBalance.Roll(wave, percent / 100f, limit), balance.RollAt(wave));
+        Assert.AreEqual(balance.RollAt(wave - 1), balance.RollAt(wave - 5));
+        Assert.AreEqual(1, Assign(wave, hit, "haste", "frog", trial: true).Length);
+        Assert.IsEmpty(Assign(wave, miss, "haste", "frog", trial: true));
+        Assert.IsEmpty(Assign(wave, miss, "armored haste shielded", "frog", trial: true));
+        Assert.AreEqual(limit, Assign(wave, hit, "armored haste explosive", "frog frog frog frog").Length);
+    }
+
+    [TestCase("armored", 11, "frog scorpion bullfrog")]
+    [TestCase("haste", 11, "frog scorpion pitcher jackal")]
+    [TestCase("shielded", 11, "frog scorpion pitcher")]
+    [TestCase("regeneration", 16, "bullfrog scorpion")]
+    [TestCase("berserker", 16, "frog scorpion bullfrog")]
+    [TestCase("commander", 21, "frog bullfrog")]
+    [TestCase("enraged", 21, "frog scorpion")]
+    [TestCase("explosive", 16, "frog scorpion")]
+    public void DirectSubsetsAndIndependentUnlocks(string modifier, int first, string allowed)
+    {
+        var input = ArenaBalance.Initial();
+        var definition = input.Modifiers.Single(m => m.Id.Value == "modifier." + modifier);
+        Assert.AreEqual(first, definition.Gate.FirstWave);
+        CollectionAssert.AreEquivalent(allowed.Split(' ').Select(s => "enemy." + s), definition.Eligible.Select(t => t.Enemy.Value));
+        string target = allowed.Split(' ')[0];
+        Assert.IsEmpty(Assign(first - 2, 1, modifier, target));
+        foreach (string enemy in allowed.Split(' '))
+        {
+            var selected = Assign(first, 1, modifier, enemy).Single();
+            Assert.AreEqual((1, definition.Id), (selected.Ordinal, selected.Id));
+            Assert.NotNull(selected.Effect);
+        }
+        Assert.IsEmpty(Assign(26, 1, modifier, "bullfrog* " + target + "! brood scorpling glassback mossguard " +
+            "shaman jackal-priest beetle panther thorn_pitcher hooktail-scorpion viper crosswind-viper twinshot-bombardier",
+            ArenaObjective.Hunt));
+        var escort = Assign(26, 1, modifier, target + "! " + target, ArenaObjective.Hunt);
+        Assert.AreEqual(2, escort.Single().Ordinal);
+        int onHazard = modifier is "commander" or "enraged" or "berserker" or "explosive" ? 0 : 1;
+        Assert.AreEqual(onHazard, Assign(26, 1, modifier, target, ArenaObjective.Hazard).Length);
+    }
+
+    // MODW tickets for the first ordinal. Zeros at either end of the filtered pool
+    // cannot claim a boundary. Scorpion receives 100 units to Haste's 300 at W16.
+    [TestCase(11, 638, 0, "armored")]
+    [TestCase(11, 82, 299, "armored")]
+    [TestCase(11, 360, 300, "haste")]
+    [TestCase(11, 141, 599, "haste")]
+    [TestCase(11, 608, 600, "shielded")]
+    [TestCase(11, 177, 799, "shielded")]
+    [TestCase(16, 371, 299, "haste")]
+    [TestCase(16, 78, 300, "regeneration")]
+    [TestCase(16, 552, 399, "regeneration")]
+    public void WeightedTicketEndpoints(int wave, int seed, int ticket, string winner)
+    {
+        var mix = (Func<int, int, uint>)typeof(ModeSpec).GetMethod("Mix", BindingFlags.Static | BindingFlags.NonPublic)
+            .CreateDelegate(typeof(Func<int, int, uint>));
+        Assert.AreEqual(ticket, mix(1, unchecked((int)mix(wave, seed)) ^ 0x4D4F4457) % (wave == 11 ? 800u : 400u));
+        string gates = wave == 11 ? "shielded armored haste" : "regeneration haste";
+        var chosen = Assign(wave, seed, gates, "scorpion").Single();
+        Assert.AreEqual("modifier." + winner, chosen.Id.Value, $"ticket {ticket}");
+    }
+
+    [Test]
+    public void SwitchesCannotShiftAnotherOrdinalOrFillAnEmptySlot()
+    {
+        // W11 seed 306 misses ordinal two and hits four. Enabling Shielded makes
+        // the Pitcher eligible but never moves the chance roll on the later Frog.
+        const string bodies = "beetle pitcher beetle frog";
+        var plain = Assign(11, 306, "armored", bodies, trial: true).Single();
+        var expanded = Assign(11, 306, "armored shielded", bodies, trial: true).Single();
+        Assert.AreEqual(4, plain.Ordinal);
+        Assert.AreEqual(plain.Ordinal, expanded.Ordinal);
+        Assert.IsEmpty(Assign(11, 306, "commander", bodies, trial: true));
+        Assert.IsEmpty(Assign(11, 306, "armored", "pitcher", trial: true));
+        Assert.AreEqual("modifier.haste", Assign(11, 306, "haste", "pitcher", trial: true).Single().Id.Value);
+    }
+
+    [Test]
+    public void IdOrderSurvivesDelayedGatesAndTheAuthoredCopyLimitApplies()
+    {
+        var settings = ArenaBalance.Initial();
+        settings.Modifiers[0].Gate = new ArenaBalance.Gate(false, 27, 3);
+        settings.Modifiers[1].Limit = 2;
+        // Ticket 135 of 600 still belongs to Armored even though Haste unlocked first.
+        var selected = Assign(27, 1, "haste armored", "frog jackal pitcher jackal", input: settings);
+        CollectionAssert.AreEqual(new[] { "modifier.armored", "modifier.haste", "modifier.haste" },
+            selected.Select(m => m.Id.Value));
+        Assert.AreEqual(2, Assign(27, 1, "haste", "frog jackal pitcher jackal", input: settings).Length);
+    }
+
+    [Test]
+    public void QuotasIncludeFutureGroupsAndPermitCommanderAllies()
+    {
+        foreach (string healer in new[] { "shaman", "jackal-priest" })
+            Assert.IsEmpty(Assign(26, 1, "regeneration", "scorpion bullfrog " + healer));
+        Assert.IsEmpty(Assign(26, 1, "explosive", "frog scorpion storm-caller"));
+        Assert.AreEqual(1, Assign(26, 1, "armored regeneration shielded", "bullfrog pitcher scorpion").Length);
+        Assert.AreEqual(1, Assign(26, 1, "commander enraged berserker", "frog bullfrog scorpion").Length);
+        Assert.AreEqual(1, Assign(26, 1, "haste", "frog jackal pitcher").Length);
+        Assert.AreEqual(2, Assign(26, 1, "explosive", "frog beetle scorpion frog").Length);
+        Assert.AreEqual("modifier.commander", Assign(26, 1, "commander explosive", "bullfrog frog").Single().Id.Value);
+        Assert.AreEqual("modifier.explosive", Assign(26, 1, "commander explosive", "scorpion bullfrog").Single().Id.Value);
+        var allies = Assign(26, 1, "commander haste shielded", "jackal beetle pitcher bullfrog");
+        CollectionAssert.AreEqual(new[] { 1, 3, 4 }, allies.Select(m => m.Ordinal));
+        CollectionAssert.AreEqual(new[] { "modifier.haste", "modifier.shielded", "modifier.commander" },
+            allies.Select(m => m.Id.Value));
+        Assert.AreEqual(2, Assign(26, 1, "commander haste shielded", "jackal beetle pitcher bullfrog", ArenaObjective.Hazard).Length);
+        var settings = ArenaBalance.Initial();
+        settings.Modifiers[7].Limit = 1;
+        settings.Limits = settings.Limits with { SustainLimit = 0, OffensiveLimit = 0 };
+        Assert.AreEqual("modifier.explosive", Assign(26, 1, "armored commander explosive", "frog scorpion frog",
+            input: settings).Single().Id.Value);
+        settings.Modifiers[1].Gate = new ArenaBalance.Gate(false, 27, 8);
+        settings.Modifiers[1].Eligible = new[] { new ArenaBalance.Eligibility(new ContentId("enemy.jackal")) };
+        Assert.IsEmpty(Assign(26, 1, "haste", "jackal", input: settings));
+        Assert.AreEqual(2, Assign(27, 1, "haste", "frog jackal", input: settings).Single().Ordinal);
+    }
+
     [Test, Timeout(240000)]
     public void FullDrawAndResume()
     {

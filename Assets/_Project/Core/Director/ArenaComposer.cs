@@ -38,6 +38,7 @@ public sealed partial class ArenaComposer
             throw new ArgumentException("Expected the vetted Arena roster and the fifth-wave boss reserve.");
         Bosses = new ArenaBossRules(catalog, mode.Arena.HasDuneclaw && mode.Arenas[0].ArenaId.Value == "arena.greybox");
         _balance = mode.Balance;
+        _modifiers = EnabledModifiers(_balance);
         _floor = mode.Arenas[0].ArenaId;
         var scaling = new ThreatBudget(mode.Scaling, 18);
         if (scaling.HpMultiplier(1) != 1 || scaling.DamageMultiplier(1) != 1 || scaling.SpeedMultiplier(1) != 1)
@@ -180,6 +181,7 @@ public sealed partial class ArenaComposer
         }
         plan.Accepted = null;
         plan.Balance = _balance;
+        AssignModifiers(plan);
         Array.Copy(_spentSolos, plan.Solos, plan.SoloCount = _soloCount);
         Array.Copy(_spentPairs, plan.Pairs, plan.PairCount = _pairCount);
     }

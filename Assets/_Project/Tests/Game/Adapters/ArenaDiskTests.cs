@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using System.Reflection;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using Soulvail.Core.Combat;
@@ -249,7 +250,18 @@ public sealed class ArenaDiskTests
         var settings = ArenaBalance.Initial();
         settings.Effects = settings.Effects with { HasteMove = 12, ShieldHp = 42, StackLimit = 4 };
         var id = new ContentId("modifier." + name);
-        var source = WithSelection(legacy, settings, new ArenaPlan.Assignment(name == "regeneration" ? 11 : 19, id));
+        int ordinal = 19;
+        if (name == "regeneration")
+        {
+            // The historical W26 has a Shaman at 10. Keep it as a negative control.
+            Assert.Throws<ArgumentException>(() => WithSelection(legacy, settings, new ArenaPlan.Assignment(11, id)));
+            var sample = Snapshot(32);
+            var horde = Draw(_catalog, 16, 7);
+            Assert.AreEqual(ArenaObjective.Horde, horde.Objective);
+            legacy = new ArenaSnapshot(sample.Stamp, sample.HeroId, 7, ArenaPhase.Opening, sample.Totals, horde, sample.Build);
+            ordinal = 1;
+        }
+        var source = WithSelection(legacy, settings, new ArenaPlan.Assignment(ordinal, id));
         string json = Encode(_catalog, source);
         var restored = Read(json);
         Assert.IsTrue(source.Matches(restored));
@@ -262,7 +274,7 @@ public sealed class ArenaDiskTests
         foreach (var corrupt in new[]
         {
             json.Replace(id.Value, "modifier.unknown"),
-            json.Replace("\"modifiers\":[{\"ordinal\":" + restored.Plan.Modifiers[0].Ordinal, "\"modifiers\":[{\"ordinal\":1"),
+            json.Replace("\"modifiers\":[{\"ordinal\":" + restored.Plan.Modifiers[0].Ordinal, "\"modifiers\":[{\"ordinal\":0"),
             json.Replace("\"eliteCeiling\":2.4", "\"eliteCeiling\":1.1"),
             json.Replace("\"effect\":", "\"missing\":")
         })
@@ -353,6 +365,97 @@ public sealed class ArenaDiskTests
         Assert.AreEqual(301, paid.Arena.Receipt.Value.BasePaid);
         Assert.AreEqual(owner.Shards + 301, ArenaSettlement.Reconcile(paid, result, withoutBosses).Shards);
         Assert.AreEqual(19, result.Totals.Cleared);
+    }
+
+    // Only the disposable catalog gets simulated support. Production authoring must
+    // continue rejecting every enabled gate until its own effect has been verified.
+    internal static ContentCatalog WithTestModifiers(ContentCatalog source, ArenaBalance.Settings settings,
+        params string[] enabled)
+    {
+        var copy = WithBalance(source, settings);
+        var balance = copy.Mode(ArenaSnapshot.Mode).Balance;
+        var rules = balance.Modifiers.Select(rule => rule with
+        {
+            Gate = rule.Gate with { Enabled = enabled.Contains(rule.Id.Value) }
+        }).ToArray();
+        Assert.AreEqual(enabled.Length, rules.Count(r => r.Gate.Enabled && r.Gate.Weight > 0));
+        typeof(ArenaBalance).GetField("<Modifiers>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(balance, Array.AsReadOnly(rules));
+        return copy;
+    }
+
+    [Test]
+    public void SelectedOrdinalsSurviveDiskWithAllDrawGatesClosed()
+    {
+        var settings = ArenaBalance.Initial();
+        settings.Bands[^1] = new ArenaBalance.Band(26, 100, 3);
+        settings.Effects = settings.Effects with { HasteMove = 12, ArmorReduction = 21, CommanderRadiusMetres = 5 };
+        settings.Modifiers[0].Eligible = new[] { new ArenaBalance.Eligibility(new ContentId("enemy.bullfrog")) };
+        settings.Modifiers[5].Eligible = new[] { new ArenaBalance.Eligibility(new ContentId("enemy.frog")) };
+        var catalog = WithTestModifiers(_catalog, settings, "modifier.armored", "modifier.haste", "modifier.commander");
+        var carry = Read(Legacy("elite"));
+        var plan = Draw(catalog, 26, carry.Seed);
+        Assert.AreEqual(carry.Plan.Arrivals, plan.Arrivals);
+        var expected = new[]
+        {
+            new ArenaPlan.Modifier(2, new ContentId("modifier.haste"), new ArenaPlan.Haste(.12f)),
+            new ArenaPlan.Modifier(11, new ContentId("modifier.armored"), new ArenaPlan.Armored(.21f, .5f)),
+            new ArenaPlan.Modifier(19, new ContentId("modifier.commander"), new ArenaPlan.Commander(5, .25f, .15f))
+        };
+        CollectionAssert.AreEqual(expected, plan.Modifiers);
+        var t = carry.Totals;
+        var totals = new ArenaTotals(t.Reached, t.Cleared, t.PreviousBest, plan.RequiredBefore, t.Bosses, 0,
+            t.Elapsed, t.Damage, t.ClearShards, t.BossShards);
+        var source = new ArenaSnapshot(carry.Stamp, carry.HeroId, carry.Seed, ArenaPhase.Opening, totals, plan, carry.Build);
+        string json = Encode(catalog, source);
+        var changed = ArenaBalance.Initial();
+        changed.Limits = changed.Limits with { SustainLimit = 0, OffensiveLimit = 0 };
+        changed.Modifiers[1].Gate = new ArenaBalance.Gate(false, 40, 0);
+        changed.Bands[^1] = new ArenaBalance.Band(26, 0, 0);
+        var edited = WithBalance(_catalog, changed);
+        _store = new LocalJsonSaveStore(_root, edited);
+        var restored = Read(json);
+        Assert.True(source.Matches(restored));
+        CollectionAssert.AreEqual(expected, restored.Plan.Modifiers);
+        Assert.AreEqual(json, Encode(edited, restored));
+        var scratch = new ArenaWavePlan();
+        using var hub = new DomainEventHub();
+        var random = new SeededRandom(restored.Seed);
+        var composer = new ArenaComposer(edited, random, hub);
+        composer.Restore(restored.Plan, scratch);
+        Assert.Zero(composer.Draws);
+        Assert.AreEqual(plan.Random, random.Capture());
+        foreach (var m in expected)
+            Assert.AreEqual(m, scratch.ModifierAt(m.Ordinal));
+        Assert.AreSame(restored.Plan, scratch.Freeze());
+        Assert.True(composer.TryNext(scratch));
+        Assert.IsEmpty(scratch.Freeze().Modifiers);
+        CollectionAssert.AreEqual(expected, restored.Plan.Modifiers);
+        Assert.False(source.Matches(Read(json.Replace("\"move\":0.12", "\"move\":0.13"))));
+
+        const string first = "\"ordinal\":2,\"id\":\"modifier.haste\"";
+        const string second = "\"ordinal\":11,\"id\":\"modifier.armored\"";
+        foreach (var broken in new[]
+        {
+            json.Replace(first, "\"id\":\"modifier.haste\""),
+            json.Replace(first, first.Replace(":2,", ":1,")), // Elite
+            json.Replace(first, first.Replace(":2,", ":23,")),
+            json.Replace(second, second.Replace(":11,", ":2,")),
+            json.Replace("\"move\":0.12", "\"move\":1.5"),
+            json.Replace("\"move\":0.12", "\"move\":NaN"),
+            json.Replace("\"move\":0.12", "\"missing\":0.12"),
+            json.Replace("\"modifier.armored\",\"effect\":{\"reduction\":0.21,\"breakHp\":0.5}",
+                "\"modifier.regeneration\",\"effect\":{\"delaySeconds\":2,\"hpPerSecond\":0.05,\"lifetimeHp\":0.4}"),
+            json.Replace("\"modifier.haste\",\"effect\":{\"move\":0.12}",
+                "\"modifier.shielded\",\"effect\":{\"hp\":0.4}"),
+            json.Replace("\"modifier.haste\",\"effect\":{\"move\":0.12}",
+                "\"modifier.enraged\",\"effect\":{\"radiusMetres\":8,\"damagePerStack\":0.1,\"movePerStack\":0.05,\"stackLimit\":5,\"stackSeconds\":8}")
+        })
+        {
+            Assert.AreNotEqual(json, broken);
+            File.WriteAllText(Arena, broken);
+            AssertProtected(broken.Contains("NaN") ? SaveStatus.Corrupt : SaveStatus.Invalid);
+        }
     }
 
     internal static ContentCatalog WithBalance(ContentCatalog source, ArenaBalance.Settings settings)

@@ -147,7 +147,16 @@ public sealed class ArenaBalance
     public record struct Target(ContentId Enemy, int Weight);
     public enum PressureGroup { Sustain, Offense, Haste, Blast }
     public record struct ModifierRule(ContentId Id, Gate Gate, int Limit, PressureGroup Group,
-        IReadOnlyList<Target> Targets);
+        IReadOnlyList<Target> Targets)
+    {
+        internal int WeightFor(ContentId enemy)
+        {
+            for (int i = 0; i < Targets.Count; i++)
+                if (Targets[i].Enemy == enemy)
+                    return Targets[i].Weight;
+            return 0;
+        }
+    }
     public record struct SoloRule(ContentId Id, Gate Gate, IReadOnlyList<ContentId> RepeatAttacks, Curve Growth);
 
     public Curve Regular { get; }
@@ -165,6 +174,14 @@ public sealed class ArenaBalance
     public float PairedHpFraction { get; }
     public Timing Clocks { get; }
     public float BossHealFraction { get; }
+
+    public Roll RollAt(int wave)
+    {
+        for (int i = Bands.Count - 1; i >= 0; i--)
+            if (wave >= Bands[i].Start)
+                return Bands[i];
+        throw new ArgumentOutOfRangeException(nameof(wave));
+    }
 
     public ArenaBalance(Settings input, bool hasSlabs)
     {
@@ -408,19 +425,20 @@ public sealed class ArenaBalance
                 targets[j] = new Target(enemy, row.Gate.Weight * weight);
             }
             Array.Sort(targets, (a, b) => CompareIds(a.Enemy, b.Enemy));
-            var group = row.Id.Value switch
-            {
-                "modifier.armored" or "modifier.shielded" or "modifier.regeneration" => PressureGroup.Sustain,
-                "modifier.haste" => PressureGroup.Haste,
-                "modifier.explosive" => PressureGroup.Blast,
-                _ => PressureGroup.Offense
-            };
             Require(!row.Gate.Enabled, path + ".Enabled", "modifier has no verified implementation");
-            result[i] = new ModifierRule(row.Id, row.Gate, row.Limit, group, Array.AsReadOnly(targets));
+            result[i] = new ModifierRule(row.Id, row.Gate, row.Limit, GroupOf(row.Id), Array.AsReadOnly(targets));
         }
         Array.Sort(result, (a, b) => CompareGates(a.Gate, b.Gate, a.Id, b.Id));
         return Array.AsReadOnly(result);
     }
+
+    internal static PressureGroup GroupOf(ContentId id) => id.Value switch
+    {
+        "modifier.armored" or "modifier.shielded" or "modifier.regeneration" => PressureGroup.Sustain,
+        "modifier.haste" => PressureGroup.Haste,
+        "modifier.explosive" => PressureGroup.Blast,
+        _ => PressureGroup.Offense
+    };
 
     private static Timing ValidateTiming(Timing t)
     {

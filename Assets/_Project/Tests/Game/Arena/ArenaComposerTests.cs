@@ -464,10 +464,97 @@ public sealed class ArenaComposerTests
     }
 
     [Test]
-    public void DrawWithoutGarbage()
+    public void AssignmentsFollowAcceptedOrdinalsWithoutChangingTheDraw()
+    {
+        var production = _catalog.Mode(ArenaSnapshot.Mode);
+        Assert.AreEqual(17, production.Roster.Count);
+        Assert.AreEqual(8, production.Balance.Modifiers.Count);
+        Assert.False(production.Balance.Modifiers.Any(m => m.Gate.Enabled));
+        var settings = ArenaBalance.Initial();
+        var ids = settings.Modifiers.Select(m => m.Id.Value).ToArray();
+        var enabled = ArenaDiskTests.WithTestModifiers(_catalog, settings, ids);
+        Array.Reverse(settings.Modifiers);
+        Array.Reverse(settings.Bands);
+        foreach (var m in settings.Modifiers)
+            Array.Reverse(m.Eligible);
+        var reverse = ArenaDiskTests.WithTestModifiers(new ContentCatalog(_catalog.Characters,
+            _catalog.Enemies.Reverse().ToArray(), _catalog.Modes.Reverse().ToArray(), _catalog.Skills,
+            _catalog.Trees, _catalog.Bosses, _catalog.Paths), settings, ids);
+        settings.Modifiers[0] = default;
+        settings.Bands[0] = default;
+        var profile = new ArenaXpProfile(production.Xp);
+        var originalXp = new ArenaXpAllocation(_catalog);
+        var assignedXp = new ArenaXpAllocation(enabled);
+        using var hub = new DomainEventHub();
+        foreach (int seed in new[] { 1, 7, 38, 306 })
+        {
+            var random = new SeededRandom(seed);
+            var control = new ArenaComposer(_catalog, new SeededRandom(seed), hub);
+            var draw = new ArenaComposer(enabled, random, hub);
+            var other = new ArenaComposer(reverse, new SeededRandom(seed), hub);
+            var plain = new ArenaWavePlan();
+            var live = new ArenaWavePlan();
+            var reordered = new ArenaWavePlan();
+            for (int wave = 1; wave <= (seed == 1 ? 51 : 26); wave++)
+            {
+                Assert.True(control.TryNext(plain) && draw.TryNext(live) && other.TryNext(reordered));
+                var before = plain.Freeze();
+                Assert.IsEmpty(before.Modifiers);
+                var first = live.ModifierAt(1);
+                var after = live.Freeze();
+                Assert.AreSame(after, live.Freeze());
+                Assert.AreEqual(first, live.ModifierAt(1));
+                Assert.AreEqual(before.Random, random.Capture());
+                Assert.AreEqual(before.Random, after.Random);
+                Assert.AreEqual(control.Draws, draw.Draws);
+                Assert.AreEqual((plain.Objective, plain.Cost, plain.Budget, plain.Cap, plain.Duration),
+                    (live.Objective, live.Cost, live.Budget, live.Cap, live.Duration));
+                CollectionAssert.AreEqual(before.Arrivals, after.Arrivals);
+                int budget = profile.Budget(wave, false);
+                originalXp.Allocate(plain.Arrivals, plain.Objective, budget);
+                assignedXp.Allocate(live.Arrivals, live.Objective, budget);
+                foreach (var row in live.Arrivals)
+                    Assert.AreEqual(originalXp.Share(row.Ordinal), assignedXp.Share(row.Ordinal));
+                CollectionAssert.AreEqual(before.Signatures, after.Signatures);
+                CollectionAssert.AreEqual(before.Bag, after.Bag);
+                CollectionAssert.AreEqual(before.RecentBosses, after.RecentBosses);
+                CollectionAssert.AreEqual(before.SpentSolos, after.SpentSolos);
+                CollectionAssert.AreEqual(before.SpentPairs, after.SpentPairs);
+                CollectionAssert.AreEqual(after.Modifiers, reordered.Freeze().Modifiers);
+                Assert.AreEqual(after.Random, reordered.Freeze().Random);
+                if (wave <= 10 || wave % 5 == 0)
+                    Assert.IsEmpty(after.Modifiers);
+                if (wave == 11 && seed == 1)
+                    Assert.IsEmpty(after.Modifiers);
+                if (wave == 11 && seed == 306)
+                    Assert.AreEqual(1, after.Modifiers.Count);
+                if ((wave == 11 && seed is 1 or 7) || wave == 51)
+                {
+                    var expected = wave == 51 ? (ArenaObjective.Survival, 28, 201, 17350414088898840560UL)
+                        : seed == 1 ? (ArenaObjective.Normal, 10, 82, 6544412051784703543UL)
+                        : (ArenaObjective.Hazard, 8, 82, 1655174595414042213UL);
+                    Assert.AreEqual(expected, (live.Objective, live.Count, live.Cost, after.Random.Spawn));
+                }
+                if (wave is 11 or 16 or 21 or 26 or 51)
+                {
+                    var r = after.Random;
+                    string rows = string.Join(",", after.Modifiers.Select(m => $"{m.Ordinal}={m.Id}"));
+                    TestContext.WriteLine($"{seed} W{wave} {live.Objective} {live.Cost}/{live.Budget} weights={after.Arrivals.Sum(a => a.Xp)} xp={budget} " +
+                        $"{r.Spawn}/{r.Offers}/{r.Affixes}/{r.Drops}/{r.Misc} [{rows}]");
+                }
+            }
+        }
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void DrawWithoutGarbage(bool modifiers)
     {
         using var hub = new DomainEventHub();
-        var composer = new ArenaComposer(_catalog, new SeededRandom(456), hub);
+        var settings = ArenaBalance.Initial();
+        var catalog = modifiers ? ArenaDiskTests.WithTestModifiers(_catalog, settings,
+            settings.Modifiers.Select(m => m.Id.Value).ToArray()) : _catalog;
+        var composer = new ArenaComposer(catalog, new SeededRandom(456), hub);
         var plan = new ArenaWavePlan();
         AllocationAssert.None(() =>
         {

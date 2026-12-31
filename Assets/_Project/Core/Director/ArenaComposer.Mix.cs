@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Soulvail.Core.Content;
 using Soulvail.Core.Events;
 using Soulvail.Core.Save;
@@ -16,6 +17,65 @@ public sealed partial class ArenaComposer
         1 << (int)ArenaObjective.Ambush | 1 << (int)ArenaObjective.Elite;
     private const int SixCards = LegacyBag | 1 << (int)ArenaObjective.Survival | 1 << (int)ArenaObjective.Hunt;
     private int _bag;
+
+    private const int ChanceSalt = 0x4D4F4443; // MODC
+    private const int ChoiceSalt = 0x4D4F4457; // MODW
+    private readonly (ArenaBalance.ModifierRule Rule, ArenaPlan.IEffect Effect)[] _modifiers;
+
+    private static (ArenaBalance.ModifierRule Rule, ArenaPlan.IEffect Effect)[] EnabledModifiers(ArenaBalance balance)
+    {
+        var enabled = new List<(ArenaBalance.ModifierRule Rule, ArenaPlan.IEffect Effect)>();
+        foreach (var rule in balance.Modifiers)
+            if (rule.Gate.Enabled)
+                enabled.Add((rule, ArenaPlan.ResolveEffect(rule.Id, balance.Effects)));
+        enabled.Sort((a, b) => string.CompareOrdinal(a.Rule.Id.Value, b.Rule.Id.Value));
+        return enabled.ToArray();
+    }
+
+    // RecordDraw runs once, after the last trial, fingerprint, bag and stream capture.
+    // The enemy-choice scratch is idle here. At most eight modifier weights fit in its 17 slots.
+    private void AssignModifiers(ArenaWavePlan plan)
+    {
+        plan.AssignmentCount = 0;
+        if (_modifiers.Length == 0 || plan.BossCount != 0)
+            return;
+        var band = _balance.RollAt(plan.Wave);
+        if (band.Limit == 0)
+            return;
+
+        // Compare a uint against the fraction of the full 2^32 range, including 100%.
+        double threshold = band.Chance * (uint.MaxValue + 1d);
+        var pressure = new ArenaPlan.ModifierPressure();
+        foreach (var row in plan.Arrivals)
+            pressure.Observe(row.Id);
+        int key = unchecked((int)ModeSpec.Mix(plan.Wave, _random.Seed));
+        foreach (var row in plan.Arrivals)
+        {
+            if (plan.AssignmentCount == band.Limit)
+                break;
+            if (row.Elite || row.Role != ArenaRole.Required)
+                continue;
+            int total = 0;
+            for (int i = 0; i < _modifiers.Length; i++)
+            {
+                var rule = _modifiers[i].Rule;
+                if (plan.Wave >= rule.Gate.FirstWave &&
+                    pressure.Allows(rule.Id, rule.Group, plan.Objective, _balance.Limits, rule.Limit))
+                    total += rule.WeightFor(row.Id);
+                _choices[i] = total;
+            }
+            if (total == 0 || ModeSpec.Mix(row.Ordinal, key ^ ChanceSalt) >= threshold)
+                continue;
+            uint ticket = ModeSpec.Mix(row.Ordinal, key ^ ChoiceSalt) % (uint)total;
+            int chosen = 0;
+            while (ticket >= _choices[chosen])
+                chosen++;
+            var (winner, effect) = _modifiers[chosen];
+            plan.Assignments[plan.AssignmentCount++] = new ArenaPlan.Assignment(row.Ordinal, winner.Id, effect);
+            pressure.Take(winner.Group);
+        }
+    }
+
     private static bool Eligible(ArenaObjective card, int wave) => card switch
     {
         ArenaObjective.Survival => wave >= 7,

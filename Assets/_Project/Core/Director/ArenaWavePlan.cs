@@ -39,6 +39,26 @@ public sealed class ArenaWavePlan
     internal readonly ContentId[] Solos = new ContentId[10];
     internal readonly ArenaPlan.PairKey[] Pairs = new ArenaPlan.PairKey[12];
     internal int SoloCount, PairCount;
+    internal readonly ArenaPlan.Assignment[] Assignments = new ArenaPlan.Assignment[ArenaRules.BodyLimit];
+    internal int AssignmentCount;
+
+    public ArenaPlan.Modifier? ModifierAt(int ordinal)
+    {
+        if (Accepted != null)
+        {
+            for (int i = 0; i < Accepted.Modifiers.Count; i++)
+                if (Accepted.Modifiers[i].Ordinal == ordinal)
+                    return Accepted.Modifiers[i];
+            return null;
+        }
+        for (int i = 0; i < AssignmentCount; i++)
+        {
+            var row = Assignments[i];
+            if (row.Ordinal == ordinal)
+                return new ArenaPlan.Modifier(ordinal, row.Modifier, row.Effect);
+        }
+        return null;
+    }
 
     internal ArenaPlan.RegularRules? RegularGrowth
     {
@@ -66,7 +86,8 @@ public sealed class ArenaWavePlan
         if (Balance == null)
             return Freeze(null);
         return Accepted = Freeze(new ArenaPlan.Selection(Balance, new ArraySegment<ContentId>(Solos, 0, SoloCount),
-            new ArraySegment<ArenaPlan.PairKey>(Pairs, 0, PairCount), Array.Empty<ArenaPlan.Assignment>()));
+            new ArraySegment<ArenaPlan.PairKey>(Pairs, 0, PairCount),
+            new ArraySegment<ArenaPlan.Assignment>(Assignments, 0, AssignmentCount)));
     }
 
     // Keep selections local to this draw. The composer reuses the buffer on the next wave.

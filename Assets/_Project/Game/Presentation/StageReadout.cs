@@ -113,6 +113,14 @@ namespace Soulvail.Game.Presentation
         private IDisposable _arrivedSubscription;
         private IDisposable _waveSubscription;
         private IDisposable _arenaSubscription;
+        private IDisposable _clearedSubscription;
+        private IDisposable _restSubscription;
+        private IDisposable _endedSubscription;
+        private const float SuccessSeconds = 1.2f;
+        private TMP_Text _success;
+        private RectTransform _successChip;
+        private ArenaObjective? _completed;
+        private float _hideAtRemaining;
 
         /// <summary>The two formats, read once at <c>Start</c>. The keys until then.</summary>
         private string _stageFormat;
@@ -157,7 +165,10 @@ namespace Soulvail.Game.Presentation
         public void Construct(DomainEventHub hub, IRunSession session, ILocalizer localizer)
         {
             if (_session != session)
+            {
                 _emphasisUntil = 0;
+                HideSuccess();
+            }
             _objective = null;
             _session = session ?? throw new ArgumentNullException(nameof(session));
             _localizer = localizer ?? throw new ArgumentNullException(nameof(localizer));
@@ -178,6 +189,14 @@ namespace Soulvail.Game.Presentation
 
             _arenaSubscription?.Dispose();
             _arenaSubscription = hub.Subscribe<ArenaWaveStarted>(OnArenaWaveStarted);
+            _clearedSubscription?.Dispose();
+            _clearedSubscription = hub.Subscribe<ArenaWaveCleared>(OnArenaWaveCleared);
+            _restSubscription?.Dispose();
+            _restSubscription = hub.Subscribe<ArenaRestStarted>(OnArenaRestStarted);
+            _endedSubscription?.Dispose();
+            _endedSubscription = hub.Subscribe<RunEnded>(_ => HideSuccess());
+            if (_completed.HasValue)
+                WriteSuccess();
         }
 
         /// <exception cref="MissingReferenceException">A chip or one of its texts is not dressed.</exception>
@@ -229,13 +248,76 @@ namespace Soulvail.Game.Presentation
 
             _arenaSubscription?.Dispose();
             _arenaSubscription = null;
+            _clearedSubscription?.Dispose();
+            _restSubscription?.Dispose();
+            _endedSubscription?.Dispose();
         }
 
         private void OnArenaWaveStarted(ArenaWaveStarted evt)
         {
             var state = _session.State;
             if (state?.ArenaPhase == ArenaRunPhase.Combat && state.ArenaWave == evt.Wave)
+            {
                 _emphasisUntil = state.ArenaCombatSeconds + EmphasisSeconds;
+                HideSuccess();
+                if (!_successChip && _stageChip && _waveText)
+                    PrepareSuccess();
+            }
+        }
+
+        // Borrow the vacant boss band at rest. The preview and its clock keep their own chip.
+        private void PrepareSuccess()
+        {
+            var frame = new GameObject("Objective complete", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            _successChip = frame.rectTransform;
+            _successChip.SetParent(_stageChip.parent, false);
+            _successChip.anchorMin = _successChip.anchorMax = _successChip.pivot = new Vector2(.5f, 1);
+            float scale = PixelsPerDp();
+            _successChip.anchoredPosition = Vector2.down * (HudLayout.BossTopDp * scale);
+            _successChip.sizeDelta = new Vector2(296, 44) * scale;
+            frame.sprite = _stageChip.GetComponent<Image>().sprite;
+            frame.type = Image.Type.Sliced;
+            frame.raycastTarget = false;
+            HudLayout.FitSlices(frame);
+            frame.gameObject.SetActive(false);
+            _success = Instantiate(_waveText, _successChip, false);
+            _success.gameObject.SetActive(true);
+            _success.rectTransform.anchorMin = Vector2.zero;
+            _success.rectTransform.anchorMax = Vector2.one;
+            _success.rectTransform.offsetMin = _success.rectTransform.offsetMax = Vector2.zero;
+            _success.margin = new Vector4(20, 2, 20, 2) * scale;
+            _success.color = Palette.Player;
+            _success.alignment = TextAlignmentOptions.Center;
+            _success.fontSizeMin = CaptionSizeDp * scale;
+            _success.fontSizeMax = 24 * scale;
+            _success.enableAutoSizing = true;
+            _success.raycastTarget = false;
+        }
+
+        private void OnArenaWaveCleared(ArenaWaveCleared evt)
+        {
+            if (!_successChip || evt.Objective is not (ArenaObjective.Hunt or ArenaObjective.Survival))
+                return;
+            _completed = evt.Objective;
+        }
+
+        private void OnArenaRestStarted(ArenaRestStarted evt)
+        {
+            if (!_completed.HasValue)
+                return;
+            _hideAtRemaining = evt.Seconds - SuccessSeconds;
+            WriteSuccess();
+            SetShown(_successChip.gameObject, true);
+        }
+
+        private void WriteSuccess() => _success.SetText(Word(_completed == ArenaObjective.Hunt
+            ? new LocKey("ui.hud.hunt-complete") : new LocKey("ui.hud.survival-complete")));
+
+        private void HideSuccess()
+        {
+            _completed = null;
+            if (_successChip)
+                SetShown(_successChip.gameObject, false);
         }
 
         /// <remarks>
@@ -245,6 +327,9 @@ namespace Soulvail.Game.Presentation
         private void Update()
         {
             var state = _session?.State;
+            if (_completed.HasValue && (state?.ArenaPhase != ArenaRunPhase.Rest ||
+                state.ArenaRestRemaining <= _hideAtRemaining))
+                HideSuccess();
             if (state?.ArenaPhase is not (ArenaRunPhase.Combat or ArenaRunPhase.Rest))
             {
                 if (_objective.HasValue)

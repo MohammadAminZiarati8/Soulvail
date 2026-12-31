@@ -52,7 +52,7 @@ public sealed partial class ArenaOpeningTests
         });
     }
 
-    private void ReadFloor(string name, bool layouts = false, bool? emphasis = null)
+    private void ReadFloor(string name, bool layouts = false, bool? emphasis = null, string success = null)
     {
         var chip = Ui.InScene<StageReadout>();
         var caption = Ui.Read<StageReadout, TMP_Text>(chip, "_stageText");
@@ -110,6 +110,23 @@ public sealed partial class ArenaOpeningTests
                         Assert.IsFalse(line.isTextOverflowing || caption.isTextOverflowing, line.text);
                         Assert.AreEqual(1, line.textInfo.lineCount, line.text);
                         Assert.AreEqual(1, caption.textInfo.lineCount, caption.text);
+                        if (success != null)
+                        {
+                            var message = Ui.Read<StageReadout, TMP_Text>(chip, "_success");
+                            Assert.IsTrue(message.gameObject.activeInHierarchy);
+                            Assert.AreEqual(1, safe.GetComponentsInChildren<RectTransform>().Count(r =>
+                                r.name == "Objective complete"));
+                            message.ForceMeshUpdate();
+                            string translated = success == "HUNT COMPLETE" ? "[HÛÑT ÇÔMPLÉTÉ ·····]" :
+                                "[SÛRVÎVÁL ÇÔMPLÉTÉ ······]";
+                            Assert.AreEqual(pseudo ? translated : success, message.text);
+                            Assert.IsFalse(message.raycastTarget || message.isTextOverflowing);
+                            Assert.AreEqual(1, message.textInfo.lineCount);
+                            var bounds = new Vector3[4];
+                            message.rectTransform.GetWorldCorners(bounds);
+                            foreach (var corner in bounds)
+                                Assert.IsTrue(safe.rect.Contains(safe.InverseTransformPoint(corner)));
+                        }
                         bool rest = State.ArenaPhase == ArenaRunPhase.Rest;
                         int value = rest ? Mathf.CeilToInt(State.ArenaRestRemaining) :
                             State.ArenaObjective == ArenaObjective.Survival ? Mathf.CeilToInt(State.ArenaSurvivalRemaining) : State.EnemiesLeft;

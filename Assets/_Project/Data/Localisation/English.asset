@@ -467,6 +467,10 @@ MonoBehaviour:
     _text: CLEAR ALL
   - _key: ui.hud.kill-marked
     _text: KILL MARKED
+  - _key: ui.hud.hunt-complete
+    _text: HUNT COMPLETE
+  - _key: ui.hud.survival-complete
+    _text: SURVIVAL COMPLETE
   - _key: ui.hud.defeat
     _text: DEFEAT
   - _key: ui.hud.next-wave

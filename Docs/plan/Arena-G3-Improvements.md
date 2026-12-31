@@ -1,6 +1,6 @@
 # Arena G3 playtest improvements
 
-**31 December 2026 · plan committed at `c10d4a5e` on main · 3/72 complete · next G3-04, awaiting explicit instruction.** This checklist belongs to the [AR38–40 follow-up](Arena-Implementation.md#phase-10--balance). AR38–40 engineering acceptance stays open, G3 belongs to the owner and AR41–42 has not started.
+**31 December 2026 · plan committed at `c10d4a5e` on main · 4/72 complete · next G3-05, awaiting explicit instruction.** This checklist belongs to the [AR38–40 follow-up](Arena-Implementation.md#phase-10--balance). AR38–40 engineering acceptance stays open, G3 belongs to the owner and AR41–42 has not started.
 
 The [six decisions](Arena-G3-Decisions.md) govern changed mechanics and initial values. The [Arena plan](Arena-Implementation.md) governs unchanged behaviour. [Design notes](Arena-Design.md) explain the intended play experience. The [AR38–40 measurements](Arena-AR38-40-Verification.md) are the comparison baseline. Earlier tables, including G2, describe earlier builds wherever they differ. **Approved** means approved for initial testing. **Trial** means an engineering choice that can be tuned with evidence.
 
@@ -12,7 +12,7 @@ Follow numeric order on main, one requested task per session. The numbers after 
 
 | Phase | Checklist | Done | Milestone |
 |---|---|---:|---|
-| A · [Timing and wave feedback](#phase-a) | 01–04 | 3/4 | Paired jump and objective transitions are legible |
+| A · [Timing and wave feedback](#phase-a) | 01–04 | 4/4 | Paired jump and objective transitions are legible |
 | B · [Settings, replay and regular growth](#phase-b) | 05–11 | 0/7 | Legacy openings preserved, first pressure comparison |
 | C · [Modifier system and content](#phase-c) | 12–24 | 0/13 | Eight effects individually checked, measured together |
 | D · [Boss systems](#phase-d) | 25–34 | 0/10 | Scaled reference solos, deterministic rotations, safe layouts |
@@ -21,7 +21,7 @@ Follow numeric order on main, one requested task per session. The numbers after 
 | G · [Individual pair decisions](#phase-g) | 55–66 | 0/12 | Reference rechecked, 11 candidates individually admitted or held |
 | H · [Integrated review](#phase-h) | 67–72 | 0/6 | Current technical evidence and owner playtest brief |
 
-**Counters to maintain** · 0/8 modifiers verified · 2 previously enabled solos, 0/8 additions verified · 1 previously enabled pair, 0/12 G3 dispositions · 0/144 potential positioning cases · 0/7 paths reviewed together. Record pass, reproducible rejection, or blocked separately. Next eligible ID is **G3-04**. Active configuration is the G2/AR38–40 candidate with [corrected paired Croaker timing](Arena-G3/01/Verification.md) and [wave objectives and Hunt markers](Arena-G3/03/Verification.md). [Open risks](#coverage-and-holds) retain their existing gates. Maintain these fields and evidence links here. Reopen affected rows if later changes invalidate their evidence.
+**Counters to maintain** · 0/8 modifiers verified · 2 previously enabled solos, 0/8 additions verified · 1 previously enabled pair, 0/12 G3 dispositions · 0/144 potential positioning cases · 0/7 paths reviewed together. Record pass, reproducible rejection, or blocked separately. Next eligible ID is **G3-05**. Active configuration is the G2/AR38–40 candidate with [corrected paired Croaker timing](Arena-G3/01/Verification.md), [wave objectives and Hunt markers](Arena-G3/03/Verification.md) and [objective success and survivor fades](Arena-G3/04/Verification.md). [Open risks](#coverage-and-holds) retain their existing gates. Maintain these fields and evidence links here. Reopen affected rows if later changes invalidate their evidence.
 
 ## Session contract
 
@@ -154,13 +154,15 @@ Trial limits use the whole plan as a conservative simultaneous bound. One direct
 
   **Pass · 31 December 2026** · [Filters, seeds, corrections and muted captures](Arena-G3/03/Verification.md) on `75697581` plus G3-03, Unity 6000.3.23f1. EditMode 103/103/0/0 and PlayMode 1/1/0/0. All nine objectives matched in English and Pseudo on entry and replay, with 1.5 s emphasis and unchanged previews. Ranger seed 29 covered W5 Boss, W8 Survival and W12 Hunt through overlap, pause, focus, re-entry, repair and kills. Both landscape orientations passed in the Editor. No physical device run. Save hashes matched and no selected checks remain. Next G3-04.
 
-- [ ] **G3-04 · Explain success and fade survivors** — Needs 02–03.
+- [x] **G3-04 · Explain success and fade survivors** — Needs 02–03.
 
   Use `ArenaFlow`, `RunSession`, `SpawnEvents`, `StageReadout`, `Game/Views/EnemyViews`, `ArenaAlpha` and both locale assets. Capture the completed objective before the next plan replaces it. Separate genuine success from `ArenaWorldRetired` on exits. Show `HUNT COMPLETE` or `SURVIVAL COMPLETE` for a trial 1.2 s. Fade remaining living visuals over 0.35 s using detached pooled render state captured before release. Never hold a live collider, target, ID, AI, reward or warning for a fade.
 
   **Pass** One localized success per matching clear. Survivors including boss adds fade, killed bodies retain death feedback. No false banner on death, Finish or resumed rest. Immediate combat cleanup, pending pet landing, preview, rests, XP, actual kills, Shards and healing remain identical.
 
   **Check** E compare transition totals and clocks on success versus death. P/V extend `ObjectiveEdges` with surviving escorts, simultaneous timer edge, pause, Home and reuse. Inspect one boss cleanup. These exercise event order and pooled lifetimes.
+
+  **Pass · 31 December 2026** · [Filters, totals, timing and muted captures](Arena-G3/04/Verification.md) on `6c316d49` plus G3-04, Unity 6000.3.23f1. EditMode 157/157/0/0 and PlayMode 2/2/0/0. Ranger seed 24 showed each localized success once for 1.2 s, with no false success on death, Finish or reload. Three Hunt escorts, ten Survival bodies and seed 29 Duneclaw's three adds faded in 0.35 s after immediate cleanup. Both landscape orientations passed in the Editor. Save hashes matched. No physical device run or outstanding selected checks. Phase A complete (4/4). G3-05 awaits separate instruction.
 
 ## Phase B
 

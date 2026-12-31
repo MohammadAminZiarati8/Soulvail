@@ -10,16 +10,45 @@ using Soulvail.Game.Adapters;
 using Soulvail.Game.Authoring;
 using Soulvail.Game.Composition;
 using Soulvail.Game.Presentation;
+using Soulvail.Tests.Game.Authoring;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using VContainer;
 using Tier = Soulvail.Game.Composition.MobilePresentation.Tier;
 
 namespace Soulvail.Tests.Game.Arena;
 
 public sealed partial class ArenaFlowTests
 {
+    [Test]
+    public void SurvivorSkinIsTheBodyAcrossTheRoster()
+    {
+        using var boot = PackleaderPathTests.Boot();
+        var looks = boot.Resolve<EnemyLookBook>();
+        var ids = new HashSet<ContentId>();
+        foreach (var row in _catalog.Mode(ArenaSnapshot.Mode).Roster)
+        {
+            ids.Add(row.SpecId);
+            if (_catalog.Enemy(row.SpecId).Brood is { } brood)
+                ids.Add(brood.Child);
+        }
+        ids.Add(new ContentId("enemy.scorpling"));
+        foreach (var id in ids)
+        {
+            var body = looks.For(id).Body;
+            Assert.IsNotNull(body, id.Value);
+            var skin = body.GetComponentInChildren<SkinnedMeshRenderer>(true);
+            Assert.IsNotNull(skin, id.Value);
+            using var feedback = new SerializedObject(body.Feedback);
+            Assert.AreEqual(feedback.FindProperty("_renderer").objectReferenceValue, skin, id.Value);
+            Assert.AreEqual(1, skin.sharedMesh.subMeshCount, id.Value);
+            Assert.IsTrue(skin.sharedMaterial.HasProperty("_BaseColor"), id.Value);
+        }
+        TestContext.WriteLine($"Survivor skins checked: {ids.Count}");
+    }
+
     [TestCase(ArenaObjective.Normal, 11, "NORMAL", "CLEAR ALL")]
     [TestCase(ArenaObjective.Horde, 11, "HORDE", "CLEAR ALL")]
     [TestCase(ArenaObjective.Elite, 11, "ELITE", "CLEAR ALL")]

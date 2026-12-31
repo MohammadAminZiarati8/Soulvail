@@ -59,6 +59,81 @@ public sealed partial class ArenaFlowTests
 
     private void Pierce(int id) => _enemies.ApplyGuardPiercingDamage(id, 10000, State.Time, _combat);
 
+    [TestCase(ArenaObjective.Hunt, false)]
+    [TestCase(ArenaObjective.Hunt, true)]
+    [TestCase(ArenaObjective.Survival, false)]
+    [TestCase(ArenaObjective.Survival, true)]
+    public void ObjectiveTransition(ArenaObjective objective, bool lethal)
+    {
+        var opening = Reach(11, objective);
+        _combat.Weapon.FireRate.Base = 0;
+        _world.Dt = .125f;
+        if (objective == ArenaObjective.Hunt)
+        {
+            Until(() => State.ArenaHuntTarget(1) > 0 && _enemies.LivingCount() > 2);
+            Pierce(State.ArenaHuntTarget(0));
+            Pierce(State.ArenaHuntTarget(1));
+        }
+        else
+        {
+            Until(() => State.ArenaReleased > 0);
+            _blocked = true;
+            while (State.ArenaSurvivalRemaining > _world.Dt)
+            {
+                _combat.Health.Heal(100);
+                Step();
+            }
+            Assert.AreEqual(_world.Dt, State.ArenaSurvivalRemaining);
+        }
+        _combat.Health.Heal(100);
+        if (lethal)
+            LethalShot();
+        int living = _enemies.LivingCount();
+        Assert.Positive(living);
+        int samples = 0, retired = 0, clears = 0;
+        float xp = 0;
+        _hub.Subscribe<XpChanged>(e => xp += e.Gained);
+        _hub.Subscribe<ArenaSurvivorLeaving>(e =>
+        {
+            Assert.Zero(retired);
+            Assert.IsTrue(_enemies.Registry.TryGet(e.Id, out var actor) && actor.IsAlive);
+            samples++;
+        });
+        _hub.Subscribe<ArenaWorldRetired>(_ =>
+        {
+            Assert.Zero(_enemies.Registry.AliveCount);
+            Assert.Zero(State.ArenaWarnings);
+            retired++;
+        });
+        _hub.Subscribe<ArenaWaveCleared>(e =>
+        {
+            Assert.AreEqual(1, retired);
+            Assert.AreEqual((11, objective), (e.Wave, e.Objective));
+            clears++;
+        });
+        var before = State.ArenaTotals;
+        float combat = State.ArenaCombatSeconds, time = State.Time;
+        Step();
+        var after = State.ArenaTotals;
+        Assert.AreEqual(lethal ? 0 : living, samples);
+        Assert.AreEqual(1, retired);
+        Assert.AreEqual(lethal ? 0 : 1, clears);
+        Assert.AreEqual(lethal ? ArenaOutcome.Death : ArenaOutcome.None, State.ArenaOutcome);
+        Assert.AreEqual(before.Kills + (objective == ArenaObjective.Hunt ? 2 : 0), after.Kills);
+        Assert.AreEqual(before.BaseDue + (lethal ? 0 : ArenaRewards.Clear(11)), after.BaseDue);
+        Assert.AreEqual(lethal ? 10 : 11, after.Cleared);
+        Assert.AreEqual(lethal ? 0 : 1237, xp);
+        Assert.AreEqual(lethal ? 0 : ArenaRules.OrdinaryRestSeconds, State.ArenaRestRemaining);
+        Assert.AreEqual(lethal ? 0 : 12, State.ArenaPreviewWave);
+        Assert.Zero(State.ArenaBossRecovery);
+        Assert.AreEqual(_world.Dt, after.Elapsed - before.Elapsed, .0001f);
+        Assert.AreEqual(_world.Dt, State.Time - time, .0001f);
+        Assert.AreEqual(_world.Dt, State.ArenaCombatSeconds - combat, .0001f);
+        TestContext.WriteLine($"seed={opening.Seed} {objective} lethal={lethal} samples={samples} " +
+            $"elapsed={after.Elapsed:F3} combat={State.ArenaCombatSeconds:F3} simulated={State.Time:F3} " +
+            $"kills={after.Kills} xp={xp} due={after.BaseDue} hp={State.PlayerHp} rest={State.ArenaRestRemaining}");
+    }
+
     private void LethalShot() => Read<ProjectileSystem>("Projectiles").Fire(new Projectile(
         new ContentId("shot.test"), 0, _world.PlayerPosition + Vector3.UnitX, _world.PlayerPosition,
         1000, .5f, 900, ShotSide.AtPlayer), State.Time);

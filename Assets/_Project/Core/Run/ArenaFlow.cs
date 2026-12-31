@@ -285,7 +285,7 @@ internal sealed class ArenaFlow : IDisposable
             Recovered = 0;
             if (boss)
                 Recovered = _combat.Health.Heal(_combat.Health.MaxHp.Value * _recovery.Value);
-            _events.Publish(new ArenaWaveCleared(Plan.Wave));
+            _events.Publish(new ArenaWaveCleared(Plan.Wave, Plan.Objective));
             if (Stopped)
                 return;
             if (!_composer.TryNext(Plan, _score.Totals.Kills))

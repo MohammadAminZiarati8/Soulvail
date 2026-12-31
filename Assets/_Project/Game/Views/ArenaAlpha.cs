@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Soulvail.Core.Content;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
@@ -18,6 +19,112 @@ internal sealed class ArenaAlpha : IDisposable
     private readonly Sprite _glyph;
     private readonly bool _linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
     internal Mesh Mark { get; }
+
+    /// <summary>One frozen pose per living Arena body. The next wave always follows a longer rest.</summary>
+    internal sealed class Survivors : IDisposable
+    {
+        private const float Seconds = .35f;
+        private readonly (Mesh Mesh, MeshRenderer Renderer, Color Tint)[] _poses =
+            new (Mesh, MeshRenderer, Color)[ArenaRules.BodyLimit];
+        private readonly Dictionary<Material, Material> _transparent = new();
+        private readonly MaterialPropertyBlock _block = new();
+        private readonly int _baseColor = Shader.PropertyToID("_BaseColor");
+        private double _start;
+        private int _count;
+
+        internal Survivors(Transform parent)
+        {
+            for (int i = 0; i < _poses.Length; i++)
+            {
+                var mesh = new Mesh { name = "Survivor pose" };
+                var owner = new GameObject("Arena survivor");
+                owner.transform.SetParent(parent, false);
+                owner.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var output = owner.AddComponent<MeshRenderer>();
+                output.enabled = false;
+                output.shadowCastingMode = ShadowCastingMode.Off;
+                _poses[i] = (mesh, output, default);
+            }
+        }
+
+        // Match the roster's URP Lit dissolve blend without changing any shared asset.
+        internal void Prepare(EnemyView prefab)
+        {
+            var skin = prefab.GetComponentInChildren<SkinnedMeshRenderer>(true);
+            if (!skin || !skin.sharedMaterial || _transparent.ContainsKey(skin.sharedMaterial))
+                return;
+            var material = new Material(skin.sharedMaterial) { renderQueue = (int)RenderQueue.Transparent };
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.EnableKeyword("_ALPHAPREMULTIPLY_ON");
+            material.SetFloat("_Surface", 1);
+            material.SetFloat("_ZWrite", 0);
+            material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+            _transparent.Add(skin.sharedMaterial, material);
+        }
+
+        internal void Capture(EnemyView view, double elapsed)
+        {
+            var skin = view.GetComponentInChildren<SkinnedMeshRenderer>();
+            if (!skin || !skin.enabled || _count == _poses.Length ||
+                !_transparent.TryGetValue(skin.sharedMaterial, out var material))
+                return;
+            _start = elapsed;
+            ref var pose = ref _poses[_count++];
+            skin.BakeMesh(pose.Mesh);
+            pose.Renderer.transform.SetPositionAndRotation(skin.transform.position, skin.transform.rotation);
+            pose.Renderer.gameObject.layer = skin.gameObject.layer;
+            pose.Renderer.sharedMaterial = material;
+            skin.GetPropertyBlock(_block);
+            pose.Tint = _block.HasColor(_baseColor) ? _block.GetColor(_baseColor) : material.GetColor(_baseColor);
+            _block.Clear();
+            pose.Renderer.enabled = true;
+        }
+
+        internal void Draw(double elapsed)
+        {
+            if (_count == 0)
+                return;
+            double age = elapsed - _start;
+            if (age >= Seconds - 1e-7)
+            {
+                Clear();
+                return;
+            }
+            float opacity = 1 - (float)age / Seconds;
+            for (int i = 0; i < _count; i++)
+            {
+                ref var pose = ref _poses[i];
+                Color tint = pose.Tint;
+                tint.a *= opacity;
+                _block.SetColor(_baseColor, tint);
+                pose.Renderer.SetPropertyBlock(_block);
+            }
+        }
+
+        internal void Clear()
+        {
+            while (_count > 0)
+            {
+                var output = _poses[--_count].Renderer;
+                if (output)
+                    output.enabled = false;
+            }
+        }
+
+        public void Dispose()
+        {
+            foreach (var pose in _poses)
+            {
+                if (pose.Renderer)
+                    Object.Destroy(pose.Renderer.gameObject);
+                Object.Destroy(pose.Mesh);
+            }
+            foreach (var material in _transparent.Values)
+                Object.Destroy(material);
+        }
+    }
 
     internal ArenaAlpha(Shader shader, Material ring, SpriteRenderer glyph)
     {

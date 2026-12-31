@@ -504,6 +504,10 @@ MonoBehaviour:
     _text: "[ÇLÉÁR ÁLL ····]"
   - _key: ui.hud.kill-marked
     _text: "[KÎLL MÁRKÉD ····]"
+  - _key: ui.hud.hunt-complete
+    _text: "[HÛÑT ÇÔMPLÉTÉ ·····]"
+  - _key: ui.hud.survival-complete
+    _text: "[SÛRVÎVÁL ÇÔMPLÉTÉ ······]"
   - _key: ui.hud.defeat
     _text: "[DÉFÉÁT ···]"
   - _key: ui.hud.next-wave

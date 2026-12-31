@@ -10,6 +10,7 @@ using Soulvail.Core.Run;
 using Soulvail.Core.Save;
 using Soulvail.Game.Adapters;
 using Soulvail.Game.Composition;
+using Soulvail.Game.Controls;
 using Soulvail.Game.Presentation;
 using Soulvail.Game.Views;
 using Soulvail.Tests.PlayMode.Support;
@@ -88,6 +89,18 @@ public sealed partial class ArenaOpeningTests
                     yield return WaitFor(() => State.ArenaReleased == 1, "boss bar");
                     Assert.IsTrue(Ui.Read<HudPresenter, BossBarView>(Ui.InScene<HudPresenter>(), "_bossBar").IsShown);
                     ReadFloor("boss-bar", true, true);
+                    // Cross Duneclaw's first threshold, then kill only the boss after the beat.
+                    int boss = State.ArenaEnemyId(1);
+                    Assert.IsTrue(Ui.Enemies.Registry.TryGet(boss, out var owner));
+                    float rate = Ui.Combat.Weapon.FireRate.Base;
+                    Ui.Combat.Weapon.FireRate.Base = 0;
+                    Ui.Enemies.ApplyGuardPiercingDamage(boss, 340, State.Time, Ui.Combat);
+                    yield return WaitFor(() => Ui.Enemies.LivingCount() == 4 &&
+                        !((BossBehaviour)owner.Behaviour).IsInBeat, "Duneclaw's three adds");
+                    Ui.Combat.Health.ApplyPulse(40, State.Time);
+                    yield return ReviewTransition(ArenaObjective.Boss, boss);
+                    Assert.AreEqual(State.PlayerMaxHp * .15f, State.ArenaBossRecovery, .001f);
+                    Ui.Combat.Weapon.FireRate.Base = rate;
                 }
                 if (clock)
                 {
@@ -314,6 +327,7 @@ public sealed partial class ArenaOpeningTests
         yield return WaitFor(() => Pause.Holder == PauseReason.Menu && !_game.Writing, "reopen objective");
         MixedBoundary(wave);
         CheckMarkers();
+        NoFeedback();
     }
 
     private IEnumerator InterruptObjectives(int wave)
@@ -647,6 +661,160 @@ public sealed partial class ArenaOpeningTests
     [UnityTest, Timeout(600000)]
     public IEnumerator ObjectiveEdges() => MixedDraw("edges");
 
+    private MeshRenderer[] Poses() => Ui.InScene<StageReadout>().gameObject.scene.GetRootGameObjects()
+        .SelectMany(root => root.GetComponentsInChildren<MeshRenderer>(true))
+        .Where(r => r.name == "Arena survivor" && r.enabled).ToArray();
+
+    private void NoFeedback()
+    {
+        Assert.IsEmpty(Poses());
+        var hud = Ui.InScene<StageReadout>().GetComponentInParent<SafeAreaFitter>();
+        Assert.IsFalse(hud.GetComponentsInChildren<RectTransform>().Any(r => r.name == "Objective complete"));
+    }
+
+    private void FinalSnapshot(float seconds)
+    {
+        _game.Scope.Resolve<IntentBuffer>().Clear();
+        var final = new WorldSnapshot(64) { Dt = seconds, PlayerPosition = State.PlayerPosition };
+        SenseLiveEnemies(final);
+        _game.Run.Tick(final);
+        Assert.IsTrue(_game.Run.OpeningRecorder.NeedsCapture);
+        _game.Ticker.GetType().GetMethod("SubmitBoundary",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+            .Invoke(_game.Ticker, null);
+    }
+
+    private IEnumerator ReviewTransition(ArenaObjective objective, int victim = 0)
+    {
+        NoFeedback();
+        float delta = Time.captureDeltaTime;
+        float volume = AudioListener.volume;
+        AudioListener.volume = 0;
+        Time.captureDeltaTime = .05f;
+        string tag = "complete-" + objective;
+        string message = objective == ArenaObjective.Hunt ? "HUNT COMPLETE" :
+            objective == ArenaObjective.Survival ? "SURVIVAL COMPLETE" : null;
+        var hub = _game.Scope.Resolve<DomainEventHub>();
+        var before = State.ArenaTotals;
+        int samples = 0, clears = 0, deaths = 0;
+        using var sample = hub.Subscribe<ArenaSurvivorLeaving>(e =>
+        {
+            Assert.AreNotEqual(victim, e.Id);
+            Assert.IsTrue(Views.TryGet(e.Id, out var view) && view.IsBound);
+            samples++;
+        });
+        using var cleared = hub.Subscribe<ArenaWaveCleared>(e =>
+        {
+            Assert.AreEqual(objective, e.Objective);
+            Assert.AreEqual(before.Reached, e.Wave);
+            clears++;
+        });
+        using var died = hub.Subscribe<EnemyDied>(_ => deaths++);
+        try
+        {
+            if (victim != 0)
+            {
+                Assert.IsTrue(Views.TryGet(victim, out var killed));
+                PierceLive(victim);
+                Assert.IsTrue(Ui.Read<EnemyHitFeedback, bool>(killed.Feedback, "_dissolving"));
+            }
+            int living = Ui.Enemies.LivingCount();
+            Assert.Positive(living);
+            var actor = FirstBody();
+            var spec = actor.Spec.Id;
+            int id = actor.Id;
+            Assert.IsTrue(Views.TryGet(id, out var rental));
+            var collider = rental.Body;
+            FinalSnapshot(victim == 0 ? .25f : .05f);
+            Pause.Pause(PauseReason.Menu);
+            Assert.AreEqual(ArenaRunPhase.Rest, State.ArenaPhase);
+            Assert.AreEqual((living, 1, victim == 0 ? 0 : 1), (samples, clears, deaths));
+            Assert.AreEqual(before.Kills + deaths, State.ArenaTotals.Kills);
+            Assert.AreEqual((0, 0, 0, 0), (Views.Count, Ui.Enemies.Registry.AliveCount,
+                State.ArenaWarnings, State.InFlightProjectiles));
+            Assert.Zero(_game.Scope.Resolve<TelegraphRings>().Count);
+            Assert.AreEqual((-1, -1), (Ui.Combat.Targeter.CurrentTargetId, Ui.Combat.Targeter.FocusedTargetId));
+            Assert.IsFalse(Views.TryGetId(collider, out _) || Views.TryGet(id, out _) || rental.IsBound);
+            Assert.IsFalse(rental.gameObject.activeSelf);
+            Assert.AreEqual(objective == ArenaObjective.Boss ? 6f : 2.5f, State.ArenaRestRemaining);
+            float start = State.ArenaTotals.Elapsed;
+            float combat = State.ArenaCombatSeconds;
+            var totals = State.ArenaTotals;
+            yield return _game.Acknowledged();
+            yield return null;
+            CheckMarkers();
+            var chip = Ui.InScene<StageReadout>();
+            var banner = Ui.Read<StageReadout, RectTransform>(chip, "_successChip");
+            var poses = Poses();
+            Assert.AreEqual(living, poses.Length);
+            var block = new MaterialPropertyBlock();
+            float Alpha(MeshRenderer r)
+            {
+                r.GetPropertyBlock(block);
+                return block.GetColor("_BaseColor").a;
+            }
+            foreach (var pose in poses)
+            {
+                Assert.IsNull(pose.GetComponent<Collider>());
+                Assert.IsNull(pose.GetComponent<EnemyView>());
+                Assert.Positive(pose.GetComponent<MeshFilter>().sharedMesh.vertexCount);
+                Assert.AreEqual(1, Alpha(pose), .001f);
+            }
+            Assert.AreEqual(message != null, banner.gameObject.activeSelf);
+            ReadFloor(tag, true, false, message);
+            if (objective == ArenaObjective.Hunt)
+            {
+                // Force the very same rental back into service before the pose expires.
+                var positions = poses.Select(p => p.transform.position).ToArray();
+                var next = Ui.Enemies.SpawnSummon(spec, Player.Position.ToNum());
+                Assert.IsTrue(Views.TryGet(next.Id, out var reused));
+                Assert.AreSame(rental, reused);
+                Assert.AreNotEqual(id, next.Id);
+                Assert.IsTrue(reused.Body.enabled);
+                Assert.IsTrue(Ui.Enemies.Despawn(next.Id));
+                CollectionAssert.AreEqual(positions, poses.Select(p => p.transform.position));
+            }
+            foreach (float at in new[] { .15f, .30f, .35f, 1.15f, 1.20f })
+            {
+                Pause.Resume(PauseReason.Menu);
+                yield return WaitFor(() => State.ArenaTotals.Elapsed - start >= at - .001f, "rest " + at);
+                Pause.Pause(PauseReason.Menu);
+                yield return null;
+                float age = State.ArenaTotals.Elapsed - start;
+                Assert.AreEqual(at, age, .001f);
+                Assert.AreEqual(combat, State.ArenaCombatSeconds);
+                Assert.AreEqual(totals.Kills, State.ArenaTotals.Kills);
+                Assert.AreEqual(totals.BaseDue, State.ArenaTotals.BaseDue);
+                Assert.AreEqual(message != null && at < 1.2f, banner.gameObject.activeSelf);
+                int active = Poses().Length;
+                float alpha = active > 0 ? Alpha(poses[0]) : 0;
+                Debug.Log($"G3-04 {objective} living={living} +{age:F4} poses={active} alpha={alpha:F4} " +
+                    $"banner={banner.gameObject.activeSelf} rest={State.ArenaRestRemaining:F3} next={State.ArenaObjective} " +
+                    $"hp={State.PlayerHp} recovery={State.ArenaBossRecovery} xp={_earned} kills={totals.Kills} due={totals.BaseDue}");
+                Assert.AreEqual(at < .35f ? living : 0, active);
+                Assert.AreEqual(Mathf.Max(0, 1 - at / .35f), alpha, .001f);
+                if (at == .15f)
+                {
+                    yield return null;
+                    yield return null;
+                    Assert.AreEqual(age, State.ArenaTotals.Elapsed - start);
+                    Assert.AreEqual(alpha, Alpha(poses[0]));
+                    ReadFloor(tag + "-fade", true, false, message);
+                }
+                if (at == 1.2f)
+                    ReadFloor(tag + "-rest", true, false);
+            }
+            Assert.AreEqual(1, clears);
+            NoFeedback();
+            Pause.Resume(PauseReason.Menu);
+        }
+        finally
+        {
+            Time.captureDeltaTime = delta;
+            AudioListener.volume = volume;
+        }
+    }
+
     private IEnumerator EdgeOpening(int wave)
     {
         foreach (var name in Slots)
@@ -670,6 +838,19 @@ public sealed partial class ArenaOpeningTests
     private IEnumerator ReplayEdges()
     {
         _restored = true;
+        yield return PersistedRest(8);
+        yield return EdgeOpening(8);
+        yield return WaitFor(() => State.ArenaHuntTarget(0) > 0 && State.ArenaReleased >= 4, "Hunt escorts");
+        // Bring the whole group into the phone crop, keeping the real rentals and mark.
+        for (int i = 1; i <= 4; i++)
+        {
+            Assert.IsTrue(Views.TryGet(State.ArenaEnemyId(i), out var view));
+            view.transform.position = Player.Position + new Vector3((i - 2.5f) * 3, 0, 3);
+        }
+        yield return null;
+        yield return ReviewTransition(ArenaObjective.Hunt, State.ArenaHuntTarget(0));
+        yield return SceneManager.LoadSceneAsync(SceneLoader.Menu);
+        yield return WaitFor(MenuReady, "leave Hunt rest");
         yield return EdgeOpening(8);
         Fill(ArenaRules.Capacity(8));
         float first = State.Time;
@@ -722,7 +903,9 @@ public sealed partial class ArenaOpeningTests
         Fill(Ui.Enemies.Registry.Capacity);
         Assert.AreEqual(Ui.Enemies.Registry.Capacity, Ui.Enemies.Registry.AliveCount);
         yield return ReopenObjective(9, "full-midway");
+        Ui.Combat.Weapon.FireRate.Base = 0;
         yield return Arrival(9, false);
+        yield return DelayUntilLastStep();
         yield return SettleEdge(false);
         yield return EdgeOpening(9);
         yield return SettleEdge(true);
@@ -755,21 +938,11 @@ public sealed partial class ArenaOpeningTests
         FrameMixed("reserved");
         // Overshoot on purpose. The ordinary ticker clamps its delta below the
         // remaining warning time, so supply just the final snapshot directly.
-        _game.Scope.Resolve<IntentBuffer>().Clear();
-        var final = new WorldSnapshot(64) { Dt = .25f, PlayerPosition = State.PlayerPosition };
-        SenseLiveEnemies(final);
-        _game.Run.Tick(final);
+        yield return ReviewTransition(ArenaObjective.Survival);
         Assert.AreEqual(ArenaRunPhase.Rest, State.ArenaPhase);
         Assert.Zero(State.ArenaWarnings);
         Assert.Zero(Ui.Enemies.LivingCount());
         Assert.AreEqual(releases, _materialized);
-        // Complete the ticker's submission half after supplying our own delta.
-        Assert.IsTrue(_game.Run.OpeningRecorder.NeedsCapture);
-        _game.Ticker.GetType().GetMethod("SubmitBoundary",
-            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
-            .Invoke(_game.Ticker, null);
-        yield return null;
-        yield return _game.Acknowledged();
         Assert.AreEqual(9, Saved.Totals.Cleared);
         Assert.AreEqual(1473, _earned);
         FrameMixed("cancelled");
@@ -842,6 +1015,11 @@ public sealed partial class ArenaOpeningTests
     private IEnumerator SettleEdge(bool finish)
     {
         var before = Saved.Totals;
+        var hub = _game.Scope.Resolve<DomainEventHub>();
+        int clears = 0, samples = 0, retired = 0;
+        hub.Subscribe<ArenaWaveCleared>(_ => clears++);
+        hub.Subscribe<ArenaSurvivorLeaving>(_ => samples++);
+        hub.Subscribe<ArenaWorldRetired>(_ => retired++);
         if (finish)
         {
             Assert.IsFalse(_game.Ticker.FinishPractice(true));
@@ -849,17 +1027,39 @@ public sealed partial class ArenaOpeningTests
             Assert.IsFalse(_game.Ticker.FinishPractice(false));
             Assert.IsTrue(_game.Ticker.FinishPractice(true));
         }
+        else if (State.ArenaObjective == ArenaObjective.Survival)
+        {
+            // Let the real ticker handle both terminal input shutdown and the save.
+            while (State.ArenaSurvivalRemaining > .05001f)
+                yield return null;
+            float left = State.ArenaSurvivalRemaining;
+            Assert.That(left, Is.InRange(.001f, .05f));
+            Assert.IsTrue(Ui.Combat.Health.ApplyPulse(State.PlayerMaxHp * 2, State.Time).Killed);
+            float combat = State.ArenaCombatSeconds;
+            yield return null;
+            float step = State.ArenaCombatSeconds - combat;
+            Assert.GreaterOrEqual(step + .00001f, left);
+            Assert.Zero(_earned);
+            Debug.Log($"G3-04 lethal expiry left={left:F4} dt={step:F4} xp={_earned}");
+        }
         else
+        {
+            PierceLive(State.ArenaHuntTarget(0));
             Ui.Combat.ApplyDamage(State.PlayerMaxHp * 2, State.Time);
+        }
         yield return WaitFor(() => !_game.Run.IsRunning, "objective terminal");
         yield return _game.Acknowledged();
+        Assert.AreEqual((0, 0, 1), (clears, samples, retired));
+        NoFeedback();
         Assert.AreEqual(finish ? ArenaOutcome.Finish : ArenaOutcome.Death, State.ArenaOutcome);
         Assert.IsTrue(Markers.All(m => m.EnemyId == 0 && !m.gameObject.activeSelf));
         Assert.AreEqual(before.Cleared, State.ArenaTotals.Cleared);
         Assert.AreEqual(before.BaseDue, State.ArenaTotals.BaseDue);
         Assert.AreEqual(500 + before.BaseDue, _game.Settle());
         Debug.Log($"AR23 terminal={State.ArenaOutcome} wave={before.Reached} due={before.BaseDue}");
+        var banner = Ui.InScene<StageReadout>();
         yield return _game.Home(true);
+        Assert.IsTrue(banner == null);
     }
 
     private IEnumerator PersistedRest(int wave)
@@ -873,6 +1073,7 @@ public sealed partial class ArenaOpeningTests
             _game.Scope.Resolve<DomainEventHub>().Subscribe<ArenaRestStarted>(_ => Pause.Pause(PauseReason.Menu));
         });
         CheckFiles(-wave);
+        NoFeedback();
         var rest = Saved;
         Assert.AreEqual(rest.Totals, State.ArenaTotals);
         Assert.AreEqual(rest.Plan.Arrivals, State.FreezeArenaPlan().Arrivals);

@@ -22,6 +22,14 @@ public readonly struct ArenaWaveStarted
     public ArenaWaveStarted(int wave, int bodies, int cost) => (Wave, Bodies, Cost) = (wave, bodies, cost);
 }
 
+/// <summary>Last chance to sample a living body on entry to recovery, before its rental ends.</summary>
+public readonly struct ArenaSurvivorLeaving
+{
+    public readonly int Id;
+    public ArenaSurvivorLeaving(int id) => Id = id;
+}
+
+/// <summary>Combat cleanup on both recovery and exit. Only ArenaWaveCleared confirms success.</summary>
 public readonly struct ArenaWorldRetired
 {
     public readonly int Wave;
@@ -50,7 +58,8 @@ public readonly struct ArenaRestStarted
 public readonly struct ArenaWaveCleared
 {
     public readonly int Wave;
-    public ArenaWaveCleared(int wave) => Wave = wave;
+    public readonly Save.ArenaObjective Objective;
+    public ArenaWaveCleared(int wave, Save.ArenaObjective objective) => (Wave, Objective) = (wave, objective);
 }
 
 /// <summary>Progress belongs to simulation. A negative value withdraws this exact reservation.</summary>

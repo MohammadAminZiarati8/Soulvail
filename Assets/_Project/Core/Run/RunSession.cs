@@ -338,6 +338,9 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
 
     public ArenaRecorder OpeningRecorder => State?.ArenaRecorder;
 
+    /// <summary>Full precision for short presentation intervals spanning recovery and rest.</summary>
+    public double ArenaElapsedSeconds => State?.Arena?.ElapsedSeconds ?? 0;
+
     /// <inheritdoc />
     public RunState State { get; private set; }
 
@@ -1877,7 +1880,13 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         if (State.Arena is ArenaFlow arena)
         {
             if (arena.BeginRecovery())
+            {
+                // The registry also holds corpses. Leave those on the EnemyDied path.
+                foreach (var actor in State.Enemies.Registry.Alive)
+                    if (actor.IsAlive)
+                        _events.Publish(new ArenaSurvivorLeaving(actor.Id));
                 RetireArenaWorld();
+            }
             arena.Direct(snapshot, State.Pets);
             if (arena.Stopped)
                 return;

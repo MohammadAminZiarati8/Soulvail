@@ -87,6 +87,10 @@ public sealed class EnemyViews : IDisposable
 
     private readonly IDisposable _spawnedSubscription;
     private readonly IDisposable _despawnedSubscription;
+    private readonly IDisposable _leavingSubscription;
+    private readonly IDisposable _endedSubscription;
+    private readonly ArenaAlpha.Survivors _survivors;
+    private readonly RunSession _session;
     private readonly DomainEventHub _hub;
     private readonly int _coverMask = LayerMask.GetMask(ArenaView.CoverLayerName);
     private readonly BuriedKingLeapStats _kingLeap = new();
@@ -153,6 +157,7 @@ public sealed class EnemyViews : IDisposable
     /// </param>
     /// <param name="atlas">Optional shared Arena sprites.</param>
     /// <param name="arenaCatalog">Arena runs size each prefab from the admitted roster and boss pair.</param>
+    /// <param name="session">Arena simulation clock, including recovery and rest.</param>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="resolver"/>, <paramref name="prefab"/>, <paramref name="hub"/> or
     /// <paramref name="looks"/> is null. <paramref name="parent"/> may be null; the others are the
@@ -166,7 +171,7 @@ public sealed class EnemyViews : IDisposable
         DomainEventHub hub,
         EnemyLookBook looks,
         int prewarm = 0,
-        ContentCatalog arenaCatalog = null, ArenaHudAtlas atlas = null)
+        ContentCatalog arenaCatalog = null, ArenaHudAtlas atlas = null, RunSession session = null)
     {
         if (hub is null)
         {
@@ -187,6 +192,19 @@ public sealed class EnemyViews : IDisposable
             _bars.transform.SetParent(parent, false);
         }
         var demand = arenaCatalog == null ? null : ArenaDemand(arenaCatalog, looks, prefab);
+        if (demand != null && session != null)
+        {
+            _session = session;
+            _survivors = new ArenaAlpha.Survivors(parent);
+            foreach (var body in demand.Keys)
+                _survivors.Prepare(body);
+            _leavingSubscription = hub.Subscribe<ArenaSurvivorLeaving>(e =>
+            {
+                if (TryGet(e.Id, out var view) && view)
+                    _survivors.Capture(view, session.ArenaElapsedSeconds);
+            });
+            _endedSubscription = hub.Subscribe<RunEnded>(_ => _survivors.Clear());
+        }
         ViewPool<EnemyView> Pool(EnemyView body)
         {
             if (demand == null)
@@ -453,6 +471,9 @@ public sealed class EnemyViews : IDisposable
 
         _spawnedSubscription.Dispose();
         _despawnedSubscription.Dispose();
+        _leavingSubscription?.Dispose();
+        _endedSubscription?.Dispose();
+        _survivors?.Dispose();
 
         foreach (Rental rental in _byId.Values)
         {
@@ -478,6 +499,7 @@ public sealed class EnemyViews : IDisposable
     // A shared world canvas uses sibling order instead of sorting one canvas per actor.
     internal void SortBars(Vector3 eye)
     {
+        _survivors?.Draw(_session.ArenaElapsedSeconds);
         if (!_bars)
             return;
         int count = 0;

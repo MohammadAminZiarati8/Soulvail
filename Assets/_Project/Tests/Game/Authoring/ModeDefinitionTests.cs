@@ -324,6 +324,9 @@ public sealed class ModeDefinitionTests
                 expected = expected.Replace("  _arenaBossEveryNWaves: 0\n",
                     "  _arenaBossEveryNWaves: 0\n  _arenaSoloBosses: []\n  _arenaSlabs: 0\n");
 
+            if (!before.Contains("  _arenaBalance:"))
+                expected = expected.Replace("  _arenaSlabs: 0\n", "  _arenaSlabs: 0\n  _arenaBalance: []\n");
+
             Assert.That(after, Is.EqualTo(expected),
                 "Reserialising Descent.asset dropped or changed an authored key, or added a field " +
                 "other than the default boss stage and disabled Arena. Compare the two and fix the binding.");

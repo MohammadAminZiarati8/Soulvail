@@ -18,10 +18,548 @@ MonoBehaviour:
   _isEndless: 1
   _isCampaign: 0
   _arenaBossEveryNWaves: 5
-  _arenaSoloBosses:
-  - boss.croaker
-  - boss.duneclaw
-  _arenaSlabs: 1
+  _arenaSoloBosses: []
+  _arenaSlabs: 0
+  _arenaBalance:
+  - _slabs: 1
+    _regular:
+      _rows:
+      - _start: 1
+        _hp: 0
+        _damage: 0
+        _moveOrCut: 0
+      - _start: 6
+        _hp: 15
+        _damage: 5
+        _moveOrCut: 0
+      - _start: 11
+        _hp: 30
+        _damage: 10
+        _moveOrCut: 3
+      - _start: 16
+        _hp: 45
+        _damage: 15
+        _moveOrCut: 5
+      - _start: 21
+        _hp: 60
+        _damage: 20
+        _moveOrCut: 8
+      - _start: 26
+        _hp: 75
+        _damage: 25
+        _moveOrCut: 10
+      _interval: 5
+      _increment:
+        _hp: 5
+        _damage: 1
+        _moveOrCut: 1
+      _ceiling:
+        _hp: 100
+        _damage: 30
+        _moveOrCut: 15
+    _boss:
+      _rows:
+      - _start: 5
+        _hp: 0
+        _damage: 0
+        _moveOrCut: 0
+      - _start: 10
+        _hp: 25
+        _damage: 5
+        _moveOrCut: 5
+      - _start: 15
+        _hp: 50
+        _damage: 10
+        _moveOrCut: 10
+      - _start: 20
+        _hp: 75
+        _damage: 15
+        _moveOrCut: 15
+      - _start: 25
+        _hp: 100
+        _damage: 20
+        _moveOrCut: 20
+      - _start: 30
+        _hp: 125
+        _damage: 25
+        _moveOrCut: 25
+      _interval: 5
+      _increment:
+        _hp: 10
+        _damage: 1
+        _moveOrCut: 1
+      _ceiling:
+        _hp: 175
+        _damage: 30
+        _moveOrCut: 30
+    _eliteFactor: 1.2
+    _eliteCeiling: 2.4
+    _combinedMovePercent: 30
+    _bands:
+    - _start: 1
+      _chancePercent: 0
+      _limit: 0
+    - _start: 11
+      _chancePercent: 10
+      _limit: 1
+    - _start: 16
+      _chancePercent: 15
+      _limit: 2
+    - _start: 21
+      _chancePercent: 20
+      _limit: 2
+    - _start: 26
+      _chancePercent: 25
+      _limit: 3
+    _limits:
+      _simultaneousLimit: 3
+      _sustainLimit: 1
+      _offensiveLimit: 1
+      _excludeRegenerationWithHealer: 1
+      _excludeOffenseOnHazard: 1
+      _excludeBlastOnHazard: 1
+      _separateBlastFromOffense: 1
+      _excludeBlastWithDisplacement: 1
+      _excludeMarked: 1
+    _modifiers:
+    - _id: modifier.armored
+      _gate:
+        _enabled: 0
+        _firstWave: 11
+        _weight: 3
+      _limit: 1
+      _eligible:
+      - _enemy: enemy.frog
+        _weightPercent: 100
+      - _enemy: enemy.scorpion
+        _weightPercent: 100
+      - _enemy: enemy.bullfrog
+        _weightPercent: 100
+    - _id: modifier.haste
+      _gate:
+        _enabled: 0
+        _firstWave: 11
+        _weight: 3
+      _limit: 1
+      _eligible:
+      - _enemy: enemy.frog
+        _weightPercent: 100
+      - _enemy: enemy.scorpion
+        _weightPercent: 100
+      - _enemy: enemy.pitcher
+        _weightPercent: 100
+      - _enemy: enemy.jackal
+        _weightPercent: 100
+    - _id: modifier.shielded
+      _gate:
+        _enabled: 0
+        _firstWave: 11
+        _weight: 2
+      _limit: 1
+      _eligible:
+      - _enemy: enemy.frog
+        _weightPercent: 100
+      - _enemy: enemy.scorpion
+        _weightPercent: 100
+      - _enemy: enemy.pitcher
+        _weightPercent: 100
+    - _id: modifier.regeneration
+      _gate:
+        _enabled: 0
+        _firstWave: 16
+        _weight: 2
+      _limit: 1
+      _eligible:
+      - _enemy: enemy.bullfrog
+        _weightPercent: 100
+      - _enemy: enemy.scorpion
+        _weightPercent: 50
+    - _id: modifier.berserker
+      _gate:
+        _enabled: 0
+        _firstWave: 16
+        _weight: 2
+      _limit: 1
+      _eligible:
+      - _enemy: enemy.frog
+        _weightPercent: 100
+      - _enemy: enemy.scorpion
+        _weightPercent: 100
+      - _enemy: enemy.bullfrog
+        _weightPercent: 100
+    - _id: modifier.commander
+      _gate:
+        _enabled: 0
+        _firstWave: 21
+        _weight: 1
+      _limit: 1
+      _eligible:
+      - _enemy: enemy.frog
+        _weightPercent: 100
+      - _enemy: enemy.bullfrog
+        _weightPercent: 100
+    - _id: modifier.enraged
+      _gate:
+        _enabled: 0
+        _firstWave: 21
+        _weight: 1
+      _limit: 1
+      _eligible:
+      - _enemy: enemy.frog
+        _weightPercent: 100
+      - _enemy: enemy.scorpion
+        _weightPercent: 100
+    - _id: modifier.explosive
+      _gate:
+        _enabled: 0
+        _firstWave: 16
+        _weight: 2
+      _limit: 2
+      _eligible:
+      - _enemy: enemy.frog
+        _weightPercent: 100
+      - _enemy: enemy.scorpion
+        _weightPercent: 100
+    _effects:
+      _armorReduction: 25
+      _armorBreakHp: 50
+      _hasteMove: 15
+      _shieldHp: 40
+      _regenDelaySeconds: 2
+      _regenHpPerSecond: 5
+      _regenLifetimeHp: 40
+      _berserkerTriggerHp: 30
+      _berserkerDamage: 30
+      _berserkerMove: 20
+      _protectionSeconds: 3
+      _lethalFloorHp: 1
+      _commanderRadiusMetres: 6
+      _commanderDamage: 25
+      _commanderMove: 15
+      _enragedRadiusMetres: 8
+      _damagePerStack: 10
+      _movePerStack: 5
+      _stackLimit: 5
+      _stackSeconds: 8
+      _blastWarningSeconds: 1.5
+      _blastRadiusMetres: 2.5
+      _blastBaseDamage: 150
+      _blastReactionSeconds: 0.4
+      _blastWalkMetresPerSecond: 3
+    _solos:
+    - _id: boss.croaker
+      _gate:
+        _enabled: 1
+        _firstWave: 5
+        _weight: 1
+      _repeatAttacks:
+      - attack.croaker.slam
+      - attack.croaker.lash
+      _override:
+        _replaceRows: 0
+        _rows: []
+        _replaceInterval: 0
+        _interval: 5
+        _replaceIncrement: 0
+        _increment:
+          _hp: 10
+          _damage: 1
+          _moveOrCut: 1
+        _replaceHp: 0
+        _hp: 175
+        _replaceDamage: 0
+        _damage: 30
+        _replaceCut: 0
+        _cut: 30
+    - _id: boss.duneclaw
+      _gate:
+        _enabled: 1
+        _firstWave: 5
+        _weight: 1
+      _repeatAttacks: []
+      _override:
+        _replaceRows: 0
+        _rows: []
+        _replaceInterval: 0
+        _interval: 5
+        _replaceIncrement: 0
+        _increment:
+          _hp: 10
+          _damage: 1
+          _moveOrCut: 1
+        _replaceHp: 0
+        _hp: 175
+        _replaceDamage: 0
+        _damage: 30
+        _replaceCut: 0
+        _cut: 30
+    - _id: boss.mother_pitcher
+      _gate:
+        _enabled: 0
+        _firstWave: 5
+        _weight: 1
+      _repeatAttacks:
+      - attack.mother_pitcher.idle
+      _override:
+        _replaceRows: 0
+        _rows: []
+        _replaceInterval: 0
+        _interval: 5
+        _replaceIncrement: 0
+        _increment:
+          _hp: 10
+          _damage: 1
+          _moveOrCut: 1
+        _replaceHp: 0
+        _hp: 175
+        _replaceDamage: 0
+        _damage: 30
+        _replaceCut: 0
+        _cut: 30
+    - _id: boss.shardback
+      _gate:
+        _enabled: 0
+        _firstWave: 5
+        _weight: 1
+      _repeatAttacks: []
+      _override:
+        _replaceRows: 0
+        _rows: []
+        _replaceInterval: 0
+        _interval: 5
+        _replaceIncrement: 0
+        _increment:
+          _hp: 10
+          _damage: 1
+          _moveOrCut: 1
+        _replaceHp: 0
+        _hp: 175
+        _replaceDamage: 0
+        _damage: 30
+        _replaceCut: 0
+        _cut: 30
+    - _id: boss.mossguard_warlord
+      _gate:
+        _enabled: 0
+        _firstWave: 10
+        _weight: 1
+      _repeatAttacks:
+      - attack.mossguard_warlord.charge
+      - attack.mossguard_warlord.lob
+      _override:
+        _replaceRows: 0
+        _rows: []
+        _replaceInterval: 0
+        _interval: 5
+        _replaceIncrement: 0
+        _increment:
+          _hp: 10
+          _damage: 1
+          _moveOrCut: 1
+        _replaceHp: 0
+        _hp: 175
+        _replaceDamage: 0
+        _damage: 30
+        _replaceCut: 0
+        _cut: 30
+    - _id: boss.hierophant
+      _gate:
+        _enabled: 0
+        _firstWave: 10
+        _weight: 1
+      _repeatAttacks: []
+      _override:
+        _replaceRows: 0
+        _rows: []
+        _replaceInterval: 0
+        _interval: 5
+        _replaceIncrement: 0
+        _increment:
+          _hp: 10
+          _damage: 1
+          _moveOrCut: 1
+        _replaceHp: 0
+        _hp: 175
+        _replaceDamage: 0
+        _damage: 30
+        _replaceCut: 0
+        _cut: 30
+    - _id: boss.thornheart
+      _gate:
+        _enabled: 0
+        _firstWave: 15
+        _weight: 1
+      _repeatAttacks:
+      - attack.thornheart.idle
+      _override:
+        _replaceRows: 0
+        _rows: []
+        _replaceInterval: 0
+        _interval: 5
+        _replaceIncrement: 0
+        _increment:
+          _hp: 10
+          _damage: 1
+          _moveOrCut: 1
+        _replaceHp: 0
+        _hp: 175
+        _replaceDamage: 0
+        _damage: 30
+        _replaceCut: 0
+        _cut: 30
+    - _id: boss.sundial_colossus
+      _gate:
+        _enabled: 0
+        _firstWave: 15
+        _weight: 1
+      _repeatAttacks:
+      - attack.sundial_colossus.ray
+      _override:
+        _replaceRows: 0
+        _rows: []
+        _replaceInterval: 0
+        _interval: 5
+        _replaceIncrement: 0
+        _increment:
+          _hp: 10
+          _damage: 1
+          _moveOrCut: 1
+        _replaceHp: 0
+        _hp: 175
+        _replaceDamage: 0
+        _damage: 30
+        _replaceCut: 0
+        _cut: 30
+    - _id: boss.gravemaw
+      _gate:
+        _enabled: 0
+        _firstWave: 20
+        _weight: 1
+      _repeatAttacks: []
+      _override:
+        _replaceRows: 0
+        _rows: []
+        _replaceInterval: 0
+        _interval: 5
+        _replaceIncrement: 0
+        _increment:
+          _hp: 10
+          _damage: 1
+          _moveOrCut: 1
+        _replaceHp: 0
+        _hp: 175
+        _replaceDamage: 0
+        _damage: 30
+        _replaceCut: 0
+        _cut: 30
+    - _id: boss.carrion_matriarch
+      _gate:
+        _enabled: 0
+        _firstWave: 20
+        _weight: 1
+      _repeatAttacks: []
+      _override:
+        _replaceRows: 0
+        _rows: []
+        _replaceInterval: 0
+        _interval: 5
+        _replaceIncrement: 0
+        _increment:
+          _hp: 10
+          _damage: 1
+          _moveOrCut: 1
+        _replaceHp: 0
+        _hp: 175
+        _replaceDamage: 0
+        _damage: 30
+        _replaceCut: 0
+        _cut: 30
+    _pairs:
+    - _first: boss.croaker
+      _second: boss.duneclaw
+      _gate:
+        _enabled: 1
+        _firstWave: 20
+        _weight: 1
+    - _first: boss.croaker
+      _second: boss.shardback
+      _gate:
+        _enabled: 0
+        _firstWave: 20
+        _weight: 1
+    - _first: boss.croaker
+      _second: boss.mossguard_warlord
+      _gate:
+        _enabled: 0
+        _firstWave: 20
+        _weight: 1
+    - _first: boss.duneclaw
+      _second: boss.sundial_colossus
+      _gate:
+        _enabled: 0
+        _firstWave: 20
+        _weight: 1
+    - _first: boss.shardback
+      _second: boss.hierophant
+      _gate:
+        _enabled: 0
+        _firstWave: 20
+        _weight: 1
+    - _first: boss.croaker
+      _second: boss.mother_pitcher
+      _gate:
+        _enabled: 0
+        _firstWave: 20
+        _weight: 1
+    - _first: boss.duneclaw
+      _second: boss.mossguard_warlord
+      _gate:
+        _enabled: 0
+        _firstWave: 20
+        _weight: 1
+    - _first: boss.duneclaw
+      _second: boss.hierophant
+      _gate:
+        _enabled: 0
+        _firstWave: 20
+        _weight: 1
+    - _first: boss.shardback
+      _second: boss.carrion_matriarch
+      _gate:
+        _enabled: 0
+        _firstWave: 20
+        _weight: 1
+    - _first: boss.sundial_colossus
+      _second: boss.carrion_matriarch
+      _gate:
+        _enabled: 0
+        _firstWave: 20
+        _weight: 1
+    - _first: boss.croaker
+      _second: boss.thornheart
+      _gate:
+        _enabled: 0
+        _firstWave: 20
+        _weight: 1
+    - _first: boss.sundial_colossus
+      _second: boss.gravemaw
+      _gate:
+        _enabled: 0
+        _firstWave: 20
+        _weight: 1
+    _pairChancePercent: 40
+    _pairedHpPercent: 70
+    _timing:
+      _regularWarningSeconds: 1
+      _bossWarningSeconds: 1.4
+      _regularRestSeconds: 2.5
+      _bossRestSeconds: 6
+      _gatherSeconds: 1.25
+      _ringRadiusMetres: 6
+      _handoffSeconds: 1.25
+      _reactionSeconds: 0.3
+      _walkMetresPerSecond: 3.1
+    _bossHealPercent: 15
   _finalStage: 1
   _scaling:
     _budgetBase: 40

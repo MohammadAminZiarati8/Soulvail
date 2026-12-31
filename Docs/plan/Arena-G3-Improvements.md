@@ -1,6 +1,6 @@
 # Arena G3 playtest improvements
 
-**31 December 2026 · plan committed at `c10d4a5e` on main · 5/72 complete · next G3-06, awaiting explicit instruction.** This checklist belongs to the [AR38–40 follow-up](Arena-Implementation.md#phase-10--balance). AR38–40 engineering acceptance stays open, G3 belongs to the owner and AR41–42 has not started.
+**31 December 2026 · plan committed at `c10d4a5e` on main · 6/72 complete · next G3-07, awaiting explicit instruction.** This checklist belongs to the [AR38–40 follow-up](Arena-Implementation.md#phase-10--balance). AR38–40 engineering acceptance stays open, G3 belongs to the owner and AR41–42 has not started.
 
 The [six decisions](Arena-G3-Decisions.md) govern changed mechanics and initial values. The [Arena plan](Arena-Implementation.md) governs unchanged behaviour. [Design notes](Arena-Design.md) explain the intended play experience. The [AR38–40 measurements](Arena-AR38-40-Verification.md) are the comparison baseline. Earlier tables, including G2, describe earlier builds wherever they differ. **Approved** means approved for initial testing. **Trial** means an engineering choice that can be tuned with evidence.
 
@@ -13,7 +13,7 @@ Follow numeric order on main, one requested task per session. The numbers after 
 | Phase | Checklist | Done | Milestone |
 |---|---|---:|---|
 | A · [Timing and wave feedback](#phase-a) | 01–04 | 4/4 | Paired jump and objective transitions are legible |
-| B · [Settings, replay and regular growth](#phase-b) | 05–11 | 1/7 | Legacy openings preserved, first pressure comparison |
+| B · [Settings, replay and regular growth](#phase-b) | 05–11 | 2/7 | Legacy openings preserved, first pressure comparison |
 | C · [Modifier system and content](#phase-c) | 12–24 | 0/13 | Eight effects individually checked, measured together |
 | D · [Boss systems](#phase-d) | 25–34 | 0/10 | Scaled reference solos, deterministic rotations, safe layouts |
 | E · [Solo admissions](#phase-e) | 35–43 | 0/9 | Eight individual decisions, ten intended solos, comparison before pairs |
@@ -21,7 +21,7 @@ Follow numeric order on main, one requested task per session. The numbers after 
 | G · [Individual pair decisions](#phase-g) | 55–66 | 0/12 | Reference rechecked, 11 candidates individually admitted or held |
 | H · [Integrated review](#phase-h) | 67–72 | 0/6 | Current technical evidence and owner playtest brief |
 
-**Counters to maintain** · 0/8 modifiers verified · 2 previously enabled solos, 0/8 additions verified · 1 previously enabled pair, 0/12 G3 dispositions · 0/144 potential positioning cases · 0/7 paths reviewed together. Record pass, reproducible rejection, or blocked separately. Next eligible ID is **G3-06**. Active configuration is the G2/AR38–40 candidate with [corrected paired Croaker timing](Arena-G3/01/Verification.md), [wave objectives and Hunt markers](Arena-G3/03/Verification.md) and [objective success and survivor fades](Arena-G3/04/Verification.md). [Open risks](#coverage-and-holds) retain their existing gates. Maintain these fields and evidence links here. Reopen affected rows if later changes invalidate their evidence.
+**Counters to maintain** · 0/8 modifiers verified · 2 previously enabled solos, 0/8 additions verified · 1 previously enabled pair, 0/12 G3 dispositions · 0/144 potential positioning cases · 0/7 paths reviewed together. Record pass, reproducible rejection, or blocked separately. Next eligible ID is **G3-07**. Active configuration is the G2/AR38–40 candidate with [corrected paired Croaker timing](Arena-G3/01/Verification.md), [wave objectives and Hunt markers](Arena-G3/03/Verification.md) and [objective success and survivor fades](Arena-G3/04/Verification.md). [Open risks](#coverage-and-holds) retain their existing gates. Maintain these fields and evidence links here. Reopen affected rows if later changes invalidate their evidence.
 
 ## Session contract
 
@@ -176,13 +176,15 @@ Trial limits use the whole plan as a conservative simultaneous bound. One direct
 
   **Pass · 31 December 2026** · [Filters, correction, boundaries and compatibility](Arena-G3/05/Verification.md) on `042e6b9d` plus G3-05, Unity 6000.3.23f1. Final EditMode 166/166/0/0. Regular W31 80/26/11 and boss W35 135/26/26 reached their plateaus at W51 and W55 through `int.MaxValue`. No runtime or admission changes. Save hashes matched. No selected checks outstanding. Next G3-06.
 
-- [ ] **G3-06 · Author Arena Balance Settings** — Needs 05.
+- [x] **G3-06 · Author Arena Balance Settings** — Needs 05.
 
   Wire the inline block in `Game/Authoring/ModeDefinition` to `Core/Content/ModeSpec` and `Data/Modes/Arena.asset`. Migrate the current `_arenaSoloBosses`/`_arenaSlabs` inputs to a single source with legacy read fallback. Show fields, units and errors from 05. Separate enabled flags from code-verified capabilities. No shared enemy assets.
 
   **Pass** Editing a row, cap, boss override, pair chance/HP, each family of modifier values and individual gates/weights survives asset reload without code. Invalid content cannot unlock an unverified entry. Campaign builds without Arena settings. Preserve initial values on the checked-in asset.
 
   **Check** E round-trip a disposable `ModeDefinition` through catalog construction and one Campaign control. V inspect expanded Inspector, reorder, delete, undo and invalid inputs after reimport. The serialization boundary is the new risk.
+
+  **Pass · 31 December 2026** · [Filters, catalog round-trips and Inspector captures](Arena-G3/06/Verification.md) on `076b7ba2` plus G3-06, Unity 6000.3.23f1. Final EditMode 213/213/0/0 and separate Inspector review 1/1/0/0. Both tables, overrides, controls, Undo, invalid reimport and legacy/Campaign construction passed. Initial settings and save hashes preserved. No new admissions or runtime changes. No selected checks outstanding. Next G3-07.
 
 - [ ] **G3-07 · Capture the immutable wave contract** — Needs 05–06.
 

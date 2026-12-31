@@ -38,7 +38,7 @@ namespace Soulvail.Game.Authoring
     /// </para>
     /// </remarks>
     [CreateAssetMenu(menuName = "Soulvail/Content/Mode", fileName = "Mode")]
-    public sealed class ModeDefinition : ScriptableObject
+    public sealed partial class ModeDefinition : ScriptableObject
     {
         [SerializeField] private string _id = "mode.new";
         [SerializeField] private string _nameKey = "mode.new.name";
@@ -55,8 +55,11 @@ namespace Soulvail.Game.Authoring
 
         [Tooltip("0 keeps stage progression. Set to 5 for Arena with a boss every fifth wave.")]
         [SerializeField, Min(0)] private int _arenaBossEveryNWaves;
-        [SerializeField] private string[] _arenaSoloBosses = Array.Empty<string>();
-        [SerializeField] private bool _arenaSlabs;
+        // Read old assets only. Unity serializes null inline classes as default instances.
+        // Zero or one inline element preserves absence on Campaign and legacy assets.
+        [SerializeField, HideInInspector] private string[] _arenaSoloBosses = Array.Empty<string>();
+        [SerializeField, HideInInspector] private bool _arenaSlabs;
+        [SerializeField, HideInInspector] private BalanceBlock[] _arenaBalance = Array.Empty<BalanceBlock>();
 
         [Tooltip("The last stage a finite mode has. Ignored while Is Endless is on.")]
         [SerializeField, Min(1)] private int _finalStage = 1;
@@ -168,6 +171,7 @@ namespace Soulvail.Game.Authoring
             try
             {
                 CampaignXpProfile campaignXp = _isCampaign ? new CampaignXpProfile() : null;
+                var arena = BuildArena(out var settings);
                 return new ModeSpec(
                     new ContentId(_id),
                     new LocKey(_nameKey),
@@ -191,8 +195,7 @@ namespace Soulvail.Game.Authoring
                     BuildScriptedStages(),
                     BuildLevelGrowth(),
                     campaignXp,
-                    _arenaBossEveryNWaves == 0 ? null : new ArenaRules(_arenaBossEveryNWaves,
-                        Array.ConvertAll(_arenaSoloBosses, id => new ContentId(id)), _arenaSlabs));
+                    arena, settings);
             }
             catch (ArgumentException inner)
             {

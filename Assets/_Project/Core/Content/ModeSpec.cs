@@ -704,6 +704,7 @@ public sealed class ModeSpec
     /// </param>
     /// <param name="campaignXp">Campaign stage budgets and curve. Exclusive with Arena.</param>
     /// <param name="arenaRules">Selects Arena wave progression independently of endlessness.</param>
+    /// <param name="arenaSettings">Optional Arena inputs in author units. Legacy rules supply the layout.</param>
     /// <exception cref="ArgumentException">
     /// <paramref name="unlockedBy"/> names <paramref name="id"/> itself;
     /// <paramref name="id"/> is <c>default(ContentId)</c>; an entry is <c>default(RosterEntry)</c>
@@ -752,7 +753,8 @@ public sealed class ModeSpec
         IReadOnlyList<ScriptedStage> scriptedStages = null,
         LevelGrowthSpec levelGrowth = default,
         CampaignXpProfile campaignXp = null,
-        ArenaRules arenaRules = null)
+        ArenaRules arenaRules = null,
+        ArenaBalance.Settings? arenaSettings = null)
     {
         if (id.Value is null)
         {
@@ -830,6 +832,10 @@ public sealed class ModeSpec
         Scaling = scaling;
         CampaignXp = campaignXp;
         Arena = arenaRules;
+        if (arenaSettings.HasValue && Arena == null)
+            throw new ArgumentException("Arena settings require Arena rules.", nameof(arenaSettings));
+        if (Arena != null)
+            Balance = new ArenaBalance(arenaSettings ?? ArenaBalance.Initial(), Arena.HasDuneclaw);
 
         // LevelGrowthSpec's constructor validates it, and its
         // zeroed form is a mode whose levels grow nothing (LV-01a).
@@ -886,6 +892,9 @@ public sealed class ModeSpec
     }
 
     public ArenaRules Arena { get; }
+
+    /// <summary>Validated tuning for Arena only. Legacy draws still consult ArenaRules.</summary>
+    public ArenaBalance Balance { get; }
 
     public ModeProgression Progression => Arena != null ? ModeProgression.Arena
         : CampaignXp != null ? ModeProgression.Campaign : ModeProgression.LegacyStages;

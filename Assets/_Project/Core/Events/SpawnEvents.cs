@@ -12,6 +12,10 @@ public readonly struct ArenaPairSelected
         (Seed, Wave, PreviousSolo, First) = (seed, wave, previousSolo, first);
 }
 
+/// <summary>
+/// Combat admission, including a replayed opening. Rest previews never publish this.
+/// Bodies counts planned arrivals. Read the objective and remaining work from RunState after the step.
+/// </summary>
 public readonly struct ArenaWaveStarted
 {
     public readonly int Wave, Bodies, Cost;

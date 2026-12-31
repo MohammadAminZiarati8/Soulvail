@@ -461,6 +461,14 @@ MonoBehaviour:
     _text: BOSS
   - _key: ui.hud.arena-wave
     _text: WAVE {0:0}
+  - _key: ui.hud.wave-short
+    _text: W{0:0}
+  - _key: ui.hud.clear-all
+    _text: CLEAR ALL
+  - _key: ui.hud.kill-marked
+    _text: KILL MARKED
+  - _key: ui.hud.defeat
+    _text: DEFEAT
   - _key: ui.hud.next-wave
     _text: NEXT {0:0}
   - _key: ui.hud.arena-seconds

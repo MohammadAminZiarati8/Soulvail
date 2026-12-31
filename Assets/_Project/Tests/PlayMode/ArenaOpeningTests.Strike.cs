@@ -52,11 +52,13 @@ public sealed partial class ArenaOpeningTests
         });
     }
 
-    private void ReadFloor(string name, bool layouts = false)
+    private void ReadFloor(string name, bool layouts = false, bool? emphasis = null)
     {
         var chip = Ui.InScene<StageReadout>();
         var caption = Ui.Read<StageReadout, TMP_Text>(chip, "_stageText");
         var line = Ui.Read<StageReadout, TMP_Text>(chip, "_waveText");
+        if (emphasis.HasValue)
+            Assert.AreEqual(emphasis.Value, line.color == Palette.Player, name);
         var safe = (RectTransform)chip.GetComponentInParent<SafeAreaFitter>().transform;
         var min = safe.anchorMin;
         var max = safe.anchorMax;
@@ -114,9 +116,17 @@ public sealed partial class ArenaOpeningTests
                         StringAssert.Contains(value.ToString(), line.text);
                         StringAssert.Contains((rest ? State.ArenaPreviewWave : State.ArenaWave).ToString(), caption.text);
                         if (!pseudo)
-                            StringAssert.StartsWith(State.ArenaObjective == ArenaObjective.DoubleBoss ? "DUO" :
+                        {
+                            string label = State.ArenaObjective == ArenaObjective.DoubleBoss ? "DUO" :
                                 State.ArenaObjective == ArenaObjective.Survival ? "SURVIVE" :
-                                State.ArenaObjective.ToString().ToUpperInvariant(), line.text);
+                                State.ArenaObjective.ToString().ToUpperInvariant();
+                            if (line.color == Palette.Player && State.ArenaObjective != ArenaObjective.Survival)
+                                StringAssert.EndsWith(label, caption.text);
+                            else
+                                StringAssert.StartsWith(label, line.text);
+                        }
+                        if (emphasis.HasValue)
+                            Assert.AreEqual(emphasis.Value, line.color == Palette.Player, name);
                         var corners = new Vector3[4];
                         line.rectTransform.GetWorldCorners(corners);
                         foreach (var corner in corners)

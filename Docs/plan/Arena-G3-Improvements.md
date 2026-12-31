@@ -1,6 +1,6 @@
 # Arena G3 playtest improvements
 
-**31 December 2026 · plan committed at `c10d4a5e` on main · 2/72 complete · next G3-03, awaiting explicit instruction.** This checklist belongs to the [AR38–40 follow-up](Arena-Implementation.md#phase-10--balance). AR38–40 engineering acceptance stays open, G3 belongs to the owner and AR41–42 has not started.
+**31 December 2026 · plan committed at `c10d4a5e` on main · 3/72 complete · next G3-04, awaiting explicit instruction.** This checklist belongs to the [AR38–40 follow-up](Arena-Implementation.md#phase-10--balance). AR38–40 engineering acceptance stays open, G3 belongs to the owner and AR41–42 has not started.
 
 The [six decisions](Arena-G3-Decisions.md) govern changed mechanics and initial values. The [Arena plan](Arena-Implementation.md) governs unchanged behaviour. [Design notes](Arena-Design.md) explain the intended play experience. The [AR38–40 measurements](Arena-AR38-40-Verification.md) are the comparison baseline. Earlier tables, including G2, describe earlier builds wherever they differ. **Approved** means approved for initial testing. **Trial** means an engineering choice that can be tuned with evidence.
 
@@ -12,7 +12,7 @@ Follow numeric order on main, one requested task per session. The numbers after 
 
 | Phase | Checklist | Done | Milestone |
 |---|---|---:|---|
-| A · [Timing and wave feedback](#phase-a) | 01–04 | 2/4 | Paired jump and objective transitions are legible |
+| A · [Timing and wave feedback](#phase-a) | 01–04 | 3/4 | Paired jump and objective transitions are legible |
 | B · [Settings, replay and regular growth](#phase-b) | 05–11 | 0/7 | Legacy openings preserved, first pressure comparison |
 | C · [Modifier system and content](#phase-c) | 12–24 | 0/13 | Eight effects individually checked, measured together |
 | D · [Boss systems](#phase-d) | 25–34 | 0/10 | Scaled reference solos, deterministic rotations, safe layouts |
@@ -21,7 +21,7 @@ Follow numeric order on main, one requested task per session. The numbers after 
 | G · [Individual pair decisions](#phase-g) | 55–66 | 0/12 | Reference rechecked, 11 candidates individually admitted or held |
 | H · [Integrated review](#phase-h) | 67–72 | 0/6 | Current technical evidence and owner playtest brief |
 
-**Counters to maintain** · 0/8 modifiers verified · 2 previously enabled solos, 0/8 additions verified · 1 previously enabled pair, 0/12 G3 dispositions · 0/144 potential positioning cases · 0/7 paths reviewed together. Record pass, reproducible rejection, or blocked separately. Next eligible ID is **G3-03**. Active configuration is the G2/AR38–40 candidate with [paired Croaker timing corrected](Arena-G3/01/Verification.md). [Open risks](#coverage-and-holds) retain their existing gates. Maintain these fields and evidence links here. Reopen affected rows if later changes invalidate their evidence.
+**Counters to maintain** · 0/8 modifiers verified · 2 previously enabled solos, 0/8 additions verified · 1 previously enabled pair, 0/12 G3 dispositions · 0/144 potential positioning cases · 0/7 paths reviewed together. Record pass, reproducible rejection, or blocked separately. Next eligible ID is **G3-04**. Active configuration is the G2/AR38–40 candidate with [corrected paired Croaker timing](Arena-G3/01/Verification.md) and [wave objectives and Hunt markers](Arena-G3/03/Verification.md). [Open risks](#coverage-and-holds) retain their existing gates. Maintain these fields and evidence links here. Reopen affected rows if later changes invalidate their evidence.
 
 ## Session contract
 
@@ -144,13 +144,15 @@ Trial limits use the whole plan as a conservative simultaneous bound. One direct
 
   **Pass · 31 December 2026** · [Objective traces, filters, seeds and limitations](Arena-G3/02/Verification.md) on `35896935` plus G3-02 tests, Unity 6000.3.23f1. EditMode 78/78/0/0 and PlayMode 1/1/0/0. All five full-clear objectives waited for the last repaired ordinal. Seed 24 W8 Hunt retired three escorts after one marked kill. W9 Survival cancelled a pending arrival at expiry. No wave cleared with a required enemy alive. The original wave remains unknown. Save hashes matched, all selected checks passed and gameplay is unchanged. Next G3-03.
 
-- [ ] **G3-03 · Show the starting objective and emphasize Hunt targets** — Needs 02.
+- [x] **G3-03 · Show the starting objective and emphasize Hunt targets** — Needs 02.
 
   Use `Core/Events/SpawnEvents`, `Game/Presentation/StageReadout`, `HudPresenter`, `HuntMarker` and `Data/Localisation/{English,Pseudo}.asset`. On real combat entry show the goal and count or timer for all nine objectives. Trial 1.5 s emphasis over the existing persistent readout. Strengthen shape, contrast and pulse, separate two nearby marks and keep off-screen direction. No extended countdown or extra screen.
 
   **Pass** Correct objective on entry and replay. Preview cannot trigger start. Only live marked IDs track across edges, repairs and kills. Countdown, boss bars, controls, arrow and hostile cues remain readable.
 
   **Check** E map all nine localized labels. P/V use `ArenaOpeningTests.Objectives` for two overlapping marks, focus, pause and off-screen re-entry plus one timed and one boss view. These cover distinct layout and tracking paths.
+
+  **Pass · 31 December 2026** · [Filters, seeds, corrections and muted captures](Arena-G3/03/Verification.md) on `75697581` plus G3-03, Unity 6000.3.23f1. EditMode 103/103/0/0 and PlayMode 1/1/0/0. All nine objectives matched in English and Pseudo on entry and replay, with 1.5 s emphasis and unchanged previews. Ranger seed 29 covered W5 Boss, W8 Survival and W12 Hunt through overlap, pause, focus, re-entry, repair and kills. Both landscape orientations passed in the Editor. No physical device run. Save hashes matched and no selected checks remain. Next G3-04.
 
 - [ ] **G3-04 · Explain success and fade survivors** — Needs 02–03.
 

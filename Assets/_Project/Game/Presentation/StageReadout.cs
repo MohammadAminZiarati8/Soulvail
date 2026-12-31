@@ -112,6 +112,7 @@ namespace Soulvail.Game.Presentation
         private IDisposable _startedSubscription;
         private IDisposable _arrivedSubscription;
         private IDisposable _waveSubscription;
+        private IDisposable _arenaSubscription;
 
         /// <summary>The two formats, read once at <c>Start</c>. The keys until then.</summary>
         private string _stageFormat;
@@ -122,6 +123,9 @@ namespace Soulvail.Game.Presentation
         private ArenaObjective? _objective;
         private int _value, _arenaWave;
         private bool _rest;
+        private const float EmphasisSeconds = 1.5f;
+        private float _emphasisUntil;
+        private bool _emphasized;
         private string _objectiveFormat;
 
         /// <summary>Canvas units per dp, as of the last <see cref="Place"/>. Zero before it.</summary>
@@ -152,6 +156,8 @@ namespace Soulvail.Game.Presentation
         [Inject]
         public void Construct(DomainEventHub hub, IRunSession session, ILocalizer localizer)
         {
+            if (_session != session)
+                _emphasisUntil = 0;
             _objective = null;
             _session = session ?? throw new ArgumentNullException(nameof(session));
             _localizer = localizer ?? throw new ArgumentNullException(nameof(localizer));
@@ -169,6 +175,9 @@ namespace Soulvail.Game.Presentation
 
             _waveSubscription?.Dispose();
             _waveSubscription = hub.Subscribe<WaveStarted>(OnWaveStarted);
+
+            _arenaSubscription?.Dispose();
+            _arenaSubscription = hub.Subscribe<ArenaWaveStarted>(OnArenaWaveStarted);
         }
 
         /// <exception cref="MissingReferenceException">A chip or one of its texts is not dressed.</exception>
@@ -217,6 +226,16 @@ namespace Soulvail.Game.Presentation
 
             _waveSubscription?.Dispose();
             _waveSubscription = null;
+
+            _arenaSubscription?.Dispose();
+            _arenaSubscription = null;
+        }
+
+        private void OnArenaWaveStarted(ArenaWaveStarted evt)
+        {
+            var state = _session.State;
+            if (state?.ArenaPhase == ArenaRunPhase.Combat && state.ArenaWave == evt.Wave)
+                _emphasisUntil = state.ArenaCombatSeconds + EmphasisSeconds;
         }
 
         /// <remarks>
@@ -231,6 +250,7 @@ namespace Soulvail.Game.Presentation
                 if (_objective.HasValue)
                 {
                     _objective = null;
+                    _waveText.color = Palette.HudText;
                     _waveText.margin = _stageText.margin = Vector4.zero;
                     Place();
                     DrawStage();
@@ -243,32 +263,15 @@ namespace Soulvail.Game.Presentation
             int wave = rest ? state.ArenaPreviewWave : state.ArenaWave;
             var objective = state.ArenaObjective;
             bool timed = rest || objective == ArenaObjective.Survival;
-            if (objective != _objective || wave != _arenaWave || rest != _rest)
+            bool emphasize = !rest && state.ArenaCombatSeconds < _emphasisUntil;
+            if (objective != _objective || wave != _arenaWave || rest != _rest || emphasize != _emphasized)
             {
                 _objective = objective;
                 _arenaWave = wave;
                 _rest = rest;
+                _emphasized = emphasize;
                 _value = -1;
-                PlaceFromRight(_stageChip, new Vector2(_stageChipInsetDp.x, HudLayout.RowTopDp),
-                    new Vector2(HudLayout.ArenaChipWidthDp, HudLayout.StarSizeDp), _pxPerDp);
-                _stageText.rectTransform.anchorMin = new Vector2(0, LineSplit);
-                _stageText.SetText(Word(rest ? new LocKey("ui.hud.next-wave") : new LocKey("ui.hud.arena-wave")), wave);
-                _objectiveFormat = Word(objective switch
-                {
-                    ArenaObjective.Horde => new LocKey("ui.hud.horde"),
-                    ArenaObjective.Ambush => new LocKey("ui.hud.ambush"),
-                    ArenaObjective.Elite => new LocKey("ui.hud.elite"),
-                    ArenaObjective.Hunt => new LocKey("ui.hud.hunt"),
-                    ArenaObjective.Survival => new LocKey("ui.hud.survive"),
-                    ArenaObjective.Hazard => new LocKey("ui.hud.hazard"),
-                    ArenaObjective.DoubleBoss => new LocKey("ui.hud.double-boss"),
-                    ArenaObjective.Boss => new LocKey("ui.hud.boss-wave"),
-                    _ => new LocKey("ui.hud.normal")
-                }) + "  " + (timed ? Word(new LocKey("ui.hud.arena-seconds")) : CountFormat);
-                SetShown(_waveText.gameObject, true);
-                SetShown(_enemiesChip.gameObject, false);
-                FitLine(_stageText, 15);
-                FitLine(_waveText, 17);
+                DrawArena(objective, wave, timed);
             }
             int value = timed ? Mathf.CeilToInt(rest ? state.ArenaRestRemaining : state.ArenaSurvivalRemaining)
                 : state.EnemiesLeft;
@@ -279,9 +282,59 @@ namespace Soulvail.Game.Presentation
             }
         }
 
+        private void DrawArena(ArenaObjective objective, int wave, bool timed)
+        {
+            string label = Word(objective switch
+            {
+                ArenaObjective.Normal => new LocKey("ui.hud.normal"),
+                ArenaObjective.Horde => new LocKey("ui.hud.horde"),
+                ArenaObjective.Ambush => new LocKey("ui.hud.ambush"),
+                ArenaObjective.Elite => new LocKey("ui.hud.elite"),
+                ArenaObjective.Hunt => new LocKey("ui.hud.hunt"),
+                ArenaObjective.Survival => new LocKey("ui.hud.survive"),
+                ArenaObjective.Hazard => new LocKey("ui.hud.hazard"),
+                ArenaObjective.DoubleBoss => new LocKey("ui.hud.double-boss"),
+                ArenaObjective.Boss => new LocKey("ui.hud.boss-wave"),
+                _ => throw new ArgumentOutOfRangeException(nameof(objective))
+            });
+            string heading = Word(_rest ? new LocKey("ui.hud.next-wave") : new LocKey("ui.hud.arena-wave"));
+            if (_emphasized && !timed)
+            {
+                heading = Word(new LocKey("ui.hud.wave-short")) + "  " + label;
+                label = Word(objective switch
+                {
+                    ArenaObjective.Hunt => new LocKey("ui.hud.kill-marked"),
+                    ArenaObjective.Boss or ArenaObjective.DoubleBoss => new LocKey("ui.hud.defeat"),
+                    _ => new LocKey("ui.hud.clear-all")
+                });
+            }
+
+            // Expand left into unused space only. Keep the pause inset and stay above the boss band.
+            float width = HudLayout.ArenaChipWidthDp;
+            if (_emphasized)
+            {
+                float free = ((RectTransform)_stageChip.parent).rect.width / _pxPerDp - _stageChipInsetDp.x
+                    - HudLayout.BarLeftDp - HudLayout.BarMaxWidthDp - HudLayout.TranceBadgeDp - 2 * HudLayout.GapDp;
+                width = Mathf.Clamp(free, width, 204f);
+            }
+            PlaceFromRight(_stageChip, new Vector2(_stageChipInsetDp.x, HudLayout.RowTopDp),
+                new Vector2(width, _emphasized ? 56f : HudLayout.StarSizeDp), _pxPerDp);
+            _stageText.rectTransform.anchorMin = new Vector2(0, LineSplit);
+            _stageText.SetText(heading, wave);
+            _objectiveFormat = label + "  " + (timed ? Word(new LocKey("ui.hud.arena-seconds")) : CountFormat);
+            _waveText.color = _emphasized ? Palette.Player : Palette.HudText;
+            SetShown(_waveText.gameObject, true);
+            SetShown(_enemiesChip.gameObject, false);
+            FitLine(_stageText, _emphasized ? 18 : 15);
+            FitLine(_waveText, _emphasized ? 23 : 17);
+        }
+
         private void FitLine(TMP_Text label, float max)
         {
-            label.margin = new Vector4(10, 0, 10, 0) * _pxPerDp;
+            float side = _emphasized ? 16 : 10;
+            float inset = _emphasized ? 4 : 2;
+            label.margin = new Vector4(side, label == _stageText ? inset : 0,
+                side, label == _waveText ? inset : 0) * _pxPerDp;
             label.fontSizeMin = CaptionSizeDp * _pxPerDp;
             label.fontSizeMax = max * _pxPerDp;
             label.enableAutoSizing = true;
@@ -290,6 +343,8 @@ namespace Soulvail.Game.Presentation
 
         private void OnRunStarted(RunStarted evt)
         {
+            _objective = null;
+            _emphasisUntil = 0;
             Redraw();
         }
 

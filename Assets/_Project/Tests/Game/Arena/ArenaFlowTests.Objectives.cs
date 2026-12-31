@@ -17,7 +17,8 @@ namespace Soulvail.Tests.Game.Arena;
 public sealed partial class ArenaFlowTests
 {
     // Find a legal script first, then reach it through the real director and recorder.
-    private ArenaSnapshot Reach(int wave, ArenaObjective card, Func<ArenaPlan, bool> filter = null)
+    private ArenaSnapshot Reach(int wave, ArenaObjective card, Func<ArenaPlan, bool> filter = null,
+        Action observe = null)
     {
         using var hub = new DomainEventHub();
         var plan = new ArenaWavePlan();
@@ -30,6 +31,7 @@ public sealed partial class ArenaFlowTests
                 continue;
             var opening = First(new ContentId("character.ranger"), seed);
             Start(seed, opening: opening);
+            observe?.Invoke();
             for (int i = 0; i < 20000; i++)
             {
                 if (_run.OpeningRecorder.NeedsCapture)

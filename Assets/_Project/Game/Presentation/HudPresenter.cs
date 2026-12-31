@@ -332,6 +332,10 @@ namespace Soulvail.Game.Presentation
         private ILocalizer _localizer;
         private DomainEventHub _hub;
 
+        // The pooled Hunt graphics follow this HUD's clock and leave the player's silhouette clear.
+        internal float ArenaCombatSeconds => _session?.State?.ArenaCombatSeconds ?? 0;
+        internal Vector3 ArenaPlayerPosition => (_session?.State?.PlayerPosition ?? default).ToUnity();
+
         private IDisposable _startedSubscription;
         private IDisposable _damagedSubscription;
         private IDisposable _shieldSubscription;
@@ -620,14 +624,19 @@ namespace Soulvail.Game.Presentation
 
         private void OnRunStarted(RunStarted evt)
         {
-            if (_session?.State?.ArenaPhase != null && _partner == null && _bossBar != null && _hpText != null)
+            bool arena = _session?.State?.ArenaPhase != null;
+            // A replay loads the same floor at every depth. Its Campaign title would cover
+            // the first warnings and announce "Stage 1" even on a later wave.
+            if (arena && GetComponentInChildren<StageCardView>(true) is { } stageCard)
+                stageCard.gameObject.SetActive(false);
+            if (arena && _partner == null && _bossBar != null && _hpText != null)
             {
                 _partner = Instantiate(_bossBar, _bossBar.transform.parent);
                 _partner.Hide();
                 _bossBar.PrepareIdentity(_hpText.font);
                 _partner.PrepareIdentity(_hpText.font);
             }
-            if (_session?.State?.ArenaPhase != null || _showFlow != (_session?.State?.FlowThreshold > 0))
+            if (arena || _showFlow != (_session?.State?.FlowThreshold > 0))
             {
                 Place();
             }

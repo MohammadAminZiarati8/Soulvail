@@ -498,6 +498,14 @@ MonoBehaviour:
     _text: "[B\xD4SS \xB7\xB7]"
   - _key: ui.hud.arena-wave
     _text: "[W\xC1V\xC9 {0:0} \xB7\xB7\xB7\xB7]"
+  - _key: ui.hud.wave-short
+    _text: "[W{0:0} ···]"
+  - _key: ui.hud.clear-all
+    _text: "[ÇLÉÁR ÁLL ····]"
+  - _key: ui.hud.kill-marked
+    _text: "[KÎLL MÁRKÉD ····]"
+  - _key: ui.hud.defeat
+    _text: "[DÉFÉÁT ···]"
   - _key: ui.hud.next-wave
     _text: "[\xD1\xC9XT {0:0} \xB7\xB7\xB7\xB7]"
   - _key: ui.hud.arena-seconds

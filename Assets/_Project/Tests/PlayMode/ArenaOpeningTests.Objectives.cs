@@ -47,6 +47,220 @@ public sealed partial class ArenaOpeningTests
         }
     }
 
+    [UnityTest, Timeout(600000)]
+    public IEnumerator ObjectivePresentation()
+    {
+        _hero = "ranger";
+        _label = "objectives";
+        _scale = Time.timeScale;
+        _capture = Time.captureDeltaTime;
+        _pad = InputSystem.AddDevice<Gamepad>();
+        var volume = AudioListener.volume;
+        try
+        {
+            Time.captureDeltaTime = .2f;
+            var hero = new ContentId("character.ranger");
+            _game = new ArenaJourney();
+            yield return _game.Begin(hero);
+            // This draw puts a timed wave before the two leading W12 marks.
+            yield return _game.Start(hero, 29, WatchMixed);
+            AudioListener.volume = 0;
+            bool timed = false;
+            for (int wave = 1; wave <= 12; wave++)
+            {
+                yield return WaitFor(() => Pause.Holder == PauseReason.Menu && !_game.Writing, "opening " + wave);
+                yield return null;
+                Assert.AreEqual(wave, State.ArenaWave);
+                var card = State.ArenaObjective;
+                Debug.Log($"G3-03 W{wave} {card} left={State.EnemiesLeft} time={State.ArenaSurvivalRemaining}");
+                CheckMarkers();
+                if (wave == 12)
+                    break;
+                bool clock = !timed && card == ArenaObjective.Survival;
+                if (wave == 5 || clock)
+                {
+                    Time.captureDeltaTime = .05f;
+                    ReadFloor(clock ? "timer" : "boss", true, true);
+                }
+                Pause.Resume(PauseReason.Menu);
+                if (wave == 5)
+                {
+                    yield return WaitFor(() => State.ArenaReleased == 1, "boss bar");
+                    Assert.IsTrue(Ui.Read<HudPresenter, BossBarView>(Ui.InScene<HudPresenter>(), "_bossBar").IsShown);
+                    ReadFloor("boss-bar", true, true);
+                }
+                if (clock)
+                {
+                    timed = true;
+                    yield return WaitFor(() => State.Time - _began >= 1.1f, "timer tick");
+                    Assert.AreEqual(Saved.Plan.Duration - 1, Mathf.CeilToInt(State.ArenaSurvivalRemaining));
+                    ReadFloor("timer-tick", true, true);
+                    yield return WaitFor(() => State.Time - _began >= 1.6f, "compact timer");
+                    ReadFloor("timer-steady", true, false);
+                }
+                Time.captureDeltaTime = .2f;
+                while (State.ArenaPhase == ArenaRunPhase.Combat && State.Time - _began < 75)
+                {
+                    if (FirstBody() is EnemyAgent foe)
+                        PierceLive(foe.Id);
+                    Ui.Combat.Health.Heal(100);
+                    yield return null;
+                }
+                Assert.AreEqual(ArenaRunPhase.Rest, State.ArenaPhase);
+                yield return _game.Acknowledged();
+                if (wave == 11)
+                {
+                    yield return null;
+                    CheckMarkers();
+                    ReadFloor("preview", true, false);
+                }
+                Player.Teleport(new Vector3(0, 0, -6.5f));
+            }
+            Assert.IsTrue(timed);
+            Assert.AreEqual(ArenaObjective.Hunt, State.ArenaObjective);
+            ReadFloor("hunt", true, true);
+            var saved = Saved;
+            yield return SceneManager.LoadSceneAsync(SceneLoader.Menu);
+            yield return WaitFor(MenuReady, "interrupt Hunt");
+            _game = new ArenaJourney();
+            Time.captureDeltaTime = .05f;
+            yield return _game.Reopen(WatchMixed);
+            AudioListener.volume = 0;
+            yield return null;
+            Assert.IsTrue(saved.Matches(Saved));
+            Assert.AreEqual(2, State.EnemiesLeft);
+            CheckMarkers();
+            Assert.IsFalse(Ui.InScene<HudPresenter>().GetComponentInChildren<StageCardView>(true).gameObject.activeSelf);
+            ReadFloor("replay", true, true);
+            yield return MarkedPair();
+            Assert.IsTrue(_game.Ticker.FinishPractice(true));
+            yield return _game.Acknowledged();
+            _game.Settle();
+            yield return _game.Home(true);
+            yield return _game.ContinueCampaign();
+            Assert.IsTrue(Ui.InScene<StageCardView>().gameObject.activeInHierarchy);
+        }
+        finally
+        {
+            AudioListener.volume = volume;
+        }
+    }
+
+    private IEnumerator MarkedPair()
+    {
+        Ui.Combat.Weapon.FireRate.Base = 0;
+        Pause.Resume(PauseReason.Menu);
+        yield return WaitFor(() => State.ArenaWarnings > 0, "Hunt warnings");
+        ReadFloor("warning", true, true);
+        yield return WaitFor(() => State.ArenaHuntTarget(1) > 0, "two Hunt rentals");
+        yield return null; // Let the new Elite's world bar finish its first LateUpdate before rendering.
+        CheckMarkers();
+        ReadFloor("marked", true, true);
+        int first = State.ArenaHuntTarget(0);
+        int second = State.ArenaHuntTarget(1);
+        Assert.Positive(first);
+        var marker = Markers[0];
+        float at = State.ArenaCombatSeconds;
+        float min = float.MaxValue, max = 0;
+        while (State.ArenaCombatSeconds - at < .7f)
+        {
+            min = Mathf.Min(min, marker.transform.localScale.x);
+            max = Mathf.Max(max, marker.transform.localScale.x);
+            yield return null;
+        }
+        Assert.Greater(max / min, 1.15f);
+        CheckMarkers();
+        var held = marker.transform.localScale;
+        yield return HoldObjective();
+        CheckMarkers();
+        Assert.AreEqual(held, marker.transform.localScale);
+        var actor = Actor(first);
+        var p = actor.Position.ToUnity();
+        Player.Teleport(p - p.normalized * 4);
+        yield return null;
+        yield return null;
+        _game.Run.FocusTarget(actor.Position);
+        yield return null;
+        Assert.AreEqual(first, Ui.Combat.Targeter.FocusedTargetId);
+        // A held arrow requires the weapon to select another target during focus grace.
+        // Give it an unmarked body in range instead of leaving the mark as the nearest fallback.
+        Ui.Enemies.SpawnSummon(new ContentId("enemy.frog"), new Point(12, 0, p.z + 3));
+        Player.Teleport(new Vector3(15, 0, p.z));
+        float away = State.Time;
+        yield return WaitFor(() => State.Time - away >= .6f, "held focus outside the camera");
+        CheckMarkers();
+        Debug.Log($"G3-03 away={State.PlayerPosition} first={actor.Position} " +
+            $"current={Ui.Combat.Targeter.CurrentTargetId} focus={Ui.Combat.Targeter.FocusedTargetId}");
+        Assert.AreEqual(first, Ui.Read<ThreatArrows, int>(Arrows, "_heldFocusId"));
+        Assert.Greater(marker.transform.up.x, .9f);
+        ReadFloor("outside", true, false);
+        Player.Teleport(p - p.normalized * 4);
+        yield return WaitFor(() => State.Time - away >= 1.2f, "return to focus");
+        CheckMarkers();
+        Assert.AreEqual(first, Ui.Combat.Targeter.CurrentTargetId);
+        Assert.AreEqual(first, Ui.Combat.Targeter.FocusedTargetId);
+        ReadFloor("focus", true, false);
+        Pause.Pause(PauseReason.Menu);
+        Assert.IsTrue(Views.TryGet(first, out var a));
+        Assert.IsTrue(Views.TryGet(second, out var b));
+        var original = (a.Position, b.Position);
+
+        // Move only the two live views while the simulation is held. Bring them back to
+        // their exact registered positions before allowing the next physics step.
+        var centre = Player.Position + Vector3.back * 2 + Vector3.right * 4;
+        a.transform.position = centre - Vector3.right * .6f;
+        b.transform.position = centre + Vector3.right * .6f;
+        yield return null;
+        CheckMarkers();
+        float gap = Vector3.Distance(marker.transform.localPosition, Markers[1].transform.localPosition);
+        Assert.Greater(gap, 56 * marker.transform.localScale.x);
+        ReadFloor("together", true, false);
+        a.transform.position -= Vector3.right * 4;
+        b.transform.position -= Vector3.right * 4;
+        yield return null;
+        CheckMarkers();
+        var root = (RectTransform)marker.canvas.rootCanvas.transform;
+        Vector2 Project(Vector3 point)
+        {
+            Vector2 v = Camera.main.WorldToViewportPoint(point + Vector3.up);
+            return root.rect.min + Vector2.Scale(v, root.rect.size);
+        }
+        foreach (var pin in Markers)
+        {
+            Assert.IsTrue(Views.TryGet(pin.EnemyId, out var view));
+            var target = root.TransformPoint(Project(view.Position));
+            Assert.Greater(Vector3.Dot(-pin.transform.up, (target - pin.transform.position).normalized), .98f);
+            Vector2 location = root.InverseTransformPoint(pin.transform.position);
+            Assert.Greater(Vector2.Distance(location, Project(Player.Position)), 60 * pin.transform.localScale.x);
+        }
+        ReadFloor("close", true, false);
+        (a.transform.position, b.transform.position) = original;
+        yield return null;
+        CheckMarkers();
+        Pause.Resume(PauseReason.Menu);
+        Assert.IsTrue(Ui.Enemies.Despawn(second));
+        Assert.Zero(Markers[1].EnemyId);
+        yield return null;
+        CheckMarkers();
+        Assert.Zero(State.ArenaHuntTarget(1));
+        yield return WaitFor(() => State.ArenaHuntTarget(1) > 0, "replacement mark");
+        CheckMarkers();
+        int replacement = State.ArenaHuntTarget(1);
+        Assert.AreNotEqual(second, replacement);
+        Assert.AreEqual(2, State.EnemiesLeft);
+        PierceLive(first);
+        yield return null;
+        CheckMarkers();
+        Assert.Zero(marker.EnemyId);
+        Assert.AreEqual(1, State.EnemiesLeft);
+        ReadFloor("one-left", true, false);
+        PierceLive(replacement);
+        yield return WaitFor(() => State.ArenaPhase == ArenaRunPhase.Rest, "Hunt clear");
+        yield return _game.Acknowledged();
+        CheckMarkers();
+        Debug.Log($"G3-03 marks={first},{second} replacement={replacement} pulse={min:F3}..{max:F3} gap={gap:F1}");
+    }
+
     private void Landscape(string tag)
     {
         foreach (int width in new[] { 1080, 1600 })

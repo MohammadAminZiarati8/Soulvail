@@ -107,10 +107,12 @@ public sealed class StageReadoutTests
         Assert.AreEqual(1, next.SubscriberCount<RunStarted>());
         Assert.AreEqual(1, next.SubscriberCount<StageArrived>());
         Assert.AreEqual(1, next.SubscriberCount<WaveStarted>());
+        Assert.AreEqual(1, next.SubscriberCount<ArenaWaveStarted>());
         Invoke(_readout, "OnDestroy");
         Assert.Zero(next.SubscriberCount<RunStarted>());
         Assert.Zero(next.SubscriberCount<StageArrived>());
         Assert.Zero(next.SubscriberCount<WaveStarted>());
+        Assert.Zero(next.SubscriberCount<ArenaWaveStarted>());
     }
 
     [Test]

@@ -203,6 +203,23 @@ public sealed class EnemyViewsTests
     }
 
     [Test]
+    public void KnockbackRejectsOrdinaryVelocityAndLandingOverridesBoth()
+    {
+        var start = new Vector3(0, 0, 55);
+        var body = Walker(start);
+        var approach = new EnemyMoveIntent(1, (Vector3.forward * (1.6f * 1.3f)).ToNum(), default);
+        body.Knockback(Vector2.right, 1);
+        body.Apply(approach, .05f);
+        Assert.AreEqual(start, body.transform.position);
+        var destination = start + Vector3.right * 2;
+        body.Apply(new EnemyMoveIntent(1, approach.Velocity, default, destination.ToNum()), .05f);
+        Assert.AreEqual(destination, body.transform.position);
+        Assert.AreEqual(Vector3.zero, body.Velocity);
+        body.Apply(approach, .05f);
+        Assert.AreEqual(.104f, body.transform.position.z - destination.z, .001f);
+    }
+
+    [Test]
     public void Apply_IntoAWall_ReportsNearZero()
     {
         // JG-05a rule 2: a Pitcher backed into the arena wall. It was told to retreat at 2 m/s and

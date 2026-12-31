@@ -83,7 +83,8 @@ public sealed class ArenaSpawnsTests
     public void PracticeAndRestoredRentalsUseTheSameRow(int wave)
     {
         var input = ArenaBalance.Initial();
-        input.Regular.Rows[0] = new ArenaBalance.Row(1, 9, 3, 0);
+        input.Regular.Rows[0] = new ArenaBalance.Row(1, 9, 3, 2);
+        input.CombinedMovePercent = 20;
         var edited = ArenaDiskTests.WithBalance(_catalog, input);
         var composer = new ArenaComposer(edited, new SeededRandom(38), _hub);
         for (int i = 0; i < wave; i++)
@@ -96,6 +97,9 @@ public sealed class ArenaSpawnsTests
             Assert.AreEqual(wave == 26, actor.IsElite);
             Assert.AreEqual(actor.Spec.MaxHp * (wave == 26 ? 2.1f : 1.09f), actor.Health.Current, .001f);
             Assert.AreEqual(actor.Spec.ContactDamage * (wave == 26 ? 1.25f : 1.03f), actor.ContactDamage.Value, .001f);
+            Assert.AreEqual(actor.Spec.MoveSpeed * (wave == 26 ? 1.1f : 1.02f), actor.MoveSpeed.Value, .00001f);
+            _enemies.Haste(actor.Id, .25f, 3.5f);
+            Assert.AreEqual(actor.Spec.MoveSpeed * 1.2f, actor.MoveSpeed.Value, .00001f);
             _spawns.Cancel();
             _enemies.Clear();
             if (pass == 0)

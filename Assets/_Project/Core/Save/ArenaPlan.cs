@@ -59,7 +59,8 @@ public sealed class ArenaPlan
     // that were active at acceptance, independently of later implementation changes.
     public const string LegacyRuntime = "arena.g2";
     public const string ClearTermsRuntime = "arena.g2-clear-terms";
-    public const string CurrentRuntime = "arena.regular-growth";
+    public const string RegularGrowthRuntime = "arena.regular-growth";
+    public const string CurrentRuntime = "arena.regular-movement";
     public record struct Resolved(ContentId Runtime, RegularRules? Regular, float BossWarningSeconds,
         IReadOnlyList<Appointment> Appointments, IReadOnlyList<ContentId> RepeatAttacks, PairRules? Pair,
         ClearTerms Terms, IReadOnlyList<ContentId> SpentSolos, IReadOnlyList<PairKey> SpentPairs,
@@ -216,7 +217,7 @@ public sealed class ArenaPlan
 
         if (resolved is Resolved saved)
         {
-            if (selection.HasValue || saved.Runtime.Value is not (LegacyRuntime or ClearTermsRuntime or CurrentRuntime))
+            if (selection.HasValue || saved.Runtime.Value is not (LegacyRuntime or ClearTermsRuntime or RegularGrowthRuntime or CurrentRuntime))
                 throw new ArgumentException("Unsupported Arena runtime.");
             Runtime = saved.Runtime;
             Regular = saved.Regular;
@@ -318,9 +319,15 @@ public sealed class ArenaPlan
     private static readonly ContentId Current = new(CurrentRuntime);
     public ContentId Runtime { get; }
     public bool IsLegacy => Runtime == Legacy;
-    // Early v2 openings saved the proposed numbers while still playing the G2 curve.
-    private bool UsesRegularGrowth => Runtime.Value is not (LegacyRuntime or ClearTermsRuntime);
-    public RegularRules? RegularGrowth => UsesRegularGrowth ? Regular : null;
+    // Project only active consumers. G3-09 froze movement too, but used native uncapped
+    // haste. Keep Regular intact for subsequent writes and use the G2 zero cap at spawn.
+    private bool UsesRegularGrowth => Runtime.Value is RegularGrowthRuntime or CurrentRuntime;
+    public RegularRules? RegularGrowth => Runtime.Value switch
+    {
+        CurrentRuntime => Regular,
+        RegularGrowthRuntime when Regular is { } rules => rules with { MoveFactor = 1, CombinedMoveCap = 0 },
+        _ => null
+    };
     public int Cap { get; }
     public int Budget { get; }
     public int ReservedThreat { get; }
@@ -506,7 +513,7 @@ public sealed class ArenaPlan
     {
         if (IsLegacy)
             return previous.IsLegacy;
-        if (previous.UsesRegularGrowth && !UsesRegularGrowth)
+        if ((previous.UsesRegularGrowth && !UsesRegularGrowth) || (previous.Runtime == Current && Runtime != Current))
             return false;
         if (FloorId != previous.FloorId)
             return false;

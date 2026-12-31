@@ -55,6 +55,24 @@ public sealed class CrowdControlTests
         _clock = 0f;
     }
 
+    [Test]
+    public void CampaignDepthAndUncappedHasteRemainIndependentOfSlow()
+    {
+        _system.Depth = 10;
+        var actor = _system.Spawn(new ContentId(HuskId), Vector3.Zero);
+        Assert.False(_system.SetDirectMovementBonus(actor.Id, .15f));
+        Assert.False(_system.SetCommanderMovementBonus(actor.Id, .15f));
+        _system.Haste(actor.Id, .4f, Frame * 2);
+        _system.Haste(actor.Id, .25f, 3.5f);
+        _system.Slow(actor.Id, .2f, Frame * 2.5f);
+        Tick();
+        Assert.AreEqual(2 * 1.04f * 1.4f * .8f, actor.MoveSpeed.Value, Tolerance);
+        Tick();
+        Assert.AreEqual(2 * 1.04f * .8f, actor.MoveSpeed.Value, Tolerance);
+        Tick();
+        Assert.AreEqual(2 * 1.04f, actor.MoveSpeed.Value, Tolerance);
+    }
+
     // ---- Rule 1 -------------------------------------------------------------------------------------
 
     [Test]

@@ -590,6 +590,8 @@ public sealed class EnemySystem
             agent.IsElite = elite;
             _scaling.ApplyMultipliers(agent, growth?.Hp(elite) ?? ArenaRules.Hp(wave, elite),
                 growth?.DamageFactor ?? ArenaRules.Damage(wave), 1f);
+            if (growth is { CombinedMoveCap: > 0 } rules)
+                agent.CrowdControl.SetWaveMovement(rules.MoveFactor, rules.CombinedMoveCap);
         }
         else
             _scaling.Apply(agent, _depth, usesAuthoredMaxHp);
@@ -989,6 +991,14 @@ public sealed class EnemySystem
 
     public bool IsMarked(int enemyId) =>
         TryLiving(enemyId, out EnemyAgent agent) && agent.CrowdControl.IsMarked;
+
+    /// <summary>Replace this rental's direct movement bonus. Zero removes it.</summary>
+    public bool SetDirectMovementBonus(int enemyId, float fraction) =>
+        TryLiving(enemyId, out var agent) && agent.CrowdControl.SetDirectMovementBonus(fraction);
+
+    /// <summary>Replace the single Commander contribution. Zero removes it.</summary>
+    public bool SetCommanderMovementBonus(int enemyId, float fraction) =>
+        TryLiving(enemyId, out var agent) && agent.CrowdControl.SetCommanderMovementBonus(fraction);
 
     /// <summary>Hastens a living enemy; strongest wins and the duration refreshes.</summary>
     public bool Haste(int enemyId, float fraction, float seconds)

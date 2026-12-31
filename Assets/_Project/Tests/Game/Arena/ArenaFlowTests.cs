@@ -1813,8 +1813,8 @@ public sealed partial class ArenaFlowTests
         var second = Rent(true, 3);
         Assert.IsTrue(promoted.IsElite && second.IsElite && !ordinary.IsElite);
         Assert.AreSame(promoted.Spec, ordinary.Spec);
-        CheckRegular(ordinary, 2, 1.3f);
-        CheckRegular(promoted, 2.4f, 1.3f);
+        CheckRegular(ordinary, 2, 1.3f, 1.15f);
+        CheckRegular(promoted, 2.4f, 1.3f, 1.15f);
         Assert.IsFalse(_enemies.IsLight(promoted.Id));
         for (int i = 0; i < 6; i++)
             Step(close: true);
@@ -1853,7 +1853,7 @@ public sealed partial class ArenaFlowTests
         _blocked = true;
         var id = new ContentId("enemy.mossguard");
         var guard = RentRegular("mossguard", 2, 26, true, 1);
-        CheckRegular(guard, 2.1f, 1.25f);
+        CheckRegular(guard, 2.1f, 1.25f, 1.1f);
         Step();
         Assert.IsFalse(guard.IsVulnerable);
         Assert.IsTrue(_enemies.ApplyDamage(guard.Id, 10, State.Time, _combat).Blocked);

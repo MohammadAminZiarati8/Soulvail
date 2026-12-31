@@ -164,6 +164,7 @@ public sealed partial class ArenaOpeningTests
                 float factor = i % 4 == 3 ? 1 : elite ? 2.4f : 2;
                 Assert.AreEqual(factor * actor.Spec.MaxHp, actor.Health.Current, .001f);
                 Assert.AreEqual(actor.Spec.ContactDamage * (i % 4 == 3 ? 1 : 1.3f), actor.ContactDamage.Value, .001f);
+                Assert.AreEqual(actor.Spec.MoveSpeed * (i % 4 == 3 ? 1 : 1.15f), actor.MoveSpeed.Value, .00001f);
                 Assert.AreEqual(0, actor.OwnerId);
                 Assert.IsTrue(actor.IsVulnerable);
                 if (i == 103)

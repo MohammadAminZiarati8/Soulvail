@@ -163,6 +163,8 @@ public sealed partial class ArenaFlowTests
         var boss = (BossBehaviour)actor.Behaviour;
         Assert.AreEqual(dune ? 1000 : 864, actor.Health.Current);
         Assert.AreEqual(actor.Spec.ContactDamage, actor.ContactDamage.Value);
+        Assert.False(_enemies.SetCommanderMovementBonus(actor.Id, .15f));
+        CheckSpeed(actor, 1);
         Assert.AreEqual(1, State.EnemiesLeft);
         int deaths = 0, adds = 0, releases = 0;
         var signals = new Dictionary<int, float>();
@@ -178,12 +180,13 @@ public sealed partial class ArenaFlowTests
             if (e.SpecId.Value == "enemy.scorpling")
             {
                 CheckRegular(spawned, 1, 1);
+                Assert.False(_enemies.SetDirectMovementBonus(spawned.Id, .15f));
                 adds++;
             }
             else
             {
                 var preceding = _catalog.Mode(ArenaSnapshot.Mode).Balance.Regular.At(wave - 1);
-                CheckRegular(spawned, 1 + preceding.Hp, 1 + preceding.Damage);
+                CheckRegular(spawned, 1 + preceding.Hp, 1 + preceding.Damage, 1 + preceding.MoveOrCut);
                 Assert.IsFalse(boss.IsInBeat);
                 Assert.GreaterOrEqual(State.Time - signals[++releases + 1], .998f);
             }

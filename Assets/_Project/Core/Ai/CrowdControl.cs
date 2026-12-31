@@ -36,7 +36,9 @@ public sealed class CrowdControl
     private readonly float[] _slowFraction = new float[SlowSlots];
     private readonly float[] _slowRemaining = new float[SlowSlots];
 
-    private readonly object _hasteSource = new();
+    private readonly object _positiveSource = new();
+    private float _waveFactor, _positiveCap, _directBonus, _commanderBonus;
+    private float _appliedBonus;
     private float _hasted;
     private float _hasteFraction;
     private int _slowCount;
@@ -97,6 +99,43 @@ public sealed class CrowdControl
         return after > before ? after : 0f;
     }
 
+    internal void SetWaveMovement(float factor, float cap)
+    {
+        _waveFactor = factor;
+        _positiveCap = cap;
+        ApplyPositiveMovement();
+    }
+
+    internal bool SetDirectMovementBonus(float fraction) => SetBonus(ref _directBonus, fraction);
+
+    internal bool SetCommanderMovementBonus(float fraction) => SetBonus(ref _commanderBonus, fraction);
+
+    private bool SetBonus(ref float source, float fraction)
+    {
+        if (_positiveCap == 0 || !(fraction >= 0) || float.IsInfinity(fraction))
+            return false;
+
+        source = MathF.Min(fraction, _positiveCap - 1f);
+        ApplyPositiveMovement();
+        return true;
+    }
+
+    // Resolve from the independent inputs, never from the slowed stat. Outside fresh
+    // Arena rentals native haste remains a separate multiplier on the original depth.
+    private void ApplyPositiveMovement()
+    {
+        float bonus = _positiveCap == 0 ? _hasteFraction :
+            MathF.Min(_positiveCap, _waveFactor * (1f + _directBonus + _commanderBonus + _hasteFraction)) - 1f;
+        if (bonus == _appliedBonus)
+            return;
+
+        if (_appliedBonus > 0)
+            _moveSpeed.RemoveAll(_positiveSource);
+        if (bonus > 0)
+            _moveSpeed.Add(new Modifier(ModifierKind.PercentMult, bonus, _positiveSource));
+        _appliedBonus = bonus;
+    }
+
     /// <summary>
     /// The strongest active haste wins: a weaker one is ignored, so it can never stretch a stronger
     /// one; a stronger one replaces it; an equal one refreshes to the longer.
@@ -111,9 +150,8 @@ public sealed class CrowdControl
 
         if (fraction != _hasteFraction)
         {
-            _moveSpeed.RemoveAll(_hasteSource);
-            _moveSpeed.Add(new Modifier(ModifierKind.PercentMult, fraction, _hasteSource));
             _hasteFraction = fraction;
+            ApplyPositiveMovement();
             _hasted = seconds;
 
             return seconds;
@@ -137,8 +175,8 @@ public sealed class CrowdControl
 
         if (Expire(ref _hasted, dt))
         {
-            _moveSpeed.RemoveAll(_hasteSource);
             _hasteFraction = 0f;
+            ApplyPositiveMovement();
             events.Publish(new EnemyStatusChanged(enemyId, statuses.Hasted, 0f, 1));
         }
 
@@ -181,9 +219,10 @@ public sealed class CrowdControl
     /// <summary>Everything off, silently: a death, a despawn, a recycle (rules 7–8).</summary>
     internal void Reset()
     {
-        _moveSpeed.RemoveAll(_hasteSource);
+        _waveFactor = _positiveCap = _directBonus = _commanderBonus = 0f;
         _hasted = 0f;
         _hasteFraction = 0f;
+        ApplyPositiveMovement();
         _stunned = 0f;
         _rooted = 0f;
         _marked = 0f;

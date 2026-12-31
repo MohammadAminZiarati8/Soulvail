@@ -1,6 +1,6 @@
 # Arena G3 playtest improvements
 
-**31 December 2026 · plan committed at `c10d4a5e` on main · 9/72 complete · next G3-10, awaiting explicit instruction.** This checklist belongs to the [AR38–40 follow-up](Arena-Implementation.md#phase-10--balance). AR38–40 engineering acceptance stays open, G3 belongs to the owner and AR41–42 has not started.
+**31 December 2026 · plan committed at `c10d4a5e` on main · 10/72 complete · next G3-11, awaiting explicit instruction.** This checklist belongs to the [AR38–40 follow-up](Arena-Implementation.md#phase-10--balance). AR38–40 engineering acceptance stays open, G3 belongs to the owner and AR41–42 has not started.
 
 The [six decisions](Arena-G3-Decisions.md) govern changed mechanics and initial values. The [Arena plan](Arena-Implementation.md) governs unchanged behaviour. [Design notes](Arena-Design.md) explain the intended play experience. The [AR38–40 measurements](Arena-AR38-40-Verification.md) are the comparison baseline. Earlier tables, including G2, describe earlier builds wherever they differ. **Approved** means approved for initial testing. **Trial** means an engineering choice that can be tuned with evidence.
 
@@ -13,7 +13,7 @@ Follow numeric order on main, one requested task per session. The numbers after 
 | Phase | Checklist | Done | Milestone |
 |---|---|---:|---|
 | A · [Timing and wave feedback](#phase-a) | 01–04 | 4/4 | Paired jump and objective transitions are legible |
-| B · [Settings, replay and regular growth](#phase-b) | 05–11 | 5/7 | Legacy openings preserved, first pressure comparison |
+| B · [Settings, replay and regular growth](#phase-b) | 05–11 | 6/7 | Legacy openings preserved, first pressure comparison |
 | C · [Modifier system and content](#phase-c) | 12–24 | 0/13 | Eight effects individually checked, measured together |
 | D · [Boss systems](#phase-d) | 25–34 | 0/10 | Scaled reference solos, deterministic rotations, safe layouts |
 | E · [Solo admissions](#phase-e) | 35–43 | 0/9 | Eight individual decisions, ten intended solos, comparison before pairs |
@@ -21,7 +21,7 @@ Follow numeric order on main, one requested task per session. The numbers after 
 | G · [Individual pair decisions](#phase-g) | 55–66 | 0/12 | Reference rechecked, 11 candidates individually admitted or held |
 | H · [Integrated review](#phase-h) | 67–72 | 0/6 | Current technical evidence and owner playtest brief |
 
-**Counters to maintain** · 0/8 modifiers verified · 2 previously enabled solos, 0/8 additions verified · 1 previously enabled pair, 0/12 G3 dispositions · 0/144 potential positioning cases · 0/7 paths reviewed together. Record pass, reproducible rejection, or blocked separately. Next eligible ID is **G3-10**. Active configuration is the G2/AR38–40 candidate with [corrected paired Croaker timing](Arena-G3/01/Verification.md), [wave objectives and Hunt markers](Arena-G3/03/Verification.md), [objective success and survivor fades](Arena-G3/04/Verification.md) and [regular HP and damage growth on fresh draws](Arena-G3/09/Verification.md). [Open risks](#coverage-and-holds) retain their existing gates. Maintain these fields and evidence links here. Reopen affected rows if later changes invalidate their evidence.
+**Counters to maintain** · 0/8 modifiers verified · 2 previously enabled solos, 0/8 additions verified · 1 previously enabled pair, 0/12 G3 dispositions · 0/144 potential positioning cases · 0/7 paths reviewed together. Record pass, reproducible rejection, or blocked separately. Next eligible ID is **G3-11**. Active configuration is the G2/AR38–40 candidate with [corrected paired Croaker timing](Arena-G3/01/Verification.md), [wave objectives and Hunt markers](Arena-G3/03/Verification.md), [objective success and survivor fades](Arena-G3/04/Verification.md), [regular HP and damage growth on fresh draws](Arena-G3/09/Verification.md) and [capped positive movement on fresh draws](Arena-G3/10/Verification.md). [Open risks](#coverage-and-holds) retain their existing gates. Maintain these fields and evidence links here. Reopen affected rows if later changes invalidate their evidence.
 
 ## Session contract
 
@@ -216,13 +216,15 @@ Trial limits use the whole plan as a conservative simultaneous bound. One direct
 
   **Pass · 31 December 2026** · [Filters, fixtures, combat routes and replay](Arena-G3/09/Verification.md) on `d84d31ea` plus G3-09, Unity 6000.3.23f1. Final EditMode 1138/1138/0/0 and sheltered PlayMode 3/3/0/0. Fresh W26 ordinary/Elite HP 1.75/2.10 and damage 1.25 reached 2.00/2.40 and 1.30 at W51. V1 and earlier v2 openings retained G2 through the accepted wave. Verified repair, pool reuse, split children, escorts, Campaign parity and unchanged save hashes. No selected checks outstanding. Next G3-10 awaits separate instruction.
 
-- [ ] **G3-10 · Cap positive movement without losing control effects** — Needs 09.
+- [x] **G3-10 · Cap positive movement without losing control effects** — Needs 09.
 
   Resolve one positive factor from `EnemySystem`, `EnemyAgent`, `CrowdControl` and `ShamanBehaviour`, following the [combat contract](#combat-contract). Reserve stat slots at warm-up. Expose bounded direct and aura inputs for later consumers. Preserve native status expiry and slow sources. No active modifier rolls.
 
   **Pass** W11 starts at 1.03, W26 at 1.10. At saturation a 20% slow yields 1.04 of base. Removing haste restores the correct remaining sources. Stun, knockback, hop travel, tells and attacks retain their rules.
 
   **Check** E `CrowdControlTests` and focused `ArenaFlowTests` for haste expiry, repeated buff, cap, slow, leap and Campaign parity. P one mixed Shaman chase to compare actual displacement and warning length, since motor execution can differ from intent.
+
+  **Pass · 31 December 2026** · [Filters, compatibility, controls and displacement](Arena-G3/10/Verification.md) on `069ae40d` plus G3-10, Unity 6000.3.23f1. Final EditMode 1244/1244/0/0 and sheltered PlayMode 4/4/0/0. Fresh W26 measured 1.10 walking, 1.30 with Shaman haste, 1.04 with a 20% slow and 0.88 after haste expired. The director warning lasted 1.00 s. Earlier v1 and v2 openings retained their accepted movement, HP and damage. Save hashes matched. No selected checks outstanding. Next G3-11 awaits separate instruction.
 
 - [ ] **G3-11 · Measure growth alone** — Needs 09–10.
 

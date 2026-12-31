@@ -478,6 +478,7 @@ public sealed class ArenaMixTests
             composer.Restore(plan.Freeze(), plan);
             var growth = plan.Freeze().RegularGrowth.Value;
             Assert.AreEqual((2f, 2.4f, 1.3f), (growth.Hp(false), growth.Hp(true), growth.DamageFactor));
+            Assert.AreEqual((1.15f, 1.3f), (growth.MoveFactor, growth.CombinedMoveCap));
         }
         Assert.IsFalse(composer.TryNext(plan));
         Assert.AreEqual(int.MaxValue, plan.Wave);

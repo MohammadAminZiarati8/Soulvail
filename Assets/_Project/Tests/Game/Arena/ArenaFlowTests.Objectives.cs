@@ -165,6 +165,16 @@ public sealed partial class ArenaFlowTests
 
         int lost = State.ArenaEnemyId(last);
         Assert.Positive(lost);
+        var old = Member(last);
+        CheckSpeed(old, 1.03f);
+        _enemies.Haste(lost, .25f, 8);
+        _enemies.Slow(lost, .2f, 8);
+        _enemies.Root(lost, 8);
+        _enemies.SetDirectMovementBonus(lost, .1f);
+        _enemies.SetCommanderMovementBonus(lost, .15f);
+        CheckSpeed(old, 1.04f);
+        _enemies.ApplyGuardPiercingDamage(lost, 1, State.Time, _combat);
+        float remaining = old.Health.Current;
         Assert.AreEqual(opening.Totals.Kills + last - 1, State.ArenaTotals.Kills);
         _world.HostileClaims = ArenaRules.Capacity(opening.Plan.Wave);
         Step(missing: lost);
@@ -175,6 +185,12 @@ public sealed partial class ArenaFlowTests
         Until(() => State.ArenaEnemyId(last) > 0);
         int replacement = State.ArenaEnemyId(last);
         Assert.AreNotEqual(lost, replacement);
+        var repaired = Member(last);
+        CheckSpeed(repaired, 1.03f);
+        Assert.AreEqual(remaining, repaired.Health.Current);
+        Assert.False(repaired.CrowdControl.IsRooted);
+        Assert.Zero(repaired.CrowdControl.SlowFraction);
+        Assert.False(repaired.CrowdControl.Has(_enemies.Statuses.Hasted));
         Pierce(lost);
         _run.ResolveArenaPause();
         Assert.AreEqual(1, State.EnemiesLeft);

@@ -268,6 +268,57 @@ public sealed partial class ArenaFlowTests
         Assert.AreEqual(1, _bursts.Count);
     }
 
+    [Test]
+    public void ExplosiveMovingTowardDeathCanTurnDespiteNoWalk()
+    {
+        BlastStart(a: Vector3.UnitX * 2);
+        _world.MoveInput = Vector2.UnitX;
+        _walker.Tick(.1f, Vector2.UnitX, null);
+        float hp = State.PlayerHp;
+        Pierce(Member(4).Id);
+        var death = Exits.Active[0];
+        for (int step = 1; step <= 30; step++)
+        {
+            _world.PlayerPosition += _walker.Velocity * .05f;
+            if (step == 8)
+                _world.MoveInput = -Vector2.UnitX;
+            BlastStep(.05f);
+            if (step == 1)
+            {
+                // A moving start with one deadline only tries the current velocity.
+                Assert.AreEqual(1, Exits.Candidates);
+                Assert.AreEqual(ArenaExits.Result.NoWalk, Exits.Protection);
+            }
+        }
+        Assert.AreEqual(death, _bursts.Single());
+        Assert.Greater(Vector3.Distance(State.PlayerPosition, death.Centre), 2.995f);
+        Assert.AreEqual(hp, State.PlayerHp);
+        TestContext.WriteLine($"Moving reversal from +3 m/s, centre={death.Centre} impact={State.PlayerPosition}");
+    }
+
+    [Test]
+    public void ExplosiveAcceptedRadiusCanExceedRampedBudget()
+    {
+        // The frozen geometry validator uses the cruise bound. Exercise a
+        // valid custom payload in memory without editing the saved opening.
+        var input = ArenaBalance.Initial();
+        input.Effects = input.Effects with { BlastRadiusMetres = 2.8f };
+        var chosen = ArenaDiskTests.WithSelection(PairOpening(), input,
+            new ArenaPlan.Assignment(4, new ContentId("modifier.explosive")));
+        BlastStart(saved: chosen);
+        Pierce(Member(4).Id);
+        var warning = Exits.Active[0];
+        Assert.AreEqual(2.8f, warning.Radius);
+        Assert.AreEqual(1.5, warning.Impact - warning.Start);
+        BlastStep(.05f);
+        Assert.AreEqual(ArenaExits.Result.NoWalk, Exits.Protection);
+        Assert.AreEqual(33, Exits.Candidates);
+        float hp = State.PlayerHp;
+        BlastStep(1.45f);
+        Assert.AreEqual(warning, _bursts.Single());
+        Assert.AreEqual(12, hp - State.PlayerHp);
+    }
+
     [TestCase(1, 1), TestCase(1, -1), TestCase(-1, 1), TestCase(-1, -1)]
     public void ExplosiveCorners(int sx, int sz)
     {
@@ -690,11 +741,10 @@ public sealed partial class ArenaFlowTests
         Assert.AreEqual(source.Totals.Kills + (objective == ArenaObjective.Hunt ? 3 : 1), State.ArenaTotals.Kills);
     }
 
-    [Test]
-    public void ExplosiveCommittedFrog()
+    private float CommitFrog(ArenaSnapshot opening)
     {
         // Both are real W26 appointments. The prior strike cannot be recalled.
-        BlastStart(a: Vector3.UnitX * 1.6f, speed: 3.2f);
+        BlastStart(a: Vector3.UnitX * 1.6f, speed: 3.2f, saved: opening);
         Until(() => State.ArenaEnemyId(6) > 0);
         var frog = Member(6);
         Assert.AreEqual("enemy.frog", frog.Spec.Id.Value);
@@ -702,11 +752,20 @@ public sealed partial class ArenaFlowTests
         Until(() => ((ChaserBehaviour)frog.Behaviour).State == ChaserState.Windup);
         for (int i = 0; i < 6; i++)
             BlastStep(.05f);
+        Assert.AreEqual(.3f, frog.Blackboard.StateTimer, .00001f);
         float hp = State.PlayerHp;
         _enemies.ApplyHeroDamage(Member(4).Id, 999, State.Time, _combat);
+        return hp;
+    }
+
+    [Test]
+    public void ExplosiveCommittedFrog()
+    {
+        float hp = CommitFrog(PairOpening());
         Assert.AreEqual(1, Exits.Count);
         var w = Exits.Active[0];
         BlastStep(.05f);
+        Assert.AreEqual(hp, State.PlayerHp);
         Assert.AreEqual(ArenaExits.Result.NoWalk, Exits.Protection);
         BlastStep(.05f);
         Assert.AreEqual(10, hp - State.PlayerHp);
@@ -716,6 +775,33 @@ public sealed partial class ArenaFlowTests
         BlastStep(1.5f);
         Assert.AreEqual(w, _bursts.Single());
         Assert.AreEqual(10, hp - State.PlayerHp);
+    }
+
+    [TestCase(false), TestCase(true)]
+    public void ExplosiveReactionHitAlsoLandsWithoutBlast(bool explosive)
+    {
+        // Change just the test copy of #4. Kill the same body at the same time.
+        var source = PairOpening();
+        var control = ArenaDiskTests.WithSelection(source, ArenaBalance.Initial(),
+            source.Plan.Modifiers.Where(m => m.Ordinal != 4)
+                .Select(m => new ArenaPlan.Assignment(m.Ordinal, m.Id)).ToArray());
+        CollectionAssert.AreEqual(source.Plan.Modifiers.Where(m => m.Ordinal != 4), control.Plan.Modifiers);
+        float hp = CommitFrog(explosive ? source : control);
+        Assert.AreEqual(explosive ? 1 : 0, Exits.Count);
+        // Feed back the actual motor steps on the open floor. Take the same
+        // southward walk in both runs, including the full reaction allowance.
+        for (int step = 1; step <= 30; step++)
+        {
+            _world.PlayerPosition += _walker.Velocity * .05f;
+            if (step == 8)
+                _world.MoveInput = -Vector2.UnitY * (3f / 3.2f);
+            BlastStep(.05f);
+            Assert.AreEqual(step < 2 ? 0 : 10, hp - State.PlayerHp, $"step {step}");
+        }
+        Assert.AreEqual(explosive ? 1 : 0, _bursts.Count);
+        Assert.AreEqual(-3.283333f, State.PlayerPosition.Z, .0001f);
+        Assert.Greater(Vector3.Distance(State.PlayerPosition, Vector3.UnitX * 1.6f), 2.995f);
+        TestContext.WriteLine($"#4 explosive={explosive} #6 loss={hp - State.PlayerHp} impact={State.PlayerPosition}");
     }
 
     [Test]

@@ -344,6 +344,8 @@ Trial limits use the whole plan as a conservative simultaneous bound. One direct
 
   **Blocked · 1 January 2027** · [Genuine deaths, damage, measured walks and counterexamples](Arena-G3/23/Verification.md), [muted captures](Arena-G3/23/Presentation.md) and [filters](Arena-G3/23/Filters.txt) on `3dde6e98` plus G3-23. Unity 6000.3.23f1 passed 1,628 EditMode and 31 PlayMode cases, including negative controls. W26 seed 392 replay produced an unavoidable corner hit at the approved 3 m/s cap. Native 3.2 m/s missed damage by .01058 m but could not meet required clearance. An earlier Frog windup also hit inside reaction. Preserve the fixed explosion and prior commitments. Explosive stays disabled pending a pre-death safety guarantee. G3-23 remains next, 22/72 and 7/8 verified.
 
+  **Safety follow-up · 1 January 2027** · [Controller traces, feasibility and decision](Arena-G3/23/Safety-Resolution/Verification.md) on `7d12006e` plus focused tests. Normal stick input and automatic fire on the accepted W26 opening reproduced a Scorpion death with at most 2.43806 m separation even allowing extra wall space at 3 m/s. An earlier Frog also hit for 10 with or without the blast. Unity passed 814 EditMode and 14 PlayMode cases. The universal guarantee remains blocked pending an owner decision on its scope. Explosive stays off. G3-23 stays open.
+
 - [ ] **G3-24 · Review the eight effects together** — Needs 15–21, 23.
 
   Compare against 11 using `ArenaMixTests`, `ArenaFlowTests` and the measurement driver. Check prevalence, sparse-wave variety, combinations with both supports, Elite, marked escort, brood, Hazard and crowded warnings. Tune trial rates, filters and caps only. Keep the objective distribution.

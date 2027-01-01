@@ -1,0 +1,68 @@
+# G3-23 safety matrix
+
+[Decision](Verification.md) · [Measured limits](Geometry.md) · [G3-22 register](../../22/Verification.md) · [G3-23 register](../Verification.md) · [Test record](Filters.txt)
+
+## What the contract covers
+
+[Decision 3](../../../Arena-G3-Decisions.md#eight-approved-modifiers) requires an escape even for several deaths. [G3-22 and G3-23](../../../Arena-G3-Improvements.md#phase-c) require a shared ordinary walk for relevant impacts and no forced hit before enabling. The [G3-22 invariant](../../22/Verification.md#scope-and-ownership) explicitly avoids damaging commitments and gives no credit for paying HP or using protection. [G3-23](../Verification.md#reproduce-the-blocker) treated the prior reaction hit as a separate failure. Preserve this acceptance standard until the owner changes it.
+
+| Question | Current interpretation |
+|---|---|
+| An unavoidable blast | Fails outright, even if a shield, existing immunity or chance would save HP. |
+| An already unavoidable independent hit inside the response interval | Also fails the **joint damage-free walk**. An existing hit can be ordinary combat risk and still prevent certification. The decision alone does not say Explosive caused that loss. |
+| An attack that consumes every otherwise safe exit | Fails even under a narrower rule against adding unavoidable risk. If all walks must trade a blast for the attack, no common escape exists. |
+| A hit on one chosen walk while another damage-free joint walk exists | Ordinary play. Only the opportunity is guaranteed. If only a blast-free walk exists, apply the second or third row. |
+
+### Matched commitment control
+
+In [EditMode](../../../../../Assets/_Project/Tests/Game/Arena/ArenaFlowTests.Explosive.cs) reproduce W26 #6 Frog at (−1.15,0), .30 into .40 windup. Kill #4 at (1.6,0). In a second in-memory control remove only the #4 assignment, preserve #1 and #5, and repeat the same lethal and inputs. Both take zero at +.05, 10 at +.10, and only 10 total by +1.50. Both end at (0,−3.283334). Only the assigned run bursts. The original ExplosiveCommittedFrog still asserts the prior timer, damage and promise.
+
+[PlayMode windup](../../../../../Assets/_Project/Tests/PlayMode/ArenaOpeningTests.Explosive.cs) uses a controlled tell position after the final chase step, ordinary AI, a genuine hero lethal on the bound Scorpion, player at rest, roll spent, native Ranger with a 3 m/s stick target south delivered at .40. The weapon is held off in this isolated setup. NoWalk, .05 clean, .10 loss 10, blast 3.25 → 4.75, impact (0,−3.283334), separation **3.652435**, no additional loss. The hit predates any response to this warning. The Frog was telegraphed before the death, so the result does not imply the player could never have evaded the Frog earlier.
+
+## Existing commitment classification
+
+The [admission code](../../../../../Assets/_Project/Core/Combat/ArenaExits.cs) checks a candidate corridor against old claims and gates new conflicting decisions. A conservative envelope covering a path does not prove a hit. For the six tell types, ExitPreserveCommitment, ExitRefuseThenRecover and ExplosiveBeforeAndAfterTell exercise both orders. Their geometry is controlled. Production behaviours are real.
+
+| Existing threat | What remains committed | What is still preventable |
+|---|---|---|
+| Frog melee, ordinary contact, Mossguard bash | Contact value locked at Windup. Frog checks live reach 1.2 and retains its native cancellation rules. Guard retains its own strike. The −1.15 case really hits. | Gate the next Windup. −1.18 Frog and −1.45 guard can wait and resume. No retroactive cancellation or immunity. |
+| Scorpion and native Skitter | Locked facing and strip at Windup. Scorpion's 1.8 × .5 half-width strip has an orientation. The bound reserves 1.8 + .5 plus clearance in every direction. | Gate before tell, including the −1.4 trial. Conservative disc can cover a safe flank. Native motion and later recoveries continue. |
+| Bullfrog | Crouch fixes target, flight and landing remain owned by the leaper. A blocked flight may land short. | Gate Crouch at −4, reserve maximum range and landing radius. Existing air movement continues. |
+| Panther | Lane telegraph commits the lunge and its follow-through. Active lane gives GroundAttack in the prior trial. | Gate new lane or flank at −5. Never halt a committed dash. A global ground-system veto can reject a physically free side. |
+| Pitcher, fan and staggered lob | Aim already telegraphed, outgoing snapshot at release. Bound possible landing range until then. Released payloads keep their target and time. | Veto conflicting Aim at +10, allow harmless distant aim. Veto a new reflection before Glassback queues it. A pending bolt can conservatively veto the entire trial. |
+| Released hostile projectiles and fixed landings | AtPlayer tests the landing disc once. A crossing tracer alone cannot hurt. Player-targeted shots survive ordinary rental return. Pet-targeted shots cannot debit the hero. | Earlier Aim or release policy can reduce conflicts. Existing shots stay. Delay d uses [max(0,d/1.5−.05),2d+.05] for the walk. This can reject safe actual timings. |
+| Native abilities, haste, healing, summons | Existing timers, challenges, attacks, support and healing keep their ownership. Time and target changes can invalidate predictions. | Gate new physical occupants and predicted bolt landings. Pending reflection, lane, thorn, shockwave and fissure checks are conservative. No general guarantee for every special commitment. |
+| Living bodies, shove, knockback | Current position, 1.1 × body radius plus player radius and remaining shove count. No assumption an occupant dies or departs. | Check steps including slides, flush and new shoves. Protect an accepted walk. A blocked pre-existing corridor cannot be restored by denying later arrivals. |
+| Pad warning, repair, finite child | Existing marker already counts. Release still follows normal occupancy checks, relocation and fresh warnings. Repair retains logical ordinal, HP and effect state. | New pads wait or use another legal pad. Entrance separation ≥6 m exceeds a default 3.21 m straight walk. Existing markers and longer frozen walks still need checks. |
+
+## Impossible-case resolution
+
+“Replay” below means a valid opening with controlled setup unless explicitly marked input-only. “Synthetic” identifies a geometry, input constraint, injected speed or load test. “Live” refers to production systems, which can run a saved assignment while the fresh generator is shut. A legal composition alone cannot establish that an exact pose will arise. Unless stated otherwise, 1.5 s, .4 s, .495 m and 3 m/s apply.
+
+| Arrangement | Reachability and outcome | Resolution |
+|---|---|---|
+| Centre, all four walls, all four corners | Real controller perimeter. Controlled centre, wall and coincident corner walks moved 3.275 m. Centre projections at 3 give 3.21. All sign combinations at 17.49 with B=.995P clear. | Positive controls, with one continuous path. No extrapolation to inset deaths. |
+| Exact edge and beyond | 17.505 passes, 17.506 fails actual approach despite a mesh sample. Controller can exceed the nominal bound. Exact 2.5 damages and exact 2.995 fails certification. | Clearance rejection outside the box is real under the rule. Neither a missing NavMesh nor proof of physical damage. |
+| Single inset #5 | Replay, automatic arrow. At the cap even 3.30 cannot get outside 2.5. At native 3.2 some headings miss but all fail clearance. | Physical cap blocker. See [measurements](Geometry.md). |
+| Actual chases from Pair | Input-only NE #5 has no endpoint with sufficient clearance at the cap even ignoring every other actor. SE #4 has no endpoint outside the actual blast at that cap, even with generous walls. | Rollout blocker independent of test wounds or an injected maximum. No claim all native attempts are hit. |
+| Accepted custom frozen radius | Synthetic in-memory #4 assignment using the real validator. Radius 2.8 and 1.5 s pass because 3.30 > 3.295. At centre 3.21 < 3.295. | 33 candidates, NoWalk, retained promise and 12 on standing still. A valid payload need not clear under the ramp. No claim this payload was drawn on a user's machine. |
+| Coincident, .001 apart, overlapping, tangent and separated simultaneous circles | Controlled real deaths. O/O, O/3.2, ±2.5, ±4, O/6 and reversed order work on open floor. Exact overlapping bodies are synthetic, absent evidence for natural coincidence. | One endpoint must clear both. Two identities and bursts survive. No credit for the second hit being blocked by immunity. |
+| Four corners with two deaths A=P, B=.98P | Controlled close pair. B alone has at most 2.883335 after ramp and 2.972635 even at cruise. | Clearance impossible in this geometry. Actual radius can be cleared. Two-copy quota alone is insufficient. |
+| One walking lane, opposed X only | Synthetic lane over real approach. East alone works. ±1 each alone works. Joint travel must exceed 3.995 for clearance or 3.5 for damage avoidance. | Joint physical failure at the cap in the restricted lane. The bare regular floor has no built-in X-only tunnel. Preserve another axis before obstruction. |
+| Tangent post and body | Synthetic east-only post (1.5,.495) blocks, .496 clears. Living body at (1.6,0) blocks until gone. Bodies are live, exact arrangement controlled. | Swept obstruction, including tangency. Later movement and shove can be refused, existing occupancy cannot be erased. |
+| Simultaneous and staggered offsets | Real deaths in controlled replay at 0, 1/60, .1, .25, .5, .75, 1, 1.499, 1.5, 1.501. Early B can retain unchanged A departure. B near A cannot retroactively pay for A. | Preserve original deadlines, stable ordinal ties, and the previous walk on failed recheck. Both cues survive. Timing alone gives no common corridor. |
+| Reversal, elbow and voluntary wait | Controlled reversal at .75, real x=3.03125 then .95625. Synthetic elbow uses a longer second cue. Waiting at centre until 1.25 leaves ≤.75 m. | The reversal works with only .03625 margin on A. Waiting or walking into danger abandons a prior opportunity. No new reaction credit. |
+| Existing melee, ranged, leap, charge and fixed attack | Live types and controlled tells above. #6 actually hits in reaction. Other full bounds can over-reject. | Immutable once committed, independent certification blocker for #6. Resolve future conflicts before a tell. |
+| Landing on start at +.1, radius .1 | Synthetic released shot. Unavoidable during stationary reaction. | Same independent joint blocker. An old landing cannot be destroyed. |
+| Full hostile buffer | Synthetic X-only, 31 at −2 plus one at +2 due +1.1. Also 63+1 in the expanded harness. Conservative brackets block both. | No physical impossibility inferred from the interval veto. Never exceed production 32 or cancel a shot. |
+| Existing warning and pending repair | Live facilities, controlled longer 3 s walk from x=9.5 and pad at 16. Existing marker can force another heading. Opposite pad or wait on repair. | Earlier preventable conflict, original timer and legal retry semantics retained. |
+| Zero speed or 2 s hold at centre | Synthetic. Travel zero, actual hit in an exposed state. | Physical impossibility if present. No such permanent slow established for the three playable heroes. |
+| 2.7 and 2.8 | Injected maxima. 10% slow from 3 gives 2.7. Cruise/ramp 2.970/2.889 and 3.080/2.996 respectively. | First cannot clear 2.995 even with instant acceleration, but could miss 2.5. Second passes by .001 in Core, a fragile margin. |
+| 3 and native 3.2 | Controlled cap, genuine partial input, native full input, real controller. | The search uses min(actual, unbuffed, 3). Overspeed is a model refusal. Full input does not increase the approved budget. |
+| Slow, root, active or expiring hold | Injected slow, .1 or 2 s hold. Rooted enemies still occupy space. Killshot can create a voluntary motor hold. A short hold may expire within reaction. | Stationary-only certification while held. Short expiry is a conservative limitation. No credit from future speed buffs, no premature control removal. |
+| Forced displacement | Storm Caller excluded by schedule, boss holds excluded by regular wave. Drift and shove injected separately. | ForcedMotion on player drift, including queued drift. Existing enemy shove counts, conflicting new shove refused. |
+| Already moving, including wrong way | A compatible velocity can continue. Above-cap speed fails closed. A controlled +3 m/s approach to death at x=2 tries only coasting, one candidate, NoWalk. | ExplosiveMovingTowardDeathCanTurnDespiteNoWalk feeds back Motor velocity and reverses stick at .4. Impact at x=−1.875, separation 3.875, zero damage. A confirmed search limitation, separate from the endpoint proof. |
+| Active dash or cooldown | Real optional action. Active roll and mounted dash lack an ordinary witness. Cooldown permits walking. The inset spends roll before death. | Voluntary special movement cannot supply certification. No forced dash. |
+| Player leaves a protected route | Controlled stay, return before impact or extended wait despite a prior walk. | Ordinary voluntary exposure. A prior opportunity does not excuse a newly imposed unavoidable conflict. |
+
+The full [G3-22 timing, pad and occupancy data](../../22/Verification.md) and [G3-23 damage, ownership and cleanup data](../Verification.md) apply unchanged. A negative trial prevents registration of a hypothetical request only. A genuine death always arms, even on NoWalk, Invalid, ForcedMotion or GroundAttack. Only authoritative termination cancels the damage attempt.

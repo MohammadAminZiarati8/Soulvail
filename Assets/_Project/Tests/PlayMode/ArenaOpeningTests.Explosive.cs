@@ -27,7 +27,9 @@ namespace Soulvail.Tests.PlayMode;
 public sealed partial class ArenaOpeningTests
 {
     private static readonly string[] BlastLayouts = { "centre", "wall", "corner", "only", "stagger", "stay", "shield",
-        "reverse", "inset", "native", "last", "unload", "defeat", "crowd" };
+        "reverse", "inset", "native", "native30", "native60", "paced", "angle30", "angle60",
+        "last", "unload", "defeat", "crowd",
+        "perimeter", "chase-frog", "chase-scorpion", "chase-inset", "chase-cap", "chase-north", "windup" };
 
     [UnityTest, Timeout(180000)]
     public IEnumerator ExplosiveWalk([ValueSource(nameof(BlastLayouts))] string layout)
@@ -58,7 +60,20 @@ public sealed partial class ArenaOpeningTests
             Assert.True(opening.Matches(Saved));
             Assert.AreEqual(392, Saved.Seed);
             var motor = Ui.Read<RunState, PlayerMotor>(State, "Motor", true);
-            if (layout != "native")
+            bool inset = layout is "inset" or "native" or "native30" or "native60" or "paced" or "angle30" or "angle60";
+            if (layout == "perimeter" || layout.StartsWith("chase-", System.StringComparison.Ordinal))
+            {
+                Pause.Resume(PauseReason.Menu);
+                Assert.AreEqual(3.2f, motor.Speed.Value);
+                if (layout == "perimeter")
+                    yield return BlastPerimeter(motor);
+                else
+                    yield return BlastChase(layout, motor);
+                yield return _game.Acknowledged();
+                CollectionAssert.AreEqual(checkpoint, File.ReadAllBytes(Live("run.json")));
+                yield break;
+            }
+            if (layout != "windup" && (!inset || layout == "inset"))
                 motor.Speed.Base = 3;
             var body = Player.GetComponent<CharacterController>();
             Assert.AreEqual(.495f, body.radius + body.skinWidth, .00001f);
@@ -86,7 +101,7 @@ public sealed partial class ArenaOpeningTests
             {
                 "wall" => new Vector3(17, 0, 0),
                 "corner" => new Vector3(17, 0, 17),
-                "inset" or "native" => new Vector3(17.49f, 0, 17.49f),
+                _ when inset => new Vector3(17.49f, 0, 17.49f),
                 _ => Vector3.zero
             };
             Player.Teleport(origin);
@@ -130,6 +145,13 @@ public sealed partial class ArenaOpeningTests
             }
             Assert.AreEqual(ArenaCues.Glyph.Bomb, CueAt(a.Id).Style.Icon);
             Assert.AreEqual(ArenaCues.Glyph.Bomb, CueAt(b.Id).Style.Icon);
+            if (layout == "windup")
+            {
+                yield return BlastWindup(exits);
+                Assert.AreEqual(1, bursts);
+                yield return _game.Acknowledged();
+                yield break;
+            }
             if (layout == "last")
             {
                 for (int i = 0; i < 900 && State.EnemiesLeft > 1; i++)
@@ -157,7 +179,7 @@ public sealed partial class ArenaOpeningTests
                 Snap("next");
                 yield break;
             }
-            if (layout is "inset" or "native")
+            if (inset)
             {
                 // A separated living body near an open corner. Let the actual
                 // Ranger pick, fire and kill the already wounded Frog.
@@ -173,12 +195,25 @@ public sealed partial class ArenaOpeningTests
                 Assert.AreEqual(ArenaExits.Result.NoWalk, exits.Protection);
                 Assert.False(Ui.Combat.Charge.IsReady);
                 Snap("warning");
-                for (int i = 1; i <= 30; i++)
+                Assert.AreEqual(15.99208f, death.Centre.X, .001f);
+                Assert.AreEqual(15.96641f, death.Centre.Z, .001f);
+                int rate = layout switch { "native30" or "angle30" => 30, "native60" or "angle60" => 60, _ => 20 };
+                var stick = layout switch
+                {
+                    "paced" => Vector2.left * (3f / 3.2f),
+                    "angle30" => new Vector2(-1, .004f).normalized,
+                    "angle60" => new Vector2(-1, .015f).normalized,
+                    _ => Vector2.left
+                };
+                int frames = rate * 3 / 2;
+                Time.captureDeltaTime = 1f / rate;
+                for (int i = 1; i <= frames; i++)
                 {
                     yield return null;
-                    if (i == 7)
-                        InputSystem.QueueStateEvent(_pad, new GamepadState { leftStick = Vector2.left });
-                    if (i < 30)
+                    Assert.AreEqual(1f / rate, world.Dt, .00001f);
+                    if (i == rate * 2 / 5 - 1)
+                        BlastStick(stick);
+                    if (i < frames)
                         Assert.AreEqual(before, State.PlayerHp);
                 }
                 Assert.Zero(exits.Count);
@@ -187,7 +222,14 @@ public sealed partial class ArenaOpeningTests
                 separation.Y = 0;
                 Debug.Log($"G323 {layout} position={State.PlayerPosition} separation={separation.Length():R} loss={before - State.PlayerHp}");
                 Assert.Less(separation.Length(), 2.995f);
-                Assert.AreEqual(layout == "native" ? 0 : 12, before - State.PlayerHp);
+                Assert.AreEqual(layout is "inset" or "paced" ? 3f : 3.2f, motor.Velocity.Length(), .0001f);
+                // A partial throw caps the target but still accelerates at native speed / .06.
+                float travel = 0;
+                for (int tick = 1; tick <= frames - rate * 2 / 5; tick++)
+                    travel += motor.Speed.Value * Mathf.Min(stick.magnitude, tick / (rate * .06f)) / rate;
+                Assert.AreEqual(17.49f - travel, State.PlayerPosition.X, .001f);
+                Assert.AreEqual(17.49f + travel * stick.normalized.y, State.PlayerPosition.Z, .001f);
+                Assert.AreEqual(layout is "native" or "angle30" or "angle60" ? 0 : 12, before - State.PlayerHp);
                 Assert.AreEqual(1, bursts);
                 yield return _game.Acknowledged();
                 yield break;
@@ -365,6 +407,219 @@ public sealed partial class ArenaOpeningTests
         {
             AudioListener.volume = volume;
         }
+    }
+
+    // Send ordinary stick input, including a partial throw after the Input System dead zone.
+    private void BlastStick(Vector2 input)
+    {
+        var settings = InputSystem.settings;
+        if (input.sqrMagnitude is > 0 and < 1)
+            input = input.normalized * Mathf.Lerp(settings.defaultDeadzoneMin, settings.defaultDeadzoneMax, input.magnitude);
+        InputSystem.QueueStateEvent(_pad, new GamepadState { leftStick = input });
+    }
+
+    private IEnumerator BlastPerimeter(PlayerMotor motor)
+    {
+        var world = Ui.Read<RunTicker, WorldSnapshot>(_game.Ticker, "_snapshot");
+        var body = Player.GetComponent<CharacterController>();
+        Assert.AreEqual(.45f, body.radius, .00001f);
+        Assert.AreEqual(.045f, body.skinWidth, .00001f);
+        yield return null;
+        foreach (int i in new[] { 1, 0, -1 })
+            foreach (int j in new[] { 1, 0, -1 })
+            {
+                if (i == 0 && j == 0)
+                    continue;
+                var axis = new Vector3(i, 0, j);
+                var direction = new Vector2(i, j).normalized;
+                Player.Teleport(axis * 16.9f);
+                BlastStick(direction);
+                for (int k = 1; k <= 10; k++)
+                {
+                    yield return null;
+                    if (k == 1)
+                        Assert.AreEqual(3.2f * .05f / .06f, motor.Velocity.Length(), .0001f);
+                }
+                Assert.IsTrue(body.isGrounded);
+                Assert.IsTrue((body.collisionFlags & CollisionFlags.Sides) != 0);
+                var stop = State.PlayerPosition;
+                float limit = i == 0 || j == 0 ? 17.505f : 17.51818f;
+                Assert.AreEqual(limit * i, stop.X, .001f);
+                Assert.AreEqual(limit * j, stop.Z, .001f);
+                if (i == 0 || j == 0)
+                {
+                    var origin = axis * 17 + Vector3.up * .5f + Vector3.Cross(axis, Vector3.up);
+                    Assert.True(Physics.Raycast(origin, axis, out var wall, 2));
+                    Assert.AreEqual(1, wall.distance, .001f, wall.collider.name);
+                    Debug.Log($"G323 barrier {wall.collider.name} face={wall.point:F5}");
+                }
+                BlastStick(Vector2.zero);
+                yield return null;
+                Assert.AreEqual(1.2f, motor.Velocity.Length(), .0001f);
+                yield return null;
+                Assert.Zero(motor.Velocity.Length());
+                Assert.Less(Point.Distance(stop, State.PlayerPosition), .001f);
+                Debug.Log($"G323 stop {i},{j} contact={stop} rest={State.PlayerPosition}");
+                foreach (float x in new[] { 17.49f, 17.505f, 17.506f, 17.6f })
+                {
+                    Point p = new(i * x, 0, j * x);
+                    Assert.True(UnityEngine.AI.NavMesh.SamplePosition(axis * x, out var hit, .12f, UnityEngine.AI.NavMesh.AllAreas));
+                    Assert.AreEqual(p.X, hit.position.x, .001f);
+                    Assert.AreEqual(p.Z, hit.position.z, .001f);
+                    Assert.AreEqual(x <= 17.505f, world.ClearApproach(p, Point.Zero, .495f), p.ToString());
+                }
+            }
+    }
+
+    // From the frozen opening all the way to impact. No teleport, stat change,
+    // wound, target selection, forced release or direct damage in these chases.
+    private IEnumerator BlastChase(string layout, PlayerMotor motor)
+    {
+        int ordinal = layout == "chase-frog" ? 5 : 4;
+        bool south = layout is "chase-inset" or "chase-cap" or "chase-north";
+        int sign = south ? -1 : 1;
+        var exits = Ui.Read<RunState, ArenaExits>(State, "DeathWarnings", true);
+        var hub = _game.Scope.Resolve<DomainEventHub>();
+        int shots = 0, bursts = 0;
+        float hpAtBurst = 0;
+        hub.Subscribe<ProjectileFired>(shot => { if (shot.SourceId == 0 && shot.ShotOrigin == ShotOrigin.Ranger) shots++; });
+        hub.Subscribe<PlayerDamaged>(hit =>
+        {
+            if (exits.Count != 0 || bursts != 0)
+                Debug.Log($"G323 {layout} #{ordinal} t={State.Time:R} loss={hit.ToHp} blocked={hit.Blocked}");
+        });
+        hub.Subscribe<ArenaExits.Cue>(cue =>
+        {
+            if (cue.Burst && cue.Warning.Ordinal == ordinal)
+            {
+                bursts++;
+                hpAtBurst = State.PlayerHp;
+            }
+        });
+        Assert.AreEqual(0, State.PlayerPosition.X);
+        Assert.AreEqual(-6, State.PlayerPosition.Z);
+        // Release to shoot while standing, resume the approach, then trim the
+        // final centimetres with one small stick throw after braking.
+        BlastStick(new Vector2(1, south ? -.55f : 1).normalized);
+        for (int step = 1; step <= 320; step++)
+        {
+            yield return null;
+            if (ordinal == 4 && step == (south ? 60 : 100))
+                BlastStick(Vector2.zero);
+            if (ordinal == 4 && step == (south ? 113 : 143))
+                BlastStick(new Vector2(1, south ? -.76f : 1).normalized);
+            if (State.PlayerPosition.X >= 17.4f && sign * State.PlayerPosition.Z >= 17.4f)
+                break;
+        }
+        if (south)
+            for (int k = 0; k < 4; k++)
+                yield return null;
+        BlastStick(Vector2.zero);
+        for (int k = 0; k < 3; k++)
+            yield return null;
+        var stop = State.PlayerPosition;
+        BlastStick(new Vector2(17.49f - stop.X, sign * 17.49f - stop.Z) / (.05f * motor.Speed.Value));
+        yield return null;
+        BlastStick(Vector2.zero);
+        yield return WaitFor(() => exits.Count > 0, "automatic lethal in the corner");
+        var death = exits.Active[0];
+        var from = State.PlayerPosition;
+        Debug.Log($"G323 {layout} #{ordinal} t={death.Start:F5} P={from} C={death.Centre} hp={State.PlayerHp} shots={shots} result={exits.Protection} trials={exits.Candidates}");
+        Assert.AreEqual(ordinal, death.Ordinal);
+        Assert.AreEqual(17.49f, from.X, .001f);
+        Assert.AreEqual(sign * 17.49f, from.Z, .001f);
+        Assert.Zero(motor.Velocity.Length());
+        Assert.GreaterOrEqual(shots, 4);
+        Assert.AreEqual(ArenaExits.Result.NoWalk, exits.Protection);
+        Assert.AreEqual(33, exits.Candidates);
+        Assert.AreEqual(1.5, death.Impact - death.Start, .00001);
+        if (south)
+        {
+            Assert.AreEqual(4, shots);
+            Assert.AreEqual(15.90373f, death.Centre.X, .001f);
+            Assert.AreEqual(-15.94772f, death.Centre.Z, .001f);
+            Assert.AreEqual(10.15, death.Start, .0001);
+        }
+        if (ordinal == 5 || south)
+        {
+            // Even instant acceleration at 3 m/s fails. Bound the outer corner
+            // and both arc ends, relaxing the wall by two skins for the SE case.
+            float x = from.X - death.Centre.X, z = sign * (from.Z - death.Centre.Z);
+            Assert.Greater(Mathf.Min(x, z), .1f);
+            float h = (south ? 17.595f : 17.505f) - Mathf.Min(from.X, sign * from.Z);
+            float required = death.Radius + (south ? 0 : .495f);
+            Assert.Less(new Vector2(x + h, z + h).magnitude, required);
+            Assert.Less(new Vector2(x - 3.3f, z + h).magnitude, required);
+            Assert.Less(new Vector2(x + h, z - 3.3f).magnitude, required);
+        }
+        var escape = layout switch
+        {
+            "chase-cap" => Vector2.up * (3f / 3.2f),
+            "chase-north" => Vector2.up,
+            _ => Vector2.left
+        };
+        for (int k = 1; k <= 30; k++)
+        {
+            yield return null;
+            if (k == 7)
+                BlastStick(escape);
+            if (ordinal == 4 && escape == Vector2.left && k == 29)
+                ReadFloor("blast-" + layout);
+            if (k < 30)
+                Assert.Zero(bursts);
+        }
+        var delta = State.PlayerPosition - death.Centre;
+        delta.Y = 0;
+        Debug.Log($"G323 {layout} #{ordinal} impact={State.PlayerPosition} distance={delta.Length():R} hp={hpAtBurst}->{State.PlayerHp}");
+        Assert.AreEqual(1, bursts);
+        Assert.AreEqual(layout == "chase-cap" ? 3f : 3.2f, motor.Velocity.Length(), .0001f);
+        Assert.Less(delta.Length(), 2.995f);
+        if (layout == "chase-north")
+            Assert.Greater(delta.Length(), 2.5f);
+        else
+            Assert.Less(delta.Length(), 2.5f);
+        Assert.AreEqual(ordinal == 5 || layout == "chase-north" ? 0 : 12, hpAtBurst - State.PlayerHp);
+    }
+
+    private IEnumerator BlastWindup(ArenaExits exits)
+    {
+        yield return WaitFor(() => State.ArenaEnemyId(6) > 0, "ordinary Frog");
+        var frog = BodyAt(6);
+        Assert.True(Ui.Enemies.Registry.TryGet(frog.Id, out var actor));
+        frog.transform.position = Vector3.left * 1.15f;
+        yield return WaitFor(() => ((ChaserBehaviour)actor.Behaviour).State == ChaserState.Windup, "Frog tell");
+        // TickChase emits one final hop on entry. Set the controlled windup
+        // pose after that intent is flushed, before the timer starts advancing.
+        frog.transform.position = Vector3.left * 1.15f;
+        for (int i = 0; i < 5; i++)
+            yield return null;
+        var scorpion = BodyAt(4);
+        scorpion.transform.position = Vector3.right * 1.6f;
+        yield return null;
+        Assert.AreEqual(.3f, actor.Blackboard.StateTimer, .0001f);
+        Assert.AreEqual(-1.15f, actor.Position.X, .001f);
+        Assert.AreEqual(0, actor.Position.Z, .001f);
+        Assert.AreEqual(0, State.PlayerPosition.X, .001f);
+        Assert.AreEqual(0, State.PlayerPosition.Z, .001f);
+        float hp = State.PlayerHp;
+        Ui.Enemies.ApplyHeroDamage(scorpion.Id, 999, State.Time, Ui.Combat);
+        var death = exits.Active[0];
+        Assert.AreEqual(1.6f, death.Centre.X, .001f);
+        Assert.AreEqual(0, death.Centre.Z, .001f);
+        for (int i = 1; i <= 30; i++)
+        {
+            yield return null;
+            if (i == 1)
+                Assert.AreEqual(ArenaExits.Result.NoWalk, exits.Protection);
+            if (i == 7)
+                BlastStick(Vector2.down * (3f / 3.2f));
+            Assert.AreEqual(i == 1 ? 0 : 10, hp - State.PlayerHp, $"step {i}");
+        }
+        Assert.Zero(exits.Count);
+        var delta = State.PlayerPosition - death.Centre;
+        delta.Y = 0;
+        Debug.Log($"G323 windup centre={death.Centre} impact={State.PlayerPosition} distance={delta.Length():R} loss={hp - State.PlayerHp}");
+        Assert.Greater(delta.Length(), 2.995f);
     }
 }
 #endif

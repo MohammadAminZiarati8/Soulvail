@@ -795,9 +795,22 @@ public sealed partial class ArenaFlowTests
     [Test]
     public void CommanderNaturalHordeKeepsRecipientsAcrossTiers()
     {
-        var draw = ArenaDiskTests.Draw(_catalog, 26, 16);
-        var opening = Reach(26, ArenaObjective.Horde, p => p.Random.Equals(draw.Random));
-        Stop();
+        // Seed 16 is the G3-20 six-gate draw. Replay the exact accepted trio against current code.
+        var current = _catalog;
+        ArenaSnapshot opening;
+        try
+        {
+            var settings = ArenaBalance.Initial();
+            settings.Modifiers[6].Gate = settings.Modifiers[6].Gate with { Enabled = false };
+            _catalog = ArenaDiskTests.WithBalance(current, settings);
+            var draw = ArenaDiskTests.Draw(_catalog, 26, 16);
+            opening = Reach(26, ArenaObjective.Horde, p => p.Random.Equals(draw.Random));
+            Stop();
+        }
+        finally
+        {
+            _catalog = current;
+        }
         Assert.AreEqual(16, opening.Seed);
         CollectionAssert.AreEqual(new[] { 11, 13, 17 }, opening.Plan.Modifiers.Select(m => m.Ordinal));
         var baseline = new List<object>();

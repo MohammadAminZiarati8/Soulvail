@@ -200,7 +200,7 @@ MonoBehaviour:
         _weightPercent: 100
     - _id: modifier.enraged
       _gate:
-        _enabled: 0
+        _enabled: 1
         _firstWave: 21
         _weight: 1
       _limit: 1

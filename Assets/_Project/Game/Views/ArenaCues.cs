@@ -10,7 +10,7 @@ namespace Soulvail.Game.Views;
 /// <summary>One presentation slot per living rental. Only the event watermark survives repair.</summary>
 public sealed class ArenaCues
 {
-    public enum Glyph { None, Bolt, Crest, Pennant, Plus, Healing, Swords }
+    public enum Glyph { None, Bolt, Crest, Pennant, Plus, Healing, Swords, Ember }
     public enum Pulse { None, Activate, Break, Spark }
     public record struct Style(Glyph Icon, bool Accent = false, float Range = 0, int Stacks = 0);
     public record struct Frame(int Id, Style Style, bool Recipient, Pulse Pulse, float Progress,
@@ -41,6 +41,14 @@ public sealed class ArenaCues
 
     public int Count { get; private set; }
     internal double Elapsed => _session.ArenaElapsedSeconds;
+    internal Vector3 PlayerCenter
+    {
+        get
+        {
+            var p = _session.State.PlayerPosition;
+            return new Vector3(p.X, p.Y + 1, p.Z);
+        }
+    }
     internal bool HasPresentation { get; private set; }
 
     private int Find(int id)
@@ -77,6 +85,11 @@ public sealed class ArenaCues
             if (binding?.Modifier?.Effect is ArenaPlan.Commander commander)
             {
                 slot.Style = new Style(Glyph.Pennant, Range: commander.RadiusMetres);
+                HasPresentation = true;
+            }
+            else if (binding?.Modifier?.Effect is ArenaPlan.Enraged)
+            {
+                slot.Style = new Style(Glyph.Ember);
                 HasPresentation = true;
             }
             else if (binding?.Modifier?.Effect is ArenaPlan.Berserker)
@@ -259,6 +272,8 @@ public sealed class ArenaCues
         if (slot.ShieldOrdinal != 0 && _session.State.ArenaBinding(slot.Id) is { ShieldCapacity: > 0 } shield)
             fraction = shield.ShieldRemaining / shield.ShieldCapacity;
         var style = slot.Style;
+        if (style.Icon == Glyph.Ember && _session.State.ArenaBinding(slot.Id) is { } enraged)
+            style.Stacks = enraged.Stacks;
         double healingTime = 0;
         if (style.Icon == Glyph.Plus && _session.State.ArenaBinding(slot.Id) is { } patient)
         {

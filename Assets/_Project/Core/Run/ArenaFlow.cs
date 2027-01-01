@@ -186,7 +186,7 @@ internal sealed class ArenaFlow : IDisposable
         _events.Publish(new ArenaWaveStarted(Plan.Wave, Plan.Count, Plan.Cost));
     }
 
-    internal void EnterFrame(WorldSnapshot world, float now)
+    internal void EnterFrame(WorldSnapshot world)
     {
         AtBoundary = false;
         if (Phase == ArenaRunPhase.Prepared)
@@ -211,7 +211,13 @@ internal sealed class ArenaFlow : IDisposable
             if (id > 0 && _enemies.Registry.TryGet(id, out var agent) && agent.IsAlive && !Present(world, id))
                 _enemies.Despawn(id);
         }
-        _enemies.Arena.Advance(world.Dt, now, _enemies, _combat);
+    }
+
+    // A due Unyielding death must see this step's positions, including any boundary crossing.
+    internal void AdvanceLives(float dt, float now)
+    {
+        if (Phase == ArenaRunPhase.Combat && !Stopped)
+            _enemies.Arena.Advance(dt, now, _enemies, _combat);
     }
 
     private static bool Present(WorldSnapshot world, int id)

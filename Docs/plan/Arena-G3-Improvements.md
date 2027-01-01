@@ -1,6 +1,6 @@
 # Arena G3 playtest improvements
 
-**1 January 2027 · plan committed at `c10d4a5e` on main · 20/72 complete · next G3-21, awaiting explicit instruction.** This checklist belongs to the [AR38–40 follow-up](Arena-Implementation.md#phase-10--balance). AR38–40 engineering acceptance stays open, G3 belongs to the owner and AR41–42 has not started.
+**1 January 2027 · plan committed at `c10d4a5e` on main · 21/72 complete · next G3-22, awaiting explicit instruction.** This checklist belongs to the [AR38–40 follow-up](Arena-Implementation.md#phase-10--balance). AR38–40 engineering acceptance stays open, G3 belongs to the owner and AR41–42 has not started.
 
 The [six decisions](Arena-G3-Decisions.md) govern changed mechanics and initial values. The [Arena plan](Arena-Implementation.md) governs unchanged behaviour. [Design notes](Arena-Design.md) explain the intended play experience. The [AR38–40 measurements](Arena-AR38-40-Verification.md) are the comparison baseline. Earlier tables, including G2, describe earlier builds wherever they differ. **Approved** means approved for initial testing. **Trial** means an engineering choice that can be tuned with evidence.
 
@@ -14,14 +14,14 @@ Follow numeric order on main, one requested task per session. The numbers after 
 |---|---|---:|---|
 | A · [Timing and wave feedback](#phase-a) | 01–04 | 4/4 | Paired jump and objective transitions are legible |
 | B · [Settings, replay and regular growth](#phase-b) | 05–11 | 7/7 | Legacy openings preserved, first pressure comparison |
-| C · [Modifier system and content](#phase-c) | 12–24 | 9/13 | Eight effects individually checked, measured together |
+| C · [Modifier system and content](#phase-c) | 12–24 | 10/13 | Eight effects individually checked, measured together |
 | D · [Boss systems](#phase-d) | 25–34 | 0/10 | Scaled reference solos, deterministic rotations, safe layouts |
 | E · [Solo admissions](#phase-e) | 35–43 | 0/9 | Eight individual decisions, ten intended solos, comparison before pairs |
 | F · [Pair safety and test support](#phase-f) | 44–54 | 0/11 | Shared safety checks and move-specific coverage ready |
 | G · [Individual pair decisions](#phase-g) | 55–66 | 0/12 | Reference rechecked, 11 candidates individually admitted or held |
 | H · [Integrated review](#phase-h) | 67–72 | 0/6 | Current technical evidence and owner playtest brief |
 
-**Counters to maintain** · 6/8 modifiers verified · 6/8 enabled in production (Armored, Haste, Shielded, Regeneration, Berserker and Commander only) · 2 previously enabled solos, 0/8 additions verified · 1 previously enabled pair, 0/12 G3 dispositions · 0/144 potential positioning cases · 0/7 paths reviewed together. Record pass, reproducible rejection, or blocked separately. Next eligible ID is **G3-21**. Active configuration is the G2/AR38–40 candidate with [corrected paired Croaker timing](Arena-G3/01/Verification.md), [wave objectives and Hunt markers](Arena-G3/03/Verification.md), [objective success and survivor fades](Arena-G3/04/Verification.md), [regular HP and damage growth on fresh draws](Arena-G3/09/Verification.md), [capped positive movement on fresh draws](Arena-G3/10/Verification.md), [Armored](Arena-G3/15/Verification.md), [Haste](Arena-G3/16/Verification.md), [Shielded](Arena-G3/17/Verification.md), [Regeneration](Arena-G3/18/Verification.md), [Berserker](Arena-G3/19/Verification.md) and [Commander on eligible regular enemies](Arena-G3/20/Verification.md). [Open risks](#coverage-and-holds) retain their existing gates. Maintain these fields and evidence links here. Reopen affected rows if later changes invalidate their evidence.
+**Counters to maintain** · 7/8 modifiers verified · 7/8 enabled in production (Armored, Haste, Shielded, Regeneration, Berserker, Commander and Enraged only) · 2 previously enabled solos, 0/8 additions verified · 1 previously enabled pair, 0/12 G3 dispositions · 0/144 potential positioning cases · 0/7 paths reviewed together. Record pass, reproducible rejection, or blocked separately. Next eligible ID is **G3-22**. Active configuration is the G2/AR38–40 candidate with [corrected paired Croaker timing](Arena-G3/01/Verification.md), [wave objectives and Hunt markers](Arena-G3/03/Verification.md), [objective success and survivor fades](Arena-G3/04/Verification.md), [regular HP and damage growth on fresh draws](Arena-G3/09/Verification.md), [capped positive movement on fresh draws](Arena-G3/10/Verification.md), [Armored](Arena-G3/15/Verification.md), [Haste](Arena-G3/16/Verification.md), [Shielded](Arena-G3/17/Verification.md), [Regeneration](Arena-G3/18/Verification.md), [Berserker](Arena-G3/19/Verification.md), [Commander](Arena-G3/20/Verification.md) and [Enraged on eligible regular enemies](Arena-G3/21/Verification.md). [Open risks](#coverage-and-holds) retain their existing gates. Maintain these fields and evidence links here. Reopen affected rows if later changes invalidate their evidence.
 
 ## Session contract
 
@@ -318,11 +318,13 @@ Trial limits use the whole plan as a conservative simultaneous bound. One direct
 
   **Pass · 1 January 2027** · [Coverage, handoff, attack commitments, production draws and muted camera sequences](Arena-G3/20/Verification.md) on `6900b52f` plus G3-20, Unity 6000.3.23f1. Final distinct cases after focused reruns, EditMode 817/817/0/0 and PlayMode 16/16/0/0, zero skipped. At 5.999 and 6 m, 10 damage and 5 m/s became 12.5 and 5.75. At 6.001 m or last source death, 10 and 5. One bonus through overlap and handoff. W21 seeds 306 and 20 drew Frog and Bullfrog. All 64 gate combinations, mirrored insets, repair, retirement, replay, Campaign, save hashes and warmed allocation checks passed. Only Armored, Haste, Shielded, Regeneration, Berserker and Commander enabled, 6/8 verified. Next G3-21 awaits separate instruction.
 
-- [ ] **G3-21 · Enraged** — Needs 14.
+- [x] **G3-21 · Enraged** — Needs 14.
 
   Each non-summoned ally death within **8 m** gives **+10% damage and +5% movement**, up to **5** stacks. Refresh a single **8 s** timer on a qualifying gain, including a trial refresh at cap. Expire all together. Grow a fire aura with stacks and show the count overhead. Ignore self, summons, retirement and duplicate notifications.
 
   **Pass/check** E simultaneous near/far deaths, last gain before expiry, sixth qualifying death, source death, summon and despawn. Five yield +50%/+25% before movement cap, then zero at expiry. P/V check count and aura tiers across a mass kill. This targets event ordering and timer reuse.
+
+  **Pass · 1 January 2027** · [Death eligibility, measurements A–F, production draws and timed camera sequences](Arena-G3/21/Verification.md) on `fb727727` plus G3-21, Unity 6000.3.23f1. Final distinct cases after focused reruns, EditMode 892/892/0/0 and PlayMode 19/19/0/0, zero skipped. 7.999/8/8.001 m yielded 1/1/0. Five gains raised 10 damage and 5 m/s to 15 and 6.25. A sixth at 11.5 s kept five and moved expiry from 12 to 19.5. Both death orders, commitments, repair, retirement, replay, Campaign, save hashes, allocation checks and mirrored layouts passed. W21 seeds 5 and 7 drew Scorpion and Frog. All 128 gate combinations passed. Armored, Haste, Shielded, Regeneration, Berserker, Commander and Enraged enabled, 7/8 verified. Next G3-22 awaits separate instruction.
 
 - [ ] **G3-22 · Protect a walkable exit for death warnings** — Needs 13–14.
 

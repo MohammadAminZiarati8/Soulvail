@@ -1,0 +1,68 @@
+G321 before sim=325.144135 live=9
+G321 Hunt-arrival t=0.00000 id=10 at=<16, 0, 0> stacks=0 last= speed=1.375
+G321 inactive t=0.15000 id=10 at=<-4, 0.03999996, -6> stacks=0 last= speed=1.375
+G321 ordinary t=0.25000 id=10 at=<-4, 0.03999996, -6> stacks=0 last= speed=1.375
+G321 summon t=0.30000 id=10 at=<-4, 0.03999996, -6> stacks=0 last= speed=1.375
+G321 despawn t=0.35000 id=10 at=<-4, 0.03999996, -6> stacks=0 last= speed=1.375
+G321 pushed t=0.55000 id=10 at=<-4, 0.03999996, -6> stacks=0 last= speed=1.375
+G321 outside t=0.60000 id=10 at=<-4, 0.03999996, -6> stacks=0 last= speed=1.375
+G321 break t=0.65000 id=10 at=<-4, 0.03999996, -6> stacks=0 last= speed=1.375
+G321 ally=6 at=<4, 0.03999996, -6> ground=8
+G321 gain1 t=1.50000 id=10 at=<-4, 0.03999996, -6> stacks=1 last=1.45000 speed=1.4437499
+G321 crowd t=1.60000 id=10 at=<-4, 0.03999996, -6> stacks=1 last=1.45000 speed=1.4437499
+G321 ally=12 at=<-2, 0.03999996, -2> ground=4.472136
+G321 gain2 t=1.90000 id=10 at=<-4, 0.03999996, -6> stacks=2 last=1.85000 speed=1.5125
+G321 ally=3 at=<-7, 0.03999984, -3> ground=4.2426405
+G321 gain3 t=2.20000 id=10 at=<-4, 0.03999996, -6> stacks=3 last=2.15000 speed=1.58125
+G321 ally=2 at=<1, 0.03999984, -9> ground=5.83095169
+G321 gain4 t=2.50000 id=10 at=<-4, 0.03999996, -6> stacks=4 last=2.45000 speed=1.625
+G321 ally=8 at=<-2, 0.03999984, -8> ground=2.828427
+G321 gain5 t=2.80000 id=10 at=<-4, 0.03999996, -6> stacks=5 last=2.75000 speed=1.625
+G3-14 stable objects/meshes/materials/subscribers (10356, 911, 154, 478)
+G321 cap t=6.05000 id=10 at=<-4, 0.03999996, -6> stacks=5 last=2.75000 speed=1.625
+G321 ally=4 at=<-5, 0.03999996, -9> ground=3.1622777
+G321 gain6 t=6.35000 id=10 at=<-4, 0.03999996, -6> stacks=5 last=6.30000 speed=1.625
+G321 refreshed t=11.30000 id=10 at=<-4, 0.03999996, -6> stacks=5 last=6.30000 speed=1.625
+G321 before-expiry t=14.25000 id=10 at=<-4, 0.03999996, -6> stacks=5 last=6.30000 speed=1.625
+G321 expired t=14.30000 id=10 at=<-4, 0.03999996, -6> stacks=0 last= speed=1.375
+G321 restart t=14.40000 id=10 at=<-4, 0.03999996, -6> stacks=1 last=14.35000 speed=1.4437499
+G321 lost1 sim=339.940521 live=15
+G321 repair request old=10 current=0 phase=Combat pause=
+G321 repair1 t=15.50000 id=27 at=<-4, 0.04499996, -6> stacks=1 last=14.35000 speed=1.4437499
+G321 lost0 sim=347.688629 live=1
+G321 repair request old=27 current=0 phase=Combat pause=
+G321 repair0 t=22.40000 id=28 at=<-4, 0.04499996, -6> stacks=0 last= speed=1.375
+G321 Shield-arrival t=0.00000 id=1 at=<-16, 0, 0> stacks=0 last= speed=2.42
+G321 scorpion-cold t=7.80000 id=1 at=<-4, 0.03999996, -6> stacks=0 last= speed=2.42
+G321 shatter t=7.85000 id=1 at=<-4, 0.03999996, -6> stacks=0 last= speed=2.42
+G321 scorpion-move t=9.25000 id=1 at=<-3.758, 0.03999996, -6> stacks=0 last= speed=2.42
+G321 scorpion-windup t=10.20000 id=1 at=<-1.459, 0.03999996, -6> stacks=0 last= speed=2.42
+G321 scorpion-gain t=10.25000 id=1 at=<-1.459, 0.03999996, -6> stacks=1 last=10.20000 speed=2.541
+G321 scorpion-strike t=10.80000 id=1 at=<-1.459, 0.03999996, -6> stacks=1 last=10.20000 speed=2.541
+G321 scorpion-haste t=11.80000 id=1 at=<-5.714, 0.03999996, -6> stacks=1 last=10.20000 speed=2.86
+G321 scorpion-slow t=11.85000 id=1 at=<-5.571, 0.03999996, -6> stacks=1 last=10.20000 speed=2.00199986
+G321 scorpion-root t=11.90000 id=1 at=<-5.4709, 0.03999996, -6> stacks=1 last=10.20000 speed=2.00199986
+G321 moving t=17.95000 id=1 at=<-2.9197, 0.0399999, -6> stacks=1 last=10.20000 speed=2.541
+G321 moving-expiry t=18.20000 id=1 at=<-2.28445, 0.0399999, -6> stacks=0 last= speed=2.42
+G321 due-windup t=26.00000 id=1 at=<-1, 0.03999996, -6> stacks=1 last=18.25000 speed=2.541
+G321 expired-windup t=26.25000 id=1 at=<-1, 0.03999996, -6> stacks=0 last= speed=2.42
+G321 Normal-arrival t=0.00000 id=9 at=<-9, 0, -16> stacks=0 last= speed=1.375
+G321 frog-cold t=0.15000 id=9 at=<-4, 0.03999996, -6> stacks=0 last= speed=1.375
+G321 frog-move t=1.10000 id=9 at=<-3.82125, 0.03999996, -6> stacks=0 last= speed=1.375
+G321 frog-windup t=2.70000 id=9 at=<-1.14, 0.03999996, -6> stacks=0 last= speed=1.375
+G321 frog-gain t=2.75000 id=9 at=<-0.9612501, 0.03999996, -6> stacks=1 last=2.70000 speed=1.4437499
+G321 frog-strike t=3.10000 id=9 at=<-0.9612501, 0.03999996, -6> stacks=1 last=2.70000 speed=1.4437499
+G321 frog-haste t=3.85000 id=9 at=<-5.78875, 0.03999996, -6> stacks=1 last=2.70000 speed=1.625
+G321 frog-slow t=3.90000 id=9 at=<-5.5775, 0.0399999, -6> stacks=1 last=2.70000 speed=1.13749993
+G321 frog-root t=3.95000 id=9 at=<-5.429625, 0.03999996, -6> stacks=1 last=2.70000 speed=1.13749993
+G321 overlap t=4.00000 id=9 at=<-3, 0.04499996, -6> stacks=1 last=2.70000 speed=1.13749993
+G321 mixed t=4.05000 id=9 at=<-4.762959, 0.0399999, -6> stacks=4 last=4.00000 speed=1.13749993
+G321 contrast t=6.00000 id=9 at=<-4.429625, 0.03999996, -6> stacks=4 last=4.00000 speed=1.13749993
+G321 maximum t=6.95000 id=9 at=<-4.429625, 0.03999996, -6> stacks=5 last=6.95000 speed=1.625
+G321 last t=14.70000 id=9 at=<-0.8900001, 0.03999996, -6> stacks=5 last=6.95000 speed=1.625
+G321 recovery sim=361.93515 live=0
+G321 fresh sim=364.43454 live=0
+G321 Survival-arrival t=0.00000 id=1 at=<16, 0, 0> stacks=0 last= speed=2.42
+G321 survive t=33.05000 id=1 at=<-4, 0.03999996, -6> stacks=1 last=33.00000 speed=2.541
+G321 timeout sim=354.187042 live=0
+G321 retiring t=0.20000 id=10 at=<-4, 0.03999996, -6> stacks=5 last=0.15000 speed=1.625

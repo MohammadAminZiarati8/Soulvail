@@ -32,6 +32,8 @@ public sealed class ArenaEnemyRuntime
         public double HealDelay { get; internal set; } = 0;
         public bool Exhausted { get; internal set; } = false;
         public bool Healing { get; internal set; } = false;
+        public int Stacks { get; internal set; } = 0;
+        public double? LastGain { get; internal set; } = null;
     }
 
     public record struct ArmorHit(int Wave, int Ordinal, int Id, int Sequence, bool Broken);
@@ -161,6 +163,8 @@ public sealed class ArenaEnemyRuntime
             agent.CrowdControl.SetDirectMovementBonus(haste.Move);
         else if (life.Binding.BerserkAt.HasValue && life.Binding.Modifier?.Effect is ArenaPlan.Berserker berserker)
             agent.CrowdControl.SetDirectMovementBonus(berserker.Move);
+        else if (life.Binding.Modifier?.Effect is ArenaPlan.Enraged rage)
+            agent.CrowdControl.SetDirectMovementBonus(life.Binding.Stacks * rage.MovePerStack);
 
         if (life.Binding.Modifier?.Effect is ArenaPlan.Commander)
         {
@@ -268,7 +272,7 @@ public sealed class ArenaEnemyRuntime
             _commanders--;
             Reconcile();
         }
-        if (binding.BerserkAt.HasValue || binding.Modifier?.Effect is ArenaPlan.Haste)
+        if (binding.BerserkAt.HasValue || binding.Stacks > 0 || binding.Modifier?.Effect is ArenaPlan.Haste)
             agent.CrowdControl.SetDirectMovementBonus(0);
     }
 
@@ -296,12 +300,27 @@ public sealed class ArenaEnemyRuntime
     {
         if (Wave == 0 || !(dt > 0) || !float.IsFinite(dt))
             return;
+        // Expire before any ordinal can resolve a delayed death. A lost body cannot
+        // earn stacks, but re-warning it must not extend an existing deadline.
+        foreach (ref var life in _lives.AsSpan())
+        {
+            ref var state = ref life.Binding;
+            if (state.Id != 0 || state.LastGain.HasValue)
+                state.ActiveSeconds += dt;
+            if (state.LastGain is double start && state.Modifier?.Effect is ArenaPlan.Enraged rage &&
+                (float)(state.ActiveSeconds - start) >= rage.StackSeconds)
+            {
+                state.Stacks = 0;
+                state.LastGain = null;
+                if (state.Id != 0 && _registry.TryGet(state.Id, out var body))
+                    body.CrowdControl.SetDirectMovementBonus(0);
+            }
+        }
         for (int i = 0; i < _lives.Length; i++)
         {
             ref var life = ref _lives[i];
             if (life.Binding.Id == 0)
                 continue;
-            life.Binding.ActiveSeconds += dt;
             if (life.Patient != null)
                 Regenerate(ref life, dt);
             if (life.Binding.LethalOwner is DamageOwner owner && life.Binding.ProtectionLeft == 0)
@@ -366,6 +385,8 @@ public sealed class ArenaEnemyRuntime
         if (Current(agent) is { } binding)
         {
             float direct = binding.BerserkAt.HasValue && binding.Modifier?.Effect is ArenaPlan.Berserker b ? b.Damage : 0;
+            if (binding.Stacks > 0 && binding.Modifier?.Effect is ArenaPlan.Enraged rage)
+                direct = binding.Stacks * rage.DamagePerStack;
             scaled *= 1 + direct + agent.CommanderDamage;
             if (Committing != null)
                 return Committing(new Attack(binding, authored, scaled, reflection));
@@ -386,8 +407,15 @@ public sealed class ArenaEnemyRuntime
 
     internal void Death(EnemyAgent agent, in EnemyDeath death)
     {
+        // Bank is synchronous. Releasing this exact binding consumes the opportunity,
+        // independently of the later objective drain or any reuse of the body.
+        if (death.Binding.HasValue && (death.Wave != Wave || death.Id != agent.Id || agent.IsAlive ||
+            Current(agent) is not { } victim || victim.Ordinal != death.Ordinal))
+            return;
         if (agent.IsSummon)
             RemoveCoverage(agent);
+        else if (death.Binding.HasValue && death.Source != DamageOwner.Cleanup)
+            Rally(death);
         Died?.Invoke(death);
         if (!death.Binding.HasValue)
             return;
@@ -395,6 +423,26 @@ public sealed class ArenaEnemyRuntime
         ref var life = ref _lives[death.Ordinal - 1];
         life.OnLethalKill = null;
         life.Binding.LethalOwner = null;
+        life.Binding.Stacks = 0;
+        life.Binding.LastGain = null;
+    }
+
+    private void Rally(in EnemyDeath death)
+    {
+        foreach (ref var life in _lives.AsSpan())
+        {
+            ref var state = ref life.Binding;
+            if (state.Id == 0 || state.Id == death.Id || state.Modifier?.Effect is not ArenaPlan.Enraged rage ||
+                !_registry.TryGet(state.Id, out var body) || !body.IsAlive ||
+                !(Director.SpawnDirector.DistanceSquaredXZ(body.Position, death.Position) <= rage.RadiusMetres * rage.RadiusMetres))
+                continue;
+            state.LastGain = state.ActiveSeconds;
+            if (state.Stacks < rage.StackLimit)
+            {
+                state.Stacks++;
+                body.CrowdControl.SetDirectMovementBonus(state.Stacks * rage.MovePerStack);
+            }
+        }
     }
 
     internal void Retire()

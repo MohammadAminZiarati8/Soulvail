@@ -994,9 +994,10 @@ public sealed class EnemySystem
     public bool IsMarked(int enemyId) =>
         TryLiving(enemyId, out EnemyAgent agent) && agent.CrowdControl.IsMarked;
 
-    /// <summary>Replace a free direct contribution. An assigned Haste or Berserker owns its slot until release.</summary>
+    /// <summary>Replace a free direct contribution. A movement modifier owns its slot until release.</summary>
     public bool SetDirectMovementBonus(int enemyId, float fraction) =>
-        TryLiving(enemyId, out var agent) && agent.ArenaBinding?.Modifier?.Effect is not (Save.ArenaPlan.Haste or Save.ArenaPlan.Berserker) &&
+        TryLiving(enemyId, out var agent) &&
+        agent.ArenaBinding?.Modifier?.Effect is not (Save.ArenaPlan.Haste or Save.ArenaPlan.Berserker or Save.ArenaPlan.Enraged) &&
         agent.CrowdControl.SetDirectMovementBonus(fraction);
 
     /// <summary>Replace the single Commander contribution. Zero removes it.</summary>

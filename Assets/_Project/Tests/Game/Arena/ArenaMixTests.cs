@@ -136,6 +136,34 @@ public sealed class ArenaMixTests
     }
 
     [Test]
+    public void EnragedTicketsAndPressure()
+    {
+        var mix = (Func<int, int, uint>)typeof(ModeSpec).GetMethod("Mix", BindingFlags.Static | BindingFlags.NonPublic)
+            .CreateDelegate(typeof(Func<int, int, uint>));
+        foreach (int ticket in new[] { 0, 299, 300, 399 })
+        {
+            int seed = Enumerable.Range(1, 20000).First(s =>
+                mix(1, unchecked((int)mix(21, s)) ^ 0x4D4F4457) % 400 == ticket);
+            var pick = Assign(21, seed, "enraged armored", "scorpion").Single();
+            Assert.AreEqual(ticket < 300 ? "modifier.armored" : "modifier.enraged", pick.Id.Value);
+            TestContext.WriteLine($"ticket={ticket} seed={seed} {pick.Id.Value}");
+        }
+        Assert.IsEmpty(Assign(20, 1, "enraged", "frog scorpion"));
+        Assert.IsEmpty(Assign(21, 1, "enraged", "bullfrog jackal pitcher"));
+        foreach (string gates in new[] { "enraged", "enraged berserker", "enraged commander", "enraged explosive" })
+        {
+            Assert.IsEmpty(Assign(26, 1, gates, "frog scorpion", ArenaObjective.Hazard));
+            var choices = Assign(26, 1, gates, "frog scorpion");
+            Assert.IsNotEmpty(choices);
+            if (choices.Length != 1)
+            {
+                Assert.AreEqual(2, choices.Length);
+                Assert.True(choices.All(m => m.Effect is ArenaPlan.Explosive));
+            }
+        }
+    }
+
+    [Test]
     public void CommanderTicketsAndPressure()
     {
         var mix = (Func<int, int, uint>)typeof(ModeSpec).GetMethod("Mix", BindingFlags.Static | BindingFlags.NonPublic)

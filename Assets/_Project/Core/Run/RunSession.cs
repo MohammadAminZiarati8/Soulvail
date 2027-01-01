@@ -1489,7 +1489,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // Written down, not decided: Unity resolves collision and reports where the player ended
         // up. Core never assigns a position to move anyone.
         State.PlayerPosition = snapshot.PlayerPosition;
-        State.Arena?.EnterFrame(snapshot, State.Time);
+        State.Arena?.EnterFrame(snapshot);
         if (!IsRunning)
             return;
 
@@ -1518,6 +1518,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         State.Combat.Dervish?.Orbit.BeforeIngest(State.Enemies.Registry.Alive);
         State.Combat.Dervish?.Finale.BeforeIngest(State.Enemies.Registry.Alive);
         State.Enemies.Ingest(snapshot, State.Lures, State.Pets, State.Time);
+        State.Arena?.AdvanceLives(snapshot.Dt, State.Time);
         State.Projectiles.TraceCover = snapshot.TraceCover;
 
         // **With the enemies, and that is the half of rule 8 nobody would guess** (M5-04a rule 8,

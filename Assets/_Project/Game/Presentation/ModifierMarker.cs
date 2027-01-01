@@ -61,6 +61,19 @@ namespace Soulvail.Game.Presentation
                 Sword(1);
                 x += 23;
             }
+            else if (_icon == Glyph.Ember)
+            {
+                x += 20;
+                Bevel(20, 20, Palette.Ink);
+                Color32 coal = new(255, 87, 30, 255);
+                Bevel(17, 17, _stacks == 5 ? coal : new Color32(135, 49, 27, 255));
+                Bevel(14, 14, Palette.Ink);
+                Quad(new(-10, 4), new(10, 7), new(-8, -8), new(8, -8), coal);
+                Quad(new(-3, 13), new(-3, 13), new(-7, 0), new(7, 0), coal);
+                Quad(new(-6, -6), new(6, -6), new(0, -12), new(0, -12), coal);
+                Quad(new(2, 5), new(2, 5), new(-5, -8), new(5, -8), Palette.HudText);
+                x += 20;
+            }
             else if (_icon == Glyph.Pennant)
             {
                 x += 22;
@@ -99,8 +112,9 @@ namespace Soulvail.Game.Presentation
             }
             if (_stacks > 0)
             {
-                x += 12;
-                Bevel(13, 16, Palette.Ink);
+                float half = _icon == Glyph.Ember ? 16 : 12;
+                x += half;
+                Bevel(half, _icon == Glyph.Ember ? 20 : 16, Palette.Ink);
                 if (_stacks == 1)
                 {
                     Box(-2, -10, 3, 10);
@@ -121,7 +135,7 @@ namespace Soulvail.Game.Presentation
                     if (_stacks == 4)
                         Box(2, 0, 7, 10);
                 }
-                x += 12;
+                x += half;
             }
             if (_recipient)
             {

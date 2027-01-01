@@ -139,6 +139,9 @@ public sealed class BulwarkBehaviour : IEnemyBehaviour, IFrontalGuard
         }
     }
 
+    internal bool BashCovers(Vector2 offset) => !_bash.IsPet && !_bash.Decoy &&
+        offset.Length() <= _agent.Spec.Reach && InArc(offset, Shield.ShieldHalfArcDegrees);
+
     private void EnterBash()
     {
         EnemyBlackboard board = _agent.Blackboard;

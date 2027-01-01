@@ -347,7 +347,16 @@ public sealed partial class ArenaFlowTests
     {
         Floor();
         _walker.Hold(seconds);
-        Assert.AreEqual(NoWalk, Ask());
+        Assert.AreEqual(seconds < .4f ? Accepted : NoWalk, Ask());
+        if (seconds < .4f)
+        {
+            Assert.True(_walker.IsHeld);
+            Assert.AreEqual(.4, Exits.Walk.Depart - Exits.Active[0].Start, .00001);
+            AuditWalk();
+            Stop();
+            Floor();
+            _walker.Hold(seconds);
+        }
         Assert.AreEqual(Accepted, Ask(Vector3.UnitX * 5));
         Assert.AreEqual(Vector3.Zero, Exits.Walk.End);
         _world.Dt = .125f;
@@ -460,7 +469,7 @@ public sealed partial class ArenaFlowTests
         Read<ProjectileSystem>("Projectiles").Fire(shot, State.Time);
     }
 
-    [TestCase(0f, .1f, false), TestCase(1.5f, .1f, true), TestCase(1.5f, .93f, false)]
+    [TestCase(0f, .1f, true), TestCase(1.5f, .1f, true), TestCase(1.5f, .93f, false)]
     [TestCase(.1f, 1.45f, true), TestCase(3.21f, 1.499f, false), TestCase(3.21f, 1.501f, false)]
     [TestCase(3.21f, 3f, true), TestCase(-2f, .93f, true)]
     public void ExitLandingTime(float x, float time, bool allowed)
@@ -555,10 +564,16 @@ public sealed partial class ArenaFlowTests
         _world.Dt = .05f;
         Until(() => warnings == 1);
         float timer = actor.Blackboard.StateTimer;
-        Assert.AreEqual(name == "panther" ? GroundAttack : NoWalk, Ask(seconds: 2));
+        Assert.AreEqual(name == "panther" ? Accepted : NoWalk, Ask(seconds: 2));
         Assert.AreEqual(timer, actor.Blackboard.StateTimer);
         Assert.AreEqual(1, warnings);
-        Assert.Zero(Exits.Count);
+        Assert.AreEqual(name == "panther" ? 1 : 0, Exits.Count);
+        if (name == "panther")
+        {
+            AuditWalk();
+            Assert.True(Exits.Blocks(-Vector3.UnitZ * 2, .4f));
+            Assert.True(Exits.Blocks(Vector3.UnitX * 4, .4f));
+        }
         Step();
         Assert.Greater(actor.Blackboard.StateTimer, timer);
     }
@@ -719,6 +734,157 @@ public sealed partial class ArenaFlowTests
         Assert.Zero(exits.Count);
     }
 
+    [TestCase("ranger", 3.2f), TestCase("beastmaster", 3.1f), TestCase("dervish", 3.1f)]
+    public void ExitNativeReversal(string hero, float speed)
+    {
+        Start(hero: hero);
+        BindExit();
+        _combat.Weapon.FireRate.Base = 0;
+        _world.MoveInput = Vector2.UnitX;
+        _world.Dt = .1f;
+        Step();
+        Assert.AreEqual(speed, _walker.Speed.Value, .0001f);
+        Assert.AreEqual(speed, _walker.Velocity.X, .0001f);
+        Assert.AreEqual(Accepted, Ask(Vector3.UnitX * 2));
+        Assert.AreEqual(2, Exits.Candidates);
+        Assert.AreEqual(3, Exits.Walk.Speed);
+        AuditWalk();
+        for (int step = 0; step < 30; step++)
+        {
+            _walker.Tick(.05f, step < 8 ? Vector2.UnitX : -Vector2.UnitX * (3 / speed), null);
+            _world.PlayerPosition += _walker.Velocity * .05f;
+        }
+        Assert.Less(_world.PlayerPosition.X, -.995f);
+        TestContext.WriteLine($"{hero} speed={speed} capped={Exits.Walk.End.X:R} motor={_world.PlayerPosition.X:R}");
+    }
+
+    [TestCase(1), TestCase(-1)]
+    public void ExitBetweenOccupiedHeadings(int sign)
+    {
+        Floor();
+        // Eight 0.935 m exclusions at 2.6 m leave about 2.84 degrees
+        // between their angular shadows. The fixed headings all miss.
+        float radius = .495f + 1.1f * .4f;
+        float half = MathF.Asin(radius / 2.6f);
+        Assert.Less(half, MathF.PI / 8);
+        Assert.Greater(half, MathF.PI / 16);
+        for (int i = 0; i < 8; i++)
+        {
+            float angle = sign * i * MathF.PI / 4 - MathF.PI / 16;
+            var at = new Vector3(MathF.Cos(angle), 0, MathF.Sin(angle)) * 2.6f;
+            Assert.NotNull(_enemies.SpawnSummon(new ContentId("enemy.frog"), at));
+        }
+        int queries = 0;
+        _world.ClearApproach = (_, _, _) => { queries++; return true; };
+        Assert.AreEqual(Accepted, Ask());
+        Assert.AreEqual(34, Exits.Candidates);
+        Assert.AreEqual(2, queries);
+        AuditWalk();
+        var end = Exits.Walk.End;
+        Assert.AreEqual(Math.PI / 16, Math.Atan2(end.Z, end.X), .00001);
+        foreach (var actor in _enemies.Registry.Alive)
+        {
+            var axis = Vector3.Normalize(end);
+            float along = Math.Clamp(Vector3.Dot(axis, actor.Position), 0, end.Length());
+            Assert.Greater(Vector3.Distance(along * axis, actor.Position), radius);
+        }
+        TestContext.WriteLine($"gap end={end} trials={Exits.Candidates} queries={queries}");
+    }
+
+    [Test]
+    public void ExitMovingPressureAndRecovery()
+    {
+        Floor();
+        for (int i = 0; i < ArenaRules.BodyLimit; i++)
+            _enemies.SpawnSummon(new ContentId("enemy.frog"), new Vector3(i - 9, 0, 10));
+        for (int i = 0; i < 32; i++)
+            Landing(-12, 1);
+        Assert.AreEqual(18, _enemies.LivingCount());
+        Assert.AreEqual(32, Read<ProjectileSystem>("Projectiles").InFlightCount);
+        _walker.Tick(.1f, Vector2.UnitX, null);
+        var exits = Exits;
+        var clear = (Action)typeof(ArenaExits).GetMethod("Clear", Internal, null, Type.EmptyTypes, null)
+            .CreateDelegate(typeof(Action), exits);
+        var advance = (Action<double>)typeof(ArenaExits).GetMethod("Advance", Internal)
+            .CreateDelegate(typeof(Action<double>), exits);
+        int queries = 0, max = 0, refused = 0, recovered = 0, trials = 0;
+        bool open = true, ok = true;
+        _world.ClearApproach = (p, q, _) =>
+        {
+            queries++;
+            return open || p == q || q == Vector3.Zero && p.X < 2;
+        };
+        void Probe()
+        {
+            clear();
+            ok &= Ask(Vector3.UnitZ * 5) == Accepted;
+            var previous = exits.Walk;
+            open = false;
+            queries = 0;
+            if (Ask(Vector3.UnitZ * -5, 2, 1.75f) == NoWalk)
+                refused++;
+            max = Math.Max(max, queries);
+            trials = exits.Candidates;
+            ok &= exits.Count == 1 && exits.Walk.Until == previous.Until;
+            open = true;
+            if (Ask(Vector3.UnitZ * -5, 2, 1.75f) == Accepted)
+                recovered++;
+            ok &= exits.Count == 2 && exits.Candidates == 1;
+            advance(1.5);
+            ok &= exits.Count == 1;
+            advance(1.75);
+            ok &= exits.Count == 0;
+            clear();
+        }
+        AllocationAssert.None(Probe, 128);
+        Assert.True(ok);
+        Assert.AreEqual(129, refused);
+        Assert.AreEqual(129, recovered);
+        Assert.AreEqual(106, trials);
+        Assert.LessOrEqual(max, 1 + 1 + 8 * 2 + 2 + 32 * 2 + 64 * 3);
+        TestContext.WriteLine($"moving trials={trials} queries={max} refused={refused} recovered={recovered}");
+    }
+
+    [Test]
+    public void ExitCrowdMaximum()
+    {
+        Floor();
+        Assert.AreEqual(Accepted, Ask());
+        var exits = Exits;
+        var earlier = exits.Walk;
+        _world.Dt = .05f;
+        _blocked = true;
+        Step();
+        _blocked = false;
+        Assert.Zero(State.ArenaWarnings);
+        // Force all continuation, strip, straight, pivot and silhouette
+        // candidates to fail. The extra occupancy is synthetic.
+        SystemOf<LaneSystem>("_lanes").Open(Vector3.UnitZ * 10, Vector3.UnitX, 4, 1, 1, 2, State.Time);
+        for (int i = 0; i < ArenaRules.BodyLimit; i++)
+        {
+            float angle = 2 * MathF.PI * i / ArenaRules.BodyLimit;
+            // Even the east body has to clear the original 3.21 m walk.
+            Assert.NotNull(_enemies.SpawnSummon(new ContentId("enemy.frog"),
+                new Vector3(MathF.Cos(angle), 0, MathF.Sin(angle)) * 4.3f));
+        }
+        Assert.AreEqual(ArenaRules.BodyLimit, _enemies.LivingCount());
+        int queries = 0, refused = 0;
+        _world.ClearApproach = (p, q, _) => { queries++; return p == q; };
+        void Probe()
+        {
+            queries = 0;
+            if (Ask(id: 2, seconds: 2) == NoWalk)
+                refused++;
+        }
+        AllocationAssert.None(Probe, 128);
+        Assert.AreEqual(129, refused);
+        Assert.AreEqual(135, exits.Candidates);
+        Assert.AreEqual(earlier.End, exits.Walk.End);
+        Assert.AreEqual(earlier.Until, exits.Walk.Until);
+        Assert.AreEqual(1, exits.Count);
+        TestContext.WriteLine($"crowd trials={exits.Candidates} queries={queries}");
+    }
+
     [Test]
     public void ExitWarmMaximum()
     {
@@ -815,9 +981,13 @@ public sealed partial class ArenaFlowTests
         Floor();
         var lanes = SystemOf<LaneSystem>("_lanes");
         lanes.Open(Vector3.UnitZ * 10, Vector3.UnitX, 4, 1, .2f, 2, State.Time);
-        Assert.AreEqual(GroundAttack, Ask());
-        Until(() => lanes.ActiveCount == 0);
         Assert.AreEqual(Accepted, Ask());
+        Assert.AreEqual(1, lanes.ActiveCount);
+        AuditWalk();
+        Until(() => lanes.ActiveCount == 0);
+        Assert.True(_check(State, _world));
+        Until(() => Exits.Count == 0);
+        Assert.AreEqual(Accepted, Ask(id: 2));
         var harmless = _enemies.SpawnSummon(new ContentId("enemy.pitcher"), -13.9f * Vector3.UnitX);
         int cues = 0;
         _hub.Subscribe<EnemyTelegraph>(_ => cues++);

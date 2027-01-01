@@ -600,6 +600,15 @@ public sealed class ArenaSpawns : IDisposable
         return false;
     }
 
+    internal bool BlocksPassage(Vector3 from, Vector3 to, float radius)
+    {
+        if (Pending != 0)
+            for (int i = 0; i < _count; i++)
+                if (_slots[i].Marker >= 0 && ArenaStrike.Intersects(from, to, _slots[i].Position, radius + _slots[i].Radius))
+                    return true;
+        return false;
+    }
+
     private bool Safe(WorldSnapshot world, int index, int pad)
     {
         Vector3 p = Position(world, pad);

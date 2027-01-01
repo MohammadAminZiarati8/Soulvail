@@ -18,9 +18,19 @@ public readonly struct ArenaWalk
     private readonly Vector3 _first, _second;
     internal Vector3 Heading => _first;
     private readonly double _ramp, _brake, _restart;
+    private readonly Vector3 _incoming;
+    private readonly double _coast, _stop;
+    private double Response { get; }
+    // Only the immutable response interval counts, never voluntary waiting.
+    internal bool FixedThrough(double seconds) => seconds <= Response && _incoming == default &&
+        (Speed == 0 || Depart >= Response);
+    private double Restart => Depart + _coast + _stop;
+    internal Vector3 Bend => At(Restart);
+    internal float Margin { get; }
 
     internal ArenaWalk(Vector3 start, Vector3 first, Vector3 second, float speed, double depart,
-        double pivot, double until, PlayerMotor motor, bool moving)
+        double pivot, double until, PlayerMotor motor, bool moving, double response = 0,
+        Vector3 incoming = default, bool reverse = false, float margin = 0)
     {
         Start = start;
         _first = first;
@@ -30,11 +40,22 @@ public readonly struct ArenaWalk
         Pivot = pivot;
         Until = until;
         _restart = motor.AccelerationSeconds;
-        _ramp = moving ? 0 : _restart;
+        Response = response;
+        Margin = margin;
+        _incoming = incoming;
+        _coast = incoming == default ? 0 : response - depart;
+        // MoveTowards uses the acceleration rate for opposite stick, the
+        // deceleration rate for release. At zero either can restart on any axis.
+        // Do not assume a temporary buff survives to the turn. Overspeed is
+        // paid for in the braking time without adding it to walking distance.
+        _stop = incoming == default ? 0 : motor.WalkVelocity.Length() /
+            Math.Min(motor.Speed.Value, motor.Speed.WithoutBonuses()) *
+            (reverse ? motor.AccelerationSeconds : motor.BrakingSeconds);
+        _ramp = moving && incoming == default ? 0 : _restart;
         _brake = pivot < until ? motor.BrakingSeconds : 0;
     }
 
-    internal bool Fits => Pivot >= Depart + _ramp + _brake || Speed == 0;
+    internal bool Fits => Pivot >= Restart + _ramp + _brake || Speed == 0 && _incoming == default;
 
     // Integral of a linear ramp. Spending the full authored ramp even at partial
     // stick is conservative. Releasing the stick supplies the braking ramp.
@@ -43,7 +64,7 @@ public readonly struct ArenaWalk
 
     private double FirstDistance(double t)
     {
-        double first = Travel(Math.Min(t, Pivot) - Depart, _ramp);
+        double first = Travel(Math.Min(t, Pivot) - Restart, _ramp);
         if (_brake > 0)
         {
             double braking = Math.Max(0, Math.Min(t, Pivot) - (Pivot - _brake));
@@ -52,22 +73,81 @@ public readonly struct ArenaWalk
         return first * Speed;
     }
 
-    internal double LengthAt(double t) => FirstDistance(t) + Travel(t - Pivot, _restart) * Speed;
+    private double IncomingTime(double t)
+    {
+        if (_stop == 0)
+            return 0;
+        double elapsed = Math.Clamp(t - Depart, 0, _coast + _stop);
+        double braking = Math.Max(0, elapsed - _coast);
+        return elapsed - braking * braking / (2 * _stop);
+    }
+
+    internal double LengthAt(double t) => _incoming.Length() * IncomingTime(t) +
+        FirstDistance(t) + Travel(t - Pivot, _restart) * Speed;
 
     public Vector3 At(double seconds)
     {
         double t = Math.Min(seconds, Until);
-        return Start + _first * (float)FirstDistance(t) + _second * (float)(Travel(t - Pivot, _restart) * Speed);
+        return Start + _incoming * (float)IncomingTime(t) + _first * (float)FirstDistance(t) +
+            _second * (float)(Travel(t - Pivot, _restart) * Speed);
     }
 
     internal bool Intersects(Vector3 centre, float radius, double from, double to)
     {
         if (from > Until || from > to)
             return false;
+        radius += Margin;
+        if (from < Restart && to > Restart && _incoming != default)
+        {
+            if (Touches(At(from), Bend, centre, radius))
+                return true;
+            from = Restart;
+        }
         Vector3 a = At(from), b = At(to);
         return from < Pivot && to > Pivot
             ? Touches(a, Turn, centre, radius) || Touches(Turn, b, centre, radius)
             : Touches(a, b, centre, radius);
+    }
+
+    // Test a locked strip over its active time. The bounding rectangle includes
+    // both end caps. Clip each leg separately so a reversal cannot cut a corner.
+    internal bool Crosses(Vector3 origin, Vector2 axis, float length, float halfWidth, double from, double to)
+    {
+        if (from > Until || from > to)
+            return false;
+        float pad = ArenaSpawns.PlayerRadius + Margin;
+        if (_incoming != default && from < Restart && to > Restart)
+        {
+            if (Clips(At(from) - origin, Bend - origin, axis, length, halfWidth, pad))
+                return true;
+            from = Restart;
+        }
+        if (from < Pivot && to > Pivot)
+        {
+            if (Clips(At(from) - origin, Turn - origin, axis, length, halfWidth, pad))
+                return true;
+            from = Pivot;
+        }
+        return Clips(At(from) - origin, At(to) - origin, axis, length, halfWidth, pad);
+    }
+
+    private static bool Clips(Vector3 a, Vector3 b, Vector2 axis, float length, float halfWidth, float pad)
+    {
+        Vector2 start = new(a.X, a.Z), delta = new(b.X - a.X, b.Z - a.Z);
+        Vector2 normal = new(-axis.Y, axis.X);
+        float lo = 0, hi = 1;
+        return Clip(Vector2.Dot(start, axis), Vector2.Dot(delta, axis), -pad, length + pad, ref lo, ref hi) &&
+            Clip(Vector2.Dot(start, normal), Vector2.Dot(delta, normal), -halfWidth - pad, halfWidth + pad, ref lo, ref hi);
+    }
+
+    private static bool Clip(float x, float dx, float min, float max, ref float lo, ref float hi)
+    {
+        if (dx == 0)
+            return x >= min && x <= max;
+        float a = (min - x) / dx, b = (max - x) / dx;
+        lo = Math.Max(lo, Math.Min(a, b));
+        hi = Math.Min(hi, Math.Max(a, b));
+        return lo <= hi;
     }
 
     private static bool Touches(Vector3 a, Vector3 b, Vector3 centre, float radius)

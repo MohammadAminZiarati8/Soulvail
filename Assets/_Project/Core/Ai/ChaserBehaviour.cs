@@ -221,6 +221,8 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
     };
 
     internal bool IsShining => State == ChaserState.Shine;
+    internal bool AimedAtHero => !_attack.IsPet && !_attack.Decoy;
+    internal Vector3 LeapTarget => _leapTarget;
 
     internal float DistanceToHero { get; set; } = float.PositiveInfinity;
 

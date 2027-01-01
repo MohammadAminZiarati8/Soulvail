@@ -68,6 +68,16 @@ internal sealed class ArenaFlow : IDisposable
     internal double ElapsedSeconds => _score.ElapsedSeconds;
     internal double ExactCombatSeconds => _combatSeconds;
 
+    // Bound a locked lane's earliest release using the same clock clamp as
+    // NextTime. Allow one float ulp at the far end of the protected interval.
+    internal double ClockLead(float now, double horizon)
+    {
+        double end = ElapsedSeconds + horizon;
+        return Math.Max(0, ElapsedSeconds - now + ClockMargin(end)) + end / (1 << 22);
+    }
+
+    private static double ClockMargin(double elapsed) => Math.Max(.0099, elapsed * .00099);
+
     // Absolute float deadlines and the double scoring clock are both saved.
     // Keep ordinary float additions bit-for-bit until drift approaches the
     // opening validator's 0.1% tolerance. Then follow the edge of that range
@@ -75,18 +85,19 @@ internal sealed class ArenaFlow : IDisposable
     internal float NextTime(float now, float dt)
     {
         double elapsed = ElapsedSeconds + dt;
-        double margin = Math.Max(.0099, elapsed * .00099);
+        double margin = ClockMargin(elapsed);
         float next = Math.Clamp(now + dt, (float)(elapsed - margin), (float)(elapsed + margin));
         // Older openings may already sit between the guard and the limit.
         return Math.Clamp(next, now + dt * .5f, now + dt * 1.5f);
     }
 
     internal ArenaFlow(ContentCatalog catalog, IRandom random, IDomainEvents events, EnemySystem enemies,
-        PlayerCombat combat, LevelTracker progression, ArenaSnapshot? restore)
+        PlayerCombat combat, LevelTracker progression, ArenaSnapshot? restore, LaneSystem lanes)
     {
         if (enemies.Registry.Capacity < ArenaRules.BodyLimit)
             throw new ArgumentException("Arena requires room for all Arena bands.");
         _composer = new ArenaComposer(catalog, random, events);
+        Lanes = lanes;
         _spawns = new ArenaSpawns(enemies, events);
         _strike = new ArenaStrike(events);
         _safety = catalog.Mode(ArenaSnapshot.Mode).Balance.Effects;
@@ -125,11 +136,12 @@ internal sealed class ArenaFlow : IDisposable
     internal ArenaWavePlan Plan { get; } = new();
     internal ArenaTotals Totals => _score.Totals;
     internal int Warnings => _spawns.Pending;
+    internal LaneSystem Lanes { get; }
     internal ArenaExits Exits => _enemies.Arena.Exits;
 
     // Recheck the protected corridor, never reissue a warning or reset reaction.
     internal bool CorridorClear(RunState state, WorldSnapshot world) =>
-        Exits.Protection == ArenaExits.Result.Accepted && world.ClearApproach != null &&
+        Exits.Protected && world.ClearApproach != null &&
         Exits.Clear(Exits.Walk, state, world, _spawns);
 
     internal void Protect(RunState state, WorldSnapshot world, bool groundAttack)
@@ -142,8 +154,10 @@ internal sealed class ArenaFlow : IDisposable
 
     internal void BeforeDecisions(RunState state, WorldSnapshot world, bool groundAttack)
     {
-        Protect(state, world, groundAttack);
-        if (Phase == ArenaRunPhase.Combat && !Completed && _enemies.Arena.LiveExplosives > 0)
+        if (Phase != ArenaRunPhase.Combat || Completed)
+            return;
+        Exits.Protect(state, world, _spawns, _safety, groundAttack, world.Dt);
+        if (_enemies.Arena.LiveExplosives > 0)
             Exits.GuardContact(state);
     }
 

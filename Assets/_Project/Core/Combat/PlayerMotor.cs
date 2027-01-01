@@ -51,6 +51,7 @@ public sealed class PlayerMotor
     private float _holdRemaining;
 
     public bool IsHeld => _holdRemaining > 0f;
+    internal float HoldRemaining => _holdRemaining;
 
     public void Hold(float seconds)
     {

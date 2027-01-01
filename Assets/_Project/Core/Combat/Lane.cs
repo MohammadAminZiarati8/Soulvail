@@ -93,6 +93,23 @@ public sealed class LaneSystem
     /// <summary>How many lanes are open right now, arming ones included.</summary>
     public int ActiveCount => _count;
 
+    internal bool ThreatensWalk(in ArenaWalk walk, float now, double waveSeconds, double clockLead)
+    {
+        for (int i = 0; i < _count; i++)
+        {
+            if (_firedAt[i] || _receivers[i].Target.IsPet)
+                continue;
+            double delay = Math.Max(0, _firesAt[i] - now);
+            double from = waveSeconds + Math.Max(0, Math.Max(delay / 1.5, delay - clockLead) - ArenaExits.StepAllowance);
+            double to = waveSeconds + delay * 2 + ArenaExits.StepAllowance;
+            if (walk.FixedThrough(to) && Contains(i, walk.Start))
+                continue;
+            if (walk.Crosses(_origins[i], _directions[i], _lengths[i], _halfWidths[i], from, to))
+                return true;
+        }
+        return false;
+    }
+
     private void CopySlot(int read, int write)
     {
         _owners[write] = _owners[read];

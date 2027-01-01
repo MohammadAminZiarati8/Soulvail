@@ -269,7 +269,7 @@ public sealed partial class ArenaFlowTests
     }
 
     [Test]
-    public void ExplosiveMovingTowardDeathCanTurnDespiteNoWalk()
+    public void ExplosiveMovingTowardDeathProtectsReversal()
     {
         BlastStart(a: Vector3.UnitX * 2);
         _world.MoveInput = Vector2.UnitX;
@@ -285,14 +285,22 @@ public sealed partial class ArenaFlowTests
             BlastStep(.05f);
             if (step == 1)
             {
-                // A moving start with one deadline only tries the current velocity.
-                Assert.AreEqual(1, Exits.Candidates);
-                Assert.AreEqual(ArenaExits.Result.NoWalk, Exits.Protection);
+                Assert.AreEqual(2, Exits.Candidates);
+                Assert.AreEqual(ArenaExits.Result.Accepted, Exits.Protection);
+                var w = Exits.Walk;
+                Assert.AreEqual(1.2, w.At(death.Start + .4).X, .00001);
+                Assert.AreEqual(1.29, w.At(death.Start + .46).X, .00001);
+                Assert.AreEqual(-1.74, w.End.X, .00001);
+                AuditWalk();
+                Assert.Null(_enemies.SpawnSummon(new ContentId("enemy.frog"), Vector3.UnitX * -1.5f));
+                Assert.True(Exits.Blocks(Vector3.UnitX * 1.28f, 0));
             }
         }
         Assert.AreEqual(death, _bursts.Single());
         Assert.Greater(Vector3.Distance(State.PlayerPosition, death.Centre), 2.995f);
         Assert.AreEqual(hp, State.PlayerHp);
+        Assert.AreEqual(-1.875, State.PlayerPosition.X, .00001);
+        Assert.NotNull(_enemies.SpawnSummon(new ContentId("enemy.frog"), Vector3.UnitX * -1.5f));
         TestContext.WriteLine($"Moving reversal from +3 m/s, centre={death.Centre} impact={State.PlayerPosition}");
     }
 
@@ -512,7 +520,7 @@ public sealed partial class ArenaFlowTests
 
     [TestCase("opposed"), TestCase("post"), TestCase("hold"), TestCase("brief"), TestCase("volley")]
     [TestCase("landing"), TestCase("slow"), TestCase("drift"), TestCase("moving"), TestCase("dash")]
-    public void ExplosiveRefusalKeepsPromises(string reason)
+    public void ExplosiveProtectionKeepsPromises(string reason)
     {
         bool pair = reason == "opposed";
         BlastStart(a: pair ? Vector3.UnitX : default, b: pair ? -Vector3.UnitX : null);
@@ -557,7 +565,19 @@ public sealed partial class ArenaFlowTests
         if (pair)
             Pierce(Member(5).Id);
         BlastStep(.05f);
-        Assert.That(Exits.Protection, Is.EqualTo(ArenaExits.Result.NoWalk).Or.EqualTo(ArenaExits.Result.ForcedMotion));
+        var expected = reason switch
+        {
+            "brief" or "moving" or "landing" => ArenaExits.Result.Accepted,
+            "dash" or "drift" => ArenaExits.Result.ForcedMotion,
+            _ => ArenaExits.Result.NoWalk
+        };
+        Assert.AreEqual(expected, Exits.Protection);
+        if (expected == ArenaExits.Result.Accepted)
+        {
+            AuditWalk();
+            Assert.True(Exits.Blocks(Exits.Walk.End, .1f));
+            Assert.LessOrEqual(Exits.Walk.Speed, 3);
+        }
         Assert.AreEqual(pair ? 2 : 1, Exits.Count);
         TestContext.WriteLine($"{reason} {Exits.Protection}");
         BlastStep(1.5f);
@@ -766,9 +786,13 @@ public sealed partial class ArenaFlowTests
         var w = Exits.Active[0];
         BlastStep(.05f);
         Assert.AreEqual(hp, State.PlayerHp);
-        Assert.AreEqual(ArenaExits.Result.NoWalk, Exits.Protection);
+        Assert.AreEqual(ArenaExits.Result.Accepted, Exits.Protection);
+        AuditWalk();
+        Assert.AreEqual(-3.21, Exits.Walk.End.Z, .00001);
+        Assert.Null(_enemies.SpawnSummon(new ContentId("enemy.scorpion"), -Vector3.UnitZ * 2));
         BlastStep(.05f);
         Assert.AreEqual(10, hp - State.PlayerHp);
+        Assert.True(Exits.Blocks(-Vector3.UnitZ * 2, .4f));
         Assert.AreEqual(w, Exits.Active[0]);
         TestContext.WriteLine($"W26 #6 windup 0.4 at -1.15. #4 died at {w.Centre} t={w.Start:F5}. Reaction hit {hp - State.PlayerHp}.");
         _world.PlayerPosition = -Vector3.UnitZ * 3;
@@ -797,11 +821,116 @@ public sealed partial class ArenaFlowTests
                 _world.MoveInput = -Vector2.UnitY * (3f / 3.2f);
             BlastStep(.05f);
             Assert.AreEqual(step < 2 ? 0 : 10, hp - State.PlayerHp, $"step {step}");
+            Assert.AreEqual(explosive && step < 30, Exits.Blocks(-Vector3.UnitZ * 2, .4f));
         }
         Assert.AreEqual(explosive ? 1 : 0, _bursts.Count);
         Assert.AreEqual(-3.283333f, State.PlayerPosition.Z, .0001f);
         Assert.Greater(Vector3.Distance(State.PlayerPosition, Vector3.UnitX * 1.6f), 2.995f);
         TestContext.WriteLine($"#4 explosive={explosive} #6 loss={hp - State.PlayerHp} impact={State.PlayerPosition}");
+    }
+
+    [TestCase(4, 7), TestCase(5, 6), TestCase(4, 5), TestCase(5, 4)]
+    public void ExplosiveSpeciesPairs(int first, int second)
+    {
+        var id = new ContentId("modifier.explosive");
+        var plan = ArenaDiskTests.WithSelection(PairOpening(), ArenaBalance.Initial(),
+            new ArenaPlan.Assignment(Math.Min(first, second), id),
+            new ArenaPlan.Assignment(Math.Max(first, second), id));
+        foreach (float offset in new[] { 0, .25f })
+        {
+            BlastStart(a: Vector3.UnitZ * 10, saved: plan);
+            Until(() => State.ArenaEnemyId(Math.Max(first, second)) > 0);
+            var a = Member(first);
+            var b = Member(second);
+            Positions(a, default, b, Vector3.UnitZ * 1.75f, .05f);
+            float hp = State.PlayerHp;
+            Pierce(a.Id);
+            var early = Exits.Active[0];
+            if (offset > 0)
+                BlastStep(offset);
+            Pierce(b.Id);
+            BlastStep(.05f);
+            Assert.AreEqual(2, Exits.Count);
+            Assert.AreEqual(ArenaExits.Result.Accepted, Exits.Protection);
+            AuditWalk();
+            var warnings = Exits.Active.ToArray();
+            Assert.AreEqual(early.Impact, warnings[0].Impact);
+            Assert.AreEqual(early.Impact + offset, warnings[1].Impact);
+            Assert.AreEqual(offset == 0 ? Math.Min(first, second) : first, warnings[0].Ordinal);
+            Assert.True(Exits.Blocks(Exits.Walk.End, .1f));
+            var walk = Exits.Walk;
+            _world.PlayerPosition = walk.At(early.Impact);
+            BlastStep(1.45f - offset + .00001f);
+            Assert.AreEqual(offset == 0 ? 2 : 1, _bursts.Count);
+            if (offset > 0)
+            {
+                Assert.True(Exits.Blocks(walk.End, .1f));
+                _world.PlayerPosition = walk.End;
+                BlastStep(offset);
+            }
+            CollectionAssert.AreEqual(warnings, _bursts);
+            Assert.AreEqual(hp, State.PlayerHp);
+            Assert.Zero(Exits.Count);
+            Stop();
+        }
+    }
+
+    [Test]
+    public void ExplosiveFailedExtensionPreservesEarlierWalk()
+    {
+        // X only. The first body dies at -1. The second is outside the
+        // protected segment until it dies beyond A's endpoint.
+        BlastStart(a: -Vector3.UnitX, b: Vector3.UnitX * 4.5f);
+        _world.ClearApproach = Horizontal;
+        Pierce(Member(4).Id);
+        BlastStep(.1f);
+        var first = Exits.Active[0];
+        var original = Exits.Walk;
+        Assert.AreEqual(3.21, original.End.X, .0001);
+        Pierce(Member(5).Id);
+        BlastStep(.05f);
+        var second = Exits.Active[1];
+        Assert.AreEqual(ArenaExits.Result.NoWalk, Exits.Protection);
+        Assert.AreEqual(original, Exits.Walk);
+        Assert.True(_check(State, _world));
+        Assert.Null(_enemies.SpawnSummon(new ContentId("enemy.frog"), Vector3.UnitX * 2));
+        Assert.AreEqual(first.Impact + .1, second.Impact, .00001);
+        float hp = State.PlayerHp;
+        _world.PlayerPosition = original.End;
+        BlastStep(1.351f);
+        Assert.AreEqual(first, _bursts.Single());
+        Assert.AreEqual(hp, State.PlayerHp);
+        Assert.False(Exits.Blocks(original.End, .1f));
+        BlastStep(.1f);
+        Assert.AreEqual(second, _bursts.Last());
+        Assert.AreEqual(12, hp - State.PlayerHp);
+    }
+
+    [Test]
+    public void ExplosiveIndependentHitDoesNotExcuseAvoidableAttack()
+    {
+        float hp = CommitFrog(PairOpening());
+        // The fixed landing is on the south flank. Reject that flank even
+        // though the previous melee is already due during reaction.
+        var shots = Read<ProjectileSystem>("Projectiles");
+        var target = -Vector3.UnitZ * 1.75f;
+        shots.Fire(new Projectile(new ContentId("enemy.pitcher"), 1,
+            target + Vector3.UnitX * 10, target, 10, .25f, 4, ShotSide.AtPlayer), State.Time);
+        BlastStep(.05f);
+        Assert.AreEqual(ArenaExits.Result.Accepted, Exits.Protection);
+        AuditWalk();
+        var walk = Exits.Walk;
+        Assert.Greater(Vector3.Distance(walk.At(Exits.Active[0].Start + 1), target), .745f);
+        Assert.True(Exits.Blocks(walk.End, .1f));
+        Assert.AreEqual(1, shots.InFlightCount);
+        for (int step = 2; step <= 30; step++)
+        {
+            _world.PlayerPosition = walk.At(walk.Until - 1.5 + step * .05);
+            BlastStep(.05f);
+            Assert.AreEqual(10, hp - State.PlayerHp);
+        }
+        Assert.Zero(shots.InFlightCount);
+        Assert.AreEqual(1, _bursts.Count);
     }
 
     [Test]

@@ -431,8 +431,15 @@ public sealed class ProjectileSystem
             if (shot.Side != ShotSide.AtPlayer || flight.Target.IsPet)
                 continue;
             double delay = Math.Max(0, flight.ArrivesAt - now);
+            double last = waveSeconds + delay * 2 + ArenaExits.StepAllowance;
+            // A released landing inside the actual hit disc during the entire
+            // fixed response is independent. It still resolves through Tick.
+            Vector3 offset = shot.Target - walk.Start;
+            offset.Y = 0;
+            if (walk.FixedThrough(last) && offset.LengthSquared() <= shot.Radius * shot.Radius)
+                continue;
             if (walk.Intersects(shot.Target, shot.Radius + Director.ArenaSpawns.PlayerRadius,
-                waveSeconds + Math.Max(0, delay / 1.5 - .05), waveSeconds + delay * 2 + .05))
+                waveSeconds + Math.Max(0, delay / 1.5 - ArenaExits.StepAllowance), last))
                 return true;
         }
         return false;

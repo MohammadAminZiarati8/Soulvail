@@ -157,6 +157,30 @@ public sealed class EnemyViewsTests
     }
 
     [Test]
+    public void ExplosiveWalkSpaceReturnsOnImmediateReuse()
+    {
+        Build(Book((Rootling, _own)));
+        Spawn(1, Rootling);
+        var body = View(1);
+        var controller = body.GetComponent<CharacterController>();
+        Assert.True(controller.enabled);
+        var release = typeof(EnemyView).GetMethod("ReleaseWalkSpace",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        release.Invoke(body, null);
+        release.Invoke(body, null);
+        Assert.False(controller.enabled);
+        var before = body.Position;
+        body.Knockback(Vector2.right, 1);
+        body.Apply(new EnemyMoveIntent(1, Vector3.right.ToNum(), System.Numerics.Vector2.UnitX), .05f);
+        Assert.AreEqual(before, body.Position);
+        _hub.Publish(new EnemyDespawned(1));
+        Spawn(2, Rootling);
+        Assert.AreSame(body, View(2));
+        Assert.True(controller.enabled);
+        Assert.True(body.Body.enabled);
+    }
+
+    [Test]
     public void Census_FindsABodiedEnemy()
     {
         Build(Book((Rootling, _own)));

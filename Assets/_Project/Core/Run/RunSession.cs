@@ -1101,7 +1101,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         }
         if (!mode.UsesStages)
         {
-            initialState.Arena = new ArenaFlow(_catalog, _random, _events, enemies, combat, progression, config.ArenaRestore);
+            initialState.Arena = new ArenaFlow(_catalog, _random, _events, enemies, combat, progression, config.ArenaRestore, _lanes);
             if (config.ArenaRestore is ArenaSnapshot accepted)
             {
                 if (!_random.Capture().Equals(accepted.Plan.Random))
@@ -1470,12 +1470,13 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
     {
         if (!IsRunning || State.Arena == null || State.ArenaRecorder?.Waiting == true)
             return ArenaExits.Result.Inactive;
-        if (OtherGroundAttack)
+        if (UnmodelledGroundAttack)
             return ArenaExits.Result.GroundAttack;
         return State.Arena.ReserveExit(State, world, wave, ordinal, centre, effect);
     }
 
-    private bool OtherGroundAttack => _lanes.ActiveCount != 0 || _shockwaves.ActiveCount != 0 ||
+    private bool OtherGroundAttack => _lanes.ActiveCount != 0 || UnmodelledGroundAttack;
+    private bool UnmodelledGroundAttack => _shockwaves.ActiveCount != 0 ||
         _fissures.ActiveCount != 0 || _thorns.ActiveCount != 0;
     private bool CommandsHeld => OpeningRecorder != null && (_inArenaTick || OpeningRecorder.Waiting);
 
@@ -1734,7 +1735,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             new Vector2(State.Motor.Facing.X, State.Motor.Facing.Z),
             _thorns, State.Pets);
 
-        State.Enemies.TickActors(enemies, State, snapshot, OtherGroundAttack);
+        State.Enemies.TickActors(enemies, State, snapshot, UnmodelledGroundAttack);
 
         // **Immediately after the enemy behaviours and above the death check** (M5-04a rule 8,
         // AR §18.1).
@@ -1804,7 +1805,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         {
             State.Arena.Resolve(facts);
             State.Arena.ResolveImpacts(State);
-            State.Arena.Protect(State, snapshot, OtherGroundAttack);
+            State.Arena.Protect(State, snapshot, UnmodelledGroundAttack);
             Array.Clear(_deaths, 0, died);
             State.EnemiesLeft = State.Arena.Remaining;
         }

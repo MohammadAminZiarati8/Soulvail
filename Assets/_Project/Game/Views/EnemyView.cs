@@ -91,6 +91,18 @@ namespace Soulvail.Game.Views
 
         private CapsuleCollider _body;
         private CharacterController _controller;
+        private bool _releasedSpace;
+
+        // The damage collider is separate. A fading corpse must also vacate
+        // the walking corridor before this frame's controller moves.
+        internal void ReleaseWalkSpace()
+        {
+            if (!Controller.enabled)
+                return;
+            CancelKnockback();
+            Controller.enabled = false;
+            _releasedSpace = true;
+        }
         private ShamanView _shaman;
         private StalkerView _stalker;
         private ThornweaverView _thornweaver;
@@ -353,6 +365,8 @@ namespace Soulvail.Game.Views
         /// </remarks>
         public void Apply(in EnemyMoveIntent intent, float dt)
         {
+            if (_releasedSpace)
+                return;
             if (intent.LandingPosition is System.Numerics.Vector3 landing)
             {
                 _travel = default;
@@ -543,6 +557,11 @@ namespace Soulvail.Game.Views
         /// </remarks>
         public void OnDespawn()
         {
+            if (_releasedSpace)
+            {
+                Controller.enabled = true;
+                _releasedSpace = false;
+            }
             // A directly bound body can leave the scene without a pool spawn.
             CacheHooks();
             _shaman?.OnDespawn();
@@ -623,6 +642,8 @@ namespace Soulvail.Game.Views
         /// </remarks>
         public void Knockback(Vector2 directionXZ, float distance)
         {
+            if (_releasedSpace)
+                return;
             // Negated positives throughout: every comparison against NaN is false, so the natural
             // spelling would let an unreadable intent send the body to a position no later distance
             // test could ever be true about.

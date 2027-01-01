@@ -208,7 +208,11 @@ public sealed class EnemyViews : IDisposable
             _died = hub.Subscribe<EnemyDied>(e =>
             {
                 if (TryGet(e.Id, out var view) && view)
+                {
+                    if (_session.State?.DeathWarningCount > 0)
+                        view.ReleaseWalkSpace();
                     Cues.DetachBreak(view);
+                }
                 Cues.Release(e.Id);
             });
             _survivors = new ArenaAlpha.Survivors(parent);

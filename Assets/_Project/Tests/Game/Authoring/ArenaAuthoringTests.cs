@@ -201,6 +201,7 @@ public sealed class ArenaAuthoringTests
             "_excludeBlastOnHazard", "_separateBlastFromOffense", "_excludeBlastWithDisplacement", "_excludeMarked" })
             At("_limits." + flag).boolValue = false;
         const string regen = "_modifiers.Array.data[3].";
+        At(regen + "_gate._enabled").boolValue = false;
         At(regen + "_gate._firstWave").intValue = 22;
         At(regen + "_gate._weight").intValue = 9;
         At(regen + "_limit").intValue = 2;
@@ -290,7 +291,10 @@ public sealed class ArenaAuthoringTests
         Assert.AreEqual(.11f, b.BossHealFraction);
     }
 
-    [TestCase("_modifiers.Array.data[3]._gate._enabled", true, "modifier.regeneration")]
+    [TestCase("_modifiers.Array.data[4]._gate._enabled", true, "modifier.berserker")]
+    [TestCase("_effects._regenDelaySeconds", 0f, "RegenDelaySeconds")]
+    [TestCase("_effects._regenHpPerSecond", 0f, "RegenHpPerSecond")]
+    [TestCase("_effects._regenLifetimeHp", 0f, "RegenLifetimeHp")]
     [TestCase("_effects._shieldHp", 0f, "ShieldHp")]
     [TestCase("_solos.Array.data[2]._gate._enabled", true, "boss.mother_pitcher")]
     [TestCase("_pairs.Array.data[1]._gate._enabled", true, "unsupported pair")]

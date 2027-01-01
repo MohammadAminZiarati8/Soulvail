@@ -244,7 +244,7 @@ public sealed class EnemySystem
     private double _friendlyDamage;
     internal ArenaEnemyRuntime Arena { get; private set; }
 
-    internal void PrepareArrivals() => Arena ??= new ArenaEnemyRuntime();
+    internal void PrepareArrivals() => Arena ??= new ArenaEnemyRuntime(_events);
 
     private BossBehaviour _solo;
 
@@ -1269,8 +1269,12 @@ public sealed class EnemySystem
         {
             float absorbed = execute ? 0 : Math.Max(0, grantedBefore - agent.Health.GrantedShield);
             if (absorbed > 0 || result.Applied > 0)
+            {
+                if (!result.Killed && binding.Modifier?.Effect is Save.ArenaPlan.Regeneration regen)
+                    Arena.Interrupt(binding, regen.DelaySeconds);
                 Arena.AcceptedHit?.Invoke(new ArenaEnemyRuntime.Hit(binding, source, now, amount, execute,
                     pierceGuard, agent.Health.MaxHp.Value, hpBefore, agent.Health.Current, absorbed, result));
+            }
         }
 
         // Spelled as "nothing arrived" rather than as a comparison against None, so a future

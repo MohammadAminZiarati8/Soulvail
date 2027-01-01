@@ -348,6 +348,7 @@ public sealed partial class ArenaOpeningTests
 
     private IEnumerator ReviewCueFade(EnemyView crest, string body = "bullfrog")
     {
+        int successor = State.ArenaWave + 1;
         int id = crest.Id;
         var hp = State.PlayerHp;
         var kills = State.ArenaTotals.Kills;
@@ -390,10 +391,10 @@ public sealed partial class ArenaOpeningTests
         yield return null;
         Assert.Zero(Poses().Length);
         ReadFloor("clean");
-        yield return WaitFor(() => State.ArenaWave == 27, "next wave");
+        yield return WaitFor(() => State.ArenaWave == successor, "next wave");
         Assert.Zero(Views.Cues.Count);
         ReadFloor("fresh");
-        // Let the W27 successor replace the sheltered primary before teardown removes it.
+        // Let the successor replace the sheltered primary before teardown removes it.
         yield return _game.Acknowledged();
     }
 }

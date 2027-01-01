@@ -165,7 +165,7 @@ MonoBehaviour:
         _weightPercent: 100
     - _id: modifier.regeneration
       _gate:
-        _enabled: 0
+        _enabled: 1
         _firstWave: 16
         _weight: 2
       _limit: 1

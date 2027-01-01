@@ -242,6 +242,20 @@ public sealed class ArenaDiskTests
         return saved.Value;
     }
 
+    [Test]
+    public void RegenerationOpeningKeepsItsPayloadWithEveryGateClosed()
+    {
+        var settings = ArenaBalance.Initial();
+        var original = Read(File.ReadAllText("Docs/plan/Arena-G3/18/Normal.json"));
+        settings.Effects = settings.Effects with { RegenDelaySeconds = .75f, RegenHpPerSecond = 3.125f, RegenLifetimeHp = 19.375f };
+        var chosen = WithSelection(original, settings, new ArenaPlan.Assignment(1, new ContentId("modifier.regeneration")));
+        File.WriteAllText(Arena, Encode(_catalog, chosen));
+        var closed = WithTestModifiers(_catalog, ArenaBalance.Initial());
+        var restored = new LocalJsonSaveStore(_root, closed).LoadArena().Result.Value;
+        Assert.True(chosen.Matches(restored));
+        Assert.AreEqual(new ArenaPlan.Regeneration(.75f, .03125f, .19375f), restored.Plan.Modifiers.Single().Effect);
+    }
+
     [TestCase("armored"), TestCase("haste"), TestCase("shielded"), TestCase("regeneration")]
     [TestCase("berserker"), TestCase("commander"), TestCase("enraged"), TestCase("explosive")]
     public void DormantAssignmentKeepsOnlyItsOwnPayload(string name)

@@ -1,0 +1,62 @@
+Unity 6000.3.23f1   2027-01-01   UTC
+Submission (or editor log creation for early probes) -> NUnit start    total/passed/failed/inconclusive
+
+prep18    00:13:18 -> 2027-01-01 00:13:44Z    4/1/3/0    skipped 0
+Filter (?:^|\.)CaptureRegen(?:[.(]|$)
+Failed Soulvail.Tests.Game.Arena.ArenaFlowTests.CaptureRegen(26,"bullfrog",Hunt)
+Failed Soulvail.Tests.Game.Arena.ArenaFlowTests.CaptureRegen(26,"scorpion",Hunt)
+Failed Soulvail.Tests.Game.Arena.ArenaFlowTests.CaptureRegen(26,"bullfrog",Normal)
+
+prep18b    00:14:13 -> 2027-01-01 00:14:36Z    4/3/1/0    skipped 0
+Filter ^Soulvail\.Tests\.Game\.Arena\.ArenaFlowTests\.CaptureRegen(?:[.(]|$)
+Failed Soulvail.Tests.Game.Arena.ArenaFlowTests.CaptureRegen(26,"bullfrog",Hunt)
+
+iso18    00:17:15 -> 2027-01-01 00:17:55Z    19/15/4/0    skipped 0
+Filter ^Soulvail\.Tests\.Game\.Arena\.ArenaFlowTests\.RegenerationTimeline(?:[.(]|$)|^Soulvail\.Tests\.Game\.Arena\.ArenaFlowTests\.RegenerationClampsAndRespectsExternalHealing(?:[.(]|$)|^Soulvail\.Tests\.Game\.Arena\.ArenaFlowTests\.RegenerationAndNativeHealingAreIndependent(?:[.(]|$)|^Soulvail\.Tests\.Game\.Arena\.ArenaFlowTests\.RegenerationRepairAndFrozenOpening(?:[.(]|$)|^Soulvail\.Tests\.Game\.Arena\.ArenaFlowTests\.RegenerationInterruptsOnlyOnAcceptedDamage(?:[.(]|$)|^Soulvail\.Tests\.Game\.Arena\.ArenaFlowTests\.RegenerationDeathCredit(?:[.(]|$)|^Soulvail\.Tests\.Game\.Arena\.ArenaFlowTests\.RegenerationGrowth(?:[.(]|$)|^Soulvail\.Tests\.Game\.Arena\.ArenaFlowTests\.RegenerationWarmRepairAndRetirement(?:[.(]|$)
+Failed Soulvail.Tests.Game.Arena.ArenaFlowTests.RegenerationDeathCredit(0)
+Failed Soulvail.Tests.Game.Arena.ArenaFlowTests.RegenerationDeathCredit(1)
+Failed Soulvail.Tests.Game.Arena.ArenaFlowTests.RegenerationDeathCredit(2)
+Failed Soulvail.Tests.Game.Arena.ArenaFlowTests.RegenerationInterruptsOnlyOnAcceptedDamage
+
+pv18    00:19:16 -> 2027-01-01 00:19:34Z    1/0/1/0    skipped 0
+Filter ^Soulvail\.Tests\.PlayMode\.ArenaOpeningTests\.RegenerationRentals(?:[.(]|$)
+Failed Soulvail.Tests.PlayMode.ArenaOpeningTests.RegenerationRentals
+
+pv18b    00:20:22 -> 2027-01-01 00:20:46Z    1/0/1/0    skipped 0
+Filter ^Soulvail\.Tests\.PlayMode\.ArenaOpeningTests\.RegenerationRentals(?:[.(]|$)
+Failed Soulvail.Tests.PlayMode.ArenaOpeningTests.RegenerationRentals
+
+pv18c    00:21:22 -> 2027-01-01 00:21:46Z    1/1/0/0    skipped 0
+Filter ^Soulvail\.Tests\.PlayMode\.ArenaOpeningTests\.RegenerationRentals(?:[.(]|$)
+
+iso18b    00:22:36 -> 2027-01-01 00:23:30Z    28/25/3/0    skipped 0
+Filter ^Soulvail\.Tests\.Game\.Arena\.ArenaFlowTests\.RegenerationTimeline(?:[.(]|$)|^Soulvail\.Tests\.Game\.Arena\.ArenaFlowTests\.RegenerationClampsAndRespectsExternalHealing(?:[.(]|$)|^Soulvail\.Tests\.Game\.Arena\.ArenaFlowTests\.RegenerationAndNativeHealingAreIndependent(?:[.(]|$)|^Soulvail\.Tests\.Game\.Arena\.ArenaFlowTests\.RegenerationRepairAndFrozenOpening(?:[.(]|$)|^Soulvail\.Tests\.Game\.Arena\.ArenaFlowTests\.RegenerationInterruptsOnlyOnAcceptedDamage(?:[.(]|$)|^Soulvail\.Tests\.Game\.Arena\.ArenaFlowTests\.RegenerationDeathCredit(?:[.(]|$)|^Soulvail\.Tests\.Game\.Arena\.ArenaFlowTests\.RegenerationGrowth(?:[.(]|$)|^Soulvail\.Tests\.Game\.Arena\.ArenaFlowTests\.RegenerationWarmRepairAndRetirement(?:[.(]|$)|^Soulvail\.Tests\.Game\.Arena\.ArenaFlowTests\.RegenerationSurvivalParity(?:[.(]|$)|^Soulvail\.Tests\.Game\.Arena\.ArenaFlowTests\.RegenerationRetirementIsSilentAndIdempotent(?:[.(]|$)|^Soulvail\.Tests\.Game\.Arena\.ArenaMixTests\.RegenerationBullfrogTickets(?:[.(]|$)|^Soulvail\.Tests\.Game\.Arena\.ArenaMixTests\.RegenerationChecksEveryHealerBeforeTheFirstRoll(?:[.(]|$)
+Failed Soulvail.Tests.Game.Arena.ArenaFlowTests.RegenerationDeathCredit(0)
+Failed Soulvail.Tests.Game.Arena.ArenaFlowTests.RegenerationDeathCredit(1)
+Failed Soulvail.Tests.Game.Arena.ArenaFlowTests.RegenerationDeathCredit(2)
+
+pv18d    00:23:57 -> 2027-01-01 00:24:19Z    1/1/0/0    skipped 0
+Filter ^Soulvail\.Tests\.PlayMode\.ArenaOpeningTests\.RegenerationRentals(?:[.(]|$)
+
+iso18c    00:25:04 -> 2027-01-01 00:25:27Z    36/35/1/0    skipped 0
+Filter ArenaFlowTests\.(Regeneration|ArmorWarm|HasteApproach|ShieldWarm)|ArenaMixTests\.Regeneration|ArenaDiskTests\.Regeneration|ArenaComposerTests\.ShieldProduction
+Failed Soulvail.Tests.Game.Arena.ArenaComposerTests.ShieldProductionKeepsRecipesAndSharesTheSustainLimit
+
+pv18e    00:25:37 -> 2027-01-01 00:25:53Z    1/1/0/0    skipped 0
+Filter ArenaOpeningTests\.RegenerationRentals
+
+iso18d    00:42:37 -> 2027-01-01 00:43:00Z    30/30/0/0    skipped 0
+Filter ArenaFlowTests\.Regeneration|ArenaMixTests\.Regeneration|ArenaDiskTests\.Regeneration|ArenaComposerTests\.ShieldProduction
+
+activeE18    00:44:05 -> 2027-01-01 00:45:36Z    518/517/1/0    skipped 0
+Filter ArenaBalanceTests\.(EffectUnits|InvalidMembers|InvalidWeights|EditedEffects|ApprovedValues|StableOrdering|SnapshotsAndFresh)|ArenaAuthoringTests\.(ProductionDefaults|SelectionEligibility|EffectsSafety|InvalidAfter|MissingBlock|CampaignRound)|ArenaComposerTests\.(Regeneration|ShieldProduction|ArmoredProduction|HasteProduction|AssignmentsFollow)|ArenaMixTests\.(Regeneration|OrdinalChance|DirectSubsets|WeightedTicket|SwitchesCannot|IdOrder|QuotasInclude)|ArenaSnapshotTests\.(CaptureOwns|OnlyTheAssigned|RejectsMalformed)|ArenaDiskTests\.(OriginalWriter|SelectedOrdinals|DisabledSelections|BothOrders|DormantAssignment|LostPairWrite|AllSupportedRun)|ArenaFlowTests\.(Regeneration|Shield|Haste|Armor|Cue|Runtime|OnlyTheUndrawn|GrowthIsVisible|GrowthStarts|NativeHaste|WarmMovement|MovementInputs|ControlStops|OrdinaryMovement|SameFactsPreserve|ContactAndLeap|ObjectiveTransition|ExpiryCancels|UnmarkedFamily|WarmHunt|SurvivorSkin|PoisonPet|PresentationCannotChangeArena.*marksman|TeardownFromRecovery|FiniteSplit|CappedAxeKills)|ArenaSpawnsTests\.(PracticeAndRestored|WarningRelocation|WarningPause|ExactDeadline|RepeatedOccupation|SummonsAndExternal|Cancellation|PlateauElite|WarmWarnings)|ArenaRenderingTests\.|EnemyViewsTests\.|EnemyAnimatorViewTests\.(Walk_Speed|Run_Plays|Hop_Takeoff|Attack_|Forget_|Despawn_)|EnemySystemTests\.(CampaignDamage|Despawn_|Spawn_AppliesDepth|IngestAndTick|Perception_)|CrowdControlTests\.|Combat\.StatTests\.(PercentMult|Order_|RemoveAll_|ValueRead)|ChaserBehaviourTests\.(Chase_|Windup_|Recover_|Chaser_Walks)|SpitterBehaviourTests\.(Approach_|Aim_DoesNotMove|Release_Uses|Recover_Rooted|Tick_Walks)|JackalSlingerTests\.(Backoff_|Release_|Tick_)|ScorpionSkitterTests\.(Spread_|Recover_|Windup_|Strike_InStrip)|BullfrogLeapTests\.(Leap_|Crouch_|Air_)|LungerBehaviourTests\.Lunger_(After|OnCooldown|WindingUp)|ShamanBehaviourTests\.(Cast_|Pulse_|Haste_|Tick_)|PriestMendTests\.(Mend_Heals|Mend_BrokenBy)|ProjectileSystemTests\.(Tick_LandsSeveral|Tick_Allocates)|PlayerProjectileTests\.(Shot_Lands|Shot_AKill|Shot_Tick)|GuardFromSourceTests\.|GlassbackReflectTests\.(Shining_|PetBite|Arrow_|Axe_And|Reflect_NoAlloc)|KillshotTests\.(Fire_Pierces|Fire_BossPhase|Fire_OtherExternal|Execute_)|PoisonTests\.(Pulse_Damage|Kill_ByPoison)|AxeMasterDefenceTests\.(Whirl_Uses|Hurl_Honours|Hound_Follows|OrdinaryPassKill|OverlappingHurl)|ArenaScoreTests\.(FriendlyAssists|ExampleCRest|OppositeFirst)|BossAddsDieTests\.(SameFrameRetirement|OldOwner)|Combat\.HealthTests\.(Heal_|Health_(Grant|Spends|Spills|Remove|Refresh|TwoSources|HealDoes|Aegis|ResetClears)|Shield_Recharge)|GrantShieldTests\.(Handler_Apply|Handler_Remove|Handler_Expiry|Cast_Alloca|Bulwark_)|WindBarrierTests\.(DirectProjectile|PulsesUse|ReplacementKeeps)|BondBarrierTests\.(Swap_|Barrier_With|Hit_Bigger|Expiry_)|BondF3Tests\.(Overkill|Bite_Pays|SeveralTargets|HealingBites)|CrescentWaveTests\.(ShieldOnly|HiddenAirborne)|CrosswindTests\.(Ranks_Cross|OneBlockedEdge)|ArenaFlowTests\.(EnemyDamageAndUnappointed|HuntPaysOnly|RetireHostiles|DeathWinsEven|WarmCombatIncludingDraws|IndividualShares|PairedJournal|SurvivalDeathPrecedes|SameFrameKills)|PlayerCombatTests\.HealPerKill|ArenaSettlementTests\.DelayedBonusAndRetirementNever|ArenaDiskTests\.Regeneration|ArenaComposerTests\.DrawWithoutGarbage
+Failed Soulvail.Tests.Game.Arena.ArenaFlowTests.RegenerationProductionSuccessorOfAZeroModifierOpening
+
+activeP18    00:48:09 -> 2027-01-01 00:48:28Z    11/11/0/0    skipped 0
+Filter ArenaOpeningTests\.(RegenerationRentals|ShieldedRentals|HasteRentals|ArmoredRentals|ModifierCrowd|MixedPool|MixedShamanChase|ObjectiveEdges)|ArenaCombatTests\.(ArenaRentalClock|UnloadRequestedInsideRecovery|LethalHostileHit)
+
+final18    00:54:24 -> 2027-01-01 00:55:49Z    519/519/0/0    skipped 0
+Filter ArenaBalanceTests\.(EffectUnits|InvalidMembers|InvalidWeights|EditedEffects|ApprovedValues|StableOrdering|SnapshotsAndFresh)|ArenaAuthoringTests\.(ProductionDefaults|SelectionEligibility|EffectsSafety|InvalidAfter|MissingBlock|CampaignRound)|ArenaComposerTests\.(Regeneration|ShieldProduction|ArmoredProduction|HasteProduction|AssignmentsFollow)|ArenaMixTests\.(Regeneration|OrdinalChance|DirectSubsets|WeightedTicket|SwitchesCannot|IdOrder|QuotasInclude)|ArenaSnapshotTests\.(CaptureOwns|OnlyTheAssigned|RejectsMalformed)|ArenaDiskTests\.(OriginalWriter|SelectedOrdinals|DisabledSelections|BothOrders|DormantAssignment|LostPairWrite|AllSupportedRun)|ArenaFlowTests\.(Regeneration|Shield|Haste|Armor|Cue|Runtime|OnlyTheUndrawn|GrowthIsVisible|GrowthStarts|NativeHaste|WarmMovement|MovementInputs|ControlStops|OrdinaryMovement|SameFactsPreserve|ContactAndLeap|ObjectiveTransition|ExpiryCancels|UnmarkedFamily|WarmHunt|SurvivorSkin|PoisonPet|PresentationCannotChangeArena.*marksman|TeardownFromRecovery|FiniteSplit|CappedAxeKills)|ArenaSpawnsTests\.(PracticeAndRestored|WarningRelocation|WarningPause|ExactDeadline|RepeatedOccupation|SummonsAndExternal|Cancellation|PlateauElite|WarmWarnings)|ArenaRenderingTests\.|EnemyViewsTests\.|EnemyAnimatorViewTests\.(Walk_Speed|Run_Plays|Hop_Takeoff|Attack_|Forget_|Despawn_)|EnemySystemTests\.(CampaignDamage|Despawn_|Spawn_AppliesDepth|IngestAndTick|Perception_)|CrowdControlTests\.|Combat\.StatTests\.(PercentMult|Order_|RemoveAll_|ValueRead)|ChaserBehaviourTests\.(Chase_|Windup_|Recover_|Chaser_Walks)|SpitterBehaviourTests\.(Approach_|Aim_DoesNotMove|Release_Uses|Recover_Rooted|Tick_Walks)|JackalSlingerTests\.(Backoff_|Release_|Tick_)|ScorpionSkitterTests\.(Spread_|Recover_|Windup_|Strike_InStrip)|BullfrogLeapTests\.(Leap_|Crouch_|Air_)|LungerBehaviourTests\.Lunger_(After|OnCooldown|WindingUp)|ShamanBehaviourTests\.(Cast_|Pulse_|Haste_|Tick_)|PriestMendTests\.(Mend_Heals|Mend_BrokenBy)|ProjectileSystemTests\.(Tick_LandsSeveral|Tick_Allocates)|PlayerProjectileTests\.(Shot_Lands|Shot_AKill|Shot_Tick)|GuardFromSourceTests\.|GlassbackReflectTests\.(Shining_|PetBite|Arrow_|Axe_And|Reflect_NoAlloc)|KillshotTests\.(Fire_Pierces|Fire_BossPhase|Fire_OtherExternal|Execute_)|PoisonTests\.(Pulse_Damage|Kill_ByPoison)|AxeMasterDefenceTests\.(Whirl_Uses|Hurl_Honours|Hound_Follows|OrdinaryPassKill|OverlappingHurl)|ArenaScoreTests\.(FriendlyAssists|ExampleCRest|OppositeFirst)|BossAddsDieTests\.(SameFrameRetirement|OldOwner)|Combat\.HealthTests\.(Heal_|Health_(Grant|Spends|Spills|Remove|Refresh|TwoSources|HealDoes|Aegis|ResetClears)|Shield_Recharge)|GrantShieldTests\.(Handler_Apply|Handler_Remove|Handler_Expiry|Cast_Alloca|Bulwark_)|WindBarrierTests\.(DirectProjectile|PulsesUse|ReplacementKeeps)|BondBarrierTests\.(Swap_|Barrier_With|Hit_Bigger|Expiry_)|BondF3Tests\.(Overkill|Bite_Pays|SeveralTargets|HealingBites)|CrescentWaveTests\.(ShieldOnly|HiddenAirborne)|CrosswindTests\.(Ranks_Cross|OneBlockedEdge)|ArenaFlowTests\.(EnemyDamageAndUnappointed|HuntPaysOnly|RetireHostiles|DeathWinsEven|WarmCombatIncludingDraws|IndividualShares|PairedJournal|SurvivalDeathPrecedes|SameFrameKills)|PlayerCombatTests\.HealPerKill|ArenaSettlementTests\.DelayedBonusAndRetirementNever|ArenaDiskTests\.Regeneration|ArenaComposerTests\.DrawWithoutGarbage
+
+retry18    00:57:24 -> 2027-01-01 00:57:39Z    2/2/0/0    skipped 0
+Filter ArenaMenuTests\.LateReply

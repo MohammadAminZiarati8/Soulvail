@@ -17,6 +17,7 @@ internal sealed class ArenaCueBatch : IDisposable
     private const int Sides = 24;
     // At most one sustain assignment per plan. Reserve its dome, six glints
     // and five forked cracks independently of every existing slot and burst.
+    // Regeneration shares this exclusive reservation (five crosses × four quads).
     private const int BubbleQuads = Sides * 4 + 6 + 5 * 5 * 2;
     private const int Capacity = BubbleQuads + ArenaRules.BodyLimit * (2 * Dashes + 24 + 2 * Rays) +
         ArenaPlan.MaxArrivals * 2 * Rays;
@@ -33,6 +34,7 @@ internal sealed class ArenaCueBatch : IDisposable
     private readonly Vector2[] _rim = new Vector2[Sides];
     private readonly Mesh _mesh;
     private readonly MeshRenderer _output;
+    private readonly Color _green = Palette.Vertex(Palette.Available);
     private readonly Color _steel = Palette.Vertex(Palette.KindPassive);
     private readonly Color _bone = Palette.Vertex(Palette.EnemyBar);
     private readonly Color _shadow = Palette.Vertex(Palette.Ink);
@@ -108,6 +110,8 @@ internal sealed class ArenaCueBatch : IDisposable
                 Range(view.Position, frame.Style.Range);
             if (frame.ShieldFraction > 0)
                 Bubble(view.BubbleCenter, lens, view.BubbleRadius, frame.ShieldFraction);
+            if (frame.HealingTime > 0)
+                Rise(view, lens, frame.HealingTime);
             if (frame.Style.Icon == ArenaCues.Glyph.Bolt)
             {
                 var travel = view.TravelDirection;
@@ -238,6 +242,36 @@ internal sealed class ArenaCueBatch : IDisposable
             Quad(edge - span, edge + span, tip, tip, film);
             Quad(edge - span, edge + span, Vector3.Lerp(edge - span, tip, .2f),
                 Vector3.Lerp(edge + span, tip, .09f), rim);
+        }
+    }
+
+    // Stagger five camera-facing crosses on the animated body. The phase freezes
+    // with its logical life, including any time spent waiting for a replacement.
+    private void Rise(EnemyView view, Transform lens, double elapsed)
+    {
+        float size = view.transform.lossyScale.x;
+        var center = view.BubbleCenter - lens.forward * (1.1f * size);
+        var right = lens.right * size;
+        var up = lens.up * size;
+        for (int i = 0; i < 5; i++)
+        {
+            float t = (float)((elapsed * 1.25 + i * .2) % 1);
+            float side = (i % 2 == 0 ? 1 : -1) * (view.LowShell ? .88f : .8f);
+            var point = center + right * (side + (i - 2) * .09f) + up * (t * 1.35f - .48f);
+            float k = Mathf.Clamp01(Mathf.Min(t, 1 - t) * 5);
+            Cross(.134f, .059f, _shadow);
+            Cross(.108f, .036f, _green);
+
+            void Cross(float length, float width, Color tint)
+            {
+                tint.a = k;
+                var x = right * length;
+                var y = up * width;
+                Quad(point - x + y, point + x + y, point - x - y, point + x - y, tint);
+                x = right * width;
+                y = up * length;
+                Quad(point - x + y, point + x + y, point - x - y, point + x - y, tint);
+            }
         }
     }
 

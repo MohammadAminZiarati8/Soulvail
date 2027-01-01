@@ -1,6 +1,8 @@
 using System;
 using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
+using Soulvail.Core.Events;
+using Soulvail.Core.Ports;
 using Soulvail.Core.Save;
 
 namespace Soulvail.Core.Ai;
@@ -15,6 +17,12 @@ public sealed class ArenaEnemyRuntime
         public int ArmorSequence { get; internal set; } = 0;
         public float ShieldCapacity { get; internal set; } = 0;
         public float ShieldRemaining { get; internal set; } = 0;
+        public float HealRate { get; internal set; } = 0;
+        public float HealLimit { get; internal set; } = 0;
+        public double Healed { get; internal set; } = 0;
+        public double HealDelay { get; internal set; } = 0;
+        public bool Exhausted { get; internal set; } = false;
+        public bool Healing { get; internal set; } = false;
     }
 
     public record struct ArmorHit(int Wave, int Ordinal, int Id, int Sequence, bool Broken);
@@ -35,13 +43,18 @@ public sealed class ArenaEnemyRuntime
         public bool Admitting;
         public float Remaining;
         public GrantedShieldPool Grants;
+        public Health Patient;
+        public double HealRemainder;
     }
 
     private readonly Life[] _lives = new Life[ArenaPlan.MaxArrivals];
     internal int Wave { get; private set; }
 
-    internal ArenaEnemyRuntime()
+    private readonly IDomainEvents _events;
+
+    internal ArenaEnemyRuntime(IDomainEvents events)
     {
+        _events = events;
         for (int i = 0; i < _lives.Length; i++)
             _lives[i].Grants = new GrantedShieldPool();
     }
@@ -113,6 +126,14 @@ public sealed class ArenaEnemyRuntime
             life.Binding.ShieldCapacity = agent.Health.MaxHp.Value * shield.Hp;
             agent.Health.GrantShield(life.Binding.ShieldCapacity, assignment.Effect);
         }
+        else if (life.Binding.Modifier?.Effect is ArenaPlan.Regeneration regen)
+        {
+            float max = agent.Health.MaxHp.Value;
+            life.Binding.HealRate = max * regen.HpPerSecond;
+            life.Binding.HealLimit = max * regen.LifetimeHp;
+        }
+        if (life.Binding.HealLimit > 0)
+            life.Patient = agent.Health;
         life.Binding = life.Binding with { Id = agent.Id };
         agent.Arena = this;
         // Wave movement is already installed. A replacement reads the same frozen
@@ -131,6 +152,9 @@ public sealed class ArenaEnemyRuntime
         // Only the returned snapshot carries a balance. Health owns every spend.
         if (binding.ShieldCapacity > 0)
             binding.ShieldRemaining = agent.Health.GrantedShieldOf(binding.Modifier.Value.Effect);
+        // A later native heal in this same frame can have filled the bar.
+        if (binding.Healing && (agent.Health.IsDead || agent.Health.Current >= agent.Health.MaxHp.Value))
+            binding.Healing = false;
         return binding;
     }
 
@@ -146,6 +170,7 @@ public sealed class ArenaEnemyRuntime
             life.Remaining = agent.Health.Current;
             agent.Health.ExchangeGrants(ref life.Grants);
         }
+        life.Patient = null;
         life.Binding.Id = 0;
         agent.Arena = null;
         if (binding.Modifier?.Effect is ArenaPlan.Haste)
@@ -160,10 +185,65 @@ public sealed class ArenaEnemyRuntime
             return;
         for (int i = 0; i < _lives.Length; i++)
         {
-            ref var binding = ref _lives[i].Binding;
-            if (binding.Id != 0)
-                binding.ActiveSeconds += dt;
+            ref var life = ref _lives[i];
+            if (life.Binding.Id == 0)
+                continue;
+            life.Binding.ActiveSeconds += dt;
+            if (life.Patient != null)
+                Regenerate(ref life, dt);
         }
+    }
+
+    internal void Interrupt(in Binding owner, float delay)
+    {
+        ref var life = ref _lives[owner.Ordinal - 1];
+        life.Binding.Healing = false;
+        life.Binding.HealDelay = delay;
+        life.HealRemainder = 0;
+    }
+
+    private void Regenerate(ref Life life, double dt)
+    {
+        ref var state = ref life.Binding;
+        var health = life.Patient;
+        double waiting = Math.Min(dt, state.HealDelay);
+        state.HealDelay -= waiting;
+        if (dt <= waiting || state.Exhausted || health.IsDead)
+            return;
+
+        float before = health.Current;
+        float max = health.MaxHp.Value;
+        if (before >= max)
+        {
+            state.Healing = false;
+            life.HealRemainder = 0;
+            return;
+        }
+
+        // Carry only rounding error within this uninterrupted period. Aim at a representable
+        // HP value, so many tiny steps count the same restoration as one long step.
+        double due = (dt - waiting) * state.HealRate + life.HealRemainder;
+        double left = state.HealLimit - state.Healed;
+        float target = (float)Math.Min(max, before + Math.Min(due, left));
+        if ((double)target - before > left)
+            target = Previous(target);
+        float request = target - before;
+        if (request > left || (double)(before + request) - before > left)
+            request = Previous(request);
+        float applied = health.Heal(request);
+        double restored = (double)health.Current - before;
+        state.Healed += restored;
+        state.Exhausted = state.HealLimit - state.Healed < NextStep(health.Current);
+        life.HealRemainder = health.Current < max ? due - restored : 0;
+        state.Healing = !state.Exhausted && health.Current < max && (restored > 0 || state.Healing);
+        if (applied > 0)
+            _events.Publish(new EnemyHealed(state.Id, applied, health.Fraction));
+
+        // Positive, finite HP. A residue smaller than one representable increase cannot
+        // be spent without exceeding the allowance. Never rearm it on a later hit.
+        static float Previous(float value) => BitConverter.Int32BitsToSingle(BitConverter.SingleToInt32Bits(value) - 1);
+        static double NextStep(float value) =>
+            (double)BitConverter.Int32BitsToSingle(BitConverter.SingleToInt32Bits(value) + 1) - value;
     }
 
     internal float Commit(EnemyAgent agent, float authored, float scaled, bool reflection)

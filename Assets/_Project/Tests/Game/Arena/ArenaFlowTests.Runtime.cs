@@ -389,13 +389,24 @@ public sealed partial class ArenaFlowTests
     [TestCase("expiry")]
     public void ShieldRetirementIsSilentAndIdempotent(string edge) => CheckRetirement(edge, true);
 
-    private void CheckRetirement(string edge, bool shield)
+    [TestCase("defeat")]
+    [TestCase("finish")]
+    [TestCase("end")]
+    public void RegenerationRetirementIsSilentAndIdempotent(string edge) => CheckRetirement(edge, false, true);
+
+    private void CheckRetirement(string edge, bool shield, bool regen = false)
     {
         var objective = edge == "expiry" ? ArenaObjective.Survival : ArenaObjective.Normal;
-        var opening = shield ? ShieldOpening(objective: objective) : ModifiedOpening(objective);
+        var opening = regen ? RegenOpening() : shield ? ShieldOpening(objective: objective) : ModifiedOpening(objective);
         var actor = Member(1);
         int breaks = 0;
         using var watch = _hub.Subscribe<ShieldBroken>(_ => breaks++);
+        if (regen)
+        {
+            _enemies.ApplyDamage(actor.Id, 10, State.Time, _combat);
+            AdvanceRegen(2.5f);
+            Assert.True(actor.ArenaBinding.Value.Healing);
+        }
         if (shield)
         {
             _enemies.ApplyDamage(actor.Id, 10, State.Time, _combat);

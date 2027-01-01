@@ -55,12 +55,17 @@ namespace Soulvail.Game.Presentation
             {
                 x += 17;
                 Bevel(17, 18, Palette.Ink);
-                Bevel(14, 15, Palette.KindPassive);
+                Bevel(14, 15, _icon == Glyph.Healing ? Palette.Available : Palette.KindPassive);
                 Bevel(12, 13, Palette.Ink);
                 if (_icon == Glyph.Bolt)
                 {
                     Quad(new(1, 12), new(8, 12), new(-9, -2), new(-1, -2), Palette.HudText);
                     Quad(new(1, 3), new(9, 3), new(-6, -12), new(-4, -12), Palette.HudText);
+                }
+                else if (_icon is Glyph.Plus or Glyph.Healing)
+                {
+                    Quad(new(-10, 3), new(10, 3), new(-10, -3), new(10, -3), Palette.Available);
+                    Quad(new(-3, 10), new(3, 10), new(-3, -10), new(3, -10), Palette.Available);
                 }
                 else if (_icon == Glyph.Pennant)
                 {

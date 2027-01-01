@@ -122,6 +122,35 @@ public sealed class ArenaMixTests
         Assert.AreEqual("modifier." + winner, chosen.Id.Value, $"ticket {ticket}");
     }
 
+    [TestCase(299, 0, "armored")]
+    [TestCase(371, 299, "armored")]
+    [TestCase(578, 300, "regeneration")]
+    [TestCase(432, 499, "regeneration")]
+    public void RegenerationBullfrogTickets(int seed, int ticket, string winner)
+    {
+        var mix = (Func<int, int, uint>)typeof(ModeSpec).GetMethod("Mix", BindingFlags.Static | BindingFlags.NonPublic)
+            .CreateDelegate(typeof(Func<int, int, uint>));
+        Assert.AreEqual(ticket, mix(1, unchecked((int)mix(16, seed)) ^ 0x4D4F4457) % 500);
+        var chosen = Assign(16, seed, "armored regeneration", "bullfrog").Single();
+        Assert.AreEqual("modifier." + winner, chosen.Id.Value);
+    }
+
+    [Test]
+    public void RegenerationChecksEveryHealerBeforeTheFirstRoll()
+    {
+        foreach (var support in new[] { "shaman", "jackal-priest", "shaman jackal-priest" })
+        {
+            foreach (var recipe in new[] { support + " bullfrog scorpion", "bullfrog scorpion " + support })
+            {
+                Assert.IsEmpty(Assign(16, 1, "regeneration", recipe));
+                foreach (string other in new[] { "armored", "shielded" })
+                    Assert.AreEqual("modifier." + other, Assign(16, 1, "regeneration " + other, recipe).Single().Id.Value);
+            }
+        }
+        Assert.IsEmpty(Assign(16, 1, "regeneration", "bullfrog* scorpion! pitcher jackal frog brood glassback mossguard"));
+        Assert.AreEqual(1, Assign(16, 1, "regeneration", "bullfrog scorpion bullfrog").Length);
+    }
+
     [Test]
     public void SwitchesCannotShiftAnotherOrdinalOrFillAnEmptySlot()
     {

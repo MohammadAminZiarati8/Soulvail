@@ -85,6 +85,9 @@ internal sealed class ModifierMarkers : IDisposable
                 }
                 var anchor = body.HealthBar ? body.HealthBar.CueAnchor : body.Position + Vector3.up * 2.1f;
                 var point = Project(anchor) + Vector2.up * (39 * _scale);
+                // The Bullfrog's rig rises above its ground-level bar during a leap.
+                if (frame.Style.Icon is ArenaCues.Glyph.Plus or ArenaCues.Glyph.Healing)
+                    point.y = Mathf.Max(point.y, Project(body.BubbleCenter).y + 60 * _scale);
                 var size = new Vector2(width + (frame.Recipient ? 22 : 0), width == 0 ? 24 : 36) * _scale;
                 Rect rect = Place(point, size);
                 _pins[i].Show(frame, rect, _scale);

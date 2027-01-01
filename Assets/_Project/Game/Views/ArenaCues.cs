@@ -10,11 +10,11 @@ namespace Soulvail.Game.Views;
 /// <summary>One presentation slot per living rental. Only the event watermark survives repair.</summary>
 public sealed class ArenaCues
 {
-    public enum Glyph { None, Bolt, Crest, Pennant }
+    public enum Glyph { None, Bolt, Crest, Pennant, Plus, Healing }
     public enum Pulse { None, Activate, Break, Spark }
     public record struct Style(Glyph Icon, bool Accent = false, float Range = 0, int Stacks = 0);
     public record struct Frame(int Id, Style Style, bool Recipient, Pulse Pulse, float Progress,
-        float ShieldFraction = 0);
+        float ShieldFraction = 0, double HealingTime = 0);
 
     private struct Slot
     {
@@ -76,6 +76,11 @@ public sealed class ArenaCues
             if (binding?.Modifier?.Effect is ArenaPlan.Haste)
             {
                 slot.Style = new Style(Glyph.Bolt);
+                HasPresentation = true;
+            }
+            else if (binding is { HealLimit: > 0, Exhausted: false })
+            {
+                slot.Style = new Style(Glyph.Plus);
                 HasPresentation = true;
             }
             else if (binding is { ShieldRemaining: > 0 } shield)
@@ -224,7 +229,19 @@ public sealed class ArenaCues
         float fraction = 0;
         if (slot.ShieldOrdinal != 0 && _session.State.ArenaBinding(slot.Id) is { ShieldCapacity: > 0 } shield)
             fraction = shield.ShieldRemaining / shield.ShieldCapacity;
-        frame = new Frame(slot.Id, slot.Style, slot.Recipient, slot.Pulse, progress, fraction);
+        var style = slot.Style;
+        double healingTime = 0;
+        if (style.Icon == Glyph.Plus && _session.State.ArenaBinding(slot.Id) is { } patient)
+        {
+            if (patient.Exhausted)
+                style = default;
+            else if (patient.Healing)
+            {
+                style.Icon = Glyph.Healing;
+                healingTime = patient.ActiveSeconds;
+            }
+        }
+        frame = new Frame(slot.Id, style, slot.Recipient, slot.Pulse, progress, fraction, healingTime);
         return true;
     }
 }

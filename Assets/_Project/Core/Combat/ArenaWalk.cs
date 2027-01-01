@@ -37,10 +37,34 @@ public readonly struct ArenaWalk
     internal Vector3 Bend => At(Restart);
     internal float Margin { get; }
 
+    // Upper envelope for guarding a marginal departure. Never an admission
+    // witness. The ingested motor advances a whole step at a time, so its
+    // travel can exceed the continuous ramp integral but never the cruise
+    // budget after reaction. At a wall allow the tangent from that same
+    // response point while the incoming component is clipped.
+    internal bool GuardOnly { get; }
+    internal bool FollowsWall => GuardOnly && AtWall;
+
+    internal ArenaWalk(in ArenaWalk source, Vector3 heading)
+    {
+        this = source;
+        GuardOnly = true;
+        _first = heading;
+        _stop = _ramp = 0;
+    }
+
+    // Only for a straight final leg with no scheduled brake or pivot.
+    internal ArenaWalk(in ArenaWalk source, double until)
+    {
+        this = source;
+        Pivot = Until = until;
+    }
+
     internal ArenaWalk(Vector3 start, Vector3 first, Vector3 second, float speed, double depart,
         double pivot, double until, PlayerMotor motor, bool moving, double response = 0,
         Vector3 incoming = default, bool reverse = false, float margin = 0, float accelerating = 0)
     {
+        GuardOnly = false;
         Start = start;
         _first = first;
         _second = second;
@@ -77,6 +101,30 @@ public readonly struct ArenaWalk
         _brake = pivot < until ? motor.BrakingSeconds : 0;
     }
 
+    // Renew an obstructed route while input is unchanged. Absolute
+    // response and pivot times survive a transfer to the next blocker.
+    internal bool TryRebase(Vector3 start, PlayerMotor motor, double now, out ArenaWalk walk)
+    {
+        if (motor.WalkVelocity == default && _incoming == default && start == Start &&
+            Pivot == Until && !Reversing)
+        {
+            walk = new ArenaWalk(start, Heading, default, Speed, Math.Max(Depart, now), Until,
+                Until, motor, false, Response);
+            return true;
+        }
+        if (now < Response && _incoming != default && _incoming == motor.WalkVelocity)
+        {
+            float margin = Slides ? Margin - MathF.Sqrt(2) * ArenaSpawns.PlayerRadius / 11 : Margin;
+            walk = new ArenaWalk(start, Heading, _second, Speed, now, Pivot, Until, motor,
+                true, Response, _incoming, Reversing, Math.Max(0, margin));
+            if (FollowsWall && walk.Slides)
+                walk = new ArenaWalk(walk, Heading);
+            return !FollowsWall || walk.FollowsWall;
+        }
+        walk = default;
+        return false;
+    }
+
     internal bool Fits => Pivot >= Restart + _ramp + _brake || Speed == 0 && _incoming == default;
 
     // Integral of a linear ramp. Spending the full authored ramp even at partial
@@ -99,7 +147,7 @@ public readonly struct ArenaWalk
     private double IncomingTime(double t)
     {
         if (_stop == 0)
-            return 0;
+            return FollowsWall ? Math.Clamp(t - Depart, 0, _coast) : 0;
         double elapsed = Math.Clamp(t - Depart, 0, _coast + _stop);
         double braking = Math.Max(0, elapsed - _coast);
         double travel = elapsed - braking * braking / (2 * _stop);

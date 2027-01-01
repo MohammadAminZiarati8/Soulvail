@@ -781,17 +781,37 @@ public sealed partial class ArenaFlowTests
         Assert.Null(b.ArenaBinding);
     }
 
-    [Test]
-    public void EnragedNaturalHordeRewardsAndReplay()
+    [TestCase(1, 28, 7, false)]
+    [TestCase(6, 27, 6, true)]
+    public void EnragedNaturalHordeRewardsAndReplay(int seed, int wave, int ordinal, bool explosive)
     {
-        var draw = ArenaDiskTests.Draw(_catalog, 28, 1);
-        var opening = Reach(28, ArenaObjective.Horde, p => p.Random.Equals(draw.Random));
-        Stop();
-        Assert.AreEqual(1, opening.Seed);
-        CollectionAssert.AreEqual(draw.Modifiers, opening.Plan.Modifiers);
+        // Keep the accepted G3-21 opening and exercise a fresh eight-gate
+        // Horde. Replay both against the current catalog and closed gates.
+        var current = _catalog;
+        var fresh = ArenaDiskTests.Draw(current, wave, seed);
+        ArenaSnapshot opening;
+        try
+        {
+            if (!explosive)
+                _catalog = WithoutBlast();
+            var draw = ArenaDiskTests.Draw(_catalog, wave, seed);
+            opening = Reach(wave, ArenaObjective.Horde, p => p.Random.Equals(draw.Random));
+            Stop();
+            Assert.AreEqual(seed, opening.Seed);
+            CollectionAssert.AreEqual(draw.Modifiers, opening.Plan.Modifiers);
+            Assert.AreEqual(fresh.Random, draw.Random);
+            CollectionAssert.AreEqual(fresh.Arrivals, draw.Arrivals);
+        }
+        finally
+        {
+            _catalog = current;
+        }
+        TestContext.WriteLine($"fresh seed={seed} W{wave} " +
+            string.Join(" ", fresh.Modifiers.Select(m => $"{m.Ordinal}={m.Id.Value}")));
+        Assert.AreEqual(ordinal, opening.Plan.Modifiers.Single(m => m.Effect is ArenaPlan.Enraged).Ordinal);
         var control = ArenaDiskTests.WithSelection(opening, ArenaBalance.Initial(),
-            new ArenaPlan.Assignment(1, new ContentId("modifier.armored")),
-            new ArenaPlan.Assignment(14, new ContentId("modifier.haste")));
+            opening.Plan.Modifiers.Where(m => m.Ordinal != ordinal)
+                .Select(m => new ArenaPlan.Assignment(m.Ordinal, m.Id)).ToArray());
         var reference = new List<object>();
         for (int attempt = 0; attempt < 3; attempt++)
         {
@@ -803,8 +823,8 @@ public sealed partial class ArenaFlowTests
             _combat.Weapon.FireRate.Base = 0;
             var trace = new List<object>();
             Observe<Action<EnemyDeath>>("Died", d => trace.Add((d.Id, d.Position, d.Source)));
-            Until(() => State.ArenaEnemyId(7) > 0);
-            var source = Member(7);
+            Until(() => State.ArenaEnemyId(ordinal) > 0);
+            var source = Member(ordinal);
             Assert.AreEqual("enemy.scorpion", source.Spec.Id.Value);
             Assert.Zero(source.ArenaBinding.Value.Stacks);
             var other = Member(1);

@@ -627,7 +627,9 @@ public sealed class ArenaComposerTests
                 Assert.AreEqual(ids[i], settings.Modifiers[i].Id.Value);
                 settings.Modifiers[i].Gate = settings.Modifiers[i].Gate with { Enabled = (mask & (1 << i)) != 0 };
             }
-            var catalog = mask == 127 ? _catalog : ArenaDiskTests.WithBalance(_catalog, settings);
+            // Preserve the seven-gate replay. ExplosiveSwitches covers all eight.
+            settings.Modifiers[7].Gate = settings.Modifiers[7].Gate with { Enabled = false };
+            var catalog = ArenaDiskTests.WithBalance(_catalog, settings);
             int seen = 0;
             // Seed 269 gives a healer-free W16 with a winning Scorpion ticket.
             foreach (int seed in new[] { 1, 7, 18, 38, 306, 2, 3, 4, 34, 52, 269 })
@@ -830,7 +832,8 @@ public sealed class ArenaComposerTests
         var production = _catalog.Mode(ArenaSnapshot.Mode);
         Assert.AreEqual(17, production.Roster.Count);
         Assert.AreEqual(8, production.Balance.Modifiers.Count);
-        CollectionAssert.AreEquivalent(new[] { "modifier.armored", "modifier.haste", "modifier.shielded", "modifier.regeneration", "modifier.berserker", "modifier.commander", "modifier.enraged" },
+        CollectionAssert.AreEquivalent(new[] { "modifier.armored", "modifier.haste", "modifier.shielded", "modifier.regeneration",
+            "modifier.berserker", "modifier.commander", "modifier.enraged", "modifier.explosive" },
             production.Balance.Modifiers.Where(m => m.Gate.Enabled).Select(m => m.Id.Value));
         var disabled = ArenaDiskTests.WithTestModifiers(_catalog, ArenaBalance.Initial());
         var settings = ArenaBalance.Initial();

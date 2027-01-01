@@ -296,7 +296,7 @@ public sealed class ArenaAuthoringTests
     [TestCase("_effects._movePerStack", 6f, "MovePerStack")]
     [TestCase("_effects._stackLimit", 6, "StackLimit")]
     [TestCase("_effects._stackSeconds", 0f, "StackSeconds")]
-    [TestCase("_modifiers.Array.data[7]._gate._enabled", true, "modifier.explosive")]
+    [TestCase("_modifiers.Array.data[7]._gate._weight", 0, "modifier.explosive")]
     [TestCase("_effects._commanderRadiusMetres", 0f, "CommanderRadiusMetres")]
     [TestCase("_effects._commanderDamage", 26f, "CommanderDamage")]
     [TestCase("_effects._commanderMove", 31f, "CommanderMove")]

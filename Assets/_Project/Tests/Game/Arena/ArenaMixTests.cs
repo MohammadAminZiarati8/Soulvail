@@ -249,13 +249,13 @@ public sealed class ArenaMixTests
 
     [TestCase("armored", "bullfrog"), TestCase("haste", "pitcher")]
     [TestCase("shielded", "pitcher"), TestCase("regeneration", "bullfrog")]
-    public void BlastPressureStaysDormantButAllowsTwoCompatibleAssignments(string other, string body)
+    public void BlastPressureAllowsTwoCompatibleAssignments(string other, string body)
     {
         var balance = _catalog.Mode(ArenaSnapshot.Mode).Balance;
         var rule = balance.Modifiers.Single(m => m.Id.Value == "modifier.explosive");
-        Assert.False(rule.Gate.Enabled);
+        Assert.True(rule.Gate.Enabled);
         Assert.AreEqual((16, 2, 2), (rule.Gate.FirstWave, rule.Gate.Weight, rule.Limit));
-        Assert.AreEqual(7, balance.Modifiers.Count(m => m.Gate.Enabled));
+        Assert.AreEqual(8, balance.Modifiers.Count(m => m.Gate.Enabled));
         var rows = Assign(26, 1, other + " explosive", body + " frog scorpion brood");
         CollectionAssert.AreEqual(new[] { "modifier." + other, "modifier.explosive", "modifier.explosive" },
             rows.Select(row => row.Id.Value));

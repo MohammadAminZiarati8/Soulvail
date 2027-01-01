@@ -802,6 +802,7 @@ public sealed partial class ArenaFlowTests
         {
             var settings = ArenaBalance.Initial();
             settings.Modifiers[6].Gate = settings.Modifiers[6].Gate with { Enabled = false };
+            settings.Modifiers[7].Gate = settings.Modifiers[7].Gate with { Enabled = false };
             _catalog = ArenaDiskTests.WithBalance(current, settings);
             var draw = ArenaDiskTests.Draw(_catalog, 26, 16);
             opening = Reach(26, ArenaObjective.Horde, p => p.Random.Equals(draw.Random));

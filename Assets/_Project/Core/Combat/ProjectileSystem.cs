@@ -423,9 +423,9 @@ public sealed class ProjectileSystem
     // AtPlayer shots land once, at the target. Bracket float combat time by
     // ArenaFlow.NextTime's bounds, and include the snapshot step at the crossing.
     internal bool ThreatensWalk(in ArenaWalk walk, float now, double waveSeconds, double clockLead,
-        out int departing)
+        Span<int> pending, out int count)
     {
-        departing = NoProjectile;
+        count = 0;
         for (int i = 0; i < _count; i++)
         {
             ref readonly var flight = ref _shots[i];
@@ -443,12 +443,16 @@ public sealed class ProjectileSystem
             if (!walk.Intersects(shot.Target, shot.Radius + Director.ArenaSpawns.PlayerRadius,
                 waveSeconds + ArenaExits.EarliestPose(delay, clockLead), last))
                 continue;
-            // Keep at most one unresolved landing behind an outgoing
-            // walk. It still pays normally and cannot admit a trial.
-            if (departing != NoProjectile || !walk.StraightFromRest ||
-                offset.LengthSquared() > shot.Radius * shot.Radius || Vector3.Dot(offset, walk.Heading) > 0)
+            // The broad float window can straddle both legs of a turn.
+            // Retain a possible departure from the hit disc or a miss in
+            // the nominal contact pose. Neither certifies a miss. Keep
+            // every unresolved ID until Land reports actual geometry.
+            bool departing = walk.StraightFromRest && offset.LengthSquared() <= shot.Radius * shot.Radius &&
+                Vector3.Dot(offset, walk.Heading) <= 0;
+            double due = waveSeconds + delay;
+            if (count == pending.Length || !departing && walk.Intersects(shot.Target, shot.Radius, due, due))
                 return true;
-            departing = flight.Id;
+            pending[count++] = flight.Id;
         }
         return false;
     }

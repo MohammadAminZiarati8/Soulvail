@@ -422,7 +422,7 @@ public sealed class ProjectileSystem
 
     // AtPlayer shots land once, at the target. Bracket float combat time by
     // ArenaFlow.NextTime's bounds, and include the snapshot step at the crossing.
-    internal bool ThreatensWalk(in ArenaWalk walk, float now, double waveSeconds)
+    internal bool ThreatensWalk(in ArenaWalk walk, float now, double waveSeconds, double clockLead)
     {
         for (int i = 0; i < _count; i++)
         {
@@ -430,8 +430,8 @@ public sealed class ProjectileSystem
             var shot = flight.Shot;
             if (shot.Side != ShotSide.AtPlayer || flight.Target.IsPet)
                 continue;
-            double delay = Math.Max(0, flight.ArrivesAt - now);
-            double last = waveSeconds + delay * 2 + ArenaExits.StepAllowance;
+            double delay = Math.Max(0, (double)flight.ArrivesAt - now);
+            double last = waveSeconds + ArenaExits.LatestPose(now, delay);
             // A released landing inside the actual hit disc during the entire
             // fixed response is independent. It still resolves through Tick.
             Vector3 offset = shot.Target - walk.Start;
@@ -439,7 +439,7 @@ public sealed class ProjectileSystem
             if (walk.FixedThrough(last) && offset.LengthSquared() <= shot.Radius * shot.Radius)
                 continue;
             if (walk.Intersects(shot.Target, shot.Radius + Director.ArenaSpawns.PlayerRadius,
-                waveSeconds + Math.Max(0, delay / 1.5 - ArenaExits.StepAllowance), last))
+                waveSeconds + ArenaExits.EarliestPose(delay, clockLead), last))
                 return true;
         }
         return false;

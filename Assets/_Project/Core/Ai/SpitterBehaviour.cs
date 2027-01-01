@@ -155,6 +155,7 @@ public sealed class SpitterBehaviour : IEnemyBehaviour
 
     /// <summary>Which part of the loop this enemy is in.</summary>
     public SpitterState State => _machine.Current;
+    internal bool AimedAtPet => _attack.IsPet;
 
     /// <inheritdoc />
     /// <remarks>

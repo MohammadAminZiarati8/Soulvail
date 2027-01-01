@@ -93,15 +93,30 @@ public sealed class LaneSystem
     /// <summary>How many lanes are open right now, arming ones included.</summary>
     public int ActiveCount => _count;
 
+    internal bool PendingCrossing(in ArenaWalk walk, float now, double from, out bool firing)
+    {
+        bool pending = false;
+        firing = false;
+        for (int i = 0; i < _count; i++)
+        {
+            if (_firedAt[i] || _receivers[i].Target.IsPet ||
+                !walk.Crosses(_origins[i], _directions[i], _lengths[i], _halfWidths[i], from, walk.Until))
+                continue;
+            pending = true;
+            firing |= now >= _firesAt[i];
+        }
+        return pending;
+    }
+
     internal bool ThreatensWalk(in ArenaWalk walk, float now, double waveSeconds, double clockLead)
     {
         for (int i = 0; i < _count; i++)
         {
             if (_firedAt[i] || _receivers[i].Target.IsPet)
                 continue;
-            double delay = Math.Max(0, _firesAt[i] - now);
-            double from = waveSeconds + Math.Max(0, Math.Max(delay / 1.5, delay - clockLead) - ArenaExits.StepAllowance);
-            double to = waveSeconds + delay * 2 + ArenaExits.StepAllowance;
+            double delay = Math.Max(0, (double)_firesAt[i] - now);
+            double from = waveSeconds + ArenaExits.EarliestPose(delay, clockLead);
+            double to = waveSeconds + ArenaExits.LatestPose(now, delay);
             if (walk.FixedThrough(to) && Contains(i, walk.Start))
                 continue;
             if (walk.Crosses(_origins[i], _directions[i], _lengths[i], _halfWidths[i], from, to))

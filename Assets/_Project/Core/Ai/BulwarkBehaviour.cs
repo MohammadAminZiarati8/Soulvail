@@ -48,6 +48,7 @@ public sealed class BulwarkBehaviour : IEnemyBehaviour, IFrontalGuard
     }
 
     public BulwarkState State => _machine.Current;
+    internal bool AimedAtHero => !_bash.IsPet && !_bash.Decoy;
 
     private BulwarkSpec Shield => _agent.Spec.Bulwark;
 

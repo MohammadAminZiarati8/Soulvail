@@ -1706,6 +1706,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // (ledger row 7).
         _shockwaves.Tick(State.Time, State.PlayerPosition, State.Combat);
         _fissures.Tick(State.Time, State.PlayerPosition, State.Combat);
+        State.Arena?.Exits.CheckPendingLanes(_lanes, State.Time);
         _lanes.Tick(State.Time, State.PlayerPosition, State.Combat);
         _thorns.Tick(State.Time, State.PlayerPosition, State.Combat);
 
@@ -1805,7 +1806,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         {
             State.Arena.Resolve(facts);
             State.Arena.ResolveImpacts(State);
-            State.Arena.Protect(State, snapshot, UnmodelledGroundAttack);
+            State.Arena.Protect(State, snapshot, UnmodelledGroundAttack, died > 0);
             Array.Clear(_deaths, 0, died);
             State.EnemiesLeft = State.Arena.Remaining;
         }

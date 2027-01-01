@@ -137,6 +137,9 @@ public sealed class LungerBehaviour : IEnemyBehaviour
     /// <summary>Where it is in its cycle.</summary>
     public LungerState State => _machine.Current;
 
+    // Include the intent already emitted but not yet flushed to the controller.
+    internal float DashSpan { get; private set; }
+
     /// <summary>Whether it is the higher id of a pair, the one that swings to the side (JG-21b).</summary>
     public bool IsFlanker => _agent.Blackboard.PartnerId >= 0 && _agent.Blackboard.PartnerId < _agent.Id;
 
@@ -327,6 +330,7 @@ public sealed class LungerBehaviour : IEnemyBehaviour
 
     private void EnterDash()
     {
+        DashSpan = Lunge.Length;
         _agent.Blackboard.StateTimer = 0f;
 
         _dashed = 0f;
@@ -367,6 +371,7 @@ public sealed class LungerBehaviour : IEnemyBehaviour
         }
 
         float remaining = Lunge.Length - _dashed;
+        DashSpan = remaining;
 
         if (!(remaining > 0f))
         {

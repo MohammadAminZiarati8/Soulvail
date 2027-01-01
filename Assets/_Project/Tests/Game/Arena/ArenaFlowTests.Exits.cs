@@ -18,6 +18,232 @@ namespace Soulvail.Tests.Game.Arena;
 
 public sealed partial class ArenaFlowTests
 {
+    [TestCase(true), TestCase(false)]
+    public void ExitAwayAndTangent(bool away)
+    {
+        Floor();
+        _world.MoveInput = Vector2.UnitX;
+        _walker.Tick(.1f, Vector2.UnitX, null);
+        var centre = away ? -Vector3.UnitX * 2 : Vector3.UnitZ * 2;
+        Assert.AreEqual(Accepted, Ask(centre));
+        Assert.AreEqual(1, Exits.Candidates);
+        AuditWalk();
+        for (int step = 1; step <= 30; step++)
+        {
+            _world.PlayerPosition += _walker.Velocity * .05f;
+            BlastStep(.05f);
+        }
+        Assert.AreEqual(4.5, State.PlayerPosition.X, .00001);
+        Assert.Greater(Vector3.Distance(State.PlayerPosition, centre), 2.995f);
+    }
+
+    [TestCase(true), TestCase(false)]
+    public void ExitWarmPassage(bool dash)
+    {
+        Floor(-Vector3.UnitX * 3);
+        _world.Dt = .05f;
+        var actor = _enemies.SpawnSummon(new ContentId(dash ? "enemy.panther" : "enemy.bullfrog"),
+            Vector3.UnitX * (dash ? -8 : -10));
+        Until(() => actor.Behaviour is LungerBehaviour { State: LungerState.Windup } or
+            ChaserBehaviour { State: ChaserState.Crouch });
+        _world.PlayerPosition = dash ? Vector3.UnitZ * 3 : Vector3.Zero;
+        Step();
+        for (int i = 0; i < 32; i++)
+            Landing(-12, 1);
+        var exits = Exits;
+        var clear = (Action)typeof(ArenaExits).GetMethod("Clear", Internal, null, Type.EmptyTypes, null)
+            .CreateDelegate(typeof(Action), exits);
+        var advance = (Action<double>)typeof(ArenaExits).GetMethod("Advance", Internal)
+            .CreateDelegate(typeof(Action<double>), exits);
+        bool ok = true;
+        int calls = 0, trials = 0;
+        _world.ClearApproach = (_, _, _) => { calls++; return true; };
+        void Probe()
+        {
+            calls = 0;
+            clear();
+            ok &= Ask(State.PlayerPosition) == Accepted;
+            trials = exits.Candidates;
+            advance(.15);
+            ok &= Ask(State.PlayerPosition, 2) == Accepted;
+            trials += exits.Candidates;
+            ok &= exits.Count == 2 && exits.Blocks(exits.Walk.End, .1f);
+            clear();
+        }
+        AllocationAssert.None(Probe, 128);
+        Assert.True(ok);
+        Assert.AreEqual(32, Read<ProjectileSystem>("Projectiles").InFlightCount);
+        TestContext.WriteLine($"passage dash={dash} joint trials={trials} queries={calls}");
+    }
+
+    [TestCase(false, false), TestCase(false, true), TestCase(true, false), TestCase(true, true)]
+    public void ExitExtendPastFlight(bool dash, bool airborne)
+    {
+        Floor(-Vector3.UnitX * 3);
+        _world.Dt = .05f;
+        var actor = _enemies.SpawnSummon(new ContentId(dash ? "enemy.panther" : "enemy.bullfrog"),
+            Vector3.UnitX * (dash ? -8 : -10));
+        Until(() => actor.Behaviour is LungerBehaviour { State: LungerState.Windup } or
+            ChaserBehaviour { State: ChaserState.Crouch });
+        _world.PlayerPosition = dash ? Vector3.UnitZ * 3 : Vector3.Zero;
+        Step();
+        if (airborne)
+            Until(() => actor.Behaviour is LungerBehaviour { State: LungerState.Dash } or
+                ChaserBehaviour { State: ChaserState.Air });
+        Assert.AreEqual(Accepted, Ask(State.PlayerPosition));
+        var a = Exits.Active[0];
+        for (int i = 0; i < 3; i++)
+            Step();
+        var timer = actor.Blackboard.StateTimer;
+        Assert.AreEqual(Accepted, Ask(State.PlayerPosition, 2));
+        Assert.AreEqual(timer, actor.Blackboard.StateTimer);
+        Assert.AreEqual(a, Exits.Active[0]);
+        Assert.AreEqual(a.Impact + .15, Exits.Walk.Until, .00001);
+        AuditWalk();
+        Assert.True(Exits.Blocks(Exits.Walk.End, .1f));
+    }
+
+    [TestCase(false), TestCase(true)]
+    public void ExitExtendAcrossPad(bool repair)
+    {
+        Floor(Vector3.UnitX * 9.5f);
+        var pad = Vector3.UnitX * 16;
+        _world.ClearApproach = (p, _, _) => !_pads.Contains(p) || p == pad;
+        Step();
+        if (repair)
+        {
+            Until(() => State.ArenaEnemyId(1) > 0);
+            Step(State.ArenaEnemyId(1));
+            Assert.Zero(State.ArenaEnemyId(1));
+        }
+        else
+            Assert.AreEqual(1, State.ArenaWarnings);
+        Assert.AreEqual(Accepted, Ask(State.PlayerPosition, seconds: 3));
+        var a = Exits.Active[0];
+        Step();
+        Assert.AreEqual(Accepted, Ask(State.PlayerPosition, 2, 3));
+        Assert.AreEqual(a, Exits.Active[0]);
+        Assert.AreEqual(2, Exits.Count);
+        AuditWalk();
+        Until(() => State.ArenaEnemyId(1) > 0);
+        Assert.AreEqual(5, State.EnemiesLeft);
+    }
+
+    // Exercise NextTime itself. Independently bound accumulated rounding by
+    // counting additions, including any one-time recovery below the inner guard.
+    [TestCase(1f, 0f), TestCase(323f, -.00465f), TestCase(323f, -.32299f)]
+    [TestCase(323f, .32299f), TestCase(3600f, -3.599f), TestCase(3600f, 3.599f)]
+    [TestCase(65536f, 0f), TestCase(1048576f, 0f), TestCase(16777216f, 0f)]
+    [TestCase(float.MaxValue, 0f)]
+    public void ExitClockRelease(float baseline, float offset)
+    {
+        Floor();
+        var flow = Read<object>("Arena");
+        var next = (Func<float, float, float>)flow.GetType().GetMethod("NextTime", Internal)
+            .CreateDelegate(typeof(Func<float, float, float>), flow);
+        var score = (ArenaScore)flow.GetType().GetField("_score", Internal).GetValue(flow);
+        var elapsed = typeof(ArenaScore).GetField("_elapsed", Internal);
+        float start = baseline + offset;
+        float deadline = start + .9f;
+        double deficit = Math.Max(0, baseline - Math.Max(.0099, baseline * .00099) - start);
+        double rounding = (Math.Max(start, baseline) + 4d) / (1 << 24);
+        foreach (int hz in new[] { 20, 30, 60, 90, 120, 144, 240, 0, -1, 64000 })
+        {
+            if (hz == 64000 && (baseline != 323 || offset != -.00465f))
+                continue;
+            elapsed.SetValue(score, (double)baseline);
+            float now = start;
+            int steps = 0;
+            double wave = 0, powered = 0;
+            float velocity = 0, z = 0;
+            double worst = 0;
+            while (now < deadline && wave < 1.5)
+            {
+                float dt = hz switch
+                {
+                    0 => steps % 2 == 0 ? 1f / 144 : .05f,
+                    -1 => .001f + .001f * ((steps * 31 + 9) % 50),
+                    _ => 1f / hz
+                };
+                now = next(now, dt);
+                score.Advance(dt, false);
+                wave += dt;
+                steps++;
+                worst = Math.Max(worst, now - (double)start - wave - deficit - steps * rounding);
+                if (now >= deadline)
+                    break;
+                if (wave >= .4)
+                {
+                    velocity = Math.Min(3, velocity + dt * 50);
+                    z += velocity * dt;
+                    powered += dt;
+                }
+            }
+            Assert.LessOrEqual(worst, .000001);
+            Assert.GreaterOrEqual(z + .0005, Math.Max(0, powered - .03) * 3);
+            if (baseline <= 323 && hz != 64000)
+            {
+                Assert.GreaterOrEqual(now, deadline);
+                Assert.Greater(z, 1.095);
+                // Even 1000 steps/s over the whole 1.5 s, the final
+                // unflushed step and the full ramp still leave clearance.
+                Assert.Greater((deadline - start - deficit - 1501 * rounding - .05 - .4 - .03) * 3, 1.095);
+            }
+            if (hz == 64000)
+            {
+                Assert.Less(wave, .60);
+                Assert.Less(z, .6f);
+            }
+            TestContext.WriteLine($"clock={baseline:R} skew={offset:R} hz={hz} steps={steps} fire={now >= deadline} t={wave:F6} z={z:F6}");
+        }
+    }
+
+    [TestCase(-1), TestCase(0), TestCase(1)]
+    public void ExitLaneReleaseBoundary(int side)
+    {
+        Floor();
+        var lanes = SystemOf<LaneSystem>("_lanes");
+        float now = State.Time;
+        float hp = State.PlayerHp;
+        lanes.Open(Vector3.UnitX * -5, Vector3.UnitX, 12, .6f, .9f, 2, now);
+        float deadline = now + .9f;
+        var edge = new Vector3(0, 0, -.6f);
+        var clear = new Vector3(0, 0, -.6001f);
+        lanes.Tick(deadline - .00001f, side == -1 ? edge : clear, _combat);
+        Assert.False(lanes.HasFiredAt(0));
+        Assert.AreEqual(hp, State.PlayerHp);
+        lanes.Tick(deadline, side == 0 ? edge : clear, _combat);
+        Assert.True(lanes.HasFiredAt(0));
+        lanes.Tick(deadline + .00001f, side == 1 ? edge : clear, _combat);
+        Assert.AreEqual(side == 0 ? 2 : 0, hp - State.PlayerHp);
+        Assert.AreEqual(Accepted, Ask());
+        AuditWalk();
+    }
+
+    [TestCase(1), TestCase(32)]
+    public void ExitLateLandingBehindTheWalk(int count)
+    {
+        Floor();
+        _world.ClearApproach = East;
+        // Old d/1.5 bound starts at .6167 s, when x=.56. At this
+        // early clock the upper guard limits lead to about .01 s.
+        for (int i = 0; i < count; i++)
+            Landing(.8f, 1);
+        Assert.AreEqual(Accepted, Ask());
+        Assert.AreEqual(count, Read<ProjectileSystem>("Projectiles").InFlightCount);
+        AuditWalk();
+        float hp = State.PlayerHp;
+        var w = Exits.Walk;
+        _world.Dt = .05f;
+        for (int i = 1; i <= 30; i++)
+        {
+            _world.PlayerPosition = w.At(w.Depart - .4 + (i - 1) * .05);
+            Step();
+        }
+        Assert.Zero(Read<ProjectileSystem>("Projectiles").InFlightCount);
+        Assert.AreEqual(hp, State.PlayerHp);
+    }
+
     private delegate ArenaExits.Result Request(WorldSnapshot world, int wave, int ordinal, Vector3 centre, ArenaPlan.Explosive effect);
     private Request _reserve;
     private ArenaExits Exits => Read<ArenaExits>("DeathWarnings");
@@ -791,12 +1017,57 @@ public sealed partial class ArenaFlowTests
         TestContext.WriteLine($"gap end={end} trials={Exits.Candidates} queries={queries}");
     }
 
-    [Test]
-    public void ExitMovingPressureAndRecovery()
+    [TestCase(1), TestCase(-1)]
+    public void ExitBrakeThenThreadGap(int sign)
+    {
+        Floor();
+        _walker.Tick(.05f, Vector2.UnitX * .1f, null);
+        // .3 m/s through reaction, then .008 s at half that speed.
+        Vector3 bend = Vector3.UnitX * .1212f;
+        for (int i = 0; i < 8; i++)
+        {
+            float angle = sign * i * MathF.PI / 4 - MathF.PI / 16;
+            Vector3 at = bend + new Vector3(MathF.Cos(angle), 0, MathF.Sin(angle)) * 2.6f;
+            Assert.NotNull(_enemies.SpawnSummon(new ContentId("enemy.frog"), at));
+        }
+        Assert.AreEqual(Accepted, Ask());
+        AuditWalk();
+        var w = Exits.Walk;
+        Assert.Less(Vector3.Distance(bend, w.At(w.Depart + .408)), .00001);
+        Assert.AreEqual(35, Exits.Candidates);
+        var leg = w.End - bend;
+        Assert.AreEqual(Math.PI / 16, Math.Atan2(leg.Z, leg.X), .00001);
+        Assert.True(Exits.Blocks(bend, .1f));
+        Assert.Null(_enemies.SpawnSummon(new ContentId("enemy.frog"), bend + leg * .8f));
+        TestContext.WriteLine($"moving gap end={w.End} trials={Exits.Candidates}");
+    }
+
+    [TestCase(1, 0), TestCase(-1, 0), TestCase(0, 1), TestCase(0, -1)]
+    public void ExitReverseFromPerimeter(int x, int z)
+    {
+        Vector3 normal = new(x, 0, z);
+        Floor(normal * 16.8f);
+        _walker.Tick(.1f, new Vector2(x, z), null);
+        Assert.AreEqual(Accepted, Ask(normal * 17.5f));
+        var w = Exits.Walk;
+        Assert.AreEqual(17.505, Vector3.Dot(normal, w.At(w.Depart + .4)), .00001);
+        Assert.AreEqual(14.475, Vector3.Dot(normal, w.End), .00001);
+        Assert.True(Exits.Blocks(normal * 17.5f, 0));
+        AuditWalk();
+    }
+
+    [TestCase(false, false), TestCase(true, false), TestCase(true, true)]
+    public void ExitMovingPressureAndRecovery(bool crowd, bool reverse)
     {
         Floor();
         for (int i = 0; i < ArenaRules.BodyLimit; i++)
-            _enemies.SpawnSummon(new ContentId("enemy.frog"), new Vector3(i - 9, 0, 10));
+        {
+            // Stagger the ring so a 5.25 m coast is clear when terrain reopens.
+            float angle = (i + .5f) * 2 * MathF.PI / ArenaRules.BodyLimit;
+            Vector3 at = crowd ? Vector3.UnitX * 1.32f + new Vector3(MathF.Cos(angle), 0, MathF.Sin(angle)) * 4.8f
+                : new Vector3(i - 9, 0, 10);
+            Assert.NotNull(_enemies.SpawnSummon(new ContentId("enemy.frog"), at));
+        }
         for (int i = 0; i < 32; i++)
             Landing(-12, 1);
         Assert.AreEqual(18, _enemies.LivingCount());
@@ -817,8 +1088,10 @@ public sealed partial class ArenaFlowTests
         void Probe()
         {
             clear();
-            ok &= Ask(Vector3.UnitZ * 5) == Accepted;
+            ok &= Ask(reverse ? Vector3.UnitX * 2 : Vector3.UnitZ * 5) == Accepted;
             var previous = exits.Walk;
+            if (reverse)
+                advance(.05);
             open = false;
             queries = 0;
             if (Ask(Vector3.UnitZ * -5, 2, 1.75f) == NoWalk)
@@ -832,7 +1105,7 @@ public sealed partial class ArenaFlowTests
             ok &= exits.Count == 2 && exits.Candidates == 1;
             advance(1.5);
             ok &= exits.Count == 1;
-            advance(1.75);
+            advance(reverse ? 1.81 : 1.75);
             ok &= exits.Count == 0;
             clear();
         }
@@ -840,8 +1113,8 @@ public sealed partial class ArenaFlowTests
         Assert.True(ok);
         Assert.AreEqual(129, refused);
         Assert.AreEqual(129, recovered);
-        Assert.AreEqual(106, trials);
-        Assert.LessOrEqual(max, 1 + 1 + 8 * 2 + 2 + 32 * 2 + 64 * 3);
+        Assert.AreEqual(reverse ? 143 : crowd ? 142 : 106, trials);
+        Assert.LessOrEqual(max, 1 + 1 + 8 * 2 + 2 + 32 * 2 + 64 * 3 + (crowd ? 36 * 2 : 0) + (reverse ? 2 : 0));
         TestContext.WriteLine($"moving trials={trials} queries={max} refused={refused} recovered={recovered}");
     }
 

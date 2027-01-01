@@ -20,7 +20,11 @@ public readonly struct ArenaWalk
     private readonly double _ramp, _brake, _restart;
     private readonly Vector3 _incoming;
     private readonly double _coast, _stop;
-    private double Response { get; }
+    private readonly double _wallTime;
+    internal double Response { get; }
+    internal bool Reversing { get; }
+    internal bool AtWall => Reversing && _wallTime <= _coast;
+    private readonly double _rampElapsed;
     // Only the immutable response interval counts, never voluntary waiting.
     internal bool FixedThrough(double seconds) => seconds <= Response && _incoming == default &&
         (Speed == 0 || Depart >= Response);
@@ -30,7 +34,7 @@ public readonly struct ArenaWalk
 
     internal ArenaWalk(Vector3 start, Vector3 first, Vector3 second, float speed, double depart,
         double pivot, double until, PlayerMotor motor, bool moving, double response = 0,
-        Vector3 incoming = default, bool reverse = false, float margin = 0)
+        Vector3 incoming = default, bool reverse = false, float margin = 0, float accelerating = 0)
     {
         Start = start;
         _first = first;
@@ -41,8 +45,19 @@ public readonly struct ArenaWalk
         Until = until;
         _restart = motor.AccelerationSeconds;
         Response = response;
+        Reversing = reverse;
+        _rampElapsed = accelerating > 0 ? accelerating / speed * _restart : 0;
         Margin = margin;
         _incoming = incoming;
+        // A cardinal approach to a flat perimeter has no tangential slide.
+        // Clip displacement only. The motor still spends its full braking
+        // time against the wall before it can depart on the next leg.
+        const float bound = 18 - ArenaSpawns.PlayerRadius;
+        _wallTime = incoming.Z == 0 && incoming.X != 0
+            ? (bound - Math.Sign(incoming.X) * start.X) / Math.Abs(incoming.X)
+            : incoming.X == 0 && incoming.Z != 0
+                ? (bound - Math.Sign(incoming.Z) * start.Z) / Math.Abs(incoming.Z)
+                : double.PositiveInfinity;
         _coast = incoming == default ? 0 : response - depart;
         // MoveTowards uses the acceleration rate for opposite stick, the
         // deceleration rate for release. At zero either can restart on any axis.
@@ -64,7 +79,8 @@ public readonly struct ArenaWalk
 
     private double FirstDistance(double t)
     {
-        double first = Travel(Math.Min(t, Pivot) - Restart, _ramp);
+        double first = Travel(Math.Max(0, Math.Min(t, Pivot) - Restart) + _rampElapsed, _ramp)
+            - Travel(_rampElapsed, _ramp);
         if (_brake > 0)
         {
             double braking = Math.Max(0, Math.Min(t, Pivot) - (Pivot - _brake));
@@ -79,7 +95,7 @@ public readonly struct ArenaWalk
             return 0;
         double elapsed = Math.Clamp(t - Depart, 0, _coast + _stop);
         double braking = Math.Max(0, elapsed - _coast);
-        return elapsed - braking * braking / (2 * _stop);
+        return Math.Min(_wallTime, elapsed - braking * braking / (2 * _stop));
     }
 
     internal double LengthAt(double t) => _incoming.Length() * IncomingTime(t) +

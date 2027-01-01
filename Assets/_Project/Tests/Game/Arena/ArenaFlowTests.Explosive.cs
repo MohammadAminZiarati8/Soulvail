@@ -21,6 +21,156 @@ namespace Soulvail.Tests.Game.Arena;
 
 public sealed partial class ArenaFlowTests
 {
+    [TestCase(5), TestCase(7), TestCase(8), TestCase(9), TestCase(10), TestCase(11), TestCase(15)]
+    public void ExplosiveDuringReversal(int second)
+    {
+        BlastStart(a: Vector3.UnitX * 2, b: Vector3.UnitX * 4);
+        _world.MoveInput = Vector2.UnitX;
+        _walker.Tick(.1f, Vector2.UnitX, null);
+        float hp = State.PlayerHp;
+        Pierce(Member(4).Id);
+        var a = Exits.Active[0];
+        ArenaExits.Warning b = default;
+        for (int step = 1; step <= 30 + second; step++)
+        {
+            _world.PlayerPosition += _walker.Velocity * .05f;
+            if (step == 8)
+                _world.MoveInput = -Vector2.UnitX;
+            BlastStep(.05f);
+            if (step == second)
+            {
+                Assert.AreEqual(ArenaExits.Result.Accepted, Exits.Protection);
+                Pierce(Member(5).Id);
+                b = Exits.Active[1];
+            }
+            if (step == second + 1)
+            {
+                Assert.AreEqual(a, Exits.Active[0]);
+                Assert.AreEqual(a.Impact + second * .05, b.Impact, .00001);
+                Assert.AreEqual(ArenaExits.Result.Accepted, Exits.Protection);
+                Assert.AreEqual(b.Impact, Exits.Walk.Until);
+                Assert.True(Exits.Blocks(-Vector3.UnitX * 1.5f, 0));
+                AuditWalk();
+                TestContext.WriteLine($"second={second} x={State.PlayerPosition.X} v={_walker.Velocity.X} A={Exits.Walk.At(a.Impact).X} B={Exits.Walk.End.X} trials={Exits.Candidates}");
+            }
+            if (step == 30)
+                Assert.AreEqual(-1.875, State.PlayerPosition.X, .00001);
+        }
+        CollectionAssert.AreEqual(new[] { a, b }, _bursts);
+        Assert.Greater(Vector3.Distance(State.PlayerPosition, b.Centre), 2.995f);
+        Assert.AreEqual(hp, State.PlayerHp);
+    }
+
+    [TestCase(.1f), TestCase(.45f)]
+    public void ExplosiveOpeningAfterBodyDeath(float delay)
+    {
+        BlastStart();
+        _world.ClearApproach = East;
+        var body = _enemies.SpawnSummon(new ContentId("enemy.frog"), Vector3.UnitX * 1.65f);
+        Pierce(Member(4).Id);
+        float hp = State.PlayerHp;
+        var a = Exits.Active[0];
+        BlastStep(.05f);
+        Assert.AreEqual(ArenaExits.Result.NoWalk, Exits.Protection);
+        for (int i = 1; i < (int)Math.Round(delay / .05); i++)
+            BlastStep(.05f);
+        Pierce(body.Id);
+        BlastStep(.01f);
+        Assert.AreEqual(ArenaExits.Result.Accepted, Exits.Protection);
+        Assert.AreEqual(a, Exits.Active[0]);
+        Assert.AreEqual(Math.Max(.4, delay + .01), Exits.Walk.Depart - a.Start, .00001);
+        Assert.True(Exits.Blocks(Vector3.UnitX * 2, .4f));
+        Assert.Null(_enemies.SpawnSummon(new ContentId("enemy.frog"), Vector3.UnitX * 1.65f));
+        AuditWalk();
+        _world.PlayerPosition = Exits.Walk.End;
+        BlastStep(1.5f - delay);
+        Assert.AreEqual(hp, State.PlayerHp);
+        Assert.AreEqual(a, _bursts.Single());
+    }
+
+    [TestCase(false), TestCase(true)]
+    public void ExplosiveControlReturns(bool roll)
+    {
+        BlastStart();
+        if (roll)
+            _run.MovementSkill();
+        else
+            _walker.AddDrift(Vector2.UnitY);
+        Pierce(Member(4).Id);
+        var original = Exits.Active[0];
+        BlastStep(.05f);
+        Assert.AreEqual(ArenaExits.Result.ForcedMotion, Exits.Protection);
+        // Keep the synthetic pose fixed. Credit no forced displacement.
+        Until(() => Exits.Protection == ArenaExits.Result.Accepted);
+        Assert.False(_combat.Charge.IsActive);
+        Assert.AreEqual(original, Exits.Active[0]);
+        Assert.AreEqual(.4, Exits.Walk.Depart - original.Start, .00001);
+        AuditWalk();
+    }
+
+    [TestCase(false), TestCase(true)]
+    public void ExplosiveFrogAndLandingPair(bool stagger)
+    {
+        float hp = CommitFrog(PairOpening());
+        Landing(1.5f, .93f);
+        var first = Exits.Active[0];
+        if (stagger)
+            BlastStep(.05f);
+        Pierce(Member(5).Id);
+        BlastStep(.05f);
+        Assert.AreEqual(ArenaExits.Result.Accepted, Exits.Protection);
+        Assert.AreEqual(first, Exits.Active[0]);
+        var second = Exits.Active[1];
+        Assert.AreEqual(first.Impact + (stagger ? .05 : 0), second.Impact, .00001);
+        var walk = Exits.Walk;
+        AuditWalk();
+        Assert.True(Exits.Blocks(walk.End, .4f));
+        for (int i = stagger ? 3 : 2; i <= (stagger ? 31 : 30); i++)
+        {
+            _world.PlayerPosition = walk.At(first.Start + i * .05);
+            BlastStep(.05f);
+        }
+        CollectionAssert.AreEqual(new[] { first, second }, _bursts);
+        Assert.AreEqual(10, hp - State.PlayerHp);
+        Assert.Zero(Read<ProjectileSystem>("Projectiles").InFlightCount);
+        TestContext.WriteLine($"frog pair stagger={stagger} end={State.PlayerPosition} loss={hp - State.PlayerHp}");
+    }
+
+    [Test]
+    public void ExplosiveEarlyLaneCannotCertifyAfterSpending()
+    {
+        BlastStart();
+        var lanes = SystemOf<LaneSystem>("_lanes");
+        float hp = State.PlayerHp;
+        lanes.Open(Vector3.UnitX * -5, Vector3.UnitX, 12, .6f, .9f, 2, State.Time);
+        Pierce(Member(4).Id);
+        var warning = Exits.Active[0];
+        const float dt = 1f / 64000;
+        BlastStep(dt);
+        Assert.AreEqual(ArenaExits.Result.TimingUncertain, Exits.Protection);
+        var walk = Exits.Walk;
+        int n = 1;
+        while (!lanes.HasFiredAt(0) && n < 40000)
+        {
+            _world.PlayerPosition = walk.At(warning.Start + n * (double)dt);
+            BlastStep(dt);
+            n++;
+        }
+        Assert.True(lanes.HasFiredAt(0));
+        Assert.AreEqual(2, hp - State.PlayerHp);
+        Assert.Less(-State.PlayerPosition.Z, .6f);
+        TestContext.WriteLine($"early lane t={n * dt:R} z={State.PlayerPosition.Z:R} loss={hp - State.PlayerHp}");
+        for (int i = 1; i <= 8; i++)
+        {
+            _world.PlayerPosition = walk.At(warning.Start + n * (double)dt + i * .05);
+            BlastStep(.05f);
+        }
+        Assert.Zero(lanes.ActiveCount);
+        Assert.AreEqual(ArenaExits.Result.TimingUncertain, Exits.Protection);
+        Assert.AreEqual(walk, Exits.Walk);
+        Assert.True(Exits.Blocks(walk.End, .1f));
+    }
+
     private const string BlastFiles = "Docs/plan/Arena-G3/23/";
     private ContentCatalog BlastCandidate() => ArenaDiskTests.WithTestModifiers(_catalog, ArenaBalance.Initial(),
         ArenaBalance.Initial().Modifiers.Select(m => m.Id.Value).ToArray());
@@ -946,8 +1096,8 @@ public sealed partial class ArenaFlowTests
         var resolve = (Action<RunState, bool>)typeof(ArenaExits).GetMethod("Resolve", Internal)
             .CreateDelegate(typeof(Action<RunState, bool>), exits);
         var flow = Read<object>("Arena");
-        var protect = (Action<RunState, WorldSnapshot, bool>)flow.GetType().GetMethod("Protect", Internal)
-            .CreateDelegate(typeof(Action<RunState, WorldSnapshot, bool>), flow);
+        var protect = (Action<RunState, WorldSnapshot, bool, bool>)flow.GetType().GetMethod("Protect", Internal)
+            .CreateDelegate(typeof(Action<RunState, WorldSnapshot, bool, bool>), flow);
         var id = new ContentId("enemy.scorpion");
         var effect = new ArenaPlan.Explosive(1.5f, 2.5f, 1.5f);
         var one = new ArenaPlan.Modifier(39, new ContentId("modifier.explosive"), effect);
@@ -980,7 +1130,7 @@ public sealed partial class ArenaFlowTests
             cues.Release(a.Id);
             Pierce(b.Id);
             cues.Release(b.Id);
-            protect(State, _world, false);
+            protect(State, _world, false, true);
             if (exits.Count == 2 && exits.Protection == ArenaExits.Result.Accepted)
                 clean++;
             advance(.75);

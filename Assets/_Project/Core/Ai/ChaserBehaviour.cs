@@ -223,6 +223,8 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
     internal bool IsShining => State == ChaserState.Shine;
     internal bool AimedAtHero => !_attack.IsPet && !_attack.Decoy;
     internal Vector3 LeapTarget => _leapTarget;
+    internal Vector2 FlightDirection => _leapDirection;
+    internal float FlightSpan { get; private set; }
 
     internal float DistanceToHero { get; set; } = float.PositiveInfinity;
 
@@ -698,6 +700,8 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
     /// <summary>One tick of flight, the last one cut to what is left.</summary>
     private void Fly(float dt)
     {
+        // The current snapshot is still at the start of this move.
+        FlightSpan = _leapRemaining;
         float speed = dt > 0f ? MathF.Min(_leapSpeed, _leapRemaining / dt) : _leapSpeed;
 
         _leapRemaining -= speed * dt;

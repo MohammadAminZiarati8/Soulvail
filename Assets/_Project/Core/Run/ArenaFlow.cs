@@ -68,8 +68,9 @@ internal sealed class ArenaFlow : IDisposable
     internal double ElapsedSeconds => _score.ElapsedSeconds;
     internal double ExactCombatSeconds => _combatSeconds;
 
-    // Bound a locked lane's earliest release using the same clock clamp as
-    // NextTime. Allow one float ulp at the far end of the protected interval.
+    // Future upper clamp relative to the CURRENT float clock. Even the
+    // outer lower limit round(now + dt/2) advances by at most dt. It can
+    // carry an existing lead forward, never add it a second time.
     internal double ClockLead(float now, double horizon)
     {
         double end = ElapsedSeconds + horizon;
@@ -144,10 +145,10 @@ internal sealed class ArenaFlow : IDisposable
         Exits.Protected && world.ClearApproach != null &&
         Exits.Clear(Exits.Walk, state, world, _spawns);
 
-    internal void Protect(RunState state, WorldSnapshot world, bool groundAttack)
+    internal void Protect(RunState state, WorldSnapshot world, bool groundAttack, bool lostBody)
     {
         if (Phase == ArenaRunPhase.Combat && !Completed)
-            Exits.Protect(state, world, _spawns, _safety, groundAttack);
+            Exits.Protect(state, world, _spawns, _safety, groundAttack, lostBody: lostBody);
     }
 
     internal void ResolveImpacts(RunState state) => Exits.Resolve(state, Completed);

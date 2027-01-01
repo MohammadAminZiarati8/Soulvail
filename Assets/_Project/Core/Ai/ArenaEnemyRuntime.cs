@@ -62,9 +62,13 @@ public sealed class ArenaEnemyRuntime
 
     private readonly IDomainEvents _events;
 
-    internal ArenaEnemyRuntime(IDomainEvents events)
+    private readonly EnemyRegistry _registry;
+    private int _commanders;
+
+    internal ArenaEnemyRuntime(IDomainEvents events, EnemyRegistry registry)
     {
         _events = events;
+        _registry = registry;
         for (int i = 0; i < _lives.Length; i++)
             _lives[i].Grants = new GrantedShieldPool();
     }
@@ -157,11 +161,79 @@ public sealed class ArenaEnemyRuntime
             agent.CrowdControl.SetDirectMovementBonus(haste.Move);
         else if (life.Binding.BerserkAt.HasValue && life.Binding.Modifier?.Effect is ArenaPlan.Berserker berserker)
             agent.CrowdControl.SetDirectMovementBonus(berserker.Move);
+
+        if (life.Binding.Modifier?.Effect is ArenaPlan.Commander)
+        {
+            _commanders++;
+            RefreshCoverage();
+        }
+        else
+            CheckCoverage(agent);
+    }
+
+    // One coherent position sample. Also run before announcing a new source or losing one.
+    internal void RefreshCoverage()
+    {
+        if (_commanders != 0)
+            Reconcile();
+    }
+
+    private void Reconcile()
+    {
+        // Registry.Clear returns bodies in place, leaving a null prefix during release.
+        foreach (var ally in _registry.Alive)
+            if (ally != null && (ally.Arena == this || ally.IsSummon))
+                CheckCoverage(ally);
+    }
+
+    internal void CheckCoverage(EnemyAgent ally)
+    {
+        if ((_commanders == 0 && ally.CommanderId == 0) || !ally.IsAlive ||
+            ally.Spec.Behaviour == EnemyBehaviourKind.Boss)
+            return;
+
+        // Lowest accepted ordinal wins the whole payload, regardless of rental order.
+        foreach (ref readonly var life in _lives.AsSpan())
+        {
+            ref readonly var source = ref life.Binding;
+            if (source.Id == 0 || source.Id == ally.Id || source.Modifier?.Effect is not ArenaPlan.Commander aura ||
+                !_registry.TryGet(source.Id, out var body) || !body.IsAlive ||
+                !(Director.SpawnDirector.DistanceSquaredXZ(body.Position, ally.Position) <= aura.RadiusMetres * aura.RadiusMetres))
+                continue;
+            if (ally.CommanderId != source.Id)
+            {
+                if (ally.IsSummon)
+                {
+                    // Native summons have no ordinal, wave growth or entitlement.
+                    ally.Arena = this;
+                    ally.CrowdControl.SetWaveMovement(1, body.CrowdControl.PositiveCap);
+                }
+                ally.CommanderId = source.Id;
+                ally.CommanderDamage = aura.Damage;
+                ally.CrowdControl.SetCommanderMovementBonus(aura.Move);
+            }
+            return;
+        }
+        RemoveCoverage(ally);
+    }
+
+    private static void RemoveCoverage(EnemyAgent ally)
+    {
+        if (ally.CommanderId == 0)
+            return;
+        ally.CommanderId = 0;
+        ally.CommanderDamage = 0;
+        ally.CrowdControl.SetCommanderMovementBonus(0);
+        if (ally.IsSummon)
+        {
+            ally.CrowdControl.SetWaveMovement(1, 0);
+            ally.Arena = null;
+        }
     }
 
     internal Binding? Current(EnemyAgent agent)
     {
-        if (agent.Arena != this)
+        if (agent.Arena != this || agent.ArenaOrdinal == 0)
             return null;
         var binding = _lives[agent.ArenaOrdinal - 1].Binding;
         if (binding.Id != agent.Id)
@@ -177,6 +249,7 @@ public sealed class ArenaEnemyRuntime
 
     internal void Release(EnemyAgent agent)
     {
+        RemoveCoverage(agent);
         if (Current(agent) is not { } binding)
             return;
         ref var life = ref _lives[binding.Ordinal - 1];
@@ -190,6 +263,11 @@ public sealed class ArenaEnemyRuntime
         life.Patient = null;
         life.Binding.Id = 0;
         agent.Arena = null;
+        if (binding.Modifier?.Effect is ArenaPlan.Commander)
+        {
+            _commanders--;
+            Reconcile();
+        }
         if (binding.BerserkAt.HasValue || binding.Modifier?.Effect is ArenaPlan.Haste)
             agent.CrowdControl.SetDirectMovementBonus(0);
     }
@@ -287,11 +365,13 @@ public sealed class ArenaEnemyRuntime
     {
         if (Current(agent) is { } binding)
         {
-            if (binding.BerserkAt.HasValue && binding.Modifier?.Effect is ArenaPlan.Berserker b)
-                scaled *= 1 + b.Damage;
+            float direct = binding.BerserkAt.HasValue && binding.Modifier?.Effect is ArenaPlan.Berserker b ? b.Damage : 0;
+            scaled *= 1 + direct + agent.CommanderDamage;
             if (Committing != null)
                 return Committing(new Attack(binding, authored, scaled, reflection));
         }
+        else if (agent.IsSummon)
+            scaled *= 1 + agent.CommanderDamage;
         return scaled;
     }
 
@@ -306,6 +386,8 @@ public sealed class ArenaEnemyRuntime
 
     internal void Death(EnemyAgent agent, in EnemyDeath death)
     {
+        if (agent.IsSummon)
+            RemoveCoverage(agent);
         Died?.Invoke(death);
         if (!death.Binding.HasValue)
             return;
@@ -320,6 +402,7 @@ public sealed class ArenaEnemyRuntime
         if (Wave == 0)
             return;
         Wave = 0;
+        _commanders = 0;
         AcceptedHit = null;
         Committing = null;
         Died = null;

@@ -99,6 +99,8 @@ public sealed class CrowdControl
         return after > before ? after : 0f;
     }
 
+    internal float PositiveCap => _positiveCap;
+
     internal void SetWaveMovement(float factor, float cap)
     {
         _waveFactor = factor;

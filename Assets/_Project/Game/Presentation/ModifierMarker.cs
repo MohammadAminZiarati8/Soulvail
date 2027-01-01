@@ -61,6 +61,18 @@ namespace Soulvail.Game.Presentation
                 Sword(1);
                 x += 23;
             }
+            else if (_icon == Glyph.Pennant)
+            {
+                x += 22;
+                Bevel(22, 22, Palette.Ink);
+                Bevel(19, 19, Palette.EnemyBar);
+                Bevel(16, 16, Palette.Ink);
+                Box(-11, -13, -7, 13);
+                // Forked fly and a full-height pole remain legible on a small screen.
+                Quad(new(-7, 11), new(14, 11), new(-7, 3), new(7, 3), Palette.HudText);
+                Quad(new(-7, 3), new(7, 3), new(-7, -5), new(14, -5), Palette.HudText);
+                x += 22;
+            }
             else if (_icon != Glyph.None)
             {
                 x += 17;
@@ -76,11 +88,6 @@ namespace Soulvail.Game.Presentation
                 {
                     Quad(new(-10, 3), new(10, 3), new(-10, -3), new(10, -3), Palette.Available);
                     Quad(new(-3, 10), new(3, 10), new(-3, -10), new(3, -10), Palette.Available);
-                }
-                else if (_icon == Glyph.Pennant)
-                {
-                    Box(-8, -10, -5, 10);
-                    Quad(new(-5, 10), new(10, 6), new(-5, -3), new(10, 1), Palette.HudText);
                 }
                 else
                 {
@@ -118,9 +125,9 @@ namespace Soulvail.Game.Presentation
             }
             if (_recipient)
             {
-                x += 11;
-                Wing(11, 8, Palette.Ink);
-                Wing(8, 4, Palette.EnemyBar);
+                x += 13;
+                Wing(13, 8, Palette.Ink);
+                Wing(10, 4, Palette.EnemyBar);
             }
 
             void Sword(int side)

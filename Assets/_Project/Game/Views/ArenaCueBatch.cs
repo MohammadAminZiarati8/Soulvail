@@ -109,7 +109,7 @@ internal sealed class ArenaCueBatch : IDisposable
             if (!enemies.TryCue(i, out var frame, out var view))
                 continue;
             if (frame.Style.Range > 0)
-                Range(view.Position, frame.Style.Range);
+                Range(enemies.Cues.GroundPosition(frame.Id), frame.Style.Range);
             if (frame.ShieldFraction > 0)
                 Bubble(view.BubbleCenter, lens, view.BubbleRadius, frame.ShieldFraction);
             if (frame.HealingTime > 0)

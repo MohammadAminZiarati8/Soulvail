@@ -66,7 +66,7 @@ internal sealed class ModifierMarkers : IDisposable
                 _pins[i].Hide();
             Reserve(Project(body.Position + Vector3.up * .8f), 62, 62);
             if (body.HealthBar && body.HealthBar.SharedBar)
-                Reserve(Project(body.HealthBar.BarPosition), body.HealthBar.EliteVisible ? 156 : 84, 30);
+                Reserve(Project(body.HealthBar.BarPosition), body.HealthBar.EliteVisible ? 156 : 84, body.HealthBar.EliteVisible ? 50 : 30);
         }
         for (int pass = 0; pass < 2; pass++)
         {
@@ -75,7 +75,8 @@ internal sealed class ModifierMarkers : IDisposable
                 if (!_views.TryCue(i, out var frame, out var body))
                     continue;
                 bool swords = frame.Style.Icon == ArenaCues.Glyph.Swords;
-                int width = (frame.Style.Icon == ArenaCues.Glyph.None ? 0 : swords ? 46 : 34) + (frame.Style.Stacks > 0 ? 24 : 0);
+                bool flag = frame.Style.Icon == ArenaCues.Glyph.Pennant;
+                int width = (frame.Style.Icon == ArenaCues.Glyph.None ? 0 : swords ? 46 : flag ? 44 : 34) + (frame.Style.Stacks > 0 ? 24 : 0);
                 if ((width == 0 ? 1 : 0) != pass || width == 0 && !frame.Recipient)
                     continue;
                 var v = _camera.WorldToViewportPoint(body.Position);
@@ -87,9 +88,9 @@ internal sealed class ModifierMarkers : IDisposable
                 var anchor = body.HealthBar ? body.HealthBar.CueAnchor : body.Position + Vector3.up * 2.1f;
                 var point = Project(anchor) + Vector2.up * (39 * _scale);
                 // The Bullfrog's rig rises above its ground-level bar during a leap.
-                if (swords || frame.Style.Icon is ArenaCues.Glyph.Plus or ArenaCues.Glyph.Healing)
+                if (swords || frame.Recipient || frame.Style.Icon is ArenaCues.Glyph.Pennant or ArenaCues.Glyph.Plus or ArenaCues.Glyph.Healing)
                     point.y = Mathf.Max(point.y, Project(body.BubbleCenter).y + (swords ? 75 : 60) * _scale);
-                var size = new Vector2(width + (frame.Recipient ? 22 : 0), width == 0 ? 24 : swords ? 46 : 36) * _scale;
+                var size = new Vector2(width + (frame.Recipient ? 26 : 0), width == 0 ? 24 : swords ? 46 : flag ? 44 : 36) * _scale;
                 Rect rect = Place(point, size);
                 _pins[i].Show(frame, rect, _scale);
                 rect.min -= Vector2.one * (3 * _scale);

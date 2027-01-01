@@ -270,6 +270,9 @@ public sealed class EnemyAgent
     public int OwnerId { get; internal set; }
     internal int ArenaOrdinal { get; set; }
     internal ArenaEnemyRuntime Arena { get; set; }
+    // Spatial state belongs to this physical rental only, never the parked logical life.
+    public int CommanderId { get; internal set; }
+    internal float CommanderDamage { get; set; }
     public ArenaEnemyRuntime.Binding? ArenaBinding => Arena?.Current(this);
 
     // Campaign keeps sampling contact at its original delivery point.
@@ -312,6 +315,8 @@ public sealed class EnemyAgent
         IsSummon = false;
         OwnerId = ArenaOrdinal = FirstChildOrdinal = 0;
         Arena = null;
+        CommanderId = 0;
+        CommanderDamage = 0;
         EscortOwner = null;
         IsHidden = false;
         RevealedUntil = float.NegativeInfinity;

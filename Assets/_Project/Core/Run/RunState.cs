@@ -166,6 +166,15 @@ public sealed class RunState
     /// <summary>Immutable copy for boundary capture. Never invoked by Tick.</summary>
     public ArenaPlan FreezeArenaPlan() => Arena.Plan.Freeze();
     public int ArenaEnemyId(int ordinal) => Arena?.EnemyId(ordinal) ?? 0;
+    public bool CommanderCoverage(int id, out Vector3 position)
+    {
+        position = default;
+        if (Arena == null || !Enemies.Registry.TryGet(id, out var enemy) || !enemy.IsAlive)
+            return false;
+        position = enemy.Position;
+        return enemy.CommanderId != 0;
+    }
+
     public ArenaEnemyRuntime.Binding? ArenaBinding(int id) =>
         Arena != null && Enemies.Registry.TryGet(id, out var enemy) && enemy.IsAlive ? enemy.ArenaBinding : null;
 

@@ -244,7 +244,7 @@ public sealed class EnemySystem
     private double _friendlyDamage;
     internal ArenaEnemyRuntime Arena { get; private set; }
 
-    internal void PrepareArrivals() => Arena ??= new ArenaEnemyRuntime(_events);
+    internal void PrepareArrivals() => Arena ??= new ArenaEnemyRuntime(_events, Registry);
 
     private BossBehaviour _solo;
 
@@ -602,6 +602,8 @@ public sealed class EnemySystem
             _scaling.Apply(agent, _depth, usesAuthoredMaxHp);
         if (bind)
             Arena.Bind(agent);
+        else if (isSummon)
+            Arena?.CheckCoverage(agent);
         if (hpBonus > 0f)
         {
             agent.Health.MaxHp.Add(new Modifier(ModifierKind.PercentMult, hpBonus, escortOwner));
@@ -999,7 +1001,7 @@ public sealed class EnemySystem
 
     /// <summary>Replace the single Commander contribution. Zero removes it.</summary>
     public bool SetCommanderMovementBonus(int enemyId, float fraction) =>
-        TryLiving(enemyId, out var agent) && agent.CrowdControl.SetCommanderMovementBonus(fraction);
+        TryLiving(enemyId, out var agent) && agent.CommanderId == 0 && agent.CrowdControl.SetCommanderMovementBonus(fraction);
 
     /// <summary>Hastens a living enemy; strongest wins and the duration refreshes.</summary>
     public bool Haste(int enemyId, float fraction, float seconds)
@@ -1288,6 +1290,9 @@ public sealed class EnemySystem
 
         if (floor > 0 && (saved || result.ToHp > 0))
             Arena.AfterDamage(agent, source, saved, onKill);
+
+        if (result.Killed && target?.Modifier?.Effect is Save.ArenaPlan.Commander)
+            Arena.RefreshCoverage(); // A synchronous damage observer can commit another attack.
 
         // Granted absorption is absent from DamageResult. Execute clears grants without spending them.
         if (!result.Blocked && agent.ArenaBinding is { } binding)
@@ -1659,6 +1664,7 @@ public sealed class EnemySystem
         // Kept for Tick's spawn-safety check, which runs after this in the same frame — see the
         // field. Written unconditionally, including when the snapshot names no enemies at all,
         // because an empty arena is precisely when a respawn is about to be decided.
+        Arena?.RefreshCoverage();
         _playerPosition = snapshot.PlayerPosition;
 
         var playerVelocity = new Vector2(snapshot.PlayerVelocity.X, snapshot.PlayerVelocity.Z);

@@ -467,10 +467,8 @@ public sealed class ArenaComposerTests
     public void ArmoredProductionIsSparseAndChangesOnlyTheAssignment()
     {
         var settings = ArenaBalance.Initial();
-        settings.Modifiers[4].Gate = settings.Modifiers[4].Gate with { Enabled = false };
-        settings.Modifiers[3].Gate = settings.Modifiers[3].Gate with { Enabled = false };
-        settings.Modifiers[2].Gate = settings.Modifiers[2].Gate with { Enabled = false };
-        settings.Modifiers[1].Gate = settings.Modifiers[1].Gate with { Enabled = false };
+        for (int i = 1; i < settings.Modifiers.Length; i++)
+            settings.Modifiers[i].Gate = settings.Modifiers[i].Gate with { Enabled = false };
         var armorOnly = ArenaDiskTests.WithBalance(_catalog, settings);
         var balance = armorOnly.Mode(ArenaSnapshot.Mode).Balance;
         var rule = balance.Modifiers.Single(m => m.Gate.Enabled);
@@ -535,9 +533,8 @@ public sealed class ArenaComposerTests
         string[] eligible = { "enemy.frog", "enemy.scorpion", "enemy.pitcher", "enemy.jackal" };
         CollectionAssert.AreEquivalent(eligible, rule.Targets.Select(t => t.Enemy.Value));
         var settings = ArenaBalance.Initial();
-        settings.Modifiers[4].Gate = settings.Modifiers[4].Gate with { Enabled = false };
-        settings.Modifiers[3].Gate = settings.Modifiers[3].Gate with { Enabled = false };
-        settings.Modifiers[2].Gate = settings.Modifiers[2].Gate with { Enabled = false };
+        for (int i = 2; i < settings.Modifiers.Length; i++)
+            settings.Modifiers[i].Gate = settings.Modifiers[i].Gate with { Enabled = false };
         var historical = ArenaDiskTests.WithBalance(_catalog, settings);
         settings.Modifiers[0].Gate = settings.Modifiers[0].Gate with { Enabled = false };
         var hasteOnly = ArenaDiskTests.WithBalance(_catalog, settings);
@@ -610,7 +607,7 @@ public sealed class ArenaComposerTests
             (rule.Gate, rule.Limit, rule.Group, balance.Limits.SustainLimit, balance.Effects.ShieldHp));
         string[] eligible = { "enemy.frog", "enemy.scorpion", "enemy.pitcher" };
         CollectionAssert.AreEquivalent(eligible, rule.Targets.Select(t => t.Enemy.Value));
-        string[] ids = { "modifier.armored", "modifier.haste", "modifier.shielded", "modifier.regeneration", "modifier.berserker" };
+        string[] ids = { "modifier.armored", "modifier.haste", "modifier.shielded", "modifier.regeneration", "modifier.berserker", "modifier.commander" };
         var regen = balance.Modifiers.Single(m => m.Id.Value == ids[3]);
         Assert.AreEqual((16, 2, 1, ArenaBalance.PressureGroup.Sustain, true),
             (regen.Gate.FirstWave, regen.Gate.Weight, regen.Limit, regen.Group, balance.Limits.ExcludeRegenerationWithHealer));
@@ -622,7 +619,7 @@ public sealed class ArenaComposerTests
         var disabled = ArenaDiskTests.WithTestModifiers(_catalog, ArenaBalance.Initial());
         var targets = new System.Collections.Generic.HashSet<string>();
         bool first = false, fastShield = false, fastArmor = false;
-        for (int mask = 0; mask < 32; mask++)
+        for (int mask = 0; mask < 64; mask++)
         {
             var settings = ArenaBalance.Initial();
             for (int i = 0; i < ids.Length; i++)
@@ -630,7 +627,7 @@ public sealed class ArenaComposerTests
                 Assert.AreEqual(ids[i], settings.Modifiers[i].Id.Value);
                 settings.Modifiers[i].Gate = settings.Modifiers[i].Gate with { Enabled = (mask & (1 << i)) != 0 };
             }
-            var catalog = mask == 31 ? _catalog : ArenaDiskTests.WithBalance(_catalog, settings);
+            var catalog = mask == 63 ? _catalog : ArenaDiskTests.WithBalance(_catalog, settings);
             int seen = 0;
             // Seed 269 gives a healer-free W16 with a winning Scorpion ticket.
             foreach (int seed in new[] { 1, 7, 18, 38, 306, 2, 3, 4, 34, 52, 269 })
@@ -663,6 +660,16 @@ public sealed class ArenaComposerTests
                         var row = plan.Arrivals[m.Ordinal - 1];
                         Assert.AreEqual((m.Ordinal, ArenaRole.Required, false), (row.Ordinal, row.Role, row.Elite));
                         Assert.True(balance.Modifiers.Single(r => r.Id == m.Id).Targets.Any(t => t.Enemy == row.Id));
+                        if (m.Effect is ArenaPlan.Commander)
+                        {
+                            Assert.GreaterOrEqual(wave, 21);
+                            Assert.AreNotEqual(ArenaObjective.Hazard, plan.Objective);
+                            Assert.False(mods.Any(other => other.Effect is ArenaPlan.Berserker or ArenaPlan.Enraged or ArenaPlan.Explosive));
+                            Assert.AreEqual(new ArenaPlan.Commander(6, .25f, .15f), m.Effect);
+                            if (mask == 63)
+                                TestContext.WriteLine($"commander seed={seed} W{wave} {plan.Objective} " +
+                                    string.Join(" ", mods.Select(s => $"{s.Ordinal}={plan.Arrivals[s.Ordinal - 1].Id.Value}/{s.Id.Value}")));
+                        }
                         if (m.Effect is ArenaPlan.Berserker)
                         {
                             Assert.GreaterOrEqual(wave, 16);
@@ -761,12 +768,57 @@ public sealed class ArenaComposerTests
     }
 
     [Test]
+    public void CommanderProductionExamples()
+    {
+        var balance = _catalog.Mode(ArenaSnapshot.Mode).Balance;
+        var rule = balance.Modifiers.Single(m => m.Id.Value == "modifier.commander");
+        Assert.AreEqual((new ArenaBalance.Gate(true, 21, 1), 1, ArenaBalance.PressureGroup.Offense, 1),
+            (rule.Gate, rule.Limit, rule.Group, balance.Limits.OffensiveLimit));
+        CollectionAssert.AreEquivalent(new[] { ("enemy.bullfrog", 100), ("enemy.frog", 100) },
+            rule.Targets.Select(t => (t.Enemy.Value, t.Weight)));
+        var remaining = new System.Collections.Generic.HashSet<string> { "enemy.bullfrog", "enemy.frog",
+            "modifier.armored", "modifier.haste", "modifier.shielded", "modifier.regeneration", "W21", "triple", "healer" };
+        using var hub = new DomainEventHub();
+        for (int seed = 1; seed <= 160 && remaining.Count != 0; seed++)
+        {
+            var composer = new ArenaComposer(_catalog, new SeededRandom(seed), hub);
+            var scratch = new ArenaWavePlan();
+            for (int wave = 1; wave <= 32; wave++)
+            {
+                Assert.True(composer.TryNext(scratch));
+                if (wave < 21)
+                    continue;
+                var plan = scratch.Freeze();
+                var mods = plan.Modifiers;
+                if (!mods.Any(m => m.Id == rule.Id))
+                    continue;
+                var flag = mods.Single(m => m.Id == rule.Id);
+                Assert.AreNotEqual(ArenaObjective.Hazard, plan.Objective);
+                bool sample = remaining.Remove(plan.Arrivals[flag.Ordinal - 1].Id.Value);
+                foreach (var m in mods)
+                    sample |= remaining.Remove(m.Id.Value);
+                if (wave == 21)
+                    sample |= remaining.Remove("W21");
+                if (mods.Count == 3)
+                    sample |= remaining.Remove("triple");
+                bool support = plan.Arrivals.Any(r => r.Id.Value is "enemy.shaman" or "enemy.jackal-priest");
+                if (support)
+                    sample |= remaining.Remove("healer");
+                if (sample)
+                    TestContext.WriteLine($"flag seed={seed} W{wave} {plan.Objective} healer={support} " +
+                        string.Join(" ", mods.Select(s => $"{s.Ordinal}={plan.Arrivals[s.Ordinal - 1].Id.Value}/{s.Id.Value}")));
+            }
+        }
+        Assert.IsEmpty(remaining);
+    }
+
+    [Test]
     public void AssignmentsFollowAcceptedOrdinalsWithoutChangingTheDraw()
     {
         var production = _catalog.Mode(ArenaSnapshot.Mode);
         Assert.AreEqual(17, production.Roster.Count);
         Assert.AreEqual(8, production.Balance.Modifiers.Count);
-        CollectionAssert.AreEquivalent(new[] { "modifier.armored", "modifier.haste", "modifier.shielded", "modifier.regeneration", "modifier.berserker" },
+        CollectionAssert.AreEquivalent(new[] { "modifier.armored", "modifier.haste", "modifier.shielded", "modifier.regeneration", "modifier.berserker", "modifier.commander" },
             production.Balance.Modifiers.Where(m => m.Gate.Enabled).Select(m => m.Id.Value));
         var disabled = ArenaDiskTests.WithTestModifiers(_catalog, ArenaBalance.Initial());
         var settings = ArenaBalance.Initial();

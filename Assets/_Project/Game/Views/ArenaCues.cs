@@ -74,7 +74,12 @@ public sealed class ArenaCues
             ref var slot = ref _slots[i];
             slot = new Slot { Id = id };
             var binding = state.ArenaBinding(id);
-            if (binding?.Modifier?.Effect is ArenaPlan.Berserker)
+            if (binding?.Modifier?.Effect is ArenaPlan.Commander commander)
+            {
+                slot.Style = new Style(Glyph.Pennant, Range: commander.RadiusMetres);
+                HasPresentation = true;
+            }
+            else if (binding?.Modifier?.Effect is ArenaPlan.Berserker)
             {
                 slot.Berserker = true;
                 HasPresentation = true;
@@ -215,12 +220,19 @@ public sealed class ArenaCues
         return true;
     }
 
+    internal Vector3 GroundPosition(int id)
+    {
+        _session.State.CommanderCoverage(id, out var position);
+        return new Vector3(position.X, 0, position.Z);
+    }
+
     public bool Read(int index, out Frame frame)
     {
         ref var slot = ref _slots[index];
         frame = default;
         if (slot.Id == 0 || !Live(slot.Id))
             return false;
+        bool recipient = _session.State.CommanderCoverage(slot.Id, out _) || slot.Recipient;
         // Sample the original activation, even on a replacement. No new burst or independent clock.
         if (slot.Berserker && _session.State.ArenaBinding(slot.Id) is
             { BerserkAt: not null, Modifier: { Effect: ArenaPlan.Berserker rule } } life)
@@ -228,7 +240,7 @@ public sealed class ArenaCues
             float age = life.BerserkAge;
             bool burst = age < PulseSeconds;
             float flame = life.ProtectionLeft > 0 ? 1 : .65f * Mathf.Clamp01(1 - (age - rule.ProtectionSeconds) / .18f);
-            frame = new Frame(slot.Id, new Style(Glyph.Swords), slot.Recipient,
+            frame = new Frame(slot.Id, new Style(Glyph.Swords), recipient,
                 burst ? Pulse.Activate : Pulse.None, burst ? age / PulseSeconds : 0, BerserkAge: age, Flame: flame);
             return true;
         }
@@ -258,7 +270,7 @@ public sealed class ArenaCues
                 healingTime = patient.ActiveSeconds;
             }
         }
-        frame = new Frame(slot.Id, style, slot.Recipient, slot.Pulse, progress, fraction, healingTime);
+        frame = new Frame(slot.Id, style, recipient, slot.Pulse, progress, fraction, healingTime);
         return true;
     }
 }

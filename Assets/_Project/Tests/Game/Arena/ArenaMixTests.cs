@@ -136,6 +136,26 @@ public sealed class ArenaMixTests
     }
 
     [Test]
+    public void CommanderTicketsAndPressure()
+    {
+        var mix = (Func<int, int, uint>)typeof(ModeSpec).GetMethod("Mix", BindingFlags.Static | BindingFlags.NonPublic)
+            .CreateDelegate(typeof(Func<int, int, uint>));
+        foreach (int ticket in new[] { 0, 299, 300, 399 })
+        {
+            int seed = Enumerable.Range(1, 20000).First(s =>
+                mix(1, unchecked((int)mix(21, s)) ^ 0x4D4F4457) % 400 == ticket);
+            var pick = Assign(21, seed, "commander armored", "bullfrog").Single();
+            Assert.AreEqual(ticket < 300 ? "modifier.armored" : "modifier.commander", pick.Id.Value);
+            TestContext.WriteLine($"ticket={ticket} seed={seed} {pick.Id.Value}");
+        }
+        Assert.IsEmpty(Assign(20, 1, "commander", "frog bullfrog"));
+        Assert.IsEmpty(Assign(21, 1, "commander", "scorpion jackal pitcher"));
+        Assert.IsEmpty(Assign(21, 1, "commander", "frog bullfrog", ArenaObjective.Hazard));
+        foreach (string gates in new[] { "commander", "commander berserker", "commander enraged", "commander explosive" })
+            Assert.AreEqual(1, Assign(26, 1, gates, "bullfrog frog scorpion").Length);
+    }
+
+    [Test]
     public void BerserkerTicketsAndPressure()
     {
         foreach (var (seed, winner) in new[] { (299, "armored"), (371, "armored"), (578, "berserker"), (432, "berserker") })

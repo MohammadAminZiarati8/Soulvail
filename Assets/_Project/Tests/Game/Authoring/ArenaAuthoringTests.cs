@@ -291,7 +291,11 @@ public sealed class ArenaAuthoringTests
         Assert.AreEqual(.11f, b.BossHealFraction);
     }
 
-    [TestCase("_modifiers.Array.data[5]._gate._enabled", true, "modifier.commander")]
+    [TestCase("_modifiers.Array.data[6]._gate._enabled", true, "modifier.enraged")]
+    [TestCase("_modifiers.Array.data[7]._gate._enabled", true, "modifier.explosive")]
+    [TestCase("_effects._commanderRadiusMetres", 0f, "CommanderRadiusMetres")]
+    [TestCase("_effects._commanderDamage", 26f, "CommanderDamage")]
+    [TestCase("_effects._commanderMove", 31f, "CommanderMove")]
     [TestCase("_effects._berserkerTriggerHp", 0f, "BerserkerTriggerHp")]
     [TestCase("_effects._protectionSeconds", 0f, "ProtectionSeconds")]
     [TestCase("_effects._lethalFloorHp", 0f, "LethalFloorHp")]

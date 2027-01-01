@@ -177,6 +177,7 @@ namespace Soulvail.Game.Views
         /// </para>
         /// </remarks>
         public Vector3 Velocity => _velocity;
+        internal float RemainingShove => _isKnockedBack ? Vector3.Distance(transform.position, _knockbackTo) : 0;
 
         // Only a completed walking step can leave a wake. Knockback also writes
         // Velocity, and a transform correction between steps is not travel.

@@ -61,6 +61,7 @@ public sealed class ArenaEnemyRuntime
 
     private readonly Life[] _lives = new Life[ArenaPlan.MaxArrivals];
     internal int Wave { get; private set; }
+    internal ArenaExits Exits { get; } = new();
 
     private readonly IDomainEvents _events;
 
@@ -447,6 +448,7 @@ public sealed class ArenaEnemyRuntime
 
     internal void Retire()
     {
+        Exits.Clear();
         if (Wave == 0)
             return;
         Wave = 0;

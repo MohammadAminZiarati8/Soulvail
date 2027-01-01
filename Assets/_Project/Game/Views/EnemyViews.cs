@@ -384,6 +384,7 @@ public sealed class EnemyViews : IDisposable
             sense.Id = view.Id;
             sense.Position = view.Position.ToNum();
             sense.Velocity = view.Velocity.ToNum();
+            sense.RemainingShove = view.RemainingShove;
             sense.KingLungeClearance = rental.KingController == null
                 ? 0f
                 : MeasureLungeClearance(rental.KingController, snapshot.PlayerPosition.ToUnity(), playBounds,
@@ -588,7 +589,8 @@ public sealed class EnemyViews : IDisposable
         // of the previous tenant's treatment over it. The flag rides the event rather than being
         // looked up — this class holds a look book and no catalog, which is what keeps
         // Spawn_NoCatalogIsConsulted true (M3-13b rule 6).
-        var binding = Cues == null ? null : _session.State.ArenaBinding(evt.Id);
+        // Standalone Arena spawn previews can release a body before a session exists.
+        var binding = Cues == null ? null : _session.State?.ArenaBinding(evt.Id);
         EnemyHealthBar healthBar = view.HealthBar;
 
         if (healthBar != null)

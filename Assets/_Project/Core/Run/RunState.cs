@@ -144,6 +144,14 @@ public sealed class RunState
     public int StageIndex { get; internal set; }
 
     internal ArenaFlow Arena { get; set; }
+    internal ArenaExits DeathWarnings => Arena?.Exits;
+    public int DeathWarningCount => DeathWarnings?.Count ?? 0;
+    public bool CanAdvance(in EnemyMoveIntent move, float dt) =>
+        DeathWarnings is not { Count: > 0 } exits || !Enemies.Registry.TryGet(move.Id, out var actor) ||
+        exits.CanMove(actor, move.Velocity.Length() * dt);
+    public bool CanShove(int id, Vector3 position, float distance) =>
+        DeathWarnings is not { Count: > 0 } exits || !Enemies.Registry.TryGet(id, out var actor) ||
+        exits.CanShove(actor, distance + Vector3.Distance(position, actor.Position));
     public ArenaTotals ArenaTotals => Arena?.Totals ?? default;
     public int ArenaWave => ArenaTotals.Reached;
     public ArenaRunPhase? ArenaPhase => Arena?.Phase;

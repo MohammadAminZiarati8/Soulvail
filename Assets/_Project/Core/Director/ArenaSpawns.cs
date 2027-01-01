@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using Soulvail.Core.Ai;
+using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
 using Soulvail.Core.Events;
 using Soulvail.Core.Ports;
@@ -590,11 +591,21 @@ public sealed class ArenaSpawns : IDisposable
     private static Vector3 Position(WorldSnapshot world, int pad) =>
         pad < Pads ? world.SpawnPoints[pad] : ArenaBossRules.Pad(pad - Pads);
 
+    internal bool Blocks(in ArenaWalk walk)
+    {
+        if (Pending != 0)
+            for (int i = 0; i < _count; i++)
+                if (_slots[i].Marker >= 0 && walk.Blocks(_slots[i].Position, _slots[i].Radius))
+                    return true;
+        return false;
+    }
+
     private bool Safe(WorldSnapshot world, int index, int pad)
     {
         Vector3 p = Position(world, pad);
         float radius = _slots[index].Radius;
-        if (_cooldown[pad] > _now || !Apart(p, world.PlayerPosition, MinPlayerDistance, radius + PlayerRadius))
+        if (_cooldown[pad] > _now || !Apart(p, world.PlayerPosition, MinPlayerDistance, radius + PlayerRadius) ||
+            _enemies.Arena.Exits.Blocks(p, radius))
             return false;
         int edges = 1 << (pad / 3);
         for (int i = 0; i < _count; i++)

@@ -697,7 +697,11 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
 
         for (int i = 0; i < moves.Count; i++)
         {
-            _enemyViews.ApplyMove(moves[i], _snapshot.Dt);
+            var move = moves[i];
+            // A death batch can reserve a walk after the AI emitted this step.
+            if (!_session.State.CanAdvance(move, _snapshot.Dt))
+                move = new EnemyMoveIntent(move.Id, default, move.FacingXZ);
+            _enemyViews.ApplyMove(move, _snapshot.Dt);
         }
     }
 
@@ -793,7 +797,9 @@ public sealed class RunTicker : IStartable, ITickable, IDisposable
                 continue;
             }
 
-            view.Knockback(shove.DirectionXZ.ToUnity(), shove.Distance);
+            if (_session.State.DeathWarningCount == 0 ||
+                _session.State.CanShove(shove.Id, view.Position.ToNum(), shove.Distance))
+                view.Knockback(shove.DirectionXZ.ToUnity(), shove.Distance);
         }
     }
 

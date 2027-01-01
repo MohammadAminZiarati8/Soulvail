@@ -21,6 +21,7 @@ internal sealed class ArenaFlow : IDisposable
     private readonly IDomainEvents _events;
     private readonly ArenaScore _score;
     private readonly ArenaStrike _strike;
+    private readonly ArenaBalance.EffectValues _safety;
     private readonly ArenaXpProfile _profile;
     private readonly ArenaXpAllocation _xp;
     private readonly LevelTracker _progression;
@@ -88,6 +89,7 @@ internal sealed class ArenaFlow : IDisposable
         _composer = new ArenaComposer(catalog, random, events);
         _spawns = new ArenaSpawns(enemies, events);
         _strike = new ArenaStrike(events);
+        _safety = catalog.Mode(ArenaSnapshot.Mode).Balance.Effects;
         _strike.Reset();
         _events = events;
         _enemies = enemies;
@@ -123,6 +125,20 @@ internal sealed class ArenaFlow : IDisposable
     internal ArenaWavePlan Plan { get; } = new();
     internal ArenaTotals Totals => _score.Totals;
     internal int Warnings => _spawns.Pending;
+    internal ArenaExits Exits => _enemies.Arena.Exits;
+
+    // Recheck the protected corridor, never reissue a warning or reset reaction.
+    internal bool CorridorClear(RunState state, WorldSnapshot world) =>
+        Exits.Count > 0 && world.ClearApproach != null && Exits.Clear(Exits.Walk, state, world, _spawns);
+
+    internal ArenaExits.Result ReserveExit(RunState state, WorldSnapshot world, int wave, int ordinal,
+        System.Numerics.Vector3 centre, ArenaPlan.Explosive effect)
+    {
+        if (Phase != ArenaRunPhase.Combat || wave != Plan.Wave || wave != _enemies.Arena.Wave ||
+            Plan.BossCount != 0 || Plan.Objective == ArenaObjective.Hazard || Completed)
+            return ArenaExits.Result.Inactive;
+        return Exits.Reserve(state, world, _spawns, _safety, ordinal, centre, effect);
+    }
     internal int Released => _spawns.Released;
     internal ArenaRunPhase Phase { get; private set; }
     internal bool Stopped => Phase == ArenaRunPhase.Stopped;
@@ -199,6 +215,7 @@ internal sealed class ArenaFlow : IDisposable
         _enemies.Pair?.Observe(world);
         _combatSeconds += world.Dt;
         _waveSeconds += world.Dt;
+        Exits.Advance(_waveSeconds);
         if (Plan.BossCount > 0)
             _enemies.ArenaSummonRoom = Plan.Cap - _spawns.Pending - Math.Clamp(world.HostileClaims, 0, Plan.Cap);
 
@@ -274,6 +291,7 @@ internal sealed class ArenaFlow : IDisposable
             return false;
         _board.IsResting = true;
         Phase = ArenaRunPhase.Recovery;
+        Exits.Clear();
         _strike.Reset();
         _spawns.Cancel();
         return true;
@@ -329,6 +347,7 @@ internal sealed class ArenaFlow : IDisposable
         {
             _begin = false;
             _spawns.Begin(Plan, world, _waveSeconds);
+            Exits.Advance(_waveSeconds);
             return;
         }
 
@@ -345,6 +364,7 @@ internal sealed class ArenaFlow : IDisposable
     public void Dispose()
     {
         Phase = ArenaRunPhase.Stopped;
+        Exits.Clear();
         _enemies.DrainXp();
         _enemies.DrainKills();
         _restLeft = 0;

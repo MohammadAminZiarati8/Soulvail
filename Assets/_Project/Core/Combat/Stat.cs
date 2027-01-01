@@ -439,6 +439,25 @@ public sealed class Stat
         }
     }
 
+    // A guaranteed walk must survive the expiry of every positive speed bonus.
+    internal float WithoutBonuses()
+    {
+        float flat = _base, add = 1, product = 1;
+        for (int i = 0; i < _modifiers.Count; i++)
+        {
+            Modifier m = _modifiers[i];
+            if (m.Value >= 0)
+                continue;
+            if (m.Kind == ModifierKind.Flat)
+                flat += m.Value;
+            else if (m.Kind == ModifierKind.PercentAdd)
+                add += m.Value;
+            else
+                product *= Math.Max(0, 1 + m.Value);
+        }
+        return Math.Max(0, flat) * Math.Max(0, add) * product;
+    }
+
     private float Recompute()
     {
         Pool(out float flat, out float percentAdd);

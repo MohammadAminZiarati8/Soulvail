@@ -1463,6 +1463,22 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
     }
 
     private bool _inArenaTick;
+
+    // Admission seam for a fixed warning at the current, ingested death batch.
+    // The producer stays disabled. A refusal is a rollout failure, never permission
+    // to retract an earlier promise or change its deadline.
+    internal ArenaExits.Result ReserveExit(WorldSnapshot world, int wave, int ordinal,
+        Vector3 centre, ArenaPlan.Explosive effect)
+    {
+        if (!IsRunning || State.Arena == null || State.ArenaRecorder?.Waiting == true)
+            return ArenaExits.Result.Inactive;
+        if (OtherGroundAttack)
+            return ArenaExits.Result.GroundAttack;
+        return State.Arena.ReserveExit(State, world, wave, ordinal, centre, effect);
+    }
+
+    private bool OtherGroundAttack => _lanes.ActiveCount != 0 || _shockwaves.ActiveCount != 0 ||
+        _fissures.ActiveCount != 0 || _thorns.ActiveCount != 0;
     private bool CommandsHeld => OpeningRecorder != null && (_inArenaTick || OpeningRecorder.Waiting);
 
     private void Simulate(WorldSnapshot snapshot)
@@ -1753,8 +1769,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         //
         // Core decides arrivals and damage. Binds resolve after hits; only an obstacle anchor
         // asks the body for a fact, to be consumed during the next projectile step.
-        State.Arena?.Strike(snapshot, State, _lanes.ActiveCount != 0 || _shockwaves.ActiveCount != 0 ||
-            _fissures.ActiveCount != 0 || _thorns.ActiveCount != 0);
+        State.Arena?.Strike(snapshot, State, OtherGroundAttack);
         State.Projectiles.Tick(State.Time, State.PlayerPosition, State.Combat, State.Enemies);
         // A pet or projectile can retire a brood after the AI pass.
         State.Enemies.DrainDeferredDespawns();

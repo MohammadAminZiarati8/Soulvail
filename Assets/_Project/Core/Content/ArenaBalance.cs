@@ -105,7 +105,7 @@ public sealed class ArenaBalance
             Entry("berserker", 16, 2, 1, "frog", "scorpion", "bullfrog"),
             Entry("commander", 21, 1, 1, "frog", "bullfrog"),
             Entry("enraged", 21, 1, 1, "frog", "scorpion"),
-            Entry("explosive", 16, 2, 2, "frog", "scorpion")
+            Entry("explosive", 16, 2, ArenaRules.BlastLimit, "frog", "scorpion")
         };
     }
 

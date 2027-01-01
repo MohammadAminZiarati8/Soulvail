@@ -1,6 +1,6 @@
 # Arena G3 playtest improvements
 
-**1 January 2027 · plan committed at `c10d4a5e` on main · 21/72 complete · next G3-22, awaiting explicit instruction.** This checklist belongs to the [AR38–40 follow-up](Arena-Implementation.md#phase-10--balance). AR38–40 engineering acceptance stays open, G3 belongs to the owner and AR41–42 has not started.
+**1 January 2027 · plan committed at `c10d4a5e` on main · 22/72 complete · next G3-23, awaiting explicit instruction.** This checklist belongs to the [AR38–40 follow-up](Arena-Implementation.md#phase-10--balance). AR38–40 engineering acceptance stays open, G3 belongs to the owner and AR41–42 has not started.
 
 The [six decisions](Arena-G3-Decisions.md) govern changed mechanics and initial values. The [Arena plan](Arena-Implementation.md) governs unchanged behaviour. [Design notes](Arena-Design.md) explain the intended play experience. The [AR38–40 measurements](Arena-AR38-40-Verification.md) are the comparison baseline. Earlier tables, including G2, describe earlier builds wherever they differ. **Approved** means approved for initial testing. **Trial** means an engineering choice that can be tuned with evidence.
 
@@ -14,14 +14,14 @@ Follow numeric order on main, one requested task per session. The numbers after 
 |---|---|---:|---|
 | A · [Timing and wave feedback](#phase-a) | 01–04 | 4/4 | Paired jump and objective transitions are legible |
 | B · [Settings, replay and regular growth](#phase-b) | 05–11 | 7/7 | Legacy openings preserved, first pressure comparison |
-| C · [Modifier system and content](#phase-c) | 12–24 | 10/13 | Eight effects individually checked, measured together |
+| C · [Modifier system and content](#phase-c) | 12–24 | 11/13 | Eight effects individually checked, measured together |
 | D · [Boss systems](#phase-d) | 25–34 | 0/10 | Scaled reference solos, deterministic rotations, safe layouts |
 | E · [Solo admissions](#phase-e) | 35–43 | 0/9 | Eight individual decisions, ten intended solos, comparison before pairs |
 | F · [Pair safety and test support](#phase-f) | 44–54 | 0/11 | Shared safety checks and move-specific coverage ready |
 | G · [Individual pair decisions](#phase-g) | 55–66 | 0/12 | Reference rechecked, 11 candidates individually admitted or held |
 | H · [Integrated review](#phase-h) | 67–72 | 0/6 | Current technical evidence and owner playtest brief |
 
-**Counters to maintain** · 7/8 modifiers verified · 7/8 enabled in production (Armored, Haste, Shielded, Regeneration, Berserker, Commander and Enraged only) · 2 previously enabled solos, 0/8 additions verified · 1 previously enabled pair, 0/12 G3 dispositions · 0/144 potential positioning cases · 0/7 paths reviewed together. Record pass, reproducible rejection, or blocked separately. Next eligible ID is **G3-22**. Active configuration is the G2/AR38–40 candidate with [corrected paired Croaker timing](Arena-G3/01/Verification.md), [wave objectives and Hunt markers](Arena-G3/03/Verification.md), [objective success and survivor fades](Arena-G3/04/Verification.md), [regular HP and damage growth on fresh draws](Arena-G3/09/Verification.md), [capped positive movement on fresh draws](Arena-G3/10/Verification.md), [Armored](Arena-G3/15/Verification.md), [Haste](Arena-G3/16/Verification.md), [Shielded](Arena-G3/17/Verification.md), [Regeneration](Arena-G3/18/Verification.md), [Berserker](Arena-G3/19/Verification.md), [Commander](Arena-G3/20/Verification.md) and [Enraged on eligible regular enemies](Arena-G3/21/Verification.md). [Open risks](#coverage-and-holds) retain their existing gates. Maintain these fields and evidence links here. Reopen affected rows if later changes invalidate their evidence.
+**Counters to maintain** · 7/8 modifiers verified · 7/8 enabled in production (Armored, Haste, Shielded, Regeneration, Berserker, Commander and Enraged only) · 2 previously enabled solos, 0/8 additions verified · 1 previously enabled pair, 0/12 G3 dispositions · 0/144 potential positioning cases · 0/7 paths reviewed together. Record pass, reproducible rejection, or blocked separately. Next eligible ID is **G3-23**. Active configuration is the G2/AR38–40 candidate with [corrected paired Croaker timing](Arena-G3/01/Verification.md), [wave objectives and Hunt markers](Arena-G3/03/Verification.md), [objective success and survivor fades](Arena-G3/04/Verification.md), [regular HP and damage growth on fresh draws](Arena-G3/09/Verification.md), [capped positive movement on fresh draws](Arena-G3/10/Verification.md), [Armored](Arena-G3/15/Verification.md), [Haste](Arena-G3/16/Verification.md), [Shielded](Arena-G3/17/Verification.md), [Regeneration](Arena-G3/18/Verification.md), [Berserker](Arena-G3/19/Verification.md), [Commander](Arena-G3/20/Verification.md) and [Enraged on eligible regular enemies](Arena-G3/21/Verification.md). [Protected walking exits for fixed death warnings](Arena-G3/22/Verification.md) are ready for controlled requests. Explosive stays disabled. [Open risks](#coverage-and-holds) retain their existing gates. Maintain these fields and evidence links here. Reopen affected rows if later changes invalidate their evidence.
 
 ## Session contract
 
@@ -326,13 +326,15 @@ Trial limits use the whole plan as a conservative simultaneous bound. One direct
 
   **Pass · 1 January 2027** · [Death eligibility, measurements A–F, production draws and timed camera sequences](Arena-G3/21/Verification.md) on `fb727727` plus G3-21, Unity 6000.3.23f1. Final distinct cases after focused reruns, EditMode 892/892/0/0 and PlayMode 19/19/0/0, zero skipped. 7.999/8/8.001 m yielded 1/1/0. Five gains raised 10 damage and 5 m/s to 15 and 6.25. A sixth at 11.5 s kept five and moved expiry from 12 to 19.5. Both death orders, commitments, repair, retirement, replay, Campaign, save hashes, allocation checks and mirrored layouts passed. W21 seeds 5 and 7 drew Scorpion and Frog. All 128 gate combinations passed. Armored, Haste, Shielded, Regeneration, Berserker, Commander and Enraged enabled, 7/8 verified. Next G3-22 awaits separate instruction.
 
-- [ ] **G3-22 · Protect a walkable exit for death warnings** — Needs 13–14.
+- [x] **G3-22 · Protect a walkable exit for death warnings** — Needs 13–14.
 
   Reuse `Core/Combat/ArenaStrike` segment and threat checks, `WorldSnapshot` clearance and `ArenaSpawns`. Add a bounded joint route test for fixed death circles against walls, bodies, shots, locked attacks and other circles over time. Reserve warning capacity. Protect the exit from new conflicting commitments or spawns. No general planner or change to Hazard clocks.
 
   **Pass** At the lower of actual walk speed and 3 m/s, trial reaction allowance 0.4 s, at least one path clears all relevant impacts without a dash. Test two simultaneous and staggered deaths. Exclude unsafe combinations at composition, constrain future conflicting commitments and reject an unsafe rollout. Never silently omit, retarget or postpone a promised blast. Record impossible cases for 23.
 
   **Check** E extend `ArenaFlowTests.Strike` with centre, wall, corner, one remaining path, blocked path, full volley and two circles. Use [existing strip evidence](Arena-AR24-25-Verification.md#lock-and-damage-contract) for unchanged Hazard semantics. Geometry is the new dependency.
+
+  **Pass · 1 January 2027** · [Walking budgets, joint routes, commitment and cleanup matrices, rollout restrictions](Arena-G3/22/Verification.md) and [filters, measurements and corrections](Arena-G3/22/Filters.txt) on `1d6036d9` plus G3-22, Unity 6000.3.23f1. Final EditMode 1362/1362/0/0 and PlayMode 15/15/0/0, zero skipped. At 3 m/s the 1.5 s cue with .4 s reaction gave 3.21 m after acceleration against >2.995 m required. Seed 298 walked 3.275 m. Two immutable slots, conflicting requests refused, staggered reversal, 17 Hazard cases, seven modifiers, replay, Campaign, save hashes and zero warmed Core allocations passed. Opposing exits and tight corner pairs can be impossible. Explosive remains disabled, 7/8 verified. Next G3-23 awaits separate instruction.
 
 - [ ] **G3-23 · Explosive** — Needs 22.
 

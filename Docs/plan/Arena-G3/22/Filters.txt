@@ -1,0 +1,341 @@
+G3-22 | Unity 6000.3.23f1 | 1 January 2027 | UTC
+Graphics-enabled local batchmode. -runTests -testPlatform <mode> -testFilter <expression>
+Final selection uses the last successful run per mode. Earlier iterations overlap.
+Counts are total/passed/failed/inconclusive/skipped. Times come from test-run XML.
+Names come from the individual NUnit test-case records.
+
+30cdd  EditMode  submitted 12:21:28Z
+Filter ^Soulvail\.Tests\.Game\.Arena\.ArenaFlowTests\.CornerNeedsOnlyAWalk(?:[.(]|$)
+Compilation stopped before NUnit. No run or XML.
+
+d7a247  EditMode  submitted 12:25:13Z
+Filter (?:^|\.)ArenaFlowTests(?:[.(]|$)
+Ran 12:26:08Z to 12:26:30Z    676/671/5/0/0
+  Failed  Soulvail.Tests.Game.Arena.ArenaFlowTests.ExitBudget(2.799065f,False)
+  Failed  Soulvail.Tests.Game.Arena.ArenaFlowTests.ExitEdges(17.49f,17.49f)
+  Failed  Soulvail.Tests.Game.Arena.ArenaFlowTests.ExitEdges(-17.49f,17.49f)
+  Failed  Soulvail.Tests.Game.Arena.ArenaFlowTests.ExitEdges(17.49f,-17.49f)
+  Failed  Soulvail.Tests.Game.Arena.ArenaFlowTests.ExitEdges(-17.49f,-17.49f)
+
+walk1  PlayMode  submitted 12:28:15Z
+Filter ArenaOpeningTests\.FixedExit
+Compilation stopped before NUnit. No run or XML.
+
+walk2  PlayMode  submitted 12:29:04Z
+Filter matches walk1
+Ran 12:29:29Z to 12:30:26Z    5/4/1/0/0
+  Failed  Soulvail.Tests.PlayMode.ArenaOpeningTests.FixedExit("only")
+
+exit2  EditMode  submitted 12:31:29Z
+Filter ArenaFlowTests\.Exit
+Ran 12:32:19Z to 12:32:21Z    114/102/12/0/0
+  Failed  Soulvail.Tests.Game.Arena.ArenaFlowTests.ExitExistingPadKeepsTime
+  Failed  Soulvail.Tests.Game.Arena.ArenaFlowTests.ExitLandingTime(0.0f,0.1f,False)
+  Failed  Soulvail.Tests.Game.Arena.ArenaFlowTests.ExitLandingTime(1.5f,0.1f,True)
+  Failed  Soulvail.Tests.Game.Arena.ArenaFlowTests.ExitLandingTime(1.5f,0.93f,False)
+  Failed  Soulvail.Tests.Game.Arena.ArenaFlowTests.ExitLandingTime(0.1f,1.45f,True)
+  Failed  Soulvail.Tests.Game.Arena.ArenaFlowTests.ExitLandingTime(3.21f,1.499f,False)
+  Failed  Soulvail.Tests.Game.Arena.ArenaFlowTests.ExitLandingTime(3.21f,1.501f,False)
+  Failed  Soulvail.Tests.Game.Arena.ArenaFlowTests.ExitLandingTime(3.21f,3.0f,True)
+  Failed  Soulvail.Tests.Game.Arena.ArenaFlowTests.ExitLandingTime(-2.0f,0.93f,True)
+  Failed  Soulvail.Tests.Game.Arena.ArenaFlowTests.ExitPadsAndRepair(False)
+  Failed  Soulvail.Tests.Game.Arena.ArenaFlowTests.ExitPadsAndRepair(True)
+  Failed  Soulvail.Tests.Game.Arena.ArenaFlowTests.ExitWarmMaximum
+
+exit3  EditMode  submitted 12:33:03Z
+Filter matches exit2
+Ran 12:33:36Z to 12:33:38Z    114/114/0/0/0
+
+play3  PlayMode  submitted 12:34:52Z
+Filter ArenaOpeningTests\.FixedExit|ArenaCombatTests\.(ArenaRentalClockFollowsMenuSkillsTreeAndSuspension|HoundAndHeroDisplaceWarningsThenUnloadAndRelaunch|LethalHostileHitFreezesAndLeavesBothSlotsAlone|UnloadRequestedInsideRecovery)|ArenaMenuTests\.(BothSlotsAndStorageFaults|RetryFaults)|ArenaWarningTests\.WarnMoveReleaseAndUnload
+Ran 12:35:41Z to 12:37:51Z    15/12/3/0/0
+  Failed  Soulvail.Tests.PlayMode.ArenaWarningTests.WarnMoveReleaseAndUnload("character.ranger")
+  Failed  Soulvail.Tests.PlayMode.ArenaWarningTests.WarnMoveReleaseAndUnload("character.beastmaster")
+  Failed  Soulvail.Tests.PlayMode.ArenaWarningTests.WarnMoveReleaseAndUnload("character.dervish")
+
+edit4  EditMode  submitted 12:38:19Z
+Filter ArenaFlowTests\.(Exit|CornerNeedsOnlyAWalk|CancelUnpaidStrikeOnLastKill|FullVolleyRequiresAWalkableExit|AvoidOneLandingAndRejectFourBlockedExits|StrikeIsOneLockedInclusiveLane|StrikeUsesCombatProtection|FourImpactsAreSpacedAndStop|NoRouteNoStrikeAndNewDangerCancels|Runtime|Armored|Armor|Haste|Shield|Regeneration|Berserker|Commander|Enraged|ReleasedShot|MovementInputs|NativeHaste|ControlStops|OrdinaryMovement|SameFacts|WarmMovement|ObjectiveTransition|FullClearWaits|HuntPays|SurvivalDeath|ExpiryCancels|LossRewarns|MatchingFrozen|WarmCombat|LongClock|NoHealthOrClock|ContactAndLeap|HuntDeath|UnmarkedFamily|WarmHunt)|ArenaComposerTests\.(Armored|Haste|Shield|Berserker|Commander|Enraged|Assignments|DrawWithout|DiskReplay)|ArenaMixTests\.(Blast|OrdinalChance|DirectSubsets|WeightedTicket|Regeneration|Enraged|Commander|Berserker|Switches|IdOrder|Quotas|AcceptedTwoGuard|ExpandedHistory|SixCard|NextPlan)|\.(ArenaBalanceTests|ArenaAuthoringTests|ArenaSpawnsTests|ArenaSnapshotTests|ArenaDiskTests|ArenaPoolTests|EnemySystemTests|EnemyRegistryTests|ChaserBehaviourTests|SpitterBehaviourTests|ScorpionSkitterTests|BullfrogLeapTests|BulwarkBehaviourTests|LungerBehaviourTests|ThornPitcherFanTests|GlassbackReflectTests|GlassbackShineTests|ShamanBehaviourTests|ProjectileSystemTests|PlayerProjectileTests|PlayerMotorTests|CrowdControlTests|PlayerCombatTests|StatTests|LaneSystemTests|WorldSnapshotTests|RunSessionTests|RunSessionResumeTests|RunSessionFinishTests|TelegraphRingsTests|ArenaScoreTests)\.
+Ran 12:39:08Z to 12:40:07Z    1359/1358/1/0/0
+  Failed  Soulvail.Tests.Core.Run.RunSessionResumeTests.State_TheFourReadsAnswerWithoutASystem
+
+play4  PlayMode  submitted 12:41:21Z
+Filter matches play3
+Ran 12:41:47Z to 12:44:06Z    15/15/0/0/0
+
+edit5  EditMode  submitted 12:44:40Z
+Filter matches edit4
+Ran 12:45:21Z to 12:46:27Z    1359/1359/0/0/0
+
+edit6  EditMode  submitted 12:49:56Z
+Filter matches edit4
+Ran 12:50:58Z to 12:52:06Z    1362/1358/4/0/0
+  Failed  Soulvail.Tests.Game.Arena.ArenaComposerTests.DrawWithoutGarbage(False)
+  Failed  Soulvail.Tests.Game.Arena.ArenaComposerTests.ShieldProductionKeepsRecipesAndSharesTheSustainLimit
+  Failed  Soulvail.Tests.Game.Arena.ArenaFlowTests.ExitStagger(0.75f)
+  Failed  Soulvail.Tests.Game.Arena.ArenaFlowTests.RuntimeRetirementIsSilentAndIdempotent("finish")
+
+edit7  EditMode  submitted 13:00:54Z
+Filter matches edit4
+Ran 13:02:06Z to 13:03:48Z    1362/1362/0/0/0
+Final fixtures
+  9  Soulvail.Tests.Core.Ai.BullfrogLeapTests
+  31  Soulvail.Tests.Core.Ai.BulwarkBehaviourTests
+  19  Soulvail.Tests.Core.Ai.ChaserBehaviourTests
+  12  Soulvail.Tests.Core.Ai.CrowdControlTests
+  18  Soulvail.Tests.Core.Ai.EnemyRegistryTests
+  33  Soulvail.Tests.Core.Ai.EnemySystemTests
+  28  Soulvail.Tests.Core.Ai.GlassbackReflectTests
+  16  Soulvail.Tests.Core.Ai.GlassbackShineTests
+  15  Soulvail.Tests.Core.Ai.LungerBehaviourTests
+  14  Soulvail.Tests.Core.Ai.ScorpionSkitterTests
+  20  Soulvail.Tests.Core.Ai.ShamanBehaviourTests
+  35  Soulvail.Tests.Core.Ai.SpitterBehaviourTests
+  14  Soulvail.Tests.Core.Ai.ThornPitcherFanTests
+  6  Soulvail.Tests.Core.Combat.LaneSystemTests
+  28  Soulvail.Tests.Core.Combat.PlayerCombatTests
+  19  Soulvail.Tests.Core.Combat.PlayerMotorTests
+  27  Soulvail.Tests.Core.Combat.PlayerProjectileTests
+  28  Soulvail.Tests.Core.Combat.ProjectileSystemTests
+  18  Soulvail.Tests.Core.Combat.StatTests
+  46  Soulvail.Tests.Core.Content.ArenaBalanceTests
+  48  Soulvail.Tests.Core.Run.ArenaScoreTests
+  6  Soulvail.Tests.Core.Run.RunSessionFinishTests
+  58  Soulvail.Tests.Core.Run.RunSessionResumeTests
+  42  Soulvail.Tests.Core.Run.RunSessionTests
+  7  Soulvail.Tests.Core.Run.WorldSnapshotTests
+  24  Soulvail.Tests.Core.Save.ArenaSnapshotTests
+  118  Soulvail.Tests.Game.Adapters.ArenaDiskTests
+  10  Soulvail.Tests.Game.Arena.ArenaComposerTests
+  449  Soulvail.Tests.Game.Arena.ArenaFlowTests
+  40  Soulvail.Tests.Game.Arena.ArenaMixTests
+  22  Soulvail.Tests.Game.Arena.ArenaPoolTests
+  41  Soulvail.Tests.Game.Arena.ArenaSpawnsTests
+  38  Soulvail.Tests.Game.Authoring.ArenaAuthoringTests
+  23  Soulvail.Tests.Game.Views.TelegraphRingsTests
+Selected ArenaFlowTests method counts
+  1  ArmorNativeScalingGrantsAndImmunity
+  1  ArmorPoisonProjectilePetAndExecutionShareOwnership
+  1  ArmorProductionSuccessorOfAnUnmodifiedOpening
+  1  ArmorRepairAndInterruptedOpeningHaveDifferentLifetimes
+  1  ArmorSameStepKillUsesLastSourceAndPaysOneShare
+  2  ArmorSurvivalRetiresWithoutABreakOrKill
+  8  ArmorUsesStrictPreHitHpAndOneWholeHit
+  1  ArmorWarmDamageAndBreak
+  1  AvoidOneLandingAndRejectFourBlockedExits
+  2  BerserkerActivationInsideTickAndDueBeforeImpacts
+  1  BerserkerAOnlyLethalsAreProtected
+  4  BerserkerBFirstHeroLethalSurvivesHealingAndTickPartitions
+  5  BerserkerCFirstSourceWins
+  2  BerserkerCommitmentAcrossActivationAndExpiry
+  4  BerserkerDBoundaryAndFractionalFloor
+  2  BerserkerExecuteBypassesShieldAndImmunityWithoutEarlyDeath
+  5  BerserkerGrowthAndControl
+  2  BerserkerKillshotStillExecutesTheNextTarget
+  2  BerserkerLeapCommitment
+  4  BerserkerMovement
+  2  BerserkerNativeSupportNeverRescindsADeath
+  1  BerserkerNextDrawAfterHistoricalZeroOpening
+  1  BerserkerPresentationParity
+  2  BerserkerRepairKeepsFrozenFactsAndFirstOwner
+  6  BerserkerRetirementClearsTheSameRentalForEverySuccessor
+  3  BerserkerRetirementIsSilentAndIdempotent
+  2  BerserkerShieldOverflowAndExecutionAtDeadline
+  2  BerserkerSimultaneousFinalDeaths
+  1  BerserkerSurvivalRetiresPendingWithoutCredit
+  2  BerserkerWarmHitsRepairExpiryAndDrain
+  1  CancelUnpaidStrikeOnLastKill
+  1  CommanderCompleteRentalPoolAndCustomChoice
+  2  CommanderDirectDamageIsAdditive
+  1  CommanderFirstUndrawnAfterHistoricalOpening
+  3  CommanderFrozenOpenings
+  5  CommanderGenuineSourceDeathBeforeCommit
+  5  CommanderGrowthAndIndependentStatus
+  1  CommanderInclusiveBoundaryAndContinuousMotion
+  1  CommanderIndependentDirectStateAndRentalIdentities
+  1  CommanderMovementIntentsAndSameStepPoison
+  4  CommanderNativeHealingAndExpiry
+  1  CommanderNaturalHordeKeepsRecipientsAcrossTiers
+  5  CommanderObjectiveAndDisposal
+  4  CommanderOverlapHandoffAndRepair
+  1  CommanderPresentationParity
+  9  CommanderRealWindup
+  1  CommanderRecipientsAcrossRosterAndReusedSummons
+  7  CommanderShotSurvivesCrossingDeathAndReuse
+  1  CommanderWarmAdmissionRepairCommitExitAndReturn
+  1  CommanderWarmSurvivorRetirement
+  3  ContactAndLeapApplyWaveDamageOnce
+  1  ControlStopsAChaseAndNoSourceLeaksToTheNextRental
+  4  CornerNeedsOnlyAWalk
+  1  EnragedActualBroodAndControl
+  5  EnragedCleanup
+  1  EnragedCommanderControlAndHandoff
+  2  EnragedDelayedDeathAfterIngest
+  6  EnragedDistance
+  1  EnragedGenuineOwnersAndModifiedVictims
+  5  EnragedGrowth
+  1  EnragedHuntPresentationParity
+  4  EnragedImmediateReuse
+  1  EnragedIndependentSourcesRepairsAndStaleDeaths
+  2  EnragedMassKill
+  1  EnragedNaturalHordeRewardsAndReplay
+  1  EnragedPendingRetirementAndMovingVictims
+  1  EnragedProgressionAndCapRefresh
+  5  EnragedReplay
+  3  EnragedSharedClock
+  1  EnragedSourceDeathPresentationParity
+  1  EnragedWarmPool
+  2  EnragedWindup
+  12  ExitBudget
+  1  ExitCannotBorrowABuffOrIgnoreDrift
+  1  ExitCapacityAndExpiry
+  4  ExitClock
+  1  ExitDistantAimAndExpiredLane
+  1  ExitEarlierDeadlineCannotBorrowTime
+  8  ExitEdges
+  1  ExitEquivalentThreatOrders
+  1  ExitExistingPadKeepsTime
+  2  ExitHold
+  2  ExitIndependentSuccessIsInsufficient
+  1  ExitIngestsOutstandingKnockback
+  1  ExitInvalid
+  8  ExitJoint
+  8  ExitLandingTime
+  8  ExitLivingAndReturned
+  1  ExitMovingAndShove
+  11  ExitOffset
+  1  ExitOnlyLane
+  2  ExitPadsAndRepair
+  6  ExitPreserveCommitment
+  9  ExitReactionIsSpentOnce
+  6  ExitRefuseThenRecover
+  7  ExitRetire
+  1  ExitSettingsAndControl
+  1  ExitSlowAndDash
+  1  ExitSourceReleaseAndInterruptedOpening
+  10  ExitStagger
+  1  ExitStaggerReversal
+  1  ExitStaticAndParallelShots
+  1  ExitTurnAndContinue
+  2  ExitVolley
+  1  ExitWarmMaximum
+  2  ExpiryCancelsAReservationAndBrood
+  1  FourImpactsAreSpacedAndStop
+  5  FullClearWaitsForRepairedLastOrdinal
+  2  FullVolleyRequiresAWalkableExit
+  2  HasteApproachAndControl
+  1  HasteCapEdgesWithPreexistingSlow
+  4  HasteExecutionUsesTheSameClock
+  1  HasteProductionSuccessorKeepsTheOldArmoredWave
+  2  HuntDeathWinsEvenWithAllMarksAndHealing
+  3  HuntPaysOnlyNamedOrdinals
+  3  LongClockRemainsResumable
+  2  LossRewarnsAndPreservesDamageWithoutReusingAnId
+  1  MatchingFrozenAcknowledgementDoesNotWalkOrBoxTheCarry
+  1  MovementInputsResolveFromBaseAndLeaveOtherOwnersAlone
+  2  NativeHasteAndOverlappingSlowsExpireOnTheirOwnTicks
+  3  NoHealthOrClockGiftOnRepeatedReopen
+  1  NoRouteNoStrikeAndNewDangerCancels
+  4  ObjectiveTransition
+  9  OrdinaryMovementKeepsAuthoredBehaviourMultipliers
+  2  RegenerationAndNativeHealingAreIndependent
+  1  RegenerationBeforeLethalProjectileIsInTheSameStepsCredit
+  1  RegenerationClampsAndRespectsExternalHealing
+  3  RegenerationDeathCredit
+  3  RegenerationGrowth
+  1  RegenerationInterruptsOnlyOnAcceptedDamage
+  1  RegenerationLeavesTheAttackClockAndWarningAlone
+  1  RegenerationProductionSuccessorOfAZeroModifierOpening
+  4  RegenerationRepairAndFrozenOpening
+  3  RegenerationRetirementIsSilentAndIdempotent
+  1  RegenerationSurvivalParity
+  4  RegenerationTimeline
+  1  RegenerationWarmRepairAndRetirement
+  4  ReleasedShotKeepsDamageAfterShooterReuse
+  1  RuntimeBindsThreeFrozenAssignmentsAcrossGroupsAndReusesOrdinaryBodies
+  1  RuntimeCommittedShotSurvivesChangeAndReuse
+  1  RuntimeEnemyDeathOnAnEscortNeverRepairsOrPays
+  1  RuntimeHitsAndDeathKeepOneOrderedSourceAfterPoolReturn
+  1  RuntimeRepairRetainsLiveFactsAndRestartDiscardsThem
+  4  RuntimeRetirementIsSilentAndIdempotent
+  1  RuntimeWarmRepairDamageAndDeathAllocateNothing
+  1  RuntimeWindupKeepsItsCommittedContactDamage
+  6  SameFactsPreserveGaitAndCommittedTravel
+  5  ShieldCapacityUsesAcceptedGrowth
+  1  ShieldCueOpening
+  3  ShieldDeadlineOnFirstFrame
+  3  ShieldExecutionUsesTheSameClock
+  1  ShieldInterruptedOpeningRebuildsTheAcceptedGrant
+  1  ShieldOppositeHitsRepairAndPermanentExhaustion
+  1  ShieldPoisonProjectilePierceAndTrueExecute
+  1  ShieldProductionSuccessorKeepsTheOldArmoredWave
+  4  ShieldRetirementIsSilentAndIdempotent
+  1  ShieldSameStepPetOwnsOneKillAndXpShare
+  9  ShieldSingleHitBoundaries
+  1  ShieldSourceOrderScalingAndSilentRemoval
+  3  ShieldWarmGrantDamageRepairAndRetirement
+  4  StrikeIsOneLockedInclusiveLane
+  3  StrikeUsesCombatProtection
+  3  SurvivalDeathPrecedesExpiry
+  3  UnmarkedFamilyAndSummonCannotHoldHunt
+  3  WarmCombatIncludingDrawsAndTerminal
+  1  WarmHuntRepairAndSimultaneousClearDoNotAllocate
+  1  WarmMovementRefreshExpiryAndReuseAllocateNothing
+Additional G3-22 composition cases
+  Soulvail.Tests.Game.Arena.ArenaMixTests.BlastPressureStaysDormantButAllowsTwoCompatibleAssignments("armored","bullfrog")
+  Soulvail.Tests.Game.Arena.ArenaMixTests.BlastPressureStaysDormantButAllowsTwoCompatibleAssignments("haste","pitcher")
+  Soulvail.Tests.Game.Arena.ArenaMixTests.BlastPressureStaysDormantButAllowsTwoCompatibleAssignments("shielded","pitcher")
+  Soulvail.Tests.Game.Arena.ArenaMixTests.BlastPressureStaysDormantButAllowsTwoCompatibleAssignments("regeneration","bullfrog")
+Measurements from test output
+  speed=2.8 end=2.996 gap=0.00100016594
+  speed=3 end=3.21 gap=0.215000153
+  speed=3.5 end=3.21 gap=0.215000153
+  speed=5 end=3.21 gap=0.215000153
+  speed=2.79906559 end=2.99500012 gap=2.38418579E-07
+  (17.505,0) to <17.505, 0, 3.21>
+  (-17.505,0) to <-14.295, 0, 0>
+  (0,17.505) to <3.21, 0, 17.505>
+  (0,-17.505) to <3.21, 0, -17.505>
+  (17.49,17.49) to <14.28, 0, 17.49>
+  (-17.49,17.49) to <-14.28, 0, 17.49>
+  (17.49,-17.49) to <17.49, 0, -14.28>
+  (-17.49,-17.49) to <-14.28, 0, -17.49>
+  A=0 B=0 end=<3.21, 0, 0> candidates=2
+  A=0.001 B=0 end=<3.21, 0, 0> candidates=2
+  A=1 B=1 end=<0, 0, 3.21> candidates=6
+  A=2.5 B=-2.5 end=<1.228414, 0, 2.965653> candidates=5
+  A=4 B=-4 end=<0, 0, 0> candidates=1
+  A=0 B=6 end=<2.965653, 0, 1.228414> candidates=3
+  A=6 B=0 end=<2.965653, 0, 1.228414> candidates=3
+  A=0 B=3.2 end=<1.228414, 0, 2.965653> candidates=5
+  turn=<3.09, 0, 0> end=<3.09, 0, 3.66> candidates=36
+
+play5  PlayMode  submitted 13:04:42Z
+Filter matches play3
+Ran 13:05:06Z to 13:07:33Z    15/15/0/0/0
+Final fixtures
+  4  Soulvail.Tests.PlayMode.ArenaCombatTests
+  3  Soulvail.Tests.PlayMode.ArenaMenuTests
+  5  Soulvail.Tests.PlayMode.ArenaOpeningTests
+  3  Soulvail.Tests.PlayMode.ArenaWarningTests
+PlayMode cases
+  Soulvail.Tests.PlayMode.ArenaCombatTests.ArenaRentalClockFollowsMenuSkillsTreeAndSuspension
+  Soulvail.Tests.PlayMode.ArenaCombatTests.HoundAndHeroDisplaceWarningsThenUnloadAndRelaunch
+  Soulvail.Tests.PlayMode.ArenaCombatTests.LethalHostileHitFreezesAndLeavesBothSlotsAlone
+  Soulvail.Tests.PlayMode.ArenaCombatTests.UnloadRequestedInsideRecovery
+  Soulvail.Tests.PlayMode.ArenaMenuTests.BothSlotsAndStorageFaults
+  Soulvail.Tests.PlayMode.ArenaMenuTests.RetryFaults(True)
+  Soulvail.Tests.PlayMode.ArenaMenuTests.RetryFaults(False)
+  Soulvail.Tests.PlayMode.ArenaOpeningTests.FixedExit("centre")
+  Soulvail.Tests.PlayMode.ArenaOpeningTests.FixedExit("wall")
+  Soulvail.Tests.PlayMode.ArenaOpeningTests.FixedExit("corner")
+  Soulvail.Tests.PlayMode.ArenaOpeningTests.FixedExit("only")
+  Soulvail.Tests.PlayMode.ArenaOpeningTests.FixedExit("stagger")
+  Soulvail.Tests.PlayMode.ArenaWarningTests.WarnMoveReleaseAndUnload("character.ranger")
+  Soulvail.Tests.PlayMode.ArenaWarningTests.WarnMoveReleaseAndUnload("character.beastmaster")
+  Soulvail.Tests.PlayMode.ArenaWarningTests.WarnMoveReleaseAndUnload("character.dervish")
+Measurements from test output
+  G322 centre from=<0, 0, 0> dir=<1, 0, 0> A=<3.275, 0.04499996, 0> final=<3.275, 0.04499996, 0> elapsed=1.5000
+  G322 wall from=<17, 0.04499996, 0> dir=<0, 0, 1> A=<17, 0.04500002, 3.275> final=<17, 0.04500002, 3.275> elapsed=1.5000
+  G322 corner from=<17, 0.04499996, 17> dir=<-1, 0, 0> A=<13.725, 0.04500002, 17> final=<13.725, 0.04500002, 17> elapsed=1.5000
+  G322 only from=<0, 0, 0> dir=<1, 0, 0> A=<3.275, 0.04499996, 0> final=<3.275, 0.04499996, 0> elapsed=1.5000
+  G322 stagger from=<0, 0, 0> dir=<1, 0, 0> A=<3.275, 0.04499996, 0> final=<4.025, 0.04499996, 0> elapsed=1.7500

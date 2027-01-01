@@ -354,7 +354,8 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
         if (board.DistanceToPlayer <= _agent.Spec.Reach)
         {
             Stand(board.DirectionToPlayer);
-            _machine.Transition(ChaserState.Windup);
+            if (_agent.Exits?.Allows(_agent) != false)
+                _machine.Transition(ChaserState.Windup);
             return;
         }
 
@@ -429,7 +430,8 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
         if (skitters && blackboard.DistanceToPlayer <= _agent.Spec.Reach)
         {
             Stand(blackboard.DirectionToPlayer);
-            _machine.Transition(ChaserState.Windup);
+            if (_agent.Exits?.Allows(_agent) != false)
+                _machine.Transition(ChaserState.Windup);
             return;
         }
 
@@ -452,7 +454,8 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
 
         if (blackboard.DistanceToPlayer <= _agent.Spec.Reach)
         {
-            _machine.Transition(ChaserState.Windup);
+            if (_agent.Exits?.Allows(_agent, speed * dt) != false)
+                _machine.Transition(ChaserState.Windup);
 
             return;
         }
@@ -464,7 +467,8 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
         if (!skitters && leap != null
             && _now >= blackboard.NextAttackAt
             && blackboard.DistanceToPlayer >= leap.MinRange
-            && blackboard.DistanceToPlayer <= leap.MaxRange)
+            && blackboard.DistanceToPlayer <= leap.MaxRange
+            && _agent.Exits?.Allows(_agent, speed * dt) != false)
         {
             _machine.Transition(ChaserState.Crouch);
         }
@@ -839,7 +843,8 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
 
     internal void QueueReflection(float now, Vector3 landing)
     {
-        if (now >= _nextBoltAt && now < _shinePhaseEndsAt && !_agent.PendingBoltLanding.HasValue)
+        if (now >= _nextBoltAt && now < _shinePhaseEndsAt && !_agent.PendingBoltLanding.HasValue &&
+            _agent.Exits?.Blocks(landing, _agent.Spec.Shine.BoltRadius) != true)
         {
             _agent.PendingBoltLanding = landing;
             _reflectionDamage = _agent.Arena?.Commit(_agent, _agent.Spec.Shine.BoltDamage,

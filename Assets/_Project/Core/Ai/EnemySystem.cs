@@ -583,6 +583,7 @@ public sealed class EnemySystem
         agent.IsSummon = isSummon;
         agent.OwnerId = ownerId;
         agent.ArenaOrdinal = ordinal;
+        agent.Exits = Arena?.Exits;
         agent.EscortOwner = escortOwner;
 
         // The registry has just wiped and re-based all three of this agent's stats
@@ -653,7 +654,10 @@ public sealed class EnemySystem
     {
         if (ownerId != 0 && !TryLiving(ownerId, out _))
             return null;
-        return Spawn(Enemy(specId), position, true, ownerId: ownerId);
+        var spec = Enemy(specId);
+        if (Arena?.Exits.Blocks(position, spec.BodyRadius * 1.1f) == true)
+            return null;
+        return Spawn(spec, position, true, ownerId: ownerId);
     }
 
     internal EnemyAgent SpawnEscort(ContentId specId, Vector3 position, int ownerId, HierophantBehaviour owner,
@@ -1644,6 +1648,7 @@ public sealed class EnemySystem
 
             agent.Position = sense.Position;
             agent.Velocity = sense.Velocity;
+            agent.RemainingShove = sense.RemainingShove;
             if (agent.Behaviour is BossBehaviour { Inner: BuriedKingBehaviour king })
             {
                 king.ObserveLungeClearance(sense.KingLungeClearance);
@@ -1743,7 +1748,7 @@ public sealed class EnemySystem
 
         // MK-06a rule 6: every timer counts down before any behaviour runs, in a pass of its own so
         // a status one behaviour applies to a later agent is not shortened on the tick it landed.
-        bool needsMoveGate = false;
+        bool needsMoveGate = Arena?.Exits.Count > 0;
 
         for (int i = 0; i < agents.Length; i++)
         {
@@ -1792,6 +1797,7 @@ public sealed class EnemySystem
 
         // One derived context per tick lets the gate apply roots and remember brood facing.
         _rootGate.Inner = ctx.Intents;
+        _rootGate.Step = ctx.Dt;
 
         EnemyTickContext behaviourCtx = needsMoveGate
             ? new EnemyTickContext(
@@ -2474,6 +2480,7 @@ public sealed class EnemySystem
 
         /// <summary>The tick's real sink; set for the behaviour pass and cleared after it.</summary>
         public IIntentSink Inner { get; set; }
+        public float Step { get; set; }
 
         public void PlayerMove(in PlayerMoveIntent intent) => Inner.PlayerMove(intent);
 
@@ -2496,7 +2503,8 @@ public sealed class EnemySystem
                     agent.BroodFacing = intent.FacingXZ;
                 }
 
-                if (agent.CrowdControl.IsRooted && !IsOutOfReach(agent))
+                if (agent.CrowdControl.IsRooted && !IsOutOfReach(agent) ||
+                    agent.Exits is { Count: > 0 } exits && !exits.CanMove(agent, intent.Velocity.Length() * Step))
                 {
                     Inner.EnemyMove(new EnemyMoveIntent(intent.Id, Vector3.Zero, intent.FacingXZ));
 

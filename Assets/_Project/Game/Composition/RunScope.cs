@@ -1173,9 +1173,10 @@ namespace Soulvail.Game.Composition
                 .WithParameter("prefab", _telegraphRingPrefab)
                 .WithParameter("parent", _decalRoot)
                 // Every warning or leaper owns one body slot. Marked shots can
-                // remain airborne after their shooter dies. Rest previews are disjoint.
+                // remain airborne after their shooter dies. Fixed death promises
+                // also outlive their owners. Rest previews are disjoint.
                 .WithParameter("prewarm", resolver => resolver.Resolve<RunLaunch>().IsArena
-                    ? ArenaRules.BodyLimit + BootInstaller.ProjectileCapacity : TelegraphRingPrewarm);
+                    ? ArenaRules.BodyLimit + BootInstaller.ProjectileCapacity + ArenaRules.BlastLimit : TelegraphRingPrewarm);
 
             // The zones (M3-11c). The rings' registration exactly, for the rings' reasons — two of
             // its arguments are references to *this scene*, and a decal parented to the arena would

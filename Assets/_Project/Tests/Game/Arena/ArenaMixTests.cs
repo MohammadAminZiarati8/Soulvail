@@ -247,6 +247,21 @@ public sealed class ArenaMixTests
         Assert.AreEqual(2, Assign(27, 1, "haste", "frog jackal pitcher jackal", input: settings).Length);
     }
 
+    [TestCase("armored", "bullfrog"), TestCase("haste", "pitcher")]
+    [TestCase("shielded", "pitcher"), TestCase("regeneration", "bullfrog")]
+    public void BlastPressureStaysDormantButAllowsTwoCompatibleAssignments(string other, string body)
+    {
+        var balance = _catalog.Mode(ArenaSnapshot.Mode).Balance;
+        var rule = balance.Modifiers.Single(m => m.Id.Value == "modifier.explosive");
+        Assert.False(rule.Gate.Enabled);
+        Assert.AreEqual((16, 2, 2), (rule.Gate.FirstWave, rule.Gate.Weight, rule.Limit));
+        Assert.AreEqual(7, balance.Modifiers.Count(m => m.Gate.Enabled));
+        var rows = Assign(26, 1, other + " explosive", body + " frog scorpion brood");
+        CollectionAssert.AreEqual(new[] { "modifier." + other, "modifier.explosive", "modifier.explosive" },
+            rows.Select(row => row.Id.Value));
+        Assert.AreEqual(new ArenaPlan.Explosive(1.5f, 2.5f, 1.5f), rows[1].Effect);
+    }
+
     [Test]
     public void QuotasIncludeFutureGroupsAndPermitCommanderAllies()
     {

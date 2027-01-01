@@ -115,7 +115,11 @@ public sealed class ArenaPlan
     public record struct Berserker(float TriggerHp, float Damage, float Move, float ProtectionSeconds, float LethalFloorHp) : IEffect;
     public record struct Commander(float RadiusMetres, float Damage, float Move) : IEffect;
     public record struct Enraged(float RadiusMetres, float DamagePerStack, float MovePerStack, int StackLimit, float StackSeconds) : IEffect;
-    public record struct Explosive(float WarningSeconds, float RadiusMetres, float BaseDamage) : IEffect;
+    public record struct Explosive(float WarningSeconds, float RadiusMetres, float BaseDamage) : IEffect
+    {
+        internal bool ValidGeometry => In(WarningSeconds, 1.5f, 60) && In(RadiusMetres, .01f, 18) &&
+            (WarningSeconds - .4f) * 3 > RadiusMetres + ArenaSpawns.PlayerRadius;
+    }
     public record struct Modifier(int Ordinal, ContentId Id, IEffect Effect);
 
     public ArenaPlan(int wave, ArenaObjective objective, ContentId floorId, ArenaTerrain terrain,
@@ -462,7 +466,7 @@ public sealed class ArenaPlan
                 ArenaBalance.PressureGroup.Offense => !_offense && limits?.OffensiveLimit != 0 &&
                     _blasts == 0 && objective != ArenaObjective.Hazard,
                 ArenaBalance.PressureGroup.Blast => !_offense && !_displacement &&
-                    _blasts < Math.Min(2, copies) && objective != ArenaObjective.Hazard,
+                    _blasts < Math.Min(ArenaRules.BlastLimit, copies) && objective != ArenaObjective.Hazard,
                 ArenaBalance.PressureGroup.Haste => _haste < copies,
                 _ => false
             };
@@ -521,9 +525,7 @@ public sealed class ArenaPlan
             ("modifier.enraged", Enraged e) => Wave >= 21 && melee && In(e.RadiusMetres, .01f, 18) &&
                 e.StackLimit is >= 1 and <= 5 && In(e.StackSeconds, .01f, 60) &&
                 In(e.DamagePerStack, 0, 50f / e.StackLimit / 100) && In(e.MovePerStack, 0, 25f / e.StackLimit / 100),
-            ("modifier.explosive", Explosive x) => Wave >= 16 && melee && In(x.WarningSeconds, 1.5f, 60) &&
-                In(x.RadiusMetres, .01f, 18) && In(x.BaseDamage, minimum, 1.5f) &&
-                (x.WarningSeconds - .4f) * 3 > x.RadiusMetres + ArenaSpawns.PlayerRadius,
+            ("modifier.explosive", Explosive x) => Wave >= 16 && melee && x.ValidGeometry && In(x.BaseDamage, minimum, 1.5f),
             _ => false
         };
     }

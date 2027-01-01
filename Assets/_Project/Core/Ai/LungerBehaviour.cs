@@ -240,7 +240,8 @@ public sealed class LungerBehaviour : IEnemyBehaviour
 
         EnemyBlackboard blackboard = _agent.Blackboard;
 
-        if (blackboard.DistanceToPlayer <= Lunge.Range && _now >= blackboard.NextAttackAt)
+        if (blackboard.DistanceToPlayer <= Lunge.Range && _now >= blackboard.NextAttackAt &&
+            _agent.Exits?.Allows(_agent) != false)
         {
             // Deferred by the machine until this handler returns, so EnterWindup runs after the
             // stop below: this tick's one intent is the halt, and the wind-up starts from it.
@@ -564,7 +565,7 @@ public sealed class LungerBehaviour : IEnemyBehaviour
 
         if (blackboard.DistanceToPlayer <= Lunge.Range
             && _now >= blackboard.NextAttackAt
-            && (leaderJustWound || alone))
+            && (leaderJustWound || alone) && _agent.Exits?.Allows(_agent) != false)
         {
             _machine.Transition(LungerState.Windup);
 

@@ -399,6 +399,24 @@ public sealed class ProjectileSystem
     /// <summary>How many shots are in the air right now.</summary>
     public int InFlightCount => _count;
 
+    // AtPlayer shots land once, at the target. Bracket float combat time by
+    // ArenaFlow.NextTime's bounds, and include the snapshot step at the crossing.
+    internal bool ThreatensWalk(in ArenaWalk walk, float now, double waveSeconds)
+    {
+        for (int i = 0; i < _count; i++)
+        {
+            ref readonly var flight = ref _shots[i];
+            var shot = flight.Shot;
+            if (shot.Side != ShotSide.AtPlayer || flight.Target.IsPet)
+                continue;
+            double delay = Math.Max(0, flight.ArrivesAt - now);
+            if (walk.Intersects(shot.Target, shot.Radius + Director.ArenaSpawns.PlayerRadius,
+                waveSeconds + Math.Max(0, delay / 1.5 - .05), waveSeconds + delay * 2 + .05))
+                return true;
+        }
+        return false;
+    }
+
     // AtPlayer damage tests the landing disc, never the tracer. Conservatively
     // reserve the entire escape segment for the lifetime of the warning.
     internal bool ThreatensWalk(Vector3 from, Vector3 to, float deadline)

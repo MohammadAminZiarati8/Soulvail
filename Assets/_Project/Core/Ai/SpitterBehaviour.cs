@@ -280,7 +280,8 @@ public sealed class SpitterBehaviour : IEnemyBehaviour
             TurnRear(bombardier, dt);
             if (blackboard.HasLineOfSight && MathF.Abs(RearError()) <= bombardier.StartConeDegrees)
             {
-                _machine.Transition(SpitterState.Aim);
+                if (_agent.Exits?.Allows(_agent) != false)
+                    _machine.Transition(SpitterState.Aim);
             }
 
             return;
@@ -314,7 +315,8 @@ public sealed class SpitterBehaviour : IEnemyBehaviour
             return;
         }
 
-        _machine.Transition(SpitterState.Aim);
+        if (_agent.Exits?.Allows(_agent) != false)
+            _machine.Transition(SpitterState.Aim);
     }
 
     private void TickBackoff(float dt)
@@ -332,13 +334,14 @@ public sealed class SpitterBehaviour : IEnemyBehaviour
         blackboard.StateTimer += dt;
         if (blackboard.StateTimer >= slinger.RetreatTime)
         {
-            blackboard.StateTimer = 0f;
             if (blackboard.HasLineOfSight)
             {
                 Stand(blackboard.DirectionToPlayer);
-                _machine.Transition(SpitterState.Aim);
+                if (_agent.Exits?.Allows(_agent) != false)
+                    _machine.Transition(SpitterState.Aim);
                 return;
             }
+            blackboard.StateTimer = 0f;
         }
 
         float speed = _agent.MoveSpeed.Value * slinger.RetreatSpeedFraction;

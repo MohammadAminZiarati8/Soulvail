@@ -90,6 +90,9 @@ public sealed class ArenaWarningTests
             spawns.Cancel();
             while (enemies.Registry.AliveCount != 0)
                 enemies.Despawn(enemies.Registry.Alive[0].Id);
+            // A missing physical rental retains its ordinal for repair. Retire
+            // that logical wave too before the standalone director starts another.
+            enemies.Clear();
             Assert.AreEqual(0, views.Count);
             Assert.AreEqual(0, rings.Count);
         }

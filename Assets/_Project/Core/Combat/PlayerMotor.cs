@@ -104,6 +104,9 @@ public sealed class PlayerMotor
     // Only the walk integrator carries into the next input. Glide and mounted
     // impulses have their own owners and must never turn into walking inertia.
     internal Vector3 WalkVelocity => _velocity;
+    internal bool Forced => _pendingDrift != Vector2.Zero || Velocity != WalkVelocity;
+    internal float AccelerationSeconds => _spec.AccelTime;
+    internal float BrakingSeconds => _spec.DecelTime;
 
     internal void RestoreMotion(Vector2 facing, Vector2 velocity)
     {

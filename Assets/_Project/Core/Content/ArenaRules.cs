@@ -12,6 +12,7 @@ public sealed class ArenaRules
     public const int MaxSkillPoints = MaxLevel - 1;
 
     public const int BodyLimit = 18;
+    public const int BlastLimit = 2;
     public const int TrialLimit = 8;
     public const int EliteLimit = 2;
     public const int RangedLimit = 3;

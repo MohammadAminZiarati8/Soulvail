@@ -270,6 +270,8 @@ public sealed class EnemyAgent
     public int OwnerId { get; internal set; }
     internal int ArenaOrdinal { get; set; }
     internal ArenaEnemyRuntime Arena { get; set; }
+    internal ArenaExits Exits { get; set; }
+    internal float RemainingShove { get; set; }
     // Spatial state belongs to this physical rental only, never the parked logical life.
     public int CommanderId { get; internal set; }
     internal float CommanderDamage { get; set; }
@@ -315,6 +317,8 @@ public sealed class EnemyAgent
         IsSummon = false;
         OwnerId = ArenaOrdinal = FirstChildOrdinal = 0;
         Arena = null;
+        Exits = null;
+        RemainingShove = 0;
         CommanderId = 0;
         CommanderDamage = 0;
         EscortOwner = null;

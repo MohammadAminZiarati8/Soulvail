@@ -110,7 +110,7 @@ public sealed class BulwarkBehaviour : IEnemyBehaviour, IFrontalGuard
     {
         EnemyBlackboard board = _agent.Blackboard;
         if (board.DistanceToPlayer <= _agent.Spec.Reach && _quarryInFront
-            && _now >= board.NextAttackAt)
+            && _now >= board.NextAttackAt && _agent.Exits?.Allows(_agent) != false)
         {
             Stand();
             _machine.Transition(BulwarkState.Windup);

@@ -21,6 +21,7 @@ public struct EnemySense
     public Vector3 Position;
 
     public Vector3 Velocity;
+    public float RemainingShove;
 
     /// <summary>Clear straight-line travel towards the player for the King's body, in metres.</summary>
     public float KingLungeClearance;

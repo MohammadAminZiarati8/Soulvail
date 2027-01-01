@@ -21,8 +21,13 @@ public readonly struct ArenaWalk
     private readonly Vector3 _incoming;
     private readonly double _coast, _stop;
     private readonly double _wallTime;
+    private const float Bound = 18 - ArenaSpawns.PlayerRadius;
+    internal bool Slides => AtWall && _incoming.X != 0 && _incoming.Z != 0;
+    internal Vector3 Contact => At(Depart + _wallTime);
     internal double Response { get; }
     internal bool Reversing { get; }
+    internal bool StraightFromRest => _incoming == default && _rampElapsed == 0 &&
+        _ramp > 0 && Pivot == Until && _first != default;
     internal bool AtWall => Reversing && _wallTime <= _coast;
     private readonly double _rampElapsed;
     // Only the immutable response interval counts, never voluntary waiting.
@@ -49,16 +54,18 @@ public readonly struct ArenaWalk
         _rampElapsed = accelerating > 0 ? accelerating / speed * _restart : 0;
         Margin = margin;
         _incoming = incoming;
-        // A cardinal approach to a flat perimeter has no tangential slide.
-        // Clip displacement only. The motor still spends its full braking
-        // time against the wall before it can depart on the next leg.
-        const float bound = 18 - ArenaSpawns.PlayerRadius;
-        _wallTime = incoming.Z == 0 && incoming.X != 0
-            ? (bound - Math.Sign(incoming.X) * start.X) / Math.Abs(incoming.X)
-            : incoming.X == 0 && incoming.Z != 0
-                ? (bound - Math.Sign(incoming.Z) * start.Z) / Math.Abs(incoming.Z)
-                : double.PositiveInfinity;
+        // For direct reversal clip each normal separately. Tangential
+        // travel continues through braking. Never count wall overhang as
+        // travel. Charge two axes of controller skin to a sliding return.
         _coast = incoming == default ? 0 : response - depart;
+        double x = incoming.X == 0 ? double.PositiveInfinity :
+            (Bound - Math.Sign(incoming.X) * start.X) / Math.Abs(incoming.X);
+        double z = incoming.Z == 0 ? double.PositiveInfinity :
+            (Bound - Math.Sign(incoming.Z) * start.Z) / Math.Abs(incoming.Z);
+        bool oblique = incoming.X != 0 && incoming.Z != 0;
+        _wallTime = oblique && (!reverse || Math.Min(x, z) > _coast) ? double.PositiveInfinity : Math.Min(x, z);
+        if (oblique && _wallTime <= _coast)
+            Margin += MathF.Sqrt(2) * ArenaSpawns.PlayerRadius / 11;
         // MoveTowards uses the acceleration rate for opposite stick, the
         // deceleration rate for release. At zero either can restart on any axis.
         // Do not assume a temporary buff survives to the turn. Overspeed is
@@ -95,7 +102,8 @@ public readonly struct ArenaWalk
             return 0;
         double elapsed = Math.Clamp(t - Depart, 0, _coast + _stop);
         double braking = Math.Max(0, elapsed - _coast);
-        return Math.Min(_wallTime, elapsed - braking * braking / (2 * _stop));
+        double travel = elapsed - braking * braking / (2 * _stop);
+        return Slides ? travel : Math.Min(_wallTime, travel);
     }
 
     internal double LengthAt(double t) => _incoming.Length() * IncomingTime(t) +
@@ -104,7 +112,10 @@ public readonly struct ArenaWalk
     public Vector3 At(double seconds)
     {
         double t = Math.Min(seconds, Until);
-        return Start + _incoming * (float)IncomingTime(t) + _first * (float)FirstDistance(t) +
+        Vector3 coast = Start + _incoming * (float)IncomingTime(t);
+        if (Slides)
+            coast = Vector3.Clamp(coast, new Vector3(-Bound), new Vector3(Bound));
+        return coast + _first * (float)FirstDistance(t) +
             _second * (float)(Travel(t - Pivot, _restart) * Speed);
     }
 
@@ -113,6 +124,12 @@ public readonly struct ArenaWalk
         if (from > Until || from > to)
             return false;
         radius += Margin;
+        if (Slides && from < Depart + _wallTime && to > Depart + _wallTime)
+        {
+            if (Touches(At(from), Contact, centre, radius))
+                return true;
+            from = Depart + _wallTime;
+        }
         if (from < Restart && to > Restart && _incoming != default)
         {
             if (Touches(At(from), Bend, centre, radius))
@@ -127,11 +144,18 @@ public readonly struct ArenaWalk
 
     // Test a locked strip over its active time. The bounding rectangle includes
     // both end caps. Clip each leg separately so a reversal cannot cut a corner.
-    internal bool Crosses(Vector3 origin, Vector2 axis, float length, float halfWidth, double from, double to)
+    internal bool Crosses(Vector3 origin, Vector2 axis, float length, float halfWidth, double from, double to,
+        float clearance = ArenaSpawns.PlayerRadius)
     {
         if (from > Until || from > to)
             return false;
-        float pad = ArenaSpawns.PlayerRadius + Margin;
+        float pad = clearance + Margin;
+        if (Slides && from < Depart + _wallTime && to > Depart + _wallTime)
+        {
+            if (Clips(At(from) - origin, Contact - origin, axis, length, halfWidth, pad))
+                return true;
+            from = Depart + _wallTime;
+        }
         if (_incoming != default && from < Restart && to > Restart)
         {
             if (Clips(At(from) - origin, Bend - origin, axis, length, halfWidth, pad))
@@ -145,6 +169,51 @@ public readonly struct ArenaWalk
             from = Pivot;
         }
         return Clips(At(from) - origin, At(to) - origin, axis, length, halfWidth, pad);
+    }
+
+    // The bash bearing is locked throughout windup, even during stun.
+    // Intersect the expanded wedge and reach disc on each straight leg.
+    internal bool CrossesBash(Vector3 origin, Vector2 axis, float degrees, float reach, float shove, double from)
+    {
+        if (from > Until)
+            return false;
+        float pad = ArenaSpawns.PlayerRadius + Margin + shove;
+        if (!Intersects(origin, reach + shove + ArenaSpawns.PlayerRadius, from, Until))
+            return false;
+        if (degrees > 90)
+            return true;
+        float radians = degrees * (MathF.PI / 180);
+        var side = new Vector2(-axis.Y, axis.X) * MathF.Cos(radians);
+        var front = axis * MathF.Sin(radians);
+        Vector2 left = front + side, right = front - side;
+        Vector3 a = At(from);
+        if (Slides && from < Depart + _wallTime)
+        {
+            if (InWedge(a, Contact, origin, left, right, pad))
+                return true;
+            a = Contact;
+        }
+        if (from < Restart && _incoming != default)
+        {
+            if (InWedge(a, Bend, origin, left, right, pad))
+                return true;
+            a = Bend;
+        }
+        if (from < Pivot && Pivot < Until)
+        {
+            if (InWedge(a, Turn, origin, left, right, pad))
+                return true;
+            a = Turn;
+        }
+        return InWedge(a, End, origin, left, right, pad);
+    }
+
+    private static bool InWedge(Vector3 a, Vector3 b, Vector3 origin, Vector2 left, Vector2 right, float pad)
+    {
+        Vector2 start = new(a.X - origin.X, a.Z - origin.Z), delta = new(b.X - a.X, b.Z - a.Z);
+        float lo = 0, hi = 1;
+        return Clip(Vector2.Dot(start, left), Vector2.Dot(delta, left), -pad, float.PositiveInfinity, ref lo, ref hi) &&
+            Clip(Vector2.Dot(start, right), Vector2.Dot(delta, right), -pad, float.PositiveInfinity, ref lo, ref hi);
     }
 
     private static bool Clips(Vector3 a, Vector3 b, Vector2 axis, float length, float halfWidth, float pad)

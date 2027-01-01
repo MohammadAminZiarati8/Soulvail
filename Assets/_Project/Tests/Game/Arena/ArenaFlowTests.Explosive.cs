@@ -21,6 +21,246 @@ namespace Soulvail.Tests.Game.Arena;
 
 public sealed partial class ArenaFlowTests
 {
+    [TestCase(20), TestCase(30), TestCase(60), TestCase(90), TestCase(120), TestCase(144), TestCase(240)]
+    [TestCase(0), TestCase(-1)]
+    [TestCase(20, "root"), TestCase(20, "stun"), TestCase(20, "blocked"), TestCase(20, "stay")]
+    [TestCase(20, "offset"), TestCase(20, "later"), TestCase(20, "earlier"), TestCase(20, "angle")]
+    public void ExplosiveBite(int hz, string variant = "ordinary")
+    {
+        BlastStart();
+        var actor = _enemies.SpawnSummon(new ContentId("enemy.bullfrog"), -Vector3.UnitX * 5.68f);
+        var leap = (ChaserBehaviour)actor.Behaviour;
+        _world.Dt = .05f;
+        Until(() => leap.State == ChaserState.Crouch);
+        if (variant == "offset")
+            _world.PlayerPosition = .15f * Vector3.UnitZ;
+        int progress = variant switch { "earlier" => 0, "later" => 4, _ => 1 };
+        for (int i = 0; i < progress; i++)
+            Step();
+        if (variant == "root")
+            Assert.True(_enemies.Root(actor.Id, .8f));
+        if (variant == "stun")
+            Assert.True(_enemies.Stun(actor.Id, .18f));
+        float hp = State.PlayerHp;
+        Pierce(Member(4).Id);
+        var promise = Exits.Active[0];
+        double elapsed = 0, launch = 0, land = 0;
+        var start = State.PlayerPosition;
+        Vector3 velocity = default;
+        float gap = 0;
+        var initial = ArenaExits.Result.Inactive;
+        float last = 0;
+        int tick = 0;
+        while (Exits.Count > 0 && tick < 500)
+        {
+            float dt = hz switch
+            {
+                0 => tick % 2 == 0 ? 1f / 144 : .05f,
+                -1 => .001f * (1 + (31 * tick + 9) % 50),
+                _ => 1f / hz
+            };
+            tick++;
+            elapsed += dt;
+            _world.PlayerPosition += _walker.Velocity * last;
+            if (elapsed >= .4 && variant != "stay")
+                _world.MoveInput = variant == "angle" ? new Vector2(.8f, .6f) : Vector2.UnitX;
+            Vector3 next = actor.Position + velocity * last;
+            if (variant == "blocked")
+                next.X = Math.Min(-2, next.X);
+            Positions(actor, next, null, default, dt);
+            last = dt;
+            if (tick == 1)
+                initial = Exits.Protection;
+            velocity = _intents.EnemyMoves.Single(m => m.Id == actor.Id).Velocity;
+            if (leap.State == ChaserState.Air && launch == 0)
+            {
+                launch = elapsed;
+                if (variant != "root")
+                    Assert.AreEqual(11.36f, velocity.X, .001f);
+            }
+            if (leap.State == ChaserState.Land && land == 0)
+            {
+                land = elapsed;
+                gap = Vector3.Distance(State.PlayerPosition, actor.Position);
+                Assert.AreEqual(gap <= 1.6f, State.PlayerHp < hp);
+                if (variant is "stay" or "later")
+                    Assert.AreEqual(ArenaExits.Result.LandingUncertain, Exits.Protection);
+                if (variant is "root" or "blocked")
+                    Assert.Less(actor.Position.X, -1);
+            }
+        }
+        TestContext.WriteLine($"bite {hz} {variant} {initial} takeoff={launch:F6} land={land:F6} gap={gap:F6} end={State.PlayerPosition} loss={hp - State.PlayerHp}");
+        Assert.Greater(launch, 0);
+        Assert.Greater(land, launch);
+        Assert.AreEqual(promise, _bursts.Single());
+        if (variant != "stay")
+            Assert.Greater(Vector3.Distance(State.PlayerPosition, start), 2.995f);
+        if (variant == "later")
+        {
+            Assert.AreEqual(ArenaExits.Result.LandingUncertain, initial);
+            Assert.AreEqual(1.475f, gap, .0001f);
+            Assert.AreEqual(15, hp - State.PlayerHp);
+        }
+        if (variant == "ordinary")
+        {
+            Assert.AreEqual(ArenaExits.Result.LandingUncertain, initial);
+            Assert.Greater(gap, 1.6);
+            Assert.AreEqual(hp, State.PlayerHp);
+        }
+    }
+
+    [TestCase("scorpion", 1.4f, false), TestCase("hooktail-scorpion", 1.65f, true)]
+    [TestCase("mossguard", 1.45f, false), TestCase("frog", 1.18f, true)]
+    public void ExplosivePriorContact(string name, float distance, bool stun)
+    {
+        BlastStart();
+        var actor = _enemies.SpawnSummon(new ContentId("enemy." + name), -distance * Vector3.UnitX);
+        _world.Dt = .05f;
+        Until(() => actor.Behaviour is ChaserBehaviour { State: ChaserState.Windup } or
+            BulwarkBehaviour { State: BulwarkState.Windup });
+        if (stun)
+            Assert.True(_enemies.Stun(actor.Id, .45f));
+        float hp = State.PlayerHp;
+        Pierce(Member(4).Id);
+        bool contact = false;
+        for (int tick = 1; tick <= 30; tick++)
+        {
+            _world.PlayerPosition += _walker.Velocity * .05f;
+            if (tick == 8)
+                _world.MoveInput = Vector2.UnitX;
+            Step();
+            if (tick == 1)
+            {
+                Assert.AreEqual(ArenaExits.Result.TimingUncertain, Exits.Protection);
+                Assert.True(Exits.Blocks(Vector3.UnitX * 2, .2f));
+            }
+            if (actor.Behaviour is ChaserBehaviour { State: ChaserState.Strike } or BulwarkBehaviour { State: BulwarkState.Bash })
+            {
+                contact = true;
+                TestContext.WriteLine($"{name} tick={tick} separation={State.PlayerPosition.X + distance:R} loss={hp - State.PlayerHp} safety={Exits.Protection}");
+                Assert.AreEqual(ArenaExits.Result.Accepted, Exits.Protection);
+            }
+        }
+        // Frog cancels beyond 1.5 times reach. A stunned Skitter keeps
+        // its original strip even after the player has left it.
+        Assert.AreEqual(name != "frog", contact);
+        if (name == "frog")
+            Assert.AreEqual(ChaserState.Chase, ((ChaserBehaviour)actor.Behaviour).State);
+        Assert.Greater(State.PlayerPosition.X, 2.995f);
+        Assert.AreEqual(hp, State.PlayerHp);
+    }
+
+    [Test]
+    public void ExplosiveTwoTells()
+    {
+        BlastStart();
+        _world.Dt = .05f;
+        var tail = _enemies.SpawnSummon(new ContentId("enemy.scorpion"), -1.4f * Vector3.UnitX);
+        Step();
+        var bash = _enemies.SpawnSummon(new ContentId("enemy.mossguard"), -1.45f * Vector3.UnitZ);
+        Until(() => tail.Behaviour is ChaserBehaviour { State: ChaserState.Windup } &&
+            bash.Behaviour is BulwarkBehaviour { State: BulwarkState.Windup });
+        float hp = State.PlayerHp;
+        Pierce(Member(4).Id);
+        Vector2 direction = Vector2.Normalize(Vector2.One);
+        var initial = ArenaExits.Result.Inactive;
+        bool guarded = false;
+        int contacts = 0;
+        for (int tick = 1; tick <= 30; tick++)
+        {
+            _world.PlayerPosition += _walker.Velocity * .05f;
+            if (tick == 8)
+                _world.MoveInput = direction;
+            Step();
+            if (tick == 1)
+            {
+                initial = Exits.Protection;
+                guarded = Exits.Blocks(new Vector3(1.5f, 0, 1.5f), .1f);
+            }
+            if (tail.Behaviour is ChaserBehaviour { State: ChaserState.Strike } ||
+                bash.Behaviour is BulwarkBehaviour { State: BulwarkState.Bash })
+            {
+                contacts++;
+                TestContext.WriteLine($"pair tell tick={tick} p={State.PlayerPosition} start={initial} guarded={guarded} now={Exits.Protection} loss={hp - State.PlayerHp}");
+            }
+        }
+        Assert.AreEqual(2, contacts);
+        Assert.Greater(State.PlayerPosition.Length(), 2.995f);
+        Assert.AreEqual(hp, State.PlayerHp);
+        Assert.AreEqual(ArenaExits.Result.TimingUncertain, initial);
+        Assert.True(guarded);
+    }
+
+    [TestCase(.45f, true), TestCase(1.05f, false)]
+    public void ExplosiveReleasedCentre(float delay, bool hit)
+    {
+        BlastStart();
+        _world.Dt = .05f;
+        Landing(0, delay, 1.6f);
+        float hp = State.PlayerHp;
+        Pierce(Member(4).Id);
+        for (int tick = 1; tick <= 30; tick++)
+        {
+            _world.PlayerPosition += _walker.Velocity * .05f;
+            if (tick == 8)
+                _world.MoveInput = Vector2.UnitX;
+            Step();
+            if (tick == 1)
+            {
+                Assert.AreEqual(ArenaExits.Result.TimingUncertain, Exits.Protection);
+                Assert.True(Exits.Blocks(Vector3.UnitX * 2, .2f));
+            }
+            if (tick == 25)
+            {
+                Assert.AreEqual(hit ? ArenaExits.Result.TimingUncertain : ArenaExits.Result.Accepted, Exits.Protection);
+                Assert.AreEqual(0, Read<ProjectileSystem>("Projectiles").InFlightCount);
+            }
+        }
+        Assert.AreEqual(hit ? 1 : 0, hp - State.PlayerHp);
+        Assert.AreEqual(3.275, State.PlayerPosition.X, .0001);
+    }
+
+    [Test]
+    public void ExplosiveAimRelease()
+    {
+        BlastStart();
+        var shooter = _enemies.SpawnSummon(new ContentId("enemy.pitcher"), Vector3.UnitX * 10);
+        _world.Dt = .05f;
+        Until(() => ((SpitterBehaviour)shooter.Behaviour).State == SpitterState.Aim);
+        ProjectileFired? fired = null;
+        _hub.Subscribe<ProjectileFired>(e => fired = e);
+        var hp = State.PlayerHp;
+        Pierce(Member(4).Id);
+        var death = Exits.Active[0];
+        for (int tick = 1; tick <= 30; tick++)
+        {
+            _world.PlayerPosition += _walker.Velocity * .05f;
+            if (tick == 8)
+                _world.MoveInput = -Vector2.UnitX;
+            Step();
+            if (tick == 1)
+            {
+                Assert.AreEqual(ArenaExits.Result.TimingUncertain, Exits.Protection);
+                Assert.True(Exits.Blocks(-2 * Vector3.UnitX, .1f));
+            }
+            if (tick == 16)
+            {
+                Assert.True(fired.HasValue);
+                Assert.AreEqual(ArenaExits.Result.Accepted, Exits.Protection);
+                Assert.AreEqual(death, Exits.Active[0]);
+                Assert.True(Exits.Blocks(-2 * Vector3.UnitX, .1f));
+                Assert.AreEqual(shooter.Id, fired.Value.SourceId);
+                Assert.Less(fired.Value.Target.X, 0);
+                Assert.AreEqual((10 - fired.Value.Target.X) / 7, fired.Value.FlightTime, .0001f);
+                TestContext.WriteLine($"tracked target={fired.Value.Target} flight={fired.Value.FlightTime} remaining exit={Exits.Walk.End}");
+            }
+        }
+        Assert.Greater(-State.PlayerPosition.X, 2.995);
+        Assert.AreEqual(1, Read<ProjectileSystem>("Projectiles").InFlightCount);
+        Until(() => Read<ProjectileSystem>("Projectiles").InFlightCount == 0);
+        Assert.AreEqual(hp, State.PlayerHp);
+    }
+
     [TestCase(5), TestCase(7), TestCase(8), TestCase(9), TestCase(10), TestCase(11), TestCase(15)]
     public void ExplosiveDuringReversal(int second)
     {
@@ -61,6 +301,57 @@ public sealed partial class ArenaFlowTests
         Assert.AreEqual(hp, State.PlayerHp);
     }
 
+    [TestCase(false, false), TestCase(true, false), TestCase(false, true), TestCase(true, true)]
+    public void ExplosiveVacatedLane(bool dies, bool late)
+    {
+        BlastStart();
+        _world.ClearApproach = East;
+        var id = new ContentId("enemy.frog");
+        var first = _enemies.SpawnSummon(id, Vector3.UnitX * 1.65f);
+        var second = _enemies.SpawnSummon(id, Vector3.UnitX * 2.85f);
+        var remote = _enemies.SpawnSummon(id, Vector3.UnitZ * 10);
+        Pierce(Member(4).Id);
+        var death = Exits.Active[0];
+        float hp = State.PlayerHp;
+        BlastStep(.05f);
+        Assert.AreEqual(ArenaExits.Result.NoWalk, Exits.Protection);
+        Pierce(remote.Id);
+        BlastStep(.05f);
+        Pierce(first.Id);
+        BlastStep(.05f);
+        Assert.AreEqual(ArenaExits.Result.NoWalk, Exits.Protection);
+        int release = late ? 9 : 5;
+        for (int i = 4; i < release; i++)
+            BlastStep(.05f);
+        // The current input is consumed after Protect, before the next
+        // ingestion. A late opening must use that tick as well.
+        if (late)
+            _world.MoveInput = Vector2.UnitX;
+        if (dies)
+        {
+            Pierce(second.Id);
+            BlastStep(.05f);
+        }
+        else
+            Positions(second, new Vector3(2.85f, 0, 1.1f), null, default, .05f);
+        Assert.AreEqual(ArenaExits.Result.Accepted, Exits.Reservation);
+        Assert.AreEqual(late ? ArenaExits.Result.TimingUncertain : ArenaExits.Result.Accepted, Exits.Protection);
+        Assert.AreEqual(death, Exits.Active[0]);
+        Assert.Null(_enemies.SpawnSummon(id, Vector3.UnitX * 2));
+        Assert.AreEqual(late ? .45 : .4, Exits.Walk.Depart - death.Start, .00001);
+        AuditWalk();
+        for (int i = release + 1; i <= 30; i++)
+        {
+            _world.PlayerPosition += _walker.Velocity * .05f;
+            if (i >= 8)
+                _world.MoveInput = Vector2.UnitX;
+            BlastStep(.05f);
+        }
+        Assert.Greater(State.PlayerPosition.X, 2.995f);
+        Assert.AreEqual(hp, State.PlayerHp);
+        Assert.AreEqual(death, _bursts.Single());
+    }
+
     [TestCase(.1f), TestCase(.45f)]
     public void ExplosiveOpeningAfterBodyDeath(float delay)
     {
@@ -76,7 +367,8 @@ public sealed partial class ArenaFlowTests
             BlastStep(.05f);
         Pierce(body.Id);
         BlastStep(.01f);
-        Assert.AreEqual(ArenaExits.Result.Accepted, Exits.Protection);
+        Assert.AreEqual(ArenaExits.Result.Accepted, Exits.Reservation);
+        Assert.AreEqual(delay > .4 ? ArenaExits.Result.TimingUncertain : ArenaExits.Result.Accepted, Exits.Protection);
         Assert.AreEqual(a, Exits.Active[0]);
         Assert.AreEqual(Math.Max(.4, delay + .01), Exits.Walk.Depart - a.Start, .00001);
         Assert.True(Exits.Blocks(Vector3.UnitX * 2, .4f));
@@ -405,7 +697,9 @@ public sealed partial class ArenaFlowTests
         BlastStart(speed: speed);
         Pierce(Member(4).Id);
         BlastStep(.05f);
-        Assert.AreEqual(safe ? ArenaExits.Result.Accepted : ArenaExits.Result.NoWalk, Exits.Protection);
+        Assert.AreEqual(safe ? ArenaExits.Result.Accepted : ArenaExits.Result.NoWalk, Exits.Reservation);
+        Assert.AreEqual(!safe ? ArenaExits.Result.NoWalk : speed < 3 ?
+            ArenaExits.Result.TimingUncertain : ArenaExits.Result.Accepted, Exits.Protection);
         if (safe)
         {
             AuditWalk();
@@ -488,7 +782,8 @@ public sealed partial class ArenaFlowTests
             Kill(Member(5).Id);
             Kill(Member(4).Id);
             BlastStep(.05f);
-            Assert.AreEqual(scale > .99f ? ArenaExits.Result.Accepted : ArenaExits.Result.NoWalk, Exits.Protection);
+            Assert.AreEqual(scale > .99f ? ArenaExits.Result.Accepted : ArenaExits.Result.NoWalk, Exits.Reservation);
+            Assert.AreEqual(scale > .99f ? ArenaExits.Result.TimingUncertain : ArenaExits.Result.NoWalk, Exits.Protection);
             if (scale > .99f)
             {
                 AuditWalk();
@@ -653,7 +948,9 @@ public sealed partial class ArenaFlowTests
             Pierce(target.Id);
             BlastStep(.05f);
             Assert.Greater(frog.Blackboard.StateTimer, timer);
-            Assert.AreEqual(ArenaExits.Result.NoWalk, Exits.Protection);
+            Assert.AreEqual(ArenaExits.Result.TimingUncertain, Exits.Protection);
+            Assert.True(Exits.Blocks(2 * Vector3.UnitX, .1f));
+            Assert.Null(_enemies.SpawnSummon(new ContentId("enemy.frog"), Vector3.UnitX * 2));
         }
         else
         {
@@ -1118,12 +1415,32 @@ public sealed partial class ArenaFlowTests
             cues.Bind(body.Id);
             return body;
         }
-        void Cycle(bool cancel)
+        int queries = 0, rechecks = 0;
+        var before = (Action<RunState, WorldSnapshot, bool>)flow.GetType().GetMethod("BeforeDecisions", Internal)
+            .CreateDelegate(typeof(Action<RunState, WorldSnapshot, bool>), flow);
+        Func<int> Counter(string name) => (Func<int>)typeof(ArenaExits).GetProperty(name, Internal).GetMethod
+            .CreateDelegate(typeof(Func<int>), exits);
+        var clearance = Counter("ClearanceChecks");
+        var committed = Counter("CommitmentChecks");
+        var rechecked = Counter("Rechecks");
+        int trials = 0, checks = 0, commitments = 0, changed = 0;
+        var senses = new WorldSnapshot(2);
+        senses.AddEnemy();
+        senses.AddEnemy();
+        void Cycle(bool cancel, bool obstruct = false)
         {
             begin(26);
             _combat.Health.Reset();
             for (int i = 1; i <= 16; i++)
-                Rent(i, new Vector3(i - 8, 0, 12), null);
+            {
+                bool near = obstruct && i <= 2;
+                var rental = Rent(i, near ? Vector3.UnitX * (i + .6f) : new Vector3(i - 8, 0, 12), null);
+                if (near)
+                {
+                    senses.Enemies[i - 1].Id = rental.Id;
+                    senses.Enemies[i - 1].Position = rental.Position;
+                }
+            }
             var a = Rent(39, default, one);
             var b = Rent(40, default, two);
             Pierce(a.Id);
@@ -1131,6 +1448,22 @@ public sealed partial class ArenaFlowTests
             Pierce(b.Id);
             cues.Release(b.Id);
             protect(State, _world, false, true);
+            if (obstruct)
+            {
+                for (int i = 0; i < 2; i++)
+                {
+                    if (exits.Protection == ArenaExits.Result.NoWalk)
+                        rechecks++;
+                    senses.Enemies[i].Position += Vector3.UnitZ * 2;
+                    _enemies.Ingest(senses);
+                    advance(.1 * (i + 1));
+                    before(State, _world, false);
+                }
+                trials = exits.Candidates;
+                checks = clearance();
+                commitments = committed();
+                changed = rechecked();
+            }
             if (exits.Count == 2 && exits.Protection == ArenaExits.Result.Accepted)
                 clean++;
             advance(.75);
@@ -1146,6 +1479,16 @@ public sealed partial class ArenaFlowTests
         }, 128);
         Assert.AreEqual(258, clean);
         Assert.AreEqual(258, hits);
+        _world.Dt = .05f;
+        _world.ClearApproach = (p, q, r) => { queries++; return East(p, q, r); };
+        AllocationAssert.None(() =>
+        {
+            queries = 0;
+            Cycle(true, true);
+        }, 128);
+        Assert.AreEqual(387, clean);
+        Assert.AreEqual(258, rechecks);
+        TestContext.WriteLine($"revalidation trials={trials} checks={checks} commitments={commitments} changed={changed} queries={queries}");
         Assert.Zero(exits.Count);
         Assert.AreEqual(32, shots.InFlightCount);
     }

@@ -71,10 +71,10 @@ internal sealed class ArenaFlow : IDisposable
     // Future upper clamp relative to the CURRENT float clock. Even the
     // outer lower limit round(now + dt/2) advances by at most dt. It can
     // carry an existing lead forward, never add it a second time.
-    internal double ClockLead(float now, double horizon)
+    internal static double ClockLead(double elapsed, float now, double horizon)
     {
-        double end = ElapsedSeconds + horizon;
-        return Math.Max(0, ElapsedSeconds - now + ClockMargin(end)) + end / (1 << 22);
+        double end = elapsed + horizon;
+        return Math.Max(0, elapsed - now + ClockMargin(end)) + end / (1 << 22);
     }
 
     private static double ClockMargin(double elapsed) => Math.Max(.0099, elapsed * .00099);

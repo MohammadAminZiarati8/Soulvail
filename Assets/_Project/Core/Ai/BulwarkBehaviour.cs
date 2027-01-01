@@ -48,6 +48,7 @@ public sealed class BulwarkBehaviour : IEnemyBehaviour, IFrontalGuard
     }
 
     public BulwarkState State => _machine.Current;
+    internal Vector2 BashFacing => _facing;
     internal bool AimedAtHero => !_bash.IsPet && !_bash.Decoy;
 
     private BulwarkSpec Shield => _agent.Spec.Bulwark;
@@ -160,6 +161,7 @@ public sealed class BulwarkBehaviour : IEnemyBehaviour, IFrontalGuard
         }
         else
         {
+            _agent.Exits?.PriorContact(_agent.Id);
             _player.ApplyDamageFrom(_committedDamage ?? _agent.ContactDamage.Value, _now, _agent.Position);
         }
     }

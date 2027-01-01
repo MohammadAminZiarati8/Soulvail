@@ -422,8 +422,10 @@ public sealed class ProjectileSystem
 
     // AtPlayer shots land once, at the target. Bracket float combat time by
     // ArenaFlow.NextTime's bounds, and include the snapshot step at the crossing.
-    internal bool ThreatensWalk(in ArenaWalk walk, float now, double waveSeconds, double clockLead)
+    internal bool ThreatensWalk(in ArenaWalk walk, float now, double waveSeconds, double clockLead,
+        out int departing)
     {
+        departing = NoProjectile;
         for (int i = 0; i < _count; i++)
         {
             ref readonly var flight = ref _shots[i];
@@ -438,9 +440,15 @@ public sealed class ProjectileSystem
             offset.Y = 0;
             if (walk.FixedThrough(last) && offset.LengthSquared() <= shot.Radius * shot.Radius)
                 continue;
-            if (walk.Intersects(shot.Target, shot.Radius + Director.ArenaSpawns.PlayerRadius,
+            if (!walk.Intersects(shot.Target, shot.Radius + Director.ArenaSpawns.PlayerRadius,
                 waveSeconds + ArenaExits.EarliestPose(delay, clockLead), last))
+                continue;
+            // Keep at most one unresolved landing behind an outgoing
+            // walk. It still pays normally and cannot admit a trial.
+            if (departing != NoProjectile || !walk.StraightFromRest ||
+                offset.LengthSquared() > shot.Radius * shot.Radius || Vector3.Dot(offset, walk.Heading) > 0)
                 return true;
+            departing = flight.Id;
         }
         return false;
     }
@@ -726,6 +734,9 @@ public sealed class ProjectileSystem
         bool hit = shot.Side == ShotSide.AtEnemies
             ? LandOnEnemies(flight, now, playerPosition, player, enemies, out damagedId)
             : LandOnQuarry(shot, now, playerPosition, player, flight.Target, enemies.PerceivedPets);
+
+        if (shot.Side == ShotSide.AtPlayer && !flight.Target.IsPet)
+            enemies.Arena?.Exits.ShotLanded(flight.Id, hit);
 
         // **One orb is one Kindling stack however many it caught, and a miss is nothing** (M6-07a
         // rule 5). `hit` is already "reached a living agent", which is the question CH §3.3 asks, and

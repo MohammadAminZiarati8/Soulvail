@@ -220,6 +220,83 @@ public sealed partial class ArenaFlowTests
         AuditWalk();
     }
 
+    [TestCase("frog", 1.18f, .14f, 0f)]
+    [TestCase("scorpion", 1.4f, 0f, .65f)]
+    [TestCase("mossguard", 1.45f, -3f, 0f)]
+    public void ExitOutsideCommittedShape(string name, float distance, float x, float z)
+    {
+        Floor();
+        var actor = _enemies.SpawnSummon(new ContentId("enemy." + name), -distance * Vector3.UnitX);
+        int warnings = 0;
+        _hub.Subscribe<EnemyTelegraph>(_ => warnings++);
+        _world.Dt = .05f;
+        Until(() => warnings == 1);
+        _world.PlayerPosition = new Vector3(x, 0, z);
+        Step();
+        if (name == "scorpion")
+            for (int i = 0; i < 5; i++)
+                Step();
+        var start = State.PlayerPosition;
+        bool rear = x < 0;
+        _world.ClearApproach = (p, q, _) => p.Z == q.Z && (rear ? p.X <= q.X : p.X >= q.X);
+        var hp = State.PlayerHp;
+        Assert.AreEqual(Accepted, Ask(start));
+        AuditWalk();
+        for (int i = 1; i <= 30; i++)
+        {
+            _world.PlayerPosition += _walker.Velocity * .05f;
+            if (i == 8)
+                _world.MoveInput = (rear ? -1 : 1) * Vector2.UnitX;
+            Step();
+        }
+        Assert.AreEqual(hp, State.PlayerHp);
+        Assert.Greater(Vector3.Distance(State.PlayerPosition, start), 2.995f);
+        Assert.AreEqual(1, warnings);
+    }
+
+    [TestCase(1), TestCase(-1)]
+    public void ExitPartialAngularGap(int order)
+    {
+        Floor();
+        Vector3 Ray(float degrees)
+        {
+            float angle = degrees * MathF.PI / 180;
+            return new Vector3(MathF.Cos(angle), 0, MathF.Sin(angle));
+        }
+        for (int i = 0; i < 8; i++)
+            _enemies.SpawnSummon(new ContentId("enemy.frog"), Ray(order * i * 45 - 11.25f) * 2.6f);
+        for (int i = 1; i <= 5; i++)
+            _enemies.SpawnSummon(new ContentId("enemy.frog"), Ray(i * 45 + 11.25f) * 3.45f);
+        Assert.AreEqual(13, _enemies.LivingCount());
+        Vector3 second = Ray(-57) * 1.15f;
+        Assert.Less(Vector3.Distance(3.21f * Ray(11.25f), second), 2.995f);
+        Vector3 witness = Ray(12.4f);
+        Assert.Greater(Vector3.Distance(3.21f * witness, second), 2.995f);
+        foreach (var actor in _enemies.Registry.Alive)
+            Assert.Greater(Vector3.Distance(actor.Position, witness * Math.Clamp(Vector3.Dot(actor.Position, witness), 0, 3.21f)), .935f);
+        Assert.AreEqual(Accepted, Ask());
+        Assert.AreEqual(Accepted, Ask(second, 2));
+        AuditWalk();
+        TestContext.WriteLine($"clipped gap end={Exits.Walk.End} trials={Exits.Candidates}");
+    }
+
+    [Test]
+    public void ExitReverseBeforeDeadline()
+    {
+        Floor();
+        _world.ClearApproach = Horizontal;
+        Assert.AreEqual(Accepted, Ask(-1.5f * Vector3.UnitX));
+        // Independent capped motor control. Coast east past x=2.25 then
+        // release, brake and return. Both inequalities have slack.
+        Assert.AreEqual(Accepted, Ask(3.55f * Vector3.UnitX, 2, 2));
+        var w = Exits.Walk;
+        Assert.Less(w.Pivot, Exits.Active[0].Impact);
+        AuditWalk();
+        Assert.Greater(w.At(Exits.Active[0].Impact).X, 1.495);
+        Assert.Less(w.End.X, .555);
+        Assert.True(Exits.Blocks(w.Turn, .1f));
+    }
+
     [TestCase(1), TestCase(32)]
     public void ExitLateLandingBehindTheWalk(int count)
     {

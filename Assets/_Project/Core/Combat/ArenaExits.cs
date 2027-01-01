@@ -40,10 +40,11 @@ public sealed class ArenaExits
     private readonly IDomainEvents _events;
     private int _dueCount;
     private bool _changed;
-    private float _pendingStep;
-    private Passage _passage;
+    private float _pendingStep, _clock;
+    private double _elapsed;
+    private Passages _passage;
     private ArenaWalk _fallback;
-    private Passage _fallbackPassage;
+    private Passages _fallbackPassage;
     private Result _fallbackResult;
 
     // A prior dash or leap may cross the origin after the player has left. Only use
@@ -53,10 +54,12 @@ public sealed class ArenaExits
         internal readonly int Owner;
         internal readonly Vector3 Start, End;
         internal readonly float Radius;
+        internal readonly bool Departing;
 
-        internal Passage(EnemyAgent actor, float radius, Vector2 axis, float length)
+        internal Passage(EnemyAgent actor, float radius, Vector2 axis, float length, bool departing = false)
         {
             Owner = actor.Id;
+            Departing = departing;
             Radius = radius;
             Start = new Vector3(actor.Position.X, 0, actor.Position.Z);
             End = Start + new Vector3(axis.X, 0, axis.Y) * length;
@@ -65,8 +68,31 @@ public sealed class ArenaExits
         internal bool Blocks(Vector3 point, float radius) =>
             Owner != 0 && ArenaStrike.Intersects(Start, End, point, Radius + radius);
     }
+    private struct Passages
+    {
+        internal Passage First, Second;
+        internal bool Owns(int id) => First.Owner == id || Second.Owner == id;
+        internal bool Blocks(Vector3 point, float radius) => First.Blocks(point, radius) || Second.Blocks(point, radius);
+
+        internal void Expire(RunState state)
+        {
+            if (!InTransit(state, First.Owner))
+                First = default;
+            if (!InTransit(state, Second.Owner))
+                Second = default;
+        }
+
+        private static bool InTransit(RunState state, int id) => id != 0 &&
+            state.Enemies.Registry.TryGet(id, out var actor) && actor.IsAlive &&
+            actor.Behaviour is LungerBehaviour { State: LungerState.Windup or LungerState.Dash } or
+                ChaserBehaviour { State: ChaserState.Crouch or ChaserState.Air };
+    }
+
     private ArenaWalk? _contact;
-    public Result Protection { get; private set; } = Result.Inactive;
+    // Reservation describes the geometric search. Protection also accounts
+    // for the pending controller flush and is the safety result.
+    public Result Reservation { get; private set; } = Result.Inactive;
+    public Result Protection => _phaseRisk && Reservation == Result.Accepted ? Result.TimingUncertain : Reservation;
     private const int Headings = 16;
     private const int Straight = 2 * Headings;
     private const int TurnHeadings = Headings / 2;
@@ -75,7 +101,15 @@ public sealed class ArenaExits
     internal const double StepAllowance = .05f;
     private bool _checkingLanes;
     private bool _retryOpening;
+    private bool _edge;
     private double _searchedAt;
+    private readonly Obstruction[] _blocked = new Obstruction[ArenaRules.BodyLimit];
+    private int _watched, _checksLeft;
+    private bool _recording;
+    private record struct Obstruction(int Id, ArenaWalk Route, bool Body, bool Shoved);
+    internal int Rechecks { get; private set; }
+    internal int ClearanceChecks { get; private set; }
+    internal int CommitmentChecks { get; private set; }
 
     // No minimum frame duration. An addition rounded up by half an ulp
     // can advance twice as far as the addend. Include rounding of 1.5f*dt.
@@ -109,10 +143,12 @@ public sealed class ArenaExits
         _dueCount = 0;
         _changed = false;
         _checkingLanes = false;
-        _retryOpening = false;
+        _edge = _retryOpening = false;
+        _watched = _checksLeft = Rechecks = _priorOwner = _otherOwner = _shot = 0;
+        _priorContact = _phaseRisk = false;
         _fallback = default;
         _fallbackPassage = default;
-        Protection = Result.Inactive;
+        Reservation = Result.Inactive;
         Array.Clear(_slots, 0, Count);
         Count = Candidates = 0;
         _passage = default;
@@ -140,7 +176,9 @@ public sealed class ArenaExits
             else
             {
                 Walk = default;
-                Protection = Result.Inactive;
+                _priorOwner = _otherOwner = _shot = _watched = 0;
+                _checkingLanes = _phaseRisk = _priorContact = false;
+                Reservation = Result.Inactive;
             }
             _slots[Count] = default;
             if (due.Factor > 0)
@@ -169,6 +207,8 @@ public sealed class ArenaExits
         Insert(warning);
         _changed = true;
         _retryOpening = true;
+        _watched = Rechecks = 0;
+        _checksLeft = 2 * ArenaRules.BodyLimit;
         _events.Publish(new Cue(warning, 0, false));
     }
 
@@ -187,19 +227,32 @@ public sealed class ArenaExits
     internal void Protect(RunState state, WorldSnapshot world, ArenaSpawns spawns,
         ArenaBalance.EffectValues settings, bool groundAttack, float pendingStep = 0, bool lostBody = false)
     {
-        if (_passage.Owner != 0 && (!Protected ||
-            !state.Enemies.Registry.TryGet(_passage.Owner, out var owner) || !owner.IsAlive ||
-            owner.Behaviour is not (LungerBehaviour { State: LungerState.Windup or LungerState.Dash } or
-                ChaserBehaviour { State: ChaserState.Crouch or ChaserState.Air })))
+        _clock = state.Time;
+        _elapsed = state.Arena.ElapsedSeconds;
+        if (Protected)
+            _passage.Expire(state);
+        else
             _passage = default;
-        // One new opportunity on a changed physical fact, never a polling
-        // search. Use the original clocks, even when control returns late.
-        if (!_changed && _retryOpening && Count > 0 && (Protection == Result.ForcedMotion
-            ? !Forced(state) : !_checkingLanes && _now > _searchedAt &&
-                (lostBody || pendingStep == 0 && StrikeFinished(state))))
+        // A later death may leave A's provisional passage in place.
+        // Recheck the relevant rental, never an unrelated strike or corpse.
+        if (!_changed && Count > 0 && !_checkingLanes && !groundAttack &&
+            (_now > _searchedAt || pendingStep == 0 && _priorOwner != 0))
         {
-            _changed = true;
-            _retryOpening = false;
+            if (_phaseRisk && Reservation == Result.Accepted && Protected &&
+                ConfirmPhase(state.PlayerPosition, _slots[0]) && ConfirmPhase(state.PlayerPosition, _slots[Count - 1]))
+            {
+                _phaseRisk = false;
+            }
+            if (_retryOpening && (_edge && !Protected && Inside(state.PlayerPosition) ||
+                Protection == Result.ForcedMotion && !Forced(state) ||
+                _priorOwner != 0 && !_priorContact && Finished(state, _priorOwner) && Finished(state, _otherOwner)))
+            {
+                _changed = true;
+                _retryOpening = false;
+                _priorOwner = _otherOwner = 0;
+            }
+            else if (_watched > 0 && (pendingStep > 0 || lostBody || _pendingAttack))
+                Recheck(state, world, spawns, settings, pendingStep);
         }
         if (!_changed)
             return;
@@ -211,34 +264,173 @@ public sealed class ArenaExits
         // In the poison pass the actors' timers still owe this tick.
         // Controlled trials and post-drain checks start after it.
         _pendingStep = pendingStep;
+        _watched = 0;
+        _pendingAttack = false;
+        _recording = true;
         _searchedAt = _now;
-        Protection = groundAttack ? Result.GroundAttack :
+        _edge = false;
+        _phaseRisk = false;
+        Reservation = groundAttack ? Result.GroundAttack :
             Search(state, world, spawns, settings, a, b, Math.Max(a.Start, b.Start));
         _pendingStep = 0;
-        // Keep a provisional route open when just one prior attack is
-        // unresolved. Never replace a live walk or pass controlled admission.
-        if (Protection == Result.NoWalk && !Protected && _fallback.Until > _now)
+        _recording = false;
+        if (Protection != Result.NoWalk)
+            _watched = 0;
+        else
+            ProtectFallback();
+        if (Protection == Result.Accepted)
+        {
+            _priorOwner = _otherOwner = _shot = 0;
+            CheckPhase();
+        }
+        _retryOpening &= _edge || _priorOwner != 0 || Protection is Result.ForcedMotion or Result.NoWalk or Result.LandingUncertain;
+    }
+
+    private void ProtectFallback()
+    {
+        // Keep a provisional route open while prior attacks resolve.
+        // Never replace a live walk or pass controlled admission.
+        if (!Protected && _fallback.Until > _now)
         {
             Walk = _fallback;
             _passage = _fallbackPassage;
-            Protection = _fallbackResult;
-            _checkingLanes = Protection == Result.TimingUncertain;
+            Reservation = _fallbackResult;
+            _priorOwner = Protection == Result.LandingUncertain ? _passage.First.Owner : _fallbackTell;
+            _otherOwner = Protection == Result.LandingUncertain ? _passage.Second.Owner : _fallbackOther;
+            _priorContact = false;
+            _shot = _fallbackShot;
+            _checkingLanes = Protection == Result.TimingUncertain && _priorOwner == 0 && _shot == 0;
+            _watched = 0;
         }
-        _retryOpening &= Protection is Result.ForcedMotion or Result.NoWalk or Result.LandingUncertain;
     }
 
     private static bool Forced(RunState state) => state.Motor.Forced ||
         state.Combat.Charge.IsActive || state.Pets?.Ride?.Dashing == true;
 
-    // These are the single post-contact states, observed after decisions.
-    // Reconsider the remaining time without credit for any damage or immunity.
-    private static bool StrikeFinished(RunState state)
+    private int _priorOwner, _otherOwner, _candidateTell, _fallbackTell;
+    private int _candidateOther, _fallbackOther;
+    private float _retreat, _fallbackRetreat;
+    private int _shot, _candidateShot, _fallbackShot;
+    private bool _pendingAttack, _priorContact, _phaseRisk;
+
+    // Record actual contact before defenses. Spending an unresolved
+    // strike cannot retrospectively certify a miss.
+    internal void PriorContact(int id)
     {
-        foreach (var actor in state.Enemies.Registry.Alive)
-            if (actor.IsAlive && actor.Behaviour is ChaserBehaviour { State: ChaserState.Strike or ChaserState.Land } or
-                BulwarkBehaviour { State: BulwarkState.Bash })
-                return true;
-        return false;
+        if (id == _priorOwner || id == _otherOwner)
+            _priorContact = true;
+    }
+
+    internal void ShotLanded(int id, bool contact)
+    {
+        if (id != _shot)
+            return;
+        _shot = 0;
+        if (contact || !Protected)
+            return;
+        if (Protection == Result.TimingUncertain)
+        {
+            Reservation = Result.Accepted;
+            CheckPhase();
+        }
+        else if (Protection == Result.NoWalk && _retryOpening)
+        {
+            _changed = true;
+            _retryOpening = false;
+        }
+    }
+
+    // From rest the integral is a lower bound for powered steps, but
+    // impact reads the preceding flush. Protect a marginal walk without
+    // certifying the missing part of the last frame.
+    private void CheckPhase()
+    {
+        _phaseRisk = !PhaseClear(Walk, _slots[0], _now) || !PhaseClear(Walk, _slots[Count - 1], _now);
+    }
+
+    private bool ConfirmPhase(Vector3 pose, in Warning w) =>
+        PhaseClear(Walk, w, _now) && (w.Impact - _now > StepAllowance ||
+            Distance(pose, w.Centre) > w.Radius + ArenaSpawns.PlayerRadius);
+
+    private static bool PhaseClear(in ArenaWalk walk, in Warning w, double now)
+    {
+        double from = Math.Max(now, w.Impact - StepAllowance);
+        return !walk.Intersects(w.Centre, w.Radius + ArenaSpawns.PlayerRadius, from, w.Impact);
+    }
+
+    private static bool Finished(RunState state, int id) =>
+        id == 0 || !state.Enemies.Registry.TryGet(id, out var actor) || !actor.IsAlive || !Committing(actor);
+
+    private static bool Committing(EnemyAgent actor) => actor.Behaviour is
+        ChaserBehaviour { State: ChaserState.Windup or ChaserState.Crouch or ChaserState.Air } or
+        BulwarkBehaviour { State: BulwarkState.Windup } or SpitterBehaviour { State: SpitterState.Aim } or
+        LungerBehaviour { State: LungerState.Windup or LungerState.Dash };
+
+    // Save the first obstruction of each otherwise blast-clear candidate.
+    // A changed blocker can transfer the same watch to a second occupant.
+    // Ids are unique across rentals. No actor, delegate or view is retained.
+    private void Recheck(RunState state, WorldSnapshot world, ArenaSpawns spawns,
+        ArenaBalance.EffectValues settings, float pendingStep)
+    {
+        var motor = state.Motor;
+        if (Forced(state) || motor.IsHeld || state.Combat.IsHeld || world.ClearApproach == null ||
+            world.PlayerPosition != state.PlayerPosition || _priorOwner != 0)
+            return;
+        for (int i = 0; i < _watched && _checksLeft > 0; i++)
+        {
+            var watch = _blocked[i];
+            var prior = watch.Route;
+            if (state.Enemies.Registry.TryGet(watch.Id, out var actor) && actor.IsAlive &&
+                (watch.Body ? prior.Blocks(actor.Position, actor.Spec.BodyRadius * 1.1f + actor.RemainingShove)
+                    : Committing(actor) && (!watch.Shoved || actor.RemainingShove > 0)))
+                continue;
+            _blocked[i] = _blocked[--_watched];
+            _checksLeft--;
+            Rechecks++;
+            Vector3 start = state.PlayerPosition;
+            start.Y = 0;
+            if (motor.WalkVelocity != default || start != prior.Start || prior.Pivot < prior.Until ||
+                prior.Reversing || prior.Until != _slots[Count - 1].Impact)
+            {
+                if (_retryOpening)
+                {
+                    _changed = true;
+                    _retryOpening = false;
+                    return;
+                }
+                i--;
+                continue;
+            }
+            double depart = Math.Max(prior.Depart, _now);
+            float speed = Math.Min(settings.BlastWalkMetresPerSecond, Math.Min(motor.Speed.Value, motor.Speed.WithoutBonuses()));
+            if (prior.Speed > speed || !Inside(start) || !world.ClearApproach(start, start, ArenaSpawns.PlayerRadius))
+            {
+                i--;
+                continue;
+            }
+            var walk = new ArenaWalk(start, prior.Heading, default, prior.Speed, depart, prior.Until,
+                prior.Until, motor, false, prior.Response);
+            _pendingStep = pendingStep;
+            _recording = true;
+            _fallback = default;
+            bool accepted = TryWalk(walk, _slots[0], _slots[Count - 1], state, world, spawns);
+            _recording = false;
+            _pendingStep = 0;
+            if (accepted)
+            {
+                Reservation = Result.Accepted;
+                CheckPhase();
+                _watched = 0;
+                _retryOpening = false;
+                return;
+            }
+            if (_fallback.Until > _now && !Protected)
+            {
+                ProtectFallback();
+                return;
+            }
+            i--;
+        }
     }
 
     // After clock advance but BEFORE LaneSystem.Tick. Once the remaining
@@ -256,7 +448,10 @@ public sealed class ArenaExits
             return;
         }
         if (Protection == Result.TimingUncertain)
-            Protection = Result.Accepted;
+        {
+            Reservation = Result.Accepted;
+            CheckPhase();
+        }
         else if (Protection == Result.NoWalk && _retryOpening)
         {
             // A provisional A stayed in force when B arrived. Retry their
@@ -320,6 +515,8 @@ public sealed class ArenaExits
             return Result.Duplicate;
         if (Count == _slots.Length)
             return Result.Full;
+        _clock = state.Time;
+        _elapsed = state.Arena.ElapsedSeconds;
         var a = new Warning(state.ArenaWave, ordinal, centre, effect.RadiusMetres, _now, _now + effect.WarningSeconds);
         var b = Count == 0 ? a : _slots[0];
         var result = Earlier(b, a) ? Search(state, world, spawns, settings, b, a, _now)
@@ -328,7 +525,7 @@ public sealed class ArenaExits
         {
             _used |= bit;
             Insert(a);
-            Protection = result;
+            Reservation = result;
         }
         return result;
     }
@@ -337,11 +534,15 @@ public sealed class ArenaExits
         ArenaBalance.EffectValues settings, in Warning a, in Warning b, double latest)
     {
         _fallback = default;
-        Candidates = 0;
+        Candidates = ClearanceChecks = CommitmentChecks = 0;
         var motor = state.Motor;
         Vector3 start = state.PlayerPosition;
-        if (!Finite(start) || !Inside(start) || world.ClearApproach == null || world.PlayerPosition != start ||
+        if (!Finite(start) || world.ClearApproach == null || world.PlayerPosition != start ||
             !double.IsFinite(_now) || !float.IsFinite(motor.Speed.Value) || !Finite(motor.Velocity))
+            return Result.Invalid;
+        bool outside = !Inside(start);
+        const float skin = ArenaSpawns.PlayerRadius / 11;
+        if (outside && (!_recording || Protected || !Inside(start, -skin)))
             return Result.Invalid;
         if (Forced(state))
             return Result.ForcedMotion;
@@ -353,9 +554,20 @@ public sealed class ArenaExits
         double react = Math.Max(_now, latest + settings.BlastReactionSeconds);
         if (motor.IsHeld)
             react = Math.Max(react, _now + motor.HoldRemaining + StepAllowance);
-        if (!float.IsFinite(speed) || !float.IsFinite(current) || moving && speed == 0 ||
-            !world.ClearApproach(start, start, ArenaSpawns.PlayerRadius))
+        if (!float.IsFinite(speed) || !float.IsFinite(current) || moving && speed == 0)
             return Result.NoWalk;
+        // A sliding controller can protrude past the terrain probe by
+        // part of its skin. Guard the inward return from the boundary
+        // with that entire error charged to clearance. This projected
+        // walk can never certify a pose or replace an earlier reservation.
+        if (outside)
+        {
+            _edge = true;
+            var bound = new Vector3(18 - ArenaSpawns.PlayerRadius);
+            start = Vector3.Clamp(start, -bound, bound);
+        }
+        if (!world.ClearApproach(start, start, ArenaSpawns.PlayerRadius))
+            return outside ? Result.Invalid : Result.NoWalk;
 
         // Only unchanged input can spend a departure already reserved for A.
         bool continuation = !moving && Walk.Depart >= _now && Walk.Start == start &&
@@ -386,6 +598,17 @@ public sealed class ArenaExits
         }
         float extra = current > pace ? (float)((current - pace) * (react - _now +
             current / speed * Math.Max(motor.AccelerationSeconds, motor.BrakingSeconds))) : 0;
+        if (outside)
+        {
+            var inward = start - state.PlayerPosition;
+            inward.Y = 0;
+            var edgeWalk = new ArenaWalk(start, moving ? -heading : Vector3.Normalize(inward), default,
+                speed, moving ? _now : react, b.Impact, b.Impact, motor, moving, react,
+                heading * pace, moving, extra + MathF.Sqrt(2) * skin);
+            if (speed > 0 && react < b.Impact && TryWalk(edgeWalk, a, b, state, world, spawns))
+                return Result.TimingUncertain;
+            return Result.Invalid;
+        }
         var coast = new ArenaWalk(start, heading, default, pace, _now, b.Impact, b.Impact, motor, moving, react, margin: extra);
         if (TryWalk(coast, a, b, state, world, spawns))
             return Result.Accepted;
@@ -444,8 +667,40 @@ public sealed class ArenaExits
         // The fixed headings can straddle the only gap in a crowd.
         if (ThroughGap(start, speed, react, state, world, spawns, a, b, heading * pace, extra))
             return Result.Accepted;
+        if (a.Impact < b.Impact && TryEarlierReturn(start, moving ? pace : speed, react, state, world, spawns,
+            a, b, heading, extra))
+            return Result.Accepted;
         // A bounded miss is inconclusive. The last successful walk stays live.
         return Result.NoWalk;
+    }
+
+    // On the line through the centres, clear A on the far side and B
+    // on the near side. On the returning cruise leg, moving the pivot
+    // by dt moves BOTH contact poses forward by 2 * speed * dt.
+    private bool TryEarlierReturn(Vector3 start, float speed, double react, RunState state,
+        WorldSnapshot world, ArenaSpawns spawns, in Warning a, in Warning b, Vector3 heading, float margin)
+    {
+        Vector3 axis = b.Centre - a.Centre;
+        axis.Y = 0;
+        if (!(axis.LengthSquared() > 0) || speed <= 0)
+            return false;
+        axis = Vector3.Normalize(axis);
+        bool moving = heading != default;
+        if (moving && heading != axis)
+            return false;
+        var motor = state.Motor;
+        double depart = moving ? _now : react;
+        double ramp = motor.AccelerationSeconds, brake = motor.BrakingSeconds;
+        double offset = depart + (brake - (moving ? ramp : 0)) * .5;
+        double low = Vector3.Dot(a.Centre - start, axis) + a.Radius + ArenaSpawns.PlayerRadius + margin;
+        double high = Vector3.Dot(b.Centre - start, axis) - b.Radius - ArenaSpawns.PlayerRadius - margin;
+        double min = Math.Max(react + brake + (moving ? 0 : ramp), (a.Impact + offset + low / speed) * .5);
+        double max = Math.Min(a.Impact - ramp, (b.Impact + offset + high / speed) * .5);
+        if (!(max > min) || low <= 0 || high >= speed * (b.Impact - depart))
+            return false;
+        var walk = new ArenaWalk(start, axis, -axis, speed, depart, (min + max) * .5, b.Impact,
+            motor, moving, react, margin: margin);
+        return TryWalk(walk, a, b, state, world, spawns);
     }
 
     // One full-speed ray in each angular interval between body silhouettes.
@@ -483,12 +738,19 @@ public sealed class ArenaExits
             InsertAngle(edges, count++, angle - half);
             InsertAngle(edges, count++, angle + half);
         }
+        var ray = new ArenaWalk(start, Vector3.UnitX, default, speed, launch, b.Impact, b.Impact,
+            state.Motor, moving, depart, incoming, margin: margin);
+        var firstCut = new AngularCut(origin, ray.At(a.Impact).X - origin.X, a, margin);
+        var lastCut = new AngularCut(origin, ray.End.X - origin.X, b, margin);
         for (int i = 0; i < count; i++)
         {
             float end = i + 1 == count ? edges[0] + 2 * MathF.PI : edges[i + 1];
             if (end <= edges[i])
                 continue;
-            float mid = (edges[i] + end) * .5f;
+            float low = edges[i];
+            firstCut.Clip(ref low, ref end);
+            lastCut.Clip(ref low, ref end);
+            float mid = (low + end) * .5f;
             var direction = new Vector3(MathF.Cos(mid), 0, MathF.Sin(mid));
             var walk = new ArenaWalk(start, direction, default, speed, launch, b.Impact, b.Impact,
                 state.Motor, moving, depart, incoming, margin: margin);
@@ -496,6 +758,40 @@ public sealed class ArenaExits
                 return true;
         }
         return false;
+    }
+
+    // At a fixed deadline the end of a full-speed ray sweeps a circle
+    // around the bend. Clip a blocked midpoint to the larger surviving
+    // angular interval. The final candidate still passes both exact tests.
+    private readonly struct AngularCut
+    {
+        private readonly float _angle, _half;
+
+        internal AngularCut(Vector3 origin, float travel, in Warning warning, float margin)
+        {
+            _angle = _half = 0;
+            double distance = Distance(origin, warning.Centre);
+            double radius = warning.Radius + ArenaSpawns.PlayerRadius + margin;
+            if (travel <= 0 || Math.Abs(distance - travel) >= radius || distance + travel <= radius)
+                return;
+            _angle = MathF.Atan2(warning.Centre.Z - origin.Z, warning.Centre.X - origin.X);
+            _half = (float)Math.Acos(Math.Clamp((distance * distance + travel * travel - radius * radius) /
+                (2 * distance * travel), -1, 1));
+        }
+
+        internal void Clip(ref float lo, ref float hi)
+        {
+            if (_half == 0)
+                return;
+            float mid = (lo + hi) * .5f;
+            float centre = mid + MathF.IEEERemainder(_angle - mid, 2 * MathF.PI);
+            if (Math.Abs(centre - mid) > _half)
+                return;
+            if (centre >= mid && centre - _half > lo)
+                hi = centre - _half;
+            else if (centre + _half < hi)
+                lo = centre + _half;
+        }
     }
 
     private static void InsertAngle(Span<float> edges, int index, float angle)
@@ -514,11 +810,22 @@ public sealed class ArenaExits
         WorldSnapshot world, ArenaSpawns spawns)
     {
         Candidates++;
-        if (!walk.Fits || !Cleared(walk, a) || !Cleared(walk, b) ||
-            !Clear(walk, state, world, spawns, out var passage, out var uncertain))
+        if (!walk.Fits || !Cleared(walk, a) || !Cleared(walk, b))
+            return false;
+        ClearanceChecks++;
+        _candidateTell = _candidateOther = 0;
+        _retreat = float.PositiveInfinity;
+        if (!Clear(walk, state, world, spawns, out var passage, out var uncertain))
             return false;
         if (uncertain != Result.Accepted)
         {
+            if (_fallback.Until > _now && (_candidateTell == 0 || _fallbackTell == 0 ||
+                _retreat <= _fallbackRetreat))
+                return false;
+            _fallbackRetreat = _retreat;
+            _fallbackTell = _candidateTell;
+            _fallbackOther = _candidateOther;
+            _fallbackShot = _candidateShot;
             _fallback = walk;
             _fallbackPassage = passage;
             _fallbackResult = uncertain;
@@ -552,24 +859,30 @@ public sealed class ArenaExits
         Clear(walk, state, world, spawns, out _, out var uncertain) && uncertain == Result.Accepted;
 
     private bool Clear(in ArenaWalk walk, RunState state, WorldSnapshot world, ArenaSpawns spawns,
-        out Passage passage, out Result uncertain)
+        out Passages passage, out Result uncertain)
     {
         passage = default;
         uncertain = Result.Accepted;
         float radius = ArenaSpawns.PlayerRadius + walk.Margin;
-        double lead = state.Arena.ClockLead(state.Time, walk.Until - _now);
-        // A faster axial approach cannot travel past the same flat wall.
+        double lead = ArenaFlow.ClockLead(state.Arena.ElapsedSeconds, state.Time, walk.Until - _now);
+        // A faster approach cannot travel past the same flat wall.
         // Test the actual radius at that bend. Keep the extra clearance
         // on timed occupancy, the return leg and both blast checks.
-        float approachMargin = walk.AtWall ? 0 : walk.Margin;
+        float approachMargin = walk.AtWall || _recording && _edge && walk.Bend == walk.Start ? 0 : walk.Margin;
         if (!Inside(walk.End, walk.Margin) || !Inside(walk.Turn, walk.Margin) ||
             !Inside(walk.Bend, approachMargin) || spawns.Blocks(walk) ||
-            state.Projectiles.ThreatensWalk(walk, state.Time, _now, lead))
+            state.Projectiles.ThreatensWalk(walk, state.Time, _now, lead, out _candidateShot))
             return false;
+        if (_candidateShot != 0)
+        {
+            if (!_recording || Protected || _fallback.Until > _now)
+                return false;
+            uncertain = Result.TimingUncertain;
+        }
         var lanes = state.Arena.Lanes;
         if (lanes.ActiveCount > 0 && lanes.ThreatensWalk(walk, state.Time, _now, lead))
         {
-            if (_fallback.Until > _now && _fallbackResult == Result.TimingUncertain ||
+            if (uncertain != Result.Accepted || _fallback.Until > _now && _fallbackResult == Result.TimingUncertain ||
                 Protected || lanes.ThreatensWalk(walk, state.Time, _now, 0))
                 return false;
             uncertain = Result.TimingUncertain;
@@ -578,19 +891,32 @@ public sealed class ArenaExits
         {
             if (!actor.IsAlive)
                 continue;
+            CommitmentChecks++;
             if (!Finite(actor.Position) || !Finite(actor.Velocity) ||
                 !(actor.RemainingShove >= 0) ||
-                actor.PendingBoltLanding is Vector3 bolt && walk.Blocks(bolt, actor.Spec.Shine.BoltRadius) ||
-                Committed(walk, actor, ref passage, ref uncertain))
+                actor.PendingBoltLanding is Vector3 bolt && walk.Blocks(bolt, actor.Spec.Shine.BoltRadius))
                 return false;
+            bool body = walk.Blocks(actor.Position, actor.Spec.BodyRadius * 1.1f + actor.RemainingShove);
+            if (!body && !Committed(walk, actor, ref passage, ref uncertain))
+                continue;
+            if (!body && actor.Behaviour is ChaserBehaviour { State: ChaserState.Windup } or
+                BulwarkBehaviour { State: BulwarkState.Windup } or SpitterBehaviour { State: SpitterState.Aim } &&
+                ProvisionalTell(walk, actor, ref uncertain))
+                continue;
+            if (_recording && _watched < _blocked.Length)
+            {
+                _blocked[_watched++] = new Obstruction(actor.Id, walk, body, actor.RemainingShove > 0);
+                _pendingAttack |= !body;
+            }
+            return false;
         }
-        if (passage.Owner != 0)
+        if (passage.First.Owner != 0)
         {
-            if (!Inside(passage.End) || spawns.BlocksPassage(passage.Start, passage.End, passage.Radius))
+            if (!ClearFlight(passage.First, world, spawns) || !ClearFlight(passage.Second, world, spawns))
                 return false;
             foreach (var actor in state.Enemies.Registry.Alive)
             {
-                if (!actor.IsAlive || actor.Id == passage.Owner)
+                if (!actor.IsAlive || passage.Owns(actor.Id))
                     continue;
                 float travel = actor.Behaviour switch
                 {
@@ -600,16 +926,25 @@ public sealed class ArenaExits
                     LungerBehaviour { State: LungerState.Windup } => actor.Spec.Lunge.Length,
                     _ => 0
                 };
+                // Only the outgoing projection bound survives a shorter
+                // or deflected leap. Keep it provisional and let the
+                // existing occupant obstruct the approach normally.
+                if (passage.First.Departing && passage.Second.Owner == 0 && travel == 0 && actor.RemainingShove == 0)
+                    continue;
                 if (passage.Blocks(actor.Position, actor.Spec.BodyRadius * 1.1f + actor.RemainingShove + travel))
                     return false;
             }
-            if (!world.ClearApproach(passage.End, passage.Start, passage.Radius))
-                return false;
         }
-        return (walk.Bend == walk.Start || world.ClearApproach(walk.Bend, walk.Start, ArenaSpawns.PlayerRadius + approachMargin)) &&
+        Vector3 contact = walk.Slides ? walk.Contact : walk.Start;
+        return (!walk.Slides || world.ClearApproach(contact, walk.Start, ArenaSpawns.PlayerRadius)) &&
+            (walk.Bend == contact || world.ClearApproach(walk.Bend, contact, ArenaSpawns.PlayerRadius + approachMargin)) &&
             (walk.Turn == walk.Bend || world.ClearApproach(walk.Turn, walk.Bend, radius)) &&
             (walk.End == walk.Turn || world.ClearApproach(walk.End, walk.Turn, radius));
     }
+
+    private static bool ClearFlight(in Passage path, WorldSnapshot world, ArenaSpawns spawns) =>
+        path.Owner == 0 || Inside(path.End) && !spawns.BlocksPassage(path.Start, path.End, path.Radius) &&
+            world.ClearApproach(path.End, path.Start, path.Radius);
 
     // A failed extension changes Protection (the joint result), never this live reservation.
     internal bool Protected => Count > 0 && Walk.Until > _now;
@@ -648,24 +983,27 @@ public sealed class ArenaExits
         !Protected || !Conflicts(Walk, actor, false, distance);
 
     internal bool CanShove(EnemyAgent actor, float distance) =>
-        !Protected || actor.Id != _passage.Owner && !Conflicts(Walk, actor, false, distance);
+        !Protected || !_passage.Owns(actor.Id) && !Conflicts(Walk, actor, false, distance);
 
     // Prior tells are immutable. Test their own shape and earliest possible
     // contact independently of the body. Stuns may defer a strike, so keep its
     // envelope through the end unless the entire hit is inside fixed reaction.
-    private bool Committed(in ArenaWalk walk, EnemyAgent actor, ref Passage passage, ref Result uncertain)
+    private bool Committed(in ArenaWalk walk, EnemyAgent actor, ref Passages passage, ref Result uncertain)
     {
         var spec = actor.Spec;
         var at = actor.Position;
         float shove = actor.RemainingShove;
         float body = spec.BodyRadius * 1.1f + shove;
-        if (walk.Blocks(at, body))
-            return true;
         double timer = Math.Max(0, spec.WindupTime - actor.Blackboard.StateTimer - _pendingStep);
         double earliest = _now + timer;
-        bool fixedHit = shove == 0 && !actor.CrowdControl.IsStunned &&
+        // A strike wholly within fixed reaction sees just the initial pose.
+        // Inside its true shape it is independent, outside it cannot hit.
+        // Later stuns can postpone the strike, so retain every later pose
+        // whenever that distinction could change a miss into a hit.
+        bool fixedPose = shove == 0 && !actor.CrowdControl.IsStunned &&
             walk.FixedThrough(earliest + StepAllowance);
         Vector2 offset = new(walk.Start.X - at.X, walk.Start.Z - at.Z);
+        double contact = Math.Max(_now, earliest - StepAllowance);
         const float pad = ArenaSpawns.PlayerRadius;
         switch (actor.Behaviour)
         {
@@ -677,18 +1015,19 @@ public sealed class ArenaExits
                     Vector2 axis = chaser.LockedFacing;
                     if (axis == default)
                         return walk.Blocks(at, shove);
-                    if (fixedHit && LaneSystem.Contains(at, axis, strip.ZoneLength, strip.ZoneHalfWidth, walk.Start))
+                    if (fixedPose && LaneSystem.Contains(at, axis, strip.ZoneLength, strip.ZoneHalfWidth, walk.Start))
                         return false;
                     return walk.Crosses(at - new Vector3(axis.X, 0, axis.Y) * shove, axis,
-                        strip.ZoneLength + 2 * shove, strip.ZoneHalfWidth + shove, earliest, walk.Until);
+                        strip.ZoneLength + 2 * shove, strip.ZoneHalfWidth + shove, contact, walk.Until,
+                        fixedPose ? 0 : pad);
                 }
-                if (fixedHit && offset.Length() <= spec.Reach)
+                if (fixedPose && offset.Length() <= spec.Reach)
                     return false;
-                return walk.Intersects(at, spec.Reach + shove + pad, earliest, walk.Until);
+                return walk.Intersects(at, spec.Reach + shove + (fixedPose ? 0 : pad), contact, walk.Until);
             case BulwarkBehaviour { State: BulwarkState.Windup } guard:
-                if (!guard.AimedAtHero || fixedHit && guard.BashCovers(offset))
+                if (!guard.AimedAtHero || fixedPose && guard.BashCovers(offset))
                     return false;
-                return walk.Intersects(at, spec.Reach + shove + pad, earliest, walk.Until);
+                return walk.CrossesBash(at, guard.BashFacing, spec.Bulwark.ShieldHalfArcDegrees, spec.Reach, shove, contact);
             case ChaserBehaviour { State: ChaserState.Crouch or ChaserState.Air } leaper:
                 // Root, stun or the absolute air deadline can end flight short.
                 // Cover ALL landing points, not just the marker. In air the
@@ -700,22 +1039,43 @@ public sealed class ArenaExits
                 if (!walk.Intersects(at, range + sweep + pad + 2 * shove, _now, walk.Until))
                     return false;
                 Vector2 bearing = air ? leaper.FlightDirection : range > 0 ? target / range : default;
-                if (LockPassage(walk, actor, bearing, range, body, sweep, _now, ref passage))
+                if (LockPassage(walk, actor, bearing, range, body, sweep, _now, ref passage.First))
                     return false;
                 // A locked landing may cover the origin before we can
                 // certify its damage clearance. Still defend an outgoing
                 // blast walk if the body itself can pass. Cover the initial
                 // part of flight from takeoff (including Fly on entry), then
                 // the entire line. Keep the landing explicitly unresolved.
-                if (air || Protected || uncertain != Result.Accepted || _fallback.Until > _now ||
-                    !leaper.AimedAtHero || walk.Heading == default ||
-                    Vector2.Dot(new Vector2(walk.Heading.X, walk.Heading.Z), bearing) <= 0)
+                // Two crouches may converge on the same departure point.
+                // Keep both approaches open, but do not assume the bodies
+                // pass through one another or certify either bite in advance.
+                if (air || Protected || uncertain == Result.TimingUncertain || _fallback.Until > _now ||
+                    !leaper.AimedAtHero || walk.Heading == default || passage.Second.Owner != 0 ||
+                    Vector2.Dot(new Vector2(walk.Heading.X, walk.Heading.Z), bearing) < 0 ||
+                    passage.First.Owner != 0 && uncertain != Result.LandingUncertain)
                     return true;
+                ref Passage path = ref (passage.First.Owner == 0 ? ref passage.First : ref passage.Second);
                 double launch = _now + Math.Max(0, spec.Leap.CrouchSeconds - actor.Blackboard.StateTimer - _pendingStep);
-                const float fraction = .65f;
+                // The leading edge advances at range / air time, faster
+                // than the walker. Along a departing straight ray the gap
+                // is therefore smallest at the earliest possible arrival.
+                // Allow Fly on entry and one still-unflushed player intent.
+                // A short stop lies behind that front. This proves body
+                // passage only, never the bite or an obstructed flight.
+                double arrival = launch + spec.Leap.AirSeconds - 2 * StepAllowance;
+                Vector3 flightAxis = new(bearing.X, 0, bearing.Y);
+                if (walk.StraightFromRest && shove == 0 &&
+                    range > walk.Speed * spec.Leap.AirSeconds &&
+                    Vector3.Dot(walk.At(arrival) - leaper.LeapTarget, flightAxis) > body + pad + walk.Margin)
+                {
+                    path = new Passage(actor, body, bearing, range, true);
+                    uncertain = Result.LandingUncertain;
+                    return false;
+                }
+                const float fraction = .75f;
                 double split = launch + spec.Leap.AirSeconds * fraction - StepAllowance;
                 if (walk.Intersects(at, range * fraction + body + pad, _now, split) ||
-                    !LockPassage(walk, actor, bearing, range, body, body, split, ref passage))
+                    !LockPassage(walk, actor, bearing, range, body, body, split - StepAllowance, ref path))
                     return true;
                 uncertain = Result.LandingUncertain;
                 return false;
@@ -726,24 +1086,40 @@ public sealed class ArenaExits
                 float length = lunge.State == LungerState.Dash ? lunge.DashSpan : spec.Lunge.Length;
                 if (!walk.Intersects(at, length + body + pad, dash, walk.Until))
                     return false;
-                return !LockPassage(walk, actor, actor.Blackboard.LungeDirection, length, body, body, dash, ref passage);
+                return !LockPassage(walk, actor, actor.Blackboard.LungeDirection, length, body, body, dash, ref passage.First);
             case SpitterBehaviour { State: SpitterState.Aim } spit:
                 if (spit.AimedAtPet)
                     return false;
                 var shot = spec.Projectile;
-                // Even if release tracks the fastest permitted approach, a
-                // farther aim cannot land sooner by waiting (flight is faster).
-                double remaining = walk.Until - earliest;
-                if (remaining < 0)
-                    return false;
-                double scatter = (spec.Slinger?.MaxLead ?? 0) + (shot.Count - 1) * shot.Spread * .5;
-                double distance = Distance(at, walk.At(earliest)) - scatter - shove - walk.Margin;
-                if (shot.Speed * 1.5 >= walk.Speed && distance > remaining * 1.5 * shot.Speed)
-                    return false;
-                return walk.Intersects(at, (float)(remaining * 1.5 * shot.Speed) + shot.Radius + shove + pad,
-                    earliest, walk.Until);
+                // The quarry can change pose or leave a decoy. Bound all
+                // landing points from the shooter, including lead and spread:
+                // each lob pays for its actual horizontal range. A later
+                // release, minimum flight or a stun can only shrink this set.
+                double flight = FlightBudget(walk.Until - _now, timer);
+                return flight >= 0 && walk.Intersects(at, (float)(flight * shot.Speed) + shot.Radius + shove + pad,
+                    contact, walk.Until);
         }
         return false;
+    }
+
+    // Maximise the smaller retreat speed against up to two tells.
+    // Check actual shots or observed contact on release. Never admit a trial.
+    private bool ProvisionalTell(in ArenaWalk walk, EnemyAgent actor, ref Result uncertain)
+    {
+        if (!_recording || Protected || _candidateOther != 0 || actor.RemainingShove != 0 ||
+            !walk.StraightFromRest || uncertain != Result.Accepted && _candidateTell == 0)
+            return false;
+        var away = walk.Start - actor.Position;
+        float retreat = Vector3.Dot(walk.Heading, away);
+        if (retreat <= 0)
+            return false;
+        _retreat = Math.Min(_retreat, walk.Speed * retreat / away.Length());
+        if (_candidateTell == 0)
+            _candidateTell = actor.Id;
+        else
+            _candidateOther = actor.Id;
+        uncertain = Result.TimingUncertain;
+        return true;
     }
 
     // A clear, protected straight passage rules out a slide. Include the
@@ -760,6 +1136,19 @@ public sealed class ArenaExits
             return false;
         passage = path;
         return true;
+    }
+
+    // Aim advances by additive dt. Flight starts an absolute float deadline.
+    // After release even the largest rounded step advances at most 3dt.
+    // The entire advance since now is also bounded by the elapsed guard.
+    // Include rounding down of the new deadline and the distance calculation.
+    private double FlightBudget(double left, double windup)
+    {
+        double remaining = left - windup;
+        if (remaining < 0)
+            return -1;
+        double total = left + ArenaFlow.ClockLead(_elapsed, _clock, left);
+        return Math.Min(remaining * 3.000001, total) + (Math.Abs(_clock) + total + 1) / (1 << 21);
     }
 
     private bool Conflicts(in ArenaWalk walk, EnemyAgent actor, bool request, float step)
@@ -783,14 +1172,22 @@ public sealed class ArenaExits
                 reach += spec.Lunge.Length + spec.Lunge.HalfWidth;
                 break;
             case SpitterBehaviour spit when request || spit.State == SpitterState.Aim:
-                double flight = left * 1.5 - Math.Max(0, spec.WindupTime - (request ? 0 : actor.Blackboard.StateTimer));
+                double flight = FlightBudget(left, Math.Max(0, spec.WindupTime - (request ? 0 : actor.Blackboard.StateTimer)));
                 if (flight >= 0)
                     reach = Math.Max(reach, spec.Projectile.Radius + (float)flight * spec.Projectile.Speed);
                 break;
         }
         float radius = reach + actor.RemainingShove + step;
-        return walk.Blocks(actor.Position, radius) ||
-            Protected && _passage.Owner != actor.Id && _passage.Blocks(actor.Position,
-                request && (spec.Leap != null || spec.Lunge != null) ? radius : spec.BodyRadius * 1.1f + actor.RemainingShove + step);
+        if (walk.Blocks(actor.Position, radius))
+            return true;
+        if (!Protected || _passage.Owns(actor.Id))
+            return false;
+        float body = spec.BodyRadius * 1.1f + actor.RemainingShove;
+        // An existing occupant can keep moving inside this approach.
+        // Its obstruction was already allowed by the projection bound.
+        if (!request && _passage.First.Departing && _passage.Second.Owner == 0 &&
+            _passage.First.Blocks(actor.Position, body))
+            return false;
+        return _passage.Blocks(actor.Position, request && (spec.Leap != null || spec.Lunge != null) ? radius : body + step);
     }
 }

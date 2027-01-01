@@ -770,6 +770,7 @@ public sealed class ChaserBehaviour : IEnemyBehaviour
         }
         else
         {
+            _agent.Exits?.PriorContact(_agent.Id);
             _player.ApplyDamageFrom(damage, _now, _agent.Position);
         }
     }

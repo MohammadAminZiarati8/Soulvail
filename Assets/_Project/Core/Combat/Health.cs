@@ -250,13 +250,25 @@ public sealed class Health
         => ApplyDamage(amount, now, ignoreExternalInvulnerability: false);
 
     internal DamageResult ApplyDamage(float amount, float now, bool ignoreExternalInvulnerability)
-        => ResolveHit(amount, now, ignoreExternalInvulnerability, 0f, out _);
+        => ResolveHit(amount, now, ignoreExternalInvulnerability, 0f, 0f, out _);
 
     internal DamageResult ApplyProtectedDamage(float amount, float now, float survivalSeconds, out bool saved)
-        => ResolveHit(amount, now, false, survivalSeconds, out saved);
+        => ResolveHit(amount, now, false, survivalSeconds, 0f, out saved);
+
+    // An Arena floor intercepts only lethal overflow. It never grants hit immunity.
+    internal DamageResult ApplyArenaDamage(float amount, float now, bool ignoreGuard, float floor, out bool saved)
+        => ResolveHit(amount, now, ignoreGuard, 0f, floor, out saved);
+
+    // True execution bypasses shields. If intercepted, leave shields and status timers alone.
+    internal DamageResult InterceptExecution(float floor)
+    {
+        float before = _current;
+        _current = MathF.Min(before, floor);
+        return new DamageResult(0, before - _current, blocked: false, killed: false);
+    }
 
     private DamageResult ResolveHit(float amount, float now, bool ignoreExternalInvulnerability,
-        float survivalSeconds, out bool saved)
+        float survivalSeconds, float floor, out bool saved)
     {
         saved = false;
         _now = FiniteTime(now);
@@ -295,7 +307,14 @@ public sealed class Health
         // reports ToHp 12, which is what a damage-numbers view should float and what an
         // absorb-tracking node should count.
         float toHp = MathF.Min(_current, amount - toGranted - toShield);
-        if (survivalSeconds > 0f && toHp >= _current)
+        if (floor > 0f)
+        {
+            float before = _current;
+            saved = toHp >= before;
+            _current = saved ? MathF.Min(before, floor) : before - toHp;
+            toHp = before - _current;
+        }
+        else if (survivalSeconds > 0f && toHp >= _current)
         {
             // A second lethal hit can arrive at exactly one HP. It still spends protection
             // and starts immunity, even when there is no HP loss to report.

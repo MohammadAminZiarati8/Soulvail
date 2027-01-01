@@ -19,7 +19,9 @@ internal sealed class ArenaCueBatch : IDisposable
     // and five forked cracks independently of every existing slot and burst.
     // Regeneration shares this exclusive reservation (five crosses × four quads).
     private const int BubbleQuads = Sides * 4 + 6 + 5 * 5 * 2;
-    private const int Capacity = BubbleQuads + ArenaRules.BodyLimit * (2 * Dashes + 24 + 2 * Rays) +
+    // One offensive life fits independently of the sustain and detached reservations.
+    private const int BerserkerQuads = Sides * 2 + 8 * 5 + Rays * 2;
+    private const int Capacity = BerserkerQuads + BubbleQuads + ArenaRules.BodyLimit * (2 * Dashes + 24 + 2 * Rays) +
         ArenaPlan.MaxArrivals * 2 * Rays;
     private struct Vertex
     {
@@ -112,6 +114,11 @@ internal sealed class ArenaCueBatch : IDisposable
                 Bubble(view.BubbleCenter, lens, view.BubbleRadius, frame.ShieldFraction);
             if (frame.HealingTime > 0)
                 Rise(view, lens, frame.HealingTime);
+            if (frame.Style.Icon == ArenaCues.Glyph.Swords)
+            {
+                Berserker(view, lens, frame);
+                continue;
+            }
             if (frame.Style.Icon == ArenaCues.Glyph.Bolt)
             {
                 var travel = view.TravelDirection;
@@ -247,6 +254,67 @@ internal sealed class ArenaCueBatch : IDisposable
 
     // Stagger five camera-facing crosses on the animated body. The phase freezes
     // with its logical life, including any time spent waiting for a replacement.
+    private void Berserker(EnemyView view, Transform lens, in ArenaCues.Frame frame)
+    {
+        float size = view.BubbleRadius;
+        Vector3 x = lens.right * size, y = lens.up * size;
+        Vector3 center = view.BubbleCenter - lens.forward * (.22f * size);
+        Color red = new(1, .012f, .025f, .64f);
+        Color hot = new(1, .22f, .025f, 1);
+        Vector3 Edge(Vector2 ray) => x * ray.x + y * ray.y * .83f;
+        for (int i = 0; i < Sides; i++)
+        {
+            var a = Edge(_rim[i]);
+            var b = Edge(_rim[(i + 1) % Sides]);
+            Quad(center, center, center + a * .78f, center + b * .78f, red);
+            _vertices[_count * 4 - 4].Tint.a = _vertices[_count * 4 - 3].Tint.a = .035f;
+            Quad(center + a * .78f, center + b * .78f, center + a * 1.36f, center + b * 1.36f, red);
+            _vertices[_count * 4 - 2].Tint.a = _vertices[_count * 4 - 1].Tint.a = 0;
+        }
+
+        center -= lens.forward * (.24f * size);
+        if (frame.Pulse == ArenaCues.Pulse.Activate)
+        {
+            float t = frame.Progress;
+            red.a = hot.a = 1 - t * t;
+            for (int i = 0; i < Rays; i++)
+            {
+                var ray = _rays[i];
+                var axis = ray.x * x + ray.y * y;
+                var side = (.18f - .12f * t) * (ray.x * y - ray.y * x);
+                var p = center + axis * (.7f + t * 1.14f);
+                var tip = p + axis * (.36f + .72f * Mathf.Sin(Mathf.PI * t));
+                Quad(p - side, p + side, tip, tip, red);
+                Quad(p - side * .45f, p + side * .45f, tip, tip, hot);
+            }
+        }
+
+        // Two banks of forked tongues, leaving the face and the overhead bar open.
+        if (frame.Flame <= 0)
+            return;
+        red.a = .96f * frame.Flame;
+        hot.a = .95f * frame.Flame;
+        for (int i = 0; i < 8; i++)
+        {
+            int lane = i % 4;
+            float side = i < 4 ? -1 : 1;
+            float phase = frame.BerserkAge * 9 + i * 4.2f;
+            float sway = .12f * Mathf.Sin(phase);
+            float rise = .5f + .5f * Mathf.Sin(phase + 2);
+            var p = center + x * (side * (.63f + .17f * lane)) + y * (-.59f + .14f * lane);
+            var width = x * (.18f * frame.Flame);
+            var height = y * ((.72f + .50f * rise + .24f * (lane % 2)) * frame.Flame);
+            var belly = p + height * .25f + x * sway * .55f;
+            var neck = p + height * .68f - x * sway * .42f;
+            var tip = p + height + x * (sway + side * .1f);
+            Quad(p - width * .44f, p + width * .44f, belly - width, belly + width, red);
+            Quad(belly - width, belly + width, neck - width * .53f, neck + width * .53f, red);
+            Quad(neck - width * .53f, neck + width * .53f, tip, tip, red);
+            Quad(p, p, belly - width * .54f, belly + width * .54f, hot);
+            Quad(belly - width * .54f, belly + width * .54f, neck, neck, hot);
+        }
+    }
+
     private void Rise(EnemyView view, Transform lens, double elapsed)
     {
         float size = view.transform.lossyScale.x;

@@ -1,0 +1,261 @@
+Unity 6000.3.23f1 on Windows, graphics enabled batch. All times UTC.
+Counts in order total / passed / failed / inconclusive / skipped.
+Each filter is the actual -testFilter regular expression. Output checked against full test names.
+
+core1 EditMode  19/19/0/0/0  submitted 2027-01-01 01:10:46Z  start 2027-01-01 01:11:15Z  end 2027-01-01 01:11:16Z
+Results 260a0f8da3f54014b28afac08a44628e/results.xml
+Filter ArenaFlowTests\.Berserker|KillshotTests\.Execute_|HealthTests\.Heal_
+
+play1 PlayMode  1/0/1/0/0  submitted 2027-01-01 01:13:54Z  start 2027-01-01 01:14:15Z  end 2027-01-01 01:14:44Z
+Results 3801dc1f7f754388a5ddb8fdf335f3c6/results.xml
+Filter ArenaOpeningTests\.BerserkerRentals
+Failed Soulvail.Tests.PlayMode.ArenaOpeningTests.BerserkerRentals
+
+play2 PlayMode  1/1/0/0/0  submitted 2027-01-01 01:15:38Z  start 2027-01-01 01:15:58Z  end 2027-01-01 01:16:42Z
+Results 8f422ba986644b65bfd4299766381004/results.xml
+Filter ArenaOpeningTests\.BerserkerRentals
+
+core2 EditMode  91/89/2/0/0  submitted 2027-01-01 01:16:48Z  start 2027-01-01 01:17:07Z  end 2027-01-01 01:17:09Z
+Results 38acc9ea51514050a8dfb614cf6cfebd/results.xml
+Filter ArenaFlowTests\.Berserker|ArenaFlowTests\.Runtime|KillshotTests\.
+Failed Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerGrowthAndControl(26,"frog",1.3f)
+Failed Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerRepairKeepsFrozenFactsAndFirstOwner(True)
+
+core3 EditMode  102/102/0/0/0  submitted 2027-01-01 01:18:33Z  start 2027-01-01 01:20:11Z  end 2027-01-01 01:20:14Z
+Results 71443d58814f49d38489ad3210d3cac9/results.xml
+Filter ArenaFlowTests\.(Berserker|Runtime|ShieldSameStep)|ArenaDiskTests\.Berserker|KillshotTests\.
+
+play3 PlayMode  1/1/0/0/0  submitted 2027-01-01 01:22:36Z  start 2027-01-01 01:23:08Z  end 2027-01-01 01:24:38Z
+Results 60a4187e059842f681260a456713e980/results.xml
+Filter ArenaOpeningTests\.BerserkerRentals
+
+prod1 EditMode  714/714/0/0/0  submitted 2027-01-01 01:27:48Z  start 2027-01-01 01:30:08Z  end 2027-01-01 01:31:36Z
+Results c1bb8c4d240c4b1f9ede36a68dce0aac/results.xml
+Filter ArenaBalanceTests\.(EffectUnits|InvalidMembers|InvalidWeights|EditedEffects|ApprovedValues|StableOrdering|SnapshotsAndFresh)|ArenaAuthoringTests\.(ProductionDefaults|SelectionEligibility|EffectsSafety|InvalidAfter|MissingBlock|CampaignRound)|ArenaComposerTests\.(Regeneration|ShieldProduction|ArmoredProduction|HasteProduction|AssignmentsFollow)|ArenaMixTests\.(Regeneration|OrdinalChance|DirectSubsets|WeightedTicket|SwitchesCannot|IdOrder|QuotasInclude)|ArenaSnapshotTests\.(CaptureOwns|OnlyTheAssigned|RejectsMalformed)|ArenaDiskTests\.(OriginalWriter|SelectedOrdinals|DisabledSelections|BothOrders|DormantAssignment|LostPairWrite|AllSupportedRun)|ArenaFlowTests\.(Regeneration|Shield|Haste|Armor|Cue|Runtime|OnlyTheUndrawn|GrowthIsVisible|GrowthStarts|NativeHaste|WarmMovement|MovementInputs|ControlStops|OrdinaryMovement|SameFactsPreserve|ContactAndLeap|ObjectiveTransition|ExpiryCancels|UnmarkedFamily|WarmHunt|SurvivorSkin|PoisonPet|PresentationCannotChangeArena.*marksman|TeardownFromRecovery|FiniteSplit|CappedAxeKills)|ArenaSpawnsTests\.(PracticeAndRestored|WarningRelocation|WarningPause|ExactDeadline|RepeatedOccupation|SummonsAndExternal|Cancellation|PlateauElite|WarmWarnings)|ArenaRenderingTests\.|EnemyViewsTests\.|EnemyAnimatorViewTests\.(Walk_Speed|Run_Plays|Hop_Takeoff|Attack_|Forget_|Despawn_)|EnemySystemTests\.(CampaignDamage|Despawn_|Spawn_AppliesDepth|IngestAndTick|Perception_)|CrowdControlTests\.|Combat\.StatTests\.(PercentMult|Order_|RemoveAll_|ValueRead)|ChaserBehaviourTests\.(Chase_|Windup_|Recover_|Chaser_Walks)|SpitterBehaviourTests\.(Approach_|Aim_DoesNotMove|Release_Uses|Recover_Rooted|Tick_Walks)|JackalSlingerTests\.(Backoff_|Release_|Tick_)|ScorpionSkitterTests\.(Spread_|Recover_|Windup_|Strike_InStrip)|BullfrogLeapTests\.(Leap_|Crouch_|Air_)|LungerBehaviourTests\.Lunger_(After|OnCooldown|WindingUp)|ShamanBehaviourTests\.(Cast_|Pulse_|Haste_|Tick_)|PriestMendTests\.(Mend_Heals|Mend_BrokenBy)|ProjectileSystemTests\.(Tick_LandsSeveral|Tick_Allocates)|PlayerProjectileTests\.(Shot_Lands|Shot_AKill|Shot_Tick)|GuardFromSourceTests\.|GlassbackReflectTests\.(Shining_|PetBite|Arrow_|Axe_And|Reflect_NoAlloc)|KillshotTests\.(Fire_Pierces|Fire_BossPhase|Fire_OtherExternal|Execute_)|PoisonTests\.(Pulse_Damage|Kill_ByPoison)|AxeMasterDefenceTests\.(Whirl_Uses|Hurl_Honours|Hound_Follows|OrdinaryPassKill|OverlappingHurl)|ArenaScoreTests\.(FriendlyAssists|ExampleCRest|OppositeFirst)|BossAddsDieTests\.(SameFrameRetirement|OldOwner)|Combat\.HealthTests\.(Heal_|Health_(Grant|Spends|Spills|Remove|Refresh|TwoSources|HealDoes|Aegis|ResetClears)|Shield_Recharge)|GrantShieldTests\.(Handler_Apply|Handler_Remove|Handler_Expiry|Cast_Alloca|Bulwark_)|WindBarrierTests\.(DirectProjectile|PulsesUse|ReplacementKeeps)|BondBarrierTests\.(Swap_|Barrier_With|Hit_Bigger|Expiry_)|BondF3Tests\.(Overkill|Bite_Pays|SeveralTargets|HealingBites)|CrescentWaveTests\.(ShieldOnly|HiddenAirborne)|CrosswindTests\.(Ranks_Cross|OneBlockedEdge)|ArenaFlowTests\.(EnemyDamageAndUnappointed|HuntPaysOnly|RetireHostiles|DeathWinsEven|WarmCombatIncludingDraws|IndividualShares|PairedJournal|SurvivalDeathPrecedes|SameFrameKills)|PlayerCombatTests\.HealPerKill|ArenaSettlementTests\.DelayedBonusAndRetirementNever|ArenaDiskTests\.Regeneration|ArenaComposerTests\.DrawWithoutGarbage|ArenaFlowTests\.(Berserker|ReleasedShotKeeps)|ArenaComposerTests\.Berserker|ArenaMixTests\.Berserker|ArenaDiskTests\.Berserker|Combat\.HealthTests\.|KillshotTests\.|EnemyHealthBarTests\.|Ai\.PoisonTests\.|HeroPoisonTests\.|EnemySystemTests\.(Damage|Execute|Death|Kill|Immun|Despawn)|AxeMasterDefenceTests\.|GrantShieldTests\.
+  Soulvail.Tests.Core.Ai.BondF3Tests  9
+  Soulvail.Tests.Core.Ai.BossAddsDieTests  3
+  Soulvail.Tests.Core.Ai.BullfrogLeapTests  5
+  Soulvail.Tests.Core.Ai.ChaserBehaviourTests  9
+  Soulvail.Tests.Core.Ai.CrowdControlTests  12
+  Soulvail.Tests.Core.Ai.EnemySystemTests  11
+  Soulvail.Tests.Core.Ai.GlassbackReflectTests  10
+  Soulvail.Tests.Core.Ai.GuardFromSourceTests  12
+  Soulvail.Tests.Core.Ai.JackalSlingerTests  7
+  Soulvail.Tests.Core.Ai.LungerBehaviourTests  4
+  Soulvail.Tests.Core.Ai.PoisonTests  13
+  Soulvail.Tests.Core.Ai.PriestMendTests  4
+  Soulvail.Tests.Core.Ai.ScorpionSkitterTests  8
+  Soulvail.Tests.Core.Ai.ShamanBehaviourTests  6
+  Soulvail.Tests.Core.Ai.SpitterBehaviourTests  10
+  Soulvail.Tests.Core.Combat.BondBarrierTests  5
+  Soulvail.Tests.Core.Combat.CrescentWaveTests  2
+  Soulvail.Tests.Core.Combat.CrosswindTests  4
+  Soulvail.Tests.Core.Combat.HealthTests  44
+  Soulvail.Tests.Core.Combat.HeroPoisonTests  11
+  Soulvail.Tests.Core.Combat.KillshotTests  43
+  Soulvail.Tests.Core.Combat.PlayerCombatTests  3
+  Soulvail.Tests.Core.Combat.PlayerProjectileTests  3
+  Soulvail.Tests.Core.Combat.ProjectileSystemTests  2
+  Soulvail.Tests.Core.Combat.StatTests  9
+  Soulvail.Tests.Core.Combat.WindBarrierTests  7
+  Soulvail.Tests.Core.Content.ArenaBalanceTests  7
+  Soulvail.Tests.Core.Effects.GrantShieldTests  13
+  Soulvail.Tests.Core.Run.ArenaScoreTests  4
+  Soulvail.Tests.Core.Save.ArenaSnapshotTests  10
+  Soulvail.Tests.Game.Adapters.ArenaDiskTests  31
+  Soulvail.Tests.Game.Adapters.ArenaSettlementTests  1
+  Soulvail.Tests.Game.Arena.ArenaComposerTests  7
+  Soulvail.Tests.Game.Arena.ArenaFlowTests  230
+  Soulvail.Tests.Game.Arena.ArenaMixTests  30
+  Soulvail.Tests.Game.Arena.ArenaRenderingTests  3
+  Soulvail.Tests.Game.Arena.ArenaSpawnsTests  12
+  Soulvail.Tests.Game.Authoring.ArenaAuthoringTests  26
+  Soulvail.Tests.Game.Content.AxeMasterDefenceTests  10
+  Soulvail.Tests.Game.Views.EnemyAnimatorViewTests  11
+  Soulvail.Tests.Game.Views.EnemyHealthBarTests  50
+  Soulvail.Tests.Game.Views.EnemyViewsTests  13
+  Soulvail.Tests.Core.Save.ArenaSnapshotTests.OnlyTheAssignedPayloadIsRetained("berserker","frog",Soulvail.Core.Save.ArenaPlan+Berserker)
+  Soulvail.Tests.Game.Adapters.ArenaDiskTests.BerserkerOpeningFreezesFiveParametersAcrossClosedGates
+  Soulvail.Tests.Game.Adapters.ArenaDiskTests.DormantAssignmentKeepsOnlyItsOwnPayload("berserker")
+  Soulvail.Tests.Game.Arena.ArenaComposerTests.BerserkerProductionEligibilityAndCombinations
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerActivationInsideTickAndDueBeforeImpacts(True)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerActivationInsideTickAndDueBeforeImpacts(False)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerAOnlyLethalsAreProtected
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerBFirstHeroLethalSurvivesHealingAndTickPartitions(0)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerBFirstHeroLethalSurvivesHealingAndTickPartitions(1)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerBFirstHeroLethalSurvivesHealingAndTickPartitions(2)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerBFirstHeroLethalSurvivesHealingAndTickPartitions(3)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerCFirstSourceWins("pet")
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerCFirstSourceWins("poison")
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerCFirstSourceWins("pierce")
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerCFirstSourceWins("execute")
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerCFirstSourceWins("axe")
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerCommitmentAcrossActivationAndExpiry(False)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerCommitmentAcrossActivationAndExpiry(True)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerDBoundaryAndFractionalFloor(30.001f,False)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerDBoundaryAndFractionalFloor(30.0f,True)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerDBoundaryAndFractionalFloor(29.999f,True)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerDBoundaryAndFractionalFloor(0.375f,True)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerExecuteBypassesShieldAndImmunityWithoutEarlyDeath(False)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerExecuteBypassesShieldAndImmunityWithoutEarlyDeath(True)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerGrowthAndControl(16,"frog",1.26f)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerGrowthAndControl(16,"scorpion",1.26f)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerGrowthAndControl(16,"bullfrog",1.26f)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerGrowthAndControl(26,"frog",1.3f)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerGrowthAndControl(51,"bullfrog",1.3f)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerKillshotStillExecutesTheNextTarget(True)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerKillshotStillExecutesTheNextTarget(False)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerLeapCommitment(False)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerLeapCommitment(True)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerMovement(0,5.0f,6.0f)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerMovement(5,5.25f,6.3f)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerMovement(10,5.5f,6.5f)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerMovement(15,5.75f,6.5f)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerNativeSupportNeverRescindsADeath("shaman")
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerNativeSupportNeverRescindsADeath("jackal-priest")
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerNextDrawAfterHistoricalZeroOpening
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerPresentationParity
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerRepairKeepsFrozenFactsAndFirstOwner(False)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerRepairKeepsFrozenFactsAndFirstOwner(True)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerRetirementIsSilentAndIdempotent("defeat")
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerRetirementIsSilentAndIdempotent("finish")
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerRetirementIsSilentAndIdempotent("end")
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerSimultaneousFinalDeaths(False)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerSimultaneousFinalDeaths(True)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerSurvivalRetiresPendingWithoutCredit
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerWarmHitsRepairExpiryAndDrain(True)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerWarmHitsRepairExpiryAndDrain(False)
+  Soulvail.Tests.Game.Arena.ArenaMixTests.BerserkerTicketsAndPressure
+  Soulvail.Tests.Game.Arena.ArenaMixTests.DirectSubsetsAndIndependentUnlocks("berserker",16,"frog scorpion bullfrog")
+  Soulvail.Tests.Game.Authoring.ArenaAuthoringTests.InvalidAfterReimportRefusesCatalog("_effects._berserkerTriggerHp",0.0f,"BerserkerTriggerHp")
+
+regPlay preflight refused existing batch lock. No Unity launch or test case. Retried after editor exit.
+regPlayFinal PlayMode  14/14/0/0/0  submitted 2027-01-01 01:32:35Z  start 2027-01-01 01:32:55Z  end 2027-01-01 01:40:21Z
+Results aebb7307c8754121a4ee74c07a784425/results.xml
+Filter ArenaOpeningTests\.(BerserkerRentals|RegenerationRentals|ShieldedRentals|HasteRentals|ArmoredRentals|ModifierCrowd|MixedPool|MixedShamanChase|ObjectiveEdges)|ArenaCombatTests\.(ArenaRentalClock|UnloadRequestedInsideRecovery|LethalHostileHit)|ArenaMenuTests\.LateReply
+  Soulvail.Tests.PlayMode.ArenaCombatTests  3
+  Soulvail.Tests.PlayMode.ArenaMenuTests  2
+  Soulvail.Tests.PlayMode.ArenaOpeningTests  9
+  Soulvail.Tests.PlayMode.ArenaCombatTests.ArenaRentalClockFollowsMenuSkillsTreeAndSuspension
+  Soulvail.Tests.PlayMode.ArenaCombatTests.LethalHostileHitFreezesAndLeavesBothSlotsAlone
+  Soulvail.Tests.PlayMode.ArenaCombatTests.UnloadRequestedInsideRecovery
+  Soulvail.Tests.PlayMode.ArenaMenuTests.LateReply(True)
+  Soulvail.Tests.PlayMode.ArenaMenuTests.LateReply(False)
+  Soulvail.Tests.PlayMode.ArenaOpeningTests.ArmoredRentals
+  Soulvail.Tests.PlayMode.ArenaOpeningTests.BerserkerRentals
+  Soulvail.Tests.PlayMode.ArenaOpeningTests.HasteRentals
+  Soulvail.Tests.PlayMode.ArenaOpeningTests.MixedPool
+  Soulvail.Tests.PlayMode.ArenaOpeningTests.MixedShamanChase
+  Soulvail.Tests.PlayMode.ArenaOpeningTests.ModifierCrowd
+  Soulvail.Tests.PlayMode.ArenaOpeningTests.ObjectiveEdges
+  Soulvail.Tests.PlayMode.ArenaOpeningTests.RegenerationRentals
+  Soulvail.Tests.PlayMode.ArenaOpeningTests.ShieldedRentals
+
+prodFinal EditMode  731/731/0/0/0  submitted 2027-01-01 01:40:29Z  start 2027-01-01 01:41:58Z  end 2027-01-01 01:42:54Z
+Results 741f32a296724d5f85b881ca3ce7540a/results.xml
+Filter ^Soulvail\.Tests\.(?:Core|Game)\.\w+\.(?:ArenaBalanceTests\.(EffectUnits|InvalidMembers|InvalidWeights|EditedEffects|ApprovedValues|StableOrdering|SnapshotsAndFresh)|ArenaAuthoringTests\.(ProductionDefaults|SelectionEligibility|EffectsSafety|InvalidAfter|MissingBlock|CampaignRound)|ArenaComposerTests\.(Regeneration|ShieldProduction|ArmoredProduction|HasteProduction|AssignmentsFollow)|ArenaMixTests\.(Regeneration|OrdinalChance|DirectSubsets|WeightedTicket|SwitchesCannot|IdOrder|QuotasInclude)|ArenaSnapshotTests\.(CaptureOwns|OnlyTheAssigned|RejectsMalformed)|ArenaDiskTests\.(OriginalWriter|SelectedOrdinals|DisabledSelections|BothOrders|DormantAssignment|LostPairWrite|AllSupportedRun)|ArenaFlowTests\.(Regeneration|Shield|Haste|Armor|Cue|Runtime|OnlyTheUndrawn|GrowthIsVisible|GrowthStarts|NativeHaste|WarmMovement|MovementInputs|ControlStops|OrdinaryMovement|SameFactsPreserve|ContactAndLeap|ObjectiveTransition|ExpiryCancels|UnmarkedFamily|WarmHunt|SurvivorSkin|PoisonPet|PresentationCannotChangeArena.*marksman|TeardownFromRecovery|FiniteSplit|CappedAxeKills)|ArenaSpawnsTests\.(PracticeAndRestored|WarningRelocation|WarningPause|ExactDeadline|RepeatedOccupation|SummonsAndExternal|Cancellation|PlateauElite|WarmWarnings)|ArenaRenderingTests\.|EnemyViewsTests\.|EnemyAnimatorViewTests\.(Walk_Speed|Run_Plays|Hop_Takeoff|Attack_|Forget_|Despawn_)|EnemySystemTests\.(CampaignDamage|Despawn_|Spawn_AppliesDepth|IngestAndTick|Perception_)|CrowdControlTests\.|StatTests\.(PercentMult|Order_|RemoveAll_|ValueRead)|ChaserBehaviourTests\.(Chase_|Windup_|Recover_|Chaser_Walks)|SpitterBehaviourTests\.(Approach_|Aim_DoesNotMove|Release_Uses|Recover_Rooted|Tick_Walks)|JackalSlingerTests\.(Backoff_|Release_|Tick_)|ScorpionSkitterTests\.(Spread_|Recover_|Windup_|Strike_InStrip)|BullfrogLeapTests\.(Leap_|Crouch_|Air_)|LungerBehaviourTests\.Lunger_(After|OnCooldown|WindingUp)|ShamanBehaviourTests\.(Cast_|Pulse_|Haste_|Tick_)|PriestMendTests\.(Mend_Heals|Mend_BrokenBy)|ProjectileSystemTests\.(Tick_LandsSeveral|Tick_Allocates)|PlayerProjectileTests\.(Shot_Lands|Shot_AKill|Shot_Tick)|GuardFromSourceTests\.|GlassbackReflectTests\.(Shining_|PetBite|Arrow_|Axe_And|Reflect_NoAlloc)|KillshotTests\.(Fire_Pierces|Fire_BossPhase|Fire_OtherExternal|Execute_)|PoisonTests\.(Pulse_Damage|Kill_ByPoison)|AxeMasterDefenceTests\.(Whirl_Uses|Hurl_Honours|Hound_Follows|OrdinaryPassKill|OverlappingHurl)|ArenaScoreTests\.(FriendlyAssists|ExampleCRest|OppositeFirst)|BossAddsDieTests\.(SameFrameRetirement|OldOwner)|HealthTests\.(Heal_|Health_(Grant|Spends|Spills|Remove|Refresh|TwoSources|HealDoes|Aegis|ResetClears)|Shield_Recharge)|GrantShieldTests\.(Handler_Apply|Handler_Remove|Handler_Expiry|Cast_Alloca|Bulwark_)|WindBarrierTests\.(DirectProjectile|PulsesUse|ReplacementKeeps)|BondBarrierTests\.(Swap_|Barrier_With|Hit_Bigger|Expiry_)|BondF3Tests\.(Overkill|Bite_Pays|SeveralTargets|HealingBites)|CrescentWaveTests\.(ShieldOnly|HiddenAirborne)|CrosswindTests\.(Ranks_Cross|OneBlockedEdge)|ArenaFlowTests\.(EnemyDamageAndUnappointed|HuntPaysOnly|RetireHostiles|DeathWinsEven|WarmCombatIncludingDraws|IndividualShares|PairedJournal|SurvivalDeathPrecedes|SameFrameKills)|PlayerCombatTests\.HealPerKill|ArenaSettlementTests\.DelayedBonusAndRetirementNever|ArenaDiskTests\.Regeneration|ArenaComposerTests\.DrawWithoutGarbage|ArenaFlowTests\.(Berserker|ReleasedShotKeeps)|ArenaComposerTests\.Berserker|ArenaMixTests\.Berserker|ArenaDiskTests\.Berserker|HealthTests\.|KillshotTests\.|EnemyHealthBarTests\.|PoisonTests\.|HeroPoisonTests\.|EnemySystemTests\.(Damage|Execute|Death|Kill|Immun|Despawn)|AxeMasterDefenceTests\.|GrantShieldTests\.|PetSystemTests\.(Bite_|BossAdd_)|ArenaFlowTests\.(LossRewarns|FullClearWaits))
+  Soulvail.Tests.Core.Ai.BondF3Tests  9
+  Soulvail.Tests.Core.Ai.BossAddsDieTests  3
+  Soulvail.Tests.Core.Ai.BullfrogLeapTests  5
+  Soulvail.Tests.Core.Ai.ChaserBehaviourTests  9
+  Soulvail.Tests.Core.Ai.CrowdControlTests  12
+  Soulvail.Tests.Core.Ai.EnemySystemTests  11
+  Soulvail.Tests.Core.Ai.GlassbackReflectTests  10
+  Soulvail.Tests.Core.Ai.GuardFromSourceTests  12
+  Soulvail.Tests.Core.Ai.JackalSlingerTests  7
+  Soulvail.Tests.Core.Ai.LungerBehaviourTests  4
+  Soulvail.Tests.Core.Ai.PetSystemTests  2
+  Soulvail.Tests.Core.Ai.PoisonTests  13
+  Soulvail.Tests.Core.Ai.PriestMendTests  4
+  Soulvail.Tests.Core.Ai.ScorpionSkitterTests  8
+  Soulvail.Tests.Core.Ai.ShamanBehaviourTests  6
+  Soulvail.Tests.Core.Ai.SpitterBehaviourTests  10
+  Soulvail.Tests.Core.Combat.BondBarrierTests  5
+  Soulvail.Tests.Core.Combat.CrescentWaveTests  2
+  Soulvail.Tests.Core.Combat.CrosswindTests  4
+  Soulvail.Tests.Core.Combat.HealthTests  44
+  Soulvail.Tests.Core.Combat.HeroPoisonTests  11
+  Soulvail.Tests.Core.Combat.KillshotTests  43
+  Soulvail.Tests.Core.Combat.PlayerCombatTests  3
+  Soulvail.Tests.Core.Combat.PlayerProjectileTests  3
+  Soulvail.Tests.Core.Combat.ProjectileSystemTests  2
+  Soulvail.Tests.Core.Combat.StatTests  9
+  Soulvail.Tests.Core.Combat.WindBarrierTests  7
+  Soulvail.Tests.Core.Content.ArenaBalanceTests  7
+  Soulvail.Tests.Core.Effects.GrantShieldTests  13
+  Soulvail.Tests.Core.Run.ArenaScoreTests  4
+  Soulvail.Tests.Core.Save.ArenaSnapshotTests  10
+  Soulvail.Tests.Game.Adapters.ArenaDiskTests  31
+  Soulvail.Tests.Game.Adapters.ArenaSettlementTests  1
+  Soulvail.Tests.Game.Arena.ArenaComposerTests  7
+  Soulvail.Tests.Game.Arena.ArenaFlowTests  245
+  Soulvail.Tests.Game.Arena.ArenaMixTests  30
+  Soulvail.Tests.Game.Arena.ArenaRenderingTests  3
+  Soulvail.Tests.Game.Arena.ArenaSpawnsTests  12
+  Soulvail.Tests.Game.Authoring.ArenaAuthoringTests  26
+  Soulvail.Tests.Game.Content.AxeMasterDefenceTests  10
+  Soulvail.Tests.Game.Views.EnemyAnimatorViewTests  11
+  Soulvail.Tests.Game.Views.EnemyHealthBarTests  50
+  Soulvail.Tests.Game.Views.EnemyViewsTests  13
+  Soulvail.Tests.Core.Save.ArenaSnapshotTests.OnlyTheAssignedPayloadIsRetained("berserker","frog",Soulvail.Core.Save.ArenaPlan+Berserker)
+  Soulvail.Tests.Game.Adapters.ArenaDiskTests.BerserkerOpeningFreezesFiveParametersAcrossClosedGates
+  Soulvail.Tests.Game.Adapters.ArenaDiskTests.DormantAssignmentKeepsOnlyItsOwnPayload("berserker")
+  Soulvail.Tests.Game.Arena.ArenaComposerTests.BerserkerProductionEligibilityAndCombinations
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerActivationInsideTickAndDueBeforeImpacts(True)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerActivationInsideTickAndDueBeforeImpacts(False)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerAOnlyLethalsAreProtected
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerBFirstHeroLethalSurvivesHealingAndTickPartitions(0)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerBFirstHeroLethalSurvivesHealingAndTickPartitions(1)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerBFirstHeroLethalSurvivesHealingAndTickPartitions(2)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerBFirstHeroLethalSurvivesHealingAndTickPartitions(3)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerCFirstSourceWins("pet")
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerCFirstSourceWins("poison")
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerCFirstSourceWins("pierce")
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerCFirstSourceWins("execute")
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerCFirstSourceWins("axe")
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerCommitmentAcrossActivationAndExpiry(False)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerCommitmentAcrossActivationAndExpiry(True)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerDBoundaryAndFractionalFloor(30.001f,False)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerDBoundaryAndFractionalFloor(30.0f,True)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerDBoundaryAndFractionalFloor(29.999f,True)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerDBoundaryAndFractionalFloor(0.375f,True)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerExecuteBypassesShieldAndImmunityWithoutEarlyDeath(False)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerExecuteBypassesShieldAndImmunityWithoutEarlyDeath(True)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerGrowthAndControl(16,"frog",1.26f)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerGrowthAndControl(16,"scorpion",1.26f)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerGrowthAndControl(16,"bullfrog",1.26f)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerGrowthAndControl(26,"frog",1.3f)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerGrowthAndControl(51,"bullfrog",1.3f)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerKillshotStillExecutesTheNextTarget(True)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerKillshotStillExecutesTheNextTarget(False)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerLeapCommitment(False)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerLeapCommitment(True)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerMovement(0,5.0f,6.0f)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerMovement(5,5.25f,6.3f)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerMovement(10,5.5f,6.5f)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerMovement(15,5.75f,6.5f)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerNativeSupportNeverRescindsADeath("shaman")
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerNativeSupportNeverRescindsADeath("jackal-priest")
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerNextDrawAfterHistoricalZeroOpening
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerPresentationParity
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerRepairKeepsFrozenFactsAndFirstOwner(False)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerRepairKeepsFrozenFactsAndFirstOwner(True)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerRetirementClearsTheSameRentalForEverySuccessor(null)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerRetirementClearsTheSameRentalForEverySuccessor("armored")
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerRetirementClearsTheSameRentalForEverySuccessor("haste")
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerRetirementClearsTheSameRentalForEverySuccessor("shielded")
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerRetirementClearsTheSameRentalForEverySuccessor("regeneration")
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerRetirementClearsTheSameRentalForEverySuccessor("berserker")
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerRetirementIsSilentAndIdempotent("defeat")
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerRetirementIsSilentAndIdempotent("finish")
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerRetirementIsSilentAndIdempotent("end")
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerShieldOverflowAndExecutionAtDeadline(True)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerShieldOverflowAndExecutionAtDeadline(False)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerSimultaneousFinalDeaths(False)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerSimultaneousFinalDeaths(True)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerSurvivalRetiresPendingWithoutCredit
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerWarmHitsRepairExpiryAndDrain(True)
+  Soulvail.Tests.Game.Arena.ArenaFlowTests.BerserkerWarmHitsRepairExpiryAndDrain(False)
+  Soulvail.Tests.Game.Arena.ArenaMixTests.BerserkerTicketsAndPressure
+  Soulvail.Tests.Game.Arena.ArenaMixTests.DirectSubsetsAndIndependentUnlocks("berserker",16,"frog scorpion bullfrog")
+  Soulvail.Tests.Game.Authoring.ArenaAuthoringTests.InvalidAfterReimportRefusesCatalog("_effects._berserkerTriggerHp",0.0f,"BerserkerTriggerHp")

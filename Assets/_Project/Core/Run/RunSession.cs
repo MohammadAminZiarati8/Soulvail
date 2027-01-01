@@ -1489,7 +1489,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         // Written down, not decided: Unity resolves collision and reports where the player ended
         // up. Core never assigns a position to move anyone.
         State.PlayerPosition = snapshot.PlayerPosition;
-        State.Arena?.EnterFrame(snapshot);
+        State.Arena?.EnterFrame(snapshot, State.Time);
         if (!IsRunning)
             return;
 

@@ -150,8 +150,7 @@ public sealed class KillshotHandler : IEffectHandler<Killshot>, IEffectCastGuard
             DamageResult result;
             if (!_ordered[i].IsBoss && agent.Health.Fraction <= threshold)
             {
-                _events.Publish(new KillshotExecuted(agent.Id));
-                result = _enemies.Execute(agent.Id, now, _player);
+                result = _enemies.ExecuteKillshot(agent.Id, now, _player);
             }
             else
             {

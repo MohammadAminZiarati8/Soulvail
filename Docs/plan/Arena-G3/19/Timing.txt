@@ -1,0 +1,56 @@
+play3   Unity 6000.3.23f1   BerserkerRentals   combat age and remaining protection in seconds
+G319 full 9 t=0.000 pos=(-6.00, -0.01, 0.00) hp=75.4 left=0.000 owner= icon=None burst=None fire=0.00
+G319 above 9 t=0.000 pos=(-6.00, -0.01, 0.00) hp=23.6200027 left=0.000 owner= icon=None burst=None fire=0.00
+G319 activate 9 t=0.000 pos=(-6.00, -0.01, 0.00) hp=22.62 left=3.000 owner= icon=Swords burst=Activate fire=1.00
+G3-14 stable objects/meshes/materials/subscribers (10163, 880, 154, 478)
+G319 t1 9 t=0.050 pos=(-6.00, -0.01, 0.00) hp=22.62 left=2.950 owner= icon=Swords burst=Activate fire=1.00
+G319 t3 9 t=0.150 pos=(-6.00, -0.01, 0.00) hp=22.62 left=2.850 owner= icon=Swords burst=Activate fire=1.00
+G319 t3-resume 9 t=0.150 pos=(-6.00, -0.01, 0.00) hp=22.62 left=2.850 owner= icon=Swords burst=Activate fire=1.00
+G319 t6 9 t=0.300 pos=(-6.00, -0.01, 0.00) hp=22.62 left=2.700 owner= icon=Swords burst=Activate fire=1.00
+G319 t8 9 t=0.400 pos=(-6.00, -0.01, 0.00) hp=22.62 left=2.600 owner= icon=Swords burst=None fire=1.00
+G319 crowd 9 t=0.450 pos=(-6.00, -0.01, 0.00) hp=75.4 left=2.550 owner= icon=Swords burst=None fire=1.00
+G319 t15 9 t=0.750 pos=(-6.00, -0.01, 0.00) hp=75.4 left=2.250 owner= icon=Swords burst=None fire=1.00
+G319 t24 9 t=1.200 pos=(-6.00, -0.01, 0.00) hp=75.4 left=1.800 owner= icon=Swords burst=None fire=1.00
+G319 t30 9 t=1.500 pos=(-5.77, -0.01, 0.00) hp=75.4 left=1.500 owner= icon=Swords burst=None fire=1.00
+G319 t30-resume 9 t=1.500 pos=(-5.77, -0.01, 0.00) hp=75.4 left=1.500 owner= icon=Swords burst=None fire=1.00
+G319 Crouch30 9 t=1.500 pos=(-5.77, -0.01, 0.00) hp=75.4 left=1.500 owner= icon=Swords burst=None fire=1.00
+G319 Crouch35 9 t=1.750 pos=(-5.77, -0.01, 0.00) hp=75.4 left=1.250 owner= icon=Swords burst=None fire=1.00
+G319 t40 9 t=2.000 pos=(-4.04, 0.00, 0.00) hp=75.4 left=1.000 owner= icon=Swords burst=None fire=1.00
+G319 Air40 9 t=2.000 pos=(-4.04, 0.00, 0.00) hp=75.4 left=1.000 owner= icon=Swords burst=None fire=1.00
+G319 Air45 9 t=2.250 pos=(-1.15, 0.00, 0.00) hp=75.4 left=0.750 owner= icon=Swords burst=None fire=1.00
+G319 Land48 9 t=2.400 pos=(-1.01, 0.00, 0.00) hp=75.4 left=0.600 owner= icon=Swords burst=None fire=1.00
+G319 t50 9 t=2.500 pos=(-1.01, 0.00, 0.00) hp=75.4 left=0.500 owner= icon=Swords burst=None fire=1.00
+G319 t59 9 t=2.950 pos=(-1.01, 0.00, 0.00) hp=75.4 left=0.050 owner= icon=Swords burst=None fire=1.00
+G319 t59-resume 9 t=2.950 pos=(-1.01, 0.00, 0.00) hp=75.4 left=0.050 owner= icon=Swords burst=None fire=1.00
+G319 t60 9 t=3.000 pos=(-1.01, 0.00, 0.00) hp=75.4 left=0.000 owner= icon=Swords burst=None fire=0.65
+G319 t61 9 t=3.050 pos=(-1.01, 0.00, 0.00) hp=75.4 left=0.000 owner= icon=Swords burst=None fire=0.47
+G319 t62 9 t=3.100 pos=(-1.01, 0.00, 0.00) hp=75.4 left=0.000 owner= icon=Swords burst=None fire=0.29
+G319 t64 9 t=3.200 pos=(-1.01, -0.01, 0.00) hp=75.4 left=0.000 owner= icon=Swords burst=None fire=0.00
+G319 t66 9 t=3.300 pos=(-1.01, -0.01, 0.00) hp=75.4 left=0.000 owner= icon=Swords burst=None fire=0.00
+G319 recross 9 t=3.350 pos=(-1.01, -0.01, 0.00) hp=15.079998 left=0.000 owner= icon=Swords burst=None fire=0.00
+G319 spent-repair 13 t=3.400 pos=(-5.00, -0.01, 0.00) hp=15.079998 left=0.000 owner= icon=Swords burst=None fire=0.00
+G319 frog-regen 5 t=0.050 pos=(-3.00, 0.00, 0.00) hp=10.4399986 left=2.950 owner= icon=Swords burst=Activate fire=1.00
+G319 frog-move 5 t=0.200 pos=(-2.84, 0.00, 0.00) hp=10.4399986 left=2.800 owner= icon=Swords burst=Activate fire=1.00
+G319 frog-tell 5 t=0.250 pos=(-0.89, -0.01, 0.00) hp=10.4399986 left=2.750 owner= icon=Swords burst=Activate fire=1.00
+G319 frog-strike 5 t=0.650 pos=(-0.89, -0.01, 0.00) hp=10.4399986 left=2.350 owner= icon=Swords burst=None fire=1.00
+G319 frog-repair 13 t=0.700 pos=(-5.00, 0.00, 0.00) hp=10.4399986 left=2.300 owner= icon=Swords burst=None fire=1.00
+G319 unused 2 t=0.000 pos=(-4.00, 0.00, 0.00) hp=52.2 left=0.000 owner= icon=None burst=None fire=0.00
+G319 lethal 2 t=0.000 pos=(-5.00, 0.00, 0.00) hp=1 left=3.000 owner=Friendly icon=Swords burst=Activate fire=1.00
+G319 repeat 2 t=0.050 pos=(-5.00, 0.00, 0.00) hp=1 left=2.950 owner=Friendly icon=Swords burst=Activate fire=1.00
+G319 stun 2 t=0.100 pos=(-5.00, 0.00, 0.00) hp=1 left=2.900 owner=Friendly icon=Swords burst=Activate fire=1.00
+G319 root 2 t=0.400 pos=(-5.00, 0.00, 0.00) hp=1 left=2.600 owner=Friendly icon=Swords burst=None fire=1.00
+G319 knock 2 t=0.450 pos=(-5.33, 0.00, 0.00) hp=1 left=2.550 owner=Friendly icon=Swords burst=None fire=1.00
+G319 pending 21 t=0.500 pos=(-4.00, 0.00, 0.00) hp=1 left=2.500 owner=Friendly icon=Swords burst=None fire=1.00
+G319 slow 21 t=0.600 pos=(-3.96, -0.01, 0.22) hp=1 left=2.400 owner=Friendly icon=Swords burst=None fire=1.00
+G319 healed 21 t=0.600 pos=(-3.96, -0.01, 0.22) hp=31 left=2.400 owner=Friendly icon=Swords burst=None fire=1.00
+G319 warning 21 t=0.650 pos=(-1.00, 0.00, 0.00) hp=31 left=2.350 owner=Friendly icon=Swords burst=None fire=1.00
+G319 strike 21 t=1.250 pos=(-1.00, 0.00, 0.00) hp=31 left=1.750 owner=Friendly icon=Swords burst=None fire=1.00
+G319 pending-resume 21 t=1.250 pos=(-1.00, 0.00, 0.00) hp=31 left=1.750 owner=Friendly icon=Swords burst=None fire=1.00
+G319 last 21 t=2.950 pos=(-1.00, 0.00, 0.00) hp=31 left=0.050 owner=Friendly icon=Swords burst=None fire=1.00
+G319 Armor 10 t=0.050 pos=(-5.00, 0.00, 0.00) hp=1 left=2.950 owner=Friendly icon=Swords burst=Activate fire=1.00
+G3-14 stable objects/meshes/materials/subscribers (10163, 880, 154, 478)
+G319 Armor-break 10 t=0.200 pos=(-5.00, 0.00, 0.00) hp=1 left=2.800 owner=Friendly icon=Swords burst=Activate fire=1.00
+G319 Shield 8 t=0.050 pos=(-5.00, -0.01, 0.00) hp=1 left=2.950 owner=Friendly icon=Swords burst=Activate fire=1.00
+G3-14 stable objects/meshes/materials/subscribers (10163, 880, 154, 478)
+G319 Shield-break 8 t=0.200 pos=(-5.00, -0.01, 0.00) hp=1 left=2.800 owner=Friendly icon=Swords burst=Activate fire=1.00
+G319 retiring 9 t=0.050 pos=(-4.77, 0.00, 0.00) hp=1 left=2.950 owner=Friendly icon=Swords burst=Activate fire=1.00

@@ -136,6 +136,26 @@ public sealed class ArenaMixTests
     }
 
     [Test]
+    public void BerserkerTicketsAndPressure()
+    {
+        foreach (var (seed, winner) in new[] { (299, "armored"), (371, "armored"), (578, "berserker"), (432, "berserker") })
+        {
+            // Same ordinal and 500-ticket pool as RegenerationBullfrogTickets above.
+            var chosen = Assign(16, seed, "armored berserker", "bullfrog").Single();
+            Assert.AreEqual("modifier." + winner, chosen.Id.Value);
+        }
+        Assert.IsEmpty(Assign(15, 1, "berserker", "frog"));
+        Assert.IsEmpty(Assign(16, 1, "berserker", "frog scorpion bullfrog", ArenaObjective.Hazard));
+        foreach (string ally in new[] { "shaman", "jackal-priest" })
+            Assert.AreEqual(2, Assign(16, 1, "berserker", ally + " frog").Single().Ordinal);
+        foreach (string opponent in new[] { "explosive", "commander", "enraged", "berserker" })
+        {
+            string gates = opponent == "berserker" ? opponent : "berserker " + opponent;
+            Assert.AreEqual(1, Assign(26, 1, gates, "bullfrog frog scorpion frog").Length);
+        }
+    }
+
+    [Test]
     public void RegenerationChecksEveryHealerBeforeTheFirstRoll()
     {
         foreach (var support in new[] { "shaman", "jackal-priest", "shaman jackal-priest" })

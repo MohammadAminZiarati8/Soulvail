@@ -190,9 +190,23 @@ namespace Soulvail.Game.Views
         private readonly Sprite[] _shownIcons = new Sprite[SlotCount];
 
         internal Transform SharedBar => _anchor && IsShown ? _root.transform : null;
-        internal Vector3 BarPosition => _anchor.position;
+        private EnemyView _berserker;
+        internal Vector3 BarPosition => _berserker
+            ? _berserker.BubbleCenter + FacingCamera * Vector3.up * (_berserker.BubbleRadius + .14f)
+            : _anchor.position;
+
+        // A replacement may enter at the lethal floor without receiving a new damage event.
+        internal void FollowBerserker(EnemyView view, float fraction)
+        {
+            _berserker = view;
+            _fraction = _ghostFraction = fraction;
+            Draw();
+        }
+
+        private bool WoundedBerserker => _berserker && _fraction < 1;
+
         internal bool Hidden => _hidden;
-        internal Vector3 CueAnchor => _anchor ? _anchor.position : _root.transform.position;
+        internal Vector3 CueAnchor => _anchor ? BarPosition : _root.transform.position;
 
         // Keep the prefab anchor on its animated owner. Only the graphics join the run's canvas.
         internal void Share(Canvas canvas, ArenaHudAtlas atlas)
@@ -474,7 +488,7 @@ namespace Soulvail.Game.Views
 
         /// <summary>Whether the bar is currently drawn at all.</summary>
         public bool IsShown => _id != EnemyView.Unbound && !_isBoss && !_hidden &&
-            (_alwaysShow || _isElite || HasStatuses || _shownRemaining > 0f);
+            (_alwaysShow || _isElite || HasStatuses || WoundedBerserker || _shownRemaining > 0f);
 
         /// <summary>
         /// Told what it is standing over, on the rental. Before the body is in service.
@@ -501,6 +515,7 @@ namespace Soulvail.Game.Views
 
             _id = id;
             _hidden = false;
+            _berserker = null;
             ClearStatuses();
             _isElite = isElite;
             _isBoss = false;
@@ -536,6 +551,7 @@ namespace Soulvail.Game.Views
         {
             _id = EnemyView.Unbound;
             _hidden = false;
+            _berserker = null;
             ClearStatuses();
             _isElite = false;
             _isBoss = false;
@@ -670,7 +686,7 @@ namespace Soulvail.Game.Views
 
             if (_anchor)
             {
-                _root.transform.SetPositionAndRotation(_anchor.position, FacingCamera);
+                _root.transform.SetPositionAndRotation(BarPosition, FacingCamera);
                 _root.transform.localScale = _anchor.lossyScale;
                 return;
             }
@@ -801,7 +817,7 @@ namespace Soulvail.Game.Views
                 return 0f;
             }
 
-            if (_alwaysShow || _isElite || HasStatuses)
+            if (_alwaysShow || _isElite || HasStatuses || WoundedBerserker)
             {
                 return 1f;
             }

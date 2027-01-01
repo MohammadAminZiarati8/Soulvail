@@ -10,11 +10,11 @@ namespace Soulvail.Game.Views;
 /// <summary>One presentation slot per living rental. Only the event watermark survives repair.</summary>
 public sealed class ArenaCues
 {
-    public enum Glyph { None, Bolt, Crest, Pennant, Plus, Healing }
+    public enum Glyph { None, Bolt, Crest, Pennant, Plus, Healing, Swords }
     public enum Pulse { None, Activate, Break, Spark }
     public record struct Style(Glyph Icon, bool Accent = false, float Range = 0, int Stacks = 0);
     public record struct Frame(int Id, Style Style, bool Recipient, Pulse Pulse, float Progress,
-        float ShieldFraction = 0, double HealingTime = 0);
+        float ShieldFraction = 0, double HealingTime = 0, float BerserkAge = 0, float Flame = 0);
 
     private struct Slot
     {
@@ -25,6 +25,7 @@ public sealed class ArenaCues
         public double Start;
         public int ArmorOrdinal;
         public int ShieldOrdinal;
+        public bool Berserker;
     }
 
     private const float PulseSeconds = .32f;
@@ -73,7 +74,12 @@ public sealed class ArenaCues
             ref var slot = ref _slots[i];
             slot = new Slot { Id = id };
             var binding = state.ArenaBinding(id);
-            if (binding?.Modifier?.Effect is ArenaPlan.Haste)
+            if (binding?.Modifier?.Effect is ArenaPlan.Berserker)
+            {
+                slot.Berserker = true;
+                HasPresentation = true;
+            }
+            else if (binding?.Modifier?.Effect is ArenaPlan.Haste)
             {
                 slot.Style = new Style(Glyph.Bolt);
                 HasPresentation = true;
@@ -215,6 +221,17 @@ public sealed class ArenaCues
         frame = default;
         if (slot.Id == 0 || !Live(slot.Id))
             return false;
+        // Sample the original activation, even on a replacement. No new burst or independent clock.
+        if (slot.Berserker && _session.State.ArenaBinding(slot.Id) is
+            { BerserkAt: not null, Modifier: { Effect: ArenaPlan.Berserker rule } } life)
+        {
+            float age = life.BerserkAge;
+            bool burst = age < PulseSeconds;
+            float flame = life.ProtectionLeft > 0 ? 1 : .65f * Mathf.Clamp01(1 - (age - rule.ProtectionSeconds) / .18f);
+            frame = new Frame(slot.Id, new Style(Glyph.Swords), slot.Recipient,
+                burst ? Pulse.Activate : Pulse.None, burst ? age / PulseSeconds : 0, BerserkAge: age, Flame: flame);
+            return true;
+        }
         float progress = 0;
         if (slot.Pulse != Pulse.None)
         {

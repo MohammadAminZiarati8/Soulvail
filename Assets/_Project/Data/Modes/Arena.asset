@@ -176,7 +176,7 @@ MonoBehaviour:
         _weightPercent: 50
     - _id: modifier.berserker
       _gate:
-        _enabled: 0
+        _enabled: 1
         _firstWave: 16
         _weight: 2
       _limit: 1

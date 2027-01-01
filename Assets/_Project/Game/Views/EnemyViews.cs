@@ -588,15 +588,17 @@ public sealed class EnemyViews : IDisposable
         // of the previous tenant's treatment over it. The flag rides the event rather than being
         // looked up — this class holds a look book and no catalog, which is what keeps
         // Spawn_NoCatalogIsConsulted true (M3-13b rule 6).
+        var binding = Cues == null ? null : _session.State.ArenaBinding(evt.Id);
         EnemyHealthBar healthBar = view.HealthBar;
 
         if (healthBar != null)
         {
             healthBar.Bind(evt.Id, evt.IsElite);
+            if (binding?.Modifier?.Effect is ArenaPlan.Berserker)
+                healthBar.FollowBerserker(view, _session.State.EnemyHealthFraction(evt.Id) ?? 1);
         }
 
-        view.Bind(evt.Id, position, Cues != null &&
-            _session.State.ArenaBinding(evt.Id)?.Modifier?.Effect is ArenaPlan.Haste);
+        view.Bind(evt.Id, position, binding?.Modifier?.Effect is ArenaPlan.Haste);
         view.GetComponent<EnemyStatusView>()?.Bind(evt.Id);
         if (view.TryGetComponent(out MatriarchView matriarch))
         {

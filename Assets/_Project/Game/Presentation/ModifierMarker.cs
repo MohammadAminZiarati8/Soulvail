@@ -51,7 +51,17 @@ namespace Soulvail.Game.Presentation
         {
             mesh.Clear();
             float x = -rectTransform.sizeDelta.x / 2;
-            if (_icon != Glyph.None)
+            if (_icon == Glyph.Swords)
+            {
+                x += 23;
+                Bevel(23, 23, Palette.Ink);
+                Bevel(20, 20, new Color32(255, 74, 56, 255));
+                Bevel(17, 17, new Color32(85, 16, 29, 255));
+                Sword(-1);
+                Sword(1);
+                x += 23;
+            }
+            else if (_icon != Glyph.None)
             {
                 x += 17;
                 Bevel(17, 18, Palette.Ink);
@@ -113,6 +123,16 @@ namespace Soulvail.Game.Presentation
                 Wing(8, 4, Palette.EnemyBar);
             }
 
+            void Sword(int side)
+            {
+                Vector2 Point(float along, float across) => new(side * (along + across), along - across);
+                Color32 hilt = new(255, 180, 95, 255);
+                Quad(Point(-15, -1.5f), Point(-15, 1.5f), Point(-7, -1.5f), Point(-7, 1.5f), hilt);
+                Quad(Point(-8, -3), Point(-8, 3), Point(10, -3), Point(10, 3), Palette.Ink);
+                Quad(Point(-7, -2), Point(-7, 2), Point(10, -2), Point(10, 2), Color.white);
+                Quad(Point(10, -2), Point(10, 2), Point(14, 0), Point(14, 0), Color.white);
+                Quad(Point(-10, -5), Point(-10, 5), Point(-7, -5), Point(-7, 5), hilt);
+            }
             void Wing(float w, float h, Color tint)
             {
                 for (int i = -1; i <= 1; i += 2)

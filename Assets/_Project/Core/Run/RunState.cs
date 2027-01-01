@@ -1157,6 +1157,9 @@ public sealed class RunState
     public float EnemySlowFraction(int id) =>
         Enemies.Registry.TryGet(id, out var enemy) && enemy.IsAlive ? enemy.CrowdControl.SlowFraction : 0f;
 
+    public float? EnemyHealthFraction(int id) =>
+        Enemies.Registry.TryGet(id, out var enemy) && enemy.IsAlive ? enemy.Health.Fraction : null;
+
     public bool IsEnemyAlive(int id) => Enemies.Registry.TryGet(id, out var enemy) && enemy.IsAlive;
 
     /// <summary>

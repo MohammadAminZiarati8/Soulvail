@@ -992,9 +992,9 @@ public sealed class EnemySystem
     public bool IsMarked(int enemyId) =>
         TryLiving(enemyId, out EnemyAgent agent) && agent.CrowdControl.IsMarked;
 
-    /// <summary>Replace a free direct contribution. Accepted Haste owns its slot until release.</summary>
+    /// <summary>Replace a free direct contribution. An assigned Haste or Berserker owns its slot until release.</summary>
     public bool SetDirectMovementBonus(int enemyId, float fraction) =>
-        TryLiving(enemyId, out var agent) && agent.ArenaBinding?.Modifier?.Effect is not Save.ArenaPlan.Haste &&
+        TryLiving(enemyId, out var agent) && agent.ArenaBinding?.Modifier?.Effect is not (Save.ArenaPlan.Haste or Save.ArenaPlan.Berserker) &&
         agent.CrowdControl.SetDirectMovementBonus(fraction);
 
     /// <summary>Replace the single Commander contribution. Zero removes it.</summary>
@@ -1149,6 +1149,10 @@ public sealed class EnemySystem
         => ResolveDamage(enemyId, amount, now, player, execute: false, explode: true,
             heroPosition: player?.Blackboard.PlayerPosition);
 
+    internal DamageResult ApplyAxeDamage(int enemyId, float amount, float now, PlayerCombat player, Action<float> onKill)
+        => ResolveDamage(enemyId, amount, now, player, execute: false, explode: true,
+            heroPosition: player?.Blackboard.PlayerPosition, onKill: onKill);
+
     internal DamageResult ApplyHeroDamage(int enemyId, float amount, float now, PlayerCombat player,
         Vector3 heroPosition, Vector3 towardSource)
         => ResolveDamage(enemyId, amount, now, player, execute: false, explode: true,
@@ -1177,6 +1181,9 @@ public sealed class EnemySystem
     public DamageResult ApplyGuardPiercingDamage(int enemyId, float amount, float now, PlayerCombat player)
         => ResolveDamage(enemyId, amount, now, player, execute: false, explode: true, pierceGuard: true);
 
+    internal DamageResult ExecuteKillshot(int enemyId, float now, PlayerCombat player)
+        => ResolveDamage(enemyId, 0f, now, player, execute: true, explode: true, killshot: true);
+
     /// <summary>Kill a living non-boss through the same reward and announcement path as damage.</summary>
     public DamageResult Execute(int enemyId, float now, PlayerCombat player)
         => ResolveDamage(enemyId, 0f, now, player, execute: true, explode: true);
@@ -1200,7 +1207,8 @@ public sealed class EnemySystem
     private DamageResult ResolveDamage(
         int enemyId, float amount, float now, PlayerCombat player, bool execute, bool explode,
         bool pierceGuard = false, Vector3? heroPosition = null, Vector3? towardSource = null,
-        Vector3? damageSource = null, DamageOwner source = DamageOwner.Friendly)
+        Vector3? damageSource = null, DamageOwner source = DamageOwner.Friendly,
+        bool killshot = false, Action<float> onKill = null)
     {
         if (player is null)
         {
@@ -1216,6 +1224,9 @@ public sealed class EnemySystem
 
         float hpBefore = agent.Health.Current;
         float grantedBefore = agent.Arena != null && !execute ? agent.Health.GrantedShield : 0;
+        var target = agent.ArenaBinding;
+        float floor = target?.LethalFloor ?? 0;
+        bool saved = false;
         DamageResult result;
         if (execute)
         {
@@ -1224,8 +1235,18 @@ public sealed class EnemySystem
                 return DamageResult.None;
             }
 
-            result = new DamageResult(0f, agent.Health.Current, blocked: false, killed: true);
-            agent.Health.Restore(0f, 0f);
+            if (floor > 0)
+            {
+                saved = true;
+                result = agent.Health.InterceptExecution(floor);
+            }
+            else
+            {
+                if (killshot)
+                    _events.Publish(new KillshotExecuted(enemyId));
+                result = new DamageResult(0f, agent.Health.Current, blocked: false, killed: true);
+                agent.Health.Restore(0f, 0f);
+            }
         }
         else
         {
@@ -1236,7 +1257,6 @@ public sealed class EnemySystem
                 ? hierophant.WardDamageScale(Registry)
                 : 1f;
             float scaledAmount = amount * agent.DamageTaken.Value * wardScale;
-            var target = agent.ArenaBinding;
             float threshold = 0;
             bool protectedHit = false;
             if (target is { ArmorBroken: false, Modifier: { Effect: Save.ArenaPlan.Armored armor } })
@@ -1249,7 +1269,9 @@ public sealed class EnemySystem
             result = !pierceGuard && agent.Behaviour is BossBehaviour { Inner: ColossusBehaviour colossus }
                 && (towardSource ?? ((damageSource ?? heroPosition) - agent.Position)) is Vector3 direction
                 ? colossus.ApplyShoulderHit(scaledAmount, now, direction, _events)
-                : agent.Health.ApplyDamage(scaledAmount, now, ignoreGuard);
+                : floor > 0
+                    ? agent.Health.ApplyArenaDamage(scaledAmount, now, ignoreGuard, floor, out saved)
+                    : agent.Health.ApplyDamage(scaledAmount, now, ignoreGuard);
 
             if (threshold > 0 && result.ToHp > 0 && target is { } owner)
             {
@@ -1264,16 +1286,19 @@ public sealed class EnemySystem
                 _events.Publish(new ArenaEnemyRuntime.ShieldBroken(shield.Wave, shield.Ordinal, enemyId));
         }
 
+        if (floor > 0 && (saved || result.ToHp > 0))
+            Arena.AfterDamage(agent, source, saved, onKill);
+
         // Granted absorption is absent from DamageResult. Execute clears grants without spending them.
         if (!result.Blocked && agent.ArenaBinding is { } binding)
         {
             float absorbed = execute ? 0 : Math.Max(0, grantedBefore - agent.Health.GrantedShield);
-            if (absorbed > 0 || result.Applied > 0)
+            if (saved || absorbed > 0 || result.Applied > 0)
             {
                 if (!result.Killed && binding.Modifier?.Effect is Save.ArenaPlan.Regeneration regen)
                     Arena.Interrupt(binding, regen.DelaySeconds);
                 Arena.AcceptedHit?.Invoke(new ArenaEnemyRuntime.Hit(binding, source, now, amount, execute,
-                    pierceGuard, agent.Health.MaxHp.Value, hpBefore, agent.Health.Current, absorbed, result));
+                    pierceGuard, agent.Health.MaxHp.Value, hpBefore, agent.Health.Current, absorbed, result, saved));
             }
         }
 
@@ -1326,107 +1351,120 @@ public sealed class EnemySystem
             }
         }
 
-        // Exactly once per life without a flag to remember it: Killed is true only on the call that
-        // took HP to zero, and every later call finds a corpse and returns None above.
         if (result.Killed)
-        {
-            // Stamped before the announcement, so the corpse is already on the clock by the time
-            // anything handles the death — the same order as Spawn's register-then-announce.
-            agent.DiedAt = now;
-            if (agent.Behaviour is StormCallerBehaviour)
-            {
-                Tornadoes.Collapse(enemyId, now);
-            }
-
-            // Stage modes credit deaths regardless of source. Summons give no XP.
-            // Campaign bosses bank a grant to be priced by progression.
-            // ArenaFlow banks both counters only after matching the death to a live appointment.
-            if (Arena == null && agent.PaysXp)
-            {
-                if (agent.XpShares.Count != 0)
-                {
-                    PendingXp += agent.XpShares[0];
-                }
-                else if (_usesCampaignBossXp && agent.Behaviour is BossBehaviour)
-                {
-                    _pendingBossRewards++;
-                }
-                else
-                {
-                    PendingXp += agent.Spec.XpValue;
-                }
-            }
-
-            if (Arena == null)
-                PendingKills++;
-
-            // The third thing banked on that line, and the first that is not a number (M5-04b rule
-            // 2). CH §3.2's Rise stands a Wight up *where the corpse fell*, and neither counter above
-            // can say where — so the death itself is written down and drained the same way, by a
-            // pull from the tick rather than by core subscribing to its own event.
-            //
-            // Bank the fact before publishing. Arena resolves its entitlement in the death drain.
-            Bank(agent, source);
-
-            // Capture before clearing perception. A fuse may predate the current Challenge.
-            ChallengeTarget blast = agent.Behaviour is BloaterBehaviour bloater
-                ? bloater.BlastTarget : default;
-
-            // Death ends every status silently (MK-06a rule 7): nothing about it follows EnemyDied.
-            // Hidden too, and as silently (JG-22a rule 8).
-            agent.IsHidden = false;
-            if (agent.Blackboard.ChallengePetId != 0)
-            {
-                SetChallenge(agent, null);
-            }
-            agent.CrowdControl.Reset();
-            agent.Poison.Reset();
-
-            if (agent.Spec.Shine is not null && agent.Behaviour is ChaserBehaviour glassback)
-            {
-                glassback.EndShineOnDeath(_events);
-            }
-
-            MatriarchBehaviour matriarch = (agent.Behaviour as BossBehaviour)?.Inner as MatriarchBehaviour;
-            matriarch?.ClearEncounter();
-            BuriedKingBehaviour king = (agent.Behaviour as BossBehaviour)?.Inner as BuriedKingBehaviour;
-            king?.ClearEncounter(_events);
-
-            _events.Publish(new EnemyDied(enemyId, agent.Spec.Id, agent.Position));
-
-            if (explode && agent.Spec.Brood is BroodSpec brood)
-            {
-                agent.BroodBurstAt = now + brood.BurstDelay;
-                _events.Publish(new EnemyBroodSwelling(enemyId, brood.BurstDelay));
-            }
-
-            // JG-24a rule 6: a Thornweaver's walls go with it, and only its own.
-            if (agent.Behaviour is ThornweaverBehaviour weaver)
-            {
-                weaver.WitherWalls();
-            }
-
-            // After the death and not instead of it (M2-08 rule 1). The trigger is the spec rather
-            // than the kind, which is what makes "explodes on death" true however it died — shot at
-            // range, cut down mid-fuse, killed by a Charge, or killed by its own fuse — and true for
-            // anything that ever gets an explosion block, M7-02's Volatile affix included, with no
-            // switch on an archetype to keep in step.
-            //
-            // JG-26d rule 4: a summon taken by its boss's death does not go off, so the boss falling
-            // never hurts the player.
-            if (explode && agent.Spec.Explosion != null)
-            {
-                Explode(agent, now, player, blast);
-            }
-
-            // JG-26d rule 2: last, so the boss's own EnemyDied comes first.
-            if (Pair == null && agent.ArenaOrdinal > 0 && agent.Behaviour is BossBehaviour && source is DamageOwner.Friendly or DamageOwner.Pet)
-                _soloDefeated = true; // RetireWave removes the brood and escorts silently after the death drain.
-            else if (agent.Behaviour is BossBehaviour)
-                RetireOwner(enemyId);
-        }
+            FinishDeath(agent, now, player, source, explode);
 
         return result;
+    }
+
+    // The original hit already paid for its actual HP loss. Expiry is a death, never a second hit.
+    internal void ResolvePendingDeath(int id, float now, PlayerCombat player, DamageOwner owner, Action<float> onKill)
+    {
+        if (!TryLiving(id, out var agent) || agent.ArenaBinding is not { LethalOwner: not null, ProtectionLeft: 0 })
+            return;
+        agent.Health.Restore(0, 0);
+        FinishDeath(agent, now, player, owner, explode: true);
+        if (AllowsKillEffect(id))
+            onKill?.Invoke(now);
+    }
+
+    private void FinishDeath(EnemyAgent agent, float now, PlayerCombat player, DamageOwner source, bool explode)
+    {
+        int enemyId = agent.Id;
+        // Stamped before the announcement, so the corpse is already on the clock by the time
+        // anything handles the death — the same order as Spawn's register-then-announce.
+        agent.DiedAt = now;
+        if (agent.Behaviour is StormCallerBehaviour)
+        {
+            Tornadoes.Collapse(enemyId, now);
+        }
+
+        // Stage modes credit deaths regardless of source. Summons give no XP.
+        // Campaign bosses bank a grant to be priced by progression.
+        // ArenaFlow banks both counters only after matching the death to a live appointment.
+        if (Arena == null && agent.PaysXp)
+        {
+            if (agent.XpShares.Count != 0)
+            {
+                PendingXp += agent.XpShares[0];
+            }
+            else if (_usesCampaignBossXp && agent.Behaviour is BossBehaviour)
+            {
+                _pendingBossRewards++;
+            }
+            else
+            {
+                PendingXp += agent.Spec.XpValue;
+            }
+        }
+
+        if (Arena == null)
+            PendingKills++;
+
+        // The third thing banked on that line, and the first that is not a number (M5-04b rule
+        // 2). CH §3.2's Rise stands a Wight up *where the corpse fell*, and neither counter above
+        // can say where — so the death itself is written down and drained the same way, by a
+        // pull from the tick rather than by core subscribing to its own event.
+        //
+        // Bank the fact before publishing. Arena resolves its entitlement in the death drain.
+        Bank(agent, source);
+
+        // Capture before clearing perception. A fuse may predate the current Challenge.
+        ChallengeTarget blast = agent.Behaviour is BloaterBehaviour bloater
+            ? bloater.BlastTarget : default;
+
+        // Death ends every status silently (MK-06a rule 7): nothing about it follows EnemyDied.
+        // Hidden too, and as silently (JG-22a rule 8).
+        agent.IsHidden = false;
+        if (agent.Blackboard.ChallengePetId != 0)
+        {
+            SetChallenge(agent, null);
+        }
+        agent.CrowdControl.Reset();
+        agent.Poison.Reset();
+
+        if (agent.Spec.Shine is not null && agent.Behaviour is ChaserBehaviour glassback)
+        {
+            glassback.EndShineOnDeath(_events);
+        }
+
+        MatriarchBehaviour matriarch = (agent.Behaviour as BossBehaviour)?.Inner as MatriarchBehaviour;
+        matriarch?.ClearEncounter();
+        BuriedKingBehaviour king = (agent.Behaviour as BossBehaviour)?.Inner as BuriedKingBehaviour;
+        king?.ClearEncounter(_events);
+
+        _events.Publish(new EnemyDied(enemyId, agent.Spec.Id, agent.Position));
+
+        if (explode && agent.Spec.Brood is BroodSpec brood)
+        {
+            agent.BroodBurstAt = now + brood.BurstDelay;
+            _events.Publish(new EnemyBroodSwelling(enemyId, brood.BurstDelay));
+        }
+
+        // JG-24a rule 6: a Thornweaver's walls go with it, and only its own.
+        if (agent.Behaviour is ThornweaverBehaviour weaver)
+        {
+            weaver.WitherWalls();
+        }
+
+        // After the death and not instead of it (M2-08 rule 1). The trigger is the spec rather
+        // than the kind, which is what makes "explodes on death" true however it died — shot at
+        // range, cut down mid-fuse, killed by a Charge, or killed by its own fuse — and true for
+        // anything that ever gets an explosion block, M7-02's Volatile affix included, with no
+        // switch on an archetype to keep in step.
+        //
+        // JG-26d rule 4: a summon taken by its boss's death does not go off, so the boss falling
+        // never hurts the player.
+        if (explode && agent.Spec.Explosion != null)
+        {
+            Explode(agent, now, player, blast);
+        }
+
+        // JG-26d rule 2: last, so the boss's own EnemyDied comes first.
+        if (Pair == null && agent.ArenaOrdinal > 0 && agent.Behaviour is BossBehaviour && source is DamageOwner.Friendly or DamageOwner.Pet)
+            _soloDefeated = true; // RetireWave removes the brood and escorts silently after the death drain.
+        else if (agent.Behaviour is BossBehaviour)
+            RetireOwner(enemyId);
     }
 
     private void CancelAttacks(int id)

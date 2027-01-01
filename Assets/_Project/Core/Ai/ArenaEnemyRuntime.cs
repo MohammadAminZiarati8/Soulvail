@@ -13,6 +13,15 @@ public sealed class ArenaEnemyRuntime
     public record struct Binding(int Wave, int Ordinal, int Id, ArenaRole Role,
         ArenaPlan.Modifier? Modifier, double ActiveSeconds)
     {
+        public float BerserkThreshold { get; internal set; } = 0;
+        public double? BerserkAt { get; internal set; } = null;
+        public DamageOwner? LethalOwner { get; internal set; } = null;
+        // Sum eligible time in double, compare at the precision of the authored duration and Dt.
+        public float BerserkAge => BerserkAt is double start ? (float)(ActiveSeconds - start) : 0;
+        public float ProtectionLeft => BerserkAt.HasValue && Modifier?.Effect is ArenaPlan.Berserker b
+            ? Math.Max(0, b.ProtectionSeconds - BerserkAge) : 0;
+        internal float LethalFloor => Modifier?.Effect is ArenaPlan.Berserker b && (!BerserkAt.HasValue || ProtectionLeft > 0)
+            ? b.LethalFloorHp : 0;
         public bool ArmorBroken { get; internal set; } = false;
         public int ArmorSequence { get; internal set; } = 0;
         public float ShieldCapacity { get; internal set; } = 0;
@@ -30,7 +39,7 @@ public sealed class ArenaEnemyRuntime
 
     public record struct Hit(Binding Target, DamageOwner Source, float Now, float Requested,
         bool Execute, bool Pierce, float MaxHp, float Before, float After, float GrantedAbsorbed,
-        DamageResult Result);
+        DamageResult Result, bool LethalPrevented = false);
 
     public record struct Attack(Binding Source, float Authored, float Scaled, bool Reflection);
 
@@ -45,6 +54,7 @@ public sealed class ArenaEnemyRuntime
         public GrantedShieldPool Grants;
         public Health Patient;
         public double HealRemainder;
+        public Action<float> OnLethalKill;
     }
 
     private readonly Life[] _lives = new Life[ArenaPlan.MaxArrivals];
@@ -126,6 +136,11 @@ public sealed class ArenaEnemyRuntime
             life.Binding.ShieldCapacity = agent.Health.MaxHp.Value * shield.Hp;
             agent.Health.GrantShield(life.Binding.ShieldCapacity, assignment.Effect);
         }
+        else if (life.Binding.Modifier?.Effect is ArenaPlan.Berserker rule)
+        {
+            // Store the resolved line at HP precision, including on Mono with wider intermediates.
+            life.Binding.BerserkThreshold = agent.Health.MaxHp.Value * rule.TriggerHp;
+        }
         else if (life.Binding.Modifier?.Effect is ArenaPlan.Regeneration regen)
         {
             float max = agent.Health.MaxHp.Value;
@@ -140,6 +155,8 @@ public sealed class ArenaEnemyRuntime
         // contribution, independently of native status timers on the old rental.
         if (life.Binding.Modifier?.Effect is ArenaPlan.Haste haste)
             agent.CrowdControl.SetDirectMovementBonus(haste.Move);
+        else if (life.Binding.BerserkAt.HasValue && life.Binding.Modifier?.Effect is ArenaPlan.Berserker berserker)
+            agent.CrowdControl.SetDirectMovementBonus(berserker.Move);
     }
 
     internal Binding? Current(EnemyAgent agent)
@@ -173,13 +190,31 @@ public sealed class ArenaEnemyRuntime
         life.Patient = null;
         life.Binding.Id = 0;
         agent.Arena = null;
-        if (binding.Modifier?.Effect is ArenaPlan.Haste)
+        if (binding.BerserkAt.HasValue || binding.Modifier?.Effect is ArenaPlan.Haste)
             agent.CrowdControl.SetDirectMovementBonus(0);
     }
 
     internal bool AwaitingRepair(int ordinal) => _lives[ordinal - 1].Remaining > 0;
 
-    internal void Advance(float dt)
+    internal void AfterDamage(EnemyAgent agent, DamageOwner owner, bool lethal, Action<float> onKill)
+    {
+        ref var life = ref _lives[agent.ArenaOrdinal - 1];
+        ref var state = ref life.Binding;
+        if (state.Modifier?.Effect is not ArenaPlan.Berserker b)
+            return;
+        if (!state.BerserkAt.HasValue && (lethal || agent.Health.Current <= state.BerserkThreshold))
+        {
+            state.BerserkAt = state.ActiveSeconds;
+            agent.CrowdControl.SetDirectMovementBonus(b.Move);
+        }
+        if (lethal && !state.LethalOwner.HasValue)
+        {
+            state.LethalOwner = owner;
+            life.OnLethalKill = onKill;
+        }
+    }
+
+    internal void Advance(float dt, float now, EnemySystem enemies, PlayerCombat player)
     {
         if (Wave == 0 || !(dt > 0) || !float.IsFinite(dt))
             return;
@@ -191,6 +226,8 @@ public sealed class ArenaEnemyRuntime
             life.Binding.ActiveSeconds += dt;
             if (life.Patient != null)
                 Regenerate(ref life, dt);
+            if (life.Binding.LethalOwner is DamageOwner owner && life.Binding.ProtectionLeft == 0)
+                enemies.ResolvePendingDeath(life.Binding.Id, now, player, owner, life.OnLethalKill);
         }
     }
 
@@ -248,8 +285,13 @@ public sealed class ArenaEnemyRuntime
 
     internal float Commit(EnemyAgent agent, float authored, float scaled, bool reflection)
     {
-        if (Committing != null && Current(agent) is { } binding)
-            return Committing(new Attack(binding, authored, scaled, reflection));
+        if (Current(agent) is { } binding)
+        {
+            if (binding.BerserkAt.HasValue && binding.Modifier?.Effect is ArenaPlan.Berserker b)
+                scaled *= 1 + b.Damage;
+            if (Committing != null)
+                return Committing(new Attack(binding, authored, scaled, reflection));
+        }
         return scaled;
     }
 
@@ -265,7 +307,12 @@ public sealed class ArenaEnemyRuntime
     internal void Death(EnemyAgent agent, in EnemyDeath death)
     {
         Died?.Invoke(death);
+        if (!death.Binding.HasValue)
+            return;
         Release(agent);
+        ref var life = ref _lives[death.Ordinal - 1];
+        life.OnLethalKill = null;
+        life.Binding.LethalOwner = null;
     }
 
     internal void Retire()

@@ -243,6 +243,28 @@ public sealed class ArenaDiskTests
     }
 
     [Test]
+    public void BerserkerOpeningFreezesFiveParametersAcrossClosedGates()
+    {
+        var original = Read(File.ReadAllText("Docs/plan/Arena-G3/19/Normal.json"));
+        Assert.AreEqual(new ArenaPlan.Berserker(.3f, .3f, .2f, 3, 1), original.Plan.Modifiers.Single().Effect);
+        var settings = ArenaBalance.Initial();
+        settings.Effects = settings.Effects with
+        {
+            BerserkerTriggerHp = 24,
+            BerserkerDamage = 21,
+            BerserkerMove = 12,
+            ProtectionSeconds = 1.75f,
+            LethalFloorHp = .625f
+        };
+        var chosen = WithSelection(original, settings, new ArenaPlan.Assignment(1, new ContentId("modifier.berserker")));
+        File.WriteAllText(Arena, Encode(_catalog, chosen));
+        var closed = WithTestModifiers(_catalog, ArenaBalance.Initial());
+        var restored = new LocalJsonSaveStore(_root, closed).LoadArena().Result.Value;
+        Assert.True(chosen.Matches(restored));
+        Assert.AreEqual(new ArenaPlan.Berserker(.24f, .21f, .12f, 1.75f, .625f), restored.Plan.Modifiers.Single().Effect);
+    }
+
+    [Test]
     public void RegenerationOpeningKeepsItsPayloadWithEveryGateClosed()
     {
         var settings = ArenaBalance.Initial();

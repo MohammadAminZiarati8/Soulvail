@@ -25,6 +25,9 @@ public sealed class Poison
     /// <summary>What the last pulse (or the pulses of the last <see cref="Tick"/>) dealt each.</summary>
     internal float PulseDamage { get; private set; }
 
+    internal bool NextPulseThreatens(float hp) => Stacks > 0 && _pulseClock + Remaining >= PulseSeconds &&
+        Stacks * DamagePerStackPerSecond * PulseSeconds >= hp;
+
     /// <returns>True when the stack count or the remaining time grew.</returns>
     internal bool Apply(float damagePerStackPerSecond, float seconds, int maxStacks = MaxStacks)
     {

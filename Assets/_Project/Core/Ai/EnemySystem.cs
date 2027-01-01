@@ -40,6 +40,7 @@ public readonly struct EnemyDeath
     public DamageOwner Source { get; }
     public int Ordinal { get; }
     public ArenaEnemyRuntime.Binding? Binding { get; }
+    public float RawContactDamage { get; }
     public int Wave { get; }
 
     internal EnemyDeath(EnemyAgent victim, DamageOwner source, int wave)
@@ -51,6 +52,7 @@ public readonly struct EnemyDeath
         Source = source;
         Ordinal = victim.ArenaOrdinal;
         Binding = victim.ArenaBinding;
+        RawContactDamage = victim.Spec.ContactDamage;
         Wave = wave;
     }
 
@@ -1738,7 +1740,9 @@ public sealed class EnemySystem
     /// to go.
     /// </para>
     /// </remarks>
-    public void Tick(in EnemyTickContext ctx)
+    public void Tick(in EnemyTickContext ctx) => TickActors(ctx, null, null, false);
+
+    internal void TickActors(in EnemyTickContext ctx, RunState state, WorldSnapshot world, bool groundAttack)
     {
         if (_soloDefeated)
             return;
@@ -1748,7 +1752,7 @@ public sealed class EnemySystem
 
         // MK-06a rule 6: every timer counts down before any behaviour runs, in a pass of its own so
         // a status one behaviour applies to a later agent is not shortened on the tick it landed.
-        bool needsMoveGate = Arena?.Exits.Count > 0;
+        bool needsMoveGate = false;
 
         for (int i = 0; i < agents.Length; i++)
         {
@@ -1794,6 +1798,10 @@ public sealed class EnemySystem
 
             needsMoveGate |= agent.CrowdControl.IsRooted || agent.Spec.Brood != null;
         }
+
+        // Poison can kill before an otherwise conflicting telegraph in this very pass.
+        state?.Arena?.BeforeDecisions(state, world, groundAttack);
+        needsMoveGate |= Arena?.Exits.Count > 0;
 
         // One derived context per tick lets the gate apply roots and remember brood facing.
         _rootGate.Inner = ctx.Intents;

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using Soulvail.Core.Combat;
+using Soulvail.Core.Content;
 using Soulvail.Core.Director;
 using Soulvail.Core.Events;
 using Soulvail.Game.Adapters;
@@ -53,6 +55,9 @@ public sealed class TelegraphRings : IDisposable
     private readonly TelegraphRingView[] _reserved = new TelegraphRingView[Core.Save.ArenaPlan.MaxArrivals];
     private readonly IDisposable _reservation;
     private readonly IDisposable _retired;
+    private readonly IDisposable _blast;
+    private readonly (int Ordinal, TelegraphRingView Ring)[] _blasts = new (int, TelegraphRingView)[ArenaRules.BlastLimit];
+    private Texture2D _blastAtlas;
     private int _reservedCount;
     private readonly IDisposable _telegraphedSubscription;
     private readonly IDisposable _explodedSubscription;
@@ -107,7 +112,13 @@ public sealed class TelegraphRings : IDisposable
 
         // Resolve the strike listener before the first wave. RunScope owns disposal.
         _preview = hub.Subscribe<ArenaSectorPreview>(Preview);
-        _wave = hub.Subscribe<ArenaWaveStarted>(_ => ClearPreview());
+        _wave = hub.Subscribe<ArenaWaveStarted>(wave =>
+        {
+            ClearPreview();
+            if (wave.HasExplosive && _blastAtlas == null)
+                _blastAtlas = BlastAtlas();
+        });
+        _blast = hub.Subscribe<ArenaExits.Cue>(OnBlast);
         _ended = hub.Subscribe<RunEnded>(_ => ClearPreview());
         _retired = hub.Subscribe<ArenaWorldRetired>(_ => ReleaseWorld());
         _reservation = hub.Subscribe<ArenaWarning>(OnReservation);
@@ -198,6 +209,15 @@ public sealed class TelegraphRings : IDisposable
         _wave.Dispose();
         _ended.Dispose();
         _retired.Dispose();
+        _blast.Dispose();
+        Array.Clear(_blasts, 0, _blasts.Length);
+        if (_blastAtlas != null)
+        {
+            if (Application.isPlaying)
+                UnityEngine.Object.Destroy(_blastAtlas);
+            else
+                UnityEngine.Object.DestroyImmediate(_blastAtlas);
+        }
         _reservation.Dispose();
         Array.Clear(_reserved, 0, _reserved.Length);
         _reservedCount = 0;
@@ -215,6 +235,10 @@ public sealed class TelegraphRings : IDisposable
 
     private void ReleaseWorld()
     {
+        foreach (var slot in _blasts)
+            if (slot.Ring != null)
+                _pool.Release(slot.Ring);
+        Array.Clear(_blasts, 0, _blasts.Length);
         foreach (var (ring, _, _) in _live)
             if (ring != null)
                 _pool.Release(ring);
@@ -247,6 +271,77 @@ public sealed class TelegraphRings : IDisposable
             _pool.Release(_rim[--_rimCount]);
             _rim[_rimCount] = null;
         }
+    }
+
+    private void OnBlast(ArenaExits.Cue cue)
+    {
+        var w = cue.Warning;
+        int free = -1;
+        for (int i = 0; i < _blasts.Length; i++)
+        {
+            ref var slot = ref _blasts[i];
+            if (slot.Ordinal == 0)
+                free = i;
+            if (slot.Ordinal != w.Ordinal)
+                continue;
+            if (cue.Burst)
+            {
+                // Reuse the same quad for a short cosmetic fade after impact.
+                var ring = slot.Ring;
+                slot = default;
+                _reservedCount--;
+                ring.Bind(new Vector3(w.Centre.X, 0, w.Centre.Z), w.Radius, BlastLingerTime, false, Color.white);
+                _live.Add((ring, 0, 0));
+                ring.ShowBlast(_blastAtlas, 1, true);
+            }
+            else
+                slot.Ring.ShowBlast(_blastAtlas, cue.Progress, false);
+            return;
+        }
+        if (free < 0 || cue.Burst || _blastAtlas == null)
+            throw new InvalidOperationException("Missing Arena blast reservation.");
+        var view = _pool.Get();
+        _blasts[free] = (w.Ordinal, view);
+        _reservedCount++;
+        view.Bind(new Vector3(w.Centre.X, 0, w.Centre.Z), w.Radius, (float)(w.Impact - w.Start), true, Color.white);
+        view.ShowBlast(_blastAtlas, cue.Progress, false);
+    }
+
+    // One scoped atlas on the first eligible wave. The clock runs clockwise
+    // inside a fixed, dark-edged perimeter. The last tile is the spent flash.
+    private static Texture2D BlastAtlas()
+    {
+        const int size = 112, width = size * 8;
+        var map = new Texture2D(width, width, TextureFormat.RGBA32, false)
+        {
+            name = "Arena blast",
+            wrapMode = TextureWrapMode.Clamp
+        };
+        var pixels = map.GetRawTextureData<Color32>();
+        Color32 ink = new(53, 14, 29, 240), rim = new(255, 75, 43, 245), hot = new(255, 235, 182, 255);
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float u = (2 * x + 1f) / size - 1, v = (2 * y + 1f) / size - 1;
+                float r = Mathf.Sqrt(u * u + v * v);
+                float a = Mathf.Repeat(Mathf.Atan2(u, v) / (Mathf.PI * 2), 1);
+                float tooth = Mathf.Abs(Mathf.Repeat(a * 12 + .5f, 1) - .5f) * 2;
+                for (int f = 0; f < 64; f++)
+                {
+                    float t = f / 62f;
+                    Color32 c = r > .992f ? default : r > .955f ? ink :
+                        r > .87f ? a < t ? hot : rim :
+                        r > .83f ? ink : r > .65f + tooth * .55f ? rim :
+                        Mathf.Abs(r - t * .83f) < .024f ? new(255, 167, 89, 218) :
+                        r < t * .83f ? new(255, 61, 25, 115) : new(165, 28, 35, 44);
+                    if (f == 63)
+                        c = r > .99f ? default : r > .935f ? hot :
+                            r < .81f - tooth * .58f ? hot : r < .97f - tooth * .5f ? rim : default;
+                    pixels[(y + f / 8 * size) * width + x + f % 8 * size] = c;
+                }
+            }
+        map.Apply(false, true);
+        return map;
     }
 
     private void OnReservation(ArenaWarning warning)

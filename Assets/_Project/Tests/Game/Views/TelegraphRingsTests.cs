@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
+using Soulvail.Core.Combat;
 using Soulvail.Core.Content;
 using Soulvail.Core.Director;
 using Soulvail.Core.Events;
@@ -123,6 +124,42 @@ public sealed class TelegraphRingsTests
         {
             Object.DestroyImmediate(_parentObject);
         }
+    }
+
+    [Test]
+    public void ExplosiveCapacityAndReuse()
+    {
+        _rings = Census(52);
+        _hub.Publish(new ArenaWaveStarted(26, 32, 1, true));
+        ArenaExits.Warning Warning(int n) => (ArenaExits.Warning)Activator.CreateInstance(typeof(ArenaExits.Warning),
+            Private, null, new object[] { 26, n, Vector3.UnitX * n, 2.5f, 0d, 1.5d, 8f, 1.5f }, null);
+        var a = Warning(4);
+        var b = Warning(5);
+        var rent = (Action<UnityEngine.Vector3, float, float, bool, int, int>)typeof(TelegraphRings)
+            .GetMethod("Rent", Private).CreateDelegate(typeof(Action<UnityEngine.Vector3, float, float, bool, int, int>), _rings);
+        int peak = 0;
+        void Cycle()
+        {
+            for (int i = 1; i <= 18; i++)
+                _hub.Publish(new ArenaWarning(i, Vector3.UnitX * 16, .5f));
+            for (int i = 1; i <= 32; i++)
+                rent(default, .5f, 2, true, i, 0);
+            _hub.Publish(new ArenaExits.Cue(a, 0, false));
+            _hub.Publish(new ArenaExits.Cue(b, 0, false));
+            _hub.Publish(new ArenaExits.Cue(a, .75f, false));
+            _hub.Publish(new ArenaExits.Cue(b, .25f, false));
+            _hub.Publish(new ArenaExits.Cue(a, 1, true));
+            _rings.Step(.05f);
+            peak = _rings.Count;
+            _hub.Publish(new ArenaWorldRetired(26));
+            _hub.Publish(new ArenaWorldRetired(26));
+        }
+        Cycle();
+        AllocationAssert.None(Cycle, 64);
+        Assert.AreEqual(52, peak);
+        Assert.AreEqual(52, _rings.PooledCount);
+        Assert.Zero(_rings.Count);
+        Assert.Zero(Live().Length);
     }
 
     [Test]

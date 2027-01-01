@@ -19,7 +19,9 @@ public readonly struct ArenaPairSelected
 public readonly struct ArenaWaveStarted
 {
     public readonly int Wave, Bodies, Cost;
-    public ArenaWaveStarted(int wave, int bodies, int cost) => (Wave, Bodies, Cost) = (wave, bodies, cost);
+    public readonly bool HasExplosive;
+    public ArenaWaveStarted(int wave, int bodies, int cost, bool hasExplosive = false) =>
+        (Wave, Bodies, Cost, HasExplosive) = (wave, bodies, cost, hasExplosive);
 }
 
 /// <summary>Last chance to sample a living body on entry to recovery, before its rental ends.</summary>

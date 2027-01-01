@@ -109,6 +109,8 @@ namespace Soulvail.Game.Views
 
         /// <summary>URP's colour property, resolved once rather than per write.</summary>
         private readonly int _baseColorId = Shader.PropertyToID("_BaseColor");
+        private readonly int _map = Shader.PropertyToID("_BaseMap");
+        private readonly int _tile = Shader.PropertyToID("_BaseMap_ST");
 
         private float _radius;
         private float _duration;
@@ -116,6 +118,7 @@ namespace Soulvail.Game.Views
         private bool _fills;
         private Color _colour = Color.white;
         private bool _live;
+        private int _restOrder;
 
         /// <summary>
         /// The pose and size this body was created at, restored on the way back to the pool so a
@@ -321,11 +324,16 @@ namespace Soulvail.Game.Views
             _colour = Color.white;
             _live = false;
 
+            _properties?.Clear();
+            if (_quad)
+                _quad.sortingOrder = _restOrder;
             Paint();
         }
 
         private void Awake()
         {
+            if (_quad)
+                _restOrder = _quad.sortingOrder;
             _restPosition = transform.position;
             _restRotation = transform.rotation;
             _restScale = transform.localScale;
@@ -361,6 +369,21 @@ namespace Soulvail.Game.Views
         {
             _elapsed = _duration * Mathf.Lerp(.55f, 1f, progress);
             Draw();
+        }
+
+        // The entire danger footprint is present from t=0. Only its ink changes.
+        internal void ShowBlast(Texture2D atlas, float progress, bool burst)
+        {
+            // ArenaBatches combines order-zero rings by tint and discards per-
+            // renderer texture coordinates. Keep the remaining clock above a flash.
+            _quad.sortingOrder = burst ? 1 : 2;
+            _fills = !burst;
+            _elapsed = burst ? 0 : progress * _duration;
+            int index = burst ? 63 : Mathf.FloorToInt(progress * 62);
+            _properties.SetTexture(_map, atlas);
+            _properties.SetVector(_tile, new Vector4(.125f, .125f, index % 8 * .125f, index / 8 * .125f));
+            transform.localScale = new Vector3(_radius * 2, _radius * 2, 1);
+            Paint();
         }
 
         private void Draw()

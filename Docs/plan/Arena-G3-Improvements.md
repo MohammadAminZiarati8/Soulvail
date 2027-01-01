@@ -342,6 +342,8 @@ Trial limits use the whole plan as a conservative simultaneous bound. One direct
 
   **Pass/check** E base 8 gives 12 even late. Check radius/clock edges, already-dead owner, simultaneous deaths, shield/dodge, last kill and expiry cancellation. P/V walk the hardest route from 22 muted with movement unavailable and two overlapping deaths. Require visible deadlines, no forced hit or post-clear burst before enabling.
 
+  **Blocked · 1 January 2027** · [Genuine deaths, damage, measured walks and counterexamples](Arena-G3/23/Verification.md), [muted captures](Arena-G3/23/Presentation.md) and [filters](Arena-G3/23/Filters.txt) on `3dde6e98` plus G3-23. Unity 6000.3.23f1 passed 1,628 EditMode and 31 PlayMode cases, including negative controls. W26 seed 392 replay produced an unavoidable corner hit at the approved 3 m/s cap. Native 3.2 m/s missed damage by .01058 m but could not meet required clearance. An earlier Frog windup also hit inside reaction. Preserve the fixed explosion and prior commitments. Explosive stays disabled pending a pre-death safety guarantee. G3-23 remains next, 22/72 and 7/8 verified.
+
 - [ ] **G3-24 · Review the eight effects together** — Needs 15–21, 23.
 
   Compare against 11 using `ArenaMixTests`, `ArenaFlowTests` and the measurement driver. Check prevalence, sparse-wave variety, combinations with both supports, Elite, marked escort, brood, Hazard and crowded warnings. Tune trial rates, filters and caps only. Keep the objective distribution.

@@ -74,6 +74,21 @@ namespace Soulvail.Game.Presentation
                 Quad(new(2, 5), new(2, 5), new(-5, -8), new(5, -8), Palette.HudText);
                 x += 20;
             }
+            else if (_icon == Glyph.Bomb)
+            {
+                x += 22;
+                Bevel(22, 22, Palette.Ink);
+                Bevel(19, 19, new Color32(255, 88, 42, 255));
+                Box(-5, 6, 4, 11);
+                Quad(new(0, 12), new(8, 16), new(0, 8), new(8, 12), Palette.Ink);
+                Quad(new(-6, 7), new(4, 7), new(-13, 1), new(11, 1), Palette.Ink);
+                Quad(new(-13, 1), new(11, 1), new(-13, -9), new(11, -9), Palette.Ink);
+                Quad(new(-13, -9), new(11, -9), new(-6, -15), new(4, -15), Palette.Ink);
+                Quad(new(-7, 3), new(-3, 3), new(-11, -3), new(-7, -3), Palette.HudText);
+                Box(8, 6, 12, 18);
+                Box(4, 10, 16, 14);
+                x += 22;
+            }
             else if (_icon == Glyph.Pennant)
             {
                 x += 22;

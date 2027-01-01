@@ -61,16 +61,18 @@ public sealed class ArenaEnemyRuntime
 
     private readonly Life[] _lives = new Life[ArenaPlan.MaxArrivals];
     internal int Wave { get; private set; }
-    internal ArenaExits Exits { get; } = new();
+    internal ArenaExits Exits { get; }
 
     private readonly IDomainEvents _events;
 
     private readonly EnemyRegistry _registry;
     private int _commanders;
+    internal int LiveExplosives { get; private set; }
 
     internal ArenaEnemyRuntime(IDomainEvents events, EnemyRegistry registry)
     {
         _events = events;
+        Exits = new ArenaExits(events);
         _registry = registry;
         for (int i = 0; i < _lives.Length; i++)
             _lives[i].Grants = new GrantedShieldPool();
@@ -157,6 +159,8 @@ public sealed class ArenaEnemyRuntime
         if (life.Binding.HealLimit > 0)
             life.Patient = agent.Health;
         life.Binding = life.Binding with { Id = agent.Id };
+        if (life.Binding.Modifier?.Effect is ArenaPlan.Explosive)
+            LiveExplosives++;
         agent.Arena = this;
         // Wave movement is already installed. A replacement reads the same frozen
         // contribution, independently of native status timers on the old rental.
@@ -267,6 +271,8 @@ public sealed class ArenaEnemyRuntime
         }
         life.Patient = null;
         life.Binding.Id = 0;
+        if (binding.Modifier?.Effect is ArenaPlan.Explosive)
+            LiveExplosives--;
         agent.Arena = null;
         if (binding.Modifier?.Effect is ArenaPlan.Commander)
         {
@@ -416,7 +422,14 @@ public sealed class ArenaEnemyRuntime
         if (agent.IsSummon)
             RemoveCoverage(agent);
         else if (death.Binding.HasValue && death.Source != DamageOwner.Cleanup)
+        {
+            // Same latch as Rally. A cone can land after the motor pass or just
+            // before a pause. Never date a death from the next director tick.
+            if (death.Source is DamageOwner.Friendly or DamageOwner.Pet &&
+                death.Binding.Value.Modifier?.Effect is ArenaPlan.Explosive effect)
+                Exits.Promise(death, effect);
             Rally(death);
+        }
         Died?.Invoke(death);
         if (!death.Binding.HasValue)
             return;
@@ -453,6 +466,7 @@ public sealed class ArenaEnemyRuntime
             return;
         Wave = 0;
         _commanders = 0;
+        LiveExplosives = 0;
         AcceptedHit = null;
         Committing = null;
         Died = null;

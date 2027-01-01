@@ -1,0 +1,538 @@
+G3-23 | Unity 6000.3.23f1 | Windows | main 3dde6e9896d2b620585d2be84c65cc86dbe67596 plus this change
+UTC. Counts are total/passed/failed/inconclusive/skipped. Failed case names follow each run.
+The editor was closed, no ready CLI project or attached Unity MCP. Checked the project lock before each launch.
+Graphics enabled. No -nographics. No editor window interaction. Each run has its own XML and log.
+Unity.exe -batchmode -forgetProjectPath -projectPath <root> -runTests -testPlatform <mode> -testFilter <filter> -testResults <root>/Logs/G323/<run>.xml -logFile <root>/Logs/G323/<run>.log
+Capture directory under Logs/G323/caps via SOULVAIL_CAPTURE. Replay requires the checked-in Pair.json.
+Compared each XML start with the recorded submission, checked end and case count, matched every fullname against its actual filter. No empty selections.
+Selection follows the changed death/AI/attack/projectile/defense/scene paths, Arena safety, presentation, persistence and existing callers.
+
+seed EditMode submitted 2027-01-01 13:43:14 UTC
+Filter ArenaFlowTests\.ExplosiveDraw
+2027-01-01 13:43:57Z to 2027-01-01 13:44:01Z   1/1/0/0/0   1 matching cases
+
+e1 EditMode submitted 2027-01-01 13:49:38 UTC
+Filter ArenaFlowTests\.Explosive
+No XML (compilation failure)
+
+e2 EditMode submitted 2027-01-01 13:50:12 UTC
+Filter ArenaFlowTests\.Explosive
+No XML (compilation failure)
+
+e3 EditMode submitted 2027-01-01 13:50:35 UTC
+Filter ArenaFlowTests\.Explosive
+2027-01-01 13:50:57Z to 2027-01-01 13:50:58Z   49/47/2/0/0   49 matching cases
+Failed Soulvail.Tests.Game.Arena.ArenaFlowTests.ExplosiveDraw(392,26,2)
+Failed Soulvail.Tests.Game.Arena.ArenaFlowTests.ExplosiveSwitches
+
+p1 PlayMode submitted 2027-01-01 13:52:03 UTC
+Filter ArenaOpeningTests\.Explosive
+2027-01-01 13:52:23Z to 2027-01-01 13:54:02Z   8/8/0/0/0   8 matching cases
+
+e4 EditMode submitted 2027-01-01 13:54:27 UTC
+Filter ArenaFlowTests\.(Explosive|Exit)
+2027-01-01 13:54:46Z to 2027-01-01 13:54:50Z   203/198/5/0/0   203 matching cases
+Failed Soulvail.Tests.Game.Arena.ArenaFlowTests.ExplosiveEarlierAdmission(False)
+Failed Soulvail.Tests.Game.Arena.ArenaFlowTests.ExplosiveGrowth(16,9.2f)
+Failed Soulvail.Tests.Game.Arena.ArenaFlowTests.ExplosiveGrowth(26,10)
+Failed Soulvail.Tests.Game.Arena.ArenaFlowTests.ExplosiveGrowth(51,10.4f)
+Failed Soulvail.Tests.Game.Arena.ArenaFlowTests.ExplosiveReplayAndTiers
+
+p2 PlayMode submitted 2027-01-01 13:55:42 UTC
+Filter ArenaOpeningTests\.Explosive
+2027-01-01 13:56:00Z to 2027-01-01 13:57:34Z   8/8/0/0/0   8 matching cases
+
+e5 EditMode submitted 2027-01-01 13:58:00 UTC
+Filter ArenaFlowTests\.Explosive|TelegraphRingsTests\.Explosive
+2027-01-01 13:58:18Z to 2027-01-01 13:58:20Z   93/93/0/0/0   93 matching cases
+
+p3 PlayMode submitted 2027-01-01 15:45:53 UTC
+Filter ArenaOpeningTests\.Explosive
+2027-01-01 15:46:14Z to 2027-01-01 15:48:54Z   12/11/1/0/0   12 matching cases
+Failed Soulvail.Tests.PlayMode.ArenaOpeningTests.ExplosiveWalk("stagger")
+
+p4 PlayMode submitted 2027-01-01 15:49:49 UTC
+Filter ArenaOpeningTests\.Explosive
+2027-01-01 15:50:05Z to 2027-01-01 15:52:39Z   12/11/1/0/0   12 matching cases
+Failed Soulvail.Tests.PlayMode.ArenaOpeningTests.ExplosiveWalk("inset")
+
+e6 EditMode submitted 2027-01-01 15:53:21 UTC
+Filter ArenaFlowTests\.(Explosive|Exit|GrowthIsVisible|CornerNeedsOnlyAWalk|CancelUnpaidStrikeOnLastKill|FullVolleyRequiresAWalkableExit|AvoidOneLandingAndRejectFourBlockedExits|StrikeIsOneLockedInclusiveLane|StrikeUsesCombatProtection|FourImpactsAreSpacedAndStop|NoRouteNoStrikeAndNewDangerCancels|Runtime|Armored|Armor|Haste|Shield|Regeneration|Berserker|Commander|Enraged|ReleasedShot|MovementInputs|NativeHaste|ControlStops|OrdinaryMovement|SameFacts|WarmMovement|ObjectiveTransition|FullClearWaits|HuntPays|SurvivalDeath|ExpiryCancels|LossRewarns|MatchingFrozen|WarmCombat|LongClock|NoHealthOrClock|ContactAndLeap|HuntDeath|UnmarkedFamily|WarmHunt)|ArenaComposerTests\.(Armored|Haste|Shield|Berserker|Commander|Enraged|Assignments|DrawWithout|DiskReplay)|ArenaMixTests\.(Blast|OrdinalChance|DirectSubsets|WeightedTicket|Regeneration|Enraged|Commander|Berserker|Switches|IdOrder|Quotas|AcceptedTwoGuard|ExpandedHistory|SixCard|NextPlan)|\.(HealthTests|PlayerProfileTests|ChargeSkillTests|ChargeIntegrationTests|BondBarrierTests|WindBarrierTests|PoisonTests|GrantShieldTests|ArenaBalanceTests|ArenaAuthoringTests|ArenaSpawnsTests|ArenaSnapshotTests|ArenaDiskTests|ArenaPoolTests|EnemySystemTests|EnemyRegistryTests|ChaserBehaviourTests|SpitterBehaviourTests|ScorpionSkitterTests|BullfrogLeapTests|BulwarkBehaviourTests|LungerBehaviourTests|ThornPitcherFanTests|GlassbackReflectTests|GlassbackShineTests|ShamanBehaviourTests|ProjectileSystemTests|PlayerProjectileTests|PlayerMotorTests|CrowdControlTests|PlayerCombatTests|StatTests|LaneSystemTests|WorldSnapshotTests|RunSessionTests|RunSessionResumeTests|RunSessionFinishTests|TelegraphRingsTests|ArenaScoreTests)\.
+2027-01-01 15:54:13Z to 2027-01-01 15:55:21Z   1615/1615/0/0/0   1615 matching cases
+
+p5 PlayMode submitted 2027-01-01 15:55:49 UTC
+Filter ArenaOpeningTests\.(Explosive|FixedExit|EnragedRentals|ModifierCrowd)|ArenaCombatTests\.(ArenaRentalClockFollowsMenuSkillsTreeAndSuspension|HoundAndHeroDisplaceWarningsThenUnloadAndRelaunch|LethalHostileHitFreezesAndLeavesBothSlotsAlone|UnloadRequestedInsideRecovery)|ArenaMenuTests\.(BothSlotsAndStorageFaults|RetryFaults)|ArenaWarningTests\.WarnMoveReleaseAndUnload
+2027-01-01 15:56:06Z to 2027-01-01 16:02:38Z   30/30/0/0/0   30 matching cases
+
+e7 EditMode submitted 2027-01-01 16:02:50 UTC
+Filter ArenaFlowTests\.(Explosive|Exit)|TelegraphRingsTests\.Explosive
+2027-01-01 16:03:13Z to 2027-01-01 16:03:16Z   237/236/1/0/0   237 matching cases
+Failed Soulvail.Tests.Game.Arena.ArenaFlowTests.ExplosiveBeforeAndAfterTell("pitcher",10)
+
+p6 PlayMode submitted 2027-01-01 16:03:23 UTC
+Filter ArenaOpeningTests\.ExplosiveWalk.*crowd
+2027-01-01 16:03:38Z to 2027-01-01 16:03:52Z   1/1/0/0/0   1 matching cases
+
+e8 EditMode submitted 2027-01-01 16:04:39 UTC
+Filter ArenaFlowTests\.(Explosive|Exit|GrowthIsVisible|CornerNeedsOnlyAWalk|CancelUnpaidStrikeOnLastKill|FullVolleyRequiresAWalkableExit|AvoidOneLandingAndRejectFourBlockedExits|StrikeIsOneLockedInclusiveLane|StrikeUsesCombatProtection|FourImpactsAreSpacedAndStop|NoRouteNoStrikeAndNewDangerCancels|Runtime|Armored|Armor|Haste|Shield|Regeneration|Berserker|Commander|Enraged|ReleasedShot|MovementInputs|NativeHaste|ControlStops|OrdinaryMovement|SameFacts|WarmMovement|ObjectiveTransition|FullClearWaits|HuntPays|SurvivalDeath|ExpiryCancels|LossRewarns|MatchingFrozen|WarmCombat|LongClock|NoHealthOrClock|ContactAndLeap|HuntDeath|UnmarkedFamily|WarmHunt)|ArenaComposerTests\.(Armored|Haste|Shield|Berserker|Commander|Enraged|Assignments|DrawWithout|DiskReplay)|ArenaMixTests\.(Blast|OrdinalChance|DirectSubsets|WeightedTicket|Regeneration|Enraged|Commander|Berserker|Switches|IdOrder|Quotas|AcceptedTwoGuard|ExpandedHistory|SixCard|NextPlan)|\.(HealthTests|PlayerProfileTests|ChargeSkillTests|ChargeIntegrationTests|BondBarrierTests|WindBarrierTests|PoisonTests|GrantShieldTests|ArenaBalanceTests|ArenaAuthoringTests|ArenaSpawnsTests|ArenaSnapshotTests|ArenaDiskTests|ArenaPoolTests|EnemySystemTests|EnemyRegistryTests|ChaserBehaviourTests|SpitterBehaviourTests|ScorpionSkitterTests|BullfrogLeapTests|BulwarkBehaviourTests|LungerBehaviourTests|ThornPitcherFanTests|GlassbackReflectTests|GlassbackShineTests|ShamanBehaviourTests|ProjectileSystemTests|PlayerProjectileTests|PlayerMotorTests|CrowdControlTests|PlayerCombatTests|StatTests|LaneSystemTests|WorldSnapshotTests|RunSessionTests|RunSessionResumeTests|RunSessionFinishTests|TelegraphRingsTests|ArenaScoreTests)\.
+2027-01-01 16:05:21Z to 2027-01-01 16:06:23Z   1628/1628/0/0/0   1628 matching cases
+
+How to read intermediate attempts
+seed  Temporary draw/export harness for Pair.json. The checked-in test reads it and reproduces the selected assignment.
+e1    CS0518. Unity lacks IsExternalInit for a readonly positional record here. Used the repo's value record style.
+e2    CS0117 and CS1612. Replaced an unavailable NUnit constraint and assigned the complete Gate value.
+e3    A played opening and a newly seeded draw have different prior non-spawn streams. Compare all streams on equal draw inputs, Spawn on the played recipe and full RNG on like replay.
+p1    Passing assertions missed the white disc under batching. Preserved atlas coordinates by separating flash and clock from the tint batch. Applied the axis restriction to the actual SnapshotBuilder delegate. Repeated captures.
+e4    Registered the burst observer in the growth tests, let the Frog leave idle and captured comparable trace lifetimes before teardown.
+p3    One extra yield after Resume advanced time by .05. Compare while held and immediately upon release.
+p4    Native 3.2 at the new inset narrowly escaped gameplay damage despite NoWalk. Kept the original measured miss and separately verified the 3 m/s cap hit at the identical pose.
+e7    Pitcher at -10 was behind the eastbound walk. Time remaining allowed a harmless Aim by .30. Put it at +10 as in the actual competing-lane fixture, keeping the conflict assertion and existing distant-release control.
+
+e8 verified fixtures and case counts
+Soulvail.Tests.Core.Ai.BullfrogLeapTests  9
+Soulvail.Tests.Core.Ai.BulwarkBehaviourTests  31
+Soulvail.Tests.Core.Ai.ChaserBehaviourTests  19
+Soulvail.Tests.Core.Ai.CrowdControlTests  12
+Soulvail.Tests.Core.Ai.EnemyRegistryTests  18
+Soulvail.Tests.Core.Ai.EnemySystemTests  33
+Soulvail.Tests.Core.Ai.GlassbackReflectTests  28
+Soulvail.Tests.Core.Ai.GlassbackShineTests  16
+Soulvail.Tests.Core.Ai.LungerBehaviourTests  15
+Soulvail.Tests.Core.Ai.PoisonTests  13
+Soulvail.Tests.Core.Ai.ScorpionSkitterTests  14
+Soulvail.Tests.Core.Ai.ShamanBehaviourTests  20
+Soulvail.Tests.Core.Ai.SpitterBehaviourTests  35
+Soulvail.Tests.Core.Ai.ThornPitcherFanTests  14
+Soulvail.Tests.Core.Combat.BondBarrierTests  10
+Soulvail.Tests.Core.Combat.ChargeIntegrationTests  12
+Soulvail.Tests.Core.Combat.ChargeSkillTests  21
+Soulvail.Tests.Core.Combat.HealthTests  44
+Soulvail.Tests.Core.Combat.LaneSystemTests  6
+Soulvail.Tests.Core.Combat.PlayerCombatTests  28
+Soulvail.Tests.Core.Combat.PlayerMotorTests  19
+Soulvail.Tests.Core.Combat.PlayerProjectileTests  27
+Soulvail.Tests.Core.Combat.ProjectileSystemTests  28
+Soulvail.Tests.Core.Combat.StatTests  18
+Soulvail.Tests.Core.Combat.WindBarrierTests  15
+Soulvail.Tests.Core.Content.ArenaBalanceTests  46
+Soulvail.Tests.Core.Effects.GrantShieldTests  13
+Soulvail.Tests.Core.Run.ArenaScoreTests  48
+Soulvail.Tests.Core.Run.RunSessionFinishTests  6
+Soulvail.Tests.Core.Run.RunSessionResumeTests  58
+Soulvail.Tests.Core.Run.RunSessionTests  42
+Soulvail.Tests.Core.Run.WorldSnapshotTests  7
+Soulvail.Tests.Core.Save.ArenaSnapshotTests  24
+Soulvail.Tests.Core.Save.PlayerProfileTests  11
+Soulvail.Tests.Game.Adapters.ArenaDiskTests  118
+Soulvail.Tests.Game.Arena.ArenaComposerTests  10
+Soulvail.Tests.Game.Arena.ArenaFlowTests  575
+Soulvail.Tests.Game.Arena.ArenaMixTests  40
+Soulvail.Tests.Game.Arena.ArenaPoolTests  22
+Soulvail.Tests.Game.Arena.ArenaSpawnsTests  41
+Soulvail.Tests.Game.Authoring.ArenaAuthoringTests  38
+Soulvail.Tests.Game.Views.TelegraphRingsTests  24
+
+Selected EditMode methods by fixture. Numbers include parameter cases.
+Soulvail.Tests.Core.Ai.BullfrogLeapTests
+Air_ArrivesInAirSeconds 1, Air_StunLandsWhereStopped 1, Crouch_FixesTargetAndAnnounces 1, Land_BitesInsideRing 1, Land_MissesOutsideRing 1, Leap_StartsOnlyInBand 1, Leap_WaitsForCooldown 1, NoLeapSpec_IsTheOldChaser 1, Tick_DoesNotAllocate 1
+Soulvail.Tests.Core.Ai.BulwarkBehaviourTests
+Bulwark_ApproachSteersAndWalks 7, Bulwark_Bash_HitsOnlyInFront 4, Bulwark_HitRespectsTheShield 2, Bulwark_Lured_ShieldAnswersTheRealPlayer 2, Bulwark_OneIntentATick 1, Bulwark_Recover_DoesNotTurn 1, Bulwark_Reset_FacesThePlayer 1, Bulwark_ShieldFollowsTheBearing 7, Bulwark_Tick_AllocatesNothing 1, Bulwark_WindupRequiresReachArcAndCooldown 4, Spec_Bulwark_Refuses 1
+Soulvail.Tests.Core.Ai.ChaserBehaviourTests
+Chase_EmitsMoveTowardPlayer_AtSpeed 1, Chase_HopperMovesOnlyInTheAir 1, Chase_HopperStartsEveryChaseInTheAir 1, Chase_PrefersPathDirection 1, Chase_ToWindup_AtReach 1, Chaser_StrikesForScaledDamage 1, Chaser_UnaffectedByCover 1, Chaser_UsesSpecAggroRange 1, Chaser_WalksAtScaledSpeed 1, Dead_NotTicked 1, Idle_ToChase_WithinThirty 1, KilledMidWindup_NeverStrikes 1, Recover_ThenChase 1, Strike_BlockedByIFrames 1, Strike_DamagesPlayerInReach 1, Strike_MissesOutOfReach 1, Tick_StillAllocatesNothing 1, Windup_CancelsWhenPlayerLeaves 1, Windup_ToStrike_AfterWindupTime 1
+Soulvail.Tests.Core.Ai.CrowdControlTests
+Boss_ShrugsOffStunRootSlow_EliteTakesFull 1, Boundary_Clears 1, CampaignDepthAndUncappedHasteRemainIndependentOfSlow 1, Death_NoEventAfterDied 1, Events_StartRefreshEnd 1, Refresh_LongerWins 1, Root_AllowsAttack_ZeroesMove 1, Root_StopsALungersDash 1, Slow_StrongestWins_EndsCleanly 1, Stun_FreezesTheBehaviour 1, Stun_NoContactDamage 1, Tick_DoesNotAllocate 1
+Soulvail.Tests.Core.Ai.EnemyRegistryTests
+Agent_CarriesSpecAndPosition 1, Agent_DefaultsVulnerable 1, Agent_HasHealthFromSpec 1, Alive_KeepsDeadAgentUntilDespawned 1, Blackboard_Reset_Zeroes 1, Clear_ResetsIdsAndAlive 1, Constructor_RejectsNonPositiveCapacity 1, Despawn_RemovesFromAlive_KeepsOrder 1, Despawn_Unknown_ReturnsFalse 1, ExhaustedIdsCannotRebindAnOldRental 1, Ids_NeverReusedWithinRun 1, Spawn_AfterWarmup_AllocatesNothing 1, Spawn_AssignsIncreasingIds 1, Spawn_RecycledAgent_IsFullyReinitialised 1, Spawn_RejectsNullSpec 1, Spawn_WhenFull_Throws 1, Spec_Validation 1, TryGet_FindsAlive_NotDespawned 1
+Soulvail.Tests.Core.Ai.EnemySystemTests
+CampaignDamageAndDeathKeepNativeOwnershipAndRewards 1, Catalog_Enemy_LookupAndDuplicates 1, Clear_EmptiesWithoutEvents 1, Ctor_NullDependency_Throws 1, Depth_DefaultsToOne_AndRefusesLess 1, Depth_SurvivesClear 1, Despawn_PublishesAfterRemoval 1, Despawn_Unknown_NoEvent 1, Ingest_CopiesPositionsById 1, Ingest_IgnoresUnknownIds 1, Ingest_KeepsPositionWhenAbsent 1, IngestAndTick_AllocateNothing 1, Perception_AlliesNearby 1, Perception_DirectionZeroWhenCoincident 1, Perception_DistanceAndDirection 1, Perception_DistanceIgnoresHeight 1, Perception_PathDirectionCopied 1, Perception_SkipsDeadAgents 1, RunSession_End_ClearsEnemies_NoDespawnEvents 1, RunSession_Start_PublishesRunStartedBeforeSpawns 1, RunSession_Tick_TicksEnemies 1, Spawn_AppliesDepth 1, Spawn_RegistersAndPublishes 1, Spawn_ScaledBeforeAnnounced 1, Spawn_UnknownSpec_Throws_NoSpawn 1, Spawn_WithoutAMeterCarriesNoVeilrotModifier 1, SpawnAll_EmptyPlan_SpawnsNothing 1, SpawnAll_InPlanOrder 1, SpawnAll_NullPlan_Throws 1, SpawnPlan_CopiesInput 1, SpawnPlan_Guards 1, Tick_StaticBehaviour_DoesNothing 1, Tick_UnhandledBehaviour_Throws 1
+Soulvail.Tests.Core.Ai.GlassbackReflectTests
+Arrow_ShiningShell_ReflectsThroughProjectileSystem 4, Axe_And_Swing_Reflect 3, Bolt_AimsAtHeroWhenHit 1, Bolt_FlightNeverUnderMin 2, Bolt_LandsOnStillHero_MissesMovedHero 4, Bolt_Numbers 1, Interval_CapsBolts 1, NotShining_HeroDamageIsApplyDamage 2, PetBite_Shining_NoBolt 1, Poison_Hawk_Blast_NoBolt 3, PoolFull_DropsBolt 1, Reflect_NoAlloc 1, Reset_ClearsPending 3, Shining_HeroHit_BlocksAndQueues 1
+Soulvail.Tests.Core.Ai.GlassbackShineTests
+Cycle_TimesAndEvents 1, DeathMidShine_Cleans 2, Glint_DamageLands 1, Glint_Stunned_CancelsAndCools 1, NoShine_ChaserUnchanged 1, NotTargeted_NeverGlints 1, Open_DoublesDamage_ThenRestores 1, OutOfRange_NeverGlints 1, Reset_MidShine_Cleans 2, Shine_BlocksDamage_StaysTargetable 1, Shine_StunDoesNotEnd 1, Spec_BadPairings_Throw 1, Targeted_InRange_Glints 1, Tick_Shine_NoAlloc 1
+Soulvail.Tests.Core.Ai.LungerBehaviourTests
+Lunger_AfterTheDash_RecoversThenStalks 1, Lunger_AfterTheWindup_DashesItsLength 1, Lunger_EveryState_SendsOneIntent 1, Lunger_FullLaneTable_StillDashes 1, Lunger_InRange_TelegraphsAndOpensOneLane 1, Lunger_Lane_CarriesNoTongue 1, Lunger_OnCooldown_StalksEvenInRange 1, Lunger_OutOfRange_StalksAlongThePath 1, Lunger_Reset_IsAFreshLunger 1, Lunger_StandingInTheLane_IsHitOnceAsTheDashLeaves 1, Lunger_SteppedOutOfTheLane_IsNotHit 1, Lunger_Tick_AllocatesNothing 1, Lunger_WindingUp_KeepsItsDirection 1, Lunger_WithoutLanes_Throws 1, Spec_Lunger_RefusesAShortWindupOrNoLunge 1
+Soulvail.Tests.Core.Ai.PoisonTests
+Apply_AddsStacks_UpToCap 1, Apply_PastCap_StillRefreshes 1, Apply_RefreshesToLonger 1, Changed_StacksAndExpiry 1, Death_ClearsSilently 1, Dps_StrongestWins_WeakerStillStacks 1, Kill_ByPoison_PaysLikeAHit 1, Pulse_Boss_FullDuration 1, Pulse_DamageIsStacksTimesDpsTimesHalfSecond 1, Pulse_EndsWithTimer 1, Pulse_StunnedStillPoisoned 1, Rule_DebuffPriority25_FullOnBoss 1, Tick_Poisoned_NoAllocation 1
+Soulvail.Tests.Core.Ai.ScorpionSkitterTests
+NoSkitter_ChaserUnchanged 1, Recover_ReturnsToChase_NotSpread 1, Reset_ClearsSpreadAndFacing 1, SlotOffset_FourSlots 1, Spread_Arrives_Chases 1, Spread_FourIds_FourBearings 1, Spread_GoalFollowsHero 1, Spread_HeroInReach_WindsUp 1, Spread_Timeout_Chases 1, Strike_InStrip_Hits 1, Strike_PetInStrip_HitsPet 1, Strike_SideStepped_Misses 1, Tick_Skitter_NoAlloc 1, Windup_LocksFacing_NoCancel 1
+Soulvail.Tests.Core.Ai.ShamanBehaviourTests
+Anchor_NonePast12 1, Anchor_PrefersBulwark 1, Cast_StandsThenPulses 1, Cast_WaitsForAlly 1, Facing_LooksAtThePlayerWhileStanding 1, Facing_TurnsAwayToFlee 1, Facing_TurnsToLookWhereItSidesteps 1, Flee_CancelsCast 1, Haste_StrongestWinsEnds 1, Moves_AloneAt12 1, Moves_ToRangeEdge 2, NeverDamagesPlayer 1, Pulse_HealsAndHastes 1, Pulse_SkipsNonAllies 1, Spec_RejectsInvalidNumbers 4, Tick_DoesNotAllocate 1
+Soulvail.Tests.Core.Ai.SpitterBehaviourTests
+Agent_BuildsASpitterForASpitterSpec 1, Agent_KeepsItsBehaviourOnSameKindRecycle 1, Agent_ReplacesItOnKindChange 1, Aim_DoesNotMove 1, Aim_NeverCancels 1, Aim_NeverCancelsWhenThePlayerClosesToMelee 1, Aim_PublishesTelegraphOnce 1, Approach_BacksOutBelowRetreatBand 1, Approach_DoesNotOscillateAtTheEdge 1, Approach_PlantsInsideTheBand 1, Approach_PrefersThePathDirection 1, Approach_WalksInFromBeyondStandoff 1, Context_IsBuiltOncePerTickAndAllocatesNothing 1, Context_NonFiniteClock_Throws 1, Context_NullDependencies_Throw 1, Ctor_NullAgent_Throws 1, Idle_UntilInsideAggroRange 1, Recover_NeverReturnsToIdle 1, Recover_RootedThenApproaches 1, Release_FiresAtWhereThePlayerIsNow 1, Release_LastsOneTick 1, Release_RefusedShot_StillRecovers 1, Release_UsesSpecSpeedAndRadius 1, Release_UsesTheDamageStat 1, Reset_ReturnsToIdle 1, Retreat_IgnoresThePathDirection 1, Session_ShotThatKills_EndsTheRunWithNoIntent 1, Spitter_AimingIgnoresLostSight 1, Spitter_AimsWhenSightReturns 1, Spitter_HoldsFireWithoutSight 1, System_DispatchesSpitters 1, System_StillThrowsOnAnUnhandledKind 1, Tick_AllocatesNothing 1, Tick_EmitsExactlyOneIntentPerState 1, Tick_WalksAtScaledSpeed 1
+Soulvail.Tests.Core.Ai.ThornPitcherFanTests
+CountOne_IsTheOldSpitter 1, Fan_EachLobHitsAlone 1, Fan_FiresAllInOneTick 1, Fan_FullTableDropsOutsideFirst 1, Fan_LandsAcrossTheThrow 1, Spec_DefaultsToOneLob 1, Spec_RefusesBadSpread 3, Spec_RefusesCountOutsideOneToFive 3, Spec_RefusesFanWithoutSpread 1, Tick_DoesNotAllocate 1
+Soulvail.Tests.Core.Combat.BondBarrierTests
+Barrier_ExpiresAfterLandingPlusSeconds 1, Barrier_WithAxePassivesAndBaseUpgrades_AbsorbsThenReplacesAndExpires 1, Barrier_Zero_GrantsNothing 1, Break_WithoutShove_EventOnly 1, Break_WithShove_KnocksNonBossInRange 1, Expiry_IsNotABreak 1, Hit_BiggerThanBarrier_LandsDifference 1, Spec_BarrierOnNonSwap_Throws 1, Swap_Again_ReplacesNotStacks 1, Swap_GrantsFractionOfMaxHp 1
+Soulvail.Tests.Core.Combat.ChargeIntegrationTests
+Charge_KillsLowHpEnemy 1, ChargeEnded_PublishedOnce 1, ChargePath_AllocatesNothing 1, Commands_WhenNotRunning_Throw 1, Focus_DropsOnCharge 1, Health_InvulnerableDuringWindow 1, MovementSkill_EmitsChargeIntent_AndEvent 1, PlayerMove_ResumesAfter_WithZeroVelocity 1, PlayerMove_SuppressedWhileActive 1, ReportChargeHits_DamagesAndKnocksBack 1, ReportChargeHits_OncePerEnemyPerCharge 1, ReportChargeHits_OutsideWindow_Ignored 1
+Soulvail.Tests.Core.Combat.ChargeSkillTests
+Active_EndsAtDuration 1, BufferedPress_FiresWhenCooldownEnds 1, CannotRestart_WhileActive 1, Charge_DamageIsAStat 1, Charge_ObeysTheFloor 1, Charge_ResetLeavesTheDamageStackAlone 1, Charge_UnmodifiedDamageIsUnchanged 1, Charge_UnmodifiedIsUnchanged 1, Cooldown_FromStart 1, CooldownFraction_Timeline 1, CooldownModifier_Applies 1, Ctor_NullSpec_Throws 1, Direction_FallsBackToFacing 1, Direction_IsNormalised 1, IFrames_CoverDurationPlusTrail 1, Request_WhenReady_StartsNextTick 1, Request_WhileActive_QueuedWithinBuffer 1, Reset_MakesReady 1, Spec_Invalid_Throws 1, StalePress_Discarded 1, Tick_AllocatesNothing 1
+Soulvail.Tests.Core.Combat.HealthTests
+ApplyAndTick_AllocateNothing 1, Constructor_RefusesNullMaxHpAndInvalidIFrames 1, Damage_HitsShieldFirst 1, Damage_Kills_AtZero 1, Damage_NoShield_HitsHp 1, Damage_OverflowsToHp 1, Damage_StartsHitIFrames 1, Damage_WhenDead_IsNone 1, Damage_Zero_IsNone 1, ExternalInvulnerable_Blocks 1, ExternalInvulnerable_IndependentOfHitIFrames 1, Heal_ClampsAndReturnsActual 1, Heal_WhenDead_Zero 1, Health_AegisNumbersAreUnchanged 1, Health_GrantCapacityThrows 1, Health_GrantedShieldAbsorbsFirst 1, Health_GrantedShieldAllocatesNothing 1, Health_GrantedShieldIsInvulnerableSafe 1, Health_GrantIsNotRecharged 1, Health_GrantRefusesNullSourceAndNonFiniteAmount 1, Health_GrantStacksPerSource 1, Health_HealDoesNotTouchIt 1, Health_NonPositiveDelayRefillsImmediately 1, Health_RechargeDelayIsAStat 1, Health_RefreshKeepsItsPlaceInTheSpendOrder 1, Health_RefreshSetsTheSourceRatherThanStacking 1, Health_RemoveTakesWhatIsLeft 1, Health_RemoveUnknownSource_IsFalse 1, Health_ResetClearsThePool 1, Health_SpendsTheOldestGrantFirst 1, Health_SpillsIntoTheAegisThenHp 1, Health_TwoSourcesStack 1, Health_UnmodifiedDelayIsUnchanged 1, Health_UnreadableDelayRefillsImmediately 1, Health_UnshieldedIgnoresTheDelayEntirely 1, MaxHpDrop_ClampsCurrent 1, MaxHpRise_KeepsCurrent 1, Reset_RestoresAll 1, Shield_ClampsAtMax 1, Shield_NoRechargeWhenDead 1, Shield_RechargeDelayResetsOnDamage 1, Shield_RechargesAfterDelay 1, ShieldSpec_RefusesNonPositiveNumbers 1, Time_MustBeFinite 1
+Soulvail.Tests.Core.Combat.LaneSystemTests
+Clear_ClosesAll 1, Fire_DamagesOnce_ThenClosesAfterItsWindow 1, Fire_HitsInsideTheLane_MissesBeside 1, Full_DropsTheNewLane 1, Lane_Open_PublishesItsTongueFlag 1, Open_PublishesArmed_FirePublishesFired 1
+Soulvail.Tests.Core.Combat.PlayerCombatTests
+ApplyDamage_Blocked_StillPublishes 1, ApplyDamage_Kill_PublishesPlayerDiedOnce 1, ApplyDamage_PublishesPlayerDamaged_WithFractions 1, Blackboard_CountsByDistance 1, Blackboard_StationaryTime_AccumulatesAndResets 1, Combat_AnnounceDeathIsSilentForTheLiving 1, Combat_AnnounceDeathIsSilentTwice 1, Combat_ResetClearsTheFlag 1, Ctor_NullDependency_Throws 1, FaceDirection_HeldOnBlockedTarget 1, FaceDirection_NullWithoutTarget 1, FaceDirection_PointsAtTarget 1, Focus_HeldAndFocusedAreNeverBothSet 1, Focus_HeldIdPublishesOnEveryTransition 1, Focus_InRange_HeldIdIsMinusOne 1, Focus_None_HeldIdIsMinusOne 1, Focus_OutOfRange_CarriesHeldId 1, Focus_TargeterUnchanged 1, HealPerKill_MovesOnlyWithAFlatModifier 1, HealPerKill_ResetLeavesTheStackAlone 1, HealPerKill_StartsAtZeroAndHealsNothing 1, PlayerDied_EndsRun 1, Reset_ClearsAll 1, RunSession_MotorFacesTarget 1, Tick_AllocatesNothing 1, Tick_BuildsCandidates_FromEnemies 1, Tick_PublishesShieldChanged_WhileRecharging 1, Tick_PublishesTargetChanged_OnlyOnChange 1
+Soulvail.Tests.Core.Combat.PlayerMotorTests
+Ctor_ZeroFacing_DefaultsToPlusZ 1, Facing_FollowsVelocity_WhenNoFaceDirection 1, Facing_HoldsLast_WhenIdle 1, Facing_RotatesAtTurnSpeed 1, Facing_SnapsWhenWithinOneStep 1, Facing_TakesShorterArc 1, Facing_UsesFaceDirection_OverVelocity 1, Facing_ZeroFaceDirection_FallsBackToVelocity 1, FromRest_FullInput_HalfwayAtHalfAccelTime 1, FromRest_FullInput_ReachesSpeedWithinAccelTime 1, FullSpeed_ZeroInput_StopsWithinDecelTime 1, HalfInput_SettlesAtHalfSpeed 1, InputMapsXToX_YToZ 1, OversizedInput_IsClamped 1, Speed_ModifierRaisesTopSpeed_AndTheRampWithIt 1, Stop_ZeroesVelocity_KeepsFacing 1, Tick_AllocatesNothing 1, Tick_ZeroDt_NoChange 1, Velocity_YIsAlwaysZero 1
+Soulvail.Tests.Core.Combat.PlayerProjectileTests
+Combat_AConeWeaponOffersNoShot 1, Combat_ADamageFrameOffersAShot 1, Combat_ASwingNamesAShot 1, Combat_ATargetThatDiedProducesNoShot 1, Combat_NoTargetProducesNoShot 1, Combat_TheShotIsLedAtTheTargetsVelocity 1, Run_TheShotIsInTheAirTheTickItWasDecided 1, Shot_AKillFromABoltPaysXpOnce 1, Shot_AMissPublishesAnImpact 1, Shot_AnEnemyThatHopsIntoThePathIsHit 1, Shot_AtEnemiesNeverTouchesThePlayer 1, Shot_AtPlayerIsUnchanged 1, Shot_DoesNotDamageACorpse 1, Shot_GrazingTheBodysEdgeIsAHit 1, Shot_LandsOnEveryEnemyInTheRadius 1, Shot_OnlyInboundShotsCountForBulwark 1, Shot_RefusesAnUndefinedSide 1, Shot_ThatTouchesNobodyStillMisses 1, Shot_TickAllocatesNothing 1, Spec_AConeRefusesShotNumbers 1, Spec_AProjectileRequiresAFullCircle 1, Spec_AProjectileWeaponRequiresItsShotNumbers 1, Spec_AxeNumbers_RequiredAndRefused 1, Spec_RefusesAnUndefinedKind 1, Spec_SpreadMustBeZero 1, Spec_TheShippedConeIsUnchanged 1, Weapon_AProjectileWeaponKeepsTheConesCadence 1
+Soulvail.Tests.Core.Combat.ProjectileSystemTests
+Clear_ForgetsEverythingSilently 1, Ctor_BadArguments_Throw 1, Fire_AfterCapacityFrees_Works 1, Fire_And_Tick_NonFiniteNow_Throw 1, Fire_AtCapacity_IsRefusedSilently 1, Fire_CarriesTheVolleyMark 1, Fire_FlightTimeIsXzOnly 1, Fire_IssuesIdsFromOneAndNeverReuses 1, Fire_PublishesWithFlightTime 1, Fire_ZeroDistance_ArrivesNextTick 1, IdentityExhaustionCannotPublishNegativeOrDuplicateShots 1, Projectile_NonFiniteNumbers_Throw 1, Session_EndClearsThem 1, Session_ExposesCountAndNotTheSystem 1, Session_TicksProjectilesAfterBehavioursBeforeDeathCheck 1, Tick_AllocatesNothing 1, Tick_DoesNotConsultIFrames 1, Tick_DrawsNoRandom 1, Tick_HitsPlayerInsideRadius 1, Tick_LandsNothingEarly 1, Tick_LandsOldestFirstAcrossRemovals 1, Tick_LandsOnTheDot 1, Tick_LandsSeveralInFireOrder 1, Tick_MissesPlayerOutsideRadius 1, Tick_MissIsDecidedOnXz 1, Tick_MovingOutOfTheWayWorks 1, Tick_ShotOutlivesItsShooter 1, Tick_WritesIncomingProjectiles 1
+Soulvail.Tests.Core.Combat.StatTests
+BaseOnly_ValueIsBase 1, Changed_FiresOnlyWhenValueChanges 1, Describe_Format 1, Flat_AddsToBase 1, NonFiniteValue_Throws 1, NullSource_Throws 1, Order_FlatThenAddThenMult 1, PercentAdd_SumsAdditively 1, PercentMult_MultipliesEach 1, PercentMultMinusOne_YieldsZero 1, RemoveAll_Empty_RaisesNothing 1, RemoveAll_NoArgument_IsNotTheSourceOverload 1, RemoveAll_RemovesEverythingFromSource 1, RemoveAll_ReturnsCountAndRaisesOnce 1, RemoveAll_UnknownSource_ReturnsZero_NoEvent 1, SetBase_Invalidates 1, UndefinedKind_Throws 1, ValueRead_AllocatesNothing 1
+Soulvail.Tests.Core.Combat.WindBarrierTests
+BreakingOneSourceDoesNotSpendTheOverflowTwice 1, ClearDiscardsTheGrantSilentlyAndArrivalKeepsWindRanks 1, DirectProjectileReportsLocalRippleExactBreakAndOverflow 3, ExpiryWinsAgainstProjectileOnTheSameTick 1, LethalDamageOrHoldCancelsWithoutLanding 2, ProtectionEndsBeforeLandingAndPartialLastFrameCountsAgainstTheTimer 1, PulsesUseSubduedFeedbackEvenWhenFullyAbsorbed 3, RepeatedLandingsHitsAndExpiryAllocateNothing 1, ReplacementKeepsSpendOrderAndExpiryRemovesOnlyItsOwnRemainder 1, RunEndSilentlyDiscardsOnlyWindBarrier 1
+Soulvail.Tests.Core.Content.ArenaBalanceTests
+ApprovedValuesAreConvertedOnceAndLegacyRulesRemainIndependent 1, BossBoundaries 12, DuplicatePairsAreUnordered 2, EditedEffectsAndEligibilityAreCopiedInTheirResolvedUnits 1, EditsResolveMemberGatesIndependentClocksAndWeights 1, EffectUnitsAndSparseTrialLimitsAreIndependentOfAdmission 1, ImpossibleCapsAndOverridesAreRejectedAfterInheritance 1, IndividualOverridesInheritRowsOrCapsIndependentlyAndDoNotAlias 1, InsertionReplacesTheTailAndDeletionRestoresThePrecedingRow 1, InvalidMembersTimersAndGatesCannotEnableUnsupportedContent 1, InvalidWeightsWindowsAndPressureAreFieldSpecific 1, MalformedNumbersFailEvenOnDormantRules 5, MissingDuplicateAndOffCadenceRowsDiagnoseTheTable 1, PlateausAndLargeProductsStayBounded 1, RegularBoundaries 12, SnapshotsAndFreshDefaultsCannotBeChangedThroughInputsOrReturnedLists 1, StableOrderingAcrossTablesCandidatesTargetsAndPairs 1, UnsafeTimingsGeometryAndStackProductsAreRejected 1, VettedPoolAndRepeatOnlyEligibility 1
+Soulvail.Tests.Core.Effects.GrantShieldTests
+Bulwark_CastsOnAnInboundBolt 1, Bulwark_DoesNotCastWithNothingInTheAir 1, Bulwark_RefiresAfterItsCooldown 1, Cast_AllocatesNothing 1, Effect_Guards 1, Handler_ApplyGrantsAndHolds 1, Handler_ExpiryReportsWhatIsLeft 1, Handler_ExpiryRunsThroughTheRegistry 1, Handler_Guards 1, Handler_RemoveTakesItBack 1, Handler_TakesNoWallClock 1, Timed_TicksAfterTheRunner 1, Timed_TicksBeforeTheProjectileStep 1
+Soulvail.Tests.Core.Run.ArenaScoreTests
+AlternatingOrdinalsRequireBothInOnePass 4, EveryOpeningAndExitKeepsItsOwnEarnedRates 2, ExampleAAndLaterBlocks 11, ExampleBPartialPair 4, ExampleBSolo 1, ExampleCRestAndReplayDiscardInterruptedFacts 1, FriendlyAssistsAndOneKillOnly 1, FrozenPairSurvivesReversedCreditAndKeepsItsOwnAppliedTerms 4, InvalidAndOverflowFactsLeavePriorCounters 1, NoRateBeforeAdmission 2, OppositeFirstKillAcrossReplayCannotStack 2, WholeRates 15
+Soulvail.Tests.Core.Run.RunSessionFinishTests
+DeathOnFinalStage_NoFinished 1, Endless_NeverFinished 1, FinalClear_PaysAsDeathWould 1, FinalClear_PublishesShardsThenFinishedThenEnded 1, FinalClear_TakesNoSnapshot 1, QuitAfterGate_EndsOnceWithoutSettlement 1
+Soulvail.Tests.Core.Run.RunSessionResumeTests
+Config_DefaultRestore_IsRefusedAtStart 1, Config_NullSpawnPlan_StillThrows 1, Config_RecordsTheRestore 1, NoTree_BanksTheLevel 1, NoTree_ReadsAnswerEmpty 1, Offer_IsNotDrawnUntilItIsOpened 1, Offer_ResumesToTheSameThree 1, Port_BuysOnlyInTheSanctum 1, Recorder_WritesTheThree 1, Restore_ComesBackWithItsCountersAndBanishes 1, Restore_DropsABanishThatIsAlsoTaken 1, Restore_DropsABanishThisBuildDoesNotShip 1, Resume_AboveCapWithFullTree_KeepsNoExtraPoints 1, Resume_AboveCapWithRoom_ClampsToRoom 1, Resume_AClaimedRunCleansedStaysClaimed 1, Resume_AClaimedRunSpentBelowAHundredStaysClaimed 1, Resume_AllPicksBanked_GrantNothing 1, Resume_AnUnclaimedRunAtNinetyIsNotClaimed 1, Resume_APactSurvivesAKill 1, Resume_Clamp_PublishesNothing 1, Resume_ClampsToTheCap 1, Resume_ComposesTheSameStage 1, Resume_DoesNotRewindTheStreams 1, Resume_FormerBonusHp_ClampsToCurrentMaximum 1, Resume_FormerOverflowLevels_GrantNothing 1, Resume_InsideBudget_KeepsPoints 1, Resume_LandsInTheSameArena 1, Resume_RefundPastBudget_IsClamped 1, Resume_RestoresLevelGrowth 1, Resume_SpawnsAtTheSamePositions 1, Resume_StartsWithNoEnemies 1, Resume_TheOtherFourComeBackEmpty 1, Resume_TheWalletComesBack 1, Resume_TooManyPendingPicks_StillRefused 1, Resume_TooManyPicks_StillRefused 1, Session_BoundaryLeavesCooldownsRunning 1, Session_RestoreAddsTheTakenActives 1, Start_BadTreeFailsBeforeRunStarted 1, Start_FreshRunHasFourEmptySlots 1, Start_FreshRunIsLevelOne 1, Start_FreshRunStartsAtFullHealth 1, Start_OverCapacityTreeRefusesTheRun 1, Start_RestoredManualSkillDoesNotAutoCast 1, Start_RestoreDropsAnUnownedSlot 1, Start_RestoredRunTimeKeepsRunning 1, Start_RestoreIsAppliedBeforeRunStarted 1, Start_RestoreOfAnUnauthoredMode_ThrowsFirst 1, Start_RestoreSeedDisagrees_Throws 1, Start_RestoreSettlesAnOverfullBar 1, Start_RestoresHpAndShield 1, Start_RestoresLevelXpPending 1, Start_RestoresNodesBeforeHealth 1, Start_RestoresRunTime 1, Start_RestoresSlotsAfterTheRunnerKnowsTheActives 1, Start_RestoreStageDisagrees_Throws 1, Start_RestoresTakenNodes 1, Start_RestoresTheSlots 1, State_TheFourReadsAnswerWithoutASystem 1
+Soulvail.Tests.Core.Run.RunSessionTests
+Awarded_CarriesTheNewArchetypes 1, Awarded_IsEmptyForAReturningPlayer 1, Commands_ThrowWhenNoRunIsRunning 1, Config_DefaultId_Throws 1, Config_NullSpawnPlan_Throws 1, Config_RecordsAllFive 1, Config_StageBelowOne_Throws 1, Ctor_NullDependency_Throws 1, End_EventPublishedBeforeIsRunningFlips 1, End_PublishesRunEnded_WithTime 1, End_ThenStart_CreatesNewState 1, End_WhenNotRunning_IsNoOp 1, NoTree_OpensNothingAndThrowsNothing 1, Run_ANullSetIsLegal 1, Run_AwardsNothingWhenTheScopeIsTornDown 1, Run_AwardsShardsBeforeRunEnded 1, Run_AwardsShardsOnceOnly 1, Run_AwardsShardsOnDeath 1, Run_AwardsShardsOnStageOne 1, Run_TheLifetimeSetReachesThePayout 1, Start_BuildsState 1, Start_EventPublishedBeforeIsRunningFlips 1, Start_IsRunningIsTrueInsideSpawnHandler 1, Start_NullConfig_Throws 1, Start_OrderUnchanged 1, Start_PublishesRunStarted_WithSeed 1, Start_RecordsConfigSeed 1, Start_RecordsModeAndStage 1, Start_SeedMismatch_Throws 1, Start_StageNotInMode_Throws 1, Start_UnknownCharacter_Throws_NotRunning 1, Start_UnknownMode_Throws_NotRunning 1, Start_UnknownPlanArchetype_NothingAnnounced 1, Start_UnknownRosterArchetype_NothingAnnounced 1, Start_ValidationRunsBeforeState 1, Start_WhenRunning_Throws 1, Tick_AdvancesTime_AndStoresPosition 1, Tick_AllocatesNothing 1, Tick_BeforeStart_Throws 1, Tick_EmitsExactlyOnePlayerMove 1, Tick_FullInput_IntentMatchesMotor 1, Tick_ZeroInput_StillEmitsIntent 1
+Soulvail.Tests.Core.Run.WorldSnapshotTests
+AddEnemy_ReturnsSlotAndIncrements 1, AddEnemy_WhenFull_Throws 1, Clear_ResetsScalarsAndCount_KeepsArrayInstance 1, ClearAndAdd_AllocateNothing 1, Ctor_AllocatesArrayOfCapacity 1, Ctor_ZeroCapacity_Throws 1, Snapshot_OpenGround_EmptyUntilFilledAndAfterClear 1
+Soulvail.Tests.Core.Save.ArenaSnapshotTests
+CaptureOwnsRowsHistoryCyclesAndOnlyTheSelectedSettings 1, EmptyOversizedOrOverfullPulse 3, EqualityCoversOnlyUsedRulesAndRejectsChangedRestSuccessors 1, HealingEvidenceIsBoundToOneRestAndCannotChangeUnderAcknowledgement 1, InvalidLevelBudget 5, LegacyPrefixRetainsOrderedRowsOldEliteCeilingAndIndependentArrays 1, ManualHolesAndLoadoutAreFrozen 1, OnlyTheAssignedPayloadIsRetained 8, PairCreditCannotReplaceTheOpeningOrBeLostAtFinish 1, RejectsMalformedAssignmentsCyclesAndHistory 1, WideAmountsRemainRecoverableWithoutOverflow 1
+Soulvail.Tests.Core.Save.PlayerProfileTests
+Ctor_BestStageZero_Throws 1, Ctor_DuplicateBestRow_Throws 1, Ctor_DuplicateFinished_Throws 1, Ctor_NullLists_Throw 1, Default_HasNoPlacesAndNoPicks 1, EveryCopyPreservesArenaAndDerivedBest 1, WithBestStage_Lower_KeepsHigher 1, WithBestStage_NewMode_AddsRow 1, WithFinished_KeepsOrderAndEverythingElse 1, WithFinished_Twice_AddsOnce 1, WithSelection_ReplacesBoth 1
+Soulvail.Tests.Game.Adapters.ArenaDiskTests
+ActiveSkillsAndManualHolesSurviveJson 1, AllSupportedRunVersionsRemainIndependent 8, AnUnresolvedTerminalCannotBeRetiredOrReplaced 1, BerserkerOpeningFreezesFiveParametersAcrossClosedGates 1, BothOrdersPreserveOtherSlotAndProfile 2, CampaignReplacementFailureLeavesArenaUsableAndBothPrimariesIntact 1, CompetingRevisionsCannotBothCommit 1, ConflictingSameRevisionCannotBeDiscarded 3, DamagedRestPreservesTheAcceptedClear 5, DisabledSelectionsCannotChangeAcceptedSettingsOrReplaceAnEqualRevision 1, DormantAssignmentKeepsOnlyItsOwnPayload 8, FailedReplacementKeepsPrimaryAndAllowsExactRetry 2, InvalidArenaSurvivesReadWriteAndClear 38, InvalidV2EncounterRetainsOriginalBytes 11, LegacyMustPassOriginalChecksBeforeUpgrade 11, LocalWriteLatency 1, LostPairWriteRetriesExactlyThenReverseKillAndSettleOnce 1, MissingParentAndInterruptedStageCleanup 1, OnlyTheNextRevisionAndExactTerminalAreWritable 2, OriginalWriterUpgradesOnlyInMemory 8, OrphanBackupAndReadFailuresCannotAuthorizeAStart 1, OrphanSuccessorIsNotARecoverySource 1, PurchasedVolleyCanOccupyAManualSlotButNotAStartingLoadout 1, RefusedOrphanCannotBePromotedOrOverwritten 3, RegenerationOpeningKeepsItsPayloadWithEveryGateClosed 1, SelectedOrdinalsSurviveDiskWithAllDrawGatesClosed 1, TerminalBackupBlocksOlderActivePrimary 1, TerminalSettlesWithoutEncounterCatalogOrOpeningBuild 1, TornPrimaryAndSwappedPayloadsBlockOnlyTheirOwnSlot 1
+Soulvail.Tests.Game.Arena.ArenaComposerTests
+ArmoredProductionIsSparseAndChangesOnlyTheAssignment 1, AssignmentsFollowAcceptedOrdinalsWithoutChangingTheDraw 1, BerserkerProductionEligibilityAndCombinations 1, CommanderProductionExamples 1, DiskReplayThroughSixthOpeningKeepsBothHistoryAndAllFiveStreams 1, DrawWithoutGarbage 2, EnragedProductionExamples 1, HasteProductionKeepsTheRecipeAndUsesIndependentGates 1, ShieldProductionKeepsRecipesAndSharesTheSustainLimit 1
+Soulvail.Tests.Game.Arena.ArenaFlowTests
+ArmorNativeScalingGrantsAndImmunity 1, ArmorPoisonProjectilePetAndExecutionShareOwnership 1, ArmorProductionSuccessorOfAnUnmodifiedOpening 1, ArmorRepairAndInterruptedOpeningHaveDifferentLifetimes 1, ArmorSameStepKillUsesLastSourceAndPaysOneShare 1, ArmorSurvivalRetiresWithoutABreakOrKill 2, ArmorUsesStrictPreHitHpAndOneWholeHit 8, ArmorWarmDamageAndBreak 1, AvoidOneLandingAndRejectFourBlockedExits 1, BerserkerActivationInsideTickAndDueBeforeImpacts 2, BerserkerAOnlyLethalsAreProtected 1, BerserkerBFirstHeroLethalSurvivesHealingAndTickPartitions 4, BerserkerCFirstSourceWins 5, BerserkerCommitmentAcrossActivationAndExpiry 2, BerserkerDBoundaryAndFractionalFloor 4, BerserkerExecuteBypassesShieldAndImmunityWithoutEarlyDeath 2, BerserkerGrowthAndControl 5, BerserkerKillshotStillExecutesTheNextTarget 2, BerserkerLeapCommitment 2, BerserkerMovement 4, BerserkerNativeSupportNeverRescindsADeath 2, BerserkerNextDrawAfterHistoricalZeroOpening 1, BerserkerPresentationParity 1, BerserkerRepairKeepsFrozenFactsAndFirstOwner 2, BerserkerRetirementClearsTheSameRentalForEverySuccessor 6, BerserkerRetirementIsSilentAndIdempotent 3, BerserkerShieldOverflowAndExecutionAtDeadline 2, BerserkerSimultaneousFinalDeaths 2, BerserkerSurvivalRetiresPendingWithoutCredit 1, BerserkerWarmHitsRepairExpiryAndDrain 2, CancelUnpaidStrikeOnLastKill 1, CommanderCompleteRentalPoolAndCustomChoice 1, CommanderDirectDamageIsAdditive 2, CommanderFirstUndrawnAfterHistoricalOpening 1, CommanderFrozenOpenings 3, CommanderGenuineSourceDeathBeforeCommit 5, CommanderGrowthAndIndependentStatus 5, CommanderInclusiveBoundaryAndContinuousMotion 1, CommanderIndependentDirectStateAndRentalIdentities 1, CommanderMovementIntentsAndSameStepPoison 1, CommanderNativeHealingAndExpiry 4, CommanderNaturalHordeKeepsRecipientsAcrossTiers 1, CommanderObjectiveAndDisposal 5, CommanderOverlapHandoffAndRepair 4, CommanderPresentationParity 1, CommanderRealWindup 9, CommanderRecipientsAcrossRosterAndReusedSummons 1, CommanderShotSurvivesCrossingDeathAndReuse 7, CommanderWarmAdmissionRepairCommitExitAndReturn 1, CommanderWarmSurvivorRetirement 1, ContactAndLeapApplyWaveDamageOnce 3, ControlStopsAChaseAndNoSourceLeaksToTheNextRental 1, CornerNeedsOnlyAWalk 4, EnragedActualBroodAndControl 1, EnragedCleanup 5, EnragedCommanderControlAndHandoff 1, EnragedDelayedDeathAfterIngest 2, EnragedDistance 6, EnragedGenuineOwnersAndModifiedVictims 1, EnragedGrowth 5, EnragedHuntPresentationParity 1, EnragedImmediateReuse 4, EnragedIndependentSourcesRepairsAndStaleDeaths 1, EnragedMassKill 2, EnragedNaturalHordeRewardsAndReplay 1, EnragedPendingRetirementAndMovingVictims 1, EnragedProgressionAndCapRefresh 1, EnragedReplay 5, EnragedSharedClock 3, EnragedSourceDeathPresentationParity 1, EnragedWarmPool 1, EnragedWindup 2, ExitBudget 12, ExitCannotBorrowABuffOrIgnoreDrift 1, ExitCapacityAndExpiry 1, ExitClock 4, ExitDistantAimAndExpiredLane 1, ExitEarlierDeadlineCannotBorrowTime 1, ExitEdges 8, ExitEquivalentThreatOrders 1, ExitExistingPadKeepsTime 1, ExitHold 2, ExitIndependentSuccessIsInsufficient 2, ExitIngestsOutstandingKnockback 1, ExitInvalid 1, ExitJoint 8, ExitLandingTime 8, ExitLivingAndReturned 8, ExitMovingAndShove 1, ExitOffset 11, ExitOnlyLane 1, ExitPadsAndRepair 2, ExitPreserveCommitment 6, ExitReactionIsSpentOnce 9, ExitRefuseThenRecover 6, ExitRetire 7, ExitSettingsAndControl 1, ExitSlowAndDash 1, ExitSourceReleaseAndInterruptedOpening 1, ExitStagger 10, ExitStaggerReversal 1, ExitStaticAndParallelShots 1, ExitTurnAndContinue 1, ExitVolley 2, ExitWarmMaximum 1, ExpiryCancelsAReservationAndBrood 2, ExplosiveBeforeAndAfterTell 6, ExplosiveBoundary 8, ExplosiveCleanup 7, ExplosiveClock 6, ExplosiveCommittedFrog 1, ExplosiveCorners 4, ExplosiveCustom 2, ExplosiveDefense 9, ExplosiveDraw 4, ExplosiveEarlierAdmission 2, ExplosiveGrowth 3, ExplosiveInvalidPercent 5, ExplosiveJoint 7, ExplosiveLongClockAndTwoOverdueImpacts 1, ExplosiveNextPulse 3, ExplosiveObjective 2, ExplosiveOutgoingIsolation 4, ExplosiveOwnership 7, ExplosiveRefusalKeepsPromises 10, ExplosiveReplayAndTiers 1, ExplosiveSpeed 8, ExplosiveStagger 10, ExplosiveSwitches 1, ExplosiveVoluntaryWaitCannotResetA 1, ExplosiveWarm 1, ExplosiveWrongWaveAndRepair 1, FourImpactsAreSpacedAndStop 1, FullClearWaitsForRepairedLastOrdinal 5, FullVolleyRequiresAWalkableExit 2, GrowthIsVisibleAtSpawnAndNeverStacks 12, HasteApproachAndControl 2, HasteCapEdgesWithPreexistingSlow 1, HasteExecutionUsesTheSameClock 4, HasteProductionSuccessorKeepsTheOldArmoredWave 1, HuntDeathWinsEvenWithAllMarksAndHealing 2, HuntPaysOnlyNamedOrdinals 3, LongClockRemainsResumable 3, LossRewarnsAndPreservesDamageWithoutReusingAnId 2, MatchingFrozenAcknowledgementDoesNotWalkOrBoxTheCarry 1, MovementInputsResolveFromBaseAndLeaveOtherOwnersAlone 1, NativeHasteAndOverlappingSlowsExpireOnTheirOwnTicks 2, NoHealthOrClockGiftOnRepeatedReopen 3, NoRouteNoStrikeAndNewDangerCancels 1, ObjectiveTransition 4, OrdinaryMovementKeepsAuthoredBehaviourMultipliers 9, RegenerationAndNativeHealingAreIndependent 2, RegenerationBeforeLethalProjectileIsInTheSameStepsCredit 1, RegenerationClampsAndRespectsExternalHealing 1, RegenerationDeathCredit 3, RegenerationGrowth 3, RegenerationInterruptsOnlyOnAcceptedDamage 1, RegenerationLeavesTheAttackClockAndWarningAlone 1, RegenerationProductionSuccessorOfAZeroModifierOpening 1, RegenerationRepairAndFrozenOpening 4, RegenerationRetirementIsSilentAndIdempotent 3, RegenerationSurvivalParity 1, RegenerationTimeline 4, RegenerationWarmRepairAndRetirement 1, ReleasedShotKeepsDamageAfterShooterReuse 4, RuntimeBindsThreeFrozenAssignmentsAcrossGroupsAndReusesOrdinaryBodies 1, RuntimeCommittedShotSurvivesChangeAndReuse 1, RuntimeEnemyDeathOnAnEscortNeverRepairsOrPays 1, RuntimeHitsAndDeathKeepOneOrderedSourceAfterPoolReturn 1, RuntimeRepairRetainsLiveFactsAndRestartDiscardsThem 1, RuntimeRetirementIsSilentAndIdempotent 4, RuntimeWarmRepairDamageAndDeathAllocateNothing 1, RuntimeWindupKeepsItsCommittedContactDamage 1, SameFactsPreserveGaitAndCommittedTravel 6, ShieldCapacityUsesAcceptedGrowth 5, ShieldCueOpening 1, ShieldDeadlineOnFirstFrame 3, ShieldExecutionUsesTheSameClock 3, ShieldInterruptedOpeningRebuildsTheAcceptedGrant 1, ShieldOppositeHitsRepairAndPermanentExhaustion 1, ShieldPoisonProjectilePierceAndTrueExecute 1, ShieldProductionSuccessorKeepsTheOldArmoredWave 1, ShieldRetirementIsSilentAndIdempotent 4, ShieldSameStepPetOwnsOneKillAndXpShare 1, ShieldSingleHitBoundaries 9, ShieldSourceOrderScalingAndSilentRemoval 1, ShieldWarmGrantDamageRepairAndRetirement 3, StrikeIsOneLockedInclusiveLane 4, StrikeUsesCombatProtection 3, SurvivalDeathPrecedesExpiry 3, UnmarkedFamilyAndSummonCannotHoldHunt 3, WarmCombatIncludingDrawsAndTerminal 3, WarmHuntRepairAndSimultaneousClearDoNotAllocate 1, WarmMovementRefreshExpiryAndReuseAllocateNothing 1
+Soulvail.Tests.Game.Arena.ArenaMixTests
+AcceptedTwoGuardRecipeKeepsItsEightSecondPulseAndCursor 1, BerserkerTicketsAndPressure 1, BlastPressureStaysDormantButAllowsTwoCompatibleAssignments 4, CommanderTicketsAndPressure 1, DirectSubsetsAndIndependentUnlocks 8, EnragedTicketsAndPressure 1, ExpandedHistoryRejectsBrokenPlansBeforeMovingTheCursor 1, IdOrderSurvivesDelayedGatesAndTheAuthoredCopyLimitApplies 1, NextPlanWithRealCodecAndLocalReplacement 1, OrdinalChanceStraddlesEachBand 4, QuotasIncludeFutureGroupsAndPermitCommanderAllies 1, RegenerationBullfrogTickets 4, RegenerationChecksEveryHealerBeforeTheFirstRoll 1, SixCardOpeningKeepsItsAcceptedBlockUntilRefill 1, SwitchesCannotShiftAnotherOrdinalOrFillAnEmptySlot 1, WeightedTicketEndpoints 9
+Soulvail.Tests.Game.Arena.ArenaPoolTests
+Arrived_AfterPrepare_RaisesTheSameBody 1, Arrived_DeactivatesTheOutgoingArena 1, Arrived_NoArenaId_LeavesTheSceneAlone 1, Arrived_PlacesThePlayer 1, Arrived_RaisesTheArena 1, Arrived_ReusesAParkedArena 1, Arrived_SealsIt 1, Arrived_UnknownId_Throws 1, Arrived_WithoutPrepare_StillRaises 1, Cleared_BeforeAnyArrival_DoesNothing 1, Cleared_NoNextArena_StillOpens 1, Cleared_OpensIt 1, Cleared_PrepareIsNotRaise 1, Cleared_PreparesTheNextInactive 1, Ctor_DuplicateId_Throws 1, Ctor_NoPrefabs_IsLegal 1, Ctor_NullDependency_Throws 1, Ctor_UnassignedPrefab_Throws 1, Dispose_DestroysEveryBody 1, Dispose_Twice_IsSafe 1, SpawnPoints_AreTheStandingArenas 1, SpawnPoints_BeforeAnyArrival_AreEmpty 1
+Soulvail.Tests.Game.Arena.ArenaSpawnsTests
+AllBlockedStableScanAndSingleStallReportThenRecover 1, BlockageAndRelocationCannotMoveLaterCards 1, BodyAndCompanionSpacing 3, CancellationIsIdempotentAndDisposalClosesTheDriver 1, DelayedFirstSignalDoesNotCompressTheTwoAmbushFlanks 1, ExactDeadline 3, ExactReleaseGap 3, ExternalThreatConsumesBudgetEvenBelowPopulationCap 1, FallbackAndInstrumentationThresholds 6, GroupWaitsForMinimumThenSurvivorsOrSchedule 2, HeadCanRecoverWhenOnlyTheSecondReservationRemainsClear 1, HorizontalHeroDistance 3, NoExitOrInvalidFloorNeverForcesAnArrival 1, OneEscapeLaneNeedsTheCombinedControllerRadii 3, PlateauEliteSharesTheLastTwoPlacesWithSummonsAndClaims 1, PracticeAndRestoredRentalsUseTheSameRow 2, RecycledMarkerStillOwesItsFullCooldown 3, RepeatedOccupationAtReleaseRestartsEntireTellWithoutDrawing 1, SummonsAndExternalClaimsCanWithdrawExistingReservations 1, WarmWarningsMaterializationAndReuseAllocateNothing 1, WarningPauseAndSpacingBoundaries 1, WarningRelocationPreservesSelectedOrdinalBeforeAndAfterResume 1
+Soulvail.Tests.Game.Authoring.ArenaAuthoringTests
+BothTracksAndBossReplacementsInheritOnlyOmittedValues 1, CampaignRoundTripsWithoutArenaSettings 1, ConflictsAndMissingOpeningFailClosed 1, EffectsSafetyAndRecoveryRoundTripInAuthorUnits 1, InsertMoveEditDeleteAndUndoAcrossImports 2, InvalidAfterReimportRefusesCatalog 29, MissingBlockReadsOnlyTheLegacyPoolAndLayout 1, ProductionDefaultsBindAndRemainIndependentOfLegacyDraws 1, SelectionEligibilityAndLimitsResolveById 1
+Soulvail.Tests.Game.Views.TelegraphRingsTests
+Bind_InvalidArgument_Throws 1, Constructor_NullDependency_Throws 1, Dispose_UnsubscribesAndDestroys 1, Exploded_FadesFromFull 1, Exploded_LingersThenReturns 1, Exploded_RentsAFadingRing 1, ExplosiveCapacityAndReuse 1, PreviewReturnsToPoolBeforeExactWarningsAndAttacksStayLive 1, Prewarm_InstantiatesUpFront 1, Ring_ComesBackClean 1, Ring_IsDangerColoured 1, Ring_LiesFlat 1, Rings_CoexistAndAreIndependent 1, Rings_ElevenAtOnce 1, SpawnRingRadius_IsHalfTheDirectorsSeparation 1, Step_AllocatesNothing 1, Step_NonFiniteDt_ChangesNothing 1, Telegraph_AlphaMeansWhatItSays 1, Telegraph_FamilySharesOneMaterial 1, Telegraphed_FillsLinearly 1, Telegraphed_HasNoCancelPath 1, Telegraphed_RentsAFillingRing 1, Telegraphed_ReturnsItselfWhenTheTimeIsUp 1, Ticker_StepsWithSnapshotDt 1
+
+Explosive test output
+ExplosiveBeforeAndAfterTell("frog",1.18f)
+frog told=0 safety=Accepted
+frog told=1 safety=NoWalk
+ExplosiveBeforeAndAfterTell("scorpion",1.4f)
+scorpion told=0 safety=Accepted
+scorpion told=1 safety=NoWalk
+ExplosiveBeforeAndAfterTell("mossguard",1.45f)
+mossguard told=0 safety=Accepted
+mossguard told=1 safety=NoWalk
+ExplosiveBeforeAndAfterTell("pitcher",10)
+pitcher told=0 safety=Accepted
+pitcher told=1 safety=NoWalk
+ExplosiveBeforeAndAfterTell("bullfrog",4)
+bullfrog told=0 safety=Accepted
+bullfrog told=1 safety=NoWalk
+ExplosiveBeforeAndAfterTell("panther",5)
+panther told=0 safety=Accepted
+panther told=1 safety=GroundAttack
+ExplosiveCommittedFrog
+W26 #6 windup 0.4 at -1.15. #4 died at <1.6, 0, 0> t=3.22500. Reaction hit 10.
+ExplosiveDraw(392,26,2)
+seed=392 W26 Horde 4 enemy.scorpion price=4
+seed=392 W26 Horde 5 enemy.frog price=4
+ExplosiveDraw(5,16,1)
+seed=5 W16 Normal 1 enemy.scorpion price=4
+ExplosiveDraw(21,21,2)
+seed=21 W21 Survival 1 enemy.scorpion price=4
+seed=21 W21 Survival 12 enemy.frog price=4
+ExplosiveDraw(10,28,2)
+seed=10 W28 Horde 8 enemy.frog price=4
+seed=10 W28 Horde 14 enemy.scorpion price=4
+ExplosiveGrowth(16,9.2f)
+seed=2 W16 Normal arrivals=16 marks=[]
+seed=2 W16 #1 enemy.scorpion contact=9.2 blast=12
+ExplosiveGrowth(26,10)
+seed=0 W26 Normal arrivals=22 marks=[]
+seed=0 W26 #1 enemy.scorpion contact=10 blast=12
+ExplosiveGrowth(51,10.4f)
+seed=0 W51 Normal arrivals=26 marks=[]
+seed=0 W51 #1 enemy.scorpion contact=10.4 blast=12
+ExplosiveObjective(Hunt)
+seed=14 W26 Hunt arrivals=23 marks=[2,5]
+ExplosiveObjective(Survival)
+seed=3 W26 Survival arrivals=23 marks=[]
+ExplosiveOutgoingIsolation("commander",12.5f,12)
+commander raw=8 attack=12.5 blast=12
+ExplosiveOutgoingIsolation("enraged",12,12)
+enraged raw=8 attack=12 blast=12
+ExplosiveOutgoingIsolation("berserker",13,12)
+berserker raw=8 attack=13 blast=12
+ExplosiveOutgoingIsolation("synthetic",12.5f,15)
+synthetic raw=10 attack=12.5 blast=15
+ExplosiveRefusalKeepsPromises("opposed")
+opposed NoWalk
+ExplosiveRefusalKeepsPromises("post")
+post NoWalk
+ExplosiveRefusalKeepsPromises("hold")
+hold NoWalk
+ExplosiveRefusalKeepsPromises("brief")
+brief NoWalk
+ExplosiveRefusalKeepsPromises("volley")
+volley NoWalk
+ExplosiveRefusalKeepsPromises("landing")
+landing NoWalk
+ExplosiveRefusalKeepsPromises("slow")
+slow NoWalk
+ExplosiveRefusalKeepsPromises("drift")
+drift ForcedMotion
+ExplosiveRefusalKeepsPromises("moving")
+moving NoWalk
+ExplosiveRefusalKeepsPromises("dash")
+dash ForcedMotion
+ExplosiveSpeed(2.799066f,True)
+speed=2.79906559 X=2.99500012
+ExplosiveSpeed(2.8f,True)
+speed=2.8 X=2.996
+ExplosiveSpeed(3,True)
+speed=3 X=3.21
+ExplosiveSpeed(4,True)
+speed=4 X=3.21
+
+p5 verified fixtures and case counts
+Soulvail.Tests.PlayMode.ArenaCombatTests  4
+Soulvail.Tests.PlayMode.ArenaMenuTests  3
+Soulvail.Tests.PlayMode.ArenaOpeningTests  20
+Soulvail.Tests.PlayMode.ArenaWarningTests  3
+
+Selected PlayMode cases
+Soulvail.Tests.PlayMode.ArenaCombatTests.ArenaRentalClockFollowsMenuSkillsTreeAndSuspension
+Soulvail.Tests.PlayMode.ArenaCombatTests.HoundAndHeroDisplaceWarningsThenUnloadAndRelaunch
+Soulvail.Tests.PlayMode.ArenaCombatTests.LethalHostileHitFreezesAndLeavesBothSlotsAlone
+Soulvail.Tests.PlayMode.ArenaCombatTests.UnloadRequestedInsideRecovery
+Soulvail.Tests.PlayMode.ArenaMenuTests.BothSlotsAndStorageFaults
+Soulvail.Tests.PlayMode.ArenaMenuTests.RetryFaults(True)
+Soulvail.Tests.PlayMode.ArenaMenuTests.RetryFaults(False)
+Soulvail.Tests.PlayMode.ArenaOpeningTests.EnragedRentals
+Soulvail.Tests.PlayMode.ArenaOpeningTests.ExplosiveWalk("centre")
+Soulvail.Tests.PlayMode.ArenaOpeningTests.ExplosiveWalk("wall")
+Soulvail.Tests.PlayMode.ArenaOpeningTests.ExplosiveWalk("corner")
+Soulvail.Tests.PlayMode.ArenaOpeningTests.ExplosiveWalk("only")
+Soulvail.Tests.PlayMode.ArenaOpeningTests.ExplosiveWalk("stagger")
+Soulvail.Tests.PlayMode.ArenaOpeningTests.ExplosiveWalk("stay")
+Soulvail.Tests.PlayMode.ArenaOpeningTests.ExplosiveWalk("shield")
+Soulvail.Tests.PlayMode.ArenaOpeningTests.ExplosiveWalk("reverse")
+Soulvail.Tests.PlayMode.ArenaOpeningTests.ExplosiveWalk("inset")
+Soulvail.Tests.PlayMode.ArenaOpeningTests.ExplosiveWalk("native")
+Soulvail.Tests.PlayMode.ArenaOpeningTests.ExplosiveWalk("last")
+Soulvail.Tests.PlayMode.ArenaOpeningTests.ExplosiveWalk("unload")
+Soulvail.Tests.PlayMode.ArenaOpeningTests.ExplosiveWalk("defeat")
+Soulvail.Tests.PlayMode.ArenaOpeningTests.FixedExit("centre")
+Soulvail.Tests.PlayMode.ArenaOpeningTests.FixedExit("wall")
+Soulvail.Tests.PlayMode.ArenaOpeningTests.FixedExit("corner")
+Soulvail.Tests.PlayMode.ArenaOpeningTests.FixedExit("only")
+Soulvail.Tests.PlayMode.ArenaOpeningTests.FixedExit("stagger")
+Soulvail.Tests.PlayMode.ArenaOpeningTests.ModifierCrowd
+Soulvail.Tests.PlayMode.ArenaWarningTests.WarnMoveReleaseAndUnload("character.ranger")
+Soulvail.Tests.PlayMode.ArenaWarningTests.WarnMoveReleaseAndUnload("character.beastmaster")
+Soulvail.Tests.PlayMode.ArenaWarningTests.WarnMoveReleaseAndUnload("character.dervish")
+
+Unity run times and absolute wave deadlines. Event HP is sampled before each blast debit.
+G323 centre t=323.044647 #4 centre=<0, 0, 0> start=2.90000 due=4.40000 burst=False player=<0, 0, 0> hp=168.3
+G323 centre protection=Accepted speed=3 from=<0, 0, 0> turn=<3.21, 0, 0> end=<3.21, 0, 0>
+G323 centre step=7 position=<0, 0, 0> hp=168.3 bursts=0
+G323 centre step=8 position=<0, 0, 0> hp=168.3 bursts=0
+G323 centre step=15 position=<1.025, 0.04499996, 0> hp=168.3 bursts=0
+G323 centre step=22 position=<2.075, 0.04499996, 0> hp=168.3 bursts=0
+G323 centre step=29 position=<3.125, 0.04499996, 0> hp=168.3 bursts=0
+G323 centre t=324.544281 #4 centre=<0, 0, 0> start=2.90000 due=4.40000 burst=True player=<3.275, 0.04499996, 0> hp=168.3
+G323 centre step=30 position=<3.275, 0.04499996, 0> hp=168.3 bursts=1
+G323 wall t=323.044647 #4 centre=<17, 0, 0> start=2.90000 due=4.40000 burst=False player=<17, 0, 0> hp=168.3
+G323 frame blast-wall-death t=323.044647 hp=168.3 active=1 bursts=0
+G323 wall protection=Accepted speed=3 from=<17, 0, 0> turn=<17, 0, 3.21> end=<17, 0, 3.21>
+G323 wall step=7 position=<17, 0.04499996, 0> hp=168.3 bursts=0
+G323 frame blast-wall-step8 t=323.44455 hp=168.3 active=1 bursts=0
+G323 wall step=8 position=<17, 0.04499996, 0> hp=168.3 bursts=0
+G323 frame blast-wall-step15 t=323.794464 hp=168.3 active=1 bursts=0
+G323 wall step=15 position=<17, 0.04500002, 1.025> hp=168.3 bursts=0
+G323 frame blast-wall-step22 t=324.144379 hp=168.3 active=1 bursts=0
+G323 wall step=22 position=<17, 0.04500002, 2.075> hp=168.3 bursts=0
+G323 frame blast-wall-step29 t=324.4943 hp=168.3 active=1 bursts=0
+G323 wall step=29 position=<17, 0.04500002, 3.125> hp=168.3 bursts=0
+G323 wall t=324.544281 #4 centre=<17, 0, 0> start=2.90000 due=4.40000 burst=True player=<17, 0.04500002, 3.275> hp=168.3
+G323 frame blast-wall-step30 t=324.544281 hp=168.3 active=0 bursts=1
+G323 wall step=30 position=<17, 0.04500002, 3.275> hp=168.3 bursts=1
+G323 frame blast-wall-clean t=324.994171 hp=168.3 active=0 bursts=1
+G323 corner t=323.044647 #4 centre=<17, 0, 17> start=2.90000 due=4.40000 burst=False player=<17, 0, 17> hp=168.3
+G323 corner t=323.044647 #5 centre=<17, 0, 17> start=2.90000 due=4.40000 burst=False player=<17, 0, 17> hp=168.3
+G323 frame blast-corner-death t=323.044647 hp=168.3 active=2 bursts=0
+G323 corner protection=Accepted speed=3 from=<17, 0, 17> turn=<13.79, 0, 17> end=<13.79, 0, 17>
+G323 corner step=7 position=<17, 0.04499996, 17> hp=168.3 bursts=0
+G323 frame blast-corner-step8 t=323.44455 hp=168.3 active=2 bursts=0
+G323 corner step=8 position=<17, 0.04499996, 17> hp=168.3 bursts=0
+G323 frame blast-corner-step15 t=323.794464 hp=168.3 active=2 bursts=0
+G323 corner step=15 position=<15.975, 0.04500002, 17> hp=168.3 bursts=0
+G323 frame blast-corner-step22 t=324.144379 hp=168.3 active=2 bursts=0
+G323 corner step=22 position=<14.925, 0.04500002, 17> hp=168.3 bursts=0
+G323 frame blast-corner-step29 t=324.4943 hp=168.3 active=2 bursts=0
+G323 corner step=29 position=<13.875, 0.04500002, 17> hp=168.3 bursts=0
+G323 corner t=324.544281 #4 centre=<17, 0, 17> start=2.90000 due=4.40000 burst=True player=<13.725, 0.04500002, 17> hp=168.3
+G323 corner t=324.544281 #5 centre=<17, 0, 17> start=2.90000 due=4.40000 burst=True player=<13.725, 0.04500002, 17> hp=168.3
+G323 frame blast-corner-step30 t=324.544281 hp=168.3 active=0 bursts=2
+G323 corner step=30 position=<13.725, 0.04500002, 17> hp=168.3 bursts=2
+G323 frame blast-corner-clean t=324.994171 hp=168.3 active=0 bursts=2
+G323 only t=323.044647 #4 centre=<0, 0, 0> start=2.90000 due=4.40000 burst=False player=<0, 0, 0> hp=168.3
+G323 only protection=Accepted speed=3 from=<0, 0, 0> turn=<3.21, 0, 0> end=<3.21, 0, 0>
+G323 only step=7 position=<0, 0, 0> hp=168.3 bursts=0
+G323 only step=8 position=<0, 0, 0> hp=168.3 bursts=0
+G323 only step=15 position=<1.025, 0.04499996, 0> hp=168.3 bursts=0
+G323 only step=22 position=<2.075, 0.04499996, 0> hp=168.3 bursts=0
+G323 only step=29 position=<3.125, 0.04499996, 0> hp=168.3 bursts=0
+G323 only t=324.544281 #4 centre=<0, 0, 0> start=2.90000 due=4.40000 burst=True player=<3.275, 0.04499996, 0> hp=168.3
+G323 only step=30 position=<3.275, 0.04499996, 0> hp=168.3 bursts=1
+G323 frame blast-stagger-alive t=323.044647 hp=168.3 active=0 bursts=0
+G323 stagger t=323.094635 #4 centre=<0, 0, 0> start=2.95000 due=4.45000 burst=False player=<0, 0, 0> hp=168.3
+G323 frame blast-stagger-death t=323.094635 hp=168.3 active=1 bursts=0
+G323 stagger protection=Accepted speed=3 from=<0, 0, 0> turn=<3.21, 0, 0> end=<3.21, 0, 0>
+G323 stagger t=323.344574 #5 centre=<-0.102875, 0.0399999, 1.485025> start=3.20000 due=4.70000 burst=False player=<0, 0, 0> hp=168.3
+G323 frame blast-stagger-second t=323.344574 hp=168.3 active=2 bursts=0
+G323 stagger protection=Accepted speed=3 from=<0, 0, 0> turn=<3.96, 0, 0> end=<3.96, 0, 0>
+G323 frame blast-stagger-resume6 t=323.394562 hp=168.3 active=2 bursts=0
+G323 stagger step=7 position=<0, 0, 0> hp=168.3 bursts=0
+G323 frame blast-stagger-step8 t=323.494537 hp=168.3 active=2 bursts=0
+G323 stagger step=8 position=<0, 0, 0> hp=168.3 bursts=0
+G323 frame blast-stagger-step15 t=323.844452 hp=168.3 active=2 bursts=0
+G323 stagger step=15 position=<1.025, 0.04499996, 0> hp=168.3 bursts=0
+G323 frame blast-stagger-paused t=323.89444 hp=168.3 active=2 bursts=0
+G323 frame blast-stagger-resume16 t=323.89444 hp=168.3 active=2 bursts=0
+G323 frame blast-stagger-step22 t=324.194366 hp=168.3 active=2 bursts=0
+G323 stagger step=22 position=<2.075, 0.04499996, 0> hp=168.3 bursts=0
+G323 frame blast-stagger-resume29 t=324.544281 hp=168.3 active=2 bursts=0
+G323 frame blast-stagger-step29 t=324.544281 hp=168.3 active=2 bursts=0
+G323 stagger step=29 position=<3.125, 0.04499996, 0> hp=168.3 bursts=0
+G323 stagger t=324.594269 #4 centre=<0, 0, 0> start=2.95000 due=4.45000 burst=True player=<3.275, 0.04499996, 0> hp=168.3
+G323 frame blast-stagger-step30 t=324.594269 hp=168.3 active=1 bursts=1
+G323 stagger step=30 position=<3.275, 0.04499996, 0> hp=168.3 bursts=1
+G323 frame blast-stagger-resume31 t=324.644257 hp=168.3 active=1 bursts=1
+G323 frame blast-stagger-resume34 t=324.79422 hp=168.3 active=1 bursts=1
+G323 stagger t=324.8442 #5 centre=<-0.102875, 0.0399999, 1.485025> start=3.20000 due=4.70000 burst=True player=<4.025, 0.04499996, 0> hp=168.3
+G323 frame blast-stagger-step35 t=324.8442 hp=168.3 active=0 bursts=2
+G323 stagger step=35 position=<4.025, 0.04499996, 0> hp=168.3 bursts=2
+G323 frame blast-stagger-clean t=325.2941 hp=168.3 active=0 bursts=2
+G323 stay t=323.044647 #4 centre=<0, 0, 0> start=2.90000 due=4.40000 burst=False player=<0, 0, 0> hp=168.3
+G323 stay t=323.044647 #5 centre=<1.35, 0, 0> start=2.90000 due=4.40000 burst=False player=<0, 0, 0> hp=168.3
+G323 frame blast-stay-death t=323.044647 hp=168.3 active=2 bursts=0
+G323 frame blast-stay-reuse t=323.044647 hp=168.3 active=2 bursts=0
+G323 stay protection=Accepted speed=3 from=<0, 0, 0> turn=<0, 0, 3.21> end=<0, 0, 3.21>
+G323 stay step=7 position=<0, 0, 0> hp=168.3 bursts=0
+G323 frame blast-stay-step8 t=323.44455 hp=168.3 active=2 bursts=0
+G323 stay step=8 position=<0, 0, 0> hp=168.3 bursts=0
+G323 frame blast-stay-step15 t=323.794464 hp=168.3 active=2 bursts=0
+G323 stay step=15 position=<0, 0, 0> hp=168.3 bursts=0
+G323 frame blast-stay-step22 t=324.144379 hp=168.3 active=2 bursts=0
+G323 stay step=22 position=<0, 0, 0> hp=168.3 bursts=0
+G323 frame blast-stay-step29 t=324.4943 hp=168.3 active=2 bursts=0
+G323 stay step=29 position=<0, 0, 0> hp=168.3 bursts=0
+G323 stay t=324.544281 #4 centre=<0, 0, 0> start=2.90000 due=4.40000 burst=True player=<0, 0, 0> hp=168.3
+G323 stay t=324.544281 #5 centre=<1.35, 0, 0> start=2.90000 due=4.40000 burst=True player=<0, 0, 0> hp=156.3
+G323 frame blast-stay-step30 t=324.544281 hp=156.3 active=0 bursts=2
+G323 stay step=30 position=<0, 0, 0> hp=156.3 bursts=2
+G323 frame blast-stay-clean t=324.994171 hp=156.3 active=0 bursts=2
+G323 shield t=323.044647 #4 centre=<0, 0, 0> start=2.90000 due=4.40000 burst=False player=<0, 0, 0> hp=168.3
+G323 shield protection=Accepted speed=3 from=<0, 0, 0> turn=<3.21, 0, 0> end=<3.21, 0, 0>
+G323 shield step=7 position=<0, 0, 0> hp=168.3 bursts=0
+G323 shield step=8 position=<0, 0, 0> hp=168.3 bursts=0
+G323 shield step=15 position=<0, 0, 0> hp=168.3 bursts=0
+G323 shield step=22 position=<0, 0, 0> hp=168.3 bursts=0
+G323 shield step=29 position=<0, 0, 0> hp=168.3 bursts=0
+G323 shield t=324.544281 #4 centre=<0, 0, 0> start=2.90000 due=4.40000 burst=True player=<0, 0, 0> hp=168.3
+G323 shield step=30 position=<0, 0, 0> hp=161.3 bursts=1
+G323 reverse t=323.044647 #4 centre=<0, 0, 0> start=2.90000 due=4.40000 burst=False player=<0, 0, 0> hp=168.3
+G323 frame blast-reverse-death t=323.044647 hp=168.3 active=1 bursts=0
+G323 reverse protection=Accepted speed=3 from=<0, 0, 0> turn=<3.21, 0, 0> end=<3.21, 0, 0>
+G323 reverse step=7 position=<0, 0, 0> hp=168.3 bursts=0
+G323 frame blast-reverse-step8 t=323.44455 hp=168.3 active=1 bursts=0
+G323 reverse step=8 position=<0, 0, 0> hp=168.3 bursts=0
+G323 reverse t=323.794464 #5 centre=<4.269543, 0.0399999, -0.2733056> start=3.65000 due=5.15000 burst=False player=<1.025, 0.04499996, 0> hp=168.3
+G323 frame blast-reverse-second t=323.794464 hp=168.3 active=2 bursts=0
+G323 frame blast-reverse-step15 t=323.794464 hp=168.3 active=2 bursts=0
+G323 reverse step=15 position=<1.025, 0.04499996, 0> hp=168.3 bursts=0
+G323 reverse protection=Accepted speed=3 from=<0, 0, 0> turn=<3.155, 0, 0> end=<0.9950001, 0, 0>
+G323 frame blast-reverse-step22 t=324.144379 hp=168.3 active=2 bursts=0
+G323 reverse step=22 position=<2.075, 0.04499996, 0> hp=168.3 bursts=0
+G323 frame blast-reverse-step29 t=324.4943 hp=168.3 active=2 bursts=0
+G323 reverse step=29 position=<3.03125, 0.04499996, 0> hp=168.3 bursts=0
+G323 reverse t=324.544281 #4 centre=<0, 0, 0> start=2.90000 due=4.40000 burst=True player=<3.03125, 0.04499996, 0> hp=168.3
+G323 frame blast-reverse-step30 t=324.544281 hp=168.3 active=1 bursts=1
+G323 reverse step=30 position=<3.03125, 0.04499996, 0> hp=168.3 bursts=1
+G323 frame blast-reverse-step35 t=324.79422 hp=168.3 active=1 bursts=1
+G323 reverse step=35 position=<2.45625, 0.04500002, 0> hp=168.3 bursts=1
+G323 reverse t=325.2941 #5 centre=<4.269543, 0.0399999, -0.2733056> start=3.65000 due=5.15000 burst=True player=<0.95625, 0.04500002, 0> hp=168.3
+G323 frame blast-reverse-step45 t=325.2941 hp=168.3 active=0 bursts=2
+G323 reverse step=45 position=<0.95625, 0.04500002, 0> hp=168.3 bursts=2
+G323 frame blast-reverse-clean t=325.744 hp=168.3 active=0 bursts=2
+G323 inset t=324.394318 #5 centre=<15.99208, 0.0399999, 15.96641> start=4.25000 due=5.75000 burst=False player=<17.49, 0.04499996, 17.49> hp=168.3
+G323 inset player=<17.49, 0.04499996, 17.49> centre=<15.99208, 0.0399999, 15.96641> safety=NoWalk speed=3
+G323 frame blast-inset-warning t=324.394318 hp=168.3 active=1 bursts=0
+G323 inset t=325.893951 #5 centre=<15.99208, 0.0399999, 15.96641> start=4.25000 due=5.75000 burst=True player=<14.215, 0.04500002, 17.49> hp=168.3
+G323 frame blast-inset-impact t=325.893951 hp=156.3 active=0 bursts=1
+G323 inset position=<14.215, 0.04500002, 17.49> separation=2.34079885 loss=12
+G323 native t=324.394318 #5 centre=<15.99208, 0.0399999, 15.96641> start=4.25000 due=5.75000 burst=False player=<17.49, 0.04499996, 17.49> hp=168.3
+G323 native player=<17.49, 0.04499996, 17.49> centre=<15.99208, 0.0399999, 15.96641> safety=NoWalk speed=3.2
+G323 frame blast-native-warning t=324.394318 hp=168.3 active=1 bursts=0
+G323 native t=325.893951 #5 centre=<15.99208, 0.0399999, 15.96641> start=4.25000 due=5.75000 burst=True player=<13.99667, 0.04500002, 17.49> hp=168.3
+G323 frame blast-native-impact t=325.893951 hp=168.3 active=0 bursts=1
+G323 native position=<13.99667, 0.04500002, 17.49> separation=2.51057768 loss=0
+G323 last t=322.994659 #5 centre=<15.25016, 0.0399999, 8.233768> start=2.85000 due=4.35000 burst=False player=<4.695894, 0.04500002, -4.282857> hp=168.3
+G323 last t=324.4943 #5 centre=<15.25016, 0.0399999, 8.233768> start=2.85000 due=4.35000 burst=True player=<0, 0, 0> hp=168.3
+G323 frame blast-last-alive t=332.6923 hp=138.3 active=0 bursts=1
+G323 last t=332.6923 #4 centre=<1.379834, 0.0399999, -0.2618833> start=12.55000 due=14.05000 burst=False player=<0, 0, 0> hp=138.3
+G323 frame blast-last-opening t=332.6923 hp=138.3 active=1 bursts=1
+G323 frame blast-last-cancelled t=332.742279 hp=138.3 active=0 bursts=1
+G323 frame blast-last-next t=335.241669 hp=138.3 active=0 bursts=1
+G323 unload t=323.044647 #4 centre=<0, 0, 0> start=2.90000 due=4.40000 burst=False player=<0, 0, 0> hp=168.3
+G323 defeat t=323.044647 #4 centre=<0, 0, 0> start=2.90000 due=4.40000 burst=False player=<0, 0, 0> hp=168.3
+G322 centre from=<0, 0, 0> dir=<1, 0, 0> A=<3.275, 0.04499996, 0> final=<3.275, 0.04499996, 0> elapsed=1.5000
+G322 wall from=<17, 0.04499996, 0> dir=<0, 0, 1> A=<17, 0.04500002, 3.275> final=<17, 0.04500002, 3.275> elapsed=1.5000
+G322 corner from=<17, 0.04499996, 17> dir=<-1, 0, 0> A=<13.725, 0.04500002, 17> final=<13.725, 0.04500002, 17> elapsed=1.5000
+G322 only from=<0, 0, 0> dir=<1, 0, 0> A=<3.275, 0.04499996, 0> final=<3.275, 0.04499996, 0> elapsed=1.5000
+G322 stagger from=<0, 0, 0> dir=<1, 0, 0> A=<3.275, 0.04499996, 0> final=<4.025, 0.04499996, 0> elapsed=1.7500
+
+p6 verified fixtures and case counts
+Soulvail.Tests.PlayMode.ArenaOpeningTests  1
+
+Selected PlayMode cases
+Soulvail.Tests.PlayMode.ArenaOpeningTests.ExplosiveWalk("crowd")
+
+Unity run times and absolute wave deadlines. Event HP is sampled before each blast debit.
+G323 frame blast-crowd-alive t=323.044647 hp=168.3 active=0 bursts=0
+G323 crowd t=323.094635 #4 centre=<0, 0, 0> start=2.95000 due=4.45000 burst=False player=<0, 0, 0> hp=168.3
+G323 frame blast-crowd-death t=323.094635 hp=168.3 active=1 bursts=0
+G323 crowd protection=Accepted speed=3 from=<0, 0, 0> turn=<3.21, 0, 0> end=<3.21, 0, 0>
+G323 crowd t=323.344574 #5 centre=<-0.102875, 0.0399999, 1.485025> start=3.20000 due=4.70000 burst=False player=<0, 0, 0> hp=168.3
+G323 frame blast-crowd-second t=323.344574 hp=168.3 active=2 bursts=0
+G323 crowd protection=Accepted speed=3 from=<0, 0, 0> turn=<3.96, 0, 0> end=<3.96, 0, 0>
+G323 frame blast-crowd-resume6 t=323.394562 hp=168.3 active=2 bursts=0
+G323 crowd step=7 position=<0, 0, 0> hp=168.3 bursts=0
+G323 frame blast-crowd-step8 t=323.494537 hp=168.3 active=2 bursts=0
+G323 crowd step=8 position=<0, 0, 0> hp=168.3 bursts=0
+G323 frame blast-crowd-step15 t=323.844452 hp=168.3 active=2 bursts=0
+G323 crowd bodies=15 rings=4
+G323 crowd step=15 position=<1.025, 0.04499996, 0> hp=168.3 bursts=0
+G323 frame blast-crowd-paused t=323.89444 hp=168.3 active=2 bursts=0
+G323 frame blast-crowd-resume16 t=323.89444 hp=168.3 active=2 bursts=0
+G323 frame blast-crowd-step22 t=324.194366 hp=168.3 active=2 bursts=0
+G323 crowd step=22 position=<2.075, 0.04499996, 0> hp=168.3 bursts=0
+G323 frame blast-crowd-resume29 t=324.544281 hp=168.3 active=2 bursts=0
+G323 frame blast-crowd-step29 t=324.544281 hp=168.3 active=2 bursts=0
+G323 crowd step=29 position=<3.125, 0.04499996, 0> hp=168.3 bursts=0
+G323 crowd t=324.594269 #4 centre=<0, 0, 0> start=2.95000 due=4.45000 burst=True player=<3.275, 0.04499996, 0> hp=168.3
+G323 frame blast-crowd-step30 t=324.594269 hp=168.3 active=1 bursts=1
+G323 crowd step=30 position=<3.275, 0.04499996, 0> hp=168.3 bursts=1
+G323 frame blast-crowd-resume31 t=324.644257 hp=168.3 active=1 bursts=1
+G323 frame blast-crowd-resume34 t=324.79422 hp=168.3 active=1 bursts=1
+G323 crowd t=324.8442 #5 centre=<-0.102875, 0.0399999, 1.485025> start=3.20000 due=4.70000 burst=True player=<4.025, 0.04499996, 0> hp=168.3
+G323 frame blast-crowd-step35 t=324.8442 hp=168.3 active=0 bursts=2
+G323 crowd step=35 position=<4.025, 0.04499996, 0> hp=168.3 bursts=2
+G323 frame blast-crowd-clean t=325.2941 hp=168.3 active=0 bursts=2

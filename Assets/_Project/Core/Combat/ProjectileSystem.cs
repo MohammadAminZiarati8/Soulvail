@@ -399,6 +399,27 @@ public sealed class ProjectileSystem
     /// <summary>How many shots are in the air right now.</summary>
     public int InFlightCount => _count;
 
+    // Prediction only, before enemy decisions. The eventual hit still resolves
+    // normally, including cover, mitigation and any intervening kills.
+    internal float IncomingLethalContact(float now, EnemySystem enemies, Vector3 player)
+    {
+        float seconds = 0;
+        for (int i = 0; i < _count; i++)
+        {
+            ref readonly var flight = ref _shots[i];
+            if (flight.Shot.Side != ShotSide.AtEnemies ||
+                !TryContact(flight, now, enemies, out _, out int id) ||
+                !enemies.Registry.TryGet(id, out var actor) || flight.Shot.Damage < actor.Health.Current ||
+                actor.ArenaBinding?.Modifier?.Effect is not Save.ArenaPlan.Explosive effect)
+                continue;
+            Vector3 offset = actor.Position - player;
+            offset.Y = 0;
+            if (offset.Length() <= effect.RadiusMetres + Director.ArenaSpawns.PlayerRadius)
+                seconds = Math.Max(seconds, effect.WarningSeconds);
+        }
+        return seconds;
+    }
+
     // AtPlayer shots land once, at the target. Bracket float combat time by
     // ArenaFlow.NextTime's bounds, and include the snapshot step at the crossing.
     internal bool ThreatensWalk(in ArenaWalk walk, float now, double waveSeconds)

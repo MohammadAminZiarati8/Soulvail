@@ -1,0 +1,977 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using NUnit.Framework;
+using Soulvail.Core.Ai;
+using Soulvail.Core.Combat;
+using Soulvail.Core.Content;
+using Soulvail.Core.Director;
+using Soulvail.Core.Events;
+using Soulvail.Core.Run;
+using Soulvail.Core.Save;
+using Soulvail.Game.Adapters;
+using Soulvail.Game.Composition;
+using Soulvail.Game.Views;
+using Soulvail.Tests.Core.Support;
+using Soulvail.Tests.Game.Adapters;
+
+namespace Soulvail.Tests.Game.Arena;
+
+public sealed partial class ArenaFlowTests
+{
+    private const string BlastFiles = "Docs/plan/Arena-G3/23/";
+    private ContentCatalog BlastCandidate() => ArenaDiskTests.WithTestModifiers(_catalog, ArenaBalance.Initial(),
+        ArenaBalance.Initial().Modifiers.Select(m => m.Id.Value).ToArray());
+
+    private ArenaSnapshot? _blastOpening;
+    private ArenaSnapshot PairOpening()
+    {
+        if (!_blastOpening.HasValue)
+        {
+            string path = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))).FullName;
+            try
+            {
+                File.Copy(BlastFiles + "Pair.json", Path.Combine(path, "arena.json"));
+                _blastOpening = new LocalJsonSaveStore(path, _catalog).LoadArena().Result.Value;
+            }
+            finally
+            {
+                Directory.Delete(path, true);
+            }
+        }
+        return _blastOpening.Value;
+    }
+
+    [TestCase(392, 26, 2), TestCase(5, 16, 1), TestCase(21, 21, 2), TestCase(10, 28, 2)]
+    public void ExplosiveDraw(int seed, int wave, int copies)
+    {
+        var candidate = BlastCandidate();
+        var control = ArenaDiskTests.Draw(_catalog, wave, seed);
+        var selected = ArenaDiskTests.Draw(candidate, wave, seed);
+        CollectionAssert.AreEqual(control.Arrivals, selected.Arrivals);
+        Assert.AreEqual(control.Random, selected.Random);
+        Assert.AreEqual(control.Objective, selected.Objective);
+        var blasts = selected.Modifiers.Where(m => m.Effect is ArenaPlan.Explosive).ToArray();
+        Assert.AreEqual(copies, blasts.Length);
+        Assert.False(control.Modifiers.Any(m => m.Effect is ArenaPlan.Explosive));
+        foreach (var m in blasts)
+        {
+            var a = selected.Arrivals[m.Ordinal - 1];
+            Assert.AreEqual(ArenaRole.Required, a.Role);
+            Assert.False(a.Elite);
+            Assert.True(a.Id.Value is "enemy.frog" or "enemy.scorpion");
+            Assert.AreEqual(new ArenaPlan.Explosive(1.5f, 2.5f, 1.5f), m.Effect);
+            TestContext.WriteLine($"seed={seed} W{wave} {selected.Objective} {m.Ordinal} {a.Id} price={a.Price}");
+        }
+        if (seed != 392)
+            return;
+        var opening = PairOpening();
+        CollectionAssert.AreEqual(selected.Modifiers, opening.Plan.Modifiers);
+        CollectionAssert.AreEqual(selected.Arrivals, opening.Plan.Arrivals);
+        Assert.AreEqual(selected.Random.Spawn, opening.Plan.Random.Spawn);
+    }
+
+    [Test]
+    public void ExplosiveSwitches()
+    {
+        for (int mask = 0; mask < 256; mask++)
+        {
+            var settings = ArenaBalance.Initial();
+            var enabled = settings.Modifiers.Where((_, i) => (mask & 1 << i) != 0).Select(r => r.Id.Value).ToArray();
+            var candidate = ArenaDiskTests.WithTestModifiers(_catalog, settings, enabled);
+            for (int i = 0; i < 8; i++)
+                settings.Modifiers[i].Gate = settings.Modifiers[i].Gate with { Enabled = (mask & 1 << i) != 0 };
+            if ((mask & 128) != 0)
+                Assert.Catch<ArgumentException>(() => new ArenaBalance(settings, true));
+            else
+                Assert.AreEqual(enabled.Length, new ArenaBalance(settings, true).Modifiers.Count(m => m.Gate.Enabled));
+            using var hub = new DomainEventHub();
+            var random = new SeededRandom(392);
+            var composer = new ArenaComposer(candidate, random, hub);
+            var plan = new ArenaWavePlan();
+            for (int wave = 1; wave <= 26; wave++)
+            {
+                Assert.True(composer.TryNext(plan));
+                var frozen = plan.Freeze();
+                var mods = frozen.Modifiers;
+                Assert.True(mods.All(m => enabled.Contains(m.Id.Value)));
+                Assert.AreEqual(mods.Count, mods.Select(m => m.Ordinal).Distinct().Count());
+                int count = mods.Count(m => m.Effect is ArenaPlan.Explosive);
+                if (count > 0)
+                {
+                    Assert.That(wave, Is.GreaterThanOrEqualTo(16));
+                    Assert.LessOrEqual(count, 2);
+                    Assert.AreNotEqual(ArenaObjective.Hazard, frozen.Objective);
+                    Assert.False(mods.Any(m => m.Effect is ArenaPlan.Commander or ArenaPlan.Enraged or ArenaPlan.Berserker));
+                }
+                if (wave != 26)
+                    continue;
+                CollectionAssert.AreEqual(PairOpening().Plan.Arrivals, frozen.Arrivals);
+                Assert.AreEqual(ArenaDiskTests.Draw(_catalog, 26, 392).Random, random.Capture());
+            }
+        }
+    }
+
+    private readonly List<ArenaExits.Warning> _bursts = new();
+    private void BlastStart(Vector3 player = default, Vector3 a = default, Vector3? b = null,
+        float speed = 3, ArenaSnapshot? saved = null)
+    {
+        var opening = saved ?? PairOpening();
+        Start(opening.Seed, opening: opening);
+        BindExit();
+        _walker.Speed.Base = speed;
+        _combat.Weapon.FireRate.Base = 0;
+        _bursts.Clear();
+        _hub.Subscribe<ArenaExits.Cue>(e => { if (e.Burst) _bursts.Add(e.Warning); });
+        Until(() => State.ArenaEnemyId(5) > 0);
+        _world.PlayerPosition = player;
+        Positions(Member(4), a, Member(5), b ?? new Vector3(-12, 0, -10), .125f);
+        Assert.AreEqual(0, Exits.Count);
+    }
+
+    private void BlastStep(float dt)
+    {
+        _world.Dt = dt;
+        Step();
+    }
+
+    [TestCase(0, 0, true), TestCase(2.4999998f, 0, true), TestCase(2.5f, 0, true)]
+    [TestCase(2.5000002f, 0, false), TestCase(0, -2.5f, true), TestCase(0, 2.50001f, false)]
+    [TestCase(1.5f, 2, true), TestCase(-1.50001f, -2, false)]
+    public void ExplosiveBoundary(float x, float z, bool hit)
+    {
+        BlastStart(a: Vector3.UnitY * 7);
+        float hp = State.PlayerHp;
+        Pierce(Member(4).Id);
+        var w = Exits.Active[0];
+        Assert.AreEqual(Vector3.UnitY * 7, w.Centre);
+        Assert.AreEqual(1.5, w.Impact - w.Start);
+        Assert.AreEqual(2.5f, w.Radius);
+        _world.PlayerPosition = Vector3.UnitX * 5;
+        BlastStep(.75f);
+        _world.PlayerPosition = new Vector3(x, -6, z);
+        BlastStep(.74999f);
+        Assert.Zero(_bursts.Count);
+        Assert.AreEqual(hp, State.PlayerHp);
+        BlastStep(.00002f);
+        Assert.AreEqual(w, _bursts.Single());
+        _world.PlayerPosition = default;
+        BlastStep(.6f);
+        Assert.AreEqual(hit ? 12 : 0, hp - State.PlayerHp);
+        Assert.Zero(Exits.Count);
+        Assert.AreEqual(1, _bursts.Count);
+    }
+
+    [TestCase(1f / 60, 90), TestCase(1f / 30, 45), TestCase(.125f, 12)]
+    [TestCase(.001f, 1500), TestCase(1.5f, 1), TestCase(3, 1)]
+    public void ExplosiveClock(float dt, int steps)
+    {
+        BlastStart();
+        float hp = State.PlayerHp;
+        Kill(Member(4).Id);
+        var w = Exits.Active[0];
+        foreach (float invalid in new[] { 0, -1, float.NaN, float.PositiveInfinity })
+            BlastStep(invalid);
+        for (int i = 1; i < steps; i++)
+            BlastStep(dt);
+        Assert.AreEqual(w, Exits.Active[0]);
+        Assert.AreEqual(hp, State.PlayerHp);
+        BlastStep(dt);
+        Assert.AreEqual(w, _bursts.Single());
+        Assert.AreEqual(12, hp - State.PlayerHp);
+    }
+
+    [TestCase("shield", 5, 7), TestCase("shield", 12, 0), TestCase("shield", 17, 0)]
+    [TestCase("roll", 0, 0), TestCase("prior", 0, 0), TestCase("expiry", 0, 12)]
+    [TestCase("hostile", 0, 1), TestCase("lethal", 0, 0), TestCase("guard", 0, 9)]
+    public void ExplosiveDefense(string defense, float shield, float expected)
+    {
+        BlastStart();
+        Pierce(Member(4).Id);
+        BlastStep(1);
+        if (defense == "guard")
+        {
+            _combat.SteadyAim.PerStack.Base = .1f;
+            _combat.SteadyAim.Guard.Base = .25f;
+            for (int i = 0; i < 5; i++)
+                _combat.SteadyAim.OnLoose();
+        }
+        if (defense == "expiry")
+            _combat.ApplyDamage(1, State.Time);
+        BlastStep(.375f);
+        if (shield > 0)
+            _combat.Health.GrantShield(shield, this);
+        if (defense == "roll")
+            _run.MovementSkill();
+        if (defense == "prior")
+            _combat.ApplyDamage(1, State.Time);
+        if (defense == "hostile")
+            Landing(0, .1f);
+        if (defense == "lethal")
+            _combat.ApplyDamage(999, State.Time);
+        float hp = State.PlayerHp;
+        BlastStep(.125f);
+        Assert.AreEqual(expected, hp - State.PlayerHp);
+        Assert.AreEqual(Math.Max(0, shield - 12), _combat.Health.GrantedShield);
+        Assert.AreEqual(defense == "lethal" ? 0 : 1, _bursts.Count);
+        Assert.Zero(Exits.Count);
+        if (_run.IsRunning)
+            BlastStep(.625f);
+        Assert.AreEqual(expected, hp - State.PlayerHp);
+    }
+
+    [TestCase(0), TestCase(1f / 60), TestCase(.1f), TestCase(.25f), TestCase(.5f)]
+    [TestCase(.75f), TestCase(1), TestCase(1.499f), TestCase(1.5f), TestCase(1.501f)]
+    public void ExplosiveStagger(float delay)
+    {
+        BlastStart(b: Vector3.Zero);
+        float hp = State.PlayerHp;
+        Kill(Member(4).Id);
+        var a = Exits.Active[0];
+        if (delay > 0)
+            BlastStep(delay);
+        Kill(Member(5).Id);
+        var b = Exits.Active[^1];
+        Assert.AreEqual(delay, b.Impact - a.Impact, 1e-6);
+        Assert.AreEqual(5, b.Ordinal);
+        Assert.AreEqual(delay >= 1.5f ? 1 : 2, Exits.Count);
+        if (delay < 1.5f)
+            BlastStep(1.5f - delay + .00001f);
+        if (delay > 0)
+            BlastStep(delay + .00001f);
+        CollectionAssert.AreEqual(new[] { a, b }, _bursts);
+        Assert.Zero(Exits.Count);
+        Assert.AreEqual(delay < .5f ? 12 : 24, hp - State.PlayerHp);
+        Assert.AreEqual(PairOpening().Totals.Kills + 2, State.ArenaTotals.Kills);
+    }
+
+    [TestCase(0, false), TestCase(2.7f, false), TestCase(2.799065f, false)]
+    [TestCase(2.7990654f, false), TestCase(2.7990656f, true), TestCase(2.8f, true)]
+    [TestCase(3, true), TestCase(4, true)]
+    public void ExplosiveSpeed(float speed, bool safe)
+    {
+        BlastStart(speed: speed);
+        Pierce(Member(4).Id);
+        BlastStep(.05f);
+        Assert.AreEqual(safe ? ArenaExits.Result.Accepted : ArenaExits.Result.NoWalk, Exits.Protection);
+        if (safe)
+        {
+            AuditWalk();
+            _world.PlayerPosition = Exits.Walk.End;
+            TestContext.WriteLine($"speed={speed:R} X={Exits.Walk.End.X:R}");
+        }
+        float hp = State.PlayerHp;
+        BlastStep(1.46f);
+        Assert.AreEqual(safe ? 0 : 12, hp - State.PlayerHp);
+        Assert.AreEqual(1, _bursts.Count);
+    }
+
+    [TestCase(1, 1), TestCase(1, -1), TestCase(-1, 1), TestCase(-1, -1)]
+    public void ExplosiveCorners(int sx, int sz)
+    {
+        var p = new Vector3(17.49f * sx, 0, 17.49f * sz);
+        foreach (float scale in new[] { .98f, .995f })
+        {
+            BlastStart(p, p, p * scale);
+            float hp = State.PlayerHp;
+            Kill(Member(5).Id);
+            Kill(Member(4).Id);
+            BlastStep(.05f);
+            Assert.AreEqual(scale > .99f ? ArenaExits.Result.Accepted : ArenaExits.Result.NoWalk, Exits.Protection);
+            if (scale > .99f)
+            {
+                AuditWalk();
+                _world.PlayerPosition = Exits.Walk.End;
+            }
+            BlastStep(1.5f);
+            CollectionAssert.AreEqual(new[] { 4, 5 }, _bursts.Select(w => w.Ordinal));
+            Assert.AreEqual(scale > .99f ? 0 : 12, hp - State.PlayerHp);
+            Stop();
+        }
+    }
+
+    [TestCase(16, 9.2f), TestCase(26, 10), TestCase(51, 10.4f)]
+    public void ExplosiveGrowth(int wave, float scaled)
+    {
+        bool Eligible(ArenaArrival a) => a.Id.Value is "enemy.frog" or "enemy.scorpion" &&
+            a.Role == ArenaRole.Required && !a.Elite;
+        var source = Reach(wave, ArenaObjective.Normal, p => p.Arrivals.Take(3).Any(Eligible));
+        Stop();
+        int n = source.Plan.Arrivals.First(Eligible).Ordinal;
+        var input = ArenaBalance.Initial();
+        var opening = ArenaDiskTests.WithSelection(source, input,
+            new ArenaPlan.Assignment(n, new ContentId("modifier.explosive")));
+        StartWithClosedGates(opening);
+        _bursts.Clear();
+        _hub.Subscribe<ArenaExits.Cue>(e => { if (e.Burst) _bursts.Add(e.Warning); });
+        _combat.Weapon.FireRate.Base = 0;
+        Until(() => State.ArenaEnemyId(n) > 0);
+        var actor = Member(n);
+        Positions(actor, Vector3.Zero, null, default);
+        _world.PlayerPosition = default;
+        Assert.AreEqual(scaled, actor.ContactDamage.Value, .0001f);
+        actor.ContactDamage.Base = 91;
+        int id = actor.Id;
+        float hp = State.PlayerHp;
+        Kill(id);
+        var w = Exits.Active[0];
+        Assert.AreEqual(8, w.RawDamage);
+        Assert.True(_enemies.Despawn(id));
+        var replacement = _enemies.SpawnSummon(actor.Spec.Id, Vector3.UnitX * 11);
+        Assert.AreSame(actor, replacement);
+        Assert.AreNotEqual(id, replacement.Id);
+        replacement.ContactDamage.Base = 99;
+        Pierce(id);
+        BlastStep(1.5f);
+        Assert.AreEqual(w, _bursts.Single());
+        Assert.AreEqual(12, hp - State.PlayerHp);
+        Assert.True(replacement.IsAlive);
+        Assert.AreEqual(opening.Totals.Kills + 1, State.ArenaTotals.Kills);
+        TestContext.WriteLine($"seed={opening.Seed} W{wave} #{n} {actor.Spec.Id} contact={scaled} blast={hp - State.PlayerHp}");
+    }
+
+    [TestCase(125, 10), TestCase(118.75f, 9.5f)]
+    public void ExplosiveCustom(float percent, float expected)
+    {
+        var input = ArenaBalance.Initial();
+        input.Effects = input.Effects with { BlastWarningSeconds = 2, BlastRadiusMetres = 2, BlastBaseDamage = percent };
+        var chosen = ArenaDiskTests.WithSelection(PairOpening(), input,
+            new ArenaPlan.Assignment(4, new ContentId("modifier.explosive")));
+        BlastStart(saved: chosen);
+        var a = Member(4);
+        float hp = State.PlayerHp;
+        Kill(a.Id);
+        BlastStep(1.75f);
+        Assert.AreEqual(hp, State.PlayerHp);
+        var w = Exits.Active[0];
+        Assert.AreEqual(2, w.Radius);
+        Assert.AreEqual(2, w.Impact - w.Start);
+        _world.PlayerPosition = Vector3.UnitX * 2;
+        BlastStep(.25f);
+        Assert.AreEqual(expected, hp - State.PlayerHp);
+    }
+
+    [TestCase("weapon"), TestCase("projectile"), TestCase("pierce"), TestCase("pet")]
+    [TestCase("execute"), TestCase("poison"), TestCase("overkill")]
+    public void ExplosiveOwnership(string via)
+    {
+        BlastStart();
+        var deaths = new List<EnemyDeath>();
+        Observe<Action<EnemyDeath>>("Died", deaths.Add);
+        var a = Member(4);
+        int id = a.Id;
+        a.Health.GrantShield(10, this);
+        KillBlocked();
+        void KillBlocked()
+        {
+            a.Health.SetExternalInvulnerable(true);
+            Pierce(id);
+            a.Health.SetExternalInvulnerable(false);
+            _enemies.ApplyDamage(id, 10, State.Time, _combat);
+            Assert.Zero(Exits.Count);
+            Assert.True(a.IsAlive);
+        }
+        switch (via)
+        {
+            case "weapon":
+                _enemies.ApplyHeroDamage(id, 999, State.Time, _combat);
+                break;
+            case "pierce":
+                Pierce(id);
+                break;
+            case "pet":
+                _enemies.ApplyDamageFrom(id, 999, State.Time, _combat, default);
+                break;
+            case "execute":
+                _enemies.Execute(id, State.Time, _combat);
+                break;
+            case "poison":
+                _enemies.Poison(id, 999, 1);
+                BlastStep(.5f);
+                break;
+            case "projectile":
+                ArrowAtOrigin();
+                BlastStep(.125f);
+                break;
+            default:
+                Kill(id);
+                break;
+        }
+        Kill(id);
+        _enemies.Execute(id, State.Time, _combat);
+        Assert.AreEqual(via == "pet" ? DamageOwner.Pet : DamageOwner.Friendly, deaths.Single().Source);
+        Assert.AreEqual(1, Exits.Count);
+        Assert.AreEqual(id, deaths[0].Id);
+        var repeat = typeof(ArenaEnemyRuntime).GetMethod("Death", Internal);
+        repeat.Invoke(Runtime, new object[] { a, deaths[0] });
+        Assert.True(_enemies.Despawn(id));
+        var fresh = _enemies.SpawnSummon(a.Spec.Id, Vector3.UnitX * 9);
+        Assert.AreSame(a, fresh);
+        repeat.Invoke(Runtime, new object[] { fresh, deaths[0] });
+        Assert.AreEqual(1, deaths.Count);
+        Assert.True(fresh.IsAlive);
+        Assert.AreEqual(8, deaths[0].RawContactDamage);
+        _run.ResolveArenaPause();
+        _run.ResolveArenaPause();
+        Assert.AreEqual(PairOpening().Totals.Kills + 1, State.ArenaTotals.Kills);
+        BlastStep(1.5f);
+        Assert.AreEqual(1, _bursts.Count);
+        Assert.Zero(Exits.Count);
+    }
+
+    private void ArrowAtOrigin() => Read<ProjectileSystem>("Projectiles").Fire(new Projectile(
+        new ContentId("shot.test"), 0, Vector3.UnitZ, default, 10, .1f, 999, ShotSide.AtEnemies), State.Time);
+
+    [TestCase(true), TestCase(false)]
+    public void ExplosiveEarlierAdmission(bool lethal)
+    {
+        BlastStart();
+        var frog = _enemies.SpawnSummon(new ContentId("enemy.frog"), Vector3.UnitX * -5);
+        BlastStep(.05f);
+        var target = Member(4);
+        int tells = 0;
+        _hub.Subscribe<EnemyTelegraph>(_ => tells++);
+        if (lethal)
+            ArrowAtOrigin();
+        Positions(frog, Vector3.UnitX * -1.18f, target, default, .125f);
+        Assert.AreEqual(lethal, !target.IsAlive);
+        Assert.AreEqual(lethal ? 0 : 1, tells);
+        if (!lethal)
+        {
+            float timer = frog.Blackboard.StateTimer;
+            Pierce(target.Id);
+            BlastStep(.05f);
+            Assert.Greater(frog.Blackboard.StateTimer, timer);
+            Assert.AreEqual(ArenaExits.Result.NoWalk, Exits.Protection);
+        }
+        else
+        {
+            Assert.AreEqual(ArenaExits.Result.Accepted, Exits.Protection);
+            Assert.Null(_enemies.SpawnSummon(new ContentId("enemy.frog"), Vector3.UnitX * 2));
+            Assert.NotNull(_enemies.SpawnSummon(new ContentId("enemy.frog"), Vector3.UnitX * -8));
+        }
+        Until(() => Exits.Count == 0);
+        Assert.AreEqual(1, _bursts.Count);
+        Assert.NotNull(_enemies.SpawnSummon(new ContentId("enemy.frog"), Vector3.UnitX * 2));
+        if (lethal)
+            Until(() => tells == 1);
+    }
+
+    [TestCase("opposed"), TestCase("post"), TestCase("hold"), TestCase("brief"), TestCase("volley")]
+    [TestCase("landing"), TestCase("slow"), TestCase("drift"), TestCase("moving"), TestCase("dash")]
+    public void ExplosiveRefusalKeepsPromises(string reason)
+    {
+        bool pair = reason == "opposed";
+        BlastStart(a: pair ? Vector3.UnitX : default, b: pair ? -Vector3.UnitX : null);
+        switch (reason)
+        {
+            case "opposed":
+                _world.ClearApproach = Horizontal;
+                break;
+            case "post":
+                _world.ClearApproach = (p, q, r) => East(p, q, r) && (p.X < 1.5f || r < .495f);
+                break;
+            case "hold":
+                _walker.Hold(2);
+                break;
+            case "brief":
+                _walker.Hold(.1f);
+                break;
+            case "slow":
+                _walker.Speed.Add(new Modifier(ModifierKind.PercentMult, -.1f, this));
+                break;
+            case "moving":
+                _walker.Speed.Base = 3.2f;
+                _world.MoveInput = Vector2.UnitX;
+                BlastStep(.125f);
+                break;
+            case "drift":
+                _walker.AddDrift(Vector2.UnitY);
+                break;
+            case "dash":
+                _run.MovementSkill();
+                break;
+            case "landing":
+                Landing(0, .1f);
+                break;
+            case "volley":
+                _world.ClearApproach = Horizontal;
+                for (int i = 0; i < 32; i++)
+                    Landing(i == 31 ? 2 : -2, 1.1f);
+                break;
+        }
+        Pierce(Member(4).Id);
+        if (pair)
+            Pierce(Member(5).Id);
+        BlastStep(.05f);
+        Assert.That(Exits.Protection, Is.EqualTo(ArenaExits.Result.NoWalk).Or.EqualTo(ArenaExits.Result.ForcedMotion));
+        Assert.AreEqual(pair ? 2 : 1, Exits.Count);
+        TestContext.WriteLine($"{reason} {Exits.Protection}");
+        BlastStep(1.5f);
+        Assert.AreEqual(pair ? 2 : 1, _bursts.Count);
+        Assert.Zero(Exits.Count);
+    }
+
+    [TestCase(0, 0), TestCase(.001f, 0), TestCase(0, 3.2f), TestCase(2.5f, -2.5f)]
+    [TestCase(4, -4), TestCase(0, 6), TestCase(1, -1)]
+    public void ExplosiveJoint(float x, float other)
+    {
+        ArenaWalk prior = default;
+        for (int reverse = 0; reverse < 2; reverse++)
+        {
+            BlastStart(a: Vector3.UnitX * x, b: Vector3.UnitX * other);
+            float hp = State.PlayerHp;
+            Pierce(Member(4 + reverse).Id);
+            Pierce(Member(5 - reverse).Id);
+            BlastStep(.05f);
+            Assert.AreEqual(ArenaExits.Result.Accepted, Exits.Protection);
+            AuditWalk();
+            if (reverse == 0)
+                prior = Exits.Walk;
+            else
+                Assert.AreEqual(prior, Exits.Walk);
+            _world.PlayerPosition = prior.End;
+            BlastStep(2);
+            CollectionAssert.AreEqual(new[] { 4, 5 }, _bursts.Select(w => w.Ordinal));
+            Assert.AreEqual(hp, State.PlayerHp);
+            Stop();
+        }
+    }
+
+    [Test]
+    public void ExplosiveReplayAndTiers()
+    {
+        var reference = new List<object>();
+        var rate = UnityEngine.Application.targetFrameRate;
+        try
+        {
+            for (int tier = -1; tier <= 2; tier++)
+            {
+                if (tier >= 0)
+                    UnityEngine.Application.targetFrameRate = new MobilePresentation((MobilePresentation.Tier)tier).FrameRate(false);
+                var trace = new List<object>();
+                BlastStart(b: Vector3.UnitZ);
+                var cues = new ArenaCues(_run);
+                if (tier >= 0)
+                    foreach (var actor in _enemies.Registry.Alive)
+                        cues.Bind(actor.Id);
+                var random = _random.Capture();
+                Observe<Action<EnemyDeath>>("Died", d => trace.Add((d.Id, d.Ordinal, d.Source)));
+                _hub.Subscribe<ArenaExits.Cue>(e => trace.Add(e));
+                Pierce(Member(5).Id);
+                Kill(Member(4).Id);
+                BlastStep(.05f);
+                trace.Add((Exits.Walk, Exits.Protection, Exits.Blocks(Vector3.UnitX, .5f)));
+                BlastStep(1.5f);
+                Assert.AreEqual(random, _random.Capture());
+                trace.Add((State.PlayerHp, State.Xp, State.ArenaTotals, State.EnemiesLeft, random));
+                if (tier == -1)
+                    reference = trace;
+                else
+                    CollectionAssert.AreEqual(reference, trace);
+                Stop();
+                Assert.Zero(Exits.Count);
+            }
+        }
+        finally
+        {
+            UnityEngine.Application.targetFrameRate = rate;
+        }
+    }
+
+    [TestCase("last"), TestCase("clearDue"), TestCase("defeatDue"), TestCase("finish")]
+    [TestCase("end"), TestCase("restart"), TestCase("lethal")]
+    public void ExplosiveCleanup(string edge)
+    {
+        BlastStart();
+        var exits = Exits;
+        if (edge is "last" or "clearDue" or "defeatDue")
+        {
+            for (int i = 0; i < 500 && State.EnemiesLeft > 2; i++)
+            {
+                foreach (var actor in _enemies.Registry.Alive)
+                    if (actor.IsAlive && actor.Id != State.ArenaEnemyId(4) && actor.Id != State.ArenaEnemyId(5))
+                        Pierce(actor.Id);
+                Step();
+            }
+            Assert.AreEqual(2, State.EnemiesLeft);
+            Pierce(Member(4).Id);
+            if (edge != "last")
+                BlastStep(1.375f);
+            Pierce(Member(5).Id);
+            Assert.AreEqual(2, exits.Count);
+            if (edge == "defeatDue")
+                LethalShot();
+            BlastStep(.125f);
+            if (edge == "defeatDue")
+                Assert.AreEqual(ArenaOutcome.Death, State.ArenaOutcome);
+            else
+            {
+                Assert.AreEqual(ArenaRunPhase.Rest, State.ArenaPhase);
+                Accept();
+                Admit();
+                Assert.AreEqual(27, State.ArenaWave);
+            }
+        }
+        else
+        {
+            if (edge == "lethal")
+                _combat.ApplyDamage(State.PlayerHp - 5, State.Time);
+            Pierce(Member(4).Id);
+            BlastStep(.05f);
+            Assert.AreEqual(1, exits.Count);
+            if (edge == "finish")
+                Assert.True(_run.FinishArena(true, true));
+            else if (edge == "lethal")
+            {
+                BlastStep(1.5f);
+                Assert.AreEqual(ArenaOutcome.Death, State.ArenaOutcome);
+            }
+            else
+            {
+                _run.End();
+                _run.End();
+                if (edge == "restart")
+                {
+                    Stop();
+                    BlastStart();
+                    Assert.AreEqual(PairOpening().Totals.Kills, State.ArenaTotals.Kills);
+                    Assert.AreEqual(PairOpening().Plan.Random, _random.Capture());
+                    Pierce(Member(4).Id);
+                    Assert.AreEqual(1, Exits.Count);
+                }
+            }
+        }
+        Assert.AreEqual(edge == "lethal" ? 1 : 0, _bursts.Count);
+        Assert.Zero(exits.Count);
+        Assert.AreEqual(default(ArenaWalk), exits.Walk);
+        Assert.False(exits.Blocks(default, 10));
+    }
+
+    [TestCase(ArenaObjective.Hunt), TestCase(ArenaObjective.Survival)]
+    public void ExplosiveObjective(ArenaObjective objective)
+    {
+        bool Eligible(ArenaArrival a) => a.Id.Value is "enemy.frog" or "enemy.scorpion" &&
+            a.Role == ArenaRole.Required && !a.Elite;
+        var source = Reach(26, objective, p => p.Arrivals.Take(6).Any(Eligible));
+        Stop();
+        int n = source.Plan.Arrivals.First(Eligible).Ordinal;
+        var opening = ArenaDiskTests.WithSelection(source, ArenaBalance.Initial(),
+            new ArenaPlan.Assignment(n, new ContentId("modifier.explosive")));
+        StartWithClosedGates(opening);
+        int hits = 0;
+        _hub.Subscribe<ArenaExits.Cue>(e => { if (e.Burst) hits++; });
+        _combat.Weapon.FireRate.Base = 0;
+        _world.Dt = .125f;
+        Until(() => State.ArenaEnemyId(n) > 0);
+        if (objective == ArenaObjective.Survival)
+        {
+            while (State.ArenaSurvivalRemaining > 1.5f)
+            {
+                _combat.Health.Heal(100);
+                Step();
+            }
+        }
+        else
+            Until(() => State.ArenaHuntTarget(1) > 0);
+        Pierce(Member(n).Id);
+        Assert.AreEqual(1, Exits.Count);
+        if (objective == ArenaObjective.Hunt)
+        {
+            Pierce(State.ArenaHuntTarget(0));
+            Pierce(State.ArenaHuntTarget(1));
+        }
+        BlastStep(1.5f);
+        Assert.AreEqual(ArenaRunPhase.Rest, State.ArenaPhase);
+        Assert.Zero(Exits.Count);
+        Assert.Zero(hits);
+        Assert.AreEqual(source.Totals.Kills + (objective == ArenaObjective.Hunt ? 3 : 1), State.ArenaTotals.Kills);
+    }
+
+    [Test]
+    public void ExplosiveCommittedFrog()
+    {
+        // Both are real W26 appointments. The prior strike cannot be recalled.
+        BlastStart(a: Vector3.UnitX * 1.6f, speed: 3.2f);
+        Until(() => State.ArenaEnemyId(6) > 0);
+        var frog = Member(6);
+        Assert.AreEqual("enemy.frog", frog.Spec.Id.Value);
+        Positions(frog, Vector3.UnitX * -1.15f, Member(4), Vector3.UnitX * 1.6f, .05f);
+        Until(() => ((ChaserBehaviour)frog.Behaviour).State == ChaserState.Windup);
+        for (int i = 0; i < 6; i++)
+            BlastStep(.05f);
+        float hp = State.PlayerHp;
+        _enemies.ApplyHeroDamage(Member(4).Id, 999, State.Time, _combat);
+        Assert.AreEqual(1, Exits.Count);
+        var w = Exits.Active[0];
+        BlastStep(.05f);
+        Assert.AreEqual(ArenaExits.Result.NoWalk, Exits.Protection);
+        BlastStep(.05f);
+        Assert.AreEqual(10, hp - State.PlayerHp);
+        Assert.AreEqual(w, Exits.Active[0]);
+        TestContext.WriteLine($"W26 #6 windup 0.4 at -1.15. #4 died at {w.Centre} t={w.Start:F5}. Reaction hit {hp - State.PlayerHp}.");
+        _world.PlayerPosition = -Vector3.UnitZ * 3;
+        BlastStep(1.5f);
+        Assert.AreEqual(w, _bursts.Single());
+        Assert.AreEqual(10, hp - State.PlayerHp);
+    }
+
+    [Test]
+    public void ExplosiveWarm()
+    {
+        CommanderLane();
+        var retire = (Action)typeof(EnemySystem).GetMethod("RetireWave", Internal).CreateDelegate(typeof(Action), _enemies);
+        var begin = (Action<int>)typeof(ArenaEnemyRuntime).GetMethod("Begin", Internal)
+            .CreateDelegate(typeof(Action<int>), Runtime);
+        var exits = Exits;
+        var advance = (Action<double>)typeof(ArenaExits).GetMethod("Advance", Internal)
+            .CreateDelegate(typeof(Action<double>), exits);
+        var resolve = (Action<RunState, bool>)typeof(ArenaExits).GetMethod("Resolve", Internal)
+            .CreateDelegate(typeof(Action<RunState, bool>), exits);
+        var flow = Read<object>("Arena");
+        var protect = (Action<RunState, WorldSnapshot, bool>)flow.GetType().GetMethod("Protect", Internal)
+            .CreateDelegate(typeof(Action<RunState, WorldSnapshot, bool>), flow);
+        var id = new ContentId("enemy.scorpion");
+        var effect = new ArenaPlan.Explosive(1.5f, 2.5f, 1.5f);
+        var one = new ArenaPlan.Modifier(39, new ContentId("modifier.explosive"), effect);
+        var two = new ArenaPlan.Modifier(40, one.Id, effect);
+        var rules = new ArenaPlan.RegularRules(1, 1.3f, 1, 1.3f, 1.2f, 2.4f, 1);
+        _world.PlayerPosition = State.PlayerPosition;
+        _blocked = false;
+        int hits = 0, clean = 0;
+        _hub.Subscribe<ArenaExits.Cue>(e => { if (e.Burst) hits++; });
+        var shots = Read<ProjectileSystem>("Projectiles");
+        for (int i = 0; i < 32; i++)
+            Landing(-12, 2);
+        var cues = new ArenaCues(_run);
+        EnemyAgent Rent(int n, Vector3 position, ArenaPlan.Modifier? m)
+        {
+            _admitAlly(26, n, id, ArenaRole.Required, 0, false, m);
+            var body = _rentAlly(id, position, n, 0, 26, false, rules);
+            cues.Bind(body.Id);
+            return body;
+        }
+        void Cycle(bool cancel)
+        {
+            begin(26);
+            _combat.Health.Reset();
+            for (int i = 1; i <= 16; i++)
+                Rent(i, new Vector3(i - 8, 0, 12), null);
+            var a = Rent(39, default, one);
+            var b = Rent(40, default, two);
+            Pierce(a.Id);
+            cues.Release(a.Id);
+            Pierce(b.Id);
+            cues.Release(b.Id);
+            protect(State, _world, false);
+            if (exits.Count == 2 && exits.Protection == ArenaExits.Result.Accepted)
+                clean++;
+            advance(.75);
+            advance(1.5);
+            resolve(State, cancel);
+            retire();
+            cues.Clear();
+        }
+        AllocationAssert.None(() =>
+        {
+            Cycle(false);
+            Cycle(true);
+        }, 128);
+        Assert.AreEqual(258, clean);
+        Assert.AreEqual(258, hits);
+        Assert.Zero(exits.Count);
+        Assert.AreEqual(32, shots.InFlightCount);
+    }
+
+    [TestCase(999, 1, true), TestCase(1, 1, false), TestCase(999, .375f, false)]
+    public void ExplosiveNextPulse(float potency, float duration, bool lethal)
+    {
+        BlastStart();
+        var frog = _enemies.SpawnSummon(new ContentId("enemy.frog"), Vector3.UnitX * -5);
+        BlastStep(.05f);
+        var target = Member(4);
+        int tells = 0;
+        _hub.Subscribe<EnemyTelegraph>(_ => tells++);
+        _enemies.Poison(target.Id, potency, duration);
+        for (int i = 0; i < 3; i++)
+        {
+            Positions(frog, Vector3.UnitX * -1.18f, target, default, .125f);
+            Assert.AreEqual(lethal ? 0 : 1, tells);
+            Assert.Zero(Exits.Count);
+        }
+        BlastStep(.125f);
+        Assert.AreEqual(lethal ? 1 : 0, Exits.Count);
+        if (lethal)
+        {
+            Assert.AreEqual(ArenaExits.Result.Accepted, Exits.Protection);
+            Assert.Zero(tells);
+            Until(() => tells == 1);
+            Assert.AreEqual(1, _bursts.Count);
+        }
+    }
+
+    // Isolate outgoing factors below the selector. Each actor has its own single
+    // effect. Feed its genuine death fact directly to the detached consumer.
+    [TestCase("commander", 12.5f, 12), TestCase("enraged", 12, 12)]
+    [TestCase("berserker", 13, 12), TestCase("synthetic", 12.5f, 15)]
+    public void ExplosiveOutgoingIsolation(string comparison, float expectedAttack, float blast)
+    {
+        CommanderLane();
+        var a = comparison switch
+        {
+            "enraged" => Rage(38, name: "frog", damage: 1.25f),
+            "synthetic" => Ally(38, 0, damage: 1.25f),
+            _ => Ally(38, 0, "frog", comparison == "berserker" ? comparison : null, damage: 1.25f)
+        };
+        if (comparison == "enraged")
+        {
+            Pierce(Ally(36, 2).Id);
+            Pierce(Ally(37, 3).Id);
+            Assert.AreEqual(2, a.ArenaBinding.Value.Stacks);
+        }
+        if (comparison == "commander")
+            Assert.AreEqual(Flag(x: 4).Id, a.CommanderId);
+        if (comparison == "berserker")
+            _enemies.ApplyDamage(a.Id, a.Health.Current * .8f, State.Time, _combat);
+        Assert.AreEqual(expectedAttack, _contact(a, 1).Value, .0001f);
+        var facts = new List<EnemyDeath>();
+        Observe<Action<EnemyDeath>>("Died", facts.Add);
+        Pierce(a.Id);
+        if (comparison == "berserker")
+        {
+            Assert.Zero(facts.Count);
+            AgeLives(3);
+        }
+        var death = facts.Single();
+        Assert.Zero(Exits.Count);
+        Assert.AreEqual(comparison == "synthetic" ? 10 : 8, death.RawContactDamage);
+        var effect = new ArenaPlan.Explosive(1.5f, 2.5f, 1.5f);
+        typeof(ArenaExits).GetMethod("Promise", Internal).Invoke(Exits, new object[] { death, effect });
+        float hp = State.PlayerHp;
+        typeof(ArenaExits).GetMethod("Advance", Internal).Invoke(Exits, new object[] { Exits.Active[0].Impact });
+        typeof(ArenaExits).GetMethod("Resolve", Internal).Invoke(Exits, new object[] { State, false });
+        Assert.AreEqual(blast, hp - State.PlayerHp);
+        TestContext.WriteLine($"{comparison} raw={death.RawContactDamage} attack={expectedAttack} blast={hp - State.PlayerHp}");
+    }
+
+    [Test]
+    public void ExplosiveLongClockAndTwoOverdueImpacts()
+    {
+        BlastStart(b: Vector3.UnitX);
+        var advance = (Action<double>)typeof(ArenaExits).GetMethod("Advance", Internal)
+            .CreateDelegate(typeof(Action<double>), Exits);
+        var resolve = (Action<RunState, bool>)typeof(ArenaExits).GetMethod("Resolve", Internal)
+            .CreateDelegate(typeof(Action<RunState, bool>), Exits);
+        const double start = 1 << 26;
+        advance(start);
+        Kill(Member(5).Id);
+        advance(start + .125);
+        Kill(Member(4).Id);
+        Assert.AreEqual(start + 1.5, Exits.Active[0].Impact);
+        Assert.AreEqual(start + 1.625, Exits.Active[1].Impact);
+        float hp = State.PlayerHp;
+        advance(start + 2);
+        resolve(State, false);
+        resolve(State, false);
+        CollectionAssert.AreEqual(new[] { 5, 4 }, _bursts.Select(w => w.Ordinal));
+        Assert.AreEqual(12, hp - State.PlayerHp);
+        Assert.Zero(Exits.Count);
+    }
+
+    [TestCase(0), TestCase(-.01f), TestCase(150.01f), TestCase(float.NaN), TestCase(float.PositiveInfinity)]
+    public void ExplosiveInvalidPercent(float percent)
+    {
+        var settings = ArenaBalance.Initial();
+        settings.Effects = settings.Effects with { BlastBaseDamage = percent };
+        Assert.Catch<ArgumentException>(() => new ArenaBalance(settings, true));
+    }
+
+    [Test]
+    public void ExplosiveWrongWaveAndRepair()
+    {
+        BlastStart();
+        var body = Member(4);
+        int old = body.Id;
+        var stale = (EnemyDeath)Activator.CreateInstance(typeof(EnemyDeath), Internal, null,
+            new object[] { body, DamageOwner.Friendly, 25 }, null);
+        Step(missing: old);
+        Assert.Zero(Exits.Count);
+        Until(() => State.ArenaEnemyId(4) > old);
+        var repaired = Member(4);
+        Assert.True(repaired.ArenaBinding.Value.Modifier.Value.Effect is ArenaPlan.Explosive);
+        typeof(ArenaEnemyRuntime).GetMethod("Death", Internal).Invoke(Runtime, new object[] { repaired, stale });
+        Assert.Zero(Exits.Count);
+        Pierce(repaired.Id);
+        var warning = Exits.Active[0];
+        Assert.AreEqual(26, warning.Wave);
+        Assert.AreEqual(4, warning.Ordinal);
+        BlastStep(1.5f);
+        Assert.AreEqual(warning, _bursts.Single());
+        Assert.AreEqual(PairOpening().Totals.Kills + 1, State.ArenaTotals.Kills);
+    }
+
+    [TestCase("frog", 1.18f), TestCase("scorpion", 1.4f), TestCase("mossguard", 1.45f)]
+    [TestCase("pitcher", 10), TestCase("bullfrog", 4), TestCase("panther", 5)]
+    public void ExplosiveBeforeAndAfterTell(string name, float distance)
+    {
+        for (int first = 0; first < 2; first++)
+        {
+            BlastStart();
+            // Put the Pitcher downrange as in the actual one-lane walk. At
+            // -10 the shrinking time of flight can safely admit Aim by .30 s.
+            float x = name == "pitcher" ? distance : -distance;
+            var actor = _enemies.SpawnSummon(new ContentId("enemy." + name), x * Vector3.UnitX);
+            int tells = 0;
+            _hub.Subscribe<EnemyTelegraph>(_ => tells++);
+            _world.Dt = .05f;
+            if (first == 1)
+                Until(() => tells == 1);
+            float timer = actor.Blackboard.StateTimer;
+            Pierce(Member(4).Id);
+            var fixedCue = Exits.Active[0];
+            Step();
+            TestContext.WriteLine($"{name} told={first} safety={Exits.Protection}");
+            if (first == 1)
+            {
+                Assert.Greater(actor.Blackboard.StateTimer, timer);
+                Assert.AreEqual(1, tells);
+            }
+            else
+            {
+                Assert.AreEqual(ArenaExits.Result.Accepted, Exits.Protection);
+                for (int i = 1; i < 6; i++)
+                    Step();
+                Assert.Zero(tells);
+                Until(() => tells > 0);
+            }
+            Until(() => Exits.Count == 0);
+            Assert.AreEqual(fixedCue, _bursts.Single());
+            Stop();
+        }
+    }
+
+    [Test]
+    public void ExplosiveVoluntaryWaitCannotResetA()
+    {
+        BlastStart(b: Vector3.UnitZ * 10);
+        var hp = State.PlayerHp;
+        Pierce(Member(4).Id);
+        BlastStep(.05f);
+        Assert.AreEqual(ArenaExits.Result.Accepted, Exits.Protection);
+        var original = Exits.Active[0];
+        BlastStep(1.2f);
+        Pierce(Member(5).Id);
+        BlastStep(.125f);
+        Assert.AreEqual(ArenaExits.Result.NoWalk, Exits.Protection);
+        Assert.AreEqual(original, Exits.Active[0]);
+        BlastStep(.125f);
+        Assert.AreEqual(12, hp - State.PlayerHp);
+        Assert.AreEqual(original, _bursts.Single());
+        Assert.AreEqual(1, Exits.Count);
+        BlastStep(1.25f);
+        Assert.AreEqual(2, _bursts.Count);
+        Assert.AreEqual(12, hp - State.PlayerHp);
+    }
+}

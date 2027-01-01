@@ -10,7 +10,7 @@ namespace Soulvail.Game.Views;
 /// <summary>One presentation slot per living rental. Only the event watermark survives repair.</summary>
 public sealed class ArenaCues
 {
-    public enum Glyph { None, Bolt, Crest, Pennant, Plus, Healing, Swords, Ember }
+    public enum Glyph { None, Bolt, Crest, Pennant, Plus, Healing, Swords, Ember, Bomb }
     public enum Pulse { None, Activate, Break, Spark }
     public record struct Style(Glyph Icon, bool Accent = false, float Range = 0, int Stacks = 0);
     public record struct Frame(int Id, Style Style, bool Recipient, Pulse Pulse, float Progress,
@@ -85,6 +85,11 @@ public sealed class ArenaCues
             if (binding?.Modifier?.Effect is ArenaPlan.Commander commander)
             {
                 slot.Style = new Style(Glyph.Pennant, Range: commander.RadiusMetres);
+                HasPresentation = true;
+            }
+            else if (binding?.Modifier?.Effect is ArenaPlan.Explosive)
+            {
+                slot.Style = new Style(Glyph.Bomb);
                 HasPresentation = true;
             }
             else if (binding?.Modifier?.Effect is ArenaPlan.Enraged)

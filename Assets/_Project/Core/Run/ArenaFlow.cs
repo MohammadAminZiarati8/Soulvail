@@ -129,7 +129,23 @@ internal sealed class ArenaFlow : IDisposable
 
     // Recheck the protected corridor, never reissue a warning or reset reaction.
     internal bool CorridorClear(RunState state, WorldSnapshot world) =>
-        Exits.Count > 0 && world.ClearApproach != null && Exits.Clear(Exits.Walk, state, world, _spawns);
+        Exits.Protection == ArenaExits.Result.Accepted && world.ClearApproach != null &&
+        Exits.Clear(Exits.Walk, state, world, _spawns);
+
+    internal void Protect(RunState state, WorldSnapshot world, bool groundAttack)
+    {
+        if (Phase == ArenaRunPhase.Combat && !Completed)
+            Exits.Protect(state, world, _spawns, _safety, groundAttack);
+    }
+
+    internal void ResolveImpacts(RunState state) => Exits.Resolve(state, Completed);
+
+    internal void BeforeDecisions(RunState state, WorldSnapshot world, bool groundAttack)
+    {
+        Protect(state, world, groundAttack);
+        if (Phase == ArenaRunPhase.Combat && !Completed && _enemies.Arena.LiveExplosives > 0)
+            Exits.GuardContact(state);
+    }
 
     internal ArenaExits.Result ReserveExit(RunState state, WorldSnapshot world, int wave, int ordinal,
         System.Numerics.Vector3 centre, ArenaPlan.Explosive effect)
@@ -199,7 +215,10 @@ internal sealed class ArenaFlow : IDisposable
         Phase = ArenaRunPhase.Combat;
         Remaining = Plan.BossCount > 0 ? Plan.BossCount : Survival ? 0 : Hunt ? ArenaRules.HuntTargets(Plan.Wave) : Plan.Count;
         _begin = true;
-        _events.Publish(new ArenaWaveStarted(Plan.Wave, Plan.Count, Plan.Cost));
+        bool explosive = false;
+        for (int i = 1; i <= Plan.Count && !explosive; i++)
+            explosive = Plan.ModifierAt(i)?.Effect is ArenaPlan.Explosive;
+        _events.Publish(new ArenaWaveStarted(Plan.Wave, Plan.Count, Plan.Cost, explosive));
     }
 
     internal void EnterFrame(WorldSnapshot world)

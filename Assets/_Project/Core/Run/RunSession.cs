@@ -1464,9 +1464,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
 
     private bool _inArenaTick;
 
-    // Admission seam for a fixed warning at the current, ingested death batch.
-    // The producer stays disabled. A refusal is a rollout failure, never permission
-    // to retract an earlier promise or change its deadline.
+    // Controlled geometry trials only. Genuine deaths commit synchronously.
     internal ArenaExits.Result ReserveExit(WorldSnapshot world, int wave, int ordinal,
         Vector3 centre, ArenaPlan.Explosive effect)
     {
@@ -1736,7 +1734,7 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
             new Vector2(State.Motor.Facing.X, State.Motor.Facing.Z),
             _thorns, State.Pets);
 
-        State.Enemies.Tick(enemies);
+        State.Enemies.TickActors(enemies, State, snapshot, OtherGroundAttack);
 
         // **Immediately after the enemy behaviours and above the death check** (M5-04a rule 8,
         // AR §18.1).
@@ -1805,6 +1803,8 @@ public sealed class RunSession : IRunSession, IPlayerCommands, IProgressionComma
         if (State.Arena != null)
         {
             State.Arena.Resolve(facts);
+            State.Arena.ResolveImpacts(State);
+            State.Arena.Protect(State, snapshot, OtherGroundAttack);
             Array.Clear(_deaths, 0, died);
             State.EnemiesLeft = State.Arena.Remaining;
         }
